@@ -1,10 +1,10 @@
 // The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' routing to the owning window (window/defineWindow.js route, refusals.js makeRefusals),
-// and the controls the gate locks on a fake DOM (power.js, move.js): one reason per control, Escape drops a pending Go,
+// and the controls the gate locks on happy-dom (power.js, move.js): one reason per control, Escape drops a pending Go,
 // a refused pause or rate says so in the top bar and never lands on the Pitcher card, the out-of-reach format.
 // (The gate's row-by-row table against the host's policy: control_gate_table.test.mjs.)
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -107,7 +107,7 @@ test('a refused target says it in the one out-of-reach format, the held target a
 test('P pauses or resumes only where the Pause button is shown (a sim) and the link is up', () => {
   const keys = [], sent = [];
   document.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
-  document.body = document.createElement('body');
+  document.body.replaceChildren();
   const press = (key) => keys.forEach((fn) => fn({ key, target: document.createElement('div'), preventDefault() {} }));
   let up = true;
   const pc = pauseControl((on) => sent.push(on), { up: () => up });
@@ -138,8 +138,8 @@ test('Enable waits with its reason while gated; Release stays (the host takes it
   assert.equal(locked(byLabel(c.root, 'Enable')), true);
   assert.equal(byLabel(c.root, 'Enable').title, WHY.paused);
   assert.equal(locked(byLabel(c.root, 'Release')), false);
-  byLabel(c.root, 'Release').dispatch('click');
-  byLabel(c.root, 'Confirm release').dispatch('click'); // two presses (power.js ARM_MS)
+  byLabel(c.root, 'Release').dispatchEvent(new Event('click'));
+  byLabel(c.root, 'Confirm release').dispatchEvent(new Event('click')); // two presses (power.js ARM_MS)
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
   c.gate(null);
   assert.equal(locked(byLabel(c.root, 'Enable')), false);
@@ -154,12 +154,12 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
   p.gate(WHY.paused);
   assert.equal(locked(go), true);
   assert.equal(go.title, WHY.paused);
-  go.dispatch('click');
+  go.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 0);
   assert.equal(checks.length, 0);
   p.gate(null);
   assert.equal(locked(go), false);
-  go.dispatch('click'); // no verdict: the check first
+  go.dispatchEvent(new Event('click')); // no verdict: the check first
   assert.equal(checks.length, 1);
   p.escape();
   p.verdict('clear');

@@ -13,7 +13,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 
@@ -257,15 +257,15 @@ test('the script loop stops with the gate\'s reason, and sends no Run, while the
   const sent = [];
   const c = scriptCard((m) => sent.push(m), gate);
   c.configure({ sway: 'sways' });
-  c.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox').checked = true; // loop
-  c.root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === 'script').dispatch('click');
+  c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
+  c.root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === 'script').dispatchEvent(new Event('click'));
   const running = { host: { script: { name: 'sway', elapsed: 1, T: 5 } } };
   confirmed(running);
   c.frame(running);
   facts.paused = true;
   c.frame({ host: { script: { name: 'sway', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: the loop would run it again
   assert.equal(sent.length, 1, 'the loop sends nothing while paused');
-  assert.ok([c.root, ...c.root.all()].some((n) => n.textContent === WHY.paused), 'the reason is shown');
+  assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === WHY.paused), 'the reason is shown');
 });
 
 test('pause: paused() is true for paused, pausing and resuming, and false before the hello (no sim-paused body class)', () => {
@@ -293,7 +293,7 @@ test('the E-stop is never locked, the link down included (DV8): a press with no 
   const gate = createGate(() => ({ up, paused: true, off: true, state: 'off', lead: '#2 agent', readiness: null, row: rowOf }));
   const card = { body: [] };
   powerCard({ add: (c) => { Object.assign(card, c); return { root: document.createElement('section') }; } }, () => {}, { gate });
-  const stop = [...card.body.flatMap((n) => [n, ...n.all()])].find((n) => n.textContent === 'E-stop');
+  const stop = [...card.body.flatMap((n) => [n, ...n.querySelectorAll("*")])].find((n) => n.textContent === 'E-stop');
   assert.equal(stop.getAttribute('aria-disabled'), null, 'down: still pressable (DV8)');
   up = true;
   gate.changed();

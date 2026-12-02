@@ -1,7 +1,7 @@
 // The reload prompt (web/control/rebuilt.js): shown only when a later hello names another build.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { reloadPrompt, stale } from '../web/control/rebuilt.js';
 
 test('stale: needs a baseline and a build, and they differ', () => {
@@ -19,7 +19,7 @@ test('prompt: hidden on the first hello and on a reconnect to the same build; sh
   p.hello('aaa'); assert.equal(p.root.hidden, true);
   p.hello('aaa'); assert.equal(p.root.hidden, true);
   p.hello('bbb'); assert.equal(p.root.hidden, false);
-  p.root.querySelector('button').dispatch('click');
+  p.root.querySelector('button').dispatchEvent(new Event('click'));
   assert.equal(reloads, 1);
 });
 

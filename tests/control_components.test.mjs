@@ -1,10 +1,10 @@
-// The Components popover (web/control/library.js) and View ▾ (viewmenu.js) on a fake DOM: the rows are the kit's toggles
+// The Components popover (web/control/library.js) and View ▾ (viewmenu.js) on happy-dom: the rows are the kit's toggles
 // (aria-pressed; the popover is no menu), each group is a labelled group, the fab and phone triggers are disclosures (aria-expanded
 // follows the popover), an activated row keeps its node and the focus (its state and title update in place), and Escape closes the
 // popover and returns the focus to the trigger that opened it.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const proto = Object.getPrototypeOf(document.createElement('div'));
@@ -26,7 +26,7 @@ const rowOf = (m, label) => m.pop.querySelectorAll('button').find((b) => b.textC
 
 test('the popover is no menu: groups are labelled groups, rows are toggles (aria-pressed)', () => {
   const { m } = menu();
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   assert.equal(m.pop.getAttribute('role'), null, 'no role=menu');
   const groups = m.pop.querySelectorAll('div').filter((d) => d.getAttribute('role') === 'group');
   assert.ok(groups.length >= 2);
@@ -41,14 +41,14 @@ test('the popover is no menu: groups are labelled groups, rows are toggles (aria
 
 test('an activated row keeps its node and the focus; its pressed state follows in place', () => {
   const { m } = menu();
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   const row = rowOf(m, 'Now');
   row.focus();
-  row.dispatch('click');
+  row.dispatchEvent(new Event('click'));
   assert.equal(rowOf(m, 'Now'), row, 'the same node after a change');
   assert.equal(document.activeElement, row, 'focus stays on the row');
   assert.equal(row.getAttribute('aria-pressed'), 'false');
-  row.dispatch('click');
+  row.dispatchEvent(new Event('click'));
   assert.equal(row.getAttribute('aria-pressed'), 'true');
 });
 
@@ -56,14 +56,14 @@ test('the triggers are disclosures: aria-expanded follows the popover; Escape cl
   const { m } = menu();
   assert.equal(m.fab.getAttribute('aria-expanded'), 'false');
   assert.equal(m.fab.getAttribute('aria-controls'), m.pop.getAttribute('id'));
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   assert.equal(m.fab.getAttribute('aria-expanded'), 'true');
   assert.equal(m.pop.hidden, false);
   pressEscape();
   assert.equal(m.pop.hidden, true);
   assert.equal(m.fab.getAttribute('aria-expanded'), 'false');
   assert.equal(document.activeElement, m.fab, 'focus back on the trigger');
-  m.phone.dispatch('click');
+  m.phone.dispatchEvent(new Event('click'));
   assert.equal(m.phone.getAttribute('aria-expanded'), 'true');
   assert.equal(m.fab.getAttribute('aria-expanded'), 'false');
 });

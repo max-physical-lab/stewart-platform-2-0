@@ -1,8 +1,8 @@
-// The page's environment on node, for control_window_api.mjs: tests/fake_dom.mjs plus the few members the desk, the canvas, the
+// The page's environment on node, for control_window_api.mjs: tests/dom.mjs (happy-dom) plus the few members the desk, the canvas, the
 // theme and the 3D app read; real three.js for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
 // read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
-import { install, LISTENED } from './fake_dom.mjs';
+import { install, LISTENED } from './dom.mjs';
 
 install();
 export { LISTENED };
@@ -11,15 +11,8 @@ const realSetInterval = globalThis.setInterval, realSetTimeout = globalThis.setT
 globalThis.setInterval = (...a) => realSetInterval(...a).unref();
 globalThis.setTimeout = (...a) => realSetTimeout(...a).unref();
 const el = (tag) => document.createElement(tag);
-document.documentElement ??= el('html');
-// the fake DOM matches tag names; a window's body (desk.js) and the page's desk root (main.js) are found by class
-const proto = Object.getPrototypeOf(el('div')), tagQuery = proto.querySelector;
-proto.querySelector = function (sel) {
-  if (!sel.startsWith('.')) return tagQuery.call(this, sel);
-  for (const n of this.all()) if (n.className.split(/\s+/).includes(sel.slice(1))) return n;
-  return null;
-};
 document.querySelector = (sel) => document.body.querySelector(sel);
+const proto = Object.getPrototypeOf(el("div"));
 proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 });
 const deskRoot = el('div'); deskRoot.className = 'desk'; document.body.append(deskRoot); // main.js: document.querySelector('.desk')
 // loader.js reads its #loading root when it loads: its stage rows are built there and never shown
@@ -69,7 +62,7 @@ export function declared(name, obj, allowed) {
 
 // the 3D app's objects (three.js) and the app itself: what build() reads from the app
 export function makeApp(rig) {
-  const canvas = el('canvas'); canvas.parentElement = el('div');
+  const canvas = el('canvas'); el('div').append(canvas);
   const stage = declared('app.v.stage', { watchTheme() {}, shadowStale: () => false, version: 0 }, ['watchTheme', 'shadowStale', 'version']);
   const v = declared('app.v', { THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(40, 4 / 3, 1, 5000),
     renderer: { domElement: canvas, render() {} }, target: new THREE.Vector3(), view() {}, render() {}, flush() {}, addPass() {},

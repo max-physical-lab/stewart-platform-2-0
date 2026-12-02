@@ -4,7 +4,7 @@
 // every POLL_MS.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
 import { setVerbs } from '../web/control/verbmsg.js';
 import { cmd } from '../web/control/proto/cmd.js';
@@ -15,7 +15,7 @@ globalThis.requestAnimationFrame ??= () => 0;
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 
 const without = (type, action = null) => VERB_ROWS.filter((r) => !(r.type === type && (r.action ?? null) === action));
-const all = (roots) => roots.flatMap((n) => [n, ...n.all()]);
+const all = (roots) => roots.flatMap((n) => [n, ...n.querySelectorAll("*")]);
 const lineOf = (cfg) => all(cfg.body).find((n) => n.textContent === 'not on this machine');
 
 // a panel on these rows; the poll timer and the sink are put back when the test ends (a poll left running keeps the process alive)
@@ -154,7 +154,7 @@ test('a Vision press clears its own refusal, not the poll\'s refusal on the same
   assert.equal(leafOf(w), 'not on this machine', 'the poll is refused');
   const measure = all(w.cfg().body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Measure');
   assert.ok(measure, 'the Measure button is on the card');
-  measure.dispatch('click');
+  measure.dispatchEvent(new Event('click'));
   assert.ok(w.sent.some((m) => m.action === 'vision.measure'), 'the press was sent');
   assert.equal(leafOf(w), 'not on this machine', 'the press did not blank the poll\'s refusal');
 });
@@ -168,6 +168,6 @@ test('a mode change forgets the refusals: the Manual line is blank once the wind
   assert.equal(leafOf(w), 'not on this machine', 'Manual\'s status read is refused');
   const vision = all(w.cfg().body).find((n) => n.getAttribute?.('data-mode') === 'vision');
   assert.ok(vision, 'the Vision mode is on the card');
-  vision.dispatch('click');
+  vision.dispatchEvent(new Event('click'));
   assert.equal(leafOf(w), '', 'the Manual refusal is not kept once Vision is shown');
 });

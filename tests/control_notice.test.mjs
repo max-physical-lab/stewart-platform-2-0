@@ -1,9 +1,9 @@
-// The notice module (web/control/notice/index.js, Phase 3c): the five forms of feedback on the fake DOM. A refusal is role=alert and holds
+// The notice module (web/control/notice/index.js, Phase 3c): the five forms of feedback on happy-dom. A refusal is role=alert and holds
 // against a generic line; a transient message is role-set at its level and clears after its time (onEnd only on the timer); the
 // reason line is one line that says why a control waits. The kit's progress row is a live region (role=status).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { inlineNote, liveNode, notice, progress, reasonLine, stateWord, FORMS, LEVEL_ROLE } = await import('../web/control/notice/index.js');

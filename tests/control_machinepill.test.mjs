@@ -1,7 +1,7 @@
 // The machine pill (web/control/machinepill.js): kind from hello, the link from frame.machine (host/served/realframe.py machine).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { pill } = await import('../web/control/machinepill.js');

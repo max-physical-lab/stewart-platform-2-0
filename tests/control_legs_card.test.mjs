@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { legsPanel } = await import('../web/control/panels/legs.js');
@@ -29,99 +29,99 @@ test('the legs bench command row wraps: flex, wrap', async () => {
 // the legs bench's to box is a bare number box with snap off: a typed 40.3 stays 40.3 and the arrive run sends it as typed (not 40.5,
 // the 0.5 grid the box's step would give)
 test('the legs bench: a typed to of 40.3 is kept and sent as 40.3 (snap off), not moved to the 0.5 grid', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   const sent = [];
   let spec = null;
   legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
   const arrive = all.find((n) => n.tagName === 'BUTTON' && n.textContent === 'arrive');
   to.value = '40.3';
-  to.dispatch('change');
-  arrive.dispatch('click');
+  to.dispatchEvent(new Event('change'));
+  arrive.dispatchEvent(new Event('click'));
   assert.equal(sent.at(-1).to, 40.3);
 });
 
 // a degenerate or inverted move limit from the host (hello.moveLimits) is not used: hello does not throw, the boxes keep the bounds they
 // had, and the card's status line says what was wrong
 test('the legs bench: a degenerate or inverted hello limit does not throw; the bounds stay and the status line says why', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   let spec = null;
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
-  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
+  const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
   const say = all.find((n) => n.className === 'line');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
-  const before = [to.attrs.min, to.attrs.max, peak.attrs.max];
+  const before = [to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')];
   assert.deepEqual(before, ['-60', '60', '20']);
   assert.doesNotThrow(() => panel.hello({ moveLimits: { thetaDeg: [60, -60], peakMaxDegS: 20 } }), 'inverted theta');
   assert.match(say.textContent, /thetaDeg/);
-  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], before, 'inverted: the bounds stay');
+  assert.deepEqual([to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')], before, 'inverted: the bounds stay');
   assert.doesNotThrow(() => panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 0.05 } }), 'peakMax below its floor');
   assert.match(say.textContent, /peakMaxDegS/);
-  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], before, 'peak: the bounds stay');
+  assert.deepEqual([to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')], before, 'peak: the bounds stay');
 });
 
 // the validator and the peak box share one floor (PEAK_MIN): a limit at the floor is used, one below it is refused and the box keeps its bounds
 test('the legs bench: a peak limit at the box floor is used; the floor is the peak box min; a missing peakMaxDegS says it is missing', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   let spec = null;
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
   const say = all.find((n) => n.className === 'line');
-  assert.equal(peak.attrs.min, '0.1', 'the box floor');
+  assert.equal(peak.getAttribute('min'), '0.1', 'the box floor');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 0.1 } });
   assert.match(say.textContent, /peakMaxDegS 0\.1 is not above 0\.1/, 'at the floor: refused (the box needs min below max)');
-  assert.equal(peak.attrs.max, undefined, 'at the floor: the box keeps its bounds');
+  assert.equal(peak.getAttribute('max'), null, 'at the floor: the box keeps its bounds');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 0.11 } });
-  assert.equal(peak.attrs.max, '0.11', 'just above the floor: used');
+  assert.equal(peak.getAttribute('max'), '0.11', 'just above the floor: used');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60] } });
   assert.match(say.textContent, /peakMaxDegS missing/, 'missing: says it is missing');
-  assert.equal(peak.attrs.max, '0.11', 'missing: the bounds stay');
+  assert.equal(peak.getAttribute('max'), '0.11', 'missing: the bounds stay');
 });
 
 // a degenerate theta range (low == high) is refused like an inverted one: the bounds and the move limits stay, and the status line says why
 test('the legs bench: thetaDeg low == high is refused; the bounds and the move limit stay, and move still uses the old limit', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   let spec = null;
   const sent = [];
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
-  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
+  const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
   const say = all.find((n) => n.className === 'line');
   const moveAll = all.find((n) => n.textContent === 'move all');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
-  const before = [to.attrs.min, to.attrs.max, peak.attrs.max];
+  const before = [to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')];
   panel.hello({ moveLimits: { thetaDeg: [10, 10], peakMaxDegS: 20 } });
   assert.match(say.textContent, /thetaDeg \[10,10\] is not a low\.\.high range/, 'status says why');
-  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], before, 'the bounds stay');
-  moveAll.dispatch('click');
+  assert.deepEqual([to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')], before, 'the bounds stay');
+  moveAll.dispatchEvent(new Event('click'));
   assert.equal(say.textContent, '', 'move: not refused for lack of hello (the old limit is kept)');
   assert.equal(sent.at(-1)?.type, 'move', 'move: sent under the old limit');
 });
 
 // hello without moveLimits: the move limit is null, so move is refused ('not in hello yet') while the boxes keep their last bounds
 test('the legs bench: hello without moveLimits clears the move limit (move says it is not in hello yet) and the boxes keep their bounds', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   let spec = null;
   const sent = [];
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
   const say = all.find((n) => n.className === 'line');
   const moveAll = all.find((n) => n.textContent === 'move all');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   panel.hello({});
-  assert.equal(to.attrs.min, '-60', 'the box keeps its bounds');
-  moveAll.dispatch('click');
+  assert.equal(to.getAttribute('min'), '-60', 'the box keeps its bounds');
+  moveAll.dispatchEvent(new Event('click'));
   assert.match(say.textContent, /not in hello yet/);
   assert.equal(sent.filter((m) => m.type === 'move').length, 0);
 });
@@ -129,26 +129,26 @@ test('the legs bench: hello without moveLimits clears the move limit (move says 
 // recovery: an invalid hello puts its reason on the status line; the next valid hello adopts the limits and clears that reason
 // (only the validator's own message: a status the frame wrote meanwhile is left alone)
 test('the legs bench: a valid hello after an invalid one clears the validator message and restores the bounds', async () => {
-  const { install: installDom } = await import('./fake_dom.mjs');
+  const { install: installDom } = await import('./dom.mjs');
   installDom();
   let spec = null;
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
-  const all = [spec.body[0], ...spec.body[0].all()];
-  const to = all.find((n) => n.attrs?.['aria-label'] === 'to');
-  const peak = all.find((n) => n.attrs?.['aria-label'] === 'peak');
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
+  const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
+  const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
   const say = all.find((n) => n.className === 'line');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   panel.hello({ moveLimits: { thetaDeg: [60, -60], peakMaxDegS: 20 } });
   assert.match(say.textContent, /thetaDeg/, 'invalid: the reason is shown');
   panel.hello({ moveLimits: { thetaDeg: [-30, 30], peakMaxDegS: 15 } });
   assert.equal(say.textContent, '', 'valid: the validator message is cleared');
-  assert.deepEqual([to.attrs.min, to.attrs.max, peak.attrs.max], ['-30', '30', '15'], 'valid: the bounds are adopted');
+  assert.deepEqual([to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')], ['-30', '30', '15'], 'valid: the bounds are adopted');
   panel.hello({ moveLimits: { thetaDeg: [-30, 30], peakMaxDegS: 0.05 } });
   assert.match(say.textContent, /peakMaxDegS/);
   say.textContent = 'leg 3 stalled';
   panel.hello({ moveLimits: { thetaDeg: [-40, 40], peakMaxDegS: 15 } });
   assert.equal(say.textContent, 'leg 3 stalled', 'valid: a status the frame wrote is not wiped');
-  assert.deepEqual([to.attrs.min, to.attrs.max], ['-40', '40']);
+  assert.deepEqual([to.getAttribute('min'), to.getAttribute('max')], ['-40', '40']);
 });
 
 // the legs table (the kit's table): an error that rounds to zero shows 0.00 (no -0.00), an unknown one the dash, six rows
@@ -176,8 +176,8 @@ test('the legs table: each cell of each row shows its own leg (theta, command, e
   for (const td of tds) assert.match(td.className, /\bn\b/, `${td.textContent} is right-aligned`);
 });
 
-// the fake DOM's textContent is one text child node, as in a browser (the kit's table reads childNodes: a set cell holds a text node)
-test('the fake DOM: textContent is one text child node; \'\' leaves none', () => {
+// happy-dom's textContent is one text child node, as in a browser (the kit's table reads childNodes: a set cell holds a text node)
+test('happy-dom: textContent is one text child node; \'\' leaves none', () => {
   const td = document.createElement('td');
   td.textContent = '1.0';
   assert.equal(td.childNodes.length, 1);

@@ -1,10 +1,10 @@
 // The machine switcher (web/control/hubswitch.js): each hub's words, and only a running hub that is not this tab's is a link.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
-document.body = document.createElement('body');
+document.body.replaceChildren();
 const { hubSwitch, hubView } = await import('../web/control/hubswitch.js');
 
 const DOC = { hubs: [

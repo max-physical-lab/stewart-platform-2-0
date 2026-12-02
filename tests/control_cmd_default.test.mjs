@@ -8,7 +8,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse } from 'acorn';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { route, makeRefusals } from '../web/control/refusals.js';
@@ -119,7 +119,7 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   makeRefusals({ windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
-  stop.dispatch('click');
+  stop.dispatchEvent(new Event('click'));
   assert.match(card.root.textContent, /not on this machine/);
   assert.deepEqual(alerts, []); // the Script card shows it: not the Now panel
   cmd.setRefusalSink(null);

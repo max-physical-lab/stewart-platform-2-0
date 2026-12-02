@@ -3,7 +3,7 @@
 // change. A gate here is a fake with the page's own shape (why(key), on(fn)); the cards are built as the page builds them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
@@ -27,7 +27,7 @@ function fakeGate() {
 }
 
 // every node under root (and root), as the test reads a card's lines
-const every = (root) => [root, ...root.all()];
+const every = (root) => [root, ...root.querySelectorAll('*')];
 // the elements that hold `text` themselves: text in an element with no child that holds it (an ancestor holds it only through its child)
 const holders = (root, text) => every(root).filter((n) => n.tagName !== '#TEXT' && n.textContent === text && !(n.children ?? []).some((c) => c.tagName !== '#TEXT' && c.textContent === text));
 

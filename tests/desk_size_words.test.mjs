@@ -1,9 +1,9 @@
-// The desk's window chrome (web/control/win/desk.js) on tests/fake_dom.mjs: a window's grow button says what its press does
+// The desk's window chrome (web/control/win/desk.js) on tests/dom.mjs (happy-dom): a window's grow button says what its press does
 // ('larger' while the window is at its smaller open size, 'smaller' at the largest) as its title and aria-label, after add() and after
 // each size step; its close button says what it does (title) and is labelled 'close'.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const proto = Object.getPrototypeOf(document.createElement('div'));
@@ -26,11 +26,11 @@ test('grow: its title and aria-label say what a press does, after add() and afte
   assert.equal(w.size(), 's', 'the plan size');
   assert.equal(grow.getAttribute('title'), 'larger', 'at the smaller open size a press grows it');
   assert.equal(grow.getAttribute('aria-label'), 'larger');
-  grow.dispatch('click');
+  grow.dispatchEvent(new Event('click'));
   assert.equal(w.size(), 'l');
   assert.equal(grow.getAttribute('title'), 'smaller', 'at the largest a press shrinks it');
   assert.equal(grow.getAttribute('aria-label'), 'smaller');
-  grow.dispatch('click');
+  grow.dispatchEvent(new Event('click'));
   assert.equal(w.size(), 's');
   assert.equal(grow.getAttribute('title'), 'larger');
   assert.equal(grow.getAttribute('aria-label'), 'larger');

@@ -3,7 +3,7 @@
 // and Pose control (posecontrol.js) shows one template a mode: six axes for Stream and Move, the menu for Script, Auto's words.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { modeSwitch } = await import('../web/control/modeswitch.js');
@@ -31,7 +31,7 @@ test('no modes: an empty row with the same API, and nothing to press', () => {
 test('a locked pill says why; unlocked, its own title back; a retitle while locked keeps the reason', () => {
   let asked = null;
   const sw = modeSwitch({ modes: MODES, onMode: (m) => { asked = m; } });
-  const pill = (id) => sw.root.querySelectorAll('button').find((b) => b.attrs['data-mode'] === id);
+  const pill = (id) => sw.root.querySelectorAll('button').find((b) => b.getAttribute('data-mode') === id);
   assert.equal(titleOf(pill('balance')), 'auto: the host keeps a ball on the plate');
   sw.lock((id) => (id === 'balance' ? 'no camera' : null));
   assert.equal(pill('balance').getAttribute('aria-disabled') === 'true', true);
@@ -42,7 +42,7 @@ test('a locked pill says why; unlocked, its own title back; a retitle while lock
   assert.equal(pill('stream').title, 'Power is off');
   sw.lock(null);
   assert.equal(pill('stream').title, 'streaming: sliders streamed live (50 Hz)');
-  pill('move').dispatch('click');
+  pill('move').dispatchEvent(new Event('click'));
   assert.equal(asked, 'move');
 });
 

@@ -5,7 +5,7 @@ import test from 'node:test';
 import { KEY, getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { viewMenu } from '../web/control/viewmenu.js';
 import { THEME_KEY } from '../web/shared/theme-key.js';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 // A page: its <html>, the system's preference, a storage (a Map-backed one, or one that throws), the listeners.
 function page({ system = false, stored = null, blocked = false } = {}) {
@@ -103,11 +103,12 @@ test('View ▾ Dark pins the look under the control key; another tab\'s storage 
   try {
     const p = page({ system: false });
     install(); // the builders need only createElement; viewMenu also takes the document's listeners
-    Object.assign(globalThis.document, { documentElement: p.root, addEventListener() {} });
+    Object.defineProperty(globalThis.document, 'documentElement', { value: p.root, configurable: true }); // the page's root, as viewMenu reads it
+    globalThis.document.addEventListener = () => {};
     const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
     const dark = pop.querySelectorAll('button').find((b) => b.textContent === 'Dark');
-    Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // the fake DOM has no classes
-    dark.dispatch('click');
+    Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // happy-dom has no classes
+    dark.dispatchEvent(new Event('click'));
     assert.equal(p.root.dataset.theme, 'dark');
     assert.equal(p.map.get(THEME_KEY), 'dark'); // the key the replay page's themeKey shares
     assert.equal(dark.lit, true);

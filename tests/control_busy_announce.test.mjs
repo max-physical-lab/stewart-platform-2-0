@@ -2,7 +2,7 @@
 // text, updates say nothing, the end says its outcome. The page has one status region; its messages are written in later tasks (a FIFO).
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows();
@@ -43,12 +43,12 @@ test('the lease take announces its wait through the page region: the start once,
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   t += 100;
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   await said('Take control: taking…');
   const before = region().textContent;
-  take.dispatch('click'); // swallowed while busy: nothing said
+  take.dispatchEvent(new Event('click')); // swallowed while busy: nothing said
   await wait(200);
   assert.equal(region().textContent, before, 'a press while the take waits says nothing');
   const mine = { lease: { holder: 3, who: null, ttl: 4 } };

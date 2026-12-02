@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { mock } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install, listeners } from './dom.mjs';
 import { POSE } from './control_golden_messages.mjs';
 import { confirmed } from './control_rows.mjs';
 
@@ -18,7 +18,7 @@ class FakeSocket {
 }
 globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'golden' };
-globalThis.document.hidden = true; // no playout: every message as it comes
+Object.defineProperty(document, 'hidden', { value: true, configurable: true }); // no playout: every message as it comes
 globalThis.document.addEventListener ??= () => {};
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
@@ -71,11 +71,11 @@ function desk() {
   return d;
 }
 const buttonNamed = (root, label) => [...root.querySelectorAll('button')].find((n) => n.textContent === label);
-const byAria = (root, label) => root.all().find((n) => n.attrs?.['aria-label'] === label);
+const byAria = (root, label) => root.querySelectorAll("*").find((n) => n.getAttribute?.('aria-label') === label);
 function click(root, label) {
   const b = buttonNamed(root, label) ?? byAria(root, label);
   if (!b) throw new Error(`no control "${label}"`);
-  b.dispatch('click');
+  b.dispatchEvent(new Event('click'));
 }
 
 // ---- lease (lease.js): the chip's renewal and its take ----
@@ -159,7 +159,6 @@ function chips() {
   const canvas = document.createElement('canvas');
   const wrap = document.createElement('div');
   wrap.append(canvas);
-  canvas.parentElement = wrap;
   const proto = Object.getPrototypeOf(canvas);
   proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, width: 1, height: 1 });
   globalThis.window ??= { addEventListener() {}, removeEventListener() {} };
@@ -203,9 +202,9 @@ function loopAt(elapsed) {
   const { link, wire } = line();
   const c = scriptCard(link.send);
   c.configure({ sway: 'sway' });
-  const box = c.root.all().find((n) => n.attrs?.type === 'checkbox');
+  const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
   box.checked = true;
-  box.dispatch('change');
+  box.dispatchEvent(new Event('change'));
   click(c.root, 'Run');
   c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
   c.frame(confirmed({ host: { script: { name: 'sway', elapsed, T: 10 } } }));
@@ -230,10 +229,10 @@ function applyCard(kind, edit) {
 }
 // the field of a preset's slider, by its label (the number box beside the range), set as a person would (its input event)
 function setField(root, label, value) {
-  const field = [...root.all()].find((n) => n.attrs?.['aria-label'] === `${label} value`); // the box beside the slider's range
+  const field = [...root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === `${label} value`); // the box beside the slider's range
   if (!field) throw new Error(`no field "${label}"`);
   field.value = value;
-  field.dispatch('input');
+  field.dispatchEvent(new Event('input'));
 }
 
 export const drivers = {
@@ -282,8 +281,8 @@ export const drivers = {
     const icon = document.createElement('div'); // the drop lands off the 0.1 grid: the page rounds it
     const ptr = { pointerId: 1, isPrimary: true, button: 0, target: { closest: () => null }, clientX: 0, clientY: 0, preventDefault() {} };
     attachWeight(icon, { plateXY: () => ({ xy: [10.26, 20.04] }) }, 100, { hover() {} }, { host: document.createElement('div'), enabled: () => true, send: link.send });
-    icon.listeners.pointerdown.forEach((f) => f(ptr));
-    icon.listeners.pointerup.forEach((f) => f(ptr));
+    listeners(icon, 'pointerdown').forEach((f) => f(ptr));
+    listeners(icon, 'pointerup').forEach((f) => f(ptr));
     return wire();
   },
   'disturb.tap': () => hand('hit', [], ev(0, 0)),
@@ -319,7 +318,7 @@ export const drivers = {
   'pitcher.kind': () => pitcher(WORLD, (root) => {
     const sel = [...root.querySelectorAll('select')].find((s) => s.children.some((o) => o.value === 'pingpong'));
     sel.value = 'pingpong';
-    sel.dispatch('change');
+    sel.dispatchEvent(new Event('change'));
   }),
   'pitcher.remove': () => pitcher(WORLD, (root) => click(root, 'Take the ball away')),
   'pitcher.flick': () => pitcher(WORLD, (root) => click(root, 'Flick')),
@@ -330,7 +329,7 @@ export const drivers = {
     tick(1000); // the hello's preview goes out first
     const sel = [...root.querySelectorAll('select')].find((s) => s.children.some((o) => o.value === 'speed'));
     sel.value = 'speed'; // the by select: a speed shot is sent with its speed
-    sel.dispatch('change');
+    sel.dispatchEvent(new Event('change'));
     tick(1000);
   }),
   'pitcher.roll-verified': () => pitcher({ ...WORLD, launch: LAUNCH, drop: { r_mm: 40 } }, (root) => {
@@ -342,23 +341,23 @@ export const drivers = {
   'lease.take-live': () => {
     const { wire, l } = leaseDriver((x) => x.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } }));
     const take = l.root.querySelector('button');
-    take.dispatch('click');
-    take.dispatch('click');
+    take.dispatchEvent(new Event('click'));
+    take.dispatchEvent(new Event('click'));
     return wire();
   },
   'lease.claim-lapsed': () => {
     const { wire, l } = leaseDriver((x) => x.frame({ lease: { holder: 7, who: 'bench', ttl: 0 } }));
-    l.root.querySelector('button').dispatch('click');
+    l.root.querySelector('button').dispatchEvent(new Event('click'));
     return wire();
   },
 
   'power.enable': () => powerDriver('off', { ...ON, enable: null }, (r) => click(r, 'Enable')),
   'power.release-arm': () => powerDriver('on', ON, (r) => click(r, 'Release')),
-  'power.release': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Release'); b.dispatch('click'); b.dispatch('click'); }),
+  'power.release': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Release'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
   'power.stop': () => powerDriver('on', ON, (r) => click(r, 'E-stop')),
   'power.clear': () => powerDriver('fault', { ...ON, clear: null }, (r) => click(r, 'Clear')),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
-  'power.landing': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatch('click'); b.dispatch('click'); }),
+  'power.landing': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
 
   'script.run': () => {
     const { link, wire } = line();
@@ -378,9 +377,9 @@ export const drivers = {
     const { link, wire } = line();
     const c = scriptCard(link.send);
     c.configure({ sway: 'sway' });
-    const box = c.root.all().find((n) => n.attrs?.type === 'checkbox');
+    const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
     box.checked = true;
-    box.dispatch('change');
+    box.dispatchEvent(new Event('change'));
     click(c.root, 'Run');
     c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
     c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 10.6, T: 10 } } })); // ended past T + LOOP_REST: the re-run
@@ -391,7 +390,7 @@ export const drivers = {
     const { link, wire } = line();
     const m = movePanel({ running: link.up, go: (target, speed) => link.send({ type: 'move', target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
     m.verdict('clear');
-    m.tail[1].dispatch('click');
+    m.tail[1].dispatchEvent(new Event('click'));
     return wire();
   },
 
@@ -407,17 +406,17 @@ export const drivers = {
     const { link, wire } = line();
     const p = pauseControl((on) => cmd.run(link.send, 'sim', 'pause', { on }), { up: link.up });
     p.hello({ sim: {} });
-    p.button.dispatch('click');
+    p.button.dispatchEvent(new Event('click'));
     return wire();
   },
   'sim.resume': () => {
     const { link, wire } = line();
     const p = pauseControl((on) => cmd.run(link.send, 'sim', 'pause', { on }), { up: link.up });
     p.hello({ sim: {} });
-    p.button.dispatch('click'); // the pause: asked
+    p.button.dispatchEvent(new Event('click')); // the pause: asked
     p.frame(confirmed({ paused: true, sim: { paused: true } })); // the host says paused: the badge's Resume is the press
     wire();
-    buttonNamed(p.badge, 'Resume').dispatch('click');
+    buttonNamed(p.badge, 'Resume').dispatchEvent(new Event('click'));
     return wire();
   },
 
@@ -434,7 +433,7 @@ export const drivers = {
 
   'cal.fit': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => click(r, 'Fit')),
   'cal.lens-record': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => {
-    r.all().find((n) => n.attrs?.placeholder === 'lens name').value = 'bench';
+    r.querySelectorAll("*").find((n) => n.getAttribute?.('placeholder') === 'lens name').value = 'bench';
     click(r, 'Record lens');
   }),
   'cal.status': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => click(r, 'Reload')),
@@ -451,17 +450,17 @@ export const drivers = {
   'cal.vision-apply': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Calibrate')),
   'cal.vision-tau': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Measure τ')),
   'cal.current-blank': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => {
-    const box = r.all().find((n) => n.attrs?.type === 'number' || n.attrs?.class?.includes('num') && n.tagName === 'INPUT');
+    const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
     box.value = '';
-    box.dispatch('input');
+    box.dispatchEvent(new Event('input'));
     click(r, 'Set');
   }),
   'cal.panel-poll': () => { const { link, wire } = line(); const p = calibratePanel(desk(), { send: link.send }); p.hello({ verbs: [] }); p.active(true); return wire(); },
   'cal.current-change': () => calibrateDriver((send) => { const c = legsCard({ send, rev: () => REV }); c.update(STATUS); return c.root; }, (r) => {
-    const box = r.all().find((n) => n.attrs?.type === 'number' || n.attrs?.class?.includes('num') && n.tagName === 'INPUT');
+    const box = r.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'number' || n.className.includes('num') && n.tagName === 'INPUT');
     box.value = '';
-    box.dispatch('input'); // blank: the change will be read
-    box.dispatch('change');
+    box.dispatchEvent(new Event('input')); // blank: the change will be read
+    box.dispatchEvent(new Event('change'));
   }),
   'cal.vision-read': () => calibrateDriver((send) => visionCal({ send }), (v) => v.read()),
   'cal.vision-read-since': () => calibrateDriver((send) => { const v = visionCal({ send }); v.update({ rows: [{ at: 1000.5, ok: false, why: 'board not detected' }] }); return v; }, (v) => v.read()),

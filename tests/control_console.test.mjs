@@ -1,22 +1,21 @@
-// The console (web/control/console.js) on a fake DOM: no E-stop and no mode pills (user 11-30: the Power card's E-stop,
+// The console (web/control/console.js) on happy-dom: no E-stop and no mode pills (user 11-30: the Power card's E-stop,
 // Pose control's mode switch: control_modeswitch.test.mjs); End loads keeps its room; a refusal's words show in its status line; a sim has TIME and TOOL and no LINK, a real machine the other way round;
 // View ▾'s help is grouped (a heading and a list per group).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
-// the fake nodes lack the few DOM calls the console makes on placement and hit tests
+// happy-dom nodes lack the few DOM calls the console makes on placement and hit tests
 const proto = document.createElement('div').constructor.prototype;
-proto.contains = function contains(n) { return n === this || [...this.all()].includes(n); };
+proto.contains = function contains(n) { return n === this || [...this.querySelectorAll("*")].includes(n); };
 proto.getBoundingClientRect = () => ({ left: 0, right: 0, top: 0, bottom: 0 });
 const appended = [];
 const noop = () => {};
 const mq = () => ({ matches: false, addEventListener: noop });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener: noop, innerWidth: 1280 },
   localStorage: { getItem: () => null, setItem: noop, removeItem: noop } });
-document.body = { append: (...n) => appended.push(...n.filter((x) => x.attrs?.['data-kit'] !== 'reasons')) }; // the kit's reason box is not the console's
-document.documentElement = { dataset: {}, style: { setProperty: noop } };
+document.body.append = (...n) => appended.push(...n.filter((x) => x.getAttribute?.('data-kit') !== 'reasons')); // the kit's reason box is not the console's
 document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('../web/control/console.js');
 const { machinePill } = await import('../web/control/machinepill.js');
@@ -25,7 +24,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const feed = { span: () => 1, setSpan: noop, onSpan: noop };
 const bar = () => makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button') });
-const every = (root) => [root, ...root.all()];
+const every = (root) => [root, ...root.querySelectorAll("*")];
 const find = (root, pred) => every(root).find(pred);
 const button = (label) => find(appended.find((n) => cls(n, 'console')), (n) => n.tagName === 'BUTTON' && n.textContent === label);
 const cls = (n, c) => n.className.split(' ').includes(c);
@@ -36,7 +35,7 @@ test('the console has no E-stop and no mode pills: the Power card has the one E-
   appended.length = 0;
   const b = bar();
   assert.equal(button('E-stop'), undefined);
-  assert.equal(find(appended.find((n) => cls(n, 'console')), (n) => n.attrs?.['data-verb'] === 'mode'), undefined);
+  assert.equal(find(appended.find((n) => cls(n, 'console')), (n) => n.getAttribute?.('data-verb') === 'mode'), undefined);
   b.lock('Not connected to the host');
 });
 
@@ -53,7 +52,7 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
   assert.equal(end.getAttribute('aria-disabled'), 'true', 'no load acts: locked');
   b.loads(true);
   assert.equal(end.getAttribute('aria-disabled'), null, 'a load acts: unlocked');
-  end.dispatch('click');
+  end.dispatchEvent(new Event('click'));
   assert.equal(ends, 1);
 });
 
@@ -97,7 +96,7 @@ test('the tool icons are SVG in the SVG namespace: icon() declares it, so the pa
   assert.match(icon('move', 15), /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" /);
   const b = bar();
   b.tools({ use: () => ({ ok: true }), tool: () => 'move', onTool: (fn) => fn('move', true), reason: () => null });
-  const svgs = every(b.root).filter((n) => n.tagName === 'SVG');
+  const svgs = every(b.root).filter((n) => n.localName === 'svg'); // an SVG element's tagName keeps its case (svg)
   assert.equal(svgs.length, 2, 'Move and Hand each carry one pictogram');
   for (const s of svgs) assert.equal(s.namespaceURI, SVG_NS);
 });
@@ -111,12 +110,12 @@ test('End loads: locked with the reason until a load acts; a locked press does n
   assert.equal(end.getAttribute('aria-disabled'), 'true');
   assert.match(end.title, /no load is acting/);
   assert.equal(end.getAttribute('data-off'), null, 'no data-off hack');
-  end.dispatch('click');
+  end.dispatchEvent(new Event('click'));
   assert.equal(ended, 0);
   c.loads(true);
   assert.equal(end.getAttribute('aria-disabled'), null);
   assert.equal(end.title, 'end every load and take the weight off');
-  end.dispatch('click');
+  end.dispatchEvent(new Event('click'));
   assert.equal(ended, 1);
   c.loads(false);
   assert.equal(end.getAttribute('aria-disabled'), 'true');
@@ -139,17 +138,17 @@ test('the time scale is a tagged kit range: it settles near a power of two, read
   const asked = [];
   const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
   b.configure({ kMax: 64, disturb: false }, 'sim');
-  const every2 = [b.root, ...b.root.all()];
+  const every2 = [b.root, ...b.root.querySelectorAll("*")];
   const range = every2.find((n) => n.id === 'rate');
   const out = every2.find((n) => n.id === 'rate-out');
   assert.equal(range.getAttribute('data-verb'), 'sim.timescale');
   assert.equal(range.getAttribute('data-widget'), 'bar.rate');
   range.value = '0.95'; // of the 0..6 track: a value 0.05 short of 1 settles on 1 (2×)
-  range.dispatch('input');
+  range.dispatchEvent(new Event('input'));
   assert.equal(out.textContent, '2.0×');
-  range.dispatch('change');
+  range.dispatchEvent(new Event('change'));
   assert.deepEqual(asked, [2]);
-  range.dispatch('dblclick');
+  range.dispatchEvent(new Event('dblclick'));
   assert.equal(out.textContent, '1.0×');
   assert.deepEqual(asked, [2, 1], 'a double-click asks 1×');
 });
@@ -159,12 +158,12 @@ test('a double-click on the time scale resets the slider to 1× (range value 0) 
   const asked = [];
   const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
   b.configure({ kMax: 64, disturb: false }, 'sim');
-  const range = [b.root, ...b.root.all()].find((n) => n.id === 'rate');
+  const range = [b.root, ...b.root.querySelectorAll("*")].find((n) => n.id === 'rate');
   range.value = '0.95';
-  range.dispatch('input');
-  range.dispatch('change');
+  range.dispatchEvent(new Event('input'));
+  range.dispatchEvent(new Event('change'));
   assert.notEqual(range.value, '0');
-  range.dispatch('dblclick');
+  range.dispatchEvent(new Event('dblclick'));
   assert.equal(range.value, '0', 'the slider is at 1×');
   assert.equal(asked.at(-1), 1, 'and 1× is what the host is asked for');
 });
@@ -174,10 +173,10 @@ test('a double-click on the time scale on a machine that cannot run 1× asks for
   const asked = [];
   const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
   b.configure({ kMax: 0.5, disturb: false }, 'sim');
-  const every2 = [b.root, ...b.root.all()];
+  const every2 = [b.root, ...b.root.querySelectorAll("*")];
   const range = every2.find((n) => n.id === 'rate');
   const out = every2.find((n) => n.id === 'rate-out');
-  range.dispatch('dblclick');
+  range.dispatchEvent(new Event('dblclick'));
   assert.deepEqual(asked, [0.5], 'asks for kMax (2^-1), the fastest this machine runs');
   assert.equal(out.textContent, '0.50×', 'the readout shows the fastest');
   assert.notEqual(asked.at(-1), 1, 'not 1×');

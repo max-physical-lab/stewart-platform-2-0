@@ -1,9 +1,10 @@
-// The fake DOM's fidelity (tests/fake_dom.mjs): the controls behave as a browser's do where the panels depend on it, so a test on the
+// The DOM the page's tests run on (tests/dom.mjs, happy-dom): the behaviours the panels depend on, as a browser has them. These were the
+// fake DOM's fidelity checks; happy-dom keeps each of them, so they now pin the engine the tests use.
 // fake proves what the browser would do: a range's value is clamped to [min, max] and snapped to its step; a select selects its first
 // option when none is picked, and an unknown value selects none; removing the hidden attribute shows the element again.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const make = (tag, attrs = {}) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };
@@ -80,9 +81,9 @@ test('options appended to a select with no selection select its first option, as
 test('insertBefore with a reference that is not a child throws and moves nothing; a null reference appends', () => {
   const p = make('div'), a = make('span'), b = make('span'), stray = make('span'), n = make('i');
   p.append(a, b);
-  assert.throws(() => p.insertBefore(n, stray), /NotFoundError/);
+  assert.throws(() => p.insertBefore(n, stray), /not a child of this node/); // happy-dom's message (its DOMException carries no NotFoundError name)
   assert.deepEqual(p.children, [a, b], 'nothing moved');
-  assert.equal(n.parentNode, undefined, 'the node was not taken');
+  assert.equal(n.parentNode, null, 'the node was not taken');
   p.insertBefore(n, null);
   assert.deepEqual(p.children, [a, b, n], 'null: appended');
   const em = make('em');
@@ -90,9 +91,10 @@ test('insertBefore with a reference that is not a child throws and moves nothing
   assert.equal(p.children[1], em, 'a child reference: before it');
 });
 
+// focus needs a node on the page (a browser focuses only a connected node): every tree here hangs off the body
 test('a node that leaves the page takes the focus with it: the body has it then', () => {
-  document.activeElement = null;
   const outer = make('div'), p = make('div'), b = make('button');
+  document.body.append(outer);
   outer.append(p);
   p.append(b);
   b.focus();
@@ -108,6 +110,7 @@ test('a node that leaves the page takes the focus with it: the body has it then'
 
   const d = make('button');
   p.append(d);
+  outer.append(p);
   d.focus();
   d.remove();
   assert.equal(document.activeElement, document.body);
@@ -119,20 +122,23 @@ test('a node that leaves the page takes the focus with it: the body has it then'
 });
 
 test('focus() does nothing on a hidden node (or one below a hidden node) or a natively disabled one; aria-disabled stays focusable', () => {
-  document.activeElement = null;
   const hidden = make('button', { hidden: '' });
+  document.body.append(hidden);
   hidden.focus();
-  assert.equal(document.activeElement, null, 'hidden: not focused');
+  assert.equal(document.activeElement, document.body, 'hidden: not focused');
   const parent = make('div', { hidden: '' }), inner = make('button');
+  document.body.append(parent);
   parent.append(inner);
   inner.focus();
-  assert.equal(document.activeElement, null, 'below a hidden node: not focused');
+  assert.equal(document.activeElement, document.body, 'below a hidden node: not focused');
   const off = make('button');
   off.disabled = true;
+  document.body.append(off);
   off.focus();
-  assert.equal(document.activeElement, null, 'natively disabled: not focused');
+  assert.equal(document.activeElement, document.body, 'natively disabled: not focused');
   const locked = make('button');
   locked.setAttribute('aria-disabled', 'true');
+  document.body.append(locked);
   locked.focus();
   assert.equal(document.activeElement, locked, 'aria-disabled: still focusable (the kit\'s lock)');
 });

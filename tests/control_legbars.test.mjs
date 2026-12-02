@@ -2,7 +2,7 @@
 // in degrees, the same for a simulated frame and a real one; none while either side is unknown.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { legBars, legLag } = await import('../web/control/panels/legbars.js');

@@ -1,9 +1,9 @@
-// The control page's inputs on the kit (web/control/move.js speed, panels/legs.js numbers) on tests/fake_dom.mjs: the speed is a kit
+// The control page's inputs on the kit (web/control/move.js speed, panels/legs.js numbers) on tests/dom.mjs (happy-dom): the speed is a kit
 // slider on its 5 % grid with a percentage readout that follows a drag; the legs' typed values are kept as typed (the host checks
 // them, not the box), and the bounds from hello reach the boxes.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -20,7 +20,7 @@ test('the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a 
   assert.equal(range.getAttribute('max'), '100');
   assert.equal(out.textContent, '60 %');
   range.value = '75';
-  range.dispatch('input');
+  range.dispatchEvent(new Event('input'));
   assert.equal(out.textContent, '75 %');
 });
 
@@ -38,8 +38,8 @@ test('the legs\' typed values are kept as typed, past the bounds too; hello sets
   assert.equal(to.getAttribute('max'), '60');
   assert.equal(peak.getAttribute('max'), '20');
   to.value = '120';
-  to.dispatch('change');
-  root.querySelectorAll('button')[0].dispatch('click'); // arrive
+  to.dispatchEvent(new Event('change'));
+  root.querySelectorAll('button')[0].dispatchEvent(new Event('click')); // arrive
   assert.equal(sent.length, 1);
   assert.equal(sent[0].to, 120, 'the typed value, past the bound, is sent as typed');
 });

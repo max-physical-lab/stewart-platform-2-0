@@ -3,7 +3,7 @@
 // Stop stays pressable whatever the state (only the link locks it). A card built alone (no page) is open (gate.js openGate).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows();
 

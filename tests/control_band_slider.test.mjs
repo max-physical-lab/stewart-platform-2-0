@@ -3,13 +3,13 @@
 // re-spans, and a refused span leaves the slider as it was.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { slider } = await import('../web/control/ui.js');
 
 const make = (o = {}) => slider({ label: 'x', unit: 'mm', min: 0, max: 20, step: 0.5, value: 5, onInput: () => {}, ...o });
-const type = (box, text) => { box.value = text; box.dispatch('input'); };
+const type = (box, text) => { box.value = text; box.dispatchEvent(new Event('input')); };
 
 test('a typed value beyond the track reaches onInput unclamped when no wall holds it', () => {
   const seen = [];
@@ -35,7 +35,7 @@ test('a wall still clamps a typed value, and the box keeps the text until change
   assert.deepEqual(seen, [5], 'the walled value reaches onInput');
   assert.equal(s.num.value, '35', 'the box keeps the typed text while the user types');
   assert.equal(s.range.value, '5', 'the thumb shows the walled value');
-  s.num.dispatch('change');
+  s.num.dispatchEvent(new Event('change'));
   assert.equal(s.num.value, '5', 'the box is rewritten on change');
 });
 
@@ -45,7 +45,7 @@ test('a zero-width track builds, re-spans and paints nothing without a throw', (
   s.band({ lo: 0, hi: 0 });
   assert.equal(s.range.style['--band-bg'], undefined);
   s.span(0, 10);
-  assert.equal(s.range.attrs.max, '10');
+  assert.equal(s.range.getAttribute('max'), '10');
   s.span(7, 7);
   assert.equal(s.get(), 5, 'the value is kept beyond the new ends (overflow)');
 });
@@ -56,8 +56,8 @@ test('a refused span (lo above hi) throws and leaves the slider and its band as 
   const before = s.range.style['--band-bg'];
   assert.throws(() => s.span(9, 2));
   assert.equal(s.get(), 4);
-  assert.equal(s.range.attrs.max, '10');
+  assert.equal(s.range.getAttribute('max'), '10');
   assert.equal(s.range.style['--band-bg'], before);
   s.span(0, 8); // and the next span still works
-  assert.equal(s.range.attrs.max, '8');
+  assert.equal(s.range.getAttribute('max'), '8');
 });

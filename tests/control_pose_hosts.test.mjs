@@ -52,7 +52,7 @@ test('the walls reply is read as whose the target was when they were asked (aske
   await tick(); // the host's
   p.ask(); // asked as the host's
   ranges[5].value = '33';
-  ranges[5].dispatch('input'); // the user's now (closes), no new ask yet
+  ranges[5].dispatchEvent(new Event('input')); // the user's now (closes), no new ask yet
   await tick();
   p.ranges({ pose: rest, refused: 'L1 R1 limit' }); // the reply to the ask above
   assert.match(p.root.textContent, /outside the motion space: the platform rests here/);

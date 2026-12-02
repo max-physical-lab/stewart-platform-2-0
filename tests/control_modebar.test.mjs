@@ -2,12 +2,12 @@
 // a mode the readiness says may not run is disabled, its title the host's words verbatim; the page's own gate comes first.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const mq = () => ({ matches: false, addEventListener() {} });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener() {}, innerWidth: 1200 }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
-Object.assign(document, { addEventListener() {}, body: document.createElement('body'), documentElement: Object.assign(document.createElement('html'), { dataset: {} }) });
+document.addEventListener = () => {}; document.body.replaceChildren();
 const { gate, lockModes, modeList, newer } = await import('../web/control/modebar.js');
 const { modeSwitch } = await import('../web/control/modeswitch.js');
 
@@ -17,7 +17,7 @@ const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary:
 const MISS = [{ code: 'stage_max', why: 'not on the real machine yet', hint: null }, { code: 'camera', why: 'no camera', hint: null }];
 const READY = { rev: 1, modes: { idle: { ok: true, missing: [] }, move: { ok: true, missing: [] }, balance: { ok: false, missing: MISS } } };
 const bar = () => modeSwitch({ modes: modeList(HELLO), onMode() {} });
-const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.attrs['data-mode'] !== undefined);
+const pills = (b) => b.root.querySelectorAll('button').filter((p) => p.hasAttribute('data-mode'));
 
 // a kit control's lock is aria-disabled (it stays focusable); the reason sits outside the button
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';

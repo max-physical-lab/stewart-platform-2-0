@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
@@ -35,10 +35,10 @@ const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
-const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === v);
+const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === v);
 const byText = (root, t) => root.querySelectorAll('button').find((b) => b.textContent === t);
 const busy = (b) => b.getAttribute('aria-busy') === 'true';
-const click = (b) => b.dispatch('click');
+const click = (b) => b.dispatchEvent(new Event('click'));
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 const HOST = (f) => ({ host: f });
 const ALLOW = { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: { legs: [2] } };
@@ -274,7 +274,7 @@ test('Go: the planning shows on the press frame; the certifying percent shows it
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
   p.verdict('clear');
-  p.tail[1].dispatch('click');
+  p.tail[1].dispatchEvent(new Event('click'));
   assert.equal(sent.length, 1);
   assert.match(job.textContent, /^planning · /, 'the same frame as the press');
   p.progress(null, { kind: 'move', name: 'move', percent: 40 });

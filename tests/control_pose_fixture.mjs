@@ -1,5 +1,5 @@
-// The Target window on a fake DOM (tests/control_pose*.test.mjs share it).
-import { install } from './fake_dom.mjs';
+// The Target window on happy-dom (tests/control_pose*.test.mjs share it).
+import { install } from './dom.mjs';
 
 install();
 const { posePanel } = await import('../web/control/pose.js');
@@ -27,12 +27,12 @@ export function panel(host = () => ({ ok: true, joints: J }), extent = EXTENT) {
   });
   p.root.prepend(...p.end); // the card's head (mini, hint), where Pose control puts them
   p.redraw();
-  const boxes = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'number'); // x y z roll pitch yaw
-  const ranges = p.root.querySelectorAll('input').filter((i) => i.attrs.type === 'range');
+  const boxes = p.root.querySelectorAll('input').filter((i) => i.getAttribute('type') === 'number'); // x y z roll pitch yaw
+  const ranges = p.root.querySelectorAll('input').filter((i) => i.getAttribute('type') === 'range');
   const rest = p.root.querySelectorAll('button').find((b) => b.textContent === 'Rest'); // the Rest button: the rest pose as the target
   return { p, calls, boxes, ranges, rest };
 }
 
 export const WALLS = { pose: HOME, lo: [-10, -10, -20, -5, -5, -5], hi: [10, 10, 60, 5, 5, 5],
   why: { lo: ['x', 'y', 'z', 'r', 'p', 'w'], hi: ['x', 'y', 'z', 'r', 'p', 'w'] } };
-export const drag = (ranges, k, x) => { ranges[k].value = String(x); ranges[k].dispatch('input'); };
+export const drag = (ranges, k, x) => { ranges[k].value = String(x); ranges[k].dispatchEvent(new Event('input')); };

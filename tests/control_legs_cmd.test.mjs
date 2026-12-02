@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import './control_rows.mjs'; // a fresh in-flight store per test
 
 install();
@@ -23,7 +23,7 @@ function card(rows) {
   cmd.run = (...a) => { runs.push(a.slice(1, 4)); return run(...a); };
   let spec = null;
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
-  const all = [spec.body[0], ...spec.body[0].all()];
+  const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   panel.hello({ moveLimits: LIM });
   const button = (label) => all.find((n) => n.textContent === label);
   const say = all.find((n) => n.className === 'line');
@@ -38,7 +38,7 @@ test('the bench exports no test-only builder: trimMsg and currentMsg are gone', 
 test('every legs command goes through cmd.run: arrive, roundtrip, move all, pause, resume', () => {
   const c = card(ROWS);
   try {
-    for (const label of ['arrive', 'roundtrip', 'move all', 'pause', 'resume']) c.button(label).dispatch('click');
+    for (const label of ['arrive', 'roundtrip', 'move all', 'pause', 'resume']) c.button(label).dispatchEvent(new Event('click'));
     assert.deepEqual(c.runs.map((r) => [r[0], r[1]]), [['script', null], ['script', null], ['move', null], ['script', 'pause'], ['script', 'resume']]);
     assert.equal(c.sent.length, 5);
     assert.deepEqual(c.sent.map((m) => m.type), ['script', 'script', 'move', 'script', 'script']);
@@ -48,7 +48,7 @@ test('every legs command goes through cmd.run: arrive, roundtrip, move all, paus
 test('a legs command the page cannot build shows its refusal on the card, and nothing is sent', () => {
   const c = card(ROWS.filter((r) => r.type !== 'move'));
   try {
-    c.button('move all').dispatch('click');
+    c.button('move all').dispatchEvent(new Event('click'));
     assert.match(c.say.textContent, /not on this machine/);
     assert.equal(c.sent.length, 0);
   } finally { c.restore(); }
@@ -57,9 +57,9 @@ test('a legs command the page cannot build shows its refusal on the card, and no
 test('a refusal stays on the line; the next command that is sent clears it', () => {
   const c = card(ROWS.filter((r) => r.type !== 'move'));
   try {
-    c.button('move all').dispatch('click');
+    c.button('move all').dispatchEvent(new Event('click'));
     assert.match(c.say.textContent, /not on this machine/);
-    c.button('pause').dispatch('click');
+    c.button('pause').dispatchEvent(new Event('click'));
     assert.equal(c.say.textContent, '', 'a sent command clears the line');
     assert.equal(c.sent.length, 1);
   } finally { c.restore(); }

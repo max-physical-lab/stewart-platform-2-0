@@ -3,7 +3,7 @@
 // sites that compute with it (sigText is the text of the same number).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { sigValue, sigText } = await import('../web/control/units.js');

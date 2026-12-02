@@ -1,8 +1,8 @@
-// The Move card's lines (web/control/move.js) on a fake DOM: Go and what it waits for, the plan, the job's row (its planning, then the
+// The Move card's lines (web/control/move.js) on happy-dom: Go and what it waits for, the plan, the job's row (its planning, then the
 // move: this page's and another page's), and where each line ends.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { cmd } from '../web/control/proto/cmd.js';
@@ -24,7 +24,7 @@ function card({ up = true } = {}) {
     job: () => (job.hidden ? '' : job.textContent) };
 }
 const PLAN = { T: 1.25, Tmin: 0.5, binding: { kind: 'speed', leg: 2 } };
-const click = (b) => b.dispatch('click');
+const click = (b) => b.dispatchEvent(new Event('click'));
 
 test('Go checks the target first when it has no verdict, and goes when the verdict is clear', () => {
   const c = card();
@@ -185,7 +185,7 @@ test('the speed slider carries its tooltip (retitle) from the start and through 
   const tip = 'speed: the share of the fastest move the drives allow';
   assert.equal(range.getAttribute('title'), tip);
   range.value = '30';
-  range.dispatch('input');
+  range.dispatchEvent(new Event('input'));
   assert.equal(range.getAttribute('title'), tip, 'the drag keeps the tooltip');
   assert.equal(out.textContent, '30 %');
 });

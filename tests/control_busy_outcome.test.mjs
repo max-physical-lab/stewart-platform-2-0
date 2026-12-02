@@ -3,7 +3,7 @@
 // it), "refused", or "timed out". Also the script's end: a Run that finishes between two frames (it ran, then no script) is confirmed.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, endWord } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
@@ -28,8 +28,8 @@ async function said(want) {
   }
 }
 const byText = (root, t) => root.querySelectorAll('button').find((b) => b.textContent === t);
-const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === v);
-const click = (b) => b.dispatch('click');
+const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === v);
+const click = (b) => b.dispatchEvent(new Event('click'));
 const busy = (b) => b.getAttribute('aria-busy') === 'true';
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
@@ -167,7 +167,7 @@ test('Take control of a lapsed lease (its key is claim, not claim.take): the end
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame(confirmed({ lease: { holder: 7, who: 'bench', ttl: 0 } }));
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   assert.equal(busy(take), true, 'the one press of a lapsed lease asks (claim)');
   await said('Take control: taking…');
   inflight.refuse('claim', null);

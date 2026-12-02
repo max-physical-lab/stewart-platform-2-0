@@ -1,10 +1,10 @@
-// The Components menu's rows (web/control/library.js update) on tests/fake_dom.mjs: a row for a window this machine cannot use is
+// The Components menu's rows (web/control/library.js update) on tests/dom.mjs (happy-dom): a row for a window this machine cannot use is
 // hidden and shown again when it is offered; a row's wait pill shows its text while the window waits and hides when it does not;
 // a row's pressed look is its aria-pressed alone (no .on class: the kit's state, the CSS keys on it), after a press and after the window is taken off or put on the desk;
 // a row's title follows its window's (a re-added window's new title shows).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const proto = Object.getPrototypeOf(document.createElement('div'));
@@ -25,7 +25,7 @@ test('a row for a window this machine cannot use is hidden, and shown again when
   td.add({ id: 'now', title: 'Now' });
   td.tabs.offer({ pitcher: true, now: true });
   const m = libraryMenu(td);
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   const row = rowOf(m, 'Pitcher');
   assert.equal(row.hidden, false, 'offered: shown');
   td.tabs.offer({ pitcher: false });
@@ -40,7 +40,7 @@ test('the wait pill shows its text while the window waits, and hides when the wi
   const w = td.add({ id: 'calibrate', title: 'Calibrate' });
   td.tabs.offer({ calibrate: true });
   const m = libraryMenu(td);
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   const row = rowOf(m, 'Calibrate');
   assert.equal(waitOf(row).hidden, true, 'no wait while the window shows');
   assert.equal(waitOf(row).textContent, '');
@@ -59,11 +59,11 @@ test('a row\'s aria-pressed is its look (no .on class): after a press, and when 
   td.add({ id: 'drives', title: 'Drives' }); // waits in the menu
   td.tabs.offer({ now: true, drives: true });
   const m = libraryMenu(td);
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   const now = rowOf(m, 'Now'), drives = rowOf(m, 'Drives');
   assert.equal(lit(now), 'true');
   assert.equal(lit(drives), 'false');
-  drives.dispatch('click');
+  drives.dispatchEvent(new Event('click'));
   assert.equal(lit(drives), 'true', 'pressed: on the desk, aria-pressed says so');
   td.tabs.away('now', true);
   assert.equal(lit(now), 'false', 'taken off the desk from elsewhere: aria-pressed says so');
@@ -76,7 +76,7 @@ test('a row\'s title follows its window: a re-added window\'s new title shows in
   td.add({ id: 'drives', title: 'Drives' });
   td.tabs.offer({ drives: true });
   const m = libraryMenu(td);
-  m.fab.dispatch('click');
+  m.fab.dispatchEvent(new Event('click'));
   assert.ok(rowOf(m, 'Drives'));
   td.add({ id: 'drives', title: 'Drives 2' });
   td.tabs.offer({ drives: true });

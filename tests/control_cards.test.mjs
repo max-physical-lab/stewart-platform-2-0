@@ -1,8 +1,8 @@
-// The Script and Power cards' lines on a fake DOM (web/control/scriptcard.js, power.js): what a frame leaves of a
+// The Script and Power cards' lines on happy-dom (web/control/scriptcard.js, power.js): what a frame leaves of a
 // run that is not this page's, and how long a refusal's words last.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { inflight } from '../web/control/proto/inflight.js';
@@ -23,8 +23,8 @@ test('Run while another page\'s script is still going: that script is not this o
   const sent = [];
   const c = scriptCard((m) => sent.push(m));
   c.configure({ sway: 'sways', fast: 'fast' });
-  c.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox').checked = true; // loop
-  button(c.root, 'Run').dispatch('click');
+  c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
+  button(c.root, 'Run').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'script', name: 'sway' }]);
   c.frame(frame(running('fast', 1))); // the other page's, until the host takes this one over
   c.frame(frame(running('fast', 1.02)));
@@ -40,7 +40,7 @@ test('a script run by another page is not looped by this one', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(m));
   c.configure({ sway: 'sways' });
-  c.root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox').checked = true;
+  c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true;
   c.frame(frame(running('sway', 1)));
   c.frame(frame(running('sway', 6)));
   assert.equal(sent.length, 0);
@@ -59,7 +59,7 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
   assert.match(said(c.root).textContent, /not while the pose is unknown/);
   c.frame(POWER('enabling'));
   assert.equal(said(c.root).textContent, '');
-  button(c.root, 'E-stop').dispatch('click');
+  button(c.root, 'E-stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
 });
 
@@ -81,12 +81,12 @@ test('pauseControl: the button asks for the opposite of what is shown, frames an
   const c = pauseControl((on) => cmd.run((m) => asks.push(m.on), 'sim', 'pause', { on }));
   c.hello({ paused: false });
   assert.equal(c.paused(), false);
-  c.button.dispatch('click');
+  c.button.dispatchEvent(new Event('click'));
   assert.deepEqual(asks, [true]);
   assert.equal(c.paused(), true); // pausing: a target sent now would be refused
   c.frame(confirmed({ paused: true, t: 1.5 }));
   assert.equal(c.badge.hidden, false);
-  c.button.dispatch('click');
+  c.button.dispatchEvent(new Event('click'));
   assert.deepEqual(asks, [true, false]); // paused: the button resumes
   c.hello(null);
   assert.equal(c.button.hidden, true); // a real machine: nothing to pause

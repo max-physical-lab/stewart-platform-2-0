@@ -4,7 +4,7 @@
 // leaves no planning row; a shown command is not overwritten; Stop and E-stop are sent again; a float timescale is shown.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, makeInflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
@@ -28,10 +28,10 @@ const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 const { pauseControl } = await import('../web/control/pause.js');
 const { arrivalStamped } = await import('../web/control/link.js');
-const click = (b) => b.dispatch('click');
+const click = (b) => b.dispatchEvent(new Event('click'));
 const button = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
-const verb = (root, v) => root.querySelectorAll('button').find((b) => b.attrs['data-verb'] === v);
-const checkbox = (root) => root.querySelectorAll('input').find((i) => i.attrs.type === 'checkbox');
+const verb = (root, v) => root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === v);
+const checkbox = (root) => root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox');
 
 test('the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands', () => {
   const sent = [];
@@ -129,7 +129,7 @@ test('the planned reply ends the Go wait (shown), and the row says it was planne
 test('Pause: the press shows its asking state; the lapse with no frame repaints the host\'s state (through the store)', () => {
   const sent = [], keys = [];
   document.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
-  document.body = document.createElement('body');
+  document.body.replaceChildren();
   const press = (key) => keys.forEach((fn) => fn({ key, target: document.createElement('div'), preventDefault() {} }));
   const pc = pauseControl((on) => cmd.run((m) => sent.push(m.on), 'sim', 'pause', { on }), { up: () => true }); // main.js: the sim's pause through cmd.run
   pc.hello({ paused: false, t: 0 });

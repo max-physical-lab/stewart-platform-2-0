@@ -3,7 +3,7 @@
 // (tests/control_notice_ast.test.mjs) keeps the roles in notice/; this file checks the nodes that carry them.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 
@@ -18,7 +18,7 @@ const { nowPanel } = await import('../web/control/panels/now.js');
 // the desk stub: each window is a section holding its head, body and end (as the desk lays them out); the last one is kept for the Now panel
 let lastWindow = null;
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.head ?? []), ...(o.body ?? [])); lastWindow = root; return { root }; } };
-const every = (root) => [root, ...root.all()];
+const every = (root) => [root, ...root.querySelectorAll('*')];
 // the elements that hold `text` themselves (the deepest: an ancestor holds it only through its child; a text node is not a line)
 const holders = (root, text) => every(root).filter((n) => n.tagName !== '#TEXT' && n.textContent === text && !(n.children ?? []).some((c) => c.tagName !== '#TEXT' && c.textContent === text));
 

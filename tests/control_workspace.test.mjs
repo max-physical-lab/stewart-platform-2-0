@@ -1,9 +1,9 @@
-// The component library (web/control/library.js) and the ⌘K palette (web/control/palette.js), on tests/fake_dom.mjs: a window shows
+// The component library (web/control/library.js) and the ⌘K palette (web/control/palette.js), on tests/dom.mjs (happy-dom): a window shows
 // while it is on the desk and its panel wants it; the palette lists the hello's verbs (not a list of its own), filters them, and
 // moves to a verb's control only when the page has one (it never sends a verb).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const stored = new Map();
@@ -53,17 +53,17 @@ test('the palette lists the hello’s verbs, filters them, and moves to a contro
   const p = palette({ verbs: () => verbs });
   p.open(true);
   assert.equal(p.isOpen(), true);
-  const keys = () => [p.root, ...p.root.all()].filter((n) => n.attrs?.['data-verb']).map((n) => n.attrs['data-verb']);
+  const keys = () => [p.root, ...p.root.querySelectorAll("*")].filter((n) => n.getAttribute?.('data-verb')).map((n) => n.getAttribute('data-verb'));
   assert.deepEqual(keys(), ['cal.status', 'calrun.trim', 'mode']);
   assert.equal(verbKey({ type: 'mode', action: null }), 'mode');
   // a verb with no control here: the palette says so and the CLI line, and sends nothing
-  const li = [p.root, ...p.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.status');
-  li.dispatch('click');
+  const li = [p.root, ...p.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.status');
+  li.dispatchEvent(new Event('click'));
   assert.match(p.root.textContent, /cal\.status: no control on this page · CLI: cal status/);
   assert.equal(p.isOpen(), true);
   // a verb with a control here: the palette closes and goes to it, and sends nothing
   p.open(true);
-  [p.root, ...p.root.all()].find((n) => n.attrs?.['data-verb'] === 'calrun.trim').dispatch('click');
+  [p.root, ...p.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.trim').dispatchEvent(new Event('click'));
   assert.equal(ctrl.scrolled, 1);
   assert.equal(p.isOpen(), false);
 });
@@ -72,9 +72,9 @@ test('the palette rows are kit buttons (the verb on the button), with no listbox
   const verbs = [{ type: 'cal', action: 'status', lease: 'free', summary: 'the calibration file', cli: 'cal status' }];
   const p = palette({ verbs: () => verbs });
   p.open(true);
-  const all = [p.root, ...p.root.all()];
-  assert.ok(all.every((n) => n.attrs?.role !== 'option' && n.attrs?.role !== 'listbox'), 'no option or listbox role: the rows are buttons');
-  const row = all.find((n) => n.attrs?.['data-verb'] === 'cal.status');
+  const all = [p.root, ...p.root.querySelectorAll("*")];
+  assert.ok(all.every((n) => n.getAttribute?.('role') !== 'option' && n.getAttribute?.('role') !== 'listbox'), 'no option or listbox role: the rows are buttons');
+  const row = all.find((n) => n.getAttribute?.('data-verb') === 'cal.status');
   assert.equal(row.tagName, 'BUTTON', 'the verb sits on the row button, the kit control that picks it');
-  assert.equal(row.attrs.class.split(' ').includes('pal-row'), true, 'the row keeps the palette look class');
+  assert.equal(row.getAttribute('class').split(' ').includes('pal-row'), true, 'the row keeps the palette look class');
 });

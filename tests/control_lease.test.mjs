@@ -2,7 +2,7 @@
 // two presses to take a live lease, one to claim a lapsed one, and the renewal: only while this page drives and is seen.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows(); // the page's rows: its commands are built from them
@@ -35,21 +35,21 @@ test('Take control: two presses within ARM_MS hand it over; one press claims a l
   const take = l.root.querySelector('button');
   l.frame(F(7, 4));
   assert.equal(take.hidden, false);
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, []);
   assert.equal(take.textContent, 'Confirm take');
   t += ARM_MS + 1;
-  take.dispatch('click'); // too late: armed anew
+  take.dispatchEvent(new Event('click')); // too late: armed anew
   assert.deepEqual(sent, []);
   t += 100;
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'claim', action: 'take', who: WHO }]);
   l.frame(F(7, 0));
   const before = sent.length;
-  take.dispatch('click'); // the take still waits (no frame showed us holding): busy, its press is swallowed
+  take.dispatchEvent(new Event('click')); // the take still waits (no frame showed us holding): busy, its press is swallowed
   assert.equal(sent.length, before, 'a press while the take waits does not re-send');
   inflight.clear(); // the take's wait lapses here (no frame or reply came)
-  take.dispatch('click');
+  take.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'claim', who: WHO });
   l.frame(F(3));
   assert.equal(take.hidden, true, 'mine: nothing to take');
@@ -80,7 +80,7 @@ test('the renewal: a claim each leaseRenewS while this page drives and is visibl
 test('no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)', () => {
   const l = makeLease({ send: () => {}, visible: () => true, clock: () => 0, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
-  assert.ok(!l.root.querySelectorAll('button').some((b) => b.attrs['data-verb'] === 'agent.arm' || b.textContent === 'Arm agents'));
+  assert.ok(!l.root.querySelectorAll('button').some((b) => b.getAttribute('data-verb') === 'agent.arm' || b.textContent === 'Arm agents'));
 });
 
 test('the renewal is due each leaseRenewS and at most a quarter late: a claim just before its due time does not wait a whole interval', () => {

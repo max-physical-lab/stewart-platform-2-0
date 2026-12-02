@@ -3,7 +3,7 @@
 // the host's hand, and a launch range is a kit slider whose scale is the range's (log or linear) and whose text is its unit.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
@@ -18,7 +18,7 @@ function card() {
   const c = pitcherCard({ add: (s) => { spec = s; return { root: document.createElement('div') }; } }, () => {}, 110);
   const buttons = spec.body.flatMap((n) => n.querySelectorAll('button'));
   const named = (text) => buttons.find((b) => b.textContent === text);
-  const ranges = (sel) => spec.body.flatMap((n) => n.querySelectorAll('input')).filter((i) => i.attrs.type === 'range' && sel(i));
+  const ranges = (sel) => spec.body.flatMap((n) => n.querySelectorAll('input')).filter((i) => i.getAttribute('type') === 'range' && sel(i));
   return { c, spec, named, buttons, ranges };
 }
 const THROW_TITLE = 'throw the ball along the aim';
@@ -60,10 +60,10 @@ test('a log range is the kit slider\'s scale: the middle of the track reads the 
   const { c, spec } = card();
   const height = { lo: 1, hi: 100, log: true, unit: 'mm', fix: 0 };
   c.configure(world({ launch: { ...LAUNCH, height, envelopes: { drops20: { label: '20 drops' } } } }));
-  const range = spec.body.flatMap((n) => n.querySelectorAll('input')).find((i) => i.attrs.type === 'range' && i.attrs.max === '1000');
+  const range = spec.body.flatMap((n) => n.querySelectorAll('input')).find((i) => i.getAttribute('type') === 'range' && i.getAttribute('max') === '1000');
   assert.ok(range, 'a range input is built for the height row');
   range.value = '500';
-  range.dispatch('input');
+  range.dispatchEvent(new Event('input'));
   const out = spec.body.flatMap((n) => n.querySelectorAll('output')).find((o) => o.textContent.endsWith('mm'));
   assert.ok(out, 'the height row shows its value with the unit');
   assert.equal(out.textContent, '10 mm');
@@ -75,7 +75,7 @@ test('the launch rows of the host\'s table are kit sliders: they build, read the
   c.configure(world({ launch: { ...LAUNCH, range, envelopes: { drops20: { label: '20 drops' } } } }));
   const outs = spec.body.flatMap((n) => n.querySelectorAll('output'));
   assert.ok(outs.some((o) => /^\d+\.\d m\/s$/.test(o.textContent)), `a speed row reads m/s, got ${outs.map((o) => o.textContent)}`);
-  const ranges = () => spec.body.flatMap((n) => n.querySelectorAll('input')).filter((i) => i.attrs.type === 'range');
+  const ranges = () => spec.body.flatMap((n) => n.querySelectorAll('input')).filter((i) => i.getAttribute('type') === 'range');
   assert.ok(ranges().every((s) => !s.disabled), 'a world: the sliders are on');
   c.configure(null); // rebuilds the launch rows; the aim rows stay, and every row is locked
   assert.ok(ranges().length > 0 && ranges().every((s) => s.disabled), 'no world: the sliders are locked (natively disabled, as an input is)');
@@ -83,7 +83,7 @@ test('the launch rows of the host\'s table are kit sliders: they build, read the
 
 const { row } = await import('../web/control/catch/pitcher.js');
 // every node the card builds (the window's head, body and their descendants)
-const every = (spec) => [...spec.end, ...spec.body].flatMap((n) => [n, ...n.all()]);
+const every = (spec) => [...spec.end, ...spec.body].flatMap((n) => [n, ...n.querySelectorAll("*")]);
 
 test('the pitcher kind select locks with the gate reason as its title, and unlocks to none', () => {
   const { c, spec } = card();
@@ -102,7 +102,7 @@ test('a launch or aim slider reports its value rounded to the range\'s decimals 
   const r = row('speed', (x) => got.push(x)).range({ lo: 0, hi: 10, log: false, unit: 'm/s', fix: 1 });
   const range = r.root.querySelectorAll('input')[0];
   range.value = '333';
-  range.dispatch('input');
+  range.dispatchEvent(new Event('input'));
   assert.equal(got.at(-1), 3.3, `got ${got.at(-1)}`);
 });
 

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { VIEW, state } from '../web/control/pause.js';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 
@@ -38,10 +38,10 @@ test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the 
   assert.equal(p.button.getAttribute('aria-pressed'), 'false');
   assert.equal(p.button.classList.contains('on'), false, 'no manual .on class');
   fail = true;
-  assert.throws(() => p.button.dispatch('click'), /link down/);
+  p.button.dispatchEvent(new Event('click')); // the send throws: a listener's error is reported, not thrown to the press (as in a browser)
   assert.equal(p.button.getAttribute('aria-pressed'), 'false', 'back to the host\'s running state');
   fail = false;
-  p.button.dispatch('click');
+  p.button.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [true]);
   assert.equal(p.button.getAttribute('aria-pressed'), 'true', 'pausing: pressed');
   p.frame(confirmed({ paused: true, t: 1 }));

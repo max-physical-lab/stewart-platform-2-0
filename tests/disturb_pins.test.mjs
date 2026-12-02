@@ -1,8 +1,8 @@
-// The ✕ chips of the loads that stay (web/control/disturb/pins.js) on a fake DOM: a chip names what it ends ("End …", its
+// The ✕ chips of the loads that stay (web/control/disturb/pins.js) on happy-dom: a chip names what it ends ("End …", its
 // aria-label, the words the chip shows after the ✕), and pressing it sends the undisturb with the load's id.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -26,7 +26,7 @@ test('a load that stays gets a ✕ chip named End …: its aria-label, and its t
   p.frame({ events: [{ live: true, kind: 'weight', id: 7, t0: 1, say: 'a weight of 0.2 kg', label: 'weight' }] }, null);
   const chip = host.querySelectorAll('button')[0];
   assert.ok(chip, 'a chip is built');
-  assert.equal(chip.attrs['aria-label'], 'End a weight of 0.2 kg');
+  assert.equal(chip.getAttribute('aria-label'), 'End a weight of 0.2 kg');
   assert.equal(chip.textContent, '✕ a weight of 0.2 kg');
 });
 
@@ -34,6 +34,6 @@ test('pressing the chip sends the undisturb of its load', () => {
   const sent = [];
   const { p, host } = pins(sent);
   p.frame({ events: [{ live: true, kind: 'weight', id: 7, t0: 1, say: 'a weight', label: 'weight' }] }, null);
-  host.querySelectorAll('button')[0].dispatch('click');
+  host.querySelectorAll('button')[0].dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'sim', action: 'undisturb', id: 7 }]);
 });

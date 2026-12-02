@@ -1,10 +1,10 @@
 // The Calibrate workspace's cards on the control page (web/control/calibrate/): each control sends its verb in
 // the host's argument shape, the cards show the host's status (cal.status, cal.history, cal.diff, cal.job),
-// and the panel's tab shows its windows and polls only while shown. Runs on tests/fake_dom.mjs (no layout).
+// and the panel's tab shows its windows and polls only while shown. Runs on tests/dom.mjs (happy-dom) (no layout).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import './control_rows.mjs'; // a fresh in-flight store per test
 
 install();
@@ -18,17 +18,17 @@ const { jobCard } = await import('../web/control/calibrate/job.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { visionCal } = await import('../web/control/calibrate/vision.js');
 
-const byVerb = (root, verb) => [root, ...root.all()].filter((n) => n.attrs?.['data-verb'] === verb);
-const byWidget = (root, widget) => [root, ...root.all()].find((n) => n.attrs?.['data-widget'] === widget);
+const byVerb = (root, verb) => [root, ...root.querySelectorAll("*")].filter((n) => n.getAttribute?.('data-verb') === verb);
+const byWidget = (root, widget) => [root, ...root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-widget') === widget);
 const STATUS = { rev: 7, legmap: [1, 2, 3, 4, 5, 6], zero: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], turns: [0, 0, 0, 0, 0, 0], current_ma: 800,
   trim_pending: null };
 
 test('the legs card sends the zero, current and trim verbs in the host shape', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
-  byVerb(card.root, 'calrun.zero.apply')[0].dispatch('click');
-  byWidget(card.root, 'cal-trim-2-').dispatch('click');
-  byWidget(card.root, 'cal-trim-0+').dispatch('click');
+  byVerb(card.root, 'calrun.zero.apply')[0].dispatchEvent(new Event('click'));
+  byWidget(card.root, 'cal-trim-2-').dispatchEvent(new Event('click'));
+  byWidget(card.root, 'cal-trim-0+').dispatchEvent(new Event('click'));
   assert.equal(byVerb(card.root, 'calrun.signoff').length, 0, 'no sign-off');
   assert.deepEqual(sent[0], { type: 'calrun', action: 'zero.apply', source: 'manual', legs: 'all', expect_rev: 7 });
   assert.deepEqual(sent[1], { type: 'calrun', action: 'trim', leg: 2, deg: -0.1 });
@@ -55,29 +55,29 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   hist.set([{ rev: 6, reason: 'zero', keys: ['zero'] }, { rev: 7, reason: 'trim', keys: ['trim_pending'] }]);
   const diffs = byVerb(card.root, 'cal.diff');
   assert.equal(diffs.length, 2);
-  diffs[0].dispatch('click'); // rev 7: the newest first
+  diffs[0].dispatchEvent(new Event('click')); // rev 7: the newest first
   assert.deepEqual(sent[0], { type: 'cal', action: 'diff', a: 6, b: 7 });
   // the picked row is marked by aria-current (the kit's state for a row), never a class .on; a second pick moves the mark
-  const rows = [card.root, ...card.root.all()].filter((n) => n.tagName === 'LI');
+  const rows = [card.root, ...card.root.querySelectorAll("*")].filter((n) => n.tagName === 'LI');
   assert.equal(rows[0].getAttribute('aria-current'), 'true', 'rev 7 is marked');
   assert.equal(rows[1].getAttribute('aria-current'), null, 'rev 6 is not');
   assert.equal(rows[0].classList.contains('on'), false, 'no class .on for the picked row');
   card.diff({ zero: [null, [0.1, 0.2]] });
   assert.match(card.root.textContent, /zero: null → \[0\.1,0\.2\]/);
   const restore = byVerb(card.root, 'calrun.restore')[0];
-  restore.dispatch('click');
+  restore.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 1, 'the first press only arms it');
-  restore.dispatch('click');
+  restore.dispatchEvent(new Event('click'));
   assert.deepEqual(sent[1], { type: 'calrun', action: 'restore', rev: 7, expect_rev: 7 });
 });
 
 test('a second pick moves the row mark: the old row loses aria-current, the new one has it', () => {
   const card = historyCard({ send: () => {}, rev: () => 7 });
   card.set([{ rev: 6, reason: 'zero', keys: ['zero'] }, { rev: 7, reason: 'trim', keys: ['trim_pending'] }]);
-  const rows = [...card.root.all()].filter((n) => n.tagName === 'LI');
+  const rows = [...card.root.querySelectorAll("*")].filter((n) => n.tagName === 'LI');
   const diffs = byVerb(card.root, 'cal.diff');
-  diffs[0].dispatch('click');
-  diffs[1].dispatch('click');
+  diffs[0].dispatchEvent(new Event('click'));
+  diffs[1].dispatchEvent(new Event('click'));
   assert.equal(rows[0].getAttribute('aria-current'), null, 'the mark leaves the row it was on');
   assert.equal(rows[1].getAttribute('aria-current'), 'true', 'and moves to the new pick');
 });
@@ -89,8 +89,8 @@ test('the job card shows the host job or none, and sends the fit and the lens re
   assert.match(card.root.textContent, /no calibration job/);
   card.update({ jid: 3, state: 'running', stage: 'fit', fraction: 0.5 });
   assert.match(card.root.textContent, /job 3 · running · fit · 50%/);
-  byVerb(card.root, 'calrun.fit')[0].dispatch('click');
-  byVerb(card.root, 'calrun.lens.record')[0].dispatch('click');
+  byVerb(card.root, 'calrun.fit')[0].dispatchEvent(new Event('click'));
+  byVerb(card.root, 'calrun.lens.record')[0].dispatchEvent(new Event('click'));
   assert.equal(sent[0].type, 'calrun');
   assert.equal(sent[0].action, 'fit');
   assert.equal(sent[1].action, 'lens.record');
@@ -114,18 +114,18 @@ const row = (over = {}) => ({ at: 100, ok: true, why: null, e_deg: [0.1, -0.2, 0
 test('Vision is offered only where the machine has it (hello.verbs), and its mode polls cal.vision instead of the file (user 11-30)', () => {
   const sent = [], desk = { add: (o) => ({ root: {}, body: o.body, show() {} }) };
   const panel = calibratePanel(desk, { send: (m) => sent.push(m) });
-  const pills = (n) => [...n.all()].filter((x) => x.attrs?.['data-mode']);
+  const pills = (n) => [...n.querySelectorAll("*")].filter((x) => x.getAttribute?.('data-mode'));
   let body;
   const desk2 = { add: (o) => { body = o.body; return { root: {}, body: o.body, show() {} }; } };
   const p2 = calibratePanel(desk2, { send: (m) => sent.push(m) });
-  const vision = pills(body[0]).find((b) => b.attrs['data-mode'] === 'vision');
+  const vision = pills(body[0]).find((b) => b.getAttribute('data-mode') === 'vision');
   p2.hello({ verbs: [] });
   assert.equal(vision.getAttribute('aria-disabled') === 'true', true, 'the simulation: no camera');
   p2.hello(VISION_VERBS);
   assert.equal(vision.getAttribute('aria-disabled') === 'true', false);
   p2.active(true);
   sent.length = 0;
-  vision.dispatch('click');
+  vision.dispatchEvent(new Event('click'));
   assert.ok(sent.some((m) => m.type === 'cal' && m.action === 'vision'));
   assert.ok(!sent.some((m) => m.action === 'status'), 'Vision reads its rows, not the file');
   assert.equal(body[1].hidden, true);
@@ -142,13 +142,13 @@ test('Vision shows when the board is not detected, the per-leg table Off, the ti
   v.update({ live: false, busy: false, last: row(), rows: [row()], trust_px: 2 });
   assert.match(v.root.textContent, /board seen · 40 corners/);
   assert.match(v.root.textContent, /-0\.200/);
-  const off = [...v.root.all()].find((n) => n.className === 'cal-vision-off'), live = [...v.root.all()].find((n) => n.className?.startsWith('cal-vision-live'));
+  const off = [...v.root.querySelectorAll("*")].find((n) => n.className === 'cal-vision-off'), live = [...v.root.querySelectorAll("*")].find((n) => n.className?.startsWith('cal-vision-live'));
   assert.equal(off.hidden, false);
   assert.equal(live.hidden, true);
-  [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.vision.measure').dispatch('click');
+  [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.measure').dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
-  const sw = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.vision.live');
-  sw.children[0].dispatch('click');
+  const sw = [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.live');
+  sw.children[0].dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.live', on: true });
   v.update({ live: true, busy: true, last: row({ at: 101 }), rows: [row({ at: 101 })], trust_px: 2 });
   assert.equal(off.hidden, true);
@@ -162,7 +162,7 @@ test('Vision says τ (measured, or not, and why a try failed) and each Live row\
   const v = visionCal({ send: (m) => sent.push(m) });
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: null } });
   assert.match(v.root.textContent, /τ not measured/);
-  [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'cal.vision.tau').dispatch('click');
+  [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.tau').dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.tau' });
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: { ok: false, why: 'constant velocity' } } });
   assert.match(v.root.textContent, /last try: constant velocity/);
@@ -175,28 +175,28 @@ test('Vision says τ (measured, or not, and why a try failed) and each Live row\
 test('Vision Follow asks the host to trim from Live (calrun.vision.follow) and says its last correction', () => {
   const sent = [];
   const v = visionCal({ send: (m) => sent.push(m) });
-  const btn = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'calrun.vision.follow');
-  btn.dispatch('click');
+  const btn = [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.vision.follow');
+  btn.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
   const follow = { on: true, counts: { applied: 2, used: 12 }, events: [{ at: 100, legs: [2, 4], deg: [3.97, -0.31] }] };
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow });
-  assert.equal(btn.attrs['aria-pressed'], 'true');
+  assert.equal(btn.getAttribute('aria-pressed'), 'true');
   assert.match(v.root.textContent, /Follow on · 2 corrections from 12 trusted rows · last: .* L2 \+3\.97° L4 −0\.31°/);
-  btn.dispatch('click');
+  btn.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
 });
 
 test('the Fit button\'s widget follows the fit step', () => {
   const card = jobCard({ send: () => {} });
-  const all = [card.root, ...card.root.all()];
-  const sel = all.find((n) => n.attrs?.['aria-label'] === 'fit step');
-  const fit = all.find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
+  const all = [card.root, ...card.root.querySelectorAll("*")];
+  const sel = all.find((n) => n.getAttribute?.('aria-label') === 'fit step');
+  const fit = all.find((n) => n.getAttribute?.('data-verb') === 'calrun.fit');
   // the options are the fit row's enum (the hello's rows, filled by the card's update): a browser selects only an option that is there
   card.update(null);
   for (const s of ['selfcal', 'baseline', 'lens']) {
     sel.value = s;
-    sel.dispatch('change');
-    assert.equal(fit.attrs['data-widget'], `cal-fit-${s}`);
+    sel.dispatchEvent(new Event('change'));
+    assert.equal(fit.getAttribute('data-widget'), `cal-fit-${s}`);
   }
 });
 
@@ -204,16 +204,16 @@ test('the run current is a number box that keeps what is typed: 1025 is sent as 
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS); // the hello's row: the bounds (100..3000) and the default (1000)
-  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
   ma.value = '1025';
-  ma.dispatch('change');
-  set.dispatch('click');
+  ma.dispatchEvent(new Event('change'));
+  set.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1025 });
   ma.value = '3500';
-  ma.dispatch('change');
+  ma.dispatchEvent(new Event('change'));
   const before = sent.length;
-  set.dispatch('click');
+  set.dispatchEvent(new Event('click'));
   assert.equal(sent.length, before, 'out of range: not sent');
   assert.match(card.root.textContent, /ma.*3000/, 'the page says the bound the host gave');
 });
@@ -227,11 +227,11 @@ test('a running measurement locks Measure and Calibrate with a reason (kit lock,
   assert.equal(measure.getAttribute('aria-disabled'), 'true');
   assert.equal(apply.getAttribute('aria-disabled'), 'true');
   assert.ok(measure.getAttribute('aria-describedby'), 'the reason is named');
-  measure.dispatch('click');
+  measure.dispatchEvent(new Event('click'));
   assert.equal(sent.filter((m) => m.action === 'vision.measure').length, 0);
   v.update({ live: false, busy: false, last: null, rows: [], trust_px: 2, progress: null });
   assert.equal(measure.getAttribute('aria-disabled'), null, 'unlocked when the host is idle');
-  measure.dispatch('click');
+  measure.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
 });
 
@@ -239,11 +239,11 @@ test('a running measurement locks Measure and Calibrate with a reason (kit lock,
 // directly in its row; the calibrate.css rules (.cal-row, .cal-unit, .cal-field, .cal-field.num, .cal-field.grow) match it as they matched
 // the old raw inputs (git show 532c530d^:web/control/calibrate/job.js): no wrapper element between the row and the control
 test('the bare calibrate fields: root is the input or select with its class and aria-label, a direct child of its row', () => {
-  const find = (root, label) => [root, ...root.all()].find((n) => n.attrs?.['aria-label'] === label);
+  const find = (root, label) => [root, ...root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === label);
   const legs = legsCard({ send: () => {}, rev: () => 7 });
   const ma = find(legs.root, 'run current, mA');
   assert.equal(ma.tagName, 'INPUT');
-  assert.equal(ma.attrs.type, 'number');
+  assert.equal(ma.getAttribute('type'), 'number');
   assert.equal(ma.className, 'cal-field num');
   assert.equal(ma.parentNode.className, 'cal-unit', 'the run current sits in its unit span, no label wrapper');
   const job = jobCard({ send: () => {} });
@@ -266,11 +266,11 @@ test('an emptied run-current box: the Set of a blank entry sends nothing and say
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS);
-  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
   ma.value = '';
-  ma.dispatch('input'); // emptied, no change yet: the blank is known from the typing
-  set.dispatch('click');
+  ma.dispatchEvent(new Event('input')); // emptied, no change yet: the blank is known from the typing
+  set.dispatchEvent(new Event('click'));
   assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'Set: not sent');
   assert.match(card.root.textContent, /ma 100\.\.3000/, 'Set: the bounds message');
 });
@@ -279,17 +279,17 @@ test('an emptied run-current box refills on change (the kit paints the value in 
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS);
-  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
   ma.value = '';
-  ma.dispatch('input');
-  ma.dispatch('change');
+  ma.dispatchEvent(new Event('input'));
+  ma.dispatchEvent(new Event('change'));
   assert.equal(ma.value, '1000', 'change: the kit refills the box to the value in effect');
   assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'change: not sent');
   assert.match(card.root.textContent, /ma 100\.\.3000/, 'change: the bounds message');
-  ma.dispatch('blur');
+  ma.dispatchEvent(new Event('blur'));
   assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'blur: not sent');
-  set.dispatch('click');
+  set.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1000 }, 'Set after the refill sends the refilled value');
   assert.equal(sent.filter((m) => m.action === 'current').length, 1, 'one current message in all');
 });
@@ -298,15 +298,15 @@ test('a blank box, then a retyped 500: Set sends 500', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   card.update(STATUS);
-  const ma = [card.root, ...card.root.all()].find((n) => n.attrs?.['aria-label'] === 'run current, mA');
+  const ma = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === 'run current, mA');
   const set = byWidget(card.root, 'cal-current');
   ma.value = '';
-  ma.dispatch('input');
-  ma.dispatch('change');
+  ma.dispatchEvent(new Event('input'));
+  ma.dispatchEvent(new Event('change'));
   ma.value = '500';
-  ma.dispatch('input');
-  ma.dispatch('change');
-  set.dispatch('click');
+  ma.dispatchEvent(new Event('input'));
+  ma.dispatchEvent(new Event('change'));
+  set.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 500 });
 });
 
@@ -315,15 +315,15 @@ test('a blank box, then a retyped 500: Set sends 500', () => {
 test('Vision Follow: a press shows the host state still (the kit flip is reverted at once) and asks for the opposite of it', () => {
   const sent = [];
   const v = visionCal({ send: (m) => sent.push(m) });
-  const btn = [...v.root.all()].find((n) => n.attrs?.['data-verb'] === 'calrun.vision.follow');
-  assert.equal(btn.attrs['aria-pressed'], 'false');
-  btn.dispatch('click');
-  assert.equal(btn.attrs['aria-pressed'], 'false', 'press with the host off: still off');
+  const btn = [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.vision.follow');
+  assert.equal(btn.getAttribute('aria-pressed'), 'false');
+  btn.dispatchEvent(new Event('click'));
+  assert.equal(btn.getAttribute('aria-pressed'), 'false', 'press with the host off: still off');
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow: { on: true, counts: { applied: 0, used: 0 }, events: [] } });
-  assert.equal(btn.attrs['aria-pressed'], 'true');
-  btn.dispatch('click');
-  assert.equal(btn.attrs['aria-pressed'], 'true', 'press with the host on: still on');
+  assert.equal(btn.getAttribute('aria-pressed'), 'true');
+  btn.dispatchEvent(new Event('click'));
+  assert.equal(btn.getAttribute('aria-pressed'), 'true', 'press with the host on: still on');
   assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
 });
 
@@ -336,18 +336,18 @@ test('the fit step list refills when its steps change with the same length: opti
     ? { ...r, choices: { ...r.choices, step: steps } } : r));
   try {
     const card = jobCard({ send: () => {} });
-    const all = () => [card.root, ...card.root.all()];
-    const sel = () => all().find((n) => n.attrs?.['aria-label'] === 'fit step');
-    const fit = () => all().find((n) => n.attrs?.['data-verb'] === 'calrun.fit');
+    const all = () => [card.root, ...card.root.querySelectorAll("*")];
+    const sel = () => all().find((n) => n.getAttribute?.('aria-label') === 'fit step');
+    const fit = () => all().find((n) => n.getAttribute?.('data-verb') === 'calrun.fit');
     setRows(withSteps(['lens', 'geom']));
     card.update(null);
     assert.deepEqual(sel().children.map((o) => o.value), ['lens', 'geom']);
-    assert.equal(fit().attrs['data-widget'], 'cal-fit-lens');
+    assert.equal(fit().getAttribute('data-widget'), 'cal-fit-lens');
     setRows(withSteps(['selfcal', 'baseline']));
     card.update(null);
     assert.deepEqual(sel().children.map((o) => o.value), ['selfcal', 'baseline'], 'the same length, other steps: the options follow');
     assert.equal(sel().value, 'selfcal');
-    assert.equal(fit().attrs['data-widget'], 'cal-fit-selfcal', 'the Fit tag follows the new first step');
+    assert.equal(fit().getAttribute('data-widget'), 'cal-fit-selfcal', 'the Fit tag follows the new first step');
   } finally {
     setRows(base);
   }

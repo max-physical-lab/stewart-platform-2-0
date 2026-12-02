@@ -3,7 +3,7 @@
 // ask after it is the last finite reach's box; a complete reach that comes later moves the box.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: a ranges message is built from them
 
@@ -83,7 +83,7 @@ test('a home that moves before any usable reach rebuilds the zero-width track: n
 });
 
 test('boot without a usable reach says so on the panel, and a usable reach clears it', () => {
-  const text = (p) => [...p.root.all()].map((n) => String(n.textContent ?? '')).join('|');
+  const text = (p) => [...p.root.querySelectorAll("*")].map((n) => String(n.textContent ?? '')).join('|');
   const p = posePanel({ home: HOME, extent: PARTIAL, host: () => new Promise(() => {}), onAsk: () => {} });
   assert.match(text(p), /the machine reports no usable reach: the sliders wait for it/);
   p.home(HOME, FULL);

@@ -3,7 +3,7 @@
 // E-stop is never disabled; Reboot a leg per can.reboot.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
@@ -45,14 +45,14 @@ test('Release: the first press arms, a second within ARM_MS sends once; a late s
   const { c, sent, tick } = card();
   c.frame(P('on'), ON);
   const rel = byLabel(c.root, 'Release');
-  rel.dispatch('click');
+  rel.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, []);
   assert.equal(rel.textContent, 'Confirm release');
   tick(ARM_MS + 1);
-  rel.dispatch('click');
+  rel.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, []);
   tick(200);
-  rel.dispatch('click');
+  rel.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
   assert.equal(rel.textContent, 'releasing…', 'the sending press is busy until the frame shows the drives off (inflight)');
 });
@@ -72,9 +72,9 @@ test('E-stop with the link down: pressable, the refusal is shown where it is pre
   c.frame(P('off'), ON);
   const stop = byLabel(c.root, 'E-stop');
   assert.ok(!locked(stop) && !stop.disabled, 'never disabled, whatever the link');
-  stop.dispatch('click');
+  stop.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }], 'the press reaches the send, which refuses it (no link)');
-  assert.ok(c.root.all().some((n) => n.textContent === cmd.NOT_CONNECTED), 'the refusal is shown on the card');
+  assert.ok(c.root.querySelectorAll("*").some((n) => n.textContent === cmd.NOT_CONNECTED), 'the refusal is shown on the card');
   assert.equal(inflight.asking('power.stop'), false, 'nothing is left asking: nothing queued');
 });
 
@@ -85,7 +85,7 @@ test('E-stop is never disabled: no frame, any state, any code, any gate', () => 
   c.frame(P('off'), { ...ON, stop: 'not_on' });
   c.gate('Not connected to the host', 'Not connected to the host');
   assert.ok(!locked(stop) && !stop.disabled);
-  stop.dispatch('click');
+  stop.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
 });
 
@@ -93,7 +93,7 @@ test('Reboot: one row per leg the host says may reboot, only on a hub that has t
   const { c, sent } = card();
   c.frame(P('fault'), { ...ON, reboot: { legs: [2, 4] } });
   assert.deepEqual(c.root.querySelectorAll('button').filter((b) => /^Reboot L\d+$/.test(b.textContent)).map((b) => b.textContent), ['Reboot L2', 'Reboot L4']);
-  byLabel(c.root, 'Reboot L4').dispatch('click');
+  byLabel(c.root, 'Reboot L4').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'reboot', leg: 4 }]);
   c.hello({ ...HELLO, verbs: [] });
   c.frame(P('fault'), { ...ON, reboot: { legs: [1] } });
@@ -106,9 +106,9 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   const want = (pred) => steps.map((s) => s.msg).filter(pred);
   const { c, sent, tick } = card();
   c.frame(P('off'), { ...ON, enable: null });
-  byLabel(c.root, 'Enable').dispatch('click');
-  byLabel(c.root, 'E-stop').dispatch('click');
-  byLabel(c.root, 'Release').dispatch('click'); tick(100); byLabel(c.root, 'Confirm release').dispatch('click');
+  byLabel(c.root, 'Enable').dispatchEvent(new Event('click'));
+  byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
+  byLabel(c.root, 'Release').dispatchEvent(new Event('click')); tick(100); byLabel(c.root, 'Confirm release').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, want((m) => m.type === 'power'));
   const { makeLease } = await import('../web/control/lease.js');
   const claims = [];
@@ -119,7 +119,7 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const s = [], sc = scriptCard((m) => s.push(m));
   sc.configure({ sway: 'sways' });
-  byLabel(sc.root, 'Stop').dispatch('click');
+  byLabel(sc.root, 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(s, want((m) => m.type === 'stopScript'));
 });
 
@@ -141,14 +141,14 @@ test('silent-dead socket: the E-stop is sent (the send says true), nothing answe
   c.hello(HELLO);
   c.frame(P('on'), ON);
   const stop = byLabel(c.root, 'E-stop');
-  stop.dispatch('click');
+  stop.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 1, 'the first press is sent');
   await sleep(300);
-  stop.dispatch('click'); // a deliberate second press, after stopRepeat (250 ms): sent again, not dropped
+  stop.dispatchEvent(new Event('click')); // a deliberate second press, after stopRepeat (250 ms): sent again, not dropped
   assert.equal(sent.length, 2, 'a re-press after 250 ms is sent');
-  assert.ok(![c.root, ...c.root.all()].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
+  assert.ok(![c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
   await sleep(2100);
-  assert.ok([c.root, ...c.root.all()].some((n) => n.textContent === 'sent — no answer from the host'), 'the cue shows after the ask wait');
+  assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === 'sent — no answer from the host'), 'the cue shows after the ask wait');
   assert.ok(!locked(stop), 'the E-stop stays pressable (no busy label)');
 });
 
@@ -158,10 +158,10 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   const sent = [];
   const card = scriptCard((m) => { sent.push(m); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
   card.configure({});
-  card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+  card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
   await sleep(2100);
-  assert.ok(card.root.all().some((n) => n.textContent === 'sent — no answer from the host'), 'the Stop is said unanswered');
+  assert.ok(card.root.querySelectorAll("*").some((n) => n.textContent === 'sent — no answer from the host'), 'the Stop is said unanswered');
 });
 
 // a clock the test moves by hand (the store's waits): a timer fires when the clock passes its time
@@ -175,7 +175,7 @@ function fakeClock() {
   };
 }
 // the assertive nodes (role=alert) of a card, and the text they say
-const alertText = (root) => [root, ...root.all()].filter((n) => n.getAttribute?.('role') === 'alert').map((n) => n.textContent).join('');
+const alertText = (root) => [root, ...root.querySelectorAll("*")].filter((n) => n.getAttribute?.('role') === 'alert').map((n) => n.textContent).join('');
 const frameOf = (state) => ({ host: { power: P(state) } });
 
 test('E-stop: a frame that shows the drives stopped (received after the press) confirms it: no cue, even past the ask wait', () => {
@@ -183,7 +183,7 @@ test('E-stop: a frame that shows the drives stopped (received after the press) c
   try {
     const { c, sent } = card();
     c.frame(P('on'), ON);
-    byLabel(c.root, 'E-stop').dispatch('click');
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
     fk.advance(100);
     const f = frameOf('stopped');
@@ -199,10 +199,10 @@ test('E-stop: nothing answers within the ask wait: the cue is said in its own as
   try {
     const { c } = card();
     c.frame(P('on'), ON);
-    byLabel(c.root, 'E-stop').dispatch('click');
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
     assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue is in an role=alert node');
-    const polite = [c.root, ...c.root.all()].filter((n) => n.nodeType !== 3 && n.getAttribute?.('role') !== 'alert' && n.textContent === STOP_UNANSWERED);
+    const polite = [c.root, ...c.root.querySelectorAll("*")].filter((n) => n.nodeType !== 3 && n.getAttribute?.('role') !== 'alert' && n.textContent === STOP_UNANSWERED);
     assert.deepEqual(polite, [], 'the polite status line never carries it');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
@@ -218,7 +218,7 @@ test('E-stop: a frame received before the press confirms nothing (its stamp is n
     c.frame(P('on'), ON);
     const pre = frameOf('stopped');
     inflight.arrive(pre); // received before the press, handed on after it (playout holds frames)
-    byLabel(c.root, 'E-stop').dispatch('click');
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     fk.advance(100);
     inflight.frame(pre);
     assert.equal(inflight.get('power.stop').state, 'asking', 'a pre-press frame does not confirm the press');
@@ -236,13 +236,13 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
     const sc = scriptCard((m) => { sent.push(m); return true; }, gate);
     sc.configure({});
     const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
-    stop().dispatch('click');
+    stop().dispatchEvent(new Event('click'));
     fk.advance(100);
     const f = { host: { script: null, certifying: null } };
     inflight.arrive(f); inflight.frame(f); sc.frame(f);
     fk.advance(2500);
     assert.equal(alertText(sc.root), '', 'a confirmed Stop is not said unanswered');
-    stop().dispatch('click');
+    stop().dispatchEvent(new Event('click'));
     fk.advance(2500);
     assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the dead socket: the cue, in the assertive node');
   } finally { restore(); }
@@ -255,7 +255,7 @@ test('Stop during planning: a frame still showing the cancelled certification ke
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
-    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(100);
     const winding = { host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'checking', percent: 40 } } };
     inflight.arrive(winding); inflight.frame(winding); sc.frame(winding);
@@ -278,7 +278,7 @@ test('Stop during planning that never clears: the cue shows at the planning wait
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
-    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(100);
     const winding = { host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'checking', percent: 40 } } };
     inflight.arrive(winding); inflight.frame(winding);
@@ -303,8 +303,8 @@ test('Confirm landing on an on machine stays locked: the card repaints without u
   assert.equal(locked(land), true, 'locked by the gate at creation');
   c.gate(null); // the card's own reasons clear: the paint must not unlock the landing button
   assert.equal(locked(land), true, 'still locked: the card does not overwrite bindLock');
-  land.dispatch('click');
-  land.dispatch('click');
+  land.dispatchEvent(new Event('click'));
+  land.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [], 'a locked landing sends nothing');
 });
 
@@ -315,7 +315,7 @@ test('Stop on the script card: the dead-socket cue clears when a frame shows the
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
-    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
     assert.equal(alertText(sc.root), STOP_UNANSWERED, 'nothing answered: the cue');
     const gone = { host: { script: null, certifying: null } };

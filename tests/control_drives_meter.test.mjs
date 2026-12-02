@@ -3,7 +3,7 @@
 // shown from the first frame and moved by configure; the dash is in the value cell before any frame.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }; // the drives charts size themselves (timechart.js)

@@ -2,7 +2,7 @@
 // is sent: a pointer handler (gesture.js, gweight.js) or a card button (Apply, copy as command) never throws out of the click.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 
 useVerbRows(); // the page's rows: a message is built from them
@@ -12,12 +12,12 @@ const { sendBuilt } = await import('../web/control/disturb/gmodel.js');
 const { TARGETS, holdMsg } = await import('../web/control/disturb/gtarget.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 
-// the card's event list appends rows with appendChild (the fake DOM has none)
+// the card's event list appends rows with appendChild (happy-dom has none)
 const fakeNode = Object.getPrototypeOf(document.createElement('div'));
 fakeNode.appendChild ??= function appendChild(c) { this.append(c); return c; };
 
 const PRESET = { shape: 'push', on: 'force', at: [0, 0, 0], dir: [1, 0, 0], rise: -0.5, hold: 3 };
-const all = (roots) => roots.flatMap((n) => [n, ...n.all()]);
+const all = (roots) => roots.flatMap((n) => [n, ...n.querySelectorAll("*")]);
 const said = (cfg) => all(cfg.body).some((n) => /not a finite number/.test(String(n.textContent ?? '')));
 
 test('a hand\'s message that its row refuses goes to refused, and nothing is sent (the handler does not throw)', () => {
@@ -39,7 +39,7 @@ test('Apply with a value the row refuses (the host top is not finite) shows it o
   card.configure({ kinds: { push: PRESET }, limits: { push: { force: Infinity } }, massMax: 1, dock: { presets: { push: 'push' } } }, null);
   card.show('push', 100);
   const apply = all(cfg.body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Apply');
-  assert.doesNotThrow(() => apply.dispatch('click'));
+  assert.doesNotThrow(() => apply.dispatchEvent(new Event('click')));
   assert.equal(sent.length, 0, 'the refused message is not sent');
   assert.ok(said(cfg), 'the refusal is on the card status');
 });
@@ -52,7 +52,7 @@ test('copy as command of a load the row refuses says it on the card status, copi
   card.configure({ kinds: { push: PRESET }, limits: { push: { force: 10 } }, massMax: 1, dock: { presets: { push: 'push' } } }, null);
   card.frame({ events: [{ cmd: { kind: 'push', hold: NaN }, say: 'a push', metrics: {}, label: 'push', size: 1, unit: 'N' }], weight: null });
   const copy = all(cfg.body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'copy as command');
-  assert.doesNotThrow(() => copy.dispatch('click'));
+  assert.doesNotThrow(() => copy.dispatchEvent(new Event('click')));
   assert.equal(wrote.length, 0);
   assert.ok(said(cfg), 'the refusal is on the card status');
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: undefined });
@@ -92,6 +92,6 @@ test('Apply while the link is down (its send answers false) says so on the card 
   card.configure({ kinds: { push: PRESET }, limits: { push: { force: 10 } }, massMax: 1, dock: { presets: { push: 'push' } } }, null);
   card.show('push', 100);
   const apply = all(cfg.body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Apply');
-  assert.doesNotThrow(() => apply.dispatch('click'));
+  assert.doesNotThrow(() => apply.dispatchEvent(new Event('click')));
   assert.ok(all(cfg.body).some((n) => String(n.textContent ?? '').includes(cmd.NOT_CONNECTED)), 'the refusal is on the card status');
 });

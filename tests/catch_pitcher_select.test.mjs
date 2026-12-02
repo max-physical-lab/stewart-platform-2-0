@@ -2,7 +2,7 @@
 // not list is none (null), never a throw, and the mini view shows the same. The kit's select throws on a value it does not list.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
@@ -57,7 +57,9 @@ test('a frame whose kind the world does not list clears the select and the mini 
 
 // writes to one property of a node: the accessor is wrapped, so every set is logged (a rewrite of the same value is still a write)
 function writesOf(node, prop) {
-  const d = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), prop);
+  let p = Object.getPrototypeOf(node); // the accessor is on the prototype that declares it (textContent: Node)
+  while (!Object.getOwnPropertyDescriptor(p, prop)) p = Object.getPrototypeOf(p);
+  const d = Object.getOwnPropertyDescriptor(p, prop);
   const log = [];
   Object.defineProperty(node, prop, { configurable: true, get: () => d.get.call(node), set(v) { log.push(v); d.set.call(node, v); } });
   return log;
@@ -82,7 +84,7 @@ test('a user pick is the shown kind: a frame that names the host kind again puts
   const { c, kindSel } = card();
   c.configure(world()); // shows pingpong
   kindSel.value = 'ball';
-  kindSel.dispatch('change'); // the user picks ball
+  kindSel.dispatchEvent(new Event('change')); // the user picks ball
   c.frame({ sim: { kind: 'pingpong' } });
   assert.equal(kindSel.value, 'pingpong', 'the frame is shown: the pick is not kept against the host');
 });

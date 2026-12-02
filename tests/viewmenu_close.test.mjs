@@ -1,15 +1,15 @@
 // View ▾ (web/control/viewmenu.js) closes by Escape and by a press outside its popover and button, and its disclosure says so:
 // aria-expanded follows the popover ("true" open, "false" shut). The Escape walk (pointer.js pressEscape) and the document's
-// pointerdown are driven by hand: the fake DOM has no event dispatch for the document.
+// pointerdown are driven by hand: happy-dom has no event dispatch for the document.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const proto = Object.getPrototypeOf(document.createElement('div'));
 proto.getBoundingClientRect ??= () => ({ left: 0, right: 0, top: 0, bottom: 0 });
 const docListeners = {};
-Object.assign(document, { documentElement: { dataset: {} }, addEventListener: (t, f) => { (docListeners[t] ??= []).push(f); } });
+document.addEventListener = (t, f) => { (docListeners[t] ??= []).push(f); };
 const map = new Map();
 Object.assign(globalThis, { window: { innerWidth: 1280, addEventListener() {} },
   localStorage: { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) },
@@ -25,7 +25,7 @@ function open() {
 test('View ▾ aria-expanded is "false" after Escape closes it', () => {
   const { button, pop } = open();
   assert.equal(button.getAttribute('aria-expanded'), 'false', 'shut at the start');
-  button.dispatch('click');
+  button.dispatchEvent(new Event('click'));
   assert.equal(pop.hidden, false);
   assert.equal(button.getAttribute('aria-expanded'), 'true', 'open');
   pressEscape();
@@ -35,7 +35,7 @@ test('View ▾ aria-expanded is "false" after Escape closes it', () => {
 
 test('View ▾ aria-expanded is "false" after a press outside the popover and button closes it', () => {
   const { button, pop } = open();
-  button.dispatch('click');
+  button.dispatchEvent(new Event('click'));
   assert.equal(button.getAttribute('aria-expanded'), 'true');
   const outside = document.createElement('div');
   for (const f of docListeners.pointerdown ?? []) f({ type: 'pointerdown', target: outside });
@@ -45,7 +45,7 @@ test('View ▾ aria-expanded is "false" after a press outside the popover and bu
 
 test('a press on the View ▾ button itself is the toggle, not an outside press', () => {
   const { button, pop } = open();
-  button.dispatch('click');
+  button.dispatchEvent(new Event('click'));
   for (const f of docListeners.pointerdown ?? []) f({ type: 'pointerdown', target: button });
   assert.equal(pop.hidden, false, 'the outside-press handler leaves the button to its own click');
   assert.equal(button.getAttribute('aria-expanded'), 'true');

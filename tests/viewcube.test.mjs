@@ -107,13 +107,13 @@ test('the cube matrix is a pure rotation-reflection (CSS y down): no scale, no s
 // the Home button names itself (its glyph is ⌂): aria-label, its title says what it does
 test('the Home button is labelled Home view', async () => {
   const { viewCube } = await import('../web/control/viewcube.js');
-  const { install } = await import('./fake_dom.mjs');
+  const { install } = await import('./dom.mjs');
   install();
   const parent = document.createElement('div');
   const v = { camera: { updateMatrixWorld() {}, matrixWorldInverse: { elements: new Array(16).fill(0) } } };
   const orbit = { home() {}, controls: { addEventListener() {} }, stop() {}, now: () => ({ az: 0, el: 0 }), look() {}, aim: () => ({ az: 0, el: 0 }), turning: () => false };
   viewCube(v, orbit, parent);
-  const home = parent.all().find((n) => n.tagName === 'BUTTON' && n.textContent === '⌂');
+  const home = parent.querySelectorAll("*").find((n) => n.tagName === 'BUTTON' && n.textContent === '⌂');
   assert.ok(home, 'the Home button');
   assert.equal(home.getAttribute('aria-label'), 'Home view');
 });

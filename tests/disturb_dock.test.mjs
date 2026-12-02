@@ -1,4 +1,4 @@
-// The Disturb dock and card on a fake DOM (web/control/disturb/guia.js, card.js): every labelled control carries its label
+// The Disturb dock and card on happy-dom (web/control/disturb/guia.js, card.js): every labelled control carries its label
 // as an attribute, Move and paused gate the right controls (the tools stay on), Copy answers on the line under the view,
 // End loads is on the card's head (no data-c: shown when the dock is closed), the dock's width follows its open state,
 // and the CSS keeps the tools clickable in Move (gestui.css). No layout here: the widths are checked in a browser.
@@ -6,12 +6,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-// the card's event list appends rows with appendChild, which the shared fake DOM leaves out (it has append)
+// the card's event list appends rows with appendChild, which happy-dom leaves out (it has append)
 const fakeNode = Object.getPrototypeOf(document.createElement('div'));
 fakeNode.appendChild ??= function appendChild(c) { this.append(c); return c; };
 const { mountDock } = await import('../web/control/disturb/guia.js');
@@ -33,7 +33,7 @@ function dock(ctx = {}) {
 }
 const buttons = (body) => body.querySelectorAll('button');
 const kindOf = (b) => (b.className.includes('g-tool') ? 'tool' : b.className.includes('g-ic') ? 'gesture' : 'kind-or-mod');
-const labelled = (body, label) => buttons(body).find((b) => b.attrs['aria-label']?.startsWith(label));
+const labelled = (body, label) => buttons(body).find((b) => b.getAttribute('aria-label')?.startsWith(label));
 
 // How a control is locked: the kit's buttons, seg options and toggles are aria-disabled while locked (lock.js), an input natively
 // disabled. The dock's buttons are all kit buttons now, so either mark counts as locked.
@@ -44,12 +44,12 @@ test('the dock\'s labels are attributes, not JS expandos (aria-label is what rea
   const all = buttons(body);
   assert.ok(all.length >= 14, 'kinds, mods, seven gestures and three tools');
   for (const b of all) {
-    assert.equal(typeof b.attrs['aria-label'], 'string', `${b.textContent}: aria-label attribute`);
+    assert.equal(typeof b.getAttribute('aria-label'), 'string', `${b.textContent}: aria-label attribute`);
     assert.equal(b['aria-label'], undefined, 'no expando');
   }
   const root = body.children[0]; // the dock: note, kind row, modifiers, gestures, tools
-  assert.equal(root.children[1].attrs.role, 'group', 'the kinds are the kit\'s seg');
-  assert.equal(root.children[1].attrs['aria-label'], 'Kind');
+  assert.equal(root.children[1].getAttribute('role'), 'group', 'the kinds are the kit\'s seg');
+  assert.equal(root.children[1].getAttribute('aria-label'), 'Kind');
 });
 
 test('Move: the kind row, the modifiers and the gestures are off, Copy and More stay on, and the dock says why', () => {
@@ -57,8 +57,8 @@ test('Move: the kind row, the modifiers and the gestures are off, Copy and More 
   const off = mechanism();
   tool('move');
   for (const b of buttons(body)) {
-    if (kindOf(b) === 'tool') assert.ok(!off(b), `${b.attrs['aria-label']} stays on in Move`);
-    else assert.equal(off(b), true, `${b.attrs['aria-label']} is off in Move`);
+    if (kindOf(b) === 'tool') assert.ok(!off(b), `${b.getAttribute('aria-label')} stays on in Move`);
+    else assert.equal(off(b), true, `${b.getAttribute('aria-label')} is off in Move`);
   }
   const note = body.children[0].children[0];
   assert.equal(note.hidden, false);
@@ -124,10 +124,10 @@ test("End loads is a safety control: on the card's head with data-c 'also', so i
   const desk = { add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } };
   const sent = [];
   disturbCard(desk, (m) => sent.push(m));
-  const stop = cfg.head.find((n) => n.attrs['aria-label'] === 'End loads');
+  const stop = cfg.head.find((n) => n.getAttribute('aria-label') === 'End loads');
   assert.ok(stop, 'End loads in the head');
-  assert.equal(stop.attrs['data-c'], 'also', 'shown in the collapsed title too (desk.css keeps data-c nodes)');
-  stop.dispatch('click');
+  assert.equal(stop.getAttribute('data-c'), 'also', 'shown in the collapsed title too (desk.css keeps data-c nodes)');
+  stop.dispatchEvent(new Event('click'));
   assert.deepEqual(sent.at(-1), { type: 'sim', action: 'undisturb' });
   assert.deepEqual(cfg.sizes, ['m'], 'one size: the open state sets the width');
 });
@@ -164,7 +164,7 @@ test('Dir and Twist: the name starts with the visible text, and the weight row g
   const { d, body } = dock({ weight: (icon, h) => { host = h; return { cancel() {}, dispose() {} }; } });
   d.sync(null, { kind: 'hit', lift: false, dir: 0, twist: 1 });
   for (const b of buttons(body).filter((x) => /^(Dir|↻|↺)/.test(x.textContent))) {
-    assert.ok(b.attrs['aria-label'].startsWith(b.textContent), `${b.attrs['aria-label']} starts with ${b.textContent}`);
+    assert.ok(b.getAttribute('aria-label').startsWith(b.textContent), `${b.getAttribute('aria-label')} starts with ${b.textContent}`);
   }
   const group = buttons(body).find((b) => kindOf(b) === 'gesture').parentNode;
   assert.ok(host && host.getAttribute('role') !== 'group' && !host.className.split(' ').includes('tiles'), 'the ± row\'s host is not the group');
@@ -176,10 +176,10 @@ test('a press on an unlit gesture tile puts back the one the model holds', () =>
   const { d, body } = dock();
   d.sync({ phase: 'charge', key: 'plate' }, { dir: 0, twist: 1 }); // the live gesture: the click (hit)
   const tiles = buttons(body).filter((b) => kindOf(b) === 'gesture');
-  const push = tiles.find((b) => b.attrs['aria-label'].startsWith('Drag'));
-  const hit = tiles.find((b) => b.attrs['aria-label'].startsWith('Click'));
+  const push = tiles.find((b) => b.getAttribute('aria-label').startsWith('Drag'));
+  const hit = tiles.find((b) => b.getAttribute('aria-label').startsWith('Click'));
   assert.equal(hit.getAttribute('aria-pressed'), 'true');
-  push.dispatch('click');
+  push.dispatchEvent(new Event('click'));
   assert.equal(push.getAttribute('aria-pressed'), 'false', 'the unlit tile is not left lit');
   assert.equal(hit.getAttribute('aria-pressed'), 'true', 'the model\'s gesture is put back');
 });
@@ -206,7 +206,7 @@ test('Dir and Twist: every direction and both twist signs keep the name starting
       d.sync(null, { kind: 'hit', lift: false, dir, twist });
       const shown = buttons(body).filter((x) => /^(Dir|↻|↺)/.test(x.textContent));
       assert.equal(shown.length, 2, `dir ${dir}, twist ${twist}: Dir and Twist are shown`);
-      for (const b of shown) assert.ok(b.attrs['aria-label'].startsWith(b.textContent), `${b.attrs['aria-label']} starts with ${b.textContent}`);
+      for (const b of shown) assert.ok(b.getAttribute('aria-label').startsWith(b.textContent), `${b.getAttribute('aria-label')} starts with ${b.textContent}`);
     }
   }
 });
@@ -234,12 +234,12 @@ test('the ± overlay sits over the spare cell: seven gestures, and the overlay d
 test('a refused kind press reverts the row to the last accepted kind', () => {
   let held = 'hit';
   const { body } = dock({ state: () => ({ kind: held }), set: () => {} }); // set: the model refuses (nothing changes)
-  const kinds = () => buttons(body).filter((b) => b.attrs['aria-label']?.startsWith('Kind '));
-  const pressed = () => kinds().filter((b) => b.attrs['aria-pressed'] === 'true').map((b) => b.attrs['aria-label']);
+  const kinds = () => buttons(body).filter((b) => b.getAttribute('aria-label')?.startsWith('Kind '));
+  const pressed = () => kinds().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.getAttribute('aria-label'));
   const before = pressed();
   assert.equal(before.length, 1, 'one kind lit');
-  const other = kinds().find((b) => b.attrs['aria-pressed'] !== 'true');
-  other.dispatch('click');
+  const other = kinds().find((b) => b.getAttribute('aria-pressed') !== 'true');
+  other.dispatchEvent(new Event('click'));
   assert.deepEqual(pressed(), before, 'the refused press: the last accepted kind is lit again');
 });
 
@@ -251,18 +251,18 @@ test('a live tile lights its surface on pointerenter; a locked tile does not, an
   const calls = [];
   const { d, body, tool } = dock({ hover: (k) => calls.push(k), busy: () => false });
   const live = buttons(body).filter((b) => kindOf(b) === 'gesture');
-  live[0].dispatch('pointerenter');
+  live[0].dispatchEvent(new Event('pointerenter'));
   assert.deepEqual(calls, [SURFACE[GESTURES[0]]], 'live: the tile lights its surface');
   calls.length = 0;
   tool('move'); // the hand is still over the tile: its surface is lit when the lock comes
   assert.deepEqual(calls, [null], 'locking while a hover is lit clears it');
   calls.length = 0;
-  live[1].dispatch('pointerenter');
+  live[1].dispatchEvent(new Event('pointerenter'));
   assert.deepEqual(calls, [], 'locked (Move): pointerenter on a tile calls no hover');
   tool('disturb');
   calls.length = 0;
   d.paused(true);
-  live[2].dispatch('pointerenter');
+  live[2].dispatchEvent(new Event('pointerenter'));
   assert.deepEqual(calls, [], 'locked (paused): pointerenter calls no hover');
 });
 
@@ -274,11 +274,11 @@ test('a tile left during a press drops its hover; a later lock then calls no hov
   let busy = false;
   const { body, tool } = dock({ hover: (k) => calls.push(k), busy: () => busy });
   const live = buttons(body).filter((b) => kindOf(b) === 'gesture');
-  live[0].dispatch('pointerenter');
+  live[0].dispatchEvent(new Event('pointerenter'));
   assert.equal(calls.length, 1, 'live: the tile lit its surface');
   calls.length = 0;
   busy = true;
-  live[0].dispatch('pointerleave');
+  live[0].dispatchEvent(new Event('pointerleave'));
   assert.deepEqual(calls, [], 'busy: pointerleave calls no hover (the press holds the surface)');
   busy = false;
   tool('move');

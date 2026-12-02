@@ -1,8 +1,8 @@
-// The startup bar (web/control/loader.js) on tests/fake_dom.mjs: its stage rows are built once, when the module is set up (not at the
+// The startup bar (web/control/loader.js) on tests/dom.mjs (happy-dom): its stage rows are built once, when the module is set up (not at the
 // first frame), so one li per stage whatever number of frames draw it.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { install } from './fake_dom.mjs';
+import { install } from './dom.mjs';
 
 install();
 const frames = [];

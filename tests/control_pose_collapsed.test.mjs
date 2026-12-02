@@ -10,7 +10,7 @@ const ROLL = 3;
 
 test('a zero-width axis builds without a throw and shows its value', () => {
   const { p, ranges } = panel(undefined, FLAT);
-  assert.equal(ranges[ROLL].attrs.min, ranges[ROLL].attrs.max);
+  assert.equal(ranges[ROLL].getAttribute('min'), ranges[ROLL].getAttribute('max'));
   assert.equal(p.pose()[ROLL], HOME[ROLL]);
 });
 
@@ -18,7 +18,7 @@ test('re-homing with a flat and with an open reach keeps the zero-width axis wit
   const { p, ranges } = panel(undefined, FLAT);
   assert.doesNotThrow(() => p.home(HOME, FLAT));
   assert.doesNotThrow(() => p.home(HOME, EXTENT));
-  assert.notEqual(ranges[ROLL].attrs.max, ranges[ROLL].attrs.min, 'the track opens again with its reach');
+  assert.notEqual(ranges[ROLL].getAttribute('max'), ranges[ROLL].getAttribute('min'), 'the track opens again with its reach');
   assert.doesNotThrow(() => p.home(HOME, FLAT));
-  assert.equal(ranges[ROLL].attrs.min, ranges[ROLL].attrs.max);
+  assert.equal(ranges[ROLL].getAttribute('min'), ranges[ROLL].getAttribute('max'));
 });

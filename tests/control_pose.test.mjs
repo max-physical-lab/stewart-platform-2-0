@@ -1,4 +1,4 @@
-// The Target window (web/control/pose.js) on a fake DOM: one home. The target
+// The Target window (web/control/pose.js) on happy-dom: one home. The target
 // starts at the host's home, the sliders read from it, an adopted target is
 // not the user's to send, and the target itself stays absolute (about pose 0).
 // Reachability (control/target.js): the host's answer (host -> Promise), or at
@@ -18,11 +18,11 @@ test('the target starts at the host home, and the sliders read 0 there (not pose
 test('a slider moves the target from home; Home puts it back', async () => {
   const { p, ranges, calls, rest } = panel();
   ranges[2].value = '10.25'; // on the z step grid (-80.75 + k·0.5): a browser snaps to it, as the fake does
-  ranges[2].dispatch('input');
+  ranges[2].dispatchEvent(new Event('input'));
   await tick(); // no walls yet: the host's answer decides
   assert.deepEqual(p.pose(), [0, 0, 40.25, 0, 0, 0]); // absolute: home + 10
   assert.deepEqual(calls.pose.at(-1), [[0, 0, 40.25, 0, 0, 0], false]); // the user's
-  rest.dispatch('click');
+  rest.dispatchEvent(new Event('click'));
   await tick();
   assert.deepEqual(p.pose(), HOME);
   assert.deepEqual(calls.settle.at(-1), HOME);
@@ -50,7 +50,7 @@ test('a new home keeps the target where it is and reads it from the new home', (
 
 test('each track spans the machine\'s reach from home (hello.space), not a constant; a new reach respans it', () => {
   const { p, ranges } = panel();
-  const end = (r, k) => +(r[k] ?? r.attrs[k]);
+  const end = (r, k) => +(r[k] ?? r.getAttribute(k));
   assert.deepEqual(ranges.map((r) => [end(r, 'min'), end(r, 'max')]),
     [[-125, 123.71], [-120, 134.92], [-80.75, 61.98], [-44.91, 33.53], [-39.18, 40.14], [-57.52, 56.12]]); // inward to 0.01
   p.home(HOME, [EXTENT[0], EXTENT[1].map((x, k) => (k === 2 ? 70 : x))]);
@@ -70,8 +70,8 @@ test("a refused target: the host's own rest is outside the space (its way out), 
   assert.match(p.root.textContent, /outside the motion space: the platform rests here \(L1 R1 limit/);
   assert.doesNotMatch(p.root.textContent, /past the wall/);
   ranges[5].value = '33';
-  ranges[5].dispatch('input'); // no walls: the host's answer decides
-  ranges[5].dispatch('change');
+  ranges[5].dispatchEvent(new Event('input')); // no walls: the host's answer decides
+  ranges[5].dispatchEvent(new Event('change'));
   await tick(); // closed: the user's target now, settled and asked anew
   p.ranges({ pose: p.pose(), refused: why });
   assert.match(p.root.textContent, /past the wall: L1 R1 limit/);
@@ -85,18 +85,18 @@ test("a slider's band holds only while the other five axes are where it was comp
   p.ask();
   p.ranges(reply(HOME));
   ranges[0].value = '8';
-  ranges[0].dispatch('input');
+  ranges[0].dispatchEvent(new Event('input'));
   assert.equal(+boxes[0].value, 5); // its own band: clamped, no round trip
   ranges[2].value = '3'; // z moves (not released: its walls not asked yet)
-  ranges[2].dispatch('input');
+  ranges[2].dispatchEvent(new Event('input'));
   ranges[0].value = '8';
-  ranges[0].dispatch('input');
+  ranges[0].dispatchEvent(new Event('input'));
   assert.equal(+boxes[0].value, 8); // x's band was for z = 0: stale, not clamped (the host's walk stops at the wall)
-  ranges[0].dispatch('change'); // settled where the host closes it, asked there
+  ranges[0].dispatchEvent(new Event('change')); // settled where the host closes it, asked there
   await tick();
   p.ranges(reply(p.pose()));
   ranges[0].value = '20';
-  ranges[0].dispatch('input');
+  ranges[0].dispatchEvent(new Event('input'));
   assert.equal(+boxes[0].value, 13); // the new band: clamped again
 });
 
@@ -144,7 +144,7 @@ test('a sure target the host refuses after all goes back to the last it closed, 
   await tick(); // closed
   refuse = true;
   drag(ranges, 2, 10.25);
-  ranges[2].dispatch('change');
+  ranges[2].dispatchEvent(new Event('change'));
   assert.deepEqual(p.pose(), [0, 0, 40.25, 0, 0, 0]); // taken as sure
   assert.deepEqual(calls.settle.at(-1), [0, 0, 40.25, 0, 0, 0]); // and settled there at once
   await tick();
@@ -188,7 +188,7 @@ test('a slider released before its answer settles, and asks for walls, at the ta
   await tick();
   const asks = calls.ask.length;
   drag(ranges, 1, 6);
-  ranges[1].dispatch('change');
+  ranges[1].dispatchEvent(new Event('change'));
   assert.equal(calls.settle.length, 0); // not yet decided
   assert.equal(calls.ask.length, asks);
   await tick();
