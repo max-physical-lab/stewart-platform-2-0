@@ -9,7 +9,6 @@ import { LEGS } from '../common.js';
 import { num } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 
-export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);

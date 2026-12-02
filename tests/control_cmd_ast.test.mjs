@@ -106,6 +106,7 @@ export function rawMessages(src, file = '') {
     hits.push({ line: node.loc.start.line, text: full.slice(0, 120), full, why });
   };
   const blobOptions = new Set(); // new Blob([...], { type }): the MIME type of a file, not a message
+  const attrBags = new Set(); // el(tag, { type }): an element's attributes (an <input type>), not a message: the one DOM builder's second argument
   const inChain = new Set(); // the pieces of a string chain: the chain is read as one, not piece by piece
   const doneChain = new Set();
   (function visit(node) {
@@ -113,7 +114,10 @@ export function rawMessages(src, file = '') {
     if (node.type === 'NewExpression' && ['Blob', 'File'].includes(node.callee.name) && node.arguments[1]?.type === 'ObjectExpression') {
       blobOptions.add(node.arguments[1]);
     }
-    if (node.type === 'ObjectExpression' && !blobOptions.has(node)) {
+    if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'el' && node.arguments[1]?.type === 'ObjectExpression') {
+      attrBags.add(node.arguments[1]);
+    }
+    if (node.type === 'ObjectExpression' && !blobOptions.has(node) && !attrBags.has(node)) {
       for (const p of node.properties) {
         if (p.type !== 'Property') continue;
         if (p.computed && !isLit(p.key)) add(p, 'a computed key that is not a literal', `[${src.slice(p.key.start, p.key.end)}]`);
@@ -412,4 +416,12 @@ test('a timer given a concatenated text is read: its code is a string built at r
   assert.ok(hitsOf("setInterval('x' + y, 9);").length >= 1, 'a variable + string');
   assert.ok(hitsOf('setTimeout(`send(${x})`, 0);').length >= 1, 'a template');
   assert.deepEqual(hitsOf('setTimeout(() => send(1), 0);'), [], 'a function given to a timer is not text');
+});
+
+test('an element\'s attributes are not a message: el(tag, { type }) (an <input type="range">) passes; a type key anywhere else is read', () => {
+  const lookalikes = ["el('input', { type: 'range', min: 0, max: 1 });", "el('input', { type: kind, value: v });", "el('button', { type: 'button' });"];
+  for (const f of lookalikes) assert.deepEqual(hitsOf(f, 'x.js'), [], `a DOM attribute is not a message: ${f}`);
+  assert.equal(hitsOf("send({ type: 'range' });", 'x.js').length, 1, 'the same key in a send is a message');
+  assert.equal(hitsOf("const m = { type: 'range', action: a };", 'x.js').length, 1, 'a message-shaped object is read even outside a send');
+  assert.equal(hitsOf("const o = { type: T };", 'x.js').length, 1, 'a bare type key (the evasion list) stays read');
 });

@@ -26,6 +26,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { canonOf, hitsOf } from './control_notice_walk.mjs';
+import { policy } from '../web/control/policy.js';
 
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 
@@ -35,12 +36,12 @@ const ALLOW_TIMERS = {
     { fn: 'after', why: 'the page\'s one timeout wrapper (the only raw setTimeout): every caller passes a policy delay, not a message' },
     { fn: 'every', why: 'the page\'s one interval wrapper (the only raw setInterval): every caller passes a policy delay, not a message' },
   ],
-  'calibrate/panel.js': [{ fn: 'poll', why: 'the calibration poll (POLL_MS): a read interval, not a message' }],
+  'calibrate/panel.js': [{ fn: 'poll', why: 'the calibration poll (policy.calibrate.poll): a read interval, not a message' }],
   'calibrate/vision.js': [
     { fn: 'save', why: 'the revoke of a saved frame\'s blob URL (memory, 0 ms): not a message' },
-    { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (FAST_MS): a read, the progress is redrawn by the row' },
+    { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (policy.calibrate.fast): a read, the progress is redrawn by the row' },
   ],
-  'catch/pitcher.js': [{ fn: 'ask', why: 'the aim preview\'s debounce (PREVIEW_MS): a command timer, not a message' }],
+  'catch/pitcher.js': [{ fn: 'ask', why: 'the aim preview\'s debounce (policy.pitcher.preview): a command timer, not a message' }],
   'disturb/gpacer.js': [
     { fn: 'push', why: 'the stream\'s send gap (policy.gesture.send): a command at a pace, not a message' },
     { fn: 'beat', why: 'the stream\'s hold beat (policy.gesture.beat): a command at a pace, not a message' },
@@ -50,11 +51,11 @@ const ALLOW_TIMERS = {
     { fn: 'makeLease', why: 'the lease renewal interval (the lease\'s own clock, a default parameter)' },
     { fn: 'makeLease', why: 'the lease\'s later (a default parameter): the lease\'s clock for the renewal due time' },
   ],
-  'loader.js': [{ fn: '<module>', why: 'the loader poll (POLL_MS): the start-up progress is redrawn, its words are the loader\'s' }],
-  'pose.js': [{ fn: 'adopt', why: 'the adopt-ask timer (ADOPT_MS): a command timer for the target, not a message' }],
-  'power.js': [{ fn: 'powerCard', why: 'the default `later` of the two-press arming (ARM_MS): the arming\'s clock, the kit\'s arming() shape' }],
+  'loader.js': [{ fn: '<module>', why: 'the loader poll (policy.loader.poll): the start-up progress is redrawn, its words are the loader\'s' }],
+  'pose.js': [{ fn: 'adopt', why: 'the adopt-ask timer (policy.pose.adopt): a command timer for the target, not a message' }],
+  'power.js': [{ fn: 'powerCard', why: 'the default `later` of the two-press arming (policy.notice.arm: the kit\'s ARM_MS window): the arming\'s clock, the kit\'s arming() shape' }],
   'proto/inflight.js': [{ fn: 'after', why: 'the in-flight store\'s lapse clock (policy.inflight): the wait, not a message (its end is a state)' }],
-  'refusals.js': [{ fn: 'refused', why: 'the Stream refusal\'s judge after its frame (LATE_MS): a refusal\'s timing, judged then routed through its owner' }],
+  'refusals.js': [{ fn: 'refused', why: 'the Stream refusal\'s judge after its frame (policy.refusals.late): a refusal\'s timing, judged then routed through its owner' }],
   'target.js': [{ fn: 'makeTarget', why: 'the default `later` of the target\'s timers (a parameter): the target\'s own clock' }],
   'win/desk.js': [{ fn: 'later', why: 'the layout queue (a frame\'s coalescing timer): not a message' }],
 };
@@ -367,4 +368,23 @@ test('a reformatted record matches: quote style, ?: spacing and comments are not
   assert.deepEqual(siteFindings('x.js', hitsOf(src), [], same), [], 'the reformatted pin is the same record');
   const changed = [{ fn: 'set', lhs: 'restore.textContent', rhs: 'ok ? "Restore" : "Undo"', why: 'the restore label (ok or back): a control label' }];
   assert.ok(siteFindings('x.js', hitsOf(src), [], changed).some((s) => s.includes('not recorded')), 'a changed word is a finding');
+});
+
+// a reason names its constant the way the code spells it: a policy key (policy.<group>.<key>) must exist in policy.js, and a *_MS constant
+// must be declared in web/control (a name that matches nothing is a stale reason, which the ratchet must not let stand)
+test('every timer reason names a policy key or a constant that exists (a reason that names nothing real fails)', () => {
+  const jsFilesIn = (d) => readdirSync(d).flatMap((f) => { const q = join(d, f); return statSync(q).isDirectory() ? jsFilesIn(q) : q.endsWith('.js') ? [q] : []; });
+  const declared = (name) => jsFilesIn(CONTROL).some((f) => /\b(const|let) NAME\b/.test(readFileSync(f, 'utf8').replace('NAME', name)) || readFileSync(f, 'utf8').includes(`const ${name} `));
+  const bad = [];
+  for (const [file, records] of Object.entries(ALLOW_TIMERS)) {
+    for (const r of records) {
+      for (const m of r.why.matchAll(/policy\.([a-z]+)\.([a-zA-Z]+)/g)) {
+        if (!(policy[m[1]] && Object.hasOwn(policy[m[1]], m[2]))) bad.push(`${file} ${r.fn}: policy.${m[1]}.${m[2]} is not a key of policy.js`);
+      }
+      for (const m of r.why.matchAll(/\(([A-Z][A-Z_]*_MS)\)/g)) {
+        if (!declared(m[1])) bad.push(`${file} ${r.fn}: ${m[1]} is not declared in web/control`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
 });
