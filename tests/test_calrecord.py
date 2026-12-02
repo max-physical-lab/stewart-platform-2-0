@@ -16,11 +16,11 @@ from ident.ctx import Ctx
 from ident.step_can import analyse_h5, analyse_can
 
 
-@pytest.fixture
-
 def _unused(*_a):
     raise AssertionError("the served hub is not used by this recording")
 
+
+@pytest.fixture
 def cal(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     return tmp_path / "runs"
