@@ -64,3 +64,47 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/entrypoints.md`](docs/entrypoints.md)：行程、埠、launchd、部署。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D CAN 手冊。
 - [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。
+
+## 目錄地圖
+
+根目錄每一項的用途與說明文件（與 `git ls-files | cut -d/ -f1 | sort -u` 一一對應）。原始碼的分層見 [`docs/architecture.md`](docs/architecture.md)。
+
+| 項目 | 內容 | 說明 |
+|---|---|---|
+| `host/` | 唯一控制器 `host.server`：動詞表、模式、安全閘、校正、錄製、主機端的 `host.client` | [`architecture.md`](docs/architecture.md)（主機、實機與模擬機、停止） |
+| `web/` | 三個頁面（`index.html` 唯讀、`control.html` 操作、`replay.html` 回放）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
+| `twin/` | CAD → 資產與 MJCF：STEP 讀取、零件分類、關節量測、GLB、碰撞網格 | [`architecture.md`](docs/architecture.md)（CAD → 資產管線） |
+| `space/` | 動作空間與碰撞：IK 分支追蹤、精確網格碰撞、`motion_space.json` 的生成 | [`architecture.md`](docs/architecture.md)（動作空間的 Python 實作） |
+| `kin/` | 運動學：姿態 ↔ 曲柄角（`CrankIK`、FK）與其 numba 核心 | [`mechanism.md`](docs/mechanism.md) |
+| `control/` | 平衡控制律（積分器鏈 LQR、估測器、傾斜包絡） | [`architecture.md`](docs/architecture.md)（控制模型）、[`balance-limits.md`](docs/balance-limits.md) |
+| `plant/` | MuJoCo 世界：球的剛體、視線遮擋、關節讀取、接觸代理、衝擊事件 | [`simulation.md`](docs/simulation.md) |
+| `hw/` | 實體機器的事實：SERVO42D 模型與驅動、CAN、相機針孔、球與砝碼規格 | [`hardware/servo42d-model.md`](docs/hardware/servo42d-model.md)、[`architecture.md`](docs/architecture.md)（分層） |
+| `mech/` | 傳動與剛體模型、伺服擬合（`mech/servo_fit.py` → `web/assets/servo.json`） | [`mechanics.md`](docs/mechanics.md) |
+| `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
+| `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
+| `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |
+| `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、產物新鮮度判定（`source/assetsfresh.py`）、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
+| `evals/` | 評估：蒙地卡羅、擾動、接觸、錄製產生器（`evals/record.py`） | [`balance-limits.md`](docs/balance-limits.md)、[`workflow.md`](docs/workflow.md)（錄製） |
+| `design/` | 軌跡研究（`design/motion/`，唯一留下的設計內容） | [`architecture.md`](docs/architecture.md)（模型建造）、`design/motion/README.md` |
+| `cad/` | Shapr3D 匯出的 STEP 與設計參數（`simplified.step`、`full_gearbox.step`、`plate_design.json`、`hardware.json`）；只能重新匯出，不手改 | [`architecture.md`](docs/architecture.md)（真相源） |
+| `bench/` | 台架量測的腳本與結果（`bench/results/<日期>-<研究>/`） | [`bringup.md`](docs/bringup.md)、[`geometric-identification.md`](docs/geometric-identification.md)、[`entrypoints.md`](docs/entrypoints.md)（bench/） |
+| `firmware/` | G474 控制板韌體：C 核心（`firmware/g474/core`，模擬器與主機單元測試共用）、PlatformIO 建置、燒錄 | [`hardware/controller-g474.md`](docs/hardware/controller-g474.md)、[`simulation.md`](docs/simulation.md) |
+| `deploy/` | felix 部署與常駐服務：`deploy-felix.sh`、`sp2-host.sh`、`install.sh`、launchd 模板（`launchd/`）、雲端批次（`cloud/`） | [`entrypoints.md`](docs/entrypoints.md)、[`compute.md`](docs/compute.md)（雲端） |
+| `tools/` | 建置與排程腳本：`run.sh`（重運算送 felix）、`lane.sh`、`lint.sh`（推送閘）、`test-changed.sh`、`node-test.sh` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `tests/` | pytest（Python）與 node test（JS）；守衛與規則測試也在這裡 | [`workflow.md`](docs/workflow.md)（測試與推送閘） |
+| `typings/` | 原生模組的型別 stub（mujoco 為生成物、coal 手寫），給 basedpyright 讀；內容約數萬行，不手改 | `typings/README.md` |
+| `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
+| `.dependency-cruiser.cjs` | 代理頁（`index.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
+| `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
+| `.github/` | CI 設定：`tests.yml`（felix 上的推送後測試）、`suite-hosted.yml`（手動分片）、`codemap.yml`（地圖）與 `codemap.toml` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
+| `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |
+| `.python-version` | uv 使用的 Python 版本（3.13） | README〈快速開始〉（`uv sync`） |
+| `.basedpyright/` | basedpyright 的 baseline（`baseline.json`，目前沒有任何債） | [`workflow.md`](docs/workflow.md)（推送閘） |
+| `.claude/` | 專案層 Claude Code 設定（`launch.json`：`twin` 預覽埠 8710） | [`workflow.md`](docs/workflow.md)（伺服器、預覽） |
+| `knip.json` | knip 的入口清單：未使用 export 檢查的 entry 點 | [`architecture.md`](docs/architecture.md)（守衛表）、[`workflow.md`](docs/workflow.md)（推送閘） |
+| `tsconfig.json` | 前端 JS 的型別檢查設定（`checkJs`、`noEmit`） | [`workflow.md`](docs/workflow.md) |
+| `package.json`、`package-lock.json` | npm 腳本（`build`、`assets`、`space`、`lint`、`test:changed`、`serve` 等）與前端依賴的鎖定檔 | [`workflow.md`](docs/workflow.md)（指令全表） |
+| `pyproject.toml`、`uv.lock` | Python 專案定義、套件分層（importlinter）、basedpyright 設定、依賴鎖定（hwc 以 git rev 釘住） | [`workflow.md`](docs/workflow.md) |
+| `AGENTS.md` | `CLAUDE.md` 的符號連結（同一份守則） | `CLAUDE.md` |
+| `CLAUDE.md` | agent 的開發守則：鐵律、日常流程、已踩過的坑索引 | 本身 |
+| `README.md` | 本頁：簡介、快速開始、現況、文檔與目錄地圖 | 本身 |
