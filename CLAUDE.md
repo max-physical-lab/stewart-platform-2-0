@@ -104,6 +104,11 @@
 - 跳變守衛以經過的 tick 計（tick 被餓死時同一條軌跡的下一點不是跳變）（[#](docs/pitfalls.md#jump-per-elapsed-tick)）。
 - 靠近奇異點的坍塌先原地解扭（塌的一側推高、另一側拉低）再回家；姿態出路都被拒時走曲柄直線（[#](docs/pitfalls.md#collapse-near-singular)）。
 
+**[控制頁](docs/pitfalls.md#control-page-group)**
+- `tag()`：動詞進 `data-verb`、控件進 `data-widget`，調色盤與拒絕路由各靠一個；對調或漏設，錯位不報錯。
+- 收合的狀態行用 `.collapsed`，不用 `hidden`／`display:none`：後者把播報節點移出無障礙樹。
+- 停止列（E-stop、Script Stop）永不鎖，不交給 `bindLock`（`gate/gate.js` `STOP_ROW`）。
+
 **[運算](docs/pitfalls.md#compute-group)**
 - `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。
 

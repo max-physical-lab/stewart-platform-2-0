@@ -146,6 +146,18 @@
 - **缺建置產物（`web/assets/` 的 rig、motion_space、stewart.xml 等）與缺 golden 一樣失敗、絕不 skip**：skip 讓斷言整段消失卻顯示綠燈。`tests/built.py` 的 `_built()` 以 `pytest.fail` 給出該跑的 `npm run …`；平台限定的 skip 只留給確實只在某平台存在的工具（如 macOS 的 `plutil`）。
 
 <a id="compute-group"></a>
+<a id="control-page-group"></a>
+## 控制頁
+
+<a id="tag-verb-widget"></a>
+- **`tag()` 把動詞放在 `data-verb`、控件放在 `data-widget`**：調色盤（`palette.js`）用 `data-verb` 找控件，拒絕路由用 `data-widget` 的前綴找擁有者（`window/defineWindow.js` `route`）。只設一個、或兩個對調，調色盤與拒絕的落點都會錯而不報錯（`web/control/ui.js` `tag`）。
+
+<a id="collapsed-keeps-node"></a>
+- **收合的狀態行用 `.collapsed` 隱藏，不用 `hidden`／`display:none`**：後者把節點移出無障礙樹，polite／assertive 的播報也跟著消失；`.collapsed` 只把節點絕對定位、裁成 1 px，節點留在無障礙樹裡（`web/look/console.css` 約 line 82–86；`web/control/console.js`）。
+
+<a id="stop-never-locked"></a>
+- **停止列永不鎖**：E-stop 與 Script Stop 不因 link、lease、狀態或暫停而鎖（`gate/gate.js` `STOP_ROW`，`tests/control_gate_table.test.mjs` 釘住每一列）。把停止控件交給 `bindLock` 會讓斷線或他人持有 lease 時按不下去（DV8）。
+
 ## 運算（lane 記憶體）
 
 <a id="lane-underdeclared"></a>
