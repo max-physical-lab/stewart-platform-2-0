@@ -72,7 +72,7 @@ export const ALLOW = {
     { kind: "clickable", text: "root.addEventListener('keydown', (e) => {\n    if (e.target !== root || e.altKey || e.ctrlKey || e.metaKey) return;\n    if (e.key === 'Home') orbit.home();\n    else if (KEY_STEP[e.key]) {\n      // a step from where the turn under way ends (quick presses add up); a held key\n      // steps once each turn has ended, not on every repeat\n      if (!(e.repeat && orbit.turning())) {\n        const n = orbit.aim();\n        orbit.look(...nextView(n.az, n.el, ...KEY_STEP[e.key]));\n      }\n    } else return;\n    e.preventDefault(); // the arrows would scroll\n  })",
       why: "the cube's keyboard path: the root's keydown takes the arrow keys (turn by 45°) and Home; the cells are pointer targets (click turns, drag orbits), so no hand-made node is clickable by key" },
   ],
-  "web/control/win/desk.js": [
+  "web/control/win/addopts.js": [
     { kind: "attr key", text: "title: 'drag to move · hold Shift to snap'",
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],
