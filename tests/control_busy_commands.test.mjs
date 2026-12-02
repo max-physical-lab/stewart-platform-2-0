@@ -103,7 +103,7 @@ test('power.release: two presses (the first arms, no busy); the second is busy a
   assert.equal(rel.textContent, 'Release');
 });
 
-test('power.reboot: the leg asked is busy until the lapse; another leg is its own command', () => {
+test('power.reboot: the leg asked is busy until the frame shows it booted (no longer among the legs a reboot takes), else the host\x27s give-up (25 s)', () => {
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
@@ -112,8 +112,18 @@ test('power.reboot: the leg asked is busy until the lapse; another leg is its ow
   click(r2);
   assert.deepEqual(sent, [{ type: 'power', action: 'reboot', leg: 2 }]);
   assert.equal(busy(r2), true, 'the leg pressed is busy the same frame');
+  confirmed({ power_can: { ...ALLOW, reboot: 'nothing_to_reboot' } });
+  assert.equal(busy(r2), true, 'a frame with no reboot row confirms nothing');
+  confirmed({ power_can: { ...ALLOW, reboot: { legs: [2, 3] } } });
+  assert.equal(busy(r2), true, 'leg 2 still among the legs a reboot takes: not booted yet');
+  confirmed({ power_can: { ...ALLOW, reboot: { legs: [3] } } });
+  assert.equal(busy(r2), false, 'leg 2 booted (its angle known): confirmed');
+  click(r2); // a press after the answer is a new one
+  assert.equal(sent.length, 2, 'sent again once the first is answered');
   CLK.advance(policy.inflight.ask);
-  assert.equal(busy(r2), false, 'no frame answers a reboot: the lapse ends it');
+  assert.equal(busy(r2), true, 'no frame at the 2 s lapse: the reboot is still going, so it still asks');
+  CLK.advance(policy.inflight.reboot - policy.inflight.ask);
+  assert.equal(busy(r2), false, 'the host gives up at 25 s: the lapse ends it');
 });
 
 test('claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it', () => {

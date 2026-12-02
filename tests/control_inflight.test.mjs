@@ -30,6 +30,7 @@ const CASE = {
   move: { values: { target: [0, 0, 30, 0, 0, 0], speed: 0.6 } }, // by: 'reply' (the host's planned reply)
   'power.enable': { values: {}, shows: { host: { power: { state: 'enabling' } } }, notYet: { host: { power: { state: 'off' } } } },
   'power.release': { values: {}, shows: { host: { power: { state: 'off' } } }, notYet: { host: { power: { state: 'on' } } } },
+  'power.reboot': { values: { leg: 2 }, shows: { power_can: { reboot: { legs: [3] } } }, notYet: { power_can: { reboot: { legs: [2] } } } },
   'claim.take': { values: { who: 'playground', you: 3 }, shows: { lease: { holder: 3, who: 'playground' } }, notYet: { lease: { holder: 7, who: 'playground' } } },
   claim: { values: { who: 'playground' } },
   stream: { values: { target: [0, 0, 30, 0, 0, 0] } },
@@ -49,7 +50,7 @@ test('every command the confirm table names has a case here, and the table names
   for (const key of Object.keys(CONFIRM)) assert.ok(CASE[key], `${key}: a case for it`);
   for (const [key, c] of Object.entries(CONFIRM)) {
     assert.ok(['frame', 'reply', 'none'].includes(c.by), `${key}: by`);
-    assert.ok(['ask', 'planning'].includes(c.timeout), `${key}: timeout names a policy entry`);
+    assert.ok(Object.keys(policy.inflight).includes(c.timeout), `${key}: timeout names a policy entry`);
     if (c.by === 'frame') assert.equal(typeof c.shown, 'function', `${key}: a frame confirms it`);
   }
   assert.deepEqual(confirmOf('some.unlisted'), { by: 'none', timeout: 'ask' }, 'an unlisted command waits for a refusal or the lapse');
@@ -162,6 +163,8 @@ test('the host\'s refusal ends the wait where its words are shown (refusals.js â
 test('the waits, pinned: 2 s for a command a frame shows (as the page always lapsed it); 120 s for a Go or a Run, which plan 5â€“27 s first', () => {
   assert.equal(policy.inflight.ask, 2000);
   assert.equal(policy.inflight.planning, 120000);
+  assert.equal(policy.inflight.reboot, 25000, 'a Reboot waits for the leg to boot: the host gives a leg 25 s (recover.py TIMEOUT)');
+  assert.equal(confirmOf('power.reboot').timeout, 'reboot');
   assert.equal(confirmOf('move').timeout, 'planning', 'a Go waits for its planned reply, not the 2 s lapse');
   assert.equal(confirmOf('script').timeout, 'planning', 'a Run waits for the frame that shows it, through its certification');
   assert.equal(confirmOf('sim.pause').timeout, 'ask');
