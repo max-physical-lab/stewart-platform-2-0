@@ -115,3 +115,65 @@ def test_legs_away_from_pose_0_are_stopped_and_held_not_released(tmp_path):
 def test_the_poses_are_the_design_of_ident_boardrun():
     P = design(0.5)
     assert P.shape == (20, 6)  # pose 0, six axes at + and -, six corners, pose 0 again and np.allclose(P[0], 0) and np.allclose(P[-1], 0)
+
+
+class _Stops:
+    """The Stop count of a served machine (host/served/reallive.py `_stop_epoch`) and the admission the record took (`check_stop`)."""
+
+    def __init__(self):
+        self.n = 0
+        self.admitted = 0
+
+    def check(self):
+        if self.n != self.admitted:
+            raise ValueError("not run: a Stop came while it was certified")
+
+
+def _record_with_stops(tmp_path, eng, th, stops, camd):
+    lock = threading.RLock()
+    return boardrec.Record(name="plate1", eng=eng, lock=lock, camd=camd, th_pose0=th[0],
+                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
+                           rig_sha="abc", dir=tmp_path / "plate1", check_stop=stops.check)
+
+
+def test_a_stop_while_camd_records_starts_no_run_and_enables_nothing(tmp_path):
+    """The window the reviewer found: the record thread is in camd (before its first start_run) when a Stop is admitted. The Stop latches
+    the machine stopped; the record must not enable it or start a run after that."""
+    th = np.full((4, 6), 16.0)
+    eng = FakeEngine(["done"], here=th[0])
+    stops, entered, landed = _Stops(), threading.Event(), threading.Event()
+
+    def camd(path):
+        entered.set()
+        assert landed.wait(5)  # the Stop lands while camd answers
+        return {"ok": True}
+
+    rec = _record_with_stops(tmp_path, eng, th, stops, camd)
+    rec.start()
+    assert entered.wait(5)
+    stops.n += 1  # the Stop is admitted (its epoch counts it)
+    landed.set()
+    assert rec.join(10) == "stopped"
+    assert eng.calls == [], "no enable, no run after a Stop admitted after the record was"
+    doc = json.loads((tmp_path / "plate1" / "link.json").read_text())
+    assert doc["ended"] == "stopped" and doc["runs"] == []
+
+
+def test_a_stop_between_two_runs_refuses_the_next_one(tmp_path):
+    """Checked before EACH start_run, under the loop's lock: a Stop admitted while the first run is under way ends the record there."""
+    th = np.full((9, 6), 16.0)  # three blocks
+    eng = FakeEngine(["done", "done", "done"], here=th[0], state="on")
+    stops = _Stops()
+    real_start = eng.start_run
+
+    def start_run_then_stop(args):
+        out = real_start(args)
+        stops.n += 1  # a Stop is admitted while this run is under way
+        return out
+
+    eng.start_run = start_run_then_stop
+    rec = _record_with_stops(tmp_path, eng, th, stops, lambda path: {"ok": True})
+    rec.start()
+    assert rec.join(10) == "stopped"
+    assert sum(1 for c in eng.calls if isinstance(c, tuple) and c[0] == "run") == 1, "the first run went; the next was refused"
+    assert "release" not in eng.calls

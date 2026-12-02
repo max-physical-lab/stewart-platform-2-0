@@ -80,6 +80,10 @@ def camd_post(path: str, timeout: float = 5.0) -> dict:
         return json.loads(r.read())
 
 
+class _Stopped(Exception):
+    """A Stop came after the record was admitted: the record ends `stopped` (Record._admitted)."""
+
+
 @dataclass
 class Record:
     """One board record on a live crank rig: the thread that runs the poses. `start` checks the preconditions and raises ValueError with the
@@ -99,9 +103,18 @@ class Record:
     ended: str = ""
     runs: list = None  # type: ignore[assignment]
     _thread: threading.Thread | None = None
+    check_stop: Callable[[], None] | None = None  # raises ValueError once a Stop came after the record was admitted (live.check_stop)
 
     def __post_init__(self):
         self.runs = []
+
+    def _admitted(self) -> None:
+        """Before anything is enabled or run, under the loop's lock: a Stop admitted since the record was (`check_stop`) ends it, stopped."""
+        if self.check_stop is not None:
+            try:
+                self.check_stop()
+            except ValueError as e:
+                raise _Stopped(str(e)) from e
 
     def start(self) -> None:
         self._thread = threading.Thread(target=self._run, name="board-record", daemon=True)
@@ -128,11 +141,13 @@ class Record:
         try:
             self.camd(f"/record?name={self.name}&mode=plate&seconds={RECORD_S:g}")  # (camd stops at the end below: this only caps it)
             with self.lock:
+                self._admitted()
                 if self.eng.m.status().state == "off":
                     self.eng.begin_enable()
             for block in self.blocks:
                 for attempt in range(RETRIES + 1):
                     with self.lock:
+                        self._admitted()  # (every run: a Stop that came while the last one ran, or while camd answered, starts none)
                         here = self.eng.th_now()
                         seg = segment(here, block)
                         self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE})
@@ -153,6 +168,8 @@ class Record:
                 else:
                     self.eng.do_stop("board record: not at pose 0")
                     self.ended = "away"
+        except _Stopped:  # a Stop came: the Stop itself stopped the machine (its own call); nothing more starts
+            self.ended = "stopped"
         except Exception as e:  # noqa: BLE001 the record's own end: the drives are stopped, the reason is in link.json
             self.ended = f"error: {type(e).__name__}: {e}"
             with self.lock:
@@ -197,9 +214,11 @@ def start(live, msg: dict) -> dict:
     why = missing("crank-level", st.state, st.fault, off_home, camproxy.health(), board_dir_of(name).exists())
     if why:
         raise ValueError("missing: " + "; ".join(why))
+    epoch = live.admitted_epoch()  # (the admission: a Stop admitted after this command voids the record before it enables or runs anything)
     rec = Record(name=name, eng=eng, lock=live.crank.lock, camd=camd_post, th_pose0=th[0],
                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(poses),
-                          scale=scale, calib_rev=live.session.calib.rev, rig_sha=provenance.commit(), dir=board_dir_of(name))
+                          scale=scale, calib_rev=live.session.calib.rev, rig_sha=provenance.commit(), dir=board_dir_of(name),
+                          check_stop=lambda: live.check_stop(epoch))
     live.board = rec
     rec.start()
     return {"name": name, "poses": len(poses), "blocks": len(rec.blocks)}
