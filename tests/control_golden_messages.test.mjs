@@ -1,14 +1,14 @@
 // The golden table (control_golden_messages.mjs): every control the page has that sends a host message is run once, and the message
-// it puts on the wire must deep-equal its row (key presence included). A row with `pin` also needs that call verbatim in main.js (the
-// closure the page's own wiring lives in). The table's counts: rows whose message is a hand-written literal (viaVerbMsg false) are the
-// Phase 1 checklist.
+// it puts on the wire must deep-equal its row (key presence included). A row with `pin` also needs that call verbatim in main.js, in
+// its code (a comment does not count): the closure the page's own wiring lives in, which the drivers only replay. The table's counts:
+// rows whose message is a hand-written literal (viaVerbMsg false) are the Phase 1 checklist (control_golden_sites.test.mjs).
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { drivers } from './control_golden_drivers.mjs';
 import { GOLDEN } from './control_golden_messages.mjs';
+import { codeFile } from './control_golden_code.mjs';
 
-const MAIN = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
+const MAIN = codeFile('main.js');
 
 test('the table: ids are unique, each has a driver, and each row is classified', () => {
   const ids = GOLDEN.map((r) => r.id);
@@ -20,7 +20,7 @@ test('the table: ids are unique, each has a driver, and each row is classified',
 
 for (const row of GOLDEN) {
   test(`${row.control} · ${row.trigger}`, () => {
-    if (row.pin) assert.ok(MAIN.includes(row.pin) || row.driven === 'page', `main.js has no ${row.pin}`);
+    if (row.pin) assert.ok(MAIN.includes(row.pin), `main.js (code) has no ${row.pin}`);
     assert.deepEqual(drivers[row.id](), row.messages);
   });
 }
