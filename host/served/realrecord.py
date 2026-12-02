@@ -78,17 +78,33 @@ class ServedRecording:
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
         kept too (a session recording: the modes, moves and power changes between the ticks)."""
         msg = machine.msg
-        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
-                      "calibration_sha": tape.calibration_identity()["calibration_sha"]}  # the calibration the run starts with (as the legs' arm); read first: nothing is tapped if it fails
+        self.meta |= {
+            "fw": None if msg is None else int(msg.fw),
+            "cfg": None if msg is None else int(msg.cfg),
+            "calibration_sha": tape.calibration_identity()["calibration_sha"],
+        }  # the calibration the run starts with (as the legs' arm); read first: nothing is tapped if it fails
         self._host = host
         self.t0 = host.t
-        if log is not None:
-            self._log, log.observer = log, self._tee
-        self._tap.attach(host, machine)
-        if runner is not None:
-            self._runner, self._mark = runner, runner.mark()
-            runner.sent_log = self.sent
-            self.meta["rate"] = float(runner.rate)
+        try:
+            if log is not None:
+                self._log, log.observer = log, self._tee
+            self._tap.attach(host, machine)
+            if runner is not None:
+                self._runner, self._mark = runner, runner.mark()
+                runner.sent_log = self.sent
+                self.meta["rate"] = float(runner.rate)
+        except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
+            self._unwind(host)
+            raise
+
+    def _unwind(self, host) -> None:
+        """Undo what attach installed, in reverse: the tap's wrappers, the log's observer, the runner's sent log."""
+        host.__dict__.pop("tick", None)  # (as detach: the tap's wrappers were instance attributes over the class's methods)
+        host.__dict__.pop("frame", None)
+        if self._log is not None:
+            self._log.observer, self._log = None, None
+        if self._runner is not None:
+            self._runner.sent_log, self._runner, self._mark = None, None, None
 
     def detach(self) -> None:
         host = self._host
@@ -106,9 +122,18 @@ class ServedRecording:
         return self._tap.run()
 
 
-def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, Any], out: str,
-         sent: Sequence[object] | None = None, tapes: str | None = None, events: Sequence[dict] | None = None,
-         events_dropped: int = 0) -> dict[str, object]:
+def make(
+    run: RunLog,
+    trim: object,
+    name: str,
+    label: str,
+    meta: Mapping[str, Any],
+    out: str,
+    sent: Sequence[object] | None = None,
+    tapes: str | None = None,
+    events: Sequence[dict] | None = None,
+    events_dropped: int = 0,
+) -> dict[str, object]:
     """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index JSON,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
@@ -124,10 +149,20 @@ def make(run: RunLog, trim: object, name: str, label: str, meta: Mapping[str, An
     # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
     # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
     run_meta = json_safe({k: v for k, v in meta.items() if k not in TAPE_OWNED})
-    hdr = tape.header(str(meta.get("kind", "script")), channels=SCRIPT_CHANNELS, machine=meta["machine"], scale=None, hz=meta.get("rate"), fw=meta.get("fw"),
-                      cfg=meta.get("cfg"), calibration_sha=meta.get("calibration_sha"), name=name, label=label, meta=run_meta)
-    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent, events=events,
-              events_dropped=events_dropped)
+    hdr = tape.header(
+        str(meta.get("kind", "script")),
+        channels=SCRIPT_CHANNELS,
+        machine=meta["machine"],
+        scale=None,
+        hz=meta.get("rate"),
+        fw=meta.get("fw"),
+        cfg=meta.get("cfg"),
+        calibration_sha=meta.get("calibration_sha"),
+        name=name,
+        label=label,
+        meta=run_meta,
+    )
+    write_run(tpath, hdr, run, trim=trim, loop=json_safe(meta.get("loop")), ended=meta.get("ended"), sent=sent, events=events, events_dropped=events_dropped)
     res = export(tpath, out_dir, name)
     return {"name": name, "path": res["path"], "samples": res["samples"]}
 
@@ -143,11 +178,13 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             live._out({"type": "recorded", **f.result(), "ended": ended})
         except Exception as e:  # noqa: BLE001 told on the page with the record's name
             live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
+
     live.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
         walks = certify.worker(live.session.ready()[0].signature)
-        walks.call("save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent,
-                   str(paths.tapes_dir()), rec.events, rec.events_dropped).add_done_callback(told)
+        walks.call(
+            "save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent, str(paths.tapes_dir()), rec.events, rec.events_dropped
+        ).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.saving.discard(rec.name)
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
