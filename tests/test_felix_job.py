@@ -4,6 +4,7 @@ What it proves: a client killed mid-job (SIGKILL of its process group) leaves th
 the output exactly once and exits with the job's rc; SIGTERM to the client kills the job's group and its rc says so; a live job is
 never swept by felix-gc."""
 
+import json
 import os
 import signal
 import subprocess
@@ -128,3 +129,12 @@ def test_sigterm_to_the_client_kills_the_job_group_and_its_worktree(tmp_path):
     size = (rec / "log").stat().st_size
     time.sleep(1.0)
     assert (rec / "log").stat().st_size == size  # nothing of the job still runs
+
+
+def test_the_record_is_valid_json_for_a_command_with_quotes_and_backslashes(tmp_path):
+    s = Sandbox(tmp_path)
+    cmd = "echo 'q\"\\b'; echo ok"  # a double quote and a backslash in the command: the record must still parse
+    subprocess.run(["sh", str(FELIX_RUN), "1", "HEAD", cmd], cwd=s.client, env=s.env, capture_output=True, check=True)
+    (rec,) = s.records()
+    meta = json.loads((rec / "meta.json").read_text())
+    assert meta["cmd"] == cmd

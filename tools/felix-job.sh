@@ -33,20 +33,20 @@ start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
   d=$(rec "$id")
   mkdir -p "$d" || exit 1
   {
-    echo '{'
-    echo " \"id\": \"$(jesc "$id")\","
-    echo " \"sha\": \"$(jesc "$sha")\","
-    echo " \"short\": \"$(jesc "$short")\","
-    echo " \"cmd\": \"$(jesc "$cmd")\","
-    echo " \"n\": $n,"
-    echo " \"gb\": \"$(jesc "$gb")\","
-    echo " \"run\": \"$(jesc "$run")\","
-    echo " \"started\": $(date +%s),"
+    printf "%s\n" '{'
+    printf "%s\n" " \"id\": \"$(jesc "$id")\","
+    printf "%s\n" " \"sha\": \"$(jesc "$sha")\","
+    printf "%s\n" " \"short\": \"$(jesc "$short")\","
+    printf "%s\n" " \"cmd\": \"$(jesc "$cmd")\","
+    printf "%s\n" " \"n\": $n,"
+    printf "%s\n" " \"gb\": \"$(jesc "$gb")\","
+    printf "%s\n" " \"run\": \"$(jesc "$run")\","
+    printf "%s\n" " \"started\": $(date +%s),"
     printf ' "outs": ['
     sep=
     for p in "$@"; do printf '%s"%s"' "$sep" "$(jesc "$p")"; sep=,; done
-    echo ']'
-    echo '}'
+    printf "%s\n" ']'
+    printf "%s\n" '}'
   } >"$d/meta.tmp" && mv "$d/meta.tmp" "$d/meta.json" || exit 1
   : >"$d/log"
   wrap='exec </dev/null >>"$1/log" 2>&1; sh -c "$2"; r=$?; echo $r >"$1/rc.tmp" && mv "$1/rc.tmp" "$1/rc"'
