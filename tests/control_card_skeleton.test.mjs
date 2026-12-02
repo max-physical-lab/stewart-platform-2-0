@@ -21,7 +21,7 @@ setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), '
 const GOLDEN = new URL('./control_card_skeleton.golden.json', import.meta.url);
 
 // a node as plain data: tag, the attributes that matter, disabled and title, and its children (text nodes as strings)
-const ATTRS = ['class', 'role', 'hidden', 'data-verb', 'data-widget', 'data-min', 'data-c', 'data-only', 'data-tone', 'aria-label', 'aria-live', 'download', 'type'];
+const ATTRS = ['class', 'role', 'hidden', 'viewBox', 'cx', 'cy', 'r', 'x', 'y', 'x1', 'x2', 'y1', 'y2', 'text-anchor', 'width', 'height', 'data-verb', 'data-widget', 'data-min', 'data-c', 'data-only', 'data-tone', 'aria-label', 'aria-live', 'download', 'type'];
 function dump(node) {
   if (node.nodeType === 3) return node.textContent;
   const attrs = Object.fromEntries(ATTRS.filter((a) => node.hasAttribute?.(a)).map((a) => [a, node.getAttribute(a)]));
