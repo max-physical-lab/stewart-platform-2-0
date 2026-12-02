@@ -1,0 +1,146 @@
+{
+  "table": [
+    {
+      "id": "power",
+      "shown": true,
+      "reason": "shown"
+    },
+    {
+      "id": "target",
+      "shown": true,
+      "reason": "shown"
+    },
+    {
+      "id": "collision",
+      "shown": false,
+      "reason": "waits: Streaming or Move"
+    },
+    {
+      "id": "pitcher",
+      "shown": true,
+      "reason": "shown"
+    },
+    {
+      "id": "disturb",
+      "shown": true,
+      "reason": "shown"
+    },
+    {
+      "id": "legs",
+      "shown": false,
+      "reason": "not offered for this rig (no menu row)"
+    },
+    {
+      "id": "drives",
+      "shown": false,
+      "reason": "off the desk (taken off in the menu)"
+    },
+    {
+      "id": "tracking",
+      "shown": false,
+      "reason": "off the desk (taken off in the menu)"
+    },
+    {
+      "id": "ball",
+      "shown": false,
+      "reason": "waits: Balance"
+    },
+    {
+      "id": "camera",
+      "shown": false,
+      "reason": "off the desk (taken off in the menu)"
+    },
+    {
+      "id": "compare",
+      "shown": false,
+      "reason": "not offered for this rig (no menu row)"
+    },
+    {
+      "id": "calibrate",
+      "shown": false,
+      "reason": "off the desk (taken off in the menu)"
+    },
+    {
+      "id": "now",
+      "shown": true,
+      "reason": "shown"
+    },
+    {
+      "id": "time",
+      "shown": true,
+      "reason": "shown"
+    }
+  ],
+  "rows": [
+    {
+      "name": "Pose control",
+      "pressed": true,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Pitcher",
+      "pressed": true,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Disturb",
+      "pressed": true,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Calibrate",
+      "pressed": false,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Collision",
+      "pressed": true,
+      "na": true,
+      "wait": "Streaming or Move",
+      "hidden": false
+    },
+    {
+      "name": "Pose · Cranks",
+      "pressed": true,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Drives",
+      "pressed": false,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Tracking",
+      "pressed": false,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    },
+    {
+      "name": "Ball",
+      "pressed": false,
+      "na": true,
+      "wait": "Balance",
+      "hidden": false
+    },
+    {
+      "name": "Camera",
+      "pressed": false,
+      "na": false,
+      "wait": "",
+      "hidden": false
+    }
+  ]
+}
