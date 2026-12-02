@@ -1,0 +1,50 @@
+# Dependency audit (issue #169). Runs on GitHub-hosted runners (public repo: no felix needed; no build products or venv here).
+# Python: pip-audit on the exported lock, pinned to the frozen uv.lock. It fails on ANY known advisory: pip-audit's JSON carries no
+# severity, so "high/critical only" would mean a second lookup per advisory; a stricter gate is the simpler one, and a medium finding
+# is then fixed or recorded here rather than let through silently.
+# Node: npm audit at the high threshold, prod dependencies only (--omit=dev), which is what npm audit's own exit code enforces.
+name: deps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"  # weekly, Monday 11:17 Taipei: new advisories land on old locks without any push
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+
+      - name: Export the locked requirements
+        run: uv export --frozen --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
+
+      - name: pip-audit (fails on any known advisory)
+        # pip-audit pinned like the lock; --no-deps because the export already lists every transitive pin
+        run: uvx --from pip-audit==2.10.1 pip-audit --requirement "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --vulnerability-service osv
+
+  node:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: 22
+
+      - name: npm audit (production dependencies, high and critical fail)
+        run: npm audit --omit=dev --audit-level=high
