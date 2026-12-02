@@ -52,7 +52,7 @@ class FakeEngine:
     def begin_enable(self):
         self.calls.append("enable")
 
-    def start_run(self, args):
+    def start_run(self, args, epoch=0):
         self.calls.append(("run", len(args["traj"])))
         phase = self.phases.pop(0) if self.phases else "done"
         self.run = SimpleNamespace(phase=phase)
@@ -68,7 +68,7 @@ class FakeEngine:
 def record_on(tmp_path, eng, poses_theta, name="plate1"):
     lock = threading.RLock()
     th = np.array(poses_theta, float)
-    return boardrec.Record(name=name, eng=eng, lock=lock, camd=lambda path: {"ok": True}, th_pose0=th[0],
+    return boardrec.Record(name=name, epoch=0, eng=eng, lock=lock, camd=lambda path: {"ok": True}, th_pose0=th[0],
                            blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
                            rig_sha="abc", dir=tmp_path / name)
 
@@ -131,7 +131,7 @@ class _Stops:
 
 def _record_with_stops(tmp_path, eng, th, stops, camd):
     lock = threading.RLock()
-    return boardrec.Record(name="plate1", eng=eng, lock=lock, camd=camd, th_pose0=th[0],
+    return boardrec.Record(name="plate1", epoch=0, eng=eng, lock=lock, camd=camd, th_pose0=th[0],
                            blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
                            rig_sha="abc", dir=tmp_path / "plate1", check_stop=stops.check)
 
@@ -166,8 +166,8 @@ def test_a_stop_between_two_runs_refuses_the_next_one(tmp_path):
     stops = _Stops()
     real_start = eng.start_run
 
-    def start_run_then_stop(args):
-        out = real_start(args)
+    def start_run_then_stop(args, epoch=0):
+        out = real_start(args, epoch)
         stops.n += 1  # a Stop is admitted while this run is under way
         return out
 

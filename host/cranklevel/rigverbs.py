@@ -31,7 +31,7 @@ def legs_of(v) -> list[int]:
     return out
 
 
-def move(eng: Engine, args: dict) -> str:
+def move(eng: Engine, args: dict, epoch: int) -> str:
     """`move{target, speed?, dry?, legs?}` on the crank-level rig: `target` one theta (deg: every leg in `legs`, default all) or six
     (deg: each leg its own, the legs in `legs` moving, the others holding). speed: a share (0,1] of the budget W = MOVE_PEAK_MAX deg/s
     (default MOVE_SPEED["crank-level"], 7 deg/s); the move's peak is speed · W. dry: planned, not started."""
@@ -54,11 +54,11 @@ def move(eng: Engine, args: dict) -> str:
     if args.get("dry") is True:
         _, _, T = eng.move_plan(legs, th6, speed)
         return f"planned: move {legs} -> {[round(float(th6[i]), 2) for i in legs]} in {T:.2f} s at speed {speed:g} (not started)"
-    eng.start_move(legs, th6, speed)
+    eng.start_move(legs, th6, speed, epoch)
     return f"move {legs} -> {[round(float(th6[i]), 2) for i in legs]}"
 
 
-def script(eng: Engine, args: dict) -> str:
+def script(eng: Engine, args: dict, epoch: int) -> str:
     """`script{name | traj, to?, peak?, gate?, dt?, cmd_sha1?, replay_of?}` on the crank-level rig: a run of the legs. The name is the
     registry's shape (arrive, roundtrip: `to`, `peak`); a sampled `traj` (N x 6 theta, `dt`) is a run of its own. Checked as before
     (crankmap.parse_start)."""
@@ -73,10 +73,10 @@ def script(eng: Engine, args: dict) -> str:
     req = {k: args[k] for k in ("to", "peak", "gate", "dt", "cmd_sha1", "replay_of") if args.get(k) is not None}
     if traj is not None:
         req["traj"] = traj
-    return eng.start_run({**req, "mode": mode})
+    return eng.start_run({**req, "mode": mode}, epoch)
 
 
-def stream(eng: Engine, args: dict) -> str:
+def stream(eng: Engine, args: dict, epoch: int) -> str:
     """`stream{target}` on the crank-level rig: the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
     filtered by the one stream filter (host/rules/setpoint.py) on the rig's budget; a re-target replaces the last. Refused under a move or a run."""
     tgt = args.get("target")
@@ -90,7 +90,7 @@ def stream(eng: Engine, args: dict) -> str:
         raise Refused("stream: six thetas, or one")
     if not np.all((np.asarray(th) >= TH_MIN) & (np.asarray(th) <= TH_MAX)):
         raise Refused(f"stream: theta {TH_MIN:g}..{TH_MAX:g}")
-    eng.stream_target(th)
+    eng.stream_target(th, epoch)
     return "stream " + str(np.round(np.broadcast_to(np.asarray(th, float), (6,)), 2).tolist())
 
 
@@ -104,9 +104,10 @@ def script_action(eng: Engine, action: str | None) -> str:
     return action
 
 
-def run(eng: Engine, action: str | None, args: dict) -> str:
+def run(eng: Engine, action: str | None, args: dict, epoch: int) -> str:
     if action == "recover":
         recover.begin(eng)
+        eng.installed(epoch)  # a recovery is a drive install: the Stop's freeze thaws through the choke (round 12 #146)
         return "recovering"
     raise Refused(f"no legs action {action!r}")
 

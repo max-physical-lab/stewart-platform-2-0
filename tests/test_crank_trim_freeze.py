@@ -13,7 +13,6 @@ import pytest
 
 from host.base.refused import Refused
 from host.calrun import calwrites, caltrim
-from host.session import scriptverb
 from tests.livestub import real_live
 
 
@@ -51,12 +50,30 @@ def test_a_crank_trim_after_a_stop_is_refused_and_moves_nothing():
     assert np.allclose(eng.zero_deg, 0.0)
 
 
-def test_a_crank_drive_install_thaws_the_trim_so_a_trim_is_accepted_again(monkeypatch):
+
+
+def test_a_stop_admitted_during_the_crank_trims_write_rolls_the_zero_back(tmp_path, monkeypatch):
+    """Round 12 #147 (the second check, round 10 B3): a Stop admitted while the store write runs voids the trim after the write: the zero is
+    rolled back, the trim refused, and no ramp moves the leg. Removing the second check lets the trim move the held leg."""
+    from host.calrun import calwrites
+
     live, host = _live()
-    live.crank = SimpleNamespace(lock=threading.RLock(), note=None)
-    _stop(live)
-    assert host.trim_frozen
-    monkeypatch.setattr(scriptverb.rigverbs, "script", lambda eng, msg: "started")
-    scriptverb.script(live, 1, {"name": "excite"})  # a new drive's install (under the crank's lock, after the epoch check)
-    assert host.trim_frozen is False, "a crank drive's install did not thaw the trim"
-    live.stops.trim_check(live.stops.epoch)  # no longer refused
+    live.session.calib = SimpleNamespace(rev=7)
+    eng: Any = SimpleNamespace(lock=threading.RLock(), s=live.session, zero_deg=np.zeros(6), c_deg=np.full(6, 10.0), ramp_deg=None,
+                               m=SimpleNamespace(status=lambda: SimpleNamespace(state="on"), calib=None), run_live=lambda: False,
+                               log=lambda *a: None)
+    written: list[str] = []
+
+    def save_zero(base, zero, reason, geom=None, origin=None):
+        written.append(reason)
+        if reason.startswith("trim id") and "rolled back" not in reason:
+            _stop(live)  # a Stop is admitted while the file is being written
+        return base
+
+    monkeypatch.setattr(calwrites, "_save_zero", save_zero)
+    epoch = live.stops.epoch
+    with pytest.raises(Refused, match="Stop"):
+        calwrites.trim(eng, 0, 1.0, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)
+    assert any("rolled back" in w for w in written), "the zero was not rolled back"
+    assert eng.ramp_deg is None, "a voided trim ramped the leg"
+    assert np.allclose(eng.zero_deg, 0.0), "a voided trim changed the memory zero"

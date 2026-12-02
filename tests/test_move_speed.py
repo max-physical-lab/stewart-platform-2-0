@@ -16,7 +16,7 @@ from host.contract.verbtable import VERBS
 def eng() -> tuple[Any, list]:
     calls = []
 
-    def start_move(legs, th, speed):
+    def start_move(legs, th, speed, epoch):
         calls.append((legs, speed))
 
     return SimpleNamespace(start_move=start_move, move_plan=lambda legs, th, speed: (None, None, 2.0)), calls
@@ -29,14 +29,14 @@ def test_the_crank_default_reproduces_the_old_seven_degrees_per_second():
 
 def test_a_crank_move_is_started_at_the_share_of_its_budget():
     e, calls = eng()
-    rigverbs.move(e, {"target": 40.0, "legs": [0]})
-    rigverbs.move(e, {"target": 40.0, "legs": [0], "speed": 0.5})
+    rigverbs.move(e, {"target": 40.0, "legs": [0]}, 0)
+    rigverbs.move(e, {"target": 40.0, "legs": [0], "speed": 0.5}, 0)
     assert calls == [([0], pytest.approx(7.0 / 15)), ([0], pytest.approx(0.5))]
 
 
 def test_peak_is_no_part_of_the_move_verb():
     e, calls = eng()
-    rigverbs.move(e, {"target": 40.0, "legs": [0], "peak": 3.0})  # ignored: the default share
+    rigverbs.move(e, {"target": 40.0, "legs": [0], "peak": 3.0}, 0)  # ignored: the default share
     assert calls == [([0], pytest.approx(7.0 / 15))]
 
 
@@ -44,13 +44,13 @@ def test_peak_is_no_part_of_the_move_verb():
 def test_a_speed_outside_the_share_is_refused_and_nothing_starts(speed):
     e, calls = eng()
     with pytest.raises(Refused, match="speed 0 < speed <= 1"):
-        rigverbs.move(e, {"target": 40.0, "legs": [0], "speed": speed})
+        rigverbs.move(e, {"target": 40.0, "legs": [0], "speed": speed}, 0)
     assert calls == []
 
 
 def test_a_dry_crank_move_is_planned_and_not_started():
     e, calls = eng()
-    text = rigverbs.move(e, {"target": 40.0, "legs": [0], "dry": True})
+    text = rigverbs.move(e, {"target": 40.0, "legs": [0], "dry": True}, 0)
     assert calls == [] and "planned" in text and "2.00 s" in text and "not started" in text
 
 

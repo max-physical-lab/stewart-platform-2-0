@@ -28,7 +28,7 @@ def test_a_stream_reaches_its_target_within_the_follow_limits():
     m = Machine(state="on", follow=True)
     eng = engine(m)
     tick(eng, 2, dt=1 / 800)
-    crank.stream(eng, {"target": 30.0})  # every leg to theta 30
+    crank.stream(eng, {"target": 30.0}, 0)  # every leg to theta 30
     dt = 1 / 800
     sent = _commanded(eng, 6000, dt)  # 7.5 s
     vel = np.diff(sent, axis=0) / dt
@@ -44,9 +44,9 @@ def test_a_re_target_replaces_the_last_one_and_the_legs_follow_the_new_one():
     m = Machine(state="on", follow=True)
     eng = engine(m)
     tick(eng, 2, dt=1 / 800)
-    crank.stream(eng, {"target": 20.0})
+    crank.stream(eng, {"target": 20.0}, 0)
     _commanded(eng, 800, 1 / 800)
-    crank.stream(eng, {"target": [10.0, 20, 30, 40, 50, 60]})  # six thetas, each leg its own
+    crank.stream(eng, {"target": [10.0, 20, 30, 40, 50, 60]}, 0)  # six thetas, each leg its own
     sent = _commanded(eng, 6000, 1 / 800)
     expect = to_crank("crank", np.array([10.0, 20, 30, 40, 50, 60])) - eng.zero_deg
     assert np.allclose(sent[-1], expect, atol=0.5)
@@ -55,11 +55,11 @@ def test_a_re_target_replaces_the_last_one_and_the_legs_follow_the_new_one():
 def test_a_stream_is_refused_under_a_move_and_off_the_machine():
     off = engine(Machine(state="off"))
     with pytest.raises(Refused, match="not on"):
-        crank.stream(off, {"target": 30.0})
+        crank.stream(off, {"target": 30.0}, 0)
     on = engine(Machine(state="on"))
     tick(on, 2)
-    crank.move(on, {"target": 40.0, "legs": "all"})  # a move takes the legs
+    crank.move(on, {"target": 40.0, "legs": "all"}, 0)  # a move takes the legs
     with pytest.raises(Refused, match="under way"):
-        crank.stream(on, {"target": 30.0})
+        crank.stream(on, {"target": 30.0}, 0)
     with pytest.raises(Refused, match="theta"):
-        crank.stream(engine(Machine(state="on")), {"target": 120.0})
+        crank.stream(engine(Machine(state="on")), {"target": 120.0}, 0)

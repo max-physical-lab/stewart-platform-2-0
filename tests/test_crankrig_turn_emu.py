@@ -68,7 +68,7 @@ def test_a_ramp_across_a_turn_boundary_reads_back_its_command(booted):
     eng = _enabled(s)
     assert run_until(eng, s, lambda: eng.c_deg is not None)
     th0 = theta_now(eng)
-    eng.start_move([0], th=th0 + 20.0, speed=7.0 / 15)  # crosses a boundary of the crank's residue (22.5 deg steps)
+    eng.start_move([0], th=th0 + 20.0, speed=7.0 / 15, epoch=0)  # crosses a boundary of the crank's residue (22.5 deg steps)
     assert run_until(eng, s, lambda: eng.ramp_deg is None, 120.0)
     assert abs(theta_now(eng) - (th0 + 20.0)) < 0.05
 

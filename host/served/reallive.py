@@ -6,8 +6,8 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 
 - frames: host/served/realframe.py's, FRAME_HZ a second, while a page watches;
 - commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
-  (hwc.serve.inbox). A Stop is not queued behind a wait: host/served/realstops.py runs it on a thread of its own at once, so an Enable that is
-  waiting for its reply never delays it. A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
+  (hwc.serve.inbox). A Stop does not wait behind an Enable's G474 reply: host/served/realstops.py runs Stops on a batch thread of their own (a Stop of
+  one kind joins the waiting call of that kind; another kind queues behind the batch, in order, so a power Stop can wait for a running stopScript). A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
   at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session. Inline (only when the
   Stop's thread cannot start, realstops._spawn) the hub waits ~0.7 s at most for a power Stop (REPLY_TIMEOUT + STOP_WAIT_S).
 - the drive and its watchdog (`drive`, `_watch` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
@@ -100,6 +100,7 @@ class RealLive:
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
         # `pending_release`: claims whose release the store refused (release_claim); retried before each try and at the shutdown. A refusal never
         # escapes those calls (a raise there would end the Unplug thread, and the hub would stay absent).
+        self.stops.bind(session)  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
@@ -150,6 +151,7 @@ class RealLive:
         with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
             realsessionrec.finish(self, "closed")  # (a recording under way is written with what it has: its worker is the old session's)
             old, self.session = self.session, Session.absent(why)
+            self.stops.bind(self.session)  # (the freeze outlives the session: round 12 #145)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
                 old.close(stop=True)
@@ -217,6 +219,7 @@ class RealLive:
         if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
         old, self.session, self.spec, self.serial_token = self.session, session, spec, token
+        self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
             from .realbuild import attach  # lazy: defers numba
@@ -237,10 +240,13 @@ class RealLive:
     # ---- the Stop admission (host/served/stopadmission.py) as the verbs and the pages see it ----
     def _stop_fallback(self, kind, msg, page, e: Exception) -> bool:
         """A Stop whose admission or queueing raised (round 10 B6): its page is told, and the Stop still goes to the machine: its run gives
-        the token back, and a run that raises is refused to the page by the queue. A Stop never disappears."""
-        self._out(realcmd.refused(msg, f"{type(e).__name__}: {e}", page))
-        self.stops.submit_stop(kind, page, msg)
-        self._wake.set()
+        the token back, and a run that raises is refused to the page by the queue. A Stop never disappears. The Stop is submitted FIRST: a page
+        answer that raises (its socket gone) cannot strand the admitted token (round 12 #149)."""
+        try:
+            self.stops.submit_stop(kind, page, msg)
+        finally:
+            self._tell_refused(page, msg, f"{type(e).__name__}: {e}")
+            self._wake.set()
         return True
 
     def admitted_epoch(self) -> int: return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
@@ -279,15 +285,15 @@ class RealLive:
                 if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
                     self._stopped_here.discard(id(m))
                 else:
-                    self._answer_dropped(p, m, why)
+                    self._tell_refused(p, m, why)
         finally:  # (round 11 #137: whatever the answering raised, an admitted Stop is still submitted: its token is never left pending)
             if is_stop:
                 self.stops.submit_stop(kind, page, msg)
             self._wake.set()
         return True
 
-    def _answer_dropped(self, page, msg, why: str) -> None:
-        """A dropped drive's refusal; an emit that raises is printed, not raised (the Stop's submit still goes on)."""
+    def _tell_refused(self, page, msg, why: str) -> None:
+        """A command's refusal to its page; an emit that raises is printed, not raised (the Stop's submit is already made, or still goes on)."""
         try:
             self._out(realcmd.refused(msg, why, page))
         except Exception as e:  # noqa: BLE001 the page cannot be told; the Stop is the thing that must go on

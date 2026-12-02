@@ -28,15 +28,18 @@ class FakeCrank:
     def settle_trim(self) -> bool:  # (the Engine's Stop writer: no trim ramp here)
         return False
 
-    def start_run(self, args):
+    def start_run(self, args, epoch=0):
         self.calls.append(("run",))
         return "run"
 
-    def start_move(self, legs, th, speed):
+    def start_move(self, legs, th, speed, epoch=0):
         self.calls.append(("move",))
 
-    def stream_target(self, th):
+    def stream_target(self, th, epoch=0):
         self.calls.append(("stream",))
+
+    def installed(self, epoch):  # (the crank choke: the fake installs nothing)
+        return None
 
     def script_stop(self, why):
         self.calls.append(("stop",))

@@ -296,3 +296,68 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
     b.join(WAIT)
     assert not first.is_alive() and not b.is_alive() and errors == []
     assert len(calls) == 1 and live.pending_release == [] and port_is_unmarked()
+
+
+class _NoRelink:
+    """A relink that is never tried: the swap's freeze is what these tests are about."""
+
+    def __init__(self, *a, **k):
+        pass
+
+    def start(self):
+        pass
+
+    def request_stop(self):
+        pass
+
+    def stop(self):
+        return True
+
+
+def _stop_freezes(live: RealLive) -> None:
+    live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())
+    live.stops.give_token()
+
+
+def test_a_stop_freeze_survives_a_demote_and_an_adopt(monkeypatch):
+    """Round 12 #145: the freeze is the served machine's, not the session's. A Stop, a cable pull (demote: a new absent session) and a re-plug
+    (adopt: the new session) keep it, so the trim still refuses and nothing ramps a leg the Stop held."""
+    import host.served.relink as relink_mod2
+    monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
+    live = make_live()
+    _stop_freezes(live)
+    assert live.session.host.trim_frozen
+    live.demote("the cable is pulled")
+    assert live.session.host.trim_frozen, "the demote lost the freeze"
+    with pytest.raises(ValueError, match="froze the trim"):
+        live.stops.trim_check(None)
+    live.adopt(Session.absent("re-plugged"), REAL)
+    assert live.session.host.trim_frozen, "the adopt lost the freeze"
+    with pytest.raises(ValueError, match="froze the trim"):
+        live.stops.trim_check(None)
+
+
+def test_a_crank_rig_freeze_survives_a_demote_and_an_adopt(monkeypatch):
+    """Round 12 #145, the crank rig: the same swap (its adopt also attaches the crank engine, which is not what this checks)."""
+    import host.served.relink as relink_mod2
+    import host.served.realbuild as realbuild
+    from host.contract import verbs
+    monkeypatch.setattr(relink_mod2, "Relink", _NoRelink)
+    monkeypatch.setattr(realbuild, "attach", lambda *a, **k: None)
+    live = make_live()
+    live.rig_kind = verbs.CRANK
+    _stop_freezes(live)
+    live.demote("the cable is pulled")
+    live.adopt(Session.absent("re-plugged"), REAL)
+    assert live.session.host.trim_frozen, "the crank rig's swap lost the freeze"
+    with pytest.raises(ValueError, match="froze the trim"):
+        live.stops.trim_check(None)
+
+
+def test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze():
+    """The binding is the mechanism: a session's host reads the machine's cell (StopAdmission.bind), not a copy of it."""
+    live = make_live()
+    fresh = Session.absent("another")
+    live.stops.bind(fresh)
+    fresh.host.trim_frozen = True
+    assert live.stops.freeze.value is True, "a session's freeze is not the machine's"

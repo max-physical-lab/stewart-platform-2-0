@@ -128,9 +128,7 @@ def move(live, page, msg: dict) -> None:
         with live.crank.lock:
             if msg.get("dry") is not True:
                 live.stops.check(epoch)
-            live.crank.note = rigverbs.move(live.crank, msg)
-            if msg.get("dry") is not True:
-                live.stops.thaw_if_no_stop(epoch)  # a move's install thaws a Stop's freeze (round 11 #136)
+            live.crank.note = rigverbs.move(live.crank, msg, epoch)
     else:
         realmove.start(live, page, msg)
 

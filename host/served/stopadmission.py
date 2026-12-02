@@ -10,6 +10,7 @@ import threading
 from typing import Any, Callable, Protocol
 
 from host.served.realstops import StopQueue
+from host.session.host import FreezeCell
 
 PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it again once it has stopped"
 
@@ -55,12 +56,21 @@ class StopAdmission:
     def __init__(self, trim: Trim, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None],
                  start: Callable[[Callable[[], None]], None]):
         self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
+        self.freeze = FreezeCell()  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
         self.epoch = 0
         self.tokens = 0
         self.admitted: dict[int, int] = {}
         self._trim = trim
         self.queue = StopQueue(run=self._run_stop, answer=answer, start=start)  # the Stops' calls: each run gives its token back
         self._run = run
+
+    def bind(self, session) -> None:
+        """A session this served machine opens (its start, a demote, an adopt) shares the machine's freeze cell: the freeze outlives the session
+        (round 12 #145). A session without a host (a test's fake) has none to bind."""
+        host = getattr(session, "host", None)
+        if host is not None:
+            self.freeze.value = self.freeze.value or host.trim_frozen  # (a freeze the session already holds is kept: a bind never thaws)
+            host.freeze = self.freeze
 
     def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:
         """A Stop's call on the queue. The caller holds the Stop's token; a Stop that joins a waiting call gives its own back at once."""
@@ -149,7 +159,7 @@ class StopAdmission:
     def thaw_if_no_stop(self, epoch: int) -> None:
         """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
         and none is pending: the freeze is written under `lock` alone, so this check and the Stop's freeze are ordered by it. The caller holds
-        the runner's lock, or the crank rig's engine lock (order: runner or engine, then `lock`; a Stop never takes either)."""
+        the runner's lock, or the crank rig's engine lock (order: runner or engine, then `lock`). The Stop's admission never takes either lock; a Stop's run does (realscripts.stop, powerverb, scriptverb.stop_script)."""
         with self.lock:
             if self.tokens == 0 and self.epoch == epoch:
                 self._trim.thaw()

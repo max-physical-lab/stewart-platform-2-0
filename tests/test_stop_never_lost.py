@@ -157,3 +157,23 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
     assert live.fatal and closed == ["shutdown: drives told stop"], "the session did not end with the drives told stop"
     assert live.stops.tokens == 0
     assert any(f.get("type") == "fatal" for f in frames), "the pages were not told fatally"
+
+
+def test_a_stop_fallback_whose_refusal_emit_raises_still_stops_and_frees_its_token(monkeypatch):
+    """Round 12 #149: the fallback (a Stop whose admission raised) submits the Stop before it answers the page; a raising answer cannot
+    strand the admitted token (the same class as #137)."""
+    live, _frames, sent = _served(monkeypatch)
+
+    def boom(on, *a):
+        raise OSError("vision closed")
+
+    live.vision = SimpleNamespace(set_follow=boom)  # the admission raises: the fallback answers and submits
+
+    def broken_emit(msg):
+        raise OSError("hub socket gone")
+
+    live._out = broken_emit
+    assert live.command(STOP, page=1) is True, "the fallback's raising answer escaped the command"
+    _settle(live)
+    assert sent == [STOP], "the Stop never reached the machine"
+    assert live.stops.tokens == 0, "the admitted token is pending for ever"

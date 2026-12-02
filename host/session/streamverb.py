@@ -19,8 +19,7 @@ def stream(live, page, msg: dict) -> None:
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
         with live.crank.lock:
             live.stops.check(epoch)
-            live.crank.note = rigverbs.stream(live.crank, msg)
-            live.stops.thaw_if_no_stop(epoch)  # a drive's install thaws a Stop's freeze (round 11 #136)
+            live.crank.note = rigverbs.stream(live.crank, msg, epoch)
     else:
         _platform(live, page, msg)
 

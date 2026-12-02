@@ -116,6 +116,16 @@ class Follow:
         return np.asarray(self.f(min(t - self.t0, self.duration)), float)
 
 
+class FreezeCell:
+    """A Stop's trim freeze, as one cell: the served machine owns it (host/served/stopadmission.py StopAdmission) and binds it into every session it
+    opens, so a swap of the session keeps the freeze (round 12 #145). A host alone (an emulator, a test) owns its own."""
+
+    __slots__ = ("value",)
+
+    def __init__(self) -> None:
+        self.value = False
+
+
 class Host:
     ik: CrankIK  # declared: use_ik assigns an untyped legs IK, and the FK code reads its folded() as (pose, legs)
     def __init__(self, rig: dict, rate: float = HOST_HZ, belief: str = "lagged"):
@@ -148,7 +158,7 @@ class Host:
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
-        self.trim_frozen = False  # a Stop froze the trim where it is (reallive: a held machine does not move with the zero); cleared by a new drive's install (reallive.drive, start_trial)
+        self.freeze = FreezeCell()  # a Stop froze the trim where it is (trim_frozen); the served machine's cell is bound in (StopAdmission.bind)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
@@ -253,6 +263,15 @@ class Host:
             if isinstance(self.mode, Hold):
                 self.mode = Hold(pose)
         return self.q
+
+    @property
+    def trim_frozen(self) -> bool:
+        """A Stop froze the trim where it is: kept until a new drive's install (reallive.drive, start_trial, the crank installs) thaws it."""
+        return self.freeze.value
+
+    @trim_frozen.setter
+    def trim_frozen(self, frozen: bool) -> None:
+        self.freeze.value = bool(frozen)
 
     def _retrim(self, t: float) -> None:
         """The trim toward its target (`_trim_target`: the calibrated zero error, the backlash at the setpoint) ramped by

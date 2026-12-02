@@ -103,6 +103,7 @@ class Record:
     calib_rev: object
     rig_sha: str | None
     dir: Path
+    epoch: int  # the Stop count the record was admitted under: its runs' installs thaw a Stop's freeze only if none came since (Engine.installed)
     ended: str = ""
     runs: list = None  # type: ignore[assignment]
     _thread: threading.Thread | None = None
@@ -153,7 +154,7 @@ class Record:
                         self._admitted()  # (every run: a Stop that came while the last one ran, or while camd answered, starts none)
                         here = self.eng.th_now()
                         seg = segment(here, block)
-                        self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE})
+                        self.eng.start_run({"mode": "traj", "traj": seg.tolist(), "dt": BOARD_DT, "peak": PEAK, "gate": GATE}, self.epoch)
                     phase = self._wait_run(600.0)
                     self.runs.append({"phase": phase, "poses": len(block), "attempt": attempt})
                     if phase == "done":
@@ -221,7 +222,7 @@ def start(live, msg: dict) -> dict:
     rec = Record(name=name, eng=eng, lock=live.crank.lock, camd=camd_post, th_pose0=th[0],
                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(poses),
                           scale=scale, calib_rev=live.session.calib.rev, rig_sha=provenance.commit(), dir=board_dir_of(name),
-                          check_stop=lambda: live.stops.check(epoch))
+                          check_stop=lambda: live.stops.check(epoch), epoch=epoch)
     live.board = rec
     rec.start()
     return {"name": name, "poses": len(poses), "blocks": len(rec.blocks)}

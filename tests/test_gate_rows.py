@@ -168,7 +168,7 @@ def _probe_crank_stream(monkeypatch, tmp_path):
         monkeypatch.setattr(rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached()))  # past the pose check: accepted
         m, eng = _real_engine(monkeypatch, tmp_path)
         _tick_to(m, eng, state)
-        eng.stream_target(np.zeros(6))
+        eng.stream_target(np.zeros(6), 0)
     return fn
 
 
@@ -181,7 +181,7 @@ def _probe_crank_run(monkeypatch, tmp_path):
     def fn(state):
         m, eng = _real_engine(monkeypatch, tmp_path, make_run=made)
         _tick_to(m, eng, state)
-        eng.start_run({"mode": "arrive", "to": [0.0] * 6, "peak": 5.0})
+        eng.start_run({"mode": "arrive", "to": [0.0] * 6, "peak": 5.0}, 0)
     return fn
 
 

@@ -73,6 +73,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
 
             live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply, settle=calwrites.settle_trim,
                                 make_run=ScriptRun.for_start)
+            live.crank.on_install = live.stops.thaw_if_no_stop  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
             live.companions.append(live.crank)
             from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it  # lazy: defers aiohttp
 

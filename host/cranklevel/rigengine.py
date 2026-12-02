@@ -88,7 +88,7 @@ class Engine:
         return self.run is not None and self.run.live
 
     # ---- runs ----
-    def start_run(self, args: dict) -> str:
+    def start_run(self, args: dict, epoch: int) -> str:
         """Arm a run (verb `legs.start`): checked (crankmap.parse_start), then armed: the file opens at the first 'on' tick (an Enable
         first if it is stopped). Returns the outcome in words; Refused (a ValueError) when it is not allowed."""
         st = self.m.status()
@@ -108,6 +108,7 @@ class Engine:
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
             self.begin_enable()
+        self.installed(epoch)
         return f"peak {req.peak:.1f} deg/s, {dur:.2f} s"
 
     def _begin_run(self) -> None:
@@ -153,7 +154,7 @@ class Engine:
         self.task = "releasing"
         self.m.power("release")
 
-    def stream_target(self, th) -> None:
+    def stream_target(self, th, epoch: int) -> None:
         """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/rules/setpoint.py: the velocity and the
         acceleration limited by the rig's budget, host/rules/streamparts.py CrankBudget), a re-target at any time. Refused while a move or a run is
         under way (the stream is the page's gesture: it takes the legs when they are free)."""
@@ -166,6 +167,15 @@ class Engine:
             self.stream_rad = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c_deg))
             self.stream_rad.reset(np.radians(self.c_deg))
         self.stream_rad.set(target)
+        self.installed(epoch)
+
+    on_install = None  # the served rig's install hook (realbuild.attach: the Stop's freeze thaws through it); None: nothing thaws
+    def installed(self, epoch: int) -> None:
+        """The one choke point of a crank drive install (start_run, start_move, stream_target, and recover in rigverbs.run): the Stop's trim
+        freeze thaws here, unless a Stop came since `epoch` (the command's admission: StopAdmission.thaw_if_no_stop). A new install path calls it,
+        or the guard in tests/test_crank_install_choke.py says so (round 12 #146)."""
+        if self.on_install is not None:
+            self.on_install(epoch)
 
     settle = None  # the trim's Stop writer, injected by the hub (realbuild: calwrites.settle_trim)
 
@@ -230,7 +240,7 @@ class Engine:
         plan = plan_move(CrankRig(), HOST_HZ, np.radians(self.c_deg), np.radians(self.c_deg + dq), speed)
         return self.c_deg.copy(), dq, max(0.5, plan.T)
 
-    def start_move(self, legs: list[int], th, speed: float) -> None:
+    def start_move(self, legs: list[int], th, speed: float, epoch: int) -> None:
         """A min-jerk move of `legs` (move_plan) at `speed` of the budget. Refused unless the machine is on and no run is under way."""
         th6 = np.broadcast_to(np.asarray(th, float), (6,)).copy()
         st = self.m.status()
@@ -243,6 +253,7 @@ class Engine:
         self.ramp_deg = {"c0_deg": c0, "dq_deg": dq, "T": T, "t0": None, "legs": legs, "th_deg": th6.tolist(), "trim": False}  # t0: its first tick
         self.task = f"move {legs} -> {fmt(th6)}"
         self.log("move", legs, "->", fmt(th6), "raw delta", dq.round(1).tolist(), "T", round(T, 1))
+        self.installed(epoch)
 
     # ---- the loop ----
     def tick(self, t: float, st) -> np.ndarray:
