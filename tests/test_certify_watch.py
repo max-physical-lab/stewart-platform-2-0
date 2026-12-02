@@ -405,7 +405,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
     watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
     holds: list = []
-    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold())),
+    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())),
                            hold=lambda *a, **k: holds.append(a))
     realscripts.stop(live)
     assert watch.stopped, "the certification was not cancelled"

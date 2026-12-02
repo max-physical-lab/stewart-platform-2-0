@@ -194,13 +194,19 @@ def stop(live) -> None:
     """stopScript (every page's): what drives the host is held where it is, whichever mode it is (a script, a Go, a Stream, a Balance trial):
     a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set until its drive
     returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`_ask` refuses the command), and
-    the start is voided by its Stop epoch (`drive`), even when the drive has already installed the mode. Nothing driving and nothing
+    the start is voided by its Stop epoch (`drive`) before the install, and a Stop that lands after the drive's check holds the mode the drive
+    installed (its hold runs under the runner's lock, after the install). Nothing driving and nothing
     certifying: refused. A Stop while only a certification runs (nothing driving yet) cancels it and succeeds: there is nothing to hold, and the
     cancel is the stop. The words and this docstring say the same thing (pinned by test_certify_watch)."""
     watch = live.planning
     if watch is not None:
         watch.cancel()
-    if _driving(live):
+    # The mode is read under the runner's lock, which drive holds from its epoch check through its install (round 11 #135): a Stop that lands
+    # in that window waits for the install, so it sees the installed mode and holds it. A Hold read here means the drive has not installed yet,
+    # and its check (the Stop's epoch bump came first) refuses it.
+    with live.session.runner.lock:
+        driving = _driving(live)
+    if driving:
         live.hold(keep_label=True, stopped=True)
     elif watch is None:
         raise ValueError("Stop: no script is running")

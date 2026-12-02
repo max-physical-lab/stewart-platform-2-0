@@ -1,0 +1,58 @@
+"""Round 11 #135: a stopScript that lands in a drive's check-to-install window (inside the runner's lock, after drive's epoch check and before
+its install) must hold the installed mode. realscripts.stop reads the host's mode under the runner's lock, so it runs after the install and
+holds it; it never answers ok while a script the Stop did not stop is running."""
+
+from __future__ import annotations
+
+import threading
+from types import SimpleNamespace
+
+import numpy as np
+
+from host.served import realscripts
+from host.session.host import Hold
+from tests.livestub import real_live
+
+
+def test_a_stop_in_a_drives_install_window_holds_the_installed_mode(monkeypatch):
+    from host.served import realhold
+    monkeypatch.setattr(realhold.realrecord, "save_soon", lambda *a, **k: None)  # the recording's save is not what this test is about
+    runner = SimpleNamespace(lock=threading.RLock())
+    host = SimpleNamespace(mode=Hold(np.zeros(6)), setpoint=np.zeros(6), trim_frozen=False, trim=None)
+    session = SimpleNamespace(runner=runner, host=host, machine=None)
+    live = real_live(session, lambda m: None)
+    live.vision = None
+    live.session = session
+    live.planning = SimpleNamespace(cancel=lambda: None, stopped=False)  # the start's certification Watch (set until its drive returns)
+    live.stops.queue._start = lambda fn: None  # the Stop runs on the test's thread below
+    result: dict = {}
+    stop_thread: list[threading.Thread] = []
+
+    class Recording:  # attach runs inside drive's locked section, after its check and before its install
+        def attach(self, h, machine, runner_):
+            live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted now (the admission lock only)
+
+            def stop_run():
+                try:
+                    realscripts.stop(live)
+                    result["stop"] = "ok"
+                except ValueError as e:
+                    result["stop"] = f"refused: {e}"
+                finally:
+                    live.stops.give_token()
+
+            t = threading.Thread(target=stop_run)
+            stop_thread.append(t)
+            t.start()  # not joined here: the Stop waits for the runner's lock, which drive holds until the install
+
+        def detach(self):  # the install window's recording is detached by the Stop's hold
+            pass
+
+    script_mode = object()
+    live.drive(page=1, mode=script_mode, recording=Recording(), since=None, epoch=None)
+    stop_thread[0].join(5)
+    assert not stop_thread[0].is_alive(), "the Stop never finished"
+    assert result.get("stop") == "ok"
+    assert host.mode is not script_mode, "a Stop answered ok while the script it saw installed still runs"
+    assert isinstance(host.mode, Hold)
+    assert host.trim_frozen and live.stops.tokens == 0
