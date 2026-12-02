@@ -1,6 +1,5 @@
 """The zeros state reaches the page (frame.host.zeros) and the link log (the origin event names who asked a re-zero)."""
 
-from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -23,7 +22,7 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
     s = _session()
     try:
         s.clock.sleep(5.0)
-        live = reallive.RealLive(cast(Any, s), cast(Any, SimpleNamespace(kind="emu")), {}, lambda m: None, None, 1.0)
+        live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
         s.machine.zeros_unverified = "zeros rev 3 unverified: a still is needed"
         assert realframe.frame(live)["host"]["zeros"] == {"unverified": True, "reason": "zeros rev 3 unverified: a still is needed"}
         s.machine.zeros_unverified = None
