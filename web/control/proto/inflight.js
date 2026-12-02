@@ -24,7 +24,7 @@ export const CONFIRM = Object.freeze({
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
   'power.stop': { by: 'none', timeout: 'ask', rearm: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
-  'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.who === v.who }, // this page's name holds the lease
+  'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
   stream: { by: 'none', timeout: 'ask', rearm: true }, // a drag's target: each one supersedes (the host's walk decides)

@@ -20,8 +20,8 @@ const SWAY = 'sway';
 export const GOLDEN = [
   // ---- lease (lease.js) ----
   { id: 'lease.renew', control: 'lease chip (renew)', trigger: 'a frame says this page drives; the renewal sends', messages: [LEASE], viaVerbMsg: true, site: "lease.js > cmd.run(send, 'claim', null, { who: WHO }, refused)", driven: 'page' },
-  { id: 'lease.take-live', control: 'Take control', trigger: 'another page holds a live lease: two presses within ARM_MS', messages: [{ type: 'claim', action: 'take', who: 'playground' }], viaVerbMsg: true, site: ["lease.js > export const takeMsg", "lease.js > cmd.run(send, 'claim', m.action ?? null, { who: WHO }, refused)"], driven: 'page' },
-  { id: 'lease.claim-lapsed', control: 'Take control', trigger: 'the other holder lapsed (ttl 0): one press', messages: [LEASE], viaVerbMsg: true, site: ["lease.js > export const takeMsg", "lease.js > cmd.run(send, 'claim', m.action ?? null, { who: WHO }, refused)"], driven: 'page' },
+  { id: 'lease.take-live', control: 'Take control', trigger: 'another page holds a live lease: two presses within ARM_MS', messages: [{ type: 'claim', action: 'take', who: 'playground' }], viaVerbMsg: true, site: ["lease.js > export const takeMsg", "lease.js > cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused)"], driven: 'page' },
+  { id: 'lease.claim-lapsed', control: 'Take control', trigger: 'the other holder lapsed (ttl 0): one press', messages: [LEASE], viaVerbMsg: true, site: ["lease.js > export const takeMsg", "lease.js > cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused)"], driven: 'page' },
 
   // ---- power (power.js) ----
   { id: 'power.enable', control: 'Enable', trigger: 'one press (drives off)', messages: [{ type: 'power', action: 'enable' }], viaVerbMsg: true, site: ["power.js > const enable = tag(button('Enable', () => act('enable')", "power.js > cmd.run(send, 'power', action, extra"], driven: 'page' },

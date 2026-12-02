@@ -33,7 +33,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     if (!m) return;
     if (m.action === 'take' && !arm.press('take')) { paint(); return; } // the first press arms; the clock (tick) paints it back at ARM_MS
     arm.disarm();
-    cmd.run(send, 'claim', m.action ?? null, { who: WHO }, refused); // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
+    cmd.run(send, 'claim', m.action ?? null, { who: WHO, you }, refused); // you: the page's id, which the lease frame names its holder by // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
   }, { shape: 'pill', title: 'take control of the machine from the page that drives it', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);

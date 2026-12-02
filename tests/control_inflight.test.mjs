@@ -30,7 +30,7 @@ const CASE = {
   move: { values: { target: [0, 0, 30, 0, 0, 0], speed: 0.6 } }, // by: 'reply' (the host's planned reply)
   'power.enable': { values: {}, shows: { host: { power: { state: 'enabling' } } }, notYet: { host: { power: { state: 'off' } } } },
   'power.release': { values: {}, shows: { host: { power: { state: 'off' } } }, notYet: { host: { power: { state: 'on' } } } },
-  'claim.take': { values: { who: 'playground' }, shows: { lease: { holder: 7, who: 'playground' } }, notYet: { lease: { holder: null, who: null } } },
+  'claim.take': { values: { who: 'playground', you: 3 }, shows: { lease: { holder: 3, who: 'playground' } }, notYet: { lease: { holder: 7, who: 'playground' } } },
   claim: { values: { who: 'playground' } },
   stream: { values: { target: [0, 0, 30, 0, 0, 0] } },
   ranges: { values: { pose: [0, 0, 30, 0, 0, 0], box: [] } },

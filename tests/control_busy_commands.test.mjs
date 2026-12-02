@@ -137,6 +137,24 @@ test('claim.take: two presses within ARM_MS send; busy on the sending press; the
   assert.equal(busy(take), false, 'confirmed: idle');
 });
 
+test('claim.take: another playground tab holding the lease does not end this page\'s busy; this page holding it (hello.you) does', () => {
+  const sent = [];
+  let t = 0;
+  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0 });
+  l.hello({ you: 3, leaseRenewS: 1 });
+  const take = l.root.querySelector('button');
+  l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
+  click(take);
+  t += 100;
+  click(take);
+  assert.equal(busy(take), true);
+  confirmed({ lease: { holder: 8, who: WHO, ttl: 5 } }); // a second playground tab (page #8) holds it: not this page
+  l.frame({ lease: { holder: 8, who: WHO, ttl: 5 } });
+  assert.equal(busy(take), true, 'the same name on another page confirms nothing');
+  confirmed({ lease: { holder: 3, who: WHO, ttl: 5 } });
+  assert.equal(busy(take), false, 'this page (#3) holds it: confirmed');
+});
+
 test('claim.take: a host refusal ends the busy; the armed label reverts by the clock with no frame (bug d)', () => {
   const sent = [];
   let t = 0;
