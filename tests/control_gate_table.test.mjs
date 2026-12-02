@@ -10,6 +10,8 @@ useVerbRows();
 
 const { createGate, isStop, LEASED, WHY } = await import('../web/control/gate/gate.js');
 const PLATFORM_ROWS = JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8'));
+// the host's power vocabulary, read from its own contract (host/contract/verbs.py POWER_STATES): the page's accepted values follow it
+const HOST_POWER = [...readFileSync(new URL('../host/contract/verbs.py', import.meta.url), 'utf8').match(/POWER_STATES = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const lookup = (rows) => (type, action) => rows.find((r) => r.type === type && (r.action ?? null) === (action ?? null)) ?? null;
 
 const STATES = [];
@@ -19,13 +21,13 @@ const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.s
 // the host's refusal order, from the published fields: a stop (the row's stop field) is never refused by the page (DV8: a press
 // with no link is refused where it is shown); else no link; another page's lease (lease not free); the pause (not pausedOk); the machine's
 // state (power: any | on | off | off-or-stopped)
-const KNOWN_POWER = ['any', 'on', 'off', 'off-or-stopped', 'on-or-stopped'];
+const KNOWN_POWER = HOST_POWER;
 function hostSays(row, s) {
   if (row.stop === true) return null; // the row's own field: a stop is never locked (gate.js isStop)
   if (!s.up) return WHY.down;
   if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
   if (!row.pausedOk && s.paused) return WHY.paused;
-  const power = row.power ?? 'any';
+  const power = row.power; // no default: a row with no power is undeclared, and an undeclared need locks
   if (!KNOWN_POWER.includes(power)) return `Power state need unknown: ${power}`; // fail closed
   if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
   if (power === 'off' && s.state !== 'off') return `Power is ${s.state}: Release first`;
@@ -165,4 +167,16 @@ test('a stop is the row\'s stop field alone: a row with stop true and no stopNow
   const down = { up: false, paused: true, lead: '#2', state: 'off' };
   assert.equal(gateIn([row], down).why('probe'), null, 'the gate: a stop is never locked');
   assert.equal(hostSays(row, down), null, 'the expectation reads row.stop too');
+});
+
+test('every row of both rigs declares a power need the host publishes; a row with none locks, never opens (#236)', () => {
+  for (const [name, rows] of [['crank-level rig', VERB_ROWS], ['platform rig', PLATFORM_ROWS]]) {
+    for (const row of rows) {
+      if (row.stop === true) continue; // a stop is never locked, whatever its need
+      assert.ok(HOST_POWER.includes(row.power), `${name}: ${row.type}.${row.action ?? ''} power ${JSON.stringify(row.power)} is not a host need`);
+    }
+  }
+  const undeclared = { type: 'x', action: null, lease: 'free', pausedOk: true, stop: false };
+  const gate = createGate(() => ({ up: true, paused: false, lead: null, state: 'on', off: false, readiness: null, row: () => undeclared }));
+  assert.equal(gate.why('x'), 'Power state need unknown: (undeclared)');
 });

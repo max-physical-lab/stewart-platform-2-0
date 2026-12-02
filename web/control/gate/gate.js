@@ -29,6 +29,8 @@ export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume 
 // a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, web/control/notice/index.js)
 export const isAbsent = (w) => w === WHY.absent;
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
+// the need a row with no `power` field reads: not a need the page knows, so it locks ("Power state need unknown: …")
+const UNDECLARED = '(undeclared)';
 
 // a stop is the host row's `stop` field (power.stop, calrun.job.stop, stopScript). It is never locked: the operator must always be able to
 // stop the machine, so a press with no link is refused where it is shown, and a silent one is flagged by its cue (inflight)
@@ -39,7 +41,8 @@ export const isStop = (row) => !!row && row.stop === true; // the host's own fie
 // off-or-stopped (zero.apply), on-or-stopped (the crank rig's script and run: a stopped machine is taken and enabled), any
 // the state a row's need reads (powerstate.js: the one vocabulary; a state the page does not know is 'unknown', which locks every need but any)
 function stateReason(f, row) {
-  const need = row?.power ?? 'any', state = f.state !== undefined ? stateValue(f.state) : UNKNOWN; // no state given: unknown (never 'on' by default)
+  // a row with no `power` is undeclared: an unknown need, so it locks (never open by default; the host publishes every row's power)
+  const need = row.power ?? UNDECLARED, state = f.state !== undefined ? stateValue(f.state) : UNKNOWN; // no state given: unknown (never 'on' by default)
   if (need === 'any') return null;
   if (!needKnown(need)) return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
   if (needMet(need, state)) return null;
