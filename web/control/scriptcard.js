@@ -23,15 +23,23 @@ export function scriptCard(send) {
   const failed = (msg) => { mine = null; status.set(msg, 'bad'); };
   // Run's busy label: the host's certifying (its percent, or the stage it names) while the Run asks; none when it does not
   let cert = null;
+  // a certification belongs to the Run that asked: a Run that starts asking (sent) clears the last one's; a press the store holds back
+  // (a Run already waiting) starts nothing, so the certification it shows stays
+  let asked = false;
   const runBtn = tag(button('Run', () => run(), { variant: 'primary' }), 'script', 'script.run');
   const paintRun = () => (inflight.asking('script') ? busy(runBtn, planningLabel(cert)) : busy(runBtn, null));
-  inflight.on((key) => { if (key === 'script') paintRun(); }); // the press (same frame), the frame that shows it, a refusal, a lapse
+  inflight.on((key) => {
+    if (key !== 'script') return;
+    const now = inflight.asking('script');
+    if (now && !asked) cert = null; // a Run started asking: the press (same frame), before any frame certifies it
+    asked = now;
+    paintRun(); // the frame that shows it, a refusal, a lapse
+  });
 
   function run() {
     mine = pick.get() ?? '';
     status.set('');
-    // the certification shown stays until a Run is sent: a press the store holds back (a Run already waiting) changes nothing on the card
-    if (cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message))) cert = null;
+    cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message));
   }
   function stop() {
     mine = null; // nothing loops after a Stop, whoever started the script

@@ -340,3 +340,20 @@ test('Run: a second press the store holds back keeps the certification the frame
   c.frame(cert(60)); // the next frame's percent is what it shows
   assert.equal(run.textContent, 'planning… 60 %');
 });
+
+test('Run: a new Run\x27s press shows planning, not the last Run\x27s certification percent (a certification belongs to the Run that asked)', () => {
+  const sent = [];
+  const c = scriptCard((m) => sent.push(m));
+  c.configure({ sway: 'sways' });
+  const run = byVerb(c.root, 'script');
+  click(run);
+  const cert = (p) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'certify', percent: p } } });
+  confirmed(cert(35));
+  c.frame(cert(35));
+  assert.equal(run.textContent, 'planning… 35 %');
+  confirmed({ host: { script: { name: 'sway', elapsed: 1, T: 10 } } }); // the host shows the first Run: it no longer asks
+  assert.equal(busy(run), false);
+  click(run); // a second Run is sent: its press shows planning before any frame has certified it
+  assert.equal(sent.length, 2);
+  assert.equal(run.textContent, 'planning…', 'the press shows planning, not the first Run\x27s 35 %');
+});
