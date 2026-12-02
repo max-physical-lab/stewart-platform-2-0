@@ -1,11 +1,11 @@
 // The legs bench's card on the playground (the crank-level rig: frame.legs is there, the desk gets the card). Motion only: six legs' theta,
 // command and difference; a run (arrive, roundtrip to a theta, pause, resume) and a move of all six. The calibration writes (the trim per
 // leg, the working current) are the Calibrate card's (calibrate/legs.js): one owner per write. Every message is built on
-// the host's verb rows (verbmsg.js); this file is the DOM only. The host answers with frame.legs.note.
+// the host's verb rows (through cmd.run, proto/cmd.js); this file is the DOM only. The host answers with frame.legs.note.
 import { button, el, num, numberField, show, table } from '../ui.js';
 import { LEGS } from '../common.js';
-import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../bench/legs.js';
-import { rowOf } from '../verbmsg.js';
+import { legRows, moveCmd, pauseCmd, runText, startCmd } from '../bench/legs.js';
+import { cmd } from '../proto/cmd.js';
 
 // the peak box's floor: its min, and the validator's. The box needs min below max, so a peak limit must be above the floor (a limit at it would throw)
 const PEAK_MIN = 0.1;
@@ -35,21 +35,26 @@ export function legsPanel(desk, send) {
   let limitMsg = null; // the reason the validator last put on the status line (a valid hello clears only that text)
   const run = el('p', { class: 'legs-run' }, 'no run');
 
-  function attempt(build) {
+  // a command of this bench: the bench's own checks throw (say why); the page's (the row, the bounds) refuse onto this line (cmd.run)
+  const refuse = (r) => { say.textContent = r.message; };
+  function attempt(spec) {
+    let sent;
     try {
-      send(build());
-      say.textContent = '';
+      const [type, action, values] = spec();
+      sent = cmd.run(send, type, action, values, refuse);
     } catch (e) {
       say.textContent = String(e.message ?? e);
+      return;
     }
+    if (sent) say.textContent = '';
   }
 
   const controls = el('div', { class: 'legs-controls' },
-    button('arrive', () => attempt(() => startMsg({ mode: 'arrive', to: to.get(), peak: peak.get() }))),
-    button('roundtrip', () => attempt(() => startMsg({ mode: 'roundtrip', to: to.get(), peak: peak.get() }))),
-    button('move all', () => attempt(() => moveMsg(rowOf('move'), 'all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))),
-    button('pause', () => attempt(() => pauseMsg(false))),
-    button('resume', () => attempt(() => pauseMsg(true))));
+    button('arrive', () => attempt(() => startCmd({ mode: 'arrive', to: to.get(), peak: peak.get() }))),
+    button('roundtrip', () => attempt(() => startCmd({ mode: 'roundtrip', to: to.get(), peak: peak.get() }))),
+    button('move all', () => attempt(() => moveCmd('all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))),
+    button('pause', () => attempt(() => pauseCmd(false))),
+    button('resume', () => attempt(() => pauseCmd(true))));
   const root = el('div', { class: 'legs-bench' }, grid.root, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components

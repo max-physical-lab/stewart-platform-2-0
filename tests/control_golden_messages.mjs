@@ -10,7 +10,7 @@
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
 // Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
 // socket. Not run: main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
-// bench/legs.js trimMsg and currentMsg are test-only builders (no production caller): excluded in control_golden_sites.test.mjs, reported.
+// bench/legs.js has no test-only builder (trimMsg, currentMsg are deleted: the legs commands are cmd.run's rows).
 
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';
 const LEASE = { type: 'claim', who: 'playground' };
@@ -63,8 +63,8 @@ export const GOLDEN = [
   { id: 'shadow.on-hello', control: 'shadow on (Both view)', trigger: 'hello: a shadow the twin needs, not on', messages: [{ type: 'shadow', action: 'on' }], viaVerbMsg: true, site: "compare/shadow.js > cmd.run(send, 'shadow', 'on')", driven: 'page' },
 
   // ---- crank-level legs bench (panels/legs.js, bench/legs.js) ----
-  { id: 'legs.arrive', control: 'legs: arrive', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'arrive', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return cmd.build('script', null, fields)"], driven: 'page' },
-  { id: 'legs.roundtrip', control: 'legs: roundtrip', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'roundtrip', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return cmd.build('script', null, fields)"], driven: 'page' },
+  { id: 'legs.arrive', control: 'legs: arrive', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'arrive', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return ['script', null, fields];"], driven: 'page' },
+  { id: 'legs.roundtrip', control: 'legs: roundtrip', trigger: 'to 40 deg, peak 7 deg/s', messages: [{ type: 'script', name: 'roundtrip', peak: 7, to: 40 }], viaVerbMsg: true, site: ["bench/legs.js > export function startMsg(", "bench/legs.js > return ['script', null, fields];"], driven: 'page' },
   { id: 'legs.move-all', control: 'legs: move all', trigger: 'to 40 deg, peak 7 of 20 deg/s', messages: [{ type: 'move', target: 40, legs: 'all', speed: 0.35 }], viaVerbMsg: true, site: "bench/legs.js > export function moveMsg(", driven: 'page' },
   { id: 'legs.pause', control: 'legs: pause', trigger: 'one press', messages: [{ type: 'script', action: 'pause' }], viaVerbMsg: true, site: "bench/legs.js > export const pauseMsg", driven: 'page' },
   { id: 'legs.resume', control: 'legs: resume', trigger: 'one press', messages: [{ type: 'script', action: 'resume' }], viaVerbMsg: true, site: "bench/legs.js > export const pauseMsg", driven: 'page' },

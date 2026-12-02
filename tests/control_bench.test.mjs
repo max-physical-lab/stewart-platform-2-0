@@ -5,15 +5,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { readFileSync } from 'node:fs';
-import { currentMsg, legRows, moveMsg, pauseMsg, runText, startMsg, trimMsg } from '../web/control/bench/legs.js';
+import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../web/control/bench/legs.js';
 import { LEGS } from '../web/control/common.js';
-import { rowOf, setVerbs } from '../web/control/verbmsg.js';
+import { setVerbs } from '../web/control/verbmsg.js';
 
 // the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_verbs.py): every bound comes from them
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
 // hello.moveLimits (tests/hello_rows.json, pinned by tests/test_hello_rows.py): the move's budget and theta range
 const LIM = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).moveLimits;
-const TRIM = rowOf('calrun', 'trim'), CURRENT = rowOf('calrun', 'current'), MOVE = rowOf('move');
 import { makeGauge } from '../web/control/bench/gauge.js';
 
 test('the six-leg table: theta and command rounded to 0.1, the error, and no reading is null (NaN error)', () => {
@@ -26,22 +25,15 @@ test('the six-leg table: theta and command rounded to 0.1, the error, and no rea
   assert.ok(Math.abs(rows[1].err - 0.5) < 1e-9);
 });
 
-test('trim: a leg 0-5 and a step within the row bound (|deg| <= 2), not 0: the host refuses the rest', () => {
-  assert.deepEqual(trimMsg(TRIM, 3, -0.1), { type: 'calrun', action: 'trim', leg: 3, deg: -0.1 });
-  assert.throws(() => trimMsg(TRIM, 6, 0.1), RangeError);
-  assert.throws(() => trimMsg(TRIM, 0, 0), RangeError);
-  assert.throws(() => trimMsg(TRIM, 0, 2.5), RangeError);
-});
-
 test('move: legs, a theta in the rig range, a speed share in (0,1] (the row bound)', () => {
-  assert.deepEqual(moveMsg(MOVE, [1, 2], 40, 0.5, LIM), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
-  assert.equal(moveMsg(MOVE, [1], 40, 7 / 15, LIM).speed * 15, 7);
-  assert.throws(() => moveMsg(MOVE, [1], 40, 0.5), RangeError); // no limits before the first hello
-  assert.equal(moveMsg(MOVE, 'all', 40, 0.5, LIM).legs, 'all');
-  assert.throws(() => moveMsg(MOVE, [], 40, 0.5, LIM), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 96, 0.5, LIM), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 40, 1.5, LIM), RangeError);
-  assert.throws(() => moveMsg(MOVE, [0], 40, 0, LIM), RangeError);
+  assert.deepEqual(moveMsg([1, 2], 40, 0.5, LIM), { type: 'move', target: 40, legs: [1, 2], speed: 0.5 });
+  assert.equal(moveMsg([1], 40, 7 / 15, LIM).speed * 15, 7);
+  assert.throws(() => moveMsg([1], 40, 0.5), RangeError); // no limits before the first hello
+  assert.equal(moveMsg('all', 40, 0.5, LIM).legs, 'all');
+  assert.throws(() => moveMsg([], 40, 0.5, LIM), RangeError);
+  assert.throws(() => moveMsg([0], 96, 0.5, LIM), RangeError);
+  assert.throws(() => moveMsg([0], 40, 1.5, LIM), RangeError);
+  assert.throws(() => moveMsg([0], 40, 0, LIM), RangeError);
 });
 
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
@@ -57,14 +49,6 @@ test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate i
 test('pause and resume are the run verbs', () => {
   assert.deepEqual(pauseMsg(false), { type: 'script', action: 'pause' });
   assert.deepEqual(pauseMsg(true), { type: 'script', action: 'resume' });
-});
-
-test('current: the row bound 100..3000 mA, one value or six, and only while the machine is off (null otherwise)', () => {
-  assert.equal(currentMsg(CURRENT, 1000, 'on'), null);
-  assert.deepEqual(currentMsg(CURRENT, 800, 'off'), { type: 'calrun', action: 'current', ma: 800 });
-  assert.deepEqual(currentMsg(CURRENT, [800, 800, 800, 800, 800, 800], 'off').ma, [800, 800, 800, 800, 800, 800]);
-  assert.throws(() => currentMsg(CURRENT, [1000, 1000, 1000, 1000, 1000], 'off'), RangeError);
-  assert.throws(() => currentMsg(CURRENT, 50, 'off'), RangeError);
 });
 
 test('the run line: phase, progress over duration, and why it ended', () => {
@@ -99,6 +83,6 @@ test('the run line and the Z gauge print a negative value that rounds to zero as
 
 // legOk is the six legs (0..5): a leg outside them, or one that is not an integer, is refused before the message is built
 test('move: a leg that is not 0..5 (6, -1, 1.5) is refused; every one of 0..5 is kept', () => {
-  for (const bad of [[6], [-1], [1.5], [0, 6]]) assert.throws(() => moveMsg(MOVE, bad, 40, 0.5, LIM), RangeError, JSON.stringify(bad));
-  for (let i = 0; i <= 5; i++) assert.deepEqual(moveMsg(MOVE, [i], 40, 0.5, LIM).legs, [i]);
+  for (const bad of [[6], [-1], [1.5], [0, 6]]) assert.throws(() => moveMsg(bad, 40, 0.5, LIM), RangeError, JSON.stringify(bad));
+  for (let i = 0; i <= 5; i++) assert.deepEqual(moveMsg([i], 40, 0.5, LIM).legs, [i]);
 });

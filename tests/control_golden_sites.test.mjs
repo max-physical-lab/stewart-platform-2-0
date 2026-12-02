@@ -12,7 +12,6 @@ import { candidateLines, codeFile, controlFiles, hits } from './control_golden_c
 
 // the candidates that are not a message on the wire (each with its reason); `dead`: a builder that must have no production caller
 const EXCLUDED = [
-  { file: "bench/legs.js", needle: "return verbMsg(row, { target: theta", why: "the body of moveMsg: the rows name moveMsg, so the wire is checked there" },
   { file: "disturb/gesture.js", needle: "if (queued) { ctx.send(streamMsg(queued))", why: "a call of a builder in disturb/gtarget.js or gmodel.js: the builder row checks the wire" },
   { file: "disturb/gesture.js", needle: "if (press?.streaming) { press.streaming = false; ctx.send(endMsg())", why: "a call of a builder in disturb/gtarget.js or gmodel.js: the builder row checks the wire" },
   { file: "disturb/gesture.js", needle: "if (p?.streaming && send && queued) ctx.send(streamMsg(queued))", why: "a call of a builder in disturb/gtarget.js or gmodel.js: the builder row checks the wire" },
@@ -24,10 +23,8 @@ const EXCLUDED = [
   { file: "disturb/gesture.js", needle: "ctx.send(tapMsg(p.T", why: "a call of a builder in disturb/gtarget.js or gmodel.js: the builder row checks the wire" },
   { file: "disturb/gweight.js", needle: "ctx.send(weightMsg(on.xy, kept))", why: "a call of weightMsg in gweight.js: the disturb.weight row checks the wire" },
   { file: "lease.js", needle: "    send(m);", why: "the send of the message takeMsg built: the lease rows name takeMsg" },
-  { file: "panels/legs.js", needle: "send(build());", why: "the attempt helper runs the builder it is given: each legs row names its builder" },
+  { file: "panels/legs.js", needle: "sent = cmd.run(send, type, action, values, refuse);", why: "the attempt helper sends the command a legs builder (bench/legs.js startCmd, moveCmd, pauseCmd) returns: each legs row names that builder" },
   { file: 'verbmsg.js', needle: 'const msg = { type: row.type', why: 'the literal inside verbMsg (the generic builder above)' },
-  { file: 'bench/legs.js', needle: 'return verbMsg(row, { leg, deg })', dead: 'trimMsg', why: 'no production caller (tests/control_bench.test.mjs only): reported, not deleted' },
-  { file: 'bench/legs.js', needle: 'return verbMsg(row, { ma:', dead: 'currentMsg', why: 'no production caller (tests/control_bench.test.mjs only): reported, not deleted' },
   { file: 'link.js', needle: 'if (!line.send(msg)) onRefused(refusedHere(msg))', why: 'the socket\'s own send: every row\'s wire passes through it; it sends what a row built and builds nothing' },
   { file: 'proto/cmd.js', needle: 'return verbMsg(rowOf(type, action), values)', why: 'the one builder of a verb row (cmd.run\'s build): every viaVerbMsg row passes through it' },
   { file: 'proto/cmd.js', needle: 'send(msg);', why: 'the send cmd.run hands the built message to: the caller\'s link.send (the rows above), builds nothing itself' },
