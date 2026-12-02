@@ -82,7 +82,7 @@ def delivery_check(path: Path | None = None) -> float:
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
     try:
-        now = provenance.terms_now("delivery.json")
+        now = provenance.terms_now("delivery.json", path.parent)  # the judged directory's own servo, stewart and rig
     except FileNotFoundError as e:  # the timing model reads a built file the judged directory lacks: absent, not judged
         raise RuntimeError(f"{e.filename} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`") from e
     if js["timing"] != json.loads(json.dumps(now)):

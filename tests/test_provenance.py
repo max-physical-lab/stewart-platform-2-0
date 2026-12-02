@@ -140,3 +140,19 @@ def test_a_c_source_hashes_without_its_comments(tmp_path):
         hashes[name] = provenance.content(src)
         assert hashes[name].startswith(provenance.C_SEMANTIC)
     assert hashes["comments"] == hashes["base"] and hashes["code"] != hashes["base"] and hashes["string"] != hashes["base"]
+
+
+def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):
+    """#166: a peer's copy staged as <stage>/web/assets is judged by its own built inputs (rig under the stage), while a source input is
+    still read against this checkout."""
+    stage = tmp_path / "stage"
+    (stage / "web" / "assets").mkdir(parents=True)
+    rig = stage / "web" / "assets" / "rig.json"
+    rig.write_text('{"r": 1}')
+    prov = stage / "web" / "assets" / "provenance.json"
+    entry = {"producer": "p", "rerun": "npm run x", "commit": "c", "roots": [], "code": "x", "terms": {}, "platform": "p",
+             "inputs": {"web/assets/rig.json": provenance.content(rig)}}
+    prov.write_text(json.dumps({"x.json": entry}))
+    assert provenance.stale("x.json", path=prov) == []
+    rig.write_text('{"r": 2}')
+    assert provenance.stale("x.json", path=prov) == ["web/assets/rig.json"]

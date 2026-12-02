@@ -159,8 +159,9 @@ fetch() {
   esac
   tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || unjudged "$peer's copy did not unpack: it was not judged"
 }
-# step 1: the four files the leaf judge reads (a missing one is left out: the judge then refuses the copy)
-fetch '$(for f in web/assets/stewart.xml web/assets/motion_space.json web/assets/provenance.json web/assets/delivery.json; do [ -e "$f" ] && echo "$f"; done)'
+# step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
+# motion space's signature inputs (rig, catalog, joint limits, the collision key)); a missing one is left out: the judge then refuses the copy
+fetch '$(for f in stewart.xml motion_space.json provenance.json delivery.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
 judge "$stage/web/assets" leaf || fail 1 "$peer's copy is not fresh for this checkout (refusals above)"
 # step 2: the whole copy (web/assets, and cad/out when felix has one), then the pair check
 fetch 'web/assets $( [ -d cad/out ] && echo cad/out )'

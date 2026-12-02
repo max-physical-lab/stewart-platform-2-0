@@ -8,6 +8,7 @@
   "scripts": {
     "build": "uv run python tools/stages.py exec build -- uv run python -m twin.build",
     "assets": "uv run python tools/stages.py run assets",
+    "bootstrap": "sh tools/bootstrap.sh",
     "servo": "uv run python tools/stages.py exec servo -- uv run python -m mech.servo_fit",
     "delivery": "uv run python tools/stages.py exec delivery -- uv run python -m host.session.delivery",
     "test": "uv run python tools/stages.py run test",

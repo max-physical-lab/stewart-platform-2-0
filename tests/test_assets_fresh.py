@@ -218,3 +218,18 @@ def test_a_delivery_whose_timing_reads_an_absent_file_is_refused_with_the_file(m
     with pytest.raises(RuntimeError, match="servo.json is absent"):
         assetsfresh.delivery_check(path)
 
+
+def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_path):
+    """#166: a peer's copy is judged by its own servo, stewart and rig (timing(assets)), not this checkout's: the judged directory's
+    files are the ones the terms hash and load."""
+    from host.machine import timing as timing_mod
+    seen = {}
+    monkeypatch.setattr(timing_mod, "load", lambda path=None: (seen.setdefault("servo", path) and {"k": 1}, {}))
+    for name in ("stewart.xml", "rig.json", "servo.json"):
+        (tmp_path / name).write_text(name + "\n")
+    t = timing_mod.timing(tmp_path)
+    assert seen["servo"] == tmp_path / "servo.json"
+    assert t["files"]["web/assets/rig.json"] == provenance.sha(tmp_path / "rig.json")
+    assert t["servo"] == {"k": 1}
+    now = provenance.terms_now("delivery.json", tmp_path)
+    assert now is not None and now["files"]["web/assets/servo.json"] == provenance.sha(tmp_path / "servo.json")

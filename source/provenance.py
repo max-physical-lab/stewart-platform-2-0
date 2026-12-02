@@ -110,11 +110,23 @@ def content(path: Path) -> str | None:
     return (_data if suffix == ".json" else _code)(str(Path(path).resolve()), raw)
 
 
-def _holds(name: str, was: str | None) -> bool:
-    """`name`'s recorded hash still describes it: an older JSON record (no j1: prefix) by the bytes, any other by content."""
+BUILT_DIRS = ("web/assets/", "cad/out/")  # built products: an input under these is read from the checkout whose products are judged
+
+
+def _judged_root(path: Path | None) -> Path | None:
+    """The checkout a product file belongs to, when it sits in <checkout>/web/assets (None: a path elsewhere, read against this checkout).
+    A peer's copy staged as <stage>/web/assets is judged by its own <stage>/web/assets and <stage>/cad/out (#166)."""
+    a = _at(path).absolute().parent
+    return a.parents[1] if a.name == "assets" and a.parent.name == "web" else None
+
+
+def _holds(name: str, was: str | None, root: Path | None = None) -> bool:
+    """`name`'s recorded hash still describes it: an older JSON record (no j1: prefix) by the bytes, any other by content. A built
+    input (BUILT_DIRS) is read under `root` (the judged checkout), a source under this checkout."""
+    p = _path(name, root if root is not None and name.startswith(BUILT_DIRS) else None)
     if was is not None and name.endswith(".json") and not was.startswith(SEMANTIC):
-        return sha(_path(name)) == was
-    return content(_path(name)) == was
+        return sha(p) == was
+    return content(p) == was
 
 
 def _name(path) -> str:
@@ -194,7 +206,8 @@ def stale(product: str, inputs=None, terms=None, path: Path | None = None) -> li
         return []
     names = set(entry["inputs"]) if inputs is None else {_name(_path(f)) for f in inputs}
     was = entry["inputs"]
-    out = [f for f in sorted(names | set(was)) if f not in names or not _holds(f, was.get(f))]
+    root = _judged_root(path)
+    out = [f for f in sorted(names | set(was)) if f not in names or not _holds(f, was.get(f), root)]
     if terms is not None:
         t, w = _plain(terms), entry["terms"]
         out += [f"term {k}" for k in sorted(set(t) | set(w)) if t.get(k) != w.get(k)]
@@ -237,18 +250,25 @@ TERMS = {  # product -> "module:function" giving its terms now: the module that 
 }
 
 
-def terms_now(product: str):
-    """The terms `product` depends on now (TERMS), or None when it has none."""
+ASSET_TERMS = frozenset({"delivery.json"})  # terms that read the product's own built inputs: taken from the directory judged (`assets`)
+
+
+def terms_now(product: str, assets: Path | None = None):
+    """The terms `product` depends on now (TERMS), or None when it has none. `assets`: the built assets directory a product's own inputs
+    are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's."""
     if product not in TERMS:
         return None
     mod, fn = TERMS[product].split(":")
-    return getattr(__import__(mod, fromlist=[fn]), fn)()
+    f = getattr(__import__(mod, fromlist=[fn]), fn)
+    if product in ASSET_TERMS and assets is not None:
+        return f(Path(assets))
+    return f()
 
 
 def report(path: Path | None = None) -> list[str]:
     out = []
     for product, entry in sorted(read(path).items()):
-        changed = stale(product, None, terms_now(product), path)
+        changed = stale(product, None, terms_now(product, _at(path).parent), path)
         drift = code(entry["roots"]) != entry["code"]
         state = "stale: " + ", ".join(changed) if changed else "fresh"
         out.append(f"{product:18s} {state}{'; code changed since' if drift else ''} {entry['commit']} "
