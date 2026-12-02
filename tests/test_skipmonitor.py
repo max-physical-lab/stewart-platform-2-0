@@ -100,7 +100,8 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
 
 
 def _live(q=None, state="off", fail: str | None = None, mode="hold"):
-    session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode)
+    session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode,
+                              applied=SimpleNamespace(geom=None))
     return SimpleNamespace(session=session, crank=None)
 
 
