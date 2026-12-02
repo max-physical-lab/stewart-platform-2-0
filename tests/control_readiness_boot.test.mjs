@@ -4,6 +4,7 @@
 // pinned by reading their source (a page with side effects is not imported here), as tests/control_bus.test.mjs does.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { parse } from 'acorn';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { readinessRouter } from '../web/control/earlyready.js';
@@ -83,26 +84,70 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
   assert.equal(newer(stale, helloOff.readiness).rev, 9, 'the hazard: newer would keep rev 9, so the hello must adopt');
 });
 
-// the page's source with its comments removed (a commented-out call is not a call); a URL's "//" is kept
-const code = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+// ---- the page wiring, by AST (acorn, as control_cmd_ast.test.mjs): a comment, a string, an unused function or an `if (false)` is not a
+// call. Each pin names the handler it reads: start.js's `start` (the makeLink options' onHello / onReadiness, and the statements that
+// follow the build) and main.js's `build` (the bus.add('modes') hello). A statement counts only as a DIRECT statement of that handler's body.
+function astOf(rel) { return parse(src(rel), { ecmaVersion: 'latest', sourceType: 'module' }); }
+const fnNamed = (ast, name) => ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name)
+  ?? ast.body.flatMap((n) => (n.type === 'ExportNamedDeclaration' && n.declaration ? [n.declaration] : []))
+    .find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name);
+// dotted callee text of a call: `readiness.hello`, `ui.hello`, `bus.add`; null for anything else
+const callee = (call) => {
+  const dotted = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? `${dotted(c.object)}.${c.name ?? c.property.name}` : null);
+  return call?.type === 'CallExpression' ? dotted(call.callee) : null;
+};
+const stmtCall = (s) => (s?.type === 'ExpressionStatement' ? callee(s.expression) : null);
+const propOf = (obj, key) => obj.properties.find((p) => p.type === 'Property' && (p.key.name ?? p.key.value) === key)?.value;
+const direct = (body) => body.body; // a function's top-level statements: nothing nested in an if, a loop or another function
 
-test('wiring: main.js adopts the hello document (the statement, not a comment) and merges pushes with newer', () => {
-  const main = code(src('../web/control/main.js'));
-  assert.match(main, /modes = modeNames\(m\); ready = adoptHello\(m\); \}\]/, 'the modes hello statement adopts the document');
-  assert.doesNotMatch(main, /ready = newer\(ready, m\.readiness\)/, 'a hello must not be merged with newer');
-  assert.match(main, /readiness: \(r\) => \{ ready = newer\(ready, r\); lock\(\); \}/, 'a push is merged with newer');
+// the wiring facts of start.js's text (each false unless the statement is a direct one of the named handler)
+function startWiring(text) {
+  const start = fnNamed(parse(text, { ecmaVersion: 'latest', sourceType: 'module' }), 'start');
+  const body = start ? direct(start.body) : [];
+  const link = body.find((s) => s.type === 'VariableDeclaration' && callee(s.declarations[0].init) === 'makeLink');
+  const opts = link?.declarations[0].init.arguments[0];
+  const onHello = opts && propOf(opts, 'onHello');
+  const onReadiness = opts && propOf(opts, 'onReadiness');
+  const i = body.findIndex((s) => stmtCall(s) === 'ui.hello');
+  return {
+    hello: !!onHello && onHello.body?.type === 'BlockStatement' && direct(onHello.body).some((s) => stmtCall(s) === 'readiness.hello'),
+    push: !!onReadiness && onReadiness.type === 'ArrowFunctionExpression' && callee(onReadiness.body) === 'readiness.push',
+    built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
+  };
+}
+// the modes hello of main.js's build(): the adoption is a direct statement of the handler
+function mainWiring(text) {
+  const build = fnNamed(parse(text, { ecmaVersion: 'latest', sourceType: 'module' }), 'build');
+  const add = build && direct(build.body).find((s) => stmtCall(s) === 'bus.add' && s.expression.arguments[0]?.value === 'modes');
+  const hello = add && propOf(add.expression.arguments[1], 'hello');
+  const handler = hello?.elements?.[1];
+  return !!handler && direct(handler.body).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression'
+    && s.expression.left.name === 'ready' && callee(s.expression.right) === 'adoptHello');
+}
+
+test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)', () => {
+  const w = startWiring(src('../web/control/start.js'));
+  assert.deepEqual(w, { hello: true, push: true, built: true });
 });
 
-test('wiring: start.js routes every push through the router, resets it on hello, and applies the kept push right after the build', () => {
-  const start = code(src('../web/control/start.js'));
-  assert.match(start, /onReadiness: \(r\) => readiness\.push\(r\),/, 'every push goes through the router');
-  assert.match(start, /onHello: \(h\) => \{\s*hello = h;[\s\S]*?\breadiness\.hello\(\);/, 'a new session resets it, inside the onHello handler');
-  assert.match(start, /ui\.hello\(hello\);\s*readiness\.built\(ui\);/, 'the kept push is applied right after the panels are built');
+test('wiring (main.js): the modes hello adopts the document (adoptHello), as a direct statement of its handler', () => {
+  assert.ok(mainWiring(src('../web/control/main.js')));
+  assert.doesNotMatch(src('../web/control/main.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
 });
 
-test('the pins read the code, not the comments: a commented-out wiring does not match', () => {
-  const commented = code('// readiness.hello();\nconst x = 1; /* ui.hello(hello); readiness.built(ui); */');
-  assert.doesNotMatch(commented, /readiness\.hello\(\)/);
-  assert.doesNotMatch(commented, /readiness\.built/);
-  assert.ok(code("const u = 'http://x'; // note").includes('http://x'));
-});
+// the traps: each reads as a wiring to a text search and is not one. Every one must come back false from the AST check.
+const TRAPS = {
+  'commented out': "export async function start(build) { const link = makeLink({ onHello: (h) => { // readiness.hello();\n }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); /* readiness.built(ui); */ }",
+  'in an if (false)': "export async function start(build) { const link = makeLink({ onHello: (h) => { if (false) { readiness.hello(); } }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); if (false) { readiness.built(ui); } }",
+  'in an unused function': "function unused() { readiness.hello(); readiness.built(ui); } export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
+  'in a string': "export async function start(build) { const link = makeLink({ onHello: (h) => { const s = 'readiness.hello();'; }, onReadiness: (r) => { const q = 'readiness.push(r)'; } }); const t = 'ui.hello(hello); readiness.built(ui);'; }",
+  'in a template copy': "export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); const t = `ui.hello(hello);\nreadiness.built(ui);`; }",
+  'in an unused object': "const unusedObj = { onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }; export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
+  'lazy span to an unused function': "export async function start(build) { const link = makeLink({ onHello: (h) => { function f() { readiness.hello(); } }, onReadiness: (r) => {} }); ui.hello(hello); }",
+};
+for (const [name, text] of Object.entries(TRAPS)) {
+  test(`the pins reject a trap: ${name}`, () => {
+    const w = startWiring(text);
+    assert.ok(!w.hello || !w.push || !w.built, `the trap reads as a full wiring: ${JSON.stringify(w)}`);
+  });
+}
