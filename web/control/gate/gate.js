@@ -10,9 +10,11 @@
 //   page may); readiness: hello.readiness (modereg, the modes that may run); row(type, action): the verb row on this machine, or null.
 //
 // Decisions (the review of the gate store, 2026-12-02; each is a row field or a rule below, not a table of exceptions):
-// - a stop (power.stop, stopScript, calrun.job.stop: stopNow, or drives with lease free) is never locked: not by the link, a state, a lease
-//   or a pause (every stop row is pausedOk: tests/control_gate_table.test.mjs pins it). DV8 (E-stop never disabled) stands: a press with
-//   no link is refused where it is shown (cmd.run: NOT_CONNECTED, nothing queued), so the operator always sees why nothing happened.
+// - a stop (power.stop, stopScript, calrun.job.stop: the host row's `stop` field) is never locked: not by the link, a state, a lease
+//   or a pause (every stop row is pausedOk: tests/control_gate_table.test.mjs pins it). DV8 (E-stop never disabled), corrected wording:
+//   refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent, and flagged "sent — no answer from the host" when nothing answers within the ask wait (policy.inflight.ask, 2 s).
+//   The page cannot see a dead socket: a send that answers true with no frame is that case, and is flagged by the stop's cue, not refused.
+// - an unknown `power` need locks (fail closed): "Power state need unknown: <need>".
 // - not verb rows, so not gated here: the Collision check (inspect.js: an /api geometry query, app.collision.report), the playground's
 //   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
 // - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
@@ -25,7 +27,7 @@ export const LEASED = (who) => `Another page drives (${who}): Take control`;
 
 // a stop: a verb every page may send that drives (power.stop, calrun.job.stop) or a Stop that runs at once (stopScript). The host
 // refuses a stop by nothing: it is never locked (the operator must always be able to stop the machine; a press with no link is refused where shown)
-export const isStop = (row) => !!row && (!!row.stopNow || (!!row.drives && row.lease === 'free'));
+export const isStop = (row) => !!row && row.stop === true; // the host's own field (hello.verbs `stop`: a stop, never locked by the page)
 
 // the machine's state a row needs (its `power` field, per rig: hello.verbs): the handler's own check, as the probes pin it
 // (tests/test_gate_rows.py): on, off (calrun.current, restore: the drives off), off-or-stopped (zero.apply), on-or-stopped (the crank rig's
@@ -36,12 +38,13 @@ function stateReason(f, row) {
   if (need === 'off') return state === 'off' ? null : `Power is ${state}: Release first`;
   if (need === 'off-or-stopped') return state === 'off' || state === 'stopped' ? null : `Power is ${state}: Stop first`;
   if (need === 'on-or-stopped') return state === 'on' || state === 'stopped' ? null : (state === 'off' ? WHY.off : `Power is ${state}`);
-  return null;
+  if (need === 'any') return null;
+  return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
 }
 
 // the reason a row waits for, given the facts: the first of the host's refusals that holds, else null
 export function reasonOf(f, row) {
-  if (isStop(row)) return null; // a stop is never locked (DV8): a press that cannot reach the host is refused where it is shown
+  if (isStop(row)) return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
   if (!f.up) return WHY.down; // the link: nothing reaches the host
   if (row && row.lease !== 'free' && f.lead) return LEASED(f.lead); // another page leads (admit_common, before the pause)
   if (row && !row.pausedOk && f.paused) return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)

@@ -30,7 +30,8 @@ export const CONFIRM = Object.freeze({
   stopScript: { by: 'frame', timeout: 'ask', shown: (f) => !f.host.script, rearm: true, stop: true }, // Stop is never dropped (a repeat is sent, see stopRepeat)
   'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
-  'power.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true }, // E-stop: never dropped; a repeat is sent (the host brakes again)
+  'power.stop': { by: 'none', timeout: 'ask', rearm: true, stop: true },
+  'calrun.job.stop': { by: 'none', timeout: 'ask', stop: true }, // a stop: never dropped while it asks (its burst guard, stopRepeat) // E-stop: never dropped; a repeat is sent (the host brakes again)
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other

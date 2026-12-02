@@ -19,12 +19,14 @@ const gateIn = (rows, s, readiness = null) => createGate(() => ({ ...s, off: s.s
 // the host's refusal order, from the published fields: a stop (stopNow, or drives with lease free) is never refused by the page (DV8: a press
 // with no link is refused where it is shown); else no link; another page's lease (lease not free); the pause (not pausedOk); the machine's
 // state (power: any | on | off | off-or-stopped)
+const KNOWN_POWER = ['any', 'on', 'off', 'off-or-stopped', 'on-or-stopped'];
 function hostSays(row, s) {
   if (row.stopNow || (row.drives && row.lease === 'free')) return null;
   if (!s.up) return WHY.down;
   if (row.lease !== 'free' && s.lead) return LEASED(s.lead);
   if (!row.pausedOk && s.paused) return WHY.paused;
   const power = row.power ?? 'any';
+  if (!KNOWN_POWER.includes(power)) return `Power state need unknown: ${power}`; // fail closed
   if (power === 'on' && s.state !== 'on') return s.state === 'off' ? WHY.off : `Power is ${s.state}`;
   if (power === 'off' && s.state !== 'off') return `Power is ${s.state}: Release first`;
   if (power === 'off-or-stopped' && s.state !== 'off' && s.state !== 'stopped') return `Power is ${s.state}: Stop first`;
@@ -54,12 +56,19 @@ test('a stop is never locked (DV8: E-stop never disabled): not by the link, a st
   }
 });
 
-test('the crank rig\'s run and stream take a stopped machine (they enable it); the platform\'s stream and script need on', () => {
+test('the crank rig\'s run takes a stopped machine (start_run enables it); its stream and the platform\'s stream and script need on (the real ticks: test_gate_rows)', () => {
   const stopped = { up: true, paused: false, lead: null, state: 'stopped' };
-  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), null, 'the crank rig: a stopped machine is streamed to');
-  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), null, 'the crank rig: a stopped machine runs (Enable first)');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('stream'), 'Power is stopped', 'the crank rig: a stopped tick drops the pose; the stream refuses it');
+  assert.equal(gateIn(VERB_ROWS, stopped).why('script'), null, 'the crank rig: a stopped machine runs (start_run enables it)');
   assert.equal(gateIn(PLATFORM_ROWS, stopped).why('stream'), 'Power is stopped', 'the platform: on only');
   assert.equal(gateIn(PLATFORM_ROWS, stopped).why('script'), 'Power is stopped');
+});
+
+test('an unknown state need is locked, never open (fail closed), and the oracle says the same', () => {
+  const rows = [{ type: 'bogus', action: null, lease: 'free', urgent: false, power: 'bogus', pausedOk: true, drives: false, stop: false }];
+  const up = { up: true, paused: false, lead: null, state: 'on' };
+  assert.equal(gateIn(rows, up).why('bogus'), 'Power state need unknown: bogus');
+  assert.equal(hostSays(rows[0], up), 'Power state need unknown: bogus');
 });
 
 test('the calibration writes are locked by the machine state their handler checks (the three bugs of the first gate are gone)', () => {
@@ -148,5 +157,5 @@ test('drift: gate.js reads only the row fields the host publishes (hello.verbs)'
   ].map((m) => m[1]));
   const published = new Set([...VERB_ROWS, ...PLATFORM_ROWS].flatMap((r) => Object.keys(r)));
   for (const f of read) assert.ok(published.has(f), `gate.js reads a row's ${f}, which hello.verbs does not publish`);
-  assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('drives') && read.has('stopNow'));
+  assert.ok(read.has('power') && read.has('pausedOk') && read.has('lease') && read.has('stop'));
 });

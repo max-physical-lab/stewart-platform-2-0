@@ -133,3 +133,33 @@ test('a lock is never an empty reason: a host word that is empty gives the fixed
   assert.equal(locked(byLabel(c.root, 'Release')), true);
   assert.equal(byLabel(c.root, 'Release').title, 'not available now');
 });
+
+test('silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again', async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sent = [];
+  const c = powerCard(desk, (m) => { sent.push(m); return true; }, { clock: () => 0, later: () => 0 });
+  c.hello(HELLO);
+  c.frame(P('on'), ON);
+  const stop = byLabel(c.root, 'E-stop');
+  stop.dispatch('click');
+  assert.equal(sent.length, 1, 'the first press is sent');
+  await sleep(300);
+  stop.dispatch('click'); // a deliberate second press, after stopRepeat (250 ms): sent again, not dropped
+  assert.equal(sent.length, 2, 'a re-press after 250 ms is sent');
+  assert.ok(![c.root, ...c.root.all()].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
+  await sleep(2100);
+  assert.ok([c.root, ...c.root.all()].some((n) => n.textContent === 'sent — no answer from the host'), 'the cue shows after the ask wait');
+  assert.ok(!locked(stop), 'the E-stop stays pressable (no busy label)');
+});
+
+test('silent-dead socket: a Stop on the script card is said after the ask wait (no busy label)', async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const sent = [];
+  const card = scriptCard((m) => { sent.push(m); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
+  card.configure({});
+  card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatch('click');
+  assert.deepEqual(sent, [{ type: 'stopScript' }]);
+  await sleep(2100);
+  assert.ok(card.root.all().some((n) => n.textContent === 'sent — no answer from the host'), 'the Stop is said unanswered');
+});

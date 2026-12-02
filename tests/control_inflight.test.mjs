@@ -41,6 +41,7 @@ const CASE = {
   'cal.history': { values: { limit: 50 } },
   'cal.vision': { values: { since: 3 } },
   'power.stop': { values: {} },
+  'calrun.job.stop': { values: {} },
   'cal.diff': { values: { a: 1, b: 2 } },
   'cal.vision.measure': { values: {} },
   'cal.vision.tau': { values: {} },

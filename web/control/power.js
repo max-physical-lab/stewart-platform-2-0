@@ -2,7 +2,7 @@
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
-// E-stop is never disabled (DV8): a press with the link down is refused where it is shown ("not sent"), nothing is queued. Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
+// E-stop is never disabled (DV8). Its wording, corrected: refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent, and flagged "sent — no answer from the host" when nothing answers within the ask wait (policy.inflight.ask, 2 s). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
@@ -44,14 +44,15 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
-  const status = note();
+  const status = note(); // the last command's words: a refusal, or the E-stop's cue (sent, no answer); the gate's reason has its own line (lockLine)
+  const lockLine = note();
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
     { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
-    'power.stop', 'power.stop'); // never disabled (DV8): a press with no link is refused where it is shown (cmd.run)
+    'power.stop', 'power.stop'); // never disabled (DV8, see the header)
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   let legKey = '', legBtns = new Map(); // the reboot buttons, kept while the legs stay the same: the one pressed is the one that shows busy
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
@@ -61,7 +62,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -109,16 +110,20 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   }
 
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
-  inflight.on((key) => { if (key.startsWith('power.')) paint(); });
+  inflight.on((key, c) => {
+    if (key.startsWith('power.')) paint();
+    // the E-stop unanswered past the ask wait: said, in the status line (never a busy label: a Stop is never busy-painted). A dead link
+    // sends nothing back; a refused one says so at once (cmd.run); a frame that shows the stop clears it with the state (frame())
+    if (key === 'power.stop' && c?.state === 'timeout') status.set('sent — no answer from the host', 'warn');
+  });
 
   return {
     root: w.root,
     // why: what holds Enable, Clear and Reboot (no link, paused, another page drives); held: what holds Release (it is
     // taken paused: no link, another page drives). E-stop is never disabled (DV8).
     gate(w_, held_ = null) {
-      if (why && !w_) status.set('');
       why = w_ ?? null; held = held_;
-      if (why) status.set(why, 'warn');
+      lockLine.set(why ?? '', why ? 'warn' : ''); // its own line: a refusal in status is not overwritten
       paint();
     },
     hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); paint(); },
@@ -129,7 +134,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       p0 = p ?? null;
       if (key === last) { paint(); return; }
       last = key;
-      status.set(why ?? '', why ? 'warn' : ''); // a refusal said why the state then would not take the command: the state moved on
+      status.set(''); // the state moved on: a refusal said why the state would not take the command is no longer the news
       const v = p0 ? powerView(p0) : { text: '–', tone: '', say: '' };
       word.textContent = v.text;
       word.className = `pword ${v.tone}`;

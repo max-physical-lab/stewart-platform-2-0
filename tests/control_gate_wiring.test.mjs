@@ -1,7 +1,11 @@
-// The gate's wiring, read from the page's source (AST, typescript): every page command the control code sends (cmd.run) is either bound
-// to the gate (an enclosing bindLock call, or a function that asks the gate before it sends) or in EXEMPT below with its reason. The
-// bindLock call sites are counted the same way. Plus the behaviour of the pieces review 12-02 named: the script loop, the pause's
-// paused(), the E-stop's lock, and main.js's lock() (the gate's changed(), which every change calls).
+// The gate's wiring, read from the page's source (AST, typescript). Scope and limit (stated, not chased): the guard checks that each page
+// command is bound to the gate by its own verb, not that the verb's gate reason is the right one, and it does not judge an unused
+// function that calls gate.why() and ignores the result (an adversarial shape: out of scope). What it does check:
+//  - every cmd.run (the object's run, or a destructured or aliased one) is bound: its verb key is asked of the gate by a gate.why('key')
+//    in its own function or an enclosing one, or it sits in a bindLock whose verb it is (EXEMPT pins the rest, by file, function, verb);
+//  - every bindLock's key is the verb of the command it guards (the tag's verb, or the cmd.run's), or pinned as unverifiable (UNVERIFIED);
+//  - bindLock is called at exactly the pinned sites per file; every raw send( is pinned (RAW_SENDS) with its reason.
+// Pins are by file, enclosing function and verb, never by line: an edit that moves code does not break the suite.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -27,85 +31,152 @@ const files = (dir) => readdirSync(dir).flatMap((n) => {
 });
 const parsed = files(CONTROL).map((p) => [relative(CONTROL, p), ts.createSourceFile(p, readFileSync(p, 'utf8'), ts.ScriptTarget.Latest, true)]);
 
-// a call's callee name: bindLock(…) -> 'bindLock'; cmd.run(…) -> 'cmd.run'; gate.why(…) -> 'why'; x.send(…) -> 'x.send'
 const calleeOf = (c) => {
   const e = c.expression;
   if (ts.isIdentifier(e)) return e.text;
   if (ts.isPropertyAccessExpression(e) && ts.isIdentifier(e.expression)) return `${e.expression.text}.${e.name.text}`;
   return null;
 };
-const calls = (name) => parsed.flatMap(([file, sf]) => {
+const isFunction = (n) => ts.isArrowFunction(n) || ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isMethodDeclaration(n);
+// the names this file calls cmd.run by: cmd.run itself, a destructured `const { run } = cmd`, a plain `const r = cmd.run`
+const runNames = (sf) => {
+  const names = new Set(['cmd.run']);
+  const visit = (n) => {
+    if (ts.isVariableDeclaration(n) && n.initializer) {
+      if (ts.isObjectBindingPattern(n.name) && ts.isIdentifier(n.initializer) && n.initializer.text === 'cmd') {
+        for (const el of n.name.elements) {
+          const src = el.propertyName ?? el.name;
+          if (ts.isIdentifier(src) && src.text === 'run' && ts.isIdentifier(el.name)) names.add(el.name.text);
+        }
+      } else if (ts.isIdentifier(n.name) && ts.isPropertyAccessExpression(n.initializer) && n.initializer.getText() === 'cmd.run') names.add(n.name.text);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return names;
+};
+// every call in the page of the callee names (per file: an alias is that file's)
+const callsIn = (name, sf, file) => {
   const out = [];
-  const visit = (n) => { if (ts.isCallExpression(n) && calleeOf(n) === name) out.push({ file, node: n }); ts.forEachChild(n, visit); };
+  const names = name === 'cmd.run' ? runNames(sf) : new Set([name]);
+  const visit = (n) => { if (ts.isCallExpression(n) && names.has(calleeOf(n))) out.push({ file, node: n }); ts.forEachChild(n, visit); };
   visit(sf);
   return out;
-});
-// a call-site id: file:line (the 1-based line of the call's start). An EXEMPT or RAW_SEND entry is pinned to one site, so an edit that
-// moves or adds a site fails until its reason is read again.
-const idOf = (file, node) => `${file}:${node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
-const isFunction = (n) => ts.isArrowFunction(n) || ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isMethodDeclaration(n);
-// the verb key a cmd.run names: cmd.run(send, type, action, …): 'type' or 'type.action' (null when the type or a non-null action is a variable)
+};
+const calls = (name) => parsed.flatMap(([file, sf]) => callsIn(name, sf, file));
+// the enclosing function's name: a declaration's, a variable's (const f = () => …), a method's; '(anon)' for a callback
+const fnName = (node) => {
+  for (let p = node.parent; p; p = p.parent) {
+    if (!isFunction(p)) continue;
+    if (p.name && ts.isIdentifier(p.name)) return p.name.text;
+    if (p.parent && ts.isVariableDeclaration(p.parent) && ts.isIdentifier(p.parent.name)) return p.parent.name.text;
+    if (p.parent && ts.isPropertyAssignment(p.parent)) return p.parent.name.getText();
+    return '(anon)';
+  }
+  return '(module)';
+};
+// the verb a cmd.run names: cmd.run(send, type, action, …): 'type' or 'type.action'; null when the type or a non-null action is a variable
 const keyOf = (c) => {
   const [, t, a] = c.arguments;
   if (!t || !ts.isStringLiteral(t)) return null;
   if (a === undefined || a.kind === ts.SyntaxKind.NullKeyword) return t.text;
   return ts.isStringLiteral(a) ? `${t.text}.${a.text}` : null;
 };
-// the literal keys of the .why(…) calls inside a function (the gate asked for them)
+// the literal keys of gate.why('…') calls in a function (the receiver is the page's gate; another object's why() does not count)
 const whysIn = (fn) => {
   const keys = [];
   const visit = (n) => {
-    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'why' && n.arguments[0] && ts.isStringLiteral(n.arguments[0])) keys.push(n.arguments[0].text);
+    if (ts.isCallExpression(n) && ts.isPropertyAccessExpression(n.expression) && n.expression.name.text === 'why'
+      && ts.isIdentifier(n.expression.expression) && n.expression.expression.text === 'gate' && n.arguments[0] && ts.isStringLiteral(n.arguments[0])) {
+      keys.push(n.arguments[0].text);
+    }
     ts.forEachChild(n, visit);
   };
   visit(fn);
   return keys;
 };
-// bound: wrapped in a bindLock call, or the nearest function asks the gate for this command's own verb key
+// bound: inside a bindLock call, or the key is asked of the gate by this function or any function around it (a refactor that moves the
+// ask into an enclosing function is still asked)
 const boundBy = (node) => {
   for (let p = node.parent; p; p = p.parent) if (ts.isCallExpression(p) && calleeOf(p) === 'bindLock') return true;
   const key = keyOf(node);
-  for (let p = node.parent; p; p = p.parent) if (isFunction(p)) return key !== null && whysIn(p).includes(key);
+  if (key === null) return false;
+  for (let p = node.parent; p; p = p.parent) if (isFunction(p) && whysIn(p).includes(key)) return true;
   return false;
 };
+// the verb a bindLock's first argument is: a tag(node, 'verb', widget) inside it, else the cmd.run inside it; undefined when neither
+const verbOfBound = (first) => {
+  let tagged;
+  let run;
+  const visit = (n) => {
+    if (ts.isCallExpression(n)) {
+      if (calleeOf(n) === 'tag' && tagged === undefined && n.arguments[1] && ts.isStringLiteral(n.arguments[1])) tagged = n.arguments[1].text;
+      if (calleeOf(n) === 'cmd.run' && run === undefined) run = keyOf(n) ?? undefined;
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(first);
+  return tagged ?? run;
+};
 
-// the bindLock call sites, pinned per file (an exact count: a site added or removed is a change the list must show)
+// bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
-  'calibrate/history.js': 3, 'calibrate/job.js': 2, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'console.js': 1,
-  'compare/window.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'power.js': 1, 'scriptcard.js': 2,
+  'calibrate/history.js': 3, 'calibrate/job.js': 2, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'compare/window.js': 1,
+  'console.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'power.js': 1, 'scriptcard.js': 2,
 };
-
-// the cmd.run sites the gate does not bind, each pinned by call-site id with its reason
+// a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
+const UNVERIFIED = {
+  'calibrate/legs.js::calrun.current': 'the legs card\'s current button: its builder sends calrun.current (legs.js one sender)',
+  'calibrate/legs.js::calrun.zero.apply': 'the legs card\'s zero button: its builder sends calrun.zero.apply',
+  'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
+  'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
+  'console.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
+  'panels/legs.js::script': 'arrive, roundtrip: the legs panel\'s startCmd sends script (bound where built)',
+  'panels/legs.js::move': 'move all: the legs panel\'s moveCmd sends move (bound where built)',
+  'panels/legs.js::script.pause': 'pause: the legs panel\'s pauseCmd sends script.pause (bound where built)',
+  'panels/legs.js::script.resume': 'resume: the legs panel\'s pauseCmd sends script.resume (bound where built)',
+  'scriptcard.js::script': 'Run: runBtn is built by the card; its run() sends script (bound at the button)',
+};
+// the cmd.run sites the gate does not bind, pinned by file, enclosing function and verb (the key) with the reason
 const EXEMPT = {
-  'calibrate/legs.js:34': 'the legs card\'s one sender (out): its buttons (Set, Zero all legs, the trims) are bound where built',
-  'calibrate/panel.js:51': 'read(action): the gate holds a read (gate.why(`cal.${action}`)) before the call; the action is a variable here, so the guard is not a literal',
-  'calibrate/vision.js:50': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
-  'calibrate/vision.js:56': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
-  'disturb/card.js:29': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
-  'disturb/pins.js:47': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
-  'lease.js:36': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
-  'lease.js:58': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
-  'main.js:91': 'Go: move.gate(gate.why(\'move\')) locks the Go button (move.js lockNode); the send is the move panel\'s go',
-  'main.js:117': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
-  'main.js:154': 'a streamed target: the sliders are locked by pose.lock(gate.why(\'stream\')); the drag streams while it is allowed',
-  'main.js:175': 'the mode switch\'s send: lockModes(sw, gate.why) locks the mode buttons',
-  'panels/legs.js:46': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
-  'power.js:48': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
-  'scriptcard.js:44': 'Run\'s callback: runBtn is bound (bindLock(runBtn, gate, \'script\')) and run() is its only caller',
-  'scriptcard.js:48': 'Stop\'s callback: stopBtn is bound (bindLock: the link only)',
-  'sync.js:88': 'the sliders\' reachable-interval query, not a control (the sliders are locked by the pose)',
+  'calibrate/legs.js::out::?': 'the legs card\'s one sender (out): its buttons (Set, Zero all legs, the trims) are bound where built (calibrate/legs.js bindLock)',
+  'calibrate/panel.js::read::?': 'read(action): the gate asks gate.why(`cal.${action}`) on the line before the send (a template key: the guard reads literal keys only)',
+  'calibrate/vision.js::onChange::cal.vision.live': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
+  'calibrate/vision.js::onChange::calrun.vision.follow': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
+  'disturb/card.js::endAll::sim.undisturb': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
+  'disturb/pins.js::(anon)::sim.undisturb': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
+  'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
+  'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
+  'main.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
+  'panels/legs.js::attempt::?': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
+  'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
+  'scriptcard.js::stop::stopScript': 'Stop\'s callback: stopBtn is bindLock\'d with its verb (stopScript, a stop: never locked, DV8)',
+  'sync.js::askRanges::ranges': 'the sliders\' reachable-interval query, not a control (the sliders are locked by the pose)',
+};
+// the raw sends (a send( that is not cmd.run), pinned by file, enclosing function and callee, with the reason
+const RAW_SENDS = {
+  'disturb/card.js::fire::send': 'Apply: a message built by cmd.build (command()) and sent with its own refusal; the Apply button is bindLock\'d to sim.disturb',
+  'disturb/gmodel.js::sendBuilt::send': 'a continuous hand (sim.disturb / sim.stream, sendBuilt): built by cmd.build, no per-message answer (inflight does not apply). GAP: a hand is not gated where it starts (a paused drag is refused by the host and shown)',
+  'drag.js::move::send': 'a local pose pump (onDrag): not a wire send; the stream is sent by main.js (cmd.run(link.send, \'stream\'))',
+  'link.js::send::line.send': 'the link\'s own transport (line.send): the wire itself',
+  'move.js::go::send': 'the move panel\'s go (an injected send): main.js passes a function that calls cmd.run(link.send, \'move\')',
+  'pause.js::ask::send': 'the pause control\'s ask (an injected send): main.js passes (on) => sim(\'pause\', {on}) (cmd.run in main.js sim)',
+  'proto/cmd.js::run::send': 'the one wire send: cmd.run hands its built message to the caller\'s send',
+  'target.js::pump::send': 'the target\'s pump: a local send of its own question (the ranges / preview query), not a command',
 };
 
-// the sends that are not cmd.run: each a call of a page `send` (a raw send), pinned by call-site id with its reason
-const RAW_SENDS = {
-  'proto/cmd.js:64': 'the one wire send: cmd.run hands its built message to the caller\'s send',
-  'link.js:61': 'the link\'s own transport (line.send): the wire itself',
-  'disturb/card.js:71': 'Apply: a message built by cmd.build (command()) and sent with its own refusal; the Apply button is bound to sim.disturb',
-  'disturb/gmodel.js:39': 'a continuous hand (sim.disturb / sim.stream, sendBuilt): built by cmd.build, no per-message answer (inflight does not apply); GAP: a hand is not gated where it starts (a paused drag is refused by the host and shown)',
-  'drag.js:62': 'a local pose pump (onDrag): not a wire send; the stream is sent by main.js (cmd.run(link.send, \'stream\'))',
-  'move.js:45': 'the move panel\'s go (an injected send): main.js passes a function that calls cmd.run(link.send, \'move\')',
-  'pause.js:54': 'the pause control\'s ask (an injected send): main.js passes (on) => sim(\'pause\', {on}) (cmd.run, main.js:117)',
-  'target.js:162': 'the target\'s pump: a local send of its own question (the ranges / preview query), not a command',
+const siteKey = (file, node, verb) => `${file}::${fnName(node)}::${verb ?? '?'}`;
+const rawKey = (file, node) => `${file}::${fnName(node)}::${calleeOf(node)}`;
+
+// the literal type a cmd.run inside a node names (for a key function: its key must name that type)
+const typeOfRun = (first) => {
+  let type;
+  const visit = (n) => {
+    if (ts.isCallExpression(n) && calleeOf(n) === 'cmd.run' && type === undefined && n.arguments[1] && ts.isStringLiteral(n.arguments[1])) type = n.arguments[1].text;
+    ts.forEachChild(n, visit);
+  };
+  visit(first);
+  return type;
 };
 
 test('bindLock is called at exactly the pinned sites (per file); a site added or removed fails until BIND_SITES is updated', () => {
@@ -115,36 +186,56 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 25);
 });
 
-test('every cmd.run site is bound to the gate (its verb key asked by its function, or a bindLock), or EXEMPT by call-site id with its reason', () => {
-  const unbound = [], stale = [];
+test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {
+  const bad = [];
+  for (const { file, node } of calls('bindLock')) {
+    const [first, , keyArg] = node.arguments;
+    if (!keyArg) { bad.push(`${file}: no key`); continue; }
+    if (ts.isStringLiteral(keyArg)) {
+      const verb = verbOfBound(first);
+      if (verb === undefined) {
+        if (UNVERIFIED[`${file}::${keyArg.text}`] === undefined) bad.push(`${file}: bindLock key '${keyArg.text}' has no verb in its node: pin it UNVERIFIED`);
+      } else if (verb !== keyArg.text) bad.push(`${file}: bindLock key '${keyArg.text}' guards '${verb}'`);
+    } else if (ts.isArrowFunction(keyArg)) {
+      const type = typeOfRun(first);
+      if (type === undefined || !keyArg.getText().includes(`${type}.`)) bad.push(`${file}: a key function must name the verb's type (${type})`);
+    } else bad.push(`${file}: bindLock key must be a literal or a function`);
+  }
+  assert.deepEqual(bad, []);
+  for (const [k, why] of Object.entries(UNVERIFIED)) assert.ok(why.length >= 40, `${k}: the reason is too short`);
+});
+
+test('every cmd.run is bound to the gate (its verb asked by its function or one around it, or a bindLock), or EXEMPT by file, function and verb', () => {
   const used = new Set();
+  const stale = [];
+  const unbound = [];
   for (const { file, node } of calls('cmd.run')) {
-    const id = idOf(file, node);
-    if (EXEMPT[id] !== undefined) { used.add(id); if (boundBy(node)) stale.push(`${id} is bound: drop its EXEMPT entry`); continue; }
-    if (!boundBy(node)) unbound.push(`${id}: ${node.getText().slice(0, 90)}`);
+    const key = siteKey(file, node, keyOf(node));
+    if (EXEMPT[key] !== undefined) { used.add(key); if (boundBy(node)) stale.push(`${key} is bound: drop its EXEMPT entry`); continue; }
+    if (!boundBy(node)) unbound.push(`${key}: ${node.getText().slice(0, 90)}`);
   }
   assert.deepEqual(stale, [], 'an EXEMPT entry the gate already binds (the exemption is stale)');
   assert.deepEqual(unbound, [], 'a cmd.run the gate does not bind (bind it, or pin it in EXEMPT with its reason)');
-  for (const [id, why] of Object.entries(EXEMPT)) {
-    assert.ok(why.length >= 40, `${id}: the reason is too short`);
-    assert.ok(used.has(id), `EXEMPT pins no cmd.run site: ${id}`);
+  for (const [key, why] of Object.entries(EXEMPT)) {
+    assert.ok(why.length >= 40, `${key}: the reason is too short`);
+    assert.ok(used.has(key), `EXEMPT pins no cmd.run site: ${key}`);
   }
 });
 
-test('every raw send( call is pinned by call-site id (a message the page sends without cmd.run needs its reason)', () => {
+test('every raw send( (a call of send, not cmd.run) is pinned by file, function and callee, with its reason', () => {
   const found = [];
   for (const [file, sf] of parsed) {
     const visit = (n) => {
       if (ts.isCallExpression(n)) {
         const c = calleeOf(n);
-        if (c === 'send' || (c !== null && /\.send$/.test(c))) found.push(idOf(file, n));
+        if (c === 'send' || (c !== null && /\.send$/.test(c))) found.push(rawKey(file, n));
       }
       ts.forEachChild(n, visit);
     };
     visit(sf);
   }
-  assert.deepEqual(found.sort(), Object.keys(RAW_SENDS).sort(), 'the raw sends: pin each new one in RAW_SENDS (with its reason), or route it through cmd.run');
-  for (const [id, why] of Object.entries(RAW_SENDS)) assert.ok(why.length >= 40, `${id}: the reason is too short`);
+  assert.deepEqual([...new Set(found)].sort(), Object.keys(RAW_SENDS).sort(), 'the raw sends: pin each new one in RAW_SENDS (with its reason), or route it through cmd.run');
+  for (const [key, why] of Object.entries(RAW_SENDS)) assert.ok(why.length >= 40, `${key}: the reason is too short`);
 });
 
 test('main.js: lock() calls the gate\'s changed() (every page change repaints the bound controls)', () => {

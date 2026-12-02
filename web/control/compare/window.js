@@ -71,7 +71,6 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
       put(extra, `max ${num(m.max, 2)}° · bias ${num(m.bias, 3)}° · ${m.n} reads · lag ${num(m.lag, 2)} s · coverage ${num(m.coverage, 2)}`
         + `${m.age == null ? '' : ` · anchored ${num(m.age, 1)} s ago`}${m.unmodeled ? ` · unmodelled: ${m.unmodeled}` : ''}`);
       next = s && s.state !== 'off' ? 'off' : 'on';
-      btn.dataset.next = next;
       put(btn, s && s.state !== 'off' ? 'shadow off' : 'shadow on');
     },
     /** the feed's fields for a frame: the shadow's rms and the command lag's, both in degrees (null where unknown) */

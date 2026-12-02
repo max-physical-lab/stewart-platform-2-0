@@ -48,7 +48,9 @@ export function scriptCard(send, gate = openGate()) {
     cmd.run(send, 'stopScript', null, {}, (r) => failed(r.message)); // whoever started it: Stop stops the host's script
   }
 
-  const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop waits for the link only
+  const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
+  // a Stop unanswered past the ask wait: said in the status line (no busy label); the host's frame that shows the script gone clears it
+  inflight.on((key, c) => { if (key === 'stopScript' && c?.state === 'timeout') status.set('sent — no answer from the host', 'warn'); });
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,

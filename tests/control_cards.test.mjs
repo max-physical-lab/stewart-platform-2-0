@@ -47,7 +47,7 @@ test('a script run by another page is not looped by this one', () => {
 });
 
 const POWER = (state, extra = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...extra });
-const said = (root) => root.querySelectorAll('p').find((p) => p.className.startsWith('note'));
+const said = (root) => root.querySelectorAll('p').filter((p) => p.className.startsWith('note')).pop(); // the card's last line: its status (the gate's line comes before it)
 
 test('the Power card\'s refusal stays while the state stays, and goes when the state moves on', () => {
   const sent = [];
@@ -61,6 +61,16 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
   assert.equal(said(c.root).textContent, '');
   button(c.root, 'E-stop').dispatch('click');
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
+});
+
+test('a refusal on the Power card is not overwritten when the gate\'s reason changes: the lock has its own line', () => {
+  const c = powerCard(desk, (m) => m);
+  c.frame(POWER('stopped'));
+  c.failed('not while the pose is unknown: no encoder reads yet');
+  c.gate('Power is stopped: Release first');
+  assert.match(said(c.root).textContent, /not while the pose is unknown/, 'the refusal stays on the status line');
+  const lines = c.root.querySelectorAll('p').filter((p) => p.className.startsWith('note')).map((p) => p.textContent);
+  assert.ok(lines.includes('Power is stopped: Release first'), 'the gate reason is on its own line');
 });
 
 test('pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on', async () => {
