@@ -131,13 +131,16 @@ def h5(live, page, msg: dict) -> dict:
     it rests. Each call is one repeat and appends to the run's h5 JSON; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
     import numpy as np
 
+    from host.session.powerverb import energize_locked  # (the one energizing helper: the Stop check and the G474 send under R, #228)
+
+    epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its Enable)
     s = session_of(live)
     if s.status().state not in ("on", "off"):
         raise ValueError(f"h5: the machine is {s.status().state}: it must be on or off")
     if s.host.lost:
         raise ValueError(f"h5: not while the pose is unknown: {s.host.lost}")
     if s.status().state == "off":
-        s.drive_power("enable")
+        energize_locked(live, "enable", None, epoch)
         if not s.wait("on", 10.0):
             raise ValueError("h5: the drives did not come on in 10 s")
     if not _at_home(s):

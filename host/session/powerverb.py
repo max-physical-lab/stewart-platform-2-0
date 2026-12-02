@@ -118,7 +118,7 @@ def power(live, msg: dict) -> None:
     epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
     try:
         if action in ENERGIZING:
-            _energize_locked(live, action, leg, epoch)
+            energize_locked(live, action, leg, epoch)
         else:
             live.session.drive_power(action, leg=leg)
     finally:
@@ -131,8 +131,8 @@ def power(live, msg: dict) -> None:
 ENERGIZING = ("enable", "reboot", "clear")
 
 
-def _energize_locked(live, action: str, leg, epoch: int) -> None:
-    """The shared helper of every energizing platform verb: the Stop check and the G474 send in one critical section under the runner's lock
+def energize_locked(live, action: str, leg, epoch: int) -> None:
+    """The shared helper of every energizing platform verb (the power verbs here, the H5 Enable in host/calrun/calrecord.py): the Stop check and the G474 send in one critical section under the runner's lock
     (R). A Stop admitted after `epoch` is seen here, whether or not its state was applied: its admission bumped the count before its G474
     stop went out, so an Enable behind it is refused without a send. The Stop's hold waits for R, so the order is the Stop's, not the wait's."""
     with live.session.runner.lock:

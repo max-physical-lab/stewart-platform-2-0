@@ -71,7 +71,7 @@ def _home(s) -> None:
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     for _ in range(H5_REPEATS):
         _home(sess)
-        calrecord.start(SimpleNamespace(session=sess), None, {"step": "h5"})
+        calrecord.start(SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None)), None, {"step": "h5"})
     o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     # the landing spread is the bench's to decide (docs/bringup.md H5: the sim's back-drive is 0, a free fall): released from home (z 32.5; before that, home was the rest pose and a release barely fell) the emulated plate lands in more than one resting configuration
     # (seed 3: [62.2, 48.2, 74.5, 41.3, 61.3, 55.8] deg three times in four, another the fourth). It is computed, not judged here.
