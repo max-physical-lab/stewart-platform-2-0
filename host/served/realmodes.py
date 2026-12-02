@@ -19,6 +19,7 @@ from ..safety.ladder import FIRST_SCALE, Evidence, Ladder, max_scale, scale_ok, 
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S, judge
 from host.session import automodes, modectx
+from host.calrun import calrecord
 from . import realrecord
 from ..safety import certify
 from .realscripts import CertifyTimeout, _ask
@@ -147,3 +148,20 @@ def ladder_status(live) -> dict:
 
     snap = modegate.snapshot(live)
     return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}
+
+
+def finish_trial(live, tr, mt, ended: str, sig: str, kind: str, overrun: float, ht, trim, trial_done: bool) -> None:
+    """(reallive.hold's finish thread) A finished trial's evidence (realmodes.finish: the judge and the ladder's write), its message, and the level hold's file: on the
+    trial-finish thread (hold), never under the runner's lock."""
+    try:
+        ev = finish(tr, mt, ended, sig, kind, store_path(kind), overrun)
+    except Exception as e:  # noqa: BLE001 an evidence that is not saved (a full disk) is said to the page, never lost in silence (round 7)
+        ev = None
+        live._out({"type": "error", "message": f"trial {tr.record or tr.mode}: its evidence was not saved ({type(e).__name__}: {e})"})
+    live._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
+    if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
+        try:
+            t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
+            ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
+        except Exception as e:  # noqa: BLE001 (said to the page, as the evidence above)
+            live._out({"type": "error", "message": f"trial {tr.record}: the level hold's file was not saved ({type(e).__name__}: {e})"})

@@ -46,7 +46,6 @@ from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
 from ..safety import certify
 from ..safety.trialmeter import Meter, Trial
-from host.calrun import calrecord
 from host.served.realstopgate import StopGate
 
 if TYPE_CHECKING:
@@ -56,6 +55,7 @@ if TYPE_CHECKING:
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 WATCH_HZ = 20  # the watchdog (`_watch`) looks this many times a second
 RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
+FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial finishes still running (a finish: ~260 ms measured, the Ladder's fsync)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
@@ -89,6 +89,7 @@ class RealLive(StopGate):
         self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
+        self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
         self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop count and the admission table
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
@@ -303,6 +304,7 @@ class RealLive(StopGate):
                               flush=True)
                     else:
                         self._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+            self._join_finishers()  # the trial finishes still running: their evidence first (bounded)
             self.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
         if self.fatal and FATAL_EXIT is not None:
             FATAL_EXIT()
@@ -430,6 +432,7 @@ class RealLive(StopGate):
             if done and isinstance(m, ScriptRun):
                 self.completed = max(self.completed, m.scale)
             tr, mt, mark = self.trial, self.meter, self.trial_mark
+            sig, kind = (self.trial_sig, self.spec.kind) if tr is not None else (None, None)  # (read here: a quick new trial may replace them later)
             self.trial = self.meter = None
             trial_done = tr is not None and tr.over(s.host.t) and why is None
             ht, self.hold_tap = self.hold_tap, None
@@ -449,22 +452,22 @@ class RealLive(StopGate):
             overrun = loop["overruns"] / max(1, loop["ticks"])
             # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
             # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-            threading.Thread(target=self._finish_trial, args=(tr, mt, ended, self.trial_sig, self.spec.kind, overrun, ht, trim, trial_done),
-                             name="trial-finish", daemon=True).start()
+            finish = threading.Thread(target=self._guarded(lambda: realmodes.finish_trial(self, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
+                                                           "trial-finish"), name="trial-finish", daemon=True)
+            self._finishers = [t for t in self._finishers if t.is_alive()] + [finish]
+            finish.start()
         if rec is not None:
             realrecord.save_soon(self, rec, "done" if done else why or "stopped")
         if why is not None:
             s.log.add("watchdog_hold", why=why)
             self._out({"type": "error", "message": f"holding: {why}"})
 
-    def _finish_trial(self, tr, mt, ended: str, sig: str, kind: str, overrun: float, ht, trim, trial_done: bool) -> None:
-        """A finished trial's evidence (realmodes.finish: the judge and the ladder's write), its message, and the level hold's file: on the
-        trial-finish thread (hold), never under the runner's lock."""
-        ev = realmodes.finish(tr, mt, ended, sig, kind, realmodes.store_path(kind), overrun)
-        self._out({"type": "trial", "stage": tr.stage, "mode": tr.mode, "ended": ended, "ok": bool(ev and ev.ok), "run": tr.record})
-        if ht is not None and trial_done:  # the level hold's file, as ident/step_level.py reads it (calrecord.runs_dir)
-            t_release = ht.release_time()  # the proposed release (host/session/holdtap.py); the trial's start when none is seen
-            ht.save(calrecord.runs_dir() / f"{tr.record}.npz", tr.t0 if t_release is None else t_release, trim)
+    def _join_finishers(self) -> None:
+        """The trial-finish threads still running at the shutdown get FINISH_JOIN_S together, so their evidence is written before the port is
+        let go (round 7 review: a finish is not a daemon's to lose)."""
+        end = time.monotonic() + FINISH_JOIN_S
+        for t in list(self._finishers):
+            t.join(max(0.0, end - time.monotonic()))
 
     def _watch(self) -> None:
         h = self.session.host

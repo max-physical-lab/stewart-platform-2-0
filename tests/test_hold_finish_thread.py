@@ -34,6 +34,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     live.lease = SimpleNamespace(holder=None)
     live._out = emitted.append
     live._stop = None
+    live._finishers = []
     t0 = time.monotonic()
     reallive.RealLive.hold(cast(Any, live), why="stopped by the page")
     elapsed = time.monotonic() - t0
