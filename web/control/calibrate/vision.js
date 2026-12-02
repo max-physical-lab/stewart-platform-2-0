@@ -15,13 +15,13 @@
 // The split (Phase 9): the rows this page has seen and their downloads are vision-rows.js; each readout's painter is vision-paint.js. This
 // file keeps the card's controls, its poll and the reply wiring (update), which are one closure over the controls.
 import { policy } from '../policy.js';
-import { bindLock } from '../gate/bind.js';
+import { bindLock, relock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, lockNode, put, tag, toggle } from '../ui.js';
+import { button, el, put, tag, toggle } from '../ui.js';
 import { inlineNote, progress } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
@@ -36,6 +36,7 @@ const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div',
 export function visionCal({ send, onRefuse, gate = openGate() }) {
   const rows = visionRows(); // every row seen, oldest first (the host's)
   let trustPx = 2, limit = 0.6, fast = 0, following = false; // the host's limits; fast: the busy poll's timer
+  let busyWhy = null; // a measurement the host runs (the last reply's): Measure and Calibrate's own reason, asked after the gate's (bindLock)
   const feed = makeFeed(MIN_SPAN, Infinity); // every row this page has seen (the host keeps the last hour; its log keeps all)
   const legs = chart(), px = chart();
   timeChart(legs.canvas, feed, { unit: '°', range: { sym: 0.5 }, gap: policy.calibrate.liveGapS, dots: true, series: LEGS.map((i) => ({
@@ -60,7 +61,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
   bindLock(tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow'), gate, 'calrun.vision.follow');
   const followLine = el('p', { class: 'cal-note', hidden: '' }, ''); // the Follow line: a state word (form 3)
-  const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure');
+  const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure', () => busyWhy);
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -72,7 +73,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', rows.csv()), { size: 'sm', title: 'every row this page has seen' }));
 
   const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
-    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply');
+    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply', () => busyWhy);
   const tauLine = el('p', { class: 'cal-note' }, 'τ –'); // a state word (form 3)
   const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
@@ -112,10 +113,11 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       sw.show(d.live);
       live.hidden = rowNote.root.hidden = tauBtn.hidden = !d.live;
       off.hidden = !!d.live;
-      // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it)
-      const busyWhy = d.busy ? 'a measurement is running' : null;
-      lockNode(measure, busyWhy);
-      lockNode(calib, busyWhy);
+      // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it). The gate's lock owns
+      // the control (bindLock): this reason is asked after the gate's, so a reply never unlocks what the gate holds
+      busyWhy = d.busy ? 'a measurement is running' : null;
+      relock(measure);
+      relock(calib);
       const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
       calib.hidden = !over.length && d.progress?.job !== 'calibrate';
       if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
