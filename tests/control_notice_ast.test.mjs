@@ -25,7 +25,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { hitsOf } from './control_notice_walk.mjs';
+import { canonOf, hitsOf } from './control_notice_walk.mjs';
 
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 
@@ -80,7 +80,7 @@ const ALLOW_TEXT = {
     { fn: 'reset', lhs: 'val.textContent', rhs: "'–'", why: 'the ball dashboard\'s tilt value reset to the dash: a data cell' },
     { fn: 'reset', lhs: 'gap.textContent', rhs: "mini.textContent = ''", why: 'the ball dashboard\'s gap cell reset to empty: a data cell' },
     { fn: 'reset', lhs: 'mini.textContent', rhs: "''", why: 'the ball dashboard\'s mini cell reset to empty: a data cell' },
-    { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` // no judge (hello): the gap only : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
+    { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
     { fn: 'update', lhs: 'put(mini)', rhs: "ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball'", why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
   ],
   'catch/pitcher.js': [
@@ -172,6 +172,8 @@ function files(dir, out = []) {
 
 const count = (xs) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
 const textKey = (fn, lhs, rhs) => `${fn} ${lhs} = ${rhs}`;
+// a pin's rhs is compared as its normalized token stream (the walker's form), so a reformatted pin is the same record
+const pinRhs = (rhs) => canonOf(rhs);
 
 // the findings of one module: the hits that are never allowed, its timer sites against its record (the same multiset of functions), and its
 // text writes against their record (the same multiset of function and target)
@@ -194,7 +196,7 @@ export function siteFindings(rel, hits, allowed = [], allowedText = [], allowedK
   }
   const texts = hits.filter((h) => h.kind === 'text-write');
   const gotT = count(texts.map((h) => textKey(h.fn, h.lhs, h.rhs)));
-  const wantT = count(allowedText.map((a) => textKey(a.fn, a.lhs, a.rhs)));
+  const wantT = count(allowedText.map((a) => textKey(a.fn, a.lhs, pinRhs(a.rhs))));
   for (const k of new Set([...gotT.keys(), ...wantT.keys()])) {
     const g = gotT.get(k) ?? 0, w = wantT.get(k) ?? 0;
     if (g > w) out.push(`${rel} [text] ${g - w} text write(s) "${k}" not recorded in ALLOW_TEXT (a feedback message is a notice form; a label or a data cell records its reason)`);
@@ -231,6 +233,11 @@ const MUST_FAIL = [
   ['M4 innerHTML with a live role literal', "n.innerHTML = '<p role=\"alert\">x</p>';", 'role'],
   ['M5 a namespace import of the kit\'s note', "import * as k from '../ui.js'; k.note(1);", 'kit-feedback'],
   ['M6 an ariaLive assignment', "n.ariaLive = 'polite';", 'aria-live'],
+  ['F2 N03 destructuring target: [n.textContent] = [x]', "function f(n){ [n.textContent] = ['saved']; }", 'text-write'],
+  ['F2 N10 append of a spread literal array of a value', "function f(n, m){ n.append(...[m]); }", 'text-write'],
+  ['F2 N13 kit el() option textContent with words', "import { el } from './ui.js'; function f(m){ return el('span', { textContent: m }); }", 'text-write'],
+  ['F2 N14 innerHTML literal words with no role', "function f(n){ n.innerHTML = 'Refused: the link is down'; }", 'text-write'],
+  ['F2 N06 a setTimeout alias called later (raw timer name, outside policy.js)', "function f(n){ const later = setTimeout; later(() => { n.hidden = false; }, 2000); }", 'timer'],
   ['M7 a timer that only hides a node', "setTimeout(() => { node.hidden = true; }, 3000);", 'timer-writes'],
   ['M8 a computed-literal textContent write', "n['textContent'] = 'saved';", 'text-write'],
   ['M9 a variable-key textContent write', "const k = 'textContent'; n[k] = 'saved';", 'text-write'],
@@ -343,4 +350,13 @@ test('OUT_OF_SCOPE evasions are not hits (the list is true), and every caught pr
     const hits = hitsOf(src).filter((h) => h.kind !== 'timer');
     assert.deepEqual(hits.map((h) => h.kind), [], `an out-of-scope evasion is not a hit: ${src}`);
   }
+});
+
+// the record is the value's normalized token stream: quote style, spacing, and comments in a pin or a site do not change it; a changed word does
+test('a reformatted record matches: quote style, ?: spacing and comments are not a difference; a changed word is', () => {
+  const src = "function set(ok){ restore.textContent = ok ? 'Restore' : 'Back'; }";
+  const same = [{ fn: 'set', lhs: 'restore.textContent', rhs: '  ok  ?  "Restore"  :  \'Back\' /* the label */', why: 'the restore label (ok or back): a control label' }];
+  assert.deepEqual(siteFindings('x.js', hitsOf(src), [], same), [], 'the reformatted pin is the same record');
+  const changed = [{ fn: 'set', lhs: 'restore.textContent', rhs: 'ok ? "Restore" : "Undo"', why: 'the restore label (ok or back): a control label' }];
+  assert.ok(siteFindings('x.js', hitsOf(src), [], changed).some((s) => s.includes('not recorded')), 'a changed word is a finding');
 });

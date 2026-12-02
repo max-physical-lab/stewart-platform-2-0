@@ -4,7 +4,7 @@
 // Sinks (round 3): a text written through any of TEXT_CALLS (append, appendChild, insertBefore, insertAdjacentText, insertNode, …) with a string,
 // createTextNode or String() argument; nodeValue and .data; aria-label and title values. A markup or an attribute node (createContextualFragment,
 // setAttributeNode) is a role hit. The deliberate evasions are listed in OUT_OF_SCOPE (the end of this file).
-import { parse } from 'acorn';
+import { parse, tokenizer } from 'acorn';
 
 const LIVE_ROLES = new Set(['status', 'alert']);
 const KIT_FEEDBACK = new Set(['note', 'progressRow']);
@@ -29,6 +29,30 @@ const MESSAGE_FN = /^(put|say|show|refus|alert|note|notice|message|failed|paint|
 const TIMERS = new Set(['setTimeout', 'setInterval']);
 const DEFERRED = new Set([...TIMERS, 'queueMicrotask', 'requestAnimationFrame']);
 
+// the normalized token stream of a value's source: its tokens, whitespace and comments dropped, a string literal by its value (quote style
+// is not a difference). A pin (ALLOW_TEXT rhs) and a site are compared by it, so reformatting never changes a record (quotes, ?: spacing, the
+// inside of ${ }, comments)
+export function canonOf(text) {
+  let out = '', prev = '';
+  for (const t of tokenizer(text, { ecmaVersion: 'latest' })) {
+    const label = t.type.label;
+    if (label === 'eof') break;
+    const piece = label === 'string' ? JSON.stringify(t.value) : label === 'name' || label === 'num' ? String(t.value) : label === 'template' ? '`' + t.value + '`' : (t.type.keyword ?? label);
+    out += (/\w$/.test(prev) && /^\w/.test(piece) ? ' ' : '') + piece;
+    prev = piece;
+  }
+  return out;
+}
+// the member targets of a destructuring pattern (nested; a default or a rest keeps its target)
+const patternTargets = (p) => {
+  if (!p) return [];
+  if (p.type === 'MemberExpression') return [p];
+  if (p.type === 'ArrayPattern') return p.elements.flatMap(patternTargets);
+  if (p.type === 'ObjectPattern') return p.properties.flatMap((q) => patternTargets(q.type === 'RestElement' ? q.argument : q.value));
+  if (p.type === 'AssignmentPattern') return patternTargets(p.left);
+  if (p.type === 'RestElement') return patternTargets(p.argument);
+  return [];
+};
 const nameOf = (n) => (!n ? null : n.type === 'Identifier' ? n.name : n.type === 'Literal' ? String(n.value) : null);
 // the property a member reads or writes: its name, or the literal of a computed key; null for a key the walker cannot read
 const propName = (m) => (m.computed ? (m.property.type === 'Literal' ? String(m.property.value) : null) : m.property.name);
@@ -110,7 +134,7 @@ export function hitsOf(src) {
   }
   const at = (n, kind, what, extra = {}) => hits.push({ kind, line: n.loc.start.line, what, ...extra });
   const srcOf = (n) => src.slice(n.start, n.end);
-  const norm = (n) => srcOf(n).replace(/\s+/g, ' ').trim(); // the value's source, whitespace folded: the record's pin
+  const norm = (n) => canonOf(srcOf(n)); // the value's normalized token stream: the record's pin
   const visit = (n, fn) => {
     if (!n || typeof n.type !== 'string') return;
     let f = fn;
@@ -135,6 +159,13 @@ export function hitsOf(src) {
       if (p === 'aria-live' && !isOff(n.right)) at(n, 'aria-live', '[aria-live] = …');
       if (TEXT_PROPS.has(p)) at(n, 'text-write', `${p} =`, { fn: f, lhs: srcOf(n.left), rhs: norm(n.right) });
       if (MARKUP_PROPS.has(p) && markupLive(n.right)) at(n, 'role', `${p} with markup that may carry a live role`);
+      if (MARKUP_PROPS.has(p) && !markupLive(n.right) && n.right.type === 'Literal' && /[a-z]{2,}/i.test(String(n.right.value).replace(/<[^>]*>/g, ''))) at(n, 'text-write', `${p} = literal words (no role)`, { fn: f, lhs: srcOf(n.left), rhs: norm(n.right) });
+      // a destructuring target that writes a text, a role or markup: [n.textContent] = [x]
+    }
+    if (n.type === 'AssignmentExpression' && /Pattern$/.test(n.left.type)) for (const t of patternTargets(n.left)) {
+      const p = propName(t);
+      if (p === null || TEXT_PROPS.has(p)) at(n, 'text-write', `destructuring writes ${p ?? '(a dynamic key)'}`, { fn: f, lhs: srcOf(t), rhs: norm(n.right) });
+      else if (ROLE_PROPS.has(p) || MARKUP_PROPS.has(p)) at(n, 'role', `destructuring writes ${p}`);
     }
     if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') {
       const c = n.callee, m = propName(c);
@@ -150,7 +181,9 @@ export function hitsOf(src) {
         else if (name === 'aria-live' && !isOff(n.arguments[ai + 1])) at(n, 'aria-live', `${m} aria-live`);
       }
       if (m === 'insertAdjacentHTML' && markupLive(n.arguments[1])) at(n, 'role', 'insertAdjacentHTML with markup that may carry a live role');
-      if (TEXT_CALLS.has(m) && n.arguments.some(isText)) at(n, 'text-write', `${m}(a message string)`, { fn: f, lhs: `${m}(…)`, rhs: n.arguments.map(norm).join(', ') });
+      // a spread of a literal array of values (…[m]) may be text: its elements are read; a spread of a call (…nodes.map(…)) is nodes
+      const spreadText = (a) => a.type === 'SpreadElement' && a.argument.type === 'ArrayExpression' && a.argument.elements.some((e) => e && e.type !== 'CallExpression' && e.type !== 'NewExpression');
+      if (TEXT_CALLS.has(m) && (n.arguments.some(isText) || n.arguments.some(spreadText))) at(n, 'text-write', `${m}(a message string)`, { fn: f, lhs: `${m}(…)`, rhs: n.arguments.map(norm).join(', ') });
       if (kitNs.size && c.object.type === 'Identifier' && kitNs.has(c.object.name) && KIT_FEEDBACK.has(m)) at(n, 'kit-feedback', `${c.object.name}.${m}()`);
       // Object.assign(node, { textContent }) and Object.defineProperty(node, 'role', …): the keys written, read as writes
       if (c.object.type === 'Identifier' && c.object.name === 'Object' && m === 'assign') {
@@ -178,6 +211,12 @@ export function hitsOf(src) {
     if (n.type === 'ExportAllDeclaration') at(n, 'kit-feedback', `export * from ${n.source.value} (its names are unknown)`);
     // the kit's text setter, put(node, text): a words value is a text write (its node is the lhs); a number or a dash is a data cell
     if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'put' && n.arguments[1] && wordsOf(n.arguments[1])) at(n, 'text-write', 'put(node, words)', { fn: f, lhs: `put(${srcOf(n.arguments[0])})`, rhs: norm(n.arguments[1]) });
+    // a kit el() option object: its text property (el('span', { textContent: m })) is a text write; markup in it is a role unless literal words
+    if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && n.callee.name === 'el') for (const a of n.arguments.slice(1)) if (a.type === 'ObjectExpression') for (const pr of a.properties) {
+      const k = pr.type === 'Property' && !pr.computed ? nameOf(pr.key) : null;
+      if (k !== null && TEXT_PROPS.has(k)) at(n, 'text-write', `el option ${k}`, { fn: f, lhs: `el(…).${k}`, rhs: norm(pr.value) });
+      if (k !== null && MARKUP_PROPS.has(k) && markupLive(pr.value)) at(n, 'role', `el option ${k} with markup that may carry a live role`);
+    }
     if (n.type === 'CallExpression') {
       const c = n.callee;
       const deferred = (c.type === 'Identifier' && DEFERRED.has(c.name)) || (c.type === 'MemberExpression' && DEFERRED.has(propName(c)));
