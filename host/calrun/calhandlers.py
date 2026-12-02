@@ -83,7 +83,10 @@ def job_stop(live, page, msg: dict) -> None:
     """calrun.job.stop: the calibration job (its session) or the lens record under way (camd's /stop): what was stopped, as it is now."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
 
-    calreads.answer(live, page, msg, caljobs.stop())
+    view, report = caljobs.stop()
+    calreads.answer(live, page, msg, view)
+    if report is not None:  # the one place a stopped job is reported: the same sender a Stop's cancel uses (host/served/realend.py)
+        live.end.send_job_stopped(report)
 
 
 def fit(live, page, msg: dict) -> None:

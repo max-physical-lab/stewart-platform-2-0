@@ -65,8 +65,9 @@ def test_a_stop_that_cancels_nothing_sends_no_message(monkeypatch):
 
 
 def _card_stop(monkeypatch, setup) -> list[dict]:
-    """The frames of one card Stop, in the host's order: the calrun job.stop verb answers (calhandlers.job_stop), then the Stop's cancel
-    (realend._cancel_jobs, on its own thread: stopadmission.run_stop) sends what it stopped. `setup` puts a running record or job in place."""
+    """The frames of one card Stop, in the host's order: the calrun job.stop verb answers and sends what it stopped (calhandlers.job_stop ->
+    SessionEnd.send_job_stopped); the Stop's cancel (realend.cancel_jobs, stopadmission.run_stop) then finds nothing and sends nothing more.
+    `setup` puts a running record or job in place."""
     import time
 
     from host.calrun import calhandlers
@@ -80,8 +81,9 @@ def _card_stop(monkeypatch, setup) -> list[dict]:
     setup(time)
     sent: list[dict] = []
     live = SimpleNamespace(_out=sent.append)
+    live.end = realend.SessionEnd(cast(Any, live))  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
     calhandlers.job_stop(live, 1, {"type": "calrun", "action": "job.stop", "id": "s1"})
-    realend.SessionEnd(cast(Any, live)).cancel_jobs()  # the cancel reads the session only for its page sink (_out)
+    live.end.cancel_jobs()
     return sent
 
 

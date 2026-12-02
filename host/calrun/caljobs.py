@@ -188,13 +188,6 @@ def _no_job_under_way(who: str) -> None:
         raise ValueError(f"{who}: calibration job {job.jid} is under way: wait for it, or stop it")
 
 
-# the reports of Stops the calrun job.stop verb made and their cancel has not sent yet. A card's Stop runs the verb first (calhandlers.job_stop,
-# on the Stop's call) and then its cancel (realend._cancel_jobs, stopadmission.run_stop): the verb has already stopped what the cancel would
-# find, so the verb keeps the report for the cancel to send (issue #224: a stopped lens record was never reported)
-_UNSENT: list[dict] = []
-_UNSENT_LOCK = threading.Lock()
-
-
 def _stop_running() -> dict | None:
     """Stops what runs: the lens record (camd's /stop, its frames kept), else the calibration job (its session killed). -> its report, or None."""
     if LENS.state() == "running":
@@ -204,15 +197,12 @@ def _stop_running() -> dict | None:
     return JOBS.stop()
 
 
-def stop() -> dict | None:
-    """calrun.job.stop: stops the lens record under way or the calibration job, and keeps its report for the Stop's cancel to send.
-    -> the job's view as it is now (None: no job)."""
+def stop() -> tuple[dict | None, dict | None]:
+    """calrun.job.stop: stops the lens record under way or the calibration job. -> (the job's view as it is now (None: no job), the report of
+    what was stopped (None: nothing ran)). The caller sends the report (host/served/realend.py send_job_stopped): one sender for every Stop."""
     lens = LENS.state() == "running"
     report = _stop_running()
-    if report is not None:
-        with _UNSENT_LOCK:
-            _UNSENT.append(report)
-    return LENS.view() if lens else job_view()
+    return (LENS.view() if lens else job_view()), report
 
 
 def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev_before: int | None, rev_after: int | None, text: str) -> dict:
@@ -222,11 +212,8 @@ def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev
 
 
 def cancel_report() -> dict | None:
-    """A Stop's cancel (round 17 #206, round 18 #213): the report of the stop the job.stop verb made on this Stop (kept by `stop`), else
-    the stop made here (a Stop that is not the verb: an E-stop cancels the work under way). -> the stop report, or None: nothing was running."""
-    with _UNSENT_LOCK:
-        if _UNSENT:
-            return _UNSENT.pop(0)
+    """A Stop's cancel (round 17 #206, round 18 #213): stops the work under way (a Stop that is not the job.stop verb: an E-stop cancels it)
+    -> the report of what was stopped, or None: nothing was running. A job the verb stopped already has nothing running here."""
     return _stop_running()
 
 

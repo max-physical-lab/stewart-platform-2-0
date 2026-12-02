@@ -155,7 +155,7 @@ def test_one_lens_record_at_a_time_with_measured_progress_and_a_stop_that_asks_c
         caljobs.lens_record({"name": "lens-2", "seconds": 5})
     v = _view()
     assert v["state"] == "running" and v["stage"] == "recording" and 0.0 <= v["fraction"] < 0.5 and v["determinate"] is True
-    stopped = caljobs.stop()
+    stopped, _report = caljobs.stop()
     assert camd.calls[-1] == "/stop" and stopped is not None and stopped["state"] == "stopped"
     assert _view()["state"] == "stopped"
 
