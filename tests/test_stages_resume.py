@@ -10,10 +10,33 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from core.proc import leader_start
 
 ROOT = Path(__file__).resolve().parent.parent
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+WAIT_TICKS = 600  # the fake stage 2 gives up after 600 x 0.1 s (60 s): a stage left waiting exits by itself, never for hours
+
+
+@pytest.fixture(autouse=True)
+def _no_stage_left_waiting(tmp_path):
+    """A test that ends (or fails) before it releases its stage 2 leaves a waiting loop: release it, then assert none is left for this
+    test's GO file (a loop of this test's own tmp dir: the only processes it may kill)."""
+    go = tmp_path / "GO"
+    yield
+    go.touch()
+    end = time.monotonic() + 10
+    while (left := _waiting_on(go)) and time.monotonic() < end:
+        time.sleep(0.1)
+    for pid in left:  # (a loop that did not exit on GO: killed here, and reported)
+        os.kill(pid, 9)
+    assert not left, f"stage loop(s) left waiting on {go}: pids {left}"
+
+
+def _waiting_on(go: Path) -> list[int]:
+    out = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+    return [int(line.split(None, 1)[0]) for line in out if f"[ -e {go} ]" in line]
 
 
 def _checkout(tmp: Path, cmds: list[str]) -> Path:
@@ -55,7 +78,8 @@ def _killed_in_stage_2(tmp: Path):
     Returns (checkout, state dir, the record of the killed run's id)."""
     ran, go = tmp / "ran", tmp / "GO"
     ran.mkdir()
-    cmds = [f"echo x >> {ran}/1", f"while [ ! -e {go} ]; do sleep 0.1; done; echo x >> {ran}/2", f"echo x >> {ran}/3"]
+    wait = f"i=0; until [ -e {go} ]; do i=$((i+1)); [ $i -lt {WAIT_TICKS} ] || exit 3; sleep 0.1; done"
+    cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f"echo x >> {ran}/3"]
     ck, state = _checkout(tmp, cmds), tmp / "state"
     runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
