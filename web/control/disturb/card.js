@@ -14,6 +14,7 @@ import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
 import { cmd } from '../proto/cmd.js';
+import { makeCard } from '../window/card.js';
 const vec = (v, d = 0) => (v ? v.map((x) => num(x, d)).join(', ') : '–');
 
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
@@ -82,7 +83,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
 
   // one size: the dock's width is the open state's (dockPx), set again whenever the desk sets the size
   let dock = null; // the window's element, once the desk has made it
-  const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
+  const { win: w, failed } = makeCard(desk, { status, id: 'disturb', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
     sized: () => { if (dock) setVar(dock, '--win-w', dockPx(dock)); },
     head: [], end: [mini], // End loads is the console's (Phase 6: one control of sim.undisturb)
     body: [said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
@@ -142,6 +143,6 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
       });
     },
     status, // the window's one status line (window/defineWindow.js)
-    failed: (msg) => status.set(msg, 'bad'),
+    failed,
   };
 }

@@ -10,6 +10,7 @@ import { openGate } from '../gate/gate.js';
 import { has } from '../status.js';
 import { el, seg } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
+import { makeCard } from '../window/card.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 import { historyCard } from './history.js';
@@ -43,7 +44,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     { id: 'vision', label: 'Vision', title: 'the camera against each leg\'s reading: Live or a measurement', attrs: { 'data-mode': 'vision' } }],
   value: mode, onChange: (m) => pick(m), size: 'sm', label: 'Calibrate mode' });
   modes.root.classList.add('cal-modes');
-  desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [modes.root, manual, vision.root] });
+  makeCard(desk, { status: said, id: 'calibrate', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [modes.root, manual, vision.root] });
 
   // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows): quiet until then only;
   // after it, a refusal (a row the host lacks) is the window's status line, keyed by its read: only that read's next reply clears it

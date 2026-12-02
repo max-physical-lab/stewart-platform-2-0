@@ -22,6 +22,7 @@ import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
 import { inlineNote, reasonLine, stateWord } from '../notice/index.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
+import { makeCard } from '../window/card.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
 const listed = (list, v) => (v != null && list.includes(v) ? v : null);
@@ -127,7 +128,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     kind.lock(gate ?? noWorld());
     reason.set(gate); // the card's one reason line (the gate's); its refusals and results are status's
   }
-  const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
+  const { win: w, failed: failMsg } = makeCard(desk, { status, id: 'pitcher', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
     body: [el('div', { class: 'cells pick' }, preset.root, pool.root, die),
       el('div', { 'data-min': 'm', class: 'pitch-rows' }, pad, height.root, distance.root, launch),
@@ -233,6 +234,6 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       onPreview(t);
     },
     status, // the window's one status line (window/defineWindow.js)
-    failed: (msg, action) => { status.set(msg, 'bad'); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
+    failed: (msg, action) => { failMsg(msg); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
   };
 }
