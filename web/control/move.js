@@ -12,17 +12,16 @@
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { busyAnnounce, button, el, lockNode, tag } from './ui.js';
-import { inlineNote, progress, reasonLine } from './notice/index.js';
+import { inlineNote, progress, reasonSlot } from './notice/index.js';
 import { endWord, inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
-export function movePanel({ running, go: send, getTarget, check, decided = () => true }) {
+export function movePanel({ running, go: send, getTarget, check, decided = () => true, reason = reasonSlot().lane(1) /* the window's slot's lane */ }) {
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
   const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its progress (visual: its words change per frame)
-  const reason = reasonLine(); // the card's one reason line: why Go waits (the gate's)
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
     inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
@@ -58,14 +57,14 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   return {
     // on the Target window's last row, then its lines under it
     tail,
-    notes: [job.root, status.root, info.root, reason.root], // the order the tests read it by (job, status, info); the reason line last
+    notes: [job.root, status.root, info.root], // the order the tests read it by (job, status, info)
     // Move mode shown or not (main.js setMode): the job's row shows only while a job runs (progressRow), so it is not shown here
-    show: (on) => { for (const n of [...tail, status.root, info.root, reason.root]) n.hidden = !on; if (!on) job.show(null); },
+    show: (on) => { for (const n of [...tail, status.root, info.root]) n.hidden = !on; if (!on) job.show(null); },
     // why Go waits (null: it does not): disabled with the reason as its title, and said on the line
     gate: (why) => {
       blocked = why;
       lockNode(goBtn, why || null); // locked: its title is the reason; unlocked: goTitle again
-      reason.set(why);
+      reason(why || null); // the window's reason slot (the Target window's one line)
     },
     // Escape: a Go waiting for its check is dropped (never sent)
     escape: () => { if (!pendingGo && !awaiting) return; pendingGo = awaiting = false; status.set(''); },

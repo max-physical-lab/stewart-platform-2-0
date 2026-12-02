@@ -8,6 +8,7 @@ import { install } from './dom.mjs';
 install();
 const { modeSwitch } = await import('../web/control/modeswitch.js');
 const { poseControl } = await import('../web/control/posecontrol.js');
+const { reasonSlot } = await import('../web/control/notice/index.js');
 
 const MODES = [['idle', 'Idle', 'the host holds where it is', 'Hold'], ['stream', 'Stream', 'sliders streamed live', 'Streaming'],
   ['move', 'Move', 'set a target, then Go', 'Position'], ['script', 'Script', 'a scripted trajectory', 'Position'],
@@ -51,7 +52,7 @@ test('Pose control shows one template a mode', () => {
   const sw = modeSwitch({ modes: MODES, onMode: () => {} });
   const pose = { root: document.createElement('section'), end: [document.createElement('span')] };
   const script = { root: document.createElement('section'), mini: document.createElement('span') };
-  const pc = poseControl(desk, { sw, pose, script });
+  const pc = poseControl(desk, { sw, pose, script, slot: reasonSlot() });
   pc.hello([{ name: 'balance', summary: 'the host keeps a ball on the plate' }]);
   const shown = () => [pose.root.hidden, script.root.hidden];
   pc.select('stream'); assert.deepEqual(shown(), [false, true]);

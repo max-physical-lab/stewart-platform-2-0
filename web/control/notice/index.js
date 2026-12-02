@@ -162,6 +162,25 @@ export function bindReason(line, gate, keys) {
 }
 
 /**
+ * Form 5, one per window: a window's reason slot. Its cards take a lane each, ranked by their place on the window, top to bottom
+ * (the lower rank is higher up). The line shows the reason of the top-most lane that holds one; the other locks keep their own
+ * disabled state and title, and say nothing new. One line in the DOM per window, whatever the number of cards.
+ * @returns {{ root: HTMLElement, lane: (rank: number) => (why: string | null) => void }}
+ */
+export function reasonSlot() {
+  const line = reasonLine();
+  const holds = new Map(); // rank -> why
+  const paint = () => {
+    const top = Math.min(...holds.keys());
+    line.set(holds.size ? holds.get(top) ?? null : null);
+  };
+  return {
+    root: line.root,
+    lane: (rank) => (why) => { if (why) holds.set(rank, why); else holds.delete(rank); paint(); },
+  };
+}
+
+/**
  * Form 5: the card's one persistent reason line: set(why) shows why a control waits (a gate's reason), set(null) hides nothing and says
  * nothing (none is needed while the controls may run). Its line is kept (one line high), so the card does not change height.
  */

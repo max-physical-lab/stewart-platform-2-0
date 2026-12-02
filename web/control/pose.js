@@ -24,7 +24,7 @@ import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
-import { inlineNote, reasonLine, stateWord } from './notice/index.js';
+import { inlineNote, reasonSlot, stateWord } from './notice/index.js';
 
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
 const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
@@ -41,7 +41,8 @@ const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES
 // tail: nodes after Home on the last row (Move's speed and Go), after: under it (its lines).
 export function posePanel({ home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
   stream = () => false, onDecided = () => {},
-  onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [] }) {
+  onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [],
+  reason = reasonSlot().lane(0) /* the window's reason slot's lane (notice/index.js); a card built alone has its slot nowhere */ }) {
   let home = [...start]; // the host's rest pose
   // the machine's reach per axis [lo, hi], absolute; until a usable reach comes (a first hello without one): a zero-width track at home
   let extent = usableReach(reach0) ? reach0.map((v) => [...v]) : [[...start], [...start]];
@@ -148,16 +149,15 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
-  const reason = reasonLine(); // the card's reason line while its sliders and Rest wait (form 5): the same words as their titles
   const rest = button('Rest', () => set(home), { title: 'Rest: sets the target to the rest pose' }); // the rest pose as the target (in Stream: the machine goes there)
   const root = el('section', { class: 'joystick' }, vals,
     el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reachNote.root,
-    reason.root, el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
+    el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {
     for (const s of sliders) s.lock(why || null);
     lockNode(rest, why || null);
-    reason.set(why || null);
+    reason(why || null); // the window's reason line says the top-most lock's words (notice/index.js reasonSlot)
   };
   return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => stateWord(hint, text),
     streaming: (on) => { target.streaming(on); retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'); },

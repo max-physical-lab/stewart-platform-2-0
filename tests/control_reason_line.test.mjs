@@ -11,7 +11,7 @@ import { beforeEach } from 'node:test';
 install();
 useVerbRows();
 beforeEach(() => inflight.clear());
-const { bindReason, reasonLine } = await import('../web/control/notice/index.js');
+const { bindReason, reasonLine, reasonSlot } = await import('../web/control/notice/index.js');
 const { movePanel } = await import('../web/control/move.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 
@@ -52,8 +52,10 @@ test('bindReason: the line says the first held reason among its keys, repaints o
 test('a Move card: its one reason line says why Go waits; the status line keeps its results and is not the reason', () => {
   const gate = fakeGate();
   const sent = [];
-  const p = movePanel({ running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
-  const [, status, , reason] = p.notes; // (job, status, info, reason): the reason line is last
+  const slot = reasonSlot(); // the Target window's line: Go's lane (rank 1)
+  const p = movePanel({ running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1) });
+  const [, status] = p.notes; // (job, status, info)
+  const reason = slot.root;
   p.gate(gate.why('move'));
   gate.hold('move', 'Not connected to the host');
   p.gate(gate.why('move'));
@@ -65,11 +67,13 @@ test('a Move card: its one reason line says why Go waits; the status line keeps 
 
 test('a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it', () => {
   const gate = fakeGate();
-  const c = scriptCard(() => {}, gate);
+  const slot = reasonSlot(); // the window's line; the card has none of its own
+  const c = scriptCard(() => {}, gate, slot.lane(2));
   gate.hold('script', 'Power is off');
-  assert.equal(holders(c.root, 'Power is off').length, 1, 'exactly one line says the reason');
+  assert.equal(holders(slot.root, 'Power is off').length, 1, 'exactly one line says the reason');
+  assert.equal(holders(c.root, 'Power is off').length, 0, 'the card has no line of its own');
   gate.hold('script', null);
-  assert.equal(holders(c.root, 'Power is off').length, 0, 'the reason goes with the gate');
+  assert.equal(holders(slot.root, 'Power is off').length, 0, 'the reason goes with the gate');
 });
 
 test('a reason line is not a live region: it is read where the operator looks, the refusals are the announced lines', () => {

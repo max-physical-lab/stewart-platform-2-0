@@ -3,7 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { bindReason, inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
+import { bindReason, inlineNote, notice, reasonSlot, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -14,12 +14,11 @@ const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
 // Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).
-export function scriptCard(send, gate = openGate()) {
+export function scriptCard(send, gate = openGate(), reason = reasonSlot().lane(2) /* the Target window's slot's lane (notice/index.js) */) {
   // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
   let scripts = {}, mine = null;
   const describe = inlineNote(), status = inlineNote();
-  const reason = reasonLine(); // the card's one reason line: Run's gate reason (a refusal of the loop is status's)
-  bindReason(reason, gate, ['script']);
+  bindReason({ set: reason }, gate, ['script']); // Run's gate reason: the window's reason slot (a refusal of the loop is status's)
   const stopCue = notice({ level: 'assertive', className: 'note warn' }); // the Stop unanswered: an assertive notice, held until a shown answer (status stays polite)
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
@@ -59,7 +58,7 @@ export function scriptCard(send, gate = openGate()) {
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, stopCue.root, status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), stopCue.root, status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {

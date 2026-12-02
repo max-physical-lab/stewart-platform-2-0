@@ -5,22 +5,24 @@
 //   Position   move: the same six-axis template, then speed and Go (move.js); script: the menu template (scriptcard.js)
 //   Auto       balance: no manual control; what the control model needs and whether it may run (the host's readiness words)
 // The groups and the modes are the host's (hello.modes, host/contract/modereg.py): one table on every kind (MIL, SIL, HIL).
-import { inlineNote, reasonLine, stateWord } from './notice/index.js';
+import { inlineNote, stateWord } from './notice/index.js';
 import { gate } from './modebar.js';
 import { el } from './ui.js';
 
 const TEMPLATE = { idle: 'hold', stream: 'joystick', move: 'joystick', script: 'menu' }; // any other mode: auto
 
 // desk: the library's; sw: modeSwitch (modeswitch.js); pose: posePanel; script: scriptCard
-export function poseControl(desk, { sw, pose, script }) {
+// slot: the Target window's one reason line (notice/index.js reasonSlot; main.js hands each card its lane). Priority, top to bottom: the
+// joystick's (pose, rank 0), Go's (move, rank 1), the script menu's (script, rank 2), the Auto mode's (auto, rank 3). The top-most lock's
+// words show; the others keep their disabled state and titles only.
+export function poseControl(desk, { sw, pose, script, slot }) {
   const hold = el('p', { class: 'hint tmpl-hold' }, 'Hold: the host holds the platform where it is. Pick Streaming or Position to move it.');
-  const autoWhat = el('p', { class: 'hint' }, ''), autoWhy = reasonLine(); // the card's one reason line (form 5): the Auto mode's missing words
-  autoWhy.root.classList.add('hint');
-  const auto = el('section', { class: 'tmpl-auto' }, autoWhat, autoWhy.root);
+  const autoWhat = el('p', { class: 'hint' }, ''), autoReason = slot.lane(3); // the Auto mode's missing words: the window's reason slot (rank 3)
+  const auto = el('section', { class: 'tmpl-auto' }, autoWhat);
   const status = inlineNote(1); // the Target window's one status line (its refusals keep their own lines: move, script, pose)
   const slots = { hold, joystick: pose.root, menu: script.root, auto };
   const w = desk.add({ id: 'target', kind: 'card', title: 'Pose control', sizes: ['s', 'm'], widths: { s: 260, m: 300 },
-    end: [...pose.end, script.mini], body: [sw.root, status.root, hold, pose.root, script.root, auto] });
+    end: [...pose.end, script.mini], body: [sw.root, status.root, slot.root, hold, pose.root, script.root, auto] });
   let mode = null, summary = {};
   return {
     window: w,
@@ -39,7 +41,7 @@ export function poseControl(desk, { sw, pose, script }) {
     /** readiness (hello.readiness / {type: readiness}): an Auto mode's missing words, under it */
     readiness(ready) {
       if (mode == null || (TEMPLATE[mode] ?? 'auto') !== 'auto') return;
-      autoWhy.set(gate(ready, mode).why ?? null);
+      autoReason(gate(ready, mode).why ?? null);
     },
   };
 }
