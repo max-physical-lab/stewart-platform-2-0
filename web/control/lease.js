@@ -36,6 +36,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     paint();
   }, { shape: 'pill', title: 'take control of the machine from the page that drives it', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
+  // renewMs is 1000 until the hello sets it; renew() does nothing before a hello (`you` is null, so view.mine is false): the 1000 is never used
   let you = null, renewMs = 1000, view = leaseView(null, null), lastClaim = -Infinity, timer = 0;
   const arm = arming(clock); // a hand-over's two presses (ui.js)
 

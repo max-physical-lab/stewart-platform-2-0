@@ -3,6 +3,8 @@
 // after a return) does not count, nor does a string that spells one. Comments are blanked with their line breaks kept, so a line
 // number still means the same line; a call's text is the whole call, callback arguments included. Known limit: a key or a property
 // name that a variable decides (`[k]: v`, `m[k] = v`) is not read: the scanner sees literal names and the folds of literals only.
+// A dead branch is one whose test is constant (a literal, `!` of one, a comparison of two literals), or code after a return/throw/break/
+// continue in its block: no reachability analysis beyond that (a test the scanner cannot fold counts as live).
 import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'acorn';
 
@@ -30,8 +32,21 @@ export function hits(rel, needle) {
 
 const norm = (s) => s.replace(/\s+/g, ' ').trim();
 const ENDS = new Set(['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement']);
-const falsy = (n) => n?.type === 'Literal' && !n.value; // false, 0, '', null
-const truthy = (n) => n?.type === 'Literal' && !!n.value;
+// a constant test's value: a literal, `!` of one, or a comparison of two (=== !== == != < <= > >=); undefined for anything a variable decides
+const constOf = (n) => {
+  if (!n) return undefined;
+  if (n.type === 'Literal') return { v: n.value };
+  if (n.type === 'UnaryExpression' && n.operator === '!') { const c = constOf(n.argument); return c && { v: !c.v }; }
+  if (n.type === 'BinaryExpression') {
+    const a = constOf(n.left), b = constOf(n.right);
+    if (!a || !b) return undefined;
+    const ops = { '===': (x, y) => x === y, '!==': (x, y) => x !== y, '==': (x, y) => x == y, '!=': (x, y) => x != y, '<': (x, y) => x < y, '<=': (x, y) => x <= y, '>': (x, y) => x > y, '>=': (x, y) => x >= y };
+    return ops[n.operator] && { v: ops[n.operator](a.v, b.v) };
+  }
+  return undefined;
+};
+const falsy = (n) => { const c = constOf(n); return c !== undefined && !c.v; }; // false, 0, '', null, and what folds to one
+const truthy = (n) => { const c = constOf(n); return c !== undefined && !!c.v; };
 
 // the CallExpressions that can run, as normalized texts (a dead branch, or code after a return in its block, is skipped)
 export function callsOf(src) {

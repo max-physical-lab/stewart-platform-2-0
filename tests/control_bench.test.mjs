@@ -9,7 +9,7 @@ import { legRows, moveMsg, pauseMsg, runText, startMsg } from '../web/control/be
 import { LEGS } from '../web/control/common.js';
 import { setVerbs } from '../web/control/verbmsg.js';
 
-// the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_verbs.py): every bound comes from them
+// the host's rows (tests/verb_rows.json: hello.verbs of the crank-level rig, pinned by tests/test_handler_registry.py): every bound comes from them
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
 // hello.moveLimits (tests/hello_rows.json, pinned by tests/test_hello_rows.py): the move's budget and theta range
 const LIM = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8')).moveLimits;

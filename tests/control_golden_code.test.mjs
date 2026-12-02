@@ -56,3 +56,15 @@ test('a candidate: a sender, a literal type key, JSON text that spells the key, 
   assert.deepEqual(lines(`cmd.run(send, 'move', null, {}, () => {});`), [1], 'a cmd.run call is a candidate');
   assert.deepEqual(lines('JSON.parse(x);'), [], 'a JSON.parse of a value we cannot read is not a candidate');
 });
+
+// the dead-branch test is folded too: a constant test is a literal, `!` of one, or a comparison of two literals (review 6); a test that
+// is not constant (a variable) is live. Not a reachability analysis: nothing else is folded.
+test('a constant test folds: !true, 1 === 2, !false, a comparison of literals; a variable test is live', () => {
+  assert.deepEqual(callsOf("if (!true) cmd.run(s, 'x');"), [], '!true is false: dead');
+  assert.deepEqual(callsOf("if (1 === 2) cmd.run(s, 'x');"), [], '1 === 2 is false: dead');
+  assert.deepEqual(callsOf("while (!true) cmd.run(s, 'x');"), [], 'a loop on a false constant');
+  assert.deepEqual(callsOf("const v = 2 < 1 && cmd.run(s, 'x');"), [], 'a && with a false comparison on the left');
+  assert.equal(callsOf("if (!false) cmd.run(s, 'x');").length, 1, '!false is true: live');
+  assert.equal(callsOf("if (1 !== 2) cmd.run(s, 'x');").length, 1, '1 !== 2 is true: live');
+  assert.equal(callsOf("if (x === 2) cmd.run(s, 'x');").length, 1, 'a variable test is live');
+});
