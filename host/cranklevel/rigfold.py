@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from host.base.refused import Refused
+
 if TYPE_CHECKING:
     from host.cranklevel.rigengine import Engine
 
@@ -17,6 +19,7 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
     injected `persist_zero` (the hub passes host/calrun/calwrites.py fold_zero_apply, the one route to rezero), given the rig's own theta
     as the truth; it refuses unless the machine is stopped, and then the fold fails safe and says why."""
     eng.log("fold zero of legs", legs, "zero", eng.zero_deg[legs].round(2).tolist())
+    epoch = None if eng.stop_epoch is None else eng.stop_epoch()  # (a Stop admitted during the fold refuses the Enable below)
     eng.do_stop("whole turn of the zero")
     try:
         if eng.persist_zero is None:
@@ -27,7 +30,11 @@ def fold_zero(eng: Engine, legs: list[int]) -> None:
         eng.task = f"fold failed (stopped): {e}"
         return
     eng.log("folded: zero", eng.zero_deg.round(2).tolist())
-    eng.begin_enable()
+    try:
+        eng.begin_enable(epoch)
+    except (ValueError, Refused) as e:  # (a Stop came during the fold: the machine stays stopped, as that Stop left it)
+        eng.log("fold: enable refused:", e)
+        eng.task = f"folded; enable refused: {e}"
 
 
 def snapshot(eng: Engine, st, r) -> dict:

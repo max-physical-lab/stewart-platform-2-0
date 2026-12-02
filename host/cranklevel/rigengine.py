@@ -105,7 +105,7 @@ class Engine:
         self.run = self.make_run(req, dur, self.run_seq)
         self._calib_sha = tape.calibration_identity()["calibration_sha"]
         if st.state == "stopped":
-            self.begin_enable()
+            self.begin_enable(epoch)
         self.installed(epoch)
         return f"peak {req.peak:.1f} deg/s, {dur:.2f} s"
 
@@ -153,7 +153,13 @@ class Engine:
             self.log("run stat failed:", repr(e))
 
     # ---- power (the machine's own actions: a crank-level rig has no platform guard) ----
-    def begin_enable(self) -> None:
+    def begin_enable(self, epoch: int | None = None) -> None:
+        """Enable the drives. Caller holds the engine's lock (= the runner's). Refused while a Stop is pending (admitted, not applied), and,
+        with `epoch` (the Stop count the command or the fold was admitted under), when a Stop came since: the Enable must not undo a Stop."""
+        if self.stop_pending is not None and self.stop_pending():
+            raise Refused("a Stop is pending: nothing is enabled until it is applied")
+        if epoch is not None and self.check_stop is not None:
+            self.check_stop(epoch)
         self.m.power("enable")
         self.enabling, self.task, self.held_deg = self.clock.now(), "enabling", None
 
@@ -180,6 +186,10 @@ class Engine:
         self.installed(epoch)
 
     on_install = None  # the served rig's install hook (realbuild.attach: the Stop's freeze thaws through it); None: nothing thaws
+    # The Stop admission, as the served rig wires it (realbuild.attach): an Enable checks it (round 19 #219). None: no served admission (tests).
+    stop_epoch = None  # () -> int: the Stop count now
+    check_stop = None  # (epoch) -> None: ValueError if a Stop came since that count
+    stop_pending = None  # () -> bool: a Stop is admitted but not yet applied
     # The attributes an Engine owns, declared here so a new one is a decision (tests/test_crank_install_choke.py checks every write under host/ against
     # these two lists). DRIVE_STATE: an install writes a value into these, a stop or a release clears them; each write goes through an enumerated
     # install. NON_DRIVE_STATE: everything else the Engine assigns, and what the crank modules write on it (settle_error).
@@ -200,6 +210,9 @@ class Engine:
         "mode",
         "note",
         "persist_zero",
+        "check_stop",
+        "stop_epoch",
+        "stop_pending",
         "rebased",
         "run_seq",
         "runner",
