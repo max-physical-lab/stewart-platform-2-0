@@ -28,6 +28,7 @@ def script(live, page, msg: dict) -> None:
     with live.crank.lock:
         live.stops.check(epoch)
         live.crank.note = rigverbs.script(live.crank, msg)
+        live.stops.thaw_if_no_stop(epoch)  # a drive's install: the freeze of a Stop before it is thawed (round 11 #136)
 
 
 def _stop_script_locked(live) -> None:

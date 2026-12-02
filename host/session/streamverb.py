@@ -20,6 +20,7 @@ def stream(live, page, msg: dict) -> None:
         with live.crank.lock:
             live.stops.check(epoch)
             live.crank.note = rigverbs.stream(live.crank, msg)
+            live.stops.thaw_if_no_stop(epoch)  # a drive's install thaws a Stop's freeze (round 11 #136)
     else:
         _platform(live, page, msg)
 

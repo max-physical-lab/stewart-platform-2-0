@@ -117,5 +117,5 @@ def test_a_caltrim_increment_voided_by_a_stop_changes_neither_memory_nor_file(ca
         pass
     caltrim.flush()
     now_mem = None if s.host.cal is None else np.array(s.host.cal, float)
-    assert (before_mem is None and now_mem is None) or np.array_equal(now_mem, before_mem), "a voided increment changed the running zero"
+    assert (before_mem is None and now_mem is None) or (before_mem is not None and now_mem is not None and np.array_equal(now_mem, before_mem)), "a voided increment changed the running zero"
     assert json.loads(cal_file.read_text())["zero"] == before_file, "a voided increment reached the file"

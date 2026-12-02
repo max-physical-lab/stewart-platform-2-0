@@ -38,10 +38,13 @@ class TrimFreeze:
             session.host.trim_frozen = True
 
     def thaw(self) -> None:
-        self._live.session.host.trim_frozen = False
+        session = getattr(self._live, "session", None)  # (a test stub may have none: as close_and_freeze)
+        if session is not None:
+            session.host.trim_frozen = False
 
     def frozen(self) -> bool:
-        return self._live.session.host.trim_frozen
+        session = getattr(self._live, "session", None)
+        return session is not None and session.host.trim_frozen
 
 
 class StopAdmission:
@@ -120,6 +123,14 @@ class StopAdmission:
         if epoch is not None and epoch != self.epoch:
             raise ValueError("not run: a Stop came while it was certified")
 
+    def trim_check(self, epoch: int | None) -> None:
+        """The Stop check of every trim, on both rigs (host/calrun/caltrim.py, host/calrun/calwrites.py): `check`, and a trim a Stop froze is
+        refused (ValueError) until a new drive's install thaws it (round 9 decision 4). Callers hold `lock` (the admission lock), where the
+        freeze is written; one check, so the platform and the crank rig cannot disagree about it (round 11 #136)."""
+        self.check(epoch)
+        if self._trim.frozen():
+            raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
+
     def admission_guard(self, epoch: int | None, fn):
         """`fn` under the admission lock with the Stop check: a Stop's admission takes that lock too, so a Follow turned on here is either before
         the Stop's close (which then closes it) or refused (the Stop came first)."""
@@ -137,7 +148,7 @@ class StopAdmission:
     def thaw_if_no_stop(self, epoch: int) -> None:
         """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
         and none is pending: the freeze is written under `lock` alone, so this check and the Stop's freeze are ordered by it. The caller holds
-        the runner's lock (order: runner, then `lock`; a Stop never takes the runner's lock)."""
+        the runner's lock, or the crank rig's engine lock (order: runner or engine, then `lock`; a Stop never takes either)."""
         with self.lock:
             if self.tokens == 0 and self.epoch == epoch:
                 self._trim.thaw()
