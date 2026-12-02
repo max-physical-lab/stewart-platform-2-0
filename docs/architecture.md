@@ -214,6 +214,12 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 - **點零件**（`pick.js`）：拖曳不算點擊；卡片列出 catalog 名稱、id、體積；Isolate 經 Show 只留該零件。
 - 主題：頂部列 Dark 切換，跟隨系統為預設。全頁英文，字體 JetBrains Mono，CDN 釘版本。
 
+### 通知政策（notice/，Phase 3c）
+
+頁面的所有回饋只經 `web/control/notice/`，五種形式：① 卡片的一行註記（`inlineNote`，拒絕＝alert，其餘不是 live）② 工作進度列（`progress`，只有里程碑才 live）③ 狀態字（`stateWord`，無 role）④ 短暫訊息（`notice`，時間由 `policy.notice` 定）⑤ 原因行（`reasonLine`，每張卡一行，綁 gate 的 key）。緊急路徑（E-stop 未回應）是 assertive，獨立節點；控制台的底欄是兩個節點（鎖定／就緒為 polite，拒絕的話為 assertive），不靠翻轉 role。
+
+守衛 `tests/control_notice_ast.test.mjs`（walker：`tests/control_notice_walk.mjs`）禁止 notice/ 以外出現 role、aria-live、kit 的 note／progressRow（含命名空間 import）、以及 setTimeout/setInterval 的逐站紀錄（檔案＋包住它的函式＋用途）；會寫入訊息的 timer 直接失敗。
+
 ## 實機與模擬機（`--machine`）
 
 主機只認 `host/machine/machine.py` 的 `MachineView`（`send(q, t)`、`status()`、`power(action)`，加上 `qok`、`lost`、`hold_enable`、`has_firmware`、`health()`）。換的是這條線，不是主機。
