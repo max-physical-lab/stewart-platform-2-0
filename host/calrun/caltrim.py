@@ -79,7 +79,9 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. Optimistic publish (round 19 #217): the snapshot copy
     under the runner's lock is O(1); the store write (which may wait for the file lock, ~10 s) runs OUTSIDE the lock, so the tick never waits
     on it. The publish is then checked under the lock: if an operator's zero changed host.cal meanwhile (its write and its change are one
-    section under the lock), the snapshot is stale and is written again with the newer zero. Bounded: RETRIES attempts, then the error says so."""
+    section under the lock), the snapshot is stale and is written again with the newer zero. Bounded: RETRIES attempts, then the error says so.
+    A Stop mid-stage needs no discard: a Stop changes no zero (it holds the machine; the trim freeze is in trim's admission), so the value the
+    publish compares is still the running zero and the write it makes is the one the file should hold."""
     for _ in range(RETRIES):
         with s.runner.lock:
             cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
