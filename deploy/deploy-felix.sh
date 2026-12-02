@@ -2,7 +2,8 @@
 # deploy/deploy-felix.sh <sim|real|camd> <sha|main> [--build-assets] [--assets-from <lane dir>] [--force-human '<reason>']
 # On felix, from the main checkout: put commit <sha> (main: origin/main) behind com.stewart2.<svc>. Each sha is its own worktree,
 # ~/deploy/sp2-<sha12>; the service's symlink ~/deploy/<svc> says which one runs, so a rollback is `deploy-felix.sh <svc> <prev>`
-# (the previous directory is kept). Every step is one line of ~/sp2-state/deploy.log (JSONL).
+# (the previous directory is kept). Every step is one line of ~/sp2-state/deploy.log (JSONL). A live switch also makes the annotated
+# tag deploy/<UTC>-<sha12> (pushed to origin): a rollback can name that tag as its <ref>. docs/entrypoints.md has the commands.
 #   0 one deploy at a time (lockf on ~/sp2-state/run/deploy.lock)
 #   1 fetch, resolve the sha
 #   2 gate (real, camd): host.tools.deploygate; real is also refused when it would be newer than what the sim hub serves (real may only lag)
@@ -14,7 +15,8 @@
 #   6 a rollback target before the switch: the directory the symlink points at now (`prev_dir`), or none (a service's first
 #     deploy with no sp2-live either). A target that is gone is refused (exit 2): nothing is switched that cannot go back
 #   7 gate again (real), just before the switch; the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
-#   8 poll /api/deploy until it answers with the new sha (SP2_POLL_S, 90 s); otherwise roll back: to prev_dir and kickstart, or
+#   8 poll /api/deploy until it answers with the new sha (SP2_POLL_S, 90 s); then tag it (deploy/<UTC>-<sha12>, pushed; a failed tag is
+#     logged as tag "none" and the deploy stays live); otherwise roll back: to prev_dir and kickstart, or
 #     with no prev_dir stop the label (bootout: a failed first version is not left serving); exit 6
 # Exit: 0 live (or staged, not installed) | 2 refused by the gate or no rollback target | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 64 usage
 # The first sim deploy: prev_dir is sp2-live (the twin's checkout, which the new label runs as well). Rollback is a symlink, never a
@@ -193,8 +195,14 @@ end=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
 while [ "$(date +%s)" -lt "$end" ]; do
   got=$(curl -s -m 3 "$url/api/deploy" | jq -r '.sha // empty' 2>/dev/null)
   if [ "$got" = "$sha12" ]; then
-    log live
-    say "live: $url answers $sha12"
+    tag="deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha12"  # the name a rollback takes (docs/entrypoints.md)
+    if git -C "$repo" tag -a "$tag" -m "$svc: $sha12 (replaces ${prev:-nothing})" "$sha" && git -C "$repo" push -q origin "$tag"; then
+      log live tag "\"$tag\""
+      say "live: $url answers $sha12; tagged $tag"
+    else
+      log live tag '"none"'
+      say "live: $url answers $sha12; the tag $tag was not made or pushed (git -C $repo push origin $tag)"
+    fi
     exit 0
   fi
   sleep 2

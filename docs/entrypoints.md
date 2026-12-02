@@ -38,6 +38,11 @@
 | `com.stewart2.resume` | `deploy/launchd/com.stewart2.resume.plist.in` | `uv run python tools/stages.py resume`，登入時跑一次（RunAtLoad，無 KeepAlive，跑完即結束），無埠 | 主 checkout `~/project/max-physical-lab/stewart-platform-2-0`（WorkingDirectory） |
 
 - **部署**：`sh deploy/deploy-felix.sh sim|real|camd <sha|main>`：每個 sha 一個 worktree `~/deploy/sp2-<sha12>`，`~/deploy/<svc>` 符號連結指向它，`launchctl kickstart -k`；超時自動切回前一個目錄。real 不得領先 sim（U16）。
+- **發佈標籤**：每次切換成功（`live`）時，`deploy-felix.sh` 在主 checkout 建一個附註標籤 `deploy/<UTC 時間>-<sha12>`，並推到 origin；標籤名同時記在 `~/sp2-state/deploy.log` 的 `live` 行（`tag` 欄，推送失敗則為 `"none"`，部署本身仍為 live）。`git tag -l 'deploy/*'` 列出全部。
+- **回滾（一行）**：把前一個版本的 sha 或標籤名當 `<ref>` 重跑部署，例如 `sh deploy/deploy-felix.sh sim deploy/20261203T101500Z-0123456789ab`（`sim` 換成 `real`／`camd`）。腳本重用既有的 `~/deploy/sp2-<sha12>` worktree、切符號連結、重啟、等它回答新的 sha；成功即 `live` 並再打一個新標籤。`real` 回滾時仍受「不得領先 sim」的閘門限制，先回滾 sim。
+  - 回滾會在第 4 步重新判定產物新鮮度：舊版本的 `web/assets` 若已過期，回傳 exit 4 並印出原因；這時要 `--build-assets`（背景建置，完成後再跑一次）。
+  - 不存在的 `<ref>`（打錯或標籤已刪）回傳 exit 64；切換後等待超時仍會自動切回切換前的目錄（exit 6）。
+  - 查前一個版本：`git -C ~/project/max-physical-lab/stewart-platform-2-0 tag -l 'deploy/*' --sort=-creatordate | head`，或 `grep '"phase":"live"' ~/sp2-state/deploy.log`。
 - **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體尚未實作）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
 - **felix 現況**（2026-11-30 14:xx）：與意圖布局一致：8730＝`com.stewart2.sim`（`~/deploy/sim`）、8731＝`com.stewart2.real`、`com.stewart2.backup`（每日 04:20）、`com.stewart2.lanewatch` 皆已載入；`com.stewart2.twin` 已退役（plist 在 `~/sp2-state/legacy/`，`~/deploy/sp2-live` 留作回滾 7 天）。唯一例外是 camd：經 `camd.command` 在 Terminal 跑（相機 TCC），啟動時 `cd ~/deploy/real`，所以重啟才會換成新部署的程式碼。以 `launchctl print` 與 `ls -l ~/deploy` 為準。
 

@@ -4,6 +4,7 @@ against PATH shims (ifconfig, uv, launchctl): nothing is loaded into launchd, no
 
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
@@ -237,7 +238,7 @@ def test_harvest_copies_the_files_behind_a_lanes_links(tmp_path):
 
 def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: bool = True, link: str | None = None, fresh_rc: int = 0,
                  answers: bool | str = False, fresh_msg: str = "stale assets (check: contacts): fixture",
-                 env_file: str | None = "SP2_MACHINE=emu\n", dirty: bool = False, args: tuple[str, ...] = ()
+                 env_file: str | None = "SP2_MACHINE=emu\n", dirty: bool = False, args: tuple[str, ...] = (), reject_push: bool = False
                  ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
@@ -253,7 +254,13 @@ def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: b
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
-    subprocess.run([*git, "-C", str(repo), "remote", "add", "origin", str(repo)], check=True)
+    origin = tmp / "origin.git"  # a bare remote: the deploy's tag push lands there (reject_push: its hook refuses every push)
+    subprocess.run([*git, "init", "-q", "--bare", str(origin)], check=True)
+    if reject_push:
+        hook = origin / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\necho refused by the test remote >&2\nexit 1\n")
+        hook.chmod(0o755)
+    subprocess.run([*git, "-C", str(repo), "remote", "add", "origin", str(origin)], check=True)
     sha12 = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     deploys.mkdir()
     if live:
@@ -279,9 +286,44 @@ def felix_deploy(tmp: Path, *, svc: str = "sim", installed: bool = True, live: b
     curl = f"echo '{{\"sha\": \"{answer}\"}}'" if answer else "exit 7"
     env = {**shims(tmp, uv=uv, launchctl=lc, curl=curl), "HOME": str(tmp), "SP2_STATE_DIR": str(tmp / "state"),
            "SP2_DEPLOY_DIR": str(deploys), "SP2_REPO": str(repo), "SP2_DEPLOY_LOCKED": "1", "SP2_POLL_S": "1",
-           "SP2_PLAT_MACHINE": "felix"}
+           "SP2_PLAT_MACHINE": "felix", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
     r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), svc, "HEAD", *args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
     return r, deploys, sha12
+
+
+def git_out(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
+    """#170: a switch that answers makes an annotated deploy/<UTC>-<sha12> tag on the deployed commit, pushed to origin, and logs its name."""
+    r, _, sha12 = felix_deploy(tmp_path, answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    repo = tmp_path / "repo"
+    tags = git_out(repo, "tag", "-l", "deploy/*").split()
+    assert len(tags) == 1 and re.fullmatch(rf"deploy/\d{{8}}T\d{{6}}Z-{sha12}", tags[0]), tags
+    assert git_out(repo, "cat-file", "-t", tags[0]) == "tag"  # annotated, not a lightweight ref
+    assert git_out(repo, "rev-parse", f"{tags[0]}^{{commit}}") == git_out(repo, "rev-parse", "HEAD")
+    assert tags[0] in git_out(tmp_path, "--git-dir", str(tmp_path / "origin.git"), "tag", "-l").split()  # pushed
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "live" and last["tag"] == tags[0]
+    assert f"tagged {tags[0]}" in r.stdout
+
+
+def test_a_deploy_that_rolls_back_makes_no_tag(tmp_path):
+    r, _, _ = felix_deploy(tmp_path)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert git_out(tmp_path / "repo", "tag", "-l", "deploy/*") == ""
+    assert git_out(tmp_path, "--git-dir", str(tmp_path / "origin.git"), "tag", "-l") == ""
+
+
+def test_a_refused_tag_push_leaves_the_deploy_live_and_says_so(tmp_path):
+    """The switch is live and answered: a tag that cannot be pushed is logged as none and named in the message, exit stays 0."""
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, reject_push=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == f"sp2-{sha12}"
+    assert log_lines(tmp_path)[-1]["phase"] == "live" and log_lines(tmp_path)[-1]["tag"] == "none"
+    assert "the tag deploy/" in r.stdout and "was not made or pushed" in r.stdout
 
 
 def log_lines(tmp: Path) -> list[dict]:
