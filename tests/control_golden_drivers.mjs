@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { mock } from 'node:test';
 import { install } from './fake_dom.mjs';
 import { POSE } from './control_golden_messages.mjs';
+import { confirmed } from './control_rows.mjs';
 
 install();
 const sockets = [];
@@ -206,8 +207,8 @@ function loopAt(elapsed) {
   box.checked = true;
   box.dispatch('change');
   click(c.root, 'Run');
-  c.frame({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } }); // running
-  c.frame({ host: { script: { name: 'sway', elapsed, T: 10 } } });
+  c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
+  c.frame(confirmed({ host: { script: { name: 'sway', elapsed, T: 10 } } }));
   return wire();
 }
 
@@ -381,8 +382,8 @@ export const drivers = {
     box.checked = true;
     box.dispatch('change');
     click(c.root, 'Run');
-    c.frame({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } }); // running
-    c.frame({ host: { script: { name: 'sway', elapsed: 10.6, T: 10 } } }); // ended past T + LOOP_REST: the re-run
+    c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
+    c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 10.6, T: 10 } } })); // ended past T + LOOP_REST: the re-run
     return wire();
   },
 
@@ -414,7 +415,7 @@ export const drivers = {
     const p = pauseControl((on) => cmd.run(link.send, 'sim', 'pause', { on }), { up: link.up });
     p.hello({ sim: {} });
     p.button.dispatch('click'); // the pause: asked
-    p.frame({ paused: true, sim: { paused: true } }); // the host says paused: the badge's Resume is the press
+    p.frame(confirmed({ paused: true, sim: { paused: true } })); // the host says paused: the badge's Resume is the press
     wire();
     buttonNamed(p.badge, 'Resume').dispatch('click');
     return wire();

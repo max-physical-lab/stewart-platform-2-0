@@ -8,8 +8,8 @@
 //
 // state(paused, asked) -> 'running' | 'pausing' | 'paused' | 'resuming':
 // what the host last said (paused) and what this page asked and the host
-// has not shown yet (asked: true | false | null; sync.js pending). Pure.
-import { pending } from './sync.js';
+// has not shown yet (asked: true | false | null; proto/inflight.js askedValues). Pure.
+import { inflight } from './proto/inflight.js';
 import { button, el, lockNode, num, retitle, tag, toggle } from './ui.js';
 
 export function state(paused, asked) {
@@ -32,8 +32,8 @@ export const VIEW = {
 // Keys act where the button does: a sim present (hello) and the link up (up()). A machine with no simulation has
 // no pause to send (host/session/policy.py would act on it without a button to show it).
 export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true) } = {}) {
-  const asked = pending();
   let paused = false, shown = null, t = null;
+  const askedOn = () => inflight.askedValues('sim.pause')?.on ?? null; // what this page asked and the host has not shown yet
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
   // a toggle (its aria-pressed is the look): its click flips it, the onChange asks the host, then paint() shows what the host says.
   // hidden until hello says there is a simulation (the keys wait for it too). The icon is a phone's.
@@ -42,8 +42,7 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const pauseT = toggle({ label: face, shape: 'pill', attrs: { class: 'pause', 'data-s': 'running', hidden: '' },
     onChange: () => {
       try { ask(!(shown === 'paused' || shown === 'pausing')); }
-      catch (e) { asked.clear(); throw e; } // nothing was asked: the state is the host's
-      finally { pauseT.set(VIEW[state(paused, asked.see(paused))].on); }
+      finally { pauseT.set(VIEW[state(paused, askedOn())].on); }
     } });
   const pauseBtn = tag(pauseT.root, 'sim.pause', 'bar.pause');
   const clock = el('span', { class: 'when' }, '');
@@ -51,8 +50,8 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const resume = button(resumeLbl, () => ask(false), { variant: 'primary' });
   const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
     el('b', {}, 'Paused'), clock, resume);
-  // a request the frames never show (a refusal lost, the host gone) lapses: look again then
-  const ask = (on) => { asked.ask(on); send(on); paint(); setTimeout(paint, 2100); };
+  // the send begins the wait (inflight: a refusal or the lapse repaints below)
+  const ask = (on) => { send(on); paint(); };
   // the keys' gate: the button's (a sim, shown) and the link's
   const live = () => !pauseBtn.hidden && up();
   document.addEventListener('keydown', (e) => { // Space while paused: Resume (not while typing in a field, nor mid-press)
@@ -63,7 +62,7 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   });
 
   function paint() {
-    const s = state(paused, asked.see(paused));
+    const s = state(paused, askedOn());
     if (s === shown) return;
     shown = s;
     const v = VIEW[s];
@@ -76,15 +75,16 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
     document.body.classList.toggle('sim-paused', v.badge);
   }
+  inflight.on((key) => { if (key === 'sim.pause') paint(); }); // a refusal or the lapse of the press: shown the host's
   return {
     button: pauseBtn, badge,
-    hello(sim) { asked.clear(); paused = !!sim?.paused; pauseBtn.hidden = !sim; paint(); },
+    hello(sim) { inflight.drop('sim.pause'); paused = !!sim?.paused; pauseBtn.hidden = !sim; paint(); },
     frame(f) {
       paused = !!f.paused;
       if (f.t !== t) { t = f.t; clock.textContent = `t ${num(f.t, 2)} s`; }
       paint();
     },
-    failed() { asked.clear(); paint(); },
+    failed() { paint(); },
     paused: () => shown !== 'running', // pausing too: a target sent now would be refused
   };
 }

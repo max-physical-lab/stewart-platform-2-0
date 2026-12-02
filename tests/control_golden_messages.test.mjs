@@ -8,6 +8,7 @@ import test from 'node:test';
 import { drivers } from './control_golden_drivers.mjs';
 import { GOLDEN } from './control_golden_messages.mjs';
 import { callRuns } from './control_golden_code.mjs';
+import { inflight } from '../web/control/proto/inflight.js';
 
 test('the table: ids are unique, each has a driver, and each row is classified', () => {
   const ids = GOLDEN.map((r) => r.id);
@@ -19,6 +20,7 @@ test('the table: ids are unique, each has a driver, and each row is classified',
 
 for (const row of GOLDEN) {
   test(`${row.control} · ${row.trigger}`, () => {
+    inflight.clear(); // each row is a trigger on a fresh page (a hello between two rows would have cleared it)
     if (row.pin) assert.ok(callRuns('main.js', row.pin), `main.js has no call that can run: ${row.pin}`);
     assert.deepEqual(drivers[row.id](), row.messages);
   });

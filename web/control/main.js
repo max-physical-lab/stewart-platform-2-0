@@ -55,7 +55,8 @@ import { setWords, words } from './hostwords.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
 import { start } from './start.js';
-import { adopter, askRanges, leader, machine, paused, pending } from './sync.js';
+import { adopter, askRanges, leader, machine, paused } from './sync.js';
+import { inflight } from './proto/inflight.js';
 import { gateFrom, has, targetHint, whyNot } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
@@ -71,10 +72,10 @@ function build(app, link, first) {
   const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
-  // mode: the page's; modeAsked: what it asked the host and the frames do not show yet; lead: whether its sliders are the host's target
+  // mode: the page's; lead: whether its sliders are the host's target (what it asked the host: proto/inflight.js)
   let mode = null, ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   let off = false, ready = first.readiness; // the power is not on (hello, then frames); which modes may run (hello, readiness)
-  const modeAsked = pending(), lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
+  const lead = leader(), adopt = adopter(), wanted = paused(), built = machine();
 
   // ---- windows, in the order a phone stacks them ----
   const now = nowPanel(desk);
@@ -159,7 +160,6 @@ function build(app, link, first) {
   };
   // m chosen here (send: tell the host) or on another page (shown only)
   function setMode(m, send = true) {
-    if (send) modeAsked.ask(m);
     if (m === mode) return;
     mode = m;
     poseCtl.select(m); // its template: six axes (Stream, Move), the menu (Script), Auto's words, Hold's
@@ -170,7 +170,7 @@ function build(app, link, first) {
     move.cancel();
     script.cancel();
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
-    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r));
+    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)); // the send begins its wait (inflight.js)
     if (slider(m)) {
       pose.hint(targetHint(m, whyNot(gateOf())));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked
@@ -189,7 +189,7 @@ function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
-  const refusals = makeRefusals({ now, pose, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode: () => mode });
+  const refusals = makeRefusals({ now, pose, move, script, catcher, power, disturbs, bar, pause, mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right
@@ -208,9 +208,10 @@ function build(app, link, first) {
   bus.add('verbs', { hello: [P, (m) => setVerbs(m.verbs)] }); // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
   bus.add('lease', { hello: [P, (m) => { lease.hello(m); pill.hello(m); }], frame: [F.lease, (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); }] });
   bus.add('power', { hello: [P, (m) => power.hello(m)], frame: [F.power, (f) => power.frame(f.host.power, f.power_can)] }); // host/safety/powerrules.py
+  bus.add('inflight', { frame: [F.inflight, (f) => inflight.frame(f)] }); // the commands the frame shows are confirmed before the windows read them
   bus.add('pitcher', { hello: [P, (m) => catcher.card.win.show(!!has(m, 'sim', 'drop'))] }); // the Pitcher only where the hub has a simulated world
   bus.add('tabs', { hello: [P, (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow })] }); // Components
-  bus.add('forget', { hello: [P, () => { built.forget(); refusals.forget(); modeAsked.clear(); now.alert(''); }] }); // a stopped session's alarm ends with the new one
+  bus.add('forget', { hello: [P, () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); }] }); // a stopped session's alarm ends with the new one
   bus.add('stage', { hello: [P, (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); }] });
   bus.add('sim-windows', { hello: [P, (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); }] });
   bus.add('gate', { hello: [HELLO.gate, (m) => { // the power as the host says it is before the first frame; then the gate, the ball, the mode
@@ -226,7 +227,7 @@ function build(app, link, first) {
     setMode(want, false);
   }] });
   bus.add('mode', { frame: [F.mode, (f) => { // a mode whose way in is being certified (host/safety/certify.py) is the one asked, not refused yet
-    const m = modeAsked.see(f.host.certifying?.mode ?? f.host.mode), on = isOn(f);
+    const m = inflight.askedValues('mode')?.mode ?? f.host.certifying?.mode ?? f.host.mode, on = isOn(f);
     if (on !== powered) { powered = on; ghost.visible(on && bar.ghost()); }
     if (modes.includes(m) && m !== mode) { sw.show(m); setMode(m, false); }
   }] });

@@ -6,6 +6,7 @@
 // the refusal only before the verb rows have arrived (the first hello); no sink and no onRefused throws. Nothing else in web/control
 // builds a `type`.
 import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
+import { inflight, keyOf } from './inflight.js';
 
 let sink = null; // the page's refusal path (main.js sets it once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */
@@ -55,7 +56,9 @@ function run(send, type, action = null, values = {}, how = null) {
     report(refusalOf(type, action, e));
     return false;
   }
-  send(msg);
+  // asking: a command still waiting for its answer is not sent again (inflight.js); a send that throws leaves nothing asking
+  if (!inflight.begin(keyOf(type, action), values)) return false;
+  try { send(msg); } catch (e) { inflight.drop(keyOf(type, action)); throw e; }
   return true;
 }
 

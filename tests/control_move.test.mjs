@@ -3,13 +3,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
+import { useVerbRows } from './control_rows.mjs';
+import { inflight } from '../web/control/proto/inflight.js';
+import { cmd } from '../web/control/proto/cmd.js';
+import { beforeEach } from 'node:test';
 
 install();
+useVerbRows(); // the page's rows: Go is built from its row (cmd.run), as the page sends it
+beforeEach(() => inflight.clear()); // each test is a fresh page
 const { movePanel } = await import('../web/control/move.js');
 
 function card({ up = true } = {}) {
   const sent = [], checks = [];
-  const p = movePanel({ running: () => up, go: (target, speed) => sent.push([target, speed]), getTarget: () => [1, 2, 3, 0, 0, 0],
+  const p = movePanel({ running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
+    getTarget: () => [1, 2, 3, 0, 0, 0],
     check: () => checks.push(1) });
   const [job, status, info] = p.notes;
   const go = p.tail[1];
@@ -31,7 +38,7 @@ test('Go checks the target first when it has no verdict, and goes when the verdi
   assert.deepEqual(c.sent, [[[1, 2, 3, 0, 0, 0], 0.6]]); // the speed slider's 60 %
   click(c.go); // a verdict stands: no new check
   assert.equal(c.checks.length, 1);
-  assert.equal(c.sent.length, 2);
+  assert.equal(c.sent.length, 1, 'a second Go while this one plans is not sent again (proto/inflight.js)');
 });
 
 test('a collision or an unreachable target is no Go; not connected is said, not sent', () => {

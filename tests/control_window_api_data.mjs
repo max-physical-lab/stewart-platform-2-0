@@ -9,7 +9,7 @@
 // ---- members of each object build() makes (name:kind, sorted) ----
 export const SNAPSHOT = {
   'adopt': ['drop:function', 'enter:function', 'see:function', 'sent:function'],
-  'bar': ['configure:function', 'failedRate:function', 'frame:function', 'ghost:function', 'loads:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
+  'bar': ['configure:function', 'frame:function', 'ghost:function', 'loads:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
   'built': ['forget:function', 'restarted:function', 'see:function'],
   'bus': ['add:function', 'frame:function', 'hello:function'],
   'calib': ['active:function', 'hello:function', 'reply:function'],
@@ -28,7 +28,6 @@ export const SNAPSHOT = {
   'lease': ['frame:function', 'hello:function', 'renew:function', 'root:object', 'view:function'],
   'legs': ['card:object', 'frame:function', 'hello:function'],
   'lib': ['fab:object', 'phone:object', 'pop:object'],
-  'modeAsked': ['ask:function', 'clear:function', 'see:function'],
   'move': ['cancel:function', 'decision:function', 'escape:function', 'failed:function', 'gate:function', 'notes:object', 'planned:function', 'progress:function', 'show:function', 'tail:object', 'verdict:function'],
   'now': ['alert:function', 'reset:function', 'sticky:function', 'update:function'],
   'pause': ['badge:object', 'button:object', 'failed:function', 'frame:function', 'hello:function', 'paused:function'],
@@ -73,7 +72,6 @@ export const UNITS = {
     'library',
     'makeDesk',
     'document.querySelector',
-    'pending',
     'leader',
     'adopter',
     'paused',
@@ -175,7 +173,7 @@ export const UNITS = {
   'lock': ['gateOf', 'lockModes', 'whyNot', 'bar.lock', 'whyNot', 'poseCtl.readiness', 'catcher.card.lock', 'whyNot', 'power.gate', 'whyNot', 'whyNot', 'pose.lock', 'whyNot', 'move.gate', 'whyNot', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'router.sync'],
   'stream': ['pause.paused', 'dropped.cancel', 'lead.sent', 'adopt.sent', 'cmd.run', 'refusals.refused'],
   'rebuilt': ['pose.leads', 'pose.retell', 'adopt.enter'],
-  'setMode': ['modeAsked.ask', 'poseCtl.select', 'collision.show', 'slider', 'move.show', 'catcher.show', 'now.reset', 'move.cancel', 'script.cancel', 'slider', 'inspect.clear', 'cmd.run', 'refusals.refused', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'gateOf', 'pose.redraw', 'pose.streaming', 'adopt.enter', 'pose.idle', 'pose.streaming', 'adopt.drop'],
+  'setMode': ['poseCtl.select', 'collision.show', 'slider', 'move.show', 'catcher.show', 'now.reset', 'move.cancel', 'script.cancel', 'slider', 'inspect.clear', 'cmd.run', 'refusals.refused', 'slider', 'pose.hint', 'targetHint', 'whyNot', 'gateOf', 'pose.redraw', 'pose.streaming', 'adopt.enter', 'pose.idle', 'pose.streaming', 'adopt.drop'],
   'refit': [],
   'isOn': [],
   'bus:reload': { calls: {
@@ -201,6 +199,9 @@ export const UNITS = {
     hello: ['power.hello'],
     frame: ['power.frame'],
   } },
+  'bus:inflight': { calls: {
+    frame: ['inflight.frame'],
+  } },
   'bus:pitcher': { calls: {
     hello: ['catcher.card.win.show', 'has'],
   } },
@@ -208,7 +209,7 @@ export const UNITS = {
     hello: ['desk.tabs.offer', 'has'],
   } },
   'bus:forget': { calls: {
-    hello: ['built.forget', 'refusals.forget', 'modeAsked.clear', 'now.alert'],
+    hello: ['built.forget', 'refusals.forget', 'inflight.clear', 'now.alert'],
   } },
   'bus:stage': { calls: {
     hello: ['script.configure', 'pose.home', 'timeline.home', 'timeline.limits', 'legs.hello'],
@@ -220,7 +221,7 @@ export const UNITS = {
     hello: ['lock', 'ball.dispose', 'makeBall', 'modes.includes', 'sw.show', 'setMode'],
   } },
   'bus:mode': { calls: {
-    frame: ['modeAsked.see', 'isOn', 'ghost.visible', 'bar.ghost', 'modes.includes', 'sw.show', 'setMode'],
+    frame: ['inflight.askedValues', 'isOn', 'ghost.visible', 'bar.ghost', 'modes.includes', 'sw.show', 'setMode'],
   } },
   'bus:pause': { calls: {
     frame: ['pause.paused', 'bar.frame', 'pause.frame', 'pause.paused', 'pose.retell', 'wanted.take', 'pose.ask'],

@@ -72,19 +72,19 @@ test('a refused pause or rate says so in the top bar; the Pitcher hears only its
   const rec = (name) => (...a) => got.push([name, ...a]);
   const r = makeRefusals({ now: { alert: rec('now') }, pose: { failed: rec('pose') }, move: { failed: rec('move') },
     script: { failed: rec('script') }, catcher: { failed: rec('pitch') },
-    power: { failed: rec('power') }, disturbs: { failed: rec('disturb') }, modeAsked: { clear: rec('clear') },
-    bar: { say: rec('say'), failedRate: rec('rate') }, pause: { failed: rec('pause') }, mode: () => 'move' });
+    power: { failed: rec('power') }, disturbs: { failed: rec('disturb') },
+    bar: { say: rec('say') }, pause: { failed: rec('pause') }, mode: () => 'move' });
   r.refused({ re: 'sim', action: 'pause', message: 'the simulation is paused: Resume first' });
   assert.deepEqual(got, [['say', 'the simulation is paused: Resume first'], ['pause']]);
   got.length = 0;
   r.refused({ re: 'sim', action: 'timescale', message: 'past what this computer runs' });
-  assert.deepEqual(got, [['say', 'past what this computer runs'], ['rate']]);
+  assert.deepEqual(got, [['say', 'past what this computer runs']]); // the rate's refusal ends its wait in the store (no place of its own)
   got.length = 0;
   r.refused({ re: 'sim', action: 'throw', message: 'no ball' });
   assert.deepEqual(got, [['pitch', 'no ball', 'throw']]);
   got.length = 0;
   r.refused({ re: 'mode', message: 'the host holds Balance' });
-  assert.deepEqual(got, [['say', 'the host holds Balance'], ['now', 'mode refused: the host holds Balance'], ['clear']]);
+  assert.deepEqual(got, [['say', 'the host holds Balance'], ['now', 'mode refused: the host holds Balance']]); // the page shows the host's mode again (its frame); the store ends the wait
 });
 
 test('out of reach is one format; the Target says what its sliders do now', () => {

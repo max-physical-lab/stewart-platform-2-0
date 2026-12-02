@@ -4,31 +4,31 @@
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { button, checkbox, el, note, select, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
+import { inflight } from './proto/inflight.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
 // Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).
 export function scriptCard(send) {
-  // state: idle | sent (Run sent, the host has not shown it yet) | running
-  let scripts = {}, state = 'idle', mine = null; // mine: the script this page ran (only that one loops)
+  // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
+  let scripts = {}, mine = null;
   const describe = note(), status = note();
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   describe.root.dataset.min = loop.root.dataset.min = 'm';
   // this page's Run or Stop, refused: the host's words on the card
-  const failed = (msg) => { state = 'idle'; status.set(msg, 'bad'); };
+  const failed = (msg) => { mine = null; status.set(msg, 'bad'); };
 
   function run() {
-    state = 'sent';
     mine = pick.get() ?? '';
     status.set('');
-    cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message));
+    cmd.run(send, 'script', null, { name: mine }, (r) => failed(r.message)); // a Run already waiting is not sent again (inflight)
   }
   function stop() {
+    mine = null; // nothing loops after a Stop, whoever started the script
     cmd.run(send, 'stopScript', null, {}, (r) => failed(r.message)); // whoever started it: Stop stops the host's script
-    state = 'idle';
   }
 
   return {
@@ -46,16 +46,14 @@ export function scriptCard(send) {
       const s = f.host.script;
       const m = s ? `${s.name} ${s.elapsed < 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
       if (mini.textContent !== m) mini.textContent = m;
-      if (state === 'sent') { if (s?.name === mine && s.elapsed < s.T) state = 'running'; return; } // another script still running is not ours starting
-      if (!s) { state = 'idle'; return; }
-      if (s.name !== mine) { state = 'idle'; return; } // another page's run
-      if (state === 'running' && loop.get() && s.elapsed >= s.T + LOOP_REST) {
-        state = 'sent';
+      if (inflight.asking('script')) return; // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
+      if (!s || s.name !== mine) { mine = null; return; } // not running, or another page's run
+      if (mine && loop.get() && inflight.get('script')?.state === 'shown' && s.elapsed >= s.T + LOOP_REST) {
         cmd.run(send, 'script', null, { name: s.name }, (r) => failed(r.message));
       }
     },
     failed, // this page's Run or Stop, refused
     // a mode change: nothing runs
-    cancel: () => { state = 'idle'; status.set(''); },
+    cancel: () => { mine = null; inflight.drop('script'); status.set(''); },
   };
 }

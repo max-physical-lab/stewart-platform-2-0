@@ -2,14 +2,14 @@
 // main.js keeps only the cross-panel steps (mode, gate, adoption, drag). Stages run lowest first; within one stage, in registration order.
 // That is the page's order, and control_bus.test.mjs holds it.
 //
-// A frame runs the power and the lease first, then the mode, the sim's pause, the gate (the controls' locks: before the refusals and the
+// A frame runs the power and the lease first, then the in-flight commands' confirmations (proto/inflight.js), then the mode, the sim's pause, the gate (the controls' locks: before the refusals and the
 // adoption, which read what it set), the refusals, the rebuilt world, the sim's windows, the pose (its place and adoption), the ball, and
 // the instruments. The hello runs the windows' own state first, then the gate: the ball and the mode come after it.
 
 /** hello stages */
 export const HELLO = Object.freeze({ page: 1, gate: 2 });
 /** frame stages */
-export const FRAME = Object.freeze({ power: 10, lease: 20, mode: 30, pause: 40, gate: 50, refusals: 60, world: 70, sim: 80, pose: 90, ball: 100, instruments: 110 });
+export const FRAME = Object.freeze({ power: 10, lease: 20, inflight: 25, mode: 30, pause: 40, gate: 50, refusals: 60, world: 70, sim: 80, pose: 90, ball: 100, instruments: 110 });
 
 export function makeBus() {
   const hellos = [], frames = [];

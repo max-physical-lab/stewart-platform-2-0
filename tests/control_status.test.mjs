@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { balanceInputs, progress, status } from '../web/control/status.js';
+import { makeInflight } from '../web/control/proto/inflight.js';
 
 // the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));
@@ -67,19 +68,21 @@ test('progress: a move, a script past its move home, else none', () => {
   assert.equal(progress(frame()), null);
 });
 
-test('a mode asked for is shown until the host carries it, or until it gives up', async () => {
-  const { pending } = await import('../web/control/sync.js');
-  let t = 0;
-  const p = pending(2000, () => t);
-  assert.equal(p.see('stream'), 'stream'); // nothing asked: the host's
-  p.ask('move');
-  assert.equal(p.see('stream'), 'move'); // an older frame does not undo it
+test('a mode asked for is shown until the host carries it, or until it gives up', () => {
+  // the store the mode frame reads (main.js): the asked mode while it asks, else the host's
+  let t = 0; const timers = [];
+  const s = makeInflight({ now: () => t, after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; } });
+  const seen = (host) => s.askedValues('mode')?.mode ?? host;
+  assert.equal(seen('stream'), 'stream'); // nothing asked: the host's
+  s.begin('mode', { mode: 'move' });
+  assert.equal(seen('stream'), 'move'); // an older frame does not undo it
   t = 100;
-  assert.equal(p.see('move'), 'move'); // the host has it
-  assert.equal(p.see('balance'), 'balance'); // later changes (another page) are followed
-  p.ask('script');
+  s.frame({ host: { mode: 'move' } }); // the host has it
+  assert.equal(seen('balance'), 'balance'); // later changes (another page) are followed
+  s.begin('mode', { mode: 'script' });
   t = 2200;
-  assert.equal(p.see('balance'), 'balance'); // never shown by the host: refused, follow it
+  for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); }
+  assert.equal(seen('balance'), 'balance'); // never shown by the host: lapsed, follow it
 });
 
 test('a page draws its own sliders while the host says the target is its', async () => {

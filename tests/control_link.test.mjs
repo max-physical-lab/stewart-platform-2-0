@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
+import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows();
 
 let t = 0;
@@ -122,7 +123,8 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
     const got = [], sent = [];
     const push = (k) => (m) => got.push([k, m.type ?? m]);
     const link = makeLink({ onHello: push('hello'), onFrame: push('frame'), onPlan: push('plan'), onRanges: push('ranges'),
-      onRefused: (m) => got.push(['refused', m.message ?? m.type]), onError: push('error'), onWarming: push('warming'),
+      onRefused: (m) => { inflight.refuse(m.re, m.action); got.push(['refused', m.message ?? m.type]); }, // the page wires a refusal to the store (refusals.js)
+      onError: push('error'), onWarming: push('warming'),
       onThrow: (t) => got.push(['throw', t]), onPreview: (t) => got.push(['preview', t]), now: () => t });
     const a = sockets.at(-1);
     cmd.run(link.send, 'sim', 'pause', { on: true });

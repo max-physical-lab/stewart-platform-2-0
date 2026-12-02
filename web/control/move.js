@@ -12,6 +12,7 @@
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { button, el, lockNode, note, progressRow, tag } from './ui.js';
+import { inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
@@ -19,10 +20,9 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
-  let asked = null; // performance.now() when this page's Go was sent, until the host answers it (planned or refused)
   const status = note(1), info = note(1), job = progressRow(); // how Go ended (or why not), its plan, its live progress
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
-    asked != null && `${num((performance.now() - asked) / 1e3, 1)} s`].filter(Boolean).join(' · ') });
+    inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
   // the speed: the kit's slider on the 5 % grid (its grid is the range's step, so a drag and the keys land where the native range did)
   const speed = slider({ label: { text: 'speed', hidden: true }, min: 5, max: 100, step: 5, value: 60, readout: 'output',
@@ -41,10 +41,9 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     if (verdict !== 'clear') { pendingGo = true; status.set('checking the target…'); check(); return; }
     pendingGo = false;
     if (!running()) { status.set('not connected to the host', 'bad'); return; }
-    asked = performance.now();
     status.set('');
+    send(getTarget(), speed.get() / 100); // the send begins the wait (inflight.js: planned or refused ends it)
     planning(null);
-    send(getTarget(), speed.get() / 100);
   }
 
   const tail = [el('label', { class: 'speed' }, speed.range, speed.num), goBtn];
@@ -77,8 +76,8 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     planned: (p) => {
       plan = p;
       const b = p.binding ? `${p.binding.kind} limit, leg ${p.binding.leg}` : 'already there';
-      const took = asked == null ? '' : `, planned in ${num((performance.now() - asked) / 1e3, 1)} s`;
-      asked = null;
+      const took = inflight.asking('move') ? `, planned in ${num(inflight.elapsed('move') / 1e3, 1)} s` : '';
+      inflight.reply('move');
       info.set(`T ${num(p.T * 1e3)} ms (fastest ${num(p.Tmin * 1e3)} ms, ${b}${took})`);
       moving({ progress: 0 }); // a move shorter than a frame is never seen in progress
       line = 'moving';
@@ -89,7 +88,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     progress: (m, certifying) => {
       if (certifying) { planning(certifying); line = 'planning'; }
       else if (m) { moving(m); line = 'moving'; }
-      else if (asked != null) planning(null);
+      else if (inflight.asking('move')) planning(null);
       else if (line) {
         const mine = plan !== null && line === 'moving';
         job.show(null);
@@ -98,8 +97,8 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
         plan = null; // arrived: a later move is another page's
       }
     },
-    failed: (msg) => { pendingGo = awaiting = false; asked = line = null; job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => { pendingGo = awaiting = false; line = null; inflight.resolve('move', 'refused'); job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = awaiting = false; plan = asked = line = null; job.show(null); status.set(''); info.set(''); },
+    cancel: () => { pendingGo = awaiting = false; plan = line = null; inflight.drop('move'); job.show(null); status.set(''); info.set(''); },
   };
 }

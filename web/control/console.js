@@ -16,6 +16,7 @@ import { icon } from './disturb/gicons.js';
 import { slider } from 'hwc/ui/index.js';
 import { button, el, lockNode, num, put, seg, tag, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
+import { inflight } from './proto/inflight.js';
 
 const READY = 'ready';
 const NO_LOAD = 'no load is acting: nothing to end';
@@ -41,9 +42,9 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
   const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
-  let kMax = null, top = 2, asked = null, held = false; // top: the ceiling, log2; asked: sent, until the frames carry it; held: a hand on it
+  let kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: proto/inflight.js)
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
-  const ask = (v) => { asked = { k: 2 ** v, t: performance.now() }; onRate(2 ** v); };
+  const ask = (v) => onRate(2 ** v); // the send begins the wait (inflight.js)
   rate.addEventListener('pointerdown', () => { held = true; });
   window.addEventListener('pointerup', () => { held = false; });
   rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); });
@@ -128,7 +129,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       if (!kMax) return;
       logMax = Math.log2(kMax);
       sl.span(LO, logMax);
-      asked = null;
+      inflight.drop('sim.timescale');
     },
     // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
     frame(k, rtMax) {
@@ -136,12 +137,10 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       top = ceiling(kMax, rtMax);
       rate.style.setProperty('--cut', `${num(cut(top, logMax), 1)}%`);
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
-      if (asked && (Math.abs(k - asked.k) < 1e-9 || performance.now() - asked.t > 2000)) asked = null;
       if (held) return;
-      const want = Math.min(logMax, Math.log2(asked?.k ?? k));
+      const want = Math.min(logMax, Math.log2(inflight.askedValues('sim.timescale')?.k ?? k));
       if (Math.abs(sl.get() - want) > 1e-6) sl.set(want);
       show_(2 ** want);
     },
-    failedRate: () => { asked = null; },
   };
 }

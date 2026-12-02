@@ -3,8 +3,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, confirmed } from './control_rows.mjs';
+import { cmd } from '../web/control/proto/cmd.js';
+import { inflight } from '../web/control/proto/inflight.js';
+import { beforeEach } from 'node:test';
 useVerbRows(); // the page's rows: its commands are built from them
+beforeEach(() => inflight.clear()); // each test is a fresh page
 
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
@@ -12,7 +16,7 @@ const { powerCard } = await import('../web/control/power.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const button = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
-const frame = (script) => ({ host: { script } });
+const frame = (script) => confirmed({ host: { script } });
 const running = (name, elapsed, T = 5) => ({ name, elapsed, T });
 
 test('Run while another page\'s script is still going: that script is not this one starting, and the loop stays', () => {
@@ -64,13 +68,13 @@ test('pauseControl: the button asks for the opposite of what is shown, frames an
   document.body ??= document.createElement('body');
   const { pauseControl } = await import('../web/control/pause.js');
   const asks = [];
-  const c = pauseControl((on) => asks.push(on));
+  const c = pauseControl((on) => cmd.run((m) => asks.push(m.on), 'sim', 'pause', { on }));
   c.hello({ paused: false });
   assert.equal(c.paused(), false);
   c.button.dispatch('click');
   assert.deepEqual(asks, [true]);
   assert.equal(c.paused(), true); // pausing: a target sent now would be refused
-  c.frame({ paused: true, t: 1.5 });
+  c.frame(confirmed({ paused: true, t: 1.5 }));
   assert.equal(c.badge.hidden, false);
   c.button.dispatch('click');
   assert.deepEqual(asks, [true, false]); // paused: the button resumes

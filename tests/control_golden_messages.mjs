@@ -54,9 +54,9 @@ export const GOLDEN = [
     pin: "cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r))" },
   { id: 'sim.timescale', control: 'Rate (bar.rate)', trigger: 'a rate of 2', messages: [{ type: 'sim', action: 'timescale', k: 2 }], viaVerbMsg: true, site: ["main.js > onRate: (k) => sim('timescale', { k }),", "main.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'main',
     pin: "sim('timescale', { k })" },
-  { id: 'sim.pause', control: 'Pause (bar.pause)', trigger: 'press while running', messages: [{ type: 'sim', action: 'pause', on: true }], viaVerbMsg: true, site: ["pause.js > asked.ask(on); send(on);", "main.js > const pause = pauseControl((on) => sim(", "main.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'page',
+  { id: 'sim.pause', control: 'Pause (bar.pause)', trigger: 'press while running', messages: [{ type: 'sim', action: 'pause', on: true }], viaVerbMsg: true, site: ["pause.js > const ask = (on) => { send(on); paint(); };", "main.js > const pause = pauseControl((on) => sim(", "main.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'page',
     pin: "sim('pause', { on })" },
-  { id: 'sim.resume', control: 'Resume (badge)', trigger: 'press while paused', messages: [{ type: 'sim', action: 'pause', on: false }], viaVerbMsg: true, site: ["pause.js > asked.ask(on); send(on);", "main.js > const pause = pauseControl((on) => sim(", "main.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'page',
+  { id: 'sim.resume', control: 'Resume (badge)', trigger: 'press while paused', messages: [{ type: 'sim', action: 'pause', on: false }], viaVerbMsg: true, site: ["pause.js > const ask = (on) => { send(on); paint(); };", "main.js > const pause = pauseControl((on) => sim(", "main.js > const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values"], driven: 'page',
     pin: "sim('pause', { on })" },
 
   // ---- compare / shadow (compare/window.js, compare/shadow.js) ----

@@ -117,7 +117,7 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   const card = scriptCard(() => assert.fail('must not send'));
   const refusals = makeRefusals({ now: { alert: (t) => alerts.push(t) }, pose: { failed() {} }, move: { failed() {} }, script: card,
     catcher: { failed() {} }, power: { failed() {} }, disturbs: { failed() {} }, modeAsked: { clear() {} },
-    bar: { say() {}, failedRate() {} }, pause: { failed() {} }, mode: () => 'stream' });
+    bar: { say() {} }, pause: { failed() {} }, mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
   stop.dispatch('click');

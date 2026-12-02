@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { install } from './fake_dom.mjs';
+import './control_rows.mjs'; // a fresh in-flight store per test
 
 install();
 const { legsPanel } = await import('../web/control/panels/legs.js');

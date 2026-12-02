@@ -1,4 +1,5 @@
 import { cmd } from './proto/cmd.js';
+import { inflight } from './proto/inflight.js';
 // The host's refusals of this page's commands, put where the operator who sent one sees them. The host answers each with its verb row's
 // `widget` (host/contract/verbs.py refusal) and the command's type (and action, for sim): the place comes from the widget's prefix first (power.* →
 // the Power card, move.* → the Move card …), else from ROUTE, keyed by the type or type.action. The words are the host's, as sent (it
@@ -19,7 +20,7 @@ export function route(re, action, widget) {
   return (action != null && ROUTE[`${re}.${action}`]) || ROUTE[re] || null;
 }
 
-export function makeRefusals({ now, pose, move, script, catcher, power, disturbs, modeAsked, bar, pause, mode }) {
+export function makeRefusals({ now, pose, move, script, catcher, power, disturbs, bar, pause, mode }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
@@ -33,9 +34,9 @@ export function makeRefusals({ now, pose, move, script, catcher, power, disturbs
     target: (t) => pose.failed(t),
     // the pill's reason, and the Now panel's (the chip fades in seconds; a mode refused after its way in was certified
     // comes when the operator may have looked away); follow the host's mode again
-    mode: (t) => { bar.say(t); now.alert(`mode refused: ${t}`); modeAsked.clear(); },
+    mode: (t) => { bar.say(t); now.alert(`mode refused: ${t}`); }, // the page shows the host's mode again (its frame)
     pause: (t) => { bar.say(t); pause.failed(); },
-    rate: (t) => { bar.say(t); bar.failedRate(); },
+    rate: (t) => bar.say(t),
     lease: (t) => bar.say(t),
     legs: (t) => now.alert(t), // the legs' and calibration's commands: no card of their own on this page yet
     disturb: (t, a) => disturbs.failed(t, a),
@@ -53,6 +54,7 @@ export function makeRefusals({ now, pose, move, script, catcher, power, disturbs
   const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
+      inflight.refuse(r.re, r.action); // the command's wait ends (proto/inflight.js), whichever place shows the words
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
       clearTimeout(lateTimer);
