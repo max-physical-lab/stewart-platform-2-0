@@ -167,3 +167,40 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
   p.verdict('clear');
   assert.equal(sent.length, 0, 'the Go Escape dropped is never sent');
 });
+
+// the Reboot row (power/reboot.js): each leg's button is the gate's to lock, and keeps its node while the host's legs stay the same
+// (its focus and its busy wait)
+test('Reboot: each leg is locked by the gate and keeps its button while the legs stay', () => {
+  const c = powerCard(desk, () => {}, { clock: () => 0, later: () => 0 });
+  c.hello({ verbs: [{ type: 'power', action: 'reboot' }] });
+  c.frame(POWER('off'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: { legs: [1, 2] } });
+  const b1 = byLabel(c.root, 'Reboot L1');
+  assert.ok(b1, 'the leg button is there');
+  assert.equal(locked(b1), false, 'open: no reason');
+  c.gate(WHY.paused);
+  assert.equal(locked(byLabel(c.root, 'Reboot L1')), true, 'the gate locks the leg button');
+  c.gate(null);
+  c.frame(POWER('stopped'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: { legs: [1, 2] } });
+  assert.equal(byLabel(c.root, 'Reboot L1'), b1, 'the same legs: the same button node');
+});
+
+// the landing confirmation (power/landing.js): shown when the host has no record of where the cranks were (no last_q); its first press
+// arms, a second within ARM_MS sends calrun zero.apply from the landing and hides the row
+test('the landing confirmation: shown on no last_q; the first press arms, the second sends it and hides the row', () => {
+  const sent = [];
+  let now = 0;
+  const body = [];
+  const d = { add: (o) => { body.push(...(o.body ?? [])); const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
+  const c = powerCard(d, (m) => sent.push(m), { clock: () => now, later: () => 0 });
+  c.frame(POWER('off'), { enable: null, release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' });
+  const row = body.find((n) => n.classList?.contains('landing'));
+  assert.equal(row.hidden, true, 'hidden until the host asks');
+  c.failed('enable: no last_q');
+  assert.equal(row.hidden, false, 'shown when the host has no record of the cranks');
+  byLabel(row, 'Confirm landing').dispatchEvent(new Event('click'));
+  assert.deepEqual(sent, [], 'the first press arms, sends nothing');
+  now = 100;
+  byLabel(row, 'Yes: it stands as drawn').dispatchEvent(new Event('click'));
+  assert.deepEqual(sent.map(noAsk), [{ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }]);
+  assert.equal(row.hidden, true, 'sent: the row is hidden again');
+});

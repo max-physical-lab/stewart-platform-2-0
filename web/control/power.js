@@ -1,5 +1,6 @@
-// Size: 165 lines, over the 150 target (Phase 9 checked, kept whole): powerCard is one card; every command's lock reads the host's power frame
-// (last, why, held, p0, can, wordsOf, legs). powerView, the pure part, sits above it.
+// Size: 142 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
+// card's sender, gate and two-press arming as parameters. powerView, the pure part, sits above the card.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
@@ -13,11 +14,11 @@ import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from
 import { inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
 import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
-import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
 import { endWord, inflight } from './proto/inflight.js';
-import { askKey } from './proto/confirm.js';
 import { stopCues } from './stopcue.js';
+import { makeReboot } from './power/reboot.js';
+import { makeLanding } from './power/landing.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -67,15 +68,11 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop'); // never disabled (DV8, see the header)
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
-  let legKey = '', legBtns = new Map(); // the reboot buttons, kept while the legs stay the same: the one pressed is the one that shows busy
-  // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
-  // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
-  const landBtn = bindLock(button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (r) => status.set(r.message, 'bad')); }), { variant: 'primary' }), gate, 'calrun.zero.apply');
-  const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
-    'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
+  const rebootRow = makeReboot({ cell: reboot, act }); // the Reboot row: power/reboot.js
+  // the landing confirmation (Enable held for want of a reference): power/landing.js
+  const landing = makeLanding({ send, gate, status, twice: (what, go) => twice(what, go) });
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, stopCue.root, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landing.row, lockLine.root, stopCue.root, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -103,28 +100,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
-    landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
-    const r = can?.reboot;
-    reboot.hidden = !legs || !r || typeof r !== 'object';
-    if (!reboot.hidden) {
-      const key = r.legs.join();
-      if (key !== legKey) { // the legs changed: a leg still listed keeps its button (its focus, its busy wait); a new one is made; a gone one leaves
-        legKey = key;
-        const next = new Map(r.legs.map((i) => [i, legBtns.get(i) ?? button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })]));
-        for (const [i, b] of legBtns) if (!next.has(i)) b.remove();
-        legBtns = next;
-        const nodes = [...next.values()];
-        for (let k = nodes.length - 1, ref = null; k >= 0; k--) { // in leg order, each before the one after it (only where it is not yet)
-          if (nodes[k].parentNode !== reboot || nodes[k].nextSibling !== ref) reboot.insertBefore(nodes[k], ref);
-          ref = nodes[k];
-        }
-      }
-      for (const [i, b] of legBtns) { // each leg's ask is its own: two legs can be rebooting at once, each busy and said on its own
-        const k = askKey('power', 'reboot', { leg: i });
-        if (inflight.asking(k)) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`, endWord(k)); b.textContent = `Reboot L${i}`; }
-        lockNode(b, why || null);
-      }
-    }
+    landing.btn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
+    rebootRow.paint(can?.reboot, legs, why);
   }
 
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
@@ -160,6 +137,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       paint();
     },
     status, // the window's one status line (window/defineWindow.js)
-    failed: (msg) => { status.set(msg, 'bad'); if (/no last_q/.test(msg)) { landRow.hidden = false; paint(); } },
+    failed: (msg) => { status.set(msg, 'bad'); if (/no last_q/.test(msg)) { landing.show(); paint(); } },
   };
 }

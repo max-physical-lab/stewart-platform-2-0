@@ -144,7 +144,9 @@ const ALLOW_TEXT = {
   'pose.js': [{ fn: 'readout', lhs: 'put(mini)', rhs: "off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home'", why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
   'power.js': [
     { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
-    { fn: 'paint', lhs: 'landBtn.textContent', rhs: "live('land') ? 'Yes: it stands as drawn' : 'Confirm landing'", why: 'the landing confirm button\'s label: a control label' },
+    { fn: 'paint', lhs: 'landing.btn.textContent', rhs: "live('land') ? 'Yes: it stands as drawn' : 'Confirm landing'", why: 'the landing confirm button\'s label: a control label' },
+  ],
+  'power/reboot.js': [
     { fn: 'paint', lhs: 'b.textContent', rhs: "`Reboot L${i}`", why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
   ],
   'viewcube.js': [{ fn: 'viewCube', lhs: 'text.textContent', rhs: "a", why: 'a view cube face\'s label: a fixed label' }],
@@ -304,9 +306,9 @@ test('the guard flags each must-fail fixture (every probe that defeated the earl
 
 test('M21: a label write swapped for a message write in the same recorded function fails (the target is part of the record)', () => {
   const src = "function paint(){ say.textContent = 'Refused: the link is down'; }";
-  const found = siteFindings('power.js', hitsOf(src), [], [{ fn: 'paint', lhs: 'landBtn.textContent', why: 'the landing confirm button label: a control label' }]);
+  const found = siteFindings('power.js', hitsOf(src), [], [{ fn: 'paint', lhs: 'landing.btn.textContent', why: 'the landing confirm button label: a control label' }]);
   assert.ok(found.some((s) => s.includes('say.textContent')), 'the message write is not the recorded label');
-  assert.ok(found.some((s) => s.includes('landBtn.textContent') && s.includes('gone')), 'the recorded label is gone');
+  assert.ok(found.some((s) => s.includes('landing.btn.textContent') && s.includes('gone')), 'the recorded label is gone');
 });
 
 test('the guard passes each look-alike (no hit but timers)', () => {
