@@ -1,15 +1,25 @@
 // The control page's window API (Phase 0b: pinned, no behaviour). build() runs as the page runs it (control_window_api.mjs, main.js's
 // own text and imports); what it builds, returns and calls is pinned in control_window_api_data.mjs: each window's members (SNAPSHOT),
-// the returned API (API), each unit of build() with its calls in order (UNITS: its named functions, bus.add registrations, the
-// returned object, and "build" for the rest), and the desk's allowlists. Every call of a unit must resolve to a function on the page's
-// real objects. Any drift fails here: update the data in the same commit as the change (Phase 4 replaces it with defineWindow).
+// the returned API (API), each unit of build() with its calls in order (UNITS), the desk's allowlists, the event types the page
+// listens for (EVENTS), the window members other modules call (CONSUMERS).
+// Any drift fails here: update the data in the same commit as the change (Phase 4 replaces it with defineWindow).
+// KNOWN LIMITS (not checked here; Phase 4's contract replaces this snapshot):
+//  - call ARGUMENTS are not pinned, only callee names: `lead.hello(m.you)` → `m.them`, `pause.hello(m.sim ?? null)` → `pause.hello(m)`
+//    and `lockModes(sw, ready, …)` → `null` all stay green.
+//  - property reads that are not calls are not pinned (`lead.sent` as a value); desk.tabs is scanned for every use (below).
+//  - desk.tabs reached under another name (`{ tabs } = desk`, `const d = desk; d.tabs`) is not scanned: the scan keys on `desk` and
+//    `td` (library.js's wrapper of the desk).
+//  - rAF-driven paths (a chart's frame, a drag's per-frame stream) never run; the 2D context draws nothing.
+//  - consumers: only the modules in CONSUMERS are scanned; a window handed to another module that is not listed is not.
+//  - an event type registered later than the page's build (a click on a rebuilt node) is not in EVENTS.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { FIRST, LINK } from './control_window_env.mjs';
+import { compareWindow } from '../web/control/compare/window.js';
 import { buildPage, MAIN } from './control_window_api.mjs';
-import { API, DESK, DESK_TABS, DESK_WIN, NOT_WINDOWS, SNAPSHOT, UNITS } from './control_window_api_data.mjs';
-import { LOCAL_METHODS, unitsOf } from './control_window_reach.mjs';
+import { FIRST, LINK, LISTENED } from './control_window_env.mjs';
+import { API, CONSUMERS, CONSUMER_WINDOWS, DESK, DESK_TABS, DESK_WIN, EVENTS, NOT_WINDOWS, SNAPSHOT, UNITS } from './control_window_api_data.mjs';
+import { cleanSource, declaredNames, unitsOf } from './control_window_reach.mjs';
 
 const page = await buildPage();
 const { win, imports, app, probe } = page;
@@ -25,6 +35,11 @@ function membersOf(o) {
   }
   return [...names].sort().map((k) => `${k}:${kindOf(o[k])}`);
 }
+// a set comparison that names each member added and each removed (the failure says which)
+function sameSet(what, want, got) {
+  const added = got.filter((x) => !want.includes(x)), removed = want.filter((x) => !got.includes(x));
+  assert.deepEqual({ added, removed }, { added: [], removed: [] }, `${what}: members drifted (added / removed, by name)`);
+}
 const at = (path) => path.split('.').reduce((o, k) => o?.[k], win);
 // a null the page only fills later (the ball of a plant, the Both twin) is read from the object its first use builds
 const ALIAS = { ball: probe, twin: win.twin ?? imports.twinBeside(app) };
@@ -36,27 +51,35 @@ const rootOf = (callee) => {
   for (const k of path) base = base?.[k];
   return base;
 };
+// build()'s own local arrays (a const of a bus unit): a call on one is an Array method, checked on the prototype (it has no window)
+const LOCAL_ROOTS = new Set(['drawn', 'joints', 'q', 'settled']);
+// every source file of the page (ui and modules), by its path under web/control
+const pageFiles = [];
+const walk = (dir) => { for (const f of readdirSync(dir, { withFileTypes: true })) (f.isDirectory() ? walk(new URL(`${f.name}/`, dir)) : pageFiles.push(new URL(f.name, dir))); };
+walk(new URL('../web/control/', import.meta.url));
+const pageJs = pageFiles.filter((u) => u.pathname.endsWith('.js'));
+const rel = (u) => u.pathname.split('/web/control/')[1];
 
 test('SNAPSHOT: every object build() leaves in a top-level name, and the nested objects main.js reaches, with their members', () => {
   const objects = Object.keys(win).filter((k) => isWindow(win[k]) && !NOT_WINDOWS.includes(k));
-  const nested = Object.keys(SNAPSHOT).filter((k) => k.includes('.'));
-  assert.deepEqual(Object.keys(SNAPSHOT).filter((k) => !k.includes('.')).sort(), [...objects].sort(), 'the snapshot lists exactly the objects build() makes');
+  sameSet('top-level objects', Object.keys(SNAPSHOT).filter((k) => !k.includes('.')), objects);
   for (const key of Object.keys(SNAPSHOT)) {
-    assert.deepEqual(membersOf(at(key)), SNAPSHOT[key], `${key}: its members drifted from the snapshot`);
+    assert.ok(at(key) !== undefined, `${key}: nested path is gone`);
+    sameSet(key, SNAPSHOT[key], membersOf(at(key)));
   }
-  for (const key of nested) assert.ok(at(key) !== undefined, `${key}: nested path is gone`);
 });
 
 test('API: the object build() returns has the keys start.js calls, and only those', () => {
   const start = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
   const used = new Set([...start.matchAll(/\bui\??\.(\w+)/g)].map((m) => m[1]));
-  assert.deepEqual(Object.keys(page.api), API, 'the returned keys drifted (update API and start.js together)');
-  assert.deepEqual([...used].sort(), [...API].sort(), 'start.js calls exactly the returned API');
+  sameSet('returned API vs API', API, Object.keys(page.api));
+  sameSet('start.js calls vs API', API, [...used]);
   for (const k of API) assert.equal(typeof page.api[k], 'function', `api.${k} is a function`);
 });
 
 test('UNITS: build()\'s units are these, in this order (bus.add registrations in the order the page registers them)', () => {
-  assert.deepEqual([...units.keys()], Object.keys(UNITS));
+  sameSet('build()\'s units', Object.keys(UNITS), [...units.keys()]);
+  assert.deepEqual([...units.keys()], Object.keys(UNITS), 'the units are in the order the table lists them');
   for (const [name, u] of units) {
     const want = UNITS[name];
     if (u.stages) {
@@ -72,29 +95,62 @@ test('every call of build()\'s units resolves to a function on the page\'s objec
   for (const [name, u] of units) {
     const calls = u.stages ? Object.values(u.calls).flat() : u.calls;
     for (const c of calls) {
-      if (LOCAL_METHODS.has(c.split('.').at(-1)) && c.includes('.')) continue; // array and string methods on local values
+      const [root, method] = c.split('.');
+      if (LOCAL_ROOTS.has(root)) {
+        assert.equal(typeof Array.prototype[method], 'function', `${name}: ${c} is not an Array method (a local array of build())`);
+        continue;
+      }
       assert.equal(typeof rootOf(c), 'function', `${name}: ${c} is not a function on the page (renamed, removed, or not exposed)`);
     }
   }
 });
 
-test('desk and desk.tabs: the members the page has are the members declared; no module reads desk.tabs.<other>', () => {
-  const have = (o) => membersOf(o).map((m) => m.split(':')[0]);
-  assert.deepEqual(have(win.desk).sort(), [...DESK].sort(), 'desk members drifted');
-  assert.deepEqual(have(win.desk.tabs).sort(), [...DESK_TABS].sort(), 'desk.tabs members drifted');
-  // desk.tabs is named the same in every module that holds the desk (a DOM element named desk, phone.js, is not the desk)
-  const sources = [];
-  const walk = (dir) => { for (const f of readdirSync(dir, { withFileTypes: true })) (f.isDirectory() ? walk(new URL(`${f.name}/`, dir)) : sources.push(new URL(f.name, dir))); };
-  walk(new URL('../web/control/', import.meta.url));
-  for (const src of sources.filter((u) => u.pathname.endsWith('.js'))) {
-    for (const m of readFileSync(src, 'utf8').matchAll(/\bdesk\.tabs\.(\w+)/g)) {
-      assert.ok(DESK_TABS.includes(m[1]), `${src.pathname.split('/web/control/')[1]}: desk.tabs.${m[1]} is not a member of desk.tabs`);
+test('every top-level name build() declares is a snapshot object, a data name or a local unit, and the test can read it', () => {
+  const localUnits = [...units.keys()].filter((k) => !k.startsWith('bus:') && k !== 'build' && k !== 'return');
+  const known = new Set([...Object.keys(SNAPSHOT).filter((k) => !k.includes('.')), ...NOT_WINDOWS, ...localUnits]);
+  const declared = declaredNames(MAIN);
+  const unknown = declared.filter((n) => !known.has(n));
+  assert.deepEqual(unknown, [], `declared at build()'s top level but in neither SNAPSHOT, NOT_WINDOWS nor the local units: ${unknown.join(', ')}`);
+  assert.deepEqual(declared.filter((n) => !(n in win)), [], 'a declared top-level name the expose call does not hand to the test');
+});
+
+test('desk and desk.tabs: the members the page has are the members declared; every use of desk.tabs in a module names a declared one', () => {
+  sameSet('desk', DESK, membersOf(win.desk).map((m) => m.split(':')[0]));
+  sameSet('desk.tabs', DESK_TABS, membersOf(win.desk.tabs).map((m) => m.split(':')[0]));
+  // a use is `desk.tabs.<member>` (declared), or the wrapper's definition `td.tabs = {` in library.js; an alias (`= desk.tabs`), a
+  // bracket (`desk.tabs[…]`) or a bare use is a failure, since its member cannot be checked
+  for (const src of pageJs) {
+    const text = cleanSource(readFileSync(src, 'utf8'));
+    for (const m of text.matchAll(/\b(desk|td)\.tabs(?![\w$])([^\n]{0,12})/g)) {
+      const member = /^\.(\w+)/.exec(m[2])?.[1];
+      const definition = m[1] === 'td' && /^\s*=\s*\{/.test(m[2]) && rel(src) === 'library.js';
+      assert.ok(definition || (member && DESK_TABS.includes(member)), `${rel(src)}: "${m[0].trim()}" is not desk.tabs.<declared member>`);
     }
   }
 });
 
+test('desk.add takes a single node as its body: the fake node is iterable as itself, so the desk\'s spread keeps it', () => {
+  const w = win.desk.add({ id: 'probe', kind: 'panel', title: 'Probe', sizes: ['m'], widths: { m: 100 }, body: document.createElement('div') });
+  assert.equal(w.body.children.length, 1, 'the body holds the one node');
+});
+
 test('desk windows (the desk\'s add): the members the window has', () => {
-  for (const w of [win.collision, win.catcher.card.win]) {
-    assert.deepEqual(membersOf(w).map((m) => m.split(':')[0]).sort(), [...DESK_WIN].sort());
+  for (const w of [win.collision, win.catcher.card.win]) sameSet('a desk window', DESK_WIN, membersOf(w).map((m) => m.split(':')[0]));
+});
+
+test('consumers: the members a module calls on a window it is handed are the window\'s members, and those are pinned', () => {
+  for (const c of CONSUMERS) {
+    // the window as the module receives it: its factory on a stub desk, so the page's desk is not changed by the test
+    const handed = compareWindow({ add: () => ({ show() {} }) }, { send() {}, feed: win.feed });
+    sameSet(`${c.window} (the window ${c.file} is handed)`, CONSUMER_WINDOWS[c.window], membersOf(handed));
+    const names = membersOf(handed).map((m) => m.split(':')[0]);
+    const text = cleanSource(readFileSync(new URL(`../web/control/${c.file}`, import.meta.url), 'utf8'));
+    for (const m of text.matchAll(new RegExp(`(?<![\\w$.])${c.recv}\\.(\\w+)`, 'g'))) {
+      assert.ok(names.includes(m[1]), `${c.file}: ${c.recv}.${m[1]} is not a member of the ${c.window} window`);
+    }
   }
+});
+
+test('event listeners: the page registers exactly these event types (a misspelt type is a new one)', () => {
+  sameSet('event types', EVENTS, [...new Set(LISTENED)].sort());
 });

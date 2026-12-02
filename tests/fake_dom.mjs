@@ -1,6 +1,9 @@
 // The least DOM the control page's builders (web/control/ui.js) need, for
 // node tests of a panel's logic: elements with attributes, children,
 // listeners and text; no layout, no CSS. install() sets globalThis.document.
+// every event type a listener is registered for, in order (document and elements): the snapshot pins the page's set
+export const LISTENED = [];
+
 class Node {
   constructor(tag) {
     Object.assign(this, { tagName: tag.toUpperCase(), nodeType: tag === '#text' ? 3 : 1, children: [], attrs: {}, listeners: {}, className: '',
@@ -48,7 +51,10 @@ class Node {
     for (let n = this; n; n = n.parentNode) if (n.hidden) return;
     globalThis.document.activeElement = this;
   }
-  addEventListener(type, fn) { (this.listeners[type] ??= []).push(fn); }
+  addEventListener(type, fn) { LISTENED.push(type); (this.listeners[type] ??= []).push(fn); }
+  // a node as an iterable yields itself: a single node passed where a list of children is spread (desk.add({ body: node })) is one child.
+  // A browser element is not iterable; the page passes arrays, so this only keeps the stub from failing on a harmless single node.
+  *[Symbol.iterator]() { yield this; }
   dispatch(type) { for (const fn of this.listeners[type] ?? []) fn({ type, target: this }); }
   // a node moves: appended, it leaves its old parent (parentNode, as in a browser); a fragment's children move in, the fragment empty
   _take(cs) {
@@ -144,7 +150,7 @@ class DOMParser {
 
 export function install() {
   const body = new Node('body');
-  globalThis.document = { body, activeElement: null, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
+  globalThis.document = { body, activeElement: null, addEventListener: (type) => LISTENED.push(type), removeEventListener() {}, createElement: (tag) => new Node(tag), createElementNS: (_ns, tag) => new Node(tag), importNode: (n) => n,
     createDocumentFragment: () => Object.assign(new Node('#document-fragment'), { nodeType: 11 }) };
   globalThis.DOMParser = DOMParser;
 }

@@ -5,7 +5,7 @@
 // control_window_env.mjs. control_window_api.test.mjs checks the rest against main.js's text.
 import { readFileSync } from 'node:fs';
 import { FIRST, LINK, makeApp, RIG } from './control_window_env.mjs';
-import { buildLines, statementsOf } from './control_window_reach.mjs';
+import { declaredNames } from './control_window_reach.mjs';
 
 export const MAIN_URL = new URL('../web/control/main.js', import.meta.url);
 export const MAIN = readFileSync(MAIN_URL, 'utf8');
@@ -19,46 +19,34 @@ export function buildText(src = MAIN) {
   return lines.slice(s, e + 1).join('\n');
 }
 
-// the names main.js imports: binding -> the module's value (default or named)
+// the names main.js imports: local binding -> the module's value. Forms: `{ a }`, `{ a as b }`, `def`, `def, { … }`, `* as ns`.
 export async function importsOf(src = MAIN) {
   const out = {};
   for (const m of src.matchAll(/^import (.+?) from '([^']+)';$/gm)) {
     const url = m[2].startsWith('.') ? new URL(m[2], MAIN_URL).href : m[2];
     const mod = await import(url);
-    const bind = m[1].trim();
-    if (bind.startsWith('{')) for (const n of bind.slice(1, -1).split(',').map((x) => x.trim()).filter(Boolean)) out[n] = mod[n];
-    else out[bind] = mod.default;
+    for (const [local, value] of bindingsOf(m[1].trim(), mod)) out[local] = value;
   }
   return out;
 }
-
-// the names build() declares at its top level (const, let, function), in order: a destructuring's names, each declarator's name
-export function declaredNames(src = MAIN) {
-  const names = [];
-  for (const stmt of statementsOf(buildLines(src))) {
-    const fn = /^ {2}function (\w+)\(/.exec(stmt);
-    if (fn) { names.push(fn[1]); continue; }
-    const decl = /^ {2}(?:const|let) ([\s\S]*)$/.exec(stmt);
-    if (!decl) continue;
-    for (const part of splitTop(decl[1].replace(/;\s*$/, ''))) {
-      const destructure = /^\{([^}]*)\}\s*=/.exec(part);
-      if (destructure) { for (const n of destructure[1].split(',')) { const id = n.trim(); if (id) names.push(id); } continue; }
-      const one = /^\s*([A-Za-z_$][\w$]*)\s*=/.exec(part);
-      if (one) names.push(one[1]);
+function bindingsOf(bind, mod) {
+  const out = [];
+  let rest = bind;
+  const named = /\{([^}]*)\}/.exec(rest);
+  if (named) {
+    rest = (rest.slice(0, named.index) + rest.slice(named.index + named[0].length)).replace(/,/g, ' ').trim();
+    for (const part of named[1].split(',').map((x) => x.trim()).filter(Boolean)) {
+      const b = /^(\w+)(?:\s+as\s+(\w+))?$/.exec(part);
+      if (!b || !(b[1] in mod)) throw new Error(`main.js: import "${part}" is not a binding the module exports ("name" or "name as local")`);
+      out.push([b[2] ?? b[1], mod[b[1]]]);
     }
   }
-  return names;
-}
-
-// split on commas at bracket depth 0 (a declarator's initialiser may hold commas inside calls and objects)
-function splitTop(s) {
-  const out = []; let depth = 0, cur = '';
-  for (const ch of s) {
-    if ('([{'.includes(ch)) depth++;
-    if (')]}'.includes(ch)) depth--;
-    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  const ns = /^\*\s+as\s+(\w+)$/.exec(rest);
+  if (ns) out.push([ns[1], mod]);
+  else if (rest) {
+    if (!/^\w+$/.test(rest)) throw new Error(`main.js: import binding "${rest}" is not a default name`);
+    out.push([rest, mod.default]);
   }
-  out.push(cur);
   return out;
 }
 

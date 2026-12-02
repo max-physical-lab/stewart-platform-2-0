@@ -3,6 +3,8 @@
 // SNAPSHOT: each object build() leaves (and each nested object main.js reaches): its members, own and inherited, with their kinds.
 // API: the object build() returns, in its order. UNITS: build()'s units in source order (see control_window_reach.mjs); a bus.add unit
 // lists its stages and the calls of each. DESK, DESK_TABS, DESK_WIN: the members of the desk, of desk.tabs and of a desk window.
+// EVENTS: the event types the page's listeners are registered for. CONSUMERS, CONSUMER_WINDOWS: the window objects other modules are
+// handed, and the members those modules call on them (see control_window_api.test.mjs).
 
 // ---- members of each object build() makes (name:kind, sorted) ----
 export const SNAPSHOT = {
@@ -30,6 +32,7 @@ export const SNAPSHOT = {
   'move': ['cancel:function', 'decision:function', 'escape:function', 'failed:function', 'gate:function', 'notes:object', 'planned:function', 'progress:function', 'show:function', 'tail:object', 'verdict:function'],
   'now': ['alert:function', 'reset:function', 'sticky:function', 'update:function'],
   'pause': ['badge:object', 'button:object', 'failed:function', 'frame:function', 'hello:function', 'paused:function'],
+  'pal': ['button:object', 'close:function', 'isOpen:function', 'open:function', 'root:object', 'shortcut:function'],
   'phone': ['cover:function'],
   'pick': ['close:function', 'sync:function'],
   'pill': ['frame:function', 'head:object', 'hello:function', 'kind:function', 'link:object'],
@@ -51,13 +54,120 @@ export const SNAPSHOT = {
 
 // ---- the object build() returns (main.js:271-288), in order: start.js calls each ----
 // the top-level names of build() that are data, not windows (not snapshotted)
-export const NOT_WINDOWS = ['F', 'P', 'h', 'modes'];
+// top-level names of build() that are not windows: data, and functions (sample: instruments.js's). twin and ball are null here (the Both
+// view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
+export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'off'];
 
 export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
-  'build': ['twinBeside', 'widenView', 'twin.intent', 'makeGhost', 'makeGhost', 'makeFeed', 'hubSwitch', 'library', 'makeDesk', 'document.querySelector', 'pending', 'leader', 'adopter', 'paused', 'machine', 'nowPanel', 'powerCard', 'legsPanel', 'movePanel', 'lead.sent', 'adopt.sent', 'cmd.run', 'now.alert', 'String', 'pose.pose', 'inspect.check', 'pose.decided', 'posePanel', 'ask', 'ghost.show', 'inspect.onPose', 'stream', 'move.decision', 'slider', 'inspect.onSettle', 'slider', 'link.up', 'has', 'pause.paused', 'wanted.mark', 'cmd.run', 'orbit', 'makeLease', 'machinePill', 'makeRouter', 'slider', 'gateOf', 'slider', 'whyNot', 'gateOf', 'bar.say', 'router.onCancel', 'move.escape', 'inspectPanel', 'move.verdict', 'pick.sync', 'scriptCard', 'modeSwitch', 'modeList', 'setMode', 'poseControl', 'desk.add', 'makeCatch', 'makeDisturb', 'bar.loads', 'shadowTwin', 'calibratePanel', 'libraryMenu', 'palette', 'document.body.append', 'document.addEventListener', 'instrumentsPanel', 'attachPick', 'settler', 'attachDrag', 'slider', 'gateOf', 'pose.pose', 'pose.follow', 'stream', 'pose.set', 'stream', 'pose.follow', 'dropped.arm', 'pauseControl', 'sim', 'router.busy', 'link.up', 'makeConsole', 'ghost.visible', 'sim', 'desk.reset', 'disturbs.stopAll', 'bar.tools', 'makeRefusals', 'reloadPrompt', 'document.body.append', 'viewCube', 'desk.ready', 'phoneShell', 'document.querySelector', 'refit', 'frameIn', 'makeBus'],
+  'build': [
+    'twinBeside',
+    'widenView',
+    'twin.intent',
+    'makeGhost',
+    'makeGhost',
+    'makeFeed',
+    'hubSwitch',
+    'library',
+    'makeDesk',
+    'document.querySelector',
+    'pending',
+    'leader',
+    'adopter',
+    'paused',
+    'machine',
+    'nowPanel',
+    'powerCard',
+    'legsPanel',
+    'movePanel',
+    'lead.sent',
+    'adopt.sent',
+    'cmd.run',
+    'now.alert',
+    'String',
+    'pose.pose',
+    'inspect.check',
+    'pose.decided',
+    'posePanel',
+    'ask',
+    'ghost.show',
+    'inspect.onPose',
+    'stream',
+    'move.decision',
+    'slider',
+    'inspect.onSettle',
+    'slider',
+    'link.up',
+    'has',
+    'pause.paused',
+    'wanted.mark',
+    'cmd.run',
+    'orbit',
+    'makeLease',
+    'machinePill',
+    'makeRouter',
+    'slider',
+    'gateOf',
+    'slider',
+    'whyNot',
+    'gateOf',
+    'bar.say',
+    'router.onCancel',
+    'move.escape',
+    'inspectPanel',
+    'move.verdict',
+    'pick.sync',
+    'scriptCard',
+    'modeSwitch',
+    'modeList',
+    'setMode',
+    'poseControl',
+    'desk.add',
+    'makeCatch',
+    'makeDisturb',
+    'bar.loads',
+    'shadowTwin',
+    'calibratePanel',
+    'libraryMenu',
+    'palette',
+    'document.body.append',
+    'document.addEventListener',
+    'instrumentsPanel',
+    'attachPick',
+    'settler',
+    'attachDrag',
+    'slider',
+    'gateOf',
+    'pose.pose',
+    'pose.follow',
+    'stream',
+    'pose.set',
+    'stream',
+    'pose.follow',
+    'dropped.arm',
+    'pauseControl',
+    'sim',
+    'router.busy',
+    'link.up',
+    'makeConsole',
+    'ghost.visible',
+    'sim',
+    'desk.reset',
+    'disturbs.stopAll',
+    'bar.tools',
+    'makeRefusals',
+    'reloadPrompt',
+    'document.body.append',
+    'viewCube',
+    'desk.ready',
+    'phoneShell',
+    'document.querySelector',
+    'refit',
+    'frameIn',
+    'makeBus',
+  ],
   'slider': [],
   'gateOf': ['gateFrom', 'link.up', 'pause.paused', 'lease.view'],
   'sim': ['cmd.run', 'now.alert', 'String'],
@@ -146,3 +256,12 @@ export const UNITS = {
 export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
 export const DESK_TABS = ['away', 'isAway', 'item', 'offer', 'onChange'];
 export const DESK_WIN = ['body', 'root', 'show', 'size'];
+
+// ---- the event types the page's listeners are registered for (document and elements), sorted: a misspelt type is a new one ----
+export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'lostpointercapture', 'mousedown',
+  'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerup', 'visibilitychange', 'wheel'];
+
+// ---- window objects that other modules are handed, and the members those modules call on them. CONSUMERS: the module, the name it
+// gives the window (recv), the window's pinned members (CONSUMER_WINDOWS, built by its factory on a stub desk) ----
+export const CONSUMERS = [{ file: 'compare/shadow.js', recv: 'cmp', window: 'compare' }];
+export const CONSUMER_WINDOWS = { compare: ['configure:function', 'frame:function', 'sample:function'] };

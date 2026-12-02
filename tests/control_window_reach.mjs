@@ -1,11 +1,11 @@
 // The call sites of build() in web/control/main.js, read as text: build's top-level statements, each a unit (a named local function,
 // the bus.add registrations, the returned object, or the rest: "build"), and each unit's calls in source order. Comments and string
 // contents are removed first; `?.` is `.`; a template's ${…} stays (its calls are real). Used by control_window_api.test.mjs.
-// No parser: the tokens are a call is an identifier chain followed by `(`; keywords and array methods are not calls.
+// No parser: the tokens are a call is an identifier chain followed by `(`; keywords are not calls.
+// KNOWN LIMITS (not pinned here): a call's arguments (only its callee name is); property reads that are not calls (`lead.sent` as a
+// value); a callee reached through an alias (`const t = win.fn; t()`); a call inside a helper defined in another module.
 
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'typeof', 'void', 'await', 'do', 'else', 'in', 'of', 'function']);
-// array and string methods on local values (no window): not reach, so not in the table
-export const LOCAL_METHODS = new Set(['some', 'every', 'map', 'filter', 'forEach', 'includes', 'find', 'slice', 'join', 'push', 'concat', 'toFixed']);
 
 // the text with comments and string contents removed: a call inside a template's ${…} is kept
 export function cleanSource(text) {
@@ -89,6 +89,88 @@ export function unitsOf(src) {
     }
   }
   return units;
+}
+
+// the names build() declares at its own level (not inside a callback): every const/let declarator of every top-level statement
+// (`lib = f(); const pal = g()` and `let a = 1, b = 2` both count), a destructuring's local names (a rename's local, no default),
+// and each named function. Returned in source order.
+export function declaredNames(src) {
+  const names = [];
+  for (const stmt of statementsOf(buildLines(src))) {
+    const fn = /^ {2}function (\w+)\(/.exec(stmt);
+    if (fn) names.push(fn[1]);
+    else names.push(...declsIn(stmt));
+  }
+  return names;
+}
+
+// the const/let names a statement declares at depth 0 (its own level, not in a call's or a block's text)
+export function declsIn(stmt) {
+  const code = cleanSource(stmt);
+  const names = [];
+  let depth = 0;
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    if ('([{'.includes(ch)) { depth++; continue; }
+    if (')]}'.includes(ch)) { depth--; continue; }
+    if (depth !== 0 || /[\w$.]/.test(code[i - 1] ?? '')) continue;
+    const kw = /(?:const|let)\s+/y;
+    kw.lastIndex = i;
+    if (kw.test(code)) i = declaratorsFrom(code, kw.lastIndex, names) - 1;
+  }
+  return names;
+}
+
+// one declaration's declarators from index p: each name (identifier or destructuring), then its initialiser up to the next depth-0
+// comma (another declarator) or the end (`;`, a newline at depth 0, an unmatched close). Returns the index it stopped at.
+function declaratorsFrom(code, p, names) {
+  let i = p;
+  for (;;) {
+    const id = /^[A-Za-z_$][\w$]*/.exec(code.slice(i));
+    if (id) { names.push(id[0]); i += id[0].length; }
+    else if (code[i] === '{' || code[i] === '[') {
+      const close = closeOf(code, i);
+      for (const part of splitTop(code.slice(i + 1, close))) {
+        const local = part.replace(/=[\s\S]*$/, '').replace(/^\s*\.\.\./, '').split(':').pop().trim();
+        if (/^[A-Za-z_$][\w$]*$/.test(local)) names.push(local);
+      }
+      i = close + 1;
+    } else return i;
+    let depth = 0;
+    while (i < code.length) {
+      const ch = code[i];
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) { if (depth === 0) return i; depth--; }
+      else if (depth === 0 && (ch === ';' || ch === '\n')) return i;
+      else if (depth === 0 && ch === ',') break;
+      i++;
+    }
+    if (code[i] !== ',') return i;
+    i += 1;
+    while (code[i] === ' ') i += 1;
+  }
+}
+
+// the index of the bracket that closes the one at i (any bracket kind counts toward the depth)
+function closeOf(code, i) {
+  let depth = 0;
+  for (let j = i; j < code.length; j++) {
+    if ('([{'.includes(code[j])) depth++;
+    else if (')]}'.includes(code[j]) && --depth === 0) return j;
+  }
+  throw new Error(`main.js: unclosed bracket at "${code.slice(i, i + 40)}"`);
+}
+
+// split on commas at bracket depth 0 (a declarator's initialiser may hold commas inside calls and objects)
+export function splitTop(s) {
+  const out = []; let depth = 0, cur = '';
+  for (const ch of s) {
+    if ('([{'.includes(ch)) depth++;
+    if (')]}'.includes(ch)) depth--;
+    if (ch === ',' && depth === 0) { out.push(cur); cur = ''; } else cur += ch;
+  }
+  out.push(cur);
+  return out;
 }
 
 // a callee's resolution: its root name and the path after it

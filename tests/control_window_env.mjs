@@ -1,17 +1,17 @@
 // The page's environment on node, for control_window_api.mjs: tests/fake_dom.mjs plus the few members the desk, the canvas, the
-// theme and the 3D app read; real three.js for the app's objects; the ghost test's six-leg rig. Imported first: the page's
-// modules read the DOM and the app when they load.
+// theme and the 3D app read; real three.js for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
+// read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
-import { install } from './fake_dom.mjs';
+import { install, LISTENED } from './fake_dom.mjs';
 
 install();
-// loader.js polls its stage rows on an interval: unref'd, so the poll never holds the test process open
-const realSetInterval = globalThis.setInterval;
+export { LISTENED };
+// loader.js polls its stage rows on an interval; timers are unref'd, so a poll or a pending timeout never holds the test process open
+const realSetInterval = globalThis.setInterval, realSetTimeout = globalThis.setTimeout;
 globalThis.setInterval = (...a) => realSetInterval(...a).unref();
+globalThis.setTimeout = (...a) => realSetTimeout(...a).unref();
 const el = (tag) => document.createElement(tag);
 document.documentElement ??= el('html');
-document.addEventListener ??= () => {};
-document.removeEventListener ??= () => {};
 // the fake DOM matches tag names; a window's body (desk.js) and the page's desk root (main.js) are found by class
 const proto = Object.getPrototypeOf(el('div')), tagQuery = proto.querySelector;
 proto.querySelector = function (sel) {
@@ -24,15 +24,31 @@ proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 100, bottom: 10
 const deskRoot = el('div'); deskRoot.className = 'desk'; document.body.append(deskRoot); // main.js: document.querySelector('.desk')
 // loader.js reads its #loading root when it loads: its stage rows are built there and never shown
 document.getElementById = () => Object.assign(el('div'), { querySelector: () => el('i') });
-const make2d = () => new Proxy({}, { get: (t, k) => (k in t ? t[k] : (t[k] = () => make2d())), set: (t, k, v) => { t[k] = v; return true; } });
+// The 2D context: every member the canvas API has is declared (a read of any other member throws); the drawing methods do nothing
+const CTX_METHODS = ['arc', 'arcTo', 'beginPath', 'bezierCurveTo', 'clearRect', 'clip', 'closePath', 'createLinearGradient', 'createPattern',
+  'createRadialGradient', 'drawImage', 'ellipse', 'fill', 'fillRect', 'fillText', 'getImageData', 'getLineDash', 'getTransform',
+  'isPointInPath', 'isPointInStroke', 'lineTo', 'measureText', 'moveTo', 'putImageData', 'quadraticCurveTo', 'rect', 'resetTransform',
+  'restore', 'roundRect', 'rotate', 'save', 'scale', 'setLineDash', 'setTransform', 'stroke', 'strokeRect', 'strokeText', 'transform',
+  'translate'];
+const CTX_PROPS = { fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter', lineDashOffset: 0,
+  font: '10px sans-serif', textAlign: 'start', textBaseline: 'alphabetic', direction: 'inherit', globalAlpha: 1,
+  globalCompositeOperation: 'source-over', imageSmoothingEnabled: true, shadowBlur: 0, shadowColor: 'rgba(0, 0, 0, 0)',
+  shadowOffsetX: 0, shadowOffsetY: 0, filter: 'none' };
+function ctx2d(canvas) {
+  const obj = { canvas, ...CTX_PROPS };
+  for (const m of CTX_METHODS) obj[m] = () => ({ width: 0, data: [], addColorStop() {} });
+  return declared('canvas.getContext("2d")', obj, ['canvas', ...CTX_METHODS, ...Object.keys(CTX_PROPS)]);
+}
 const createElement = document.createElement.bind(document);
-document.createElement = (tag) => { const e = createElement(tag); if (tag === 'canvas') e.getContext = () => make2d(); return e; }; // (a 2D canvas, never drawn)
+document.createElement = (tag) => { const e = createElement(tag); if (tag === 'canvas') e.getContext = () => ctx2d(e); return e; };
 globalThis.location = { search: '' };
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.MutationObserver ??= class { observe() {} disconnect() {} }; // hwc's token cache watches the theme
 globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
 globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} };
-globalThis.requestAnimationFrame ??= () => 0; // a chart's frame is never run: the snapshot reads members, not pixels
+// requestAnimationFrame is a no-op: a frame loop never runs in this snapshot, so the rAF-driven paths (a chart's redraw, a
+// drag's per-frame stream) are not reached; the snapshot reads the members the page declares, not pixels or frames
+globalThis.requestAnimationFrame ??= () => 0;
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280, innerHeight: 800, addEventListener() {} };
 
