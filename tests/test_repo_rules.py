@@ -348,3 +348,11 @@ def test_every_golden_has_a_reader() -> None:
         if not any(p.fullmatch(name) for p in pats):
             orphans.append(f.relative_to(ROOT).as_posix())
     assert not orphans, f"golden records with no reader (delete them, or restore the test): {orphans}"
+
+
+def test_pyproject_names_existing_test_files() -> None:
+    """pyproject.toml's prose names test files as examples (the golden marker's example): each named file exists, so a reader
+    is not sent to a name that was deleted (test_fwsend_pin.py, 3f31b2b5)."""
+    named = set(re.findall(r"\btest_[A-Za-z0-9_]+\.py\b", (ROOT / "pyproject.toml").read_text()))
+    missing = sorted(n for n in named if not (ROOT / "tests" / n).is_file())
+    assert not missing, f"pyproject.toml names test files that do not exist: {missing}"
