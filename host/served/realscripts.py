@@ -195,7 +195,8 @@ def stop(live) -> None:
     a Hold at the setpoint, the trial ended as stopped. A certification under way (a start's or a Go's, its Watch set until its drive
     returns) is cancelled: its worker call stops at its next sample and what it returns is not installed (`_ask` refuses the command), and
     the start is voided by its Stop epoch (`drive`), even when the drive has already installed the mode. Nothing driving and nothing
-    certifying: refused."""
+    certifying: refused. A Stop while only a certification runs (nothing driving yet) cancels it and succeeds: there is nothing to hold, and the
+    cancel is the stop. The words and this docstring say the same thing (pinned by test_certify_watch)."""
     watch = live.planning
     if watch is not None:
         watch.cancel()

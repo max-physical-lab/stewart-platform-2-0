@@ -396,3 +396,14 @@ def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monk
     with pytest.raises(RuntimeError):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.planning is None, "a failed start left a stale planning Watch behind"
+
+
+def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
+    """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
+    watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
+    holds: list = []
+    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold())),
+                           hold=lambda *a, **k: holds.append(a))
+    realscripts.stop(live)
+    assert watch.stopped, "the certification was not cancelled"
+    assert holds == [], "a Stop with nothing driving held nothing"
