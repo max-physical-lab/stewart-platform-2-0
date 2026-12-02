@@ -1,82 +1,98 @@
-// The readiness pushed while the page boots (web/control/start.js: the panels do not exist yet) is kept and handed to the panels once they
-// are built, so Balance does not stay locked 'Enable it first' after the power came on. Uses the real modebar and status modules, as the
-// page does (lockModes, newer, gateFrom, whyNot). Also: a new session's hello drops the old session's pushes, and after a reconnect a
-// hello with a lower revision replaces the stale document (web/control/main.js: the hello assigns the document; `newer` is for pushes).
+// The page's readiness routing, tested on the functions the real pages call: readinessRouter (web/control/earlyready.js, start.js),
+// adoptHello and newer (modebar.js, main.js), lockModes and the gate (gate/gate.js). Balance must unlock with no reload when the
+// host's push came in the boot window, and a stale session's push must not replay. The wiring of the pages to these functions is
+// pinned by reading their source (a page with side effects is not imported here), as tests/control_bus.test.mjs does.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { earlyReadiness } from '../web/control/earlyready.js';
-import { lockModes, newer } from '../web/control/modebar.js';
+import { fileURLToPath } from 'node:url';
+import { readinessRouter } from '../web/control/earlyready.js';
+import { adoptHello, lockModes, newer } from '../web/control/modebar.js';
 import { createGate } from '../web/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
 
 const OFF = 'the machine is off: Enable it first';
-const helloOff = { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } };
+const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
-// what the bar shows for `balance` with this readiness: the page's gate (the link is up, power per the readiness), as main.js builds it
-const gateOf = (readiness) => createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness, row: rowOf }));
-function paint(ready) {
-  let reason = null;
-  lockModes({ lock: (fn) => { reason = fn; } }, gateOf(ready).why);
-  return reason('balance');
-}
+const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
-// the page's panels as main.js builds them: `ready` is main's variable; readiness() is main's `readiness` handler
+// the page's panels as main.js drives them: its `ready` variable, set by hello (adoptHello) and by a push (newer)
 function panels() {
   let ready = null;
   return {
-    hello: (doc) => { ready = doc; }, // hello.readiness is the document
+    hello: (m) => { ready = adoptHello(m); },
     readiness: (r) => { ready = newer(ready, r); },
-    lock: () => paint(ready),
+    lockOf: () => {
+      let reason = null;
+      const gate = createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: ready, row: rowOf }));
+      lockModes({ lock: (fn) => { reason = fn; } }, gate.why);
+      return reason('balance');
+    },
   };
 }
 
-test('a push that arrives before the panels exist is applied once they are built: Balance unlocks with no reload', () => {
-  const early = earlyReadiness();
-  early.hello(helloOff); // the boot window: hello, then the power comes on and the host pushes
-  early.push(pushedOn);
+test('a push that comes in the boot window is applied once the panels exist: Balance unlocks with no reload', () => {
+  const r = readinessRouter();
   const ui = panels();
+  r.hello();
+  r.push(pushedOn); // the power came on before the panels: kept
   ui.hello(helloOff);
-  assert.equal(ui.lock(), OFF, 'the hello document alone is locked');
-  early.flush(ui);
-  assert.equal(ui.lock(), null, 'the buffered push unlocks it');
+  assert.equal(ui.lockOf(), OFF, 'hello alone is locked');
+  r.built(ui);
+  assert.equal(ui.lockOf(), null, 'the kept push unlocks it');
 });
 
-test('without the buffer the boot-window push is lost: Balance stays locked (the bug)', () => {
+test('with the panels up a push goes straight to them', () => {
+  const r = readinessRouter();
   const ui = panels();
   ui.hello(helloOff);
-  // the push arrived while ui was null and nothing kept it
-  assert.equal(ui.lock(), OFF);
+  r.built(ui);
+  r.push(pushedOn);
+  assert.equal(ui.lockOf(), null);
 });
 
-test('the newest of several boot-window pushes is the one applied', () => {
-  const early = earlyReadiness();
-  early.hello(helloOff);
-  early.push({ rev: 3, modes: { balance: { ok: false, missing: [{ code: 'lease', why: 'lease' }] } } });
-  early.push(pushedOn); // rev 2 after rev 3 would be older: never wins
+test('the newest of several boot-window pushes is the one applied; an older one never wins', () => {
+  const r = readinessRouter();
   const ui = panels();
+  r.hello();
+  r.push({ rev: 3, modes: { balance: { ok: false, missing: [{ code: 'lease', why: 'lease' }] } } });
+  r.push(pushedOn); // rev 2 after rev 3: older
   ui.hello(helloOff);
-  early.flush(ui);
-  assert.equal(ui.lock(), 'lease');
+  r.built(ui);
+  assert.equal(ui.lockOf(), 'lease');
 });
 
-test('a new session\'s hello drops the old session\'s buffered push (a stale page never replays it)', () => {
-  const early = earlyReadiness();
-  early.hello(helloOff);
-  early.push(pushedOn); // session 1 pushed it, then the line dropped
-  early.hello({ rev: 1 }); // session 2's hello: the old push is not replayed
+test('a new session\'s hello drops the old session\'s kept push (a stale page never replays it)', () => {
+  const r = readinessRouter();
   const ui = panels();
+  r.hello();
+  r.push(pushedOn); // session 1 pushed it, then the line dropped
+  r.hello(); // session 2
   ui.hello(helloOff);
-  early.flush(ui);
-  assert.equal(ui.lock(), OFF, 'flush replays nothing: the new hello alone decides');
+  r.built(ui);
+  assert.equal(ui.lockOf(), OFF, 'the new hello alone decides');
 });
 
-test('after a reconnect a hello with a lower rev replaces the stale document (the hello assigns; newer is for pushes)', () => {
-  // the page held session 1's document at rev 9 (power on); session 2 is a new host with its revisions from 1 and power off
+test('after a reconnect a hello with a lower rev replaces the stale document (adoptHello; newer keeps the stale one)', () => {
   const stale = { rev: 9, modes: { balance: { ok: true, missing: [] } } };
-  const hello2 = { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } };
-  let ready = stale; // the page's held document
-  ready = hello2; // main.js's hello handler: `ready = m.readiness`, not newer(ready, hello)
-  assert.equal(paint(ready), OFF);
-  // the documented hazard: newer() would keep the stale rev-9 document, so the hello must assign
-  assert.equal(newer(stale, hello2).rev, 9);
+  const ui = panels();
+  ui.readiness(stale);
+  assert.equal(ui.lockOf(), null);
+  ui.hello(helloOff); // session 2 starts again at rev 1, power off
+  assert.equal(ui.lockOf(), OFF);
+  assert.equal(newer(stale, helloOff.readiness).rev, 9, 'the hazard: newer would keep rev 9, so the hello must adopt');
+});
+
+test('wiring: main.js adopts the hello document and keeps newer for pushes', () => {
+  const main = src('../web/control/main.js');
+  assert.match(main, /ready = adoptHello\(m\)/, 'the hello is adopted');
+  assert.doesNotMatch(main, /ready = newer\(ready, m\.readiness\)/, 'a hello must not be merged with newer');
+  assert.match(main, /readiness: \(r\) => \{ ready = newer\(ready, r\); lock\(\); \}/, 'a push is merged with newer');
+});
+
+test('wiring: start.js routes every push through the router, hello resets it, the panels get the kept push at build', () => {
+  const start = src('../web/control/start.js');
+  assert.match(start, /onReadiness: \(r\) => readiness\.push\(r\)/, 'every push goes through the router');
+  assert.match(start, /readiness\.hello\(\);/, 'a new session resets it');
+  assert.match(start, /ui\.hello\(hello\);\s*readiness\.built\(ui\);/, 'the kept push is applied right after the panels are built');
 });

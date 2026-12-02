@@ -20,5 +20,8 @@ export function lockModes(bar, why) {
   bar.lock((name) => why(`mode:${name}`)); // gate/gate.js: the mode's row (lease, power, pause, link), then its readiness
 }
 
+// the document a hello carries, adopted as it is (not newer): a new session's revisions start again, so a lower rev replaces the stale one
+export const adoptHello = (hello) => hello?.readiness ?? null;
+
 // the newer of two readiness documents (a message may come before or after a hello's)
 export const newer = (a, b) => (!a || (b && (b.rev ?? 0) >= (a.rev ?? 0)) ? b : a);

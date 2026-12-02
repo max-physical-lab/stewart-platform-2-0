@@ -191,7 +191,7 @@ export const UNITS = {
     hello: ['lead.hello'],
   } },
   'bus:modes': { calls: {
-    hello: ['modeNames'],
+    hello: ['modeNames', 'adoptHello'],
   } },
   'bus:verbs': { calls: {
     hello: ['setVerbs'],

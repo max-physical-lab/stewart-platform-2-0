@@ -29,7 +29,7 @@ import { inspectPanel } from './inspect.js';
 import { fail } from './loader.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
-import { lockModes, modeList, newer } from './modebar.js';
+import { adoptHello, lockModes, modeList, newer } from './modebar.js';
 import { createGate } from './gate/gate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
@@ -206,7 +206,7 @@ function build(app, link, first) {
   bus.add('reload', { hello: [P, (m) => reload.hello(m.build)] });
   bus.add('words', { hello: [P, (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); }] });
   bus.add('lead', { hello: [P, (m) => lead.hello(m.you)] });
-  bus.add('modes', { hello: [P, (m) => { modes = modeNames(m); ready = m.readiness; }] }); // hello.modes: the host's registry (host/contract/modereg.py MODES); hello assigns readiness, not newer (control_readiness_boot)
+  bus.add('modes', { hello: [P, (m) => { modes = modeNames(m); ready = adoptHello(m); }] }); // hello.modes: the host's registry (host/contract/modereg.py MODES)
   bus.add('verbs', { hello: [P, (m) => setVerbs(m.verbs)] }); // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
   bus.add('lease', { hello: [P, (m) => { lease.hello(m); pill.hello(m); }], frame: [F.lease, (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); }] });
   bus.add('power', { hello: [P, (m) => power.hello(m)], frame: [F.power, (f) => power.frame(f.host.power, f.power_can)] }); // host/safety/powerrules.py

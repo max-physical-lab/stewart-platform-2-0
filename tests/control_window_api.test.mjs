@@ -80,7 +80,8 @@ test('SNAPSHOT: every object build() leaves in a top-level name, and the nested 
 });
 
 test('API: the object build() returns has the keys start.js calls, and only those', () => {
-  const start = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
+  // the page's callers of its API: start.js, and the readiness router that the boot hands the panels to (earlyready.js)
+  const start = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8') + readFileSync(new URL('../web/control/earlyready.js', import.meta.url), 'utf8');
   const used = new Set([...start.matchAll(/\bui\??\.(\w+)/g)].map((m) => m[1]));
   sameSet('returned API vs API', API, Object.keys(page.api));
   sameSet('start.js calls vs API', API, [...used]);
