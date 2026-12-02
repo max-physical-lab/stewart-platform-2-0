@@ -14,6 +14,7 @@ import subprocess
 import threading
 import time
 import sys
+from collections import deque
 from pathlib import Path
 
 from host.calrun import boardrec
@@ -24,28 +25,75 @@ from host.contract.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 
 
+TAIL = 4  # the output's last lines a failed job's state says (what it printed last)
+TAIL_CHARS = 300
+
+
+class LensRecord:
+    """calrun.lens.record: camd records a lens run for `seconds` (camd's own clock: its recording ends then). The hub says how far it has run
+    (measured wall time) and that it is over; one at a time (a second is refused); Stop asks camd to stop (its frames so far are kept)."""
+
+    def __init__(self):
+        self.name: str | None = None
+        self.seconds, self.t0, self.ended = 0, 0.0, ""  # ended: "stopped" once Stop came
+
+    def state(self) -> str:
+        if self.name is None:
+            return "idle"
+        if self.ended:
+            return self.ended
+        return "running" if time.monotonic() - self.t0 < self.seconds else "done"
+
+    def view(self) -> dict:
+        elapsed = 0.0 if self.name is None else time.monotonic() - self.t0
+        return {"jid": f"lens-{self.name}", "state": self.state(), "stage": "recording", "fraction": min(1.0, elapsed / self.seconds) if self.seconds else 0.0,
+                "log": "", "determinate": True}
+
+
+LENS = LensRecord()
+
+
+def _camd(path: str) -> dict:
+    """camd's answer, or a refusal naming camd (not a raw connection error)."""
+    try:
+        return boardrec.camd_post(path)
+    except OSError as e:
+        raise ValueError(f"camd is not answering: {e}") from None
+
+
 def lens_record(msg: dict) -> dict:
-    """calrun.lens.record: camd records a lens run (mode lens) for the operator's hand-held board; no machine moves."""
-    name = str(msg.get("name", ""))
-    if not paths.RECORD_NAME.match(name):
+    """calrun.lens.record: camd records a lens run (mode lens) for the operator's hand-held board; no machine moves. Refused (ValueError)
+    before camd is asked: a name that is not a string of the record's kind (a missing or null name is no name), a length out of range, a
+    lens run under way."""
+    name = msg.get("name")
+    if not isinstance(name, str) or not paths.RECORD_NAME.match(name):
         raise ValueError(f"calrun.lens.record: name {name!r}: letters, digits, _ - . (at most 64)")
     seconds = int(msg.get("seconds", LENS_SECONDS_DEFAULT))
     if not LENS_SECONDS[0] <= seconds <= LENS_SECONDS[1]:
         raise ValueError(f"calrun.lens.record: seconds {LENS_SECONDS[0]}..{LENS_SECONDS[1]}")
-    got = boardrec.camd_post(f"/record?name={name}&mode=lens&seconds={seconds}")
+    if LENS.state() == "running":
+        raise ValueError(f"calrun.lens.record: lens record {LENS.name} is under way: wait for it, or stop it")
+    got = _camd(f"/record?name={name}&mode=lens&seconds={seconds}")
     if not got.get("ok"):
         raise ValueError(f"camd: {got.get('msg', 'refused')}")
+    LENS.name, LENS.seconds, LENS.t0, LENS.ended = name, seconds, time.monotonic(), ""
     return {"name": name, "seconds": seconds, "msg": got.get("msg", "")}
 
 
 class Job:
-    def __init__(self, jid: str, argv: list[str], log: Path, cwd: Path | None = None):
+    def __init__(self, jid: str, argv: list[str], log: Path, cwd: Path | None = None, determinate: bool = True):
         self.jid, self.argv, self.log, self.cwd = jid, argv, log, cwd
         self.state = "idle"
         self.stage, self.fraction = "", 0.0
+        self.determinate = determinate  # its PROGRESS fractions are measured; False: it prints none (the page says indeterminate)
+        self.tail: deque[str] = deque(maxlen=TAIL)  # its last output lines (not PROGRESS): a failure says what it printed last
         self.proc: subprocess.Popen | None = None
         self.started = 0.0
         self.stopped = False
+
+    def _failed(self, why: str) -> str:
+        said = " | ".join(x for x in self.tail if x)[-TAIL_CHARS:]
+        return f"{why}: {said}" if said else why
 
     def start(self) -> None:
         self.log.parent.mkdir(parents=True, exist_ok=True)
@@ -67,6 +115,8 @@ class Job:
                 f.flush()
                 if (m := PROGRESS.match(line)) is not None:
                     self.stage, self.fraction = m.group(1), float(m.group(2))
+                elif line.strip():
+                    self.tail.append(line.strip())
         except Exception as e:  # noqa: BLE001 a reader that dies must not leave the job "running": its session goes, the state says why
             error = e
             kill_group(self.proc.pid, self.proc)
@@ -76,9 +126,9 @@ class Job:
             if self.stopped:
                 self.state = "stopped"
             elif error is not None:
-                self.state = f"failed (reader: {type(error).__name__}: {error})"
+                self.state = self._failed(f"failed (reader: {type(error).__name__}: {error})")
             else:
-                self.state = "done" if code == 0 else f"failed ({code})"
+                self.state = "done" if code == 0 else self._failed(f"failed ({code})")
 
     def stop(self) -> None:
         """Kill the job's session (SIGTERM, then SIGKILL): its reader ends it as `stopped` once the child is reaped."""
@@ -88,7 +138,8 @@ class Job:
         kill_group(self.proc.pid)  # (the reader thread reaps the leader)
 
     def view(self) -> dict:
-        return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log)}
+        return {"jid": self.jid, "state": self.state, "stage": self.stage, "fraction": self.fraction, "log": str(self.log),
+                "determinate": self.determinate}
 
 
 class Jobs:
@@ -98,11 +149,11 @@ class Jobs:
         self.current: Job | None = None
         self._n = 0
 
-    def start(self, argv: list[str], log_dir: Path, cwd: Path | None = None) -> Job:
+    def start(self, argv: list[str], log_dir: Path, cwd: Path | None = None, determinate: bool = True) -> Job:
         if self.current is not None and self.current.state == "running":
             raise ValueError(f"a calibration job is under way ({self.current.jid}): wait for it")
         self._n += 1
-        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log", cwd)
+        job = Job(f"cal-{self._n}", argv, log_dir / f"cal-{self._n}.log", cwd, determinate)
         job.start()
         self.current = job
         return job
@@ -113,11 +164,23 @@ class Jobs:
             self.current.stop()
 
 
+def stop() -> dict | None:
+    """calrun.job.stop: the lens record under way is stopped (camd's /stop, its frames kept), else the calibration job (its session killed).
+    -> the job's view as it is now (None: no job)."""
+    if LENS.state() == "running":
+        _camd("/stop")
+        LENS.ended = "stopped"
+        return LENS.view()
+    _JOBS.stop()
+    return job_view()
+
+
 # ---- the fit (calrun.fit): the scripts' own numbers, under lane.sh; the hub only starts them and reads their progress ----
 ROOT = Path(__file__).resolve().parents[2]
 FIT_STEPS = ("lens", "selfcal", "baseline", "geom")  # boardcal's lens and selfcal, skipwatch's baseline, the geometric identification
 FIT_MODULE = {"lens": "host.calrun.boardcal", "selfcal": "host.calrun.boardcal", "baseline": "host.calrun.skipwatch", "geom": "host.cal.geomfit"}
 FIT_GB = 4.0  # GB the fit lane is given (lane.sh -m; a measured value should replace this one)
+PROGRESS_FITS = ("selfcal", "baseline", "geom")  # the fits that print PROGRESS (lens is one solve: its progress is indeterminate)
 _JOBS = Jobs()
 
 
@@ -135,7 +198,7 @@ def fit(step: str, recs: str) -> dict:
         raise ValueError("calrun.fit: recs: one or more recording names, comma-separated")
     base = paths.board_dir() / "geom" if step == "geom" else paths.board_dir()  # (geom: host/analysis/geomrec.py's records)
     dirs = [str(base / r) for r in names]
-    job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT)
+    job = _JOBS.start(fit_argv(step, dirs), paths.logs_dir(), cwd=ROOT, determinate=step in PROGRESS_FITS)
     return job.view()
 
 
@@ -157,11 +220,15 @@ def step_run(step: str, name: str) -> dict:
     """calrun.step.run: the analysis of the named dossier (a slug under the board directory). One job at a time (Jobs.start refuses)."""
     if not paths.RECORD_NAME.match(name):
         raise ValueError("calrun.step.run: name: a dossier's name")
-    job = _JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT)
+    job = _JOBS.start(step_argv(step, str(paths.board_dir() / name)), paths.logs_dir(), cwd=ROOT, determinate=False)
     return job.view()
 
 
 def job_view() -> dict | None:
-    """cal.job: the current (or last) job's state and progress: what a page waits on (wait_job's `frame.cal.job`)."""
-    return None if _JOBS.current is None else _JOBS.current.view()
+    """cal.job: the current (or last) job's state and progress: what a page waits on (wait_job's `frame.cal.job`). A lens record is the
+    job when it is the latest thing started."""
+    job = None if _JOBS.current is None else _JOBS.current.view()
+    if LENS.name is not None and (_JOBS.current is None or LENS.t0 >= _JOBS.current.started):
+        return LENS.view()
+    return job
 

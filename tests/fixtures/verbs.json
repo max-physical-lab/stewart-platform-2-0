@@ -419,6 +419,11 @@
   }
  },
  {
+  "verb": "calrun.job.stop",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "calrun.step.run",
   "widget": null,
   "args": {

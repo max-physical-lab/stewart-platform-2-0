@@ -121,8 +121,14 @@ def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intr
     return p
 
 
-def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: Intrinsics, iters: int = 12):
-    """(params (16: camera 6, placement 4, z 6 rad), their covariance at the residual's rms, rms px, per-still rms px)."""
+def progress(stage: str, f: float) -> None:
+    """A fit's progress to the job (host/calrun/caljobs.py reads the PROGRESS lines)."""
+    print(f"PROGRESS {stage} {f:.2f}", flush=True)
+
+
+def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: Intrinsics, iters: int = 12, report=lambda s, f: None):
+    """(params (16: camera 6, placement 4, z 6 rad), their covariance at the residual's rms, rms px, per-still rms px). `report(stage, f)`: the
+    fraction of the iteration budget used (the Gauss-Newton loop's own count), 1.0 when it is over."""
     cam1, base = lens(cam0, target, intr.through_cover), nominal(target, cam0.plate_top, cam0.plate_t)
     obs = [(s.q, s.ids, to_model(intr, s.px, cam0)) for s in sts]
     p = first_guess(cam0, ik, target, sts[0], intr)
@@ -136,13 +142,15 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
                                for (q, ids, _), g in zip(obs, guess, strict=True)])
 
     J = np.zeros((len(y), 16))
-    for _ in range(iters):
+    for k in range(iters):
         r0 = f(p)
         J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), STEP, strict=True)], 1)
         step = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         p = p + step
+        report("selfcal", (k + 1) / iters)
         if np.abs(step / STEP).max() < 1e-2:
             break
+    report("selfcal", 1.0)
     r = y - f(p)
     rms = float(np.sqrt(np.mean(r ** 2)))
     sizes = np.cumsum([0] + [2 * len(ids) for _, ids, _ in obs])
@@ -207,7 +215,7 @@ def main(argv: list[str] | None = None) -> None:
             pose, _, rms = BH.plate_pose(cad, cam0, s.ids, to_model(intr, s.px, cam0))
             print(BH.report(BH.legs(ik, pose, s.q, **BH.COARSE), pose, rms))
         return
-    p, cov, rms, per = selfcal(cam0, ik, target, sts, intr)
+    p, cov, rms, per = selfcal(cam0, ik, target, sts, intr, report=progress)
     z_sd = np.sqrt(np.diag(cov)[10:])
     print(f"rms {rms:.3f} px (per still {np.round(per, 2).tolist()})\ncamera eye {p[:3].round(2)} mm, turn {p[3:6].round(3)} deg; "
           f"board {p[6:8].round(2)} mm, yaw {p[8]:.3f} deg, scale {p[9]:+.5f}")

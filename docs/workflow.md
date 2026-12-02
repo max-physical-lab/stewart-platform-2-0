@@ -79,7 +79,7 @@
 | 模組 | 做什麼 | 碰機器？ | 寫校準？ | 由哪個動詞涵蓋 |
 |---|---|---|---|---|
 | `calcli` | 校準檔：`status`／`history`／`diff`／`bench` 唯讀；`restore`（需 `--expect-rev`）、`restamp`、`trim-discard`、`adopt` 寫入 | 否（寫入經 `CalStore`；hub 持有該校準檔時拒絕，見下段） | 是 | `restore` → `calrun.restore`（hub 內、馬達關閉時）；其餘無 |
-| `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record` |
+| `boardcal` | 相機資料離線擬合：`lens`（內參）、`turns`（只報告）、`selfcal`（零位、相機、板子） | 否（讀 camd 錄製檔） | `lens`、`selfcal` | `calrun.fit`（job：lens／selfcal）；錄製用 `calrun.lens.record`、`calrun.record`；停止 job 或 lens 錄製 `calrun.job.stop` |
 | `boardhome` | 單張靜止影格 → 各曲柄真角度（離線讀取） | 否 | 否（只讀 store） | 無（其函式供 `boardcal` 使用；`calrun.zero.apply` 的來源只有 manual／skip／landing） |
 | `boardrun` | 板子校正靜止姿態與段落規劃（`plan`，純計算） | 否 | 否 | 驅動姿態：`calrun.board.record`（hub） |
 | `skipwatch` | 跳齒監看基線（`baseline`，離線擬合） | 否 | 是（`board.model`，`expect_rev`） | `calrun.fit`（job：baseline）；即時監看 `calrun.skip.watch` |

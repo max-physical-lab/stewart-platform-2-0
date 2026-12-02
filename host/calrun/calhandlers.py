@@ -68,6 +68,12 @@ def lens_record(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, caljobs.lens_record(msg))
 
 
+def job_stop(live, page, msg: dict) -> None:
+    """calrun.job.stop: the calibration job (its session) or the lens record under way (camd's /stop): what was stopped, as it is now."""
+    from host.calrun import caljobs  # lazy: defers aiohttp/numba
+    calreads.answer(live, page, msg, caljobs.stop())
+
+
 def fit(live, page, msg: dict) -> None:
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
     calreads.answer(live, page, msg, caljobs.fit(str(msg["step"]), str(msg["recs"])))
@@ -106,6 +112,7 @@ REAL = {
     "calrun.vision.follow": vision_follow,
     "calrun.lens.record": lens_record,
     "calrun.fit": fit,
+    "calrun.job.stop": job_stop,
     "calrun.step.run": step_run,
     "calrun.board.record": board_record,
     "calrun.skip.watch": skip_watch,

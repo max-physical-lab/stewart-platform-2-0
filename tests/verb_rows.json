@@ -342,6 +342,16 @@
   },
   {
     "type": "calrun",
+    "action": "job.stop",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "cal job-stop",
+    "args": {},
+    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped"
+  },
+  {
+    "type": "calrun",
     "action": "step.run",
     "lease": "lease",
     "urgent": false,

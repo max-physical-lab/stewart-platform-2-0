@@ -104,8 +104,10 @@ class Model:
         return np.degrees(e), float(np.sqrt(np.mean((y - f(e)) ** 2)))
 
 
-def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15) -> Baseline:
-    """Pooled fit: camera 6 + board 4 + rods 6, the cranks at their calibration (the recordings' q); started from selfcal."""
+def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15,
+                 report=lambda s, f: None) -> Baseline:
+    """Pooled fit: camera 6 + board 4 + rods 6, the cranks at their calibration (the recordings' q); started from selfcal. `report(stage, f)`:
+    the fraction of the iteration budget used (1.0 when the loop is over)."""
     target = target or Target()
     cam0, ik, t = Camera(rig), CrankIK(rig), target
     p0 = BC.selfcal(cam0, ik, t, recs[0][0], recs[0][1])[0]
@@ -122,13 +124,15 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
         k, c, L = with_rods(ik, p[10:]), moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
         return np.concatenate([pixels(k.forward(q, guess=g, chord=False), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
-    for _ in range(iters):
+    for k in range(iters):
         r0 = f(p)
         J = np.stack([(f(p + h * e) - r0) / h for e, h in zip(np.eye(16), step, strict=True)], 1)
         st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
         p = p + st
+        report("baseline", (k + 1) / iters)
         if np.abs(st / step).max() < 1e-2:
             break
+    report("baseline", 1.0)
     rms = float(np.sqrt(np.mean((y - f(p)) ** 2)))
     return Baseline(p[:6].tolist(), p[6:10].tolist(), p[10:].tolist(), recs[-1][1].to_json(), rms, len(obs), asdict(target))
 
@@ -167,7 +171,7 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(f"skipwatch: {e}") from None
         basis = BS.basis_of(doc)
-        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], Target(square=a.square))
+        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], Target(square=a.square), report=BC.progress)
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         model = {"cam": bl.cam, "board": bl.board, "rod_mm": bl.rod_mm, "rms_px": bl.rms_px, "stills": bl.stills,
                  "recs": [d.name for d in a.recs], "lens_sha": BS.lens_sha(intr), "rig_sha": hashlib.sha256(rig_raw).hexdigest(),

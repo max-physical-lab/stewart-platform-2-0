@@ -176,3 +176,16 @@ def test_still_q_from_theta_matches_legs_limits():
     assert np.allclose(to_target("crank", np.degrees(row["q"])), th, atol=1e-9)
     hub = {"t": 0.0, "q": [0.1] * 6, "ids": [], "px": []}
     assert BC.rows_q([hub])[0]["q"] == [0.1] * 6  # the hub's rows carry q already: passed through
+
+
+def test_selfcal_reports_its_iteration_budget_monotone_and_ends_at_one(rig_json):
+    """The fit's progress (the job's PROGRESS lines) is the Gauss-Newton loop's own count: each step reports the share of the budget used,
+    never back, and the fit is reported over (1.0) whether it converged early or ran out."""
+    rows, _, intr = _recording(rig_json, 1)
+    seen: list[tuple[str, float]] = []
+    BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr, iters=12,
+               report=lambda stage, f: seen.append((stage, f)))
+    fs = [f for _, f in seen]
+    assert len(fs) >= 2 and fs[0] < 1.0 and fs == sorted(fs) and fs[-1] == 1.0, fs  # (a loop report, then the end)
+    assert {s for s, _ in seen} == {"selfcal"}
+    assert all(0 < f <= 1.0 for f in fs)
