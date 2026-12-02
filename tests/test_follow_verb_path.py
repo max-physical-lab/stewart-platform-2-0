@@ -34,29 +34,30 @@ def _live(crank: Any) -> Any:
 def _stubs(monkeypatch):
     monkeypatch.setattr(visioncal.VisionCal, "set_live", lambda self, on: setattr(self, "on", bool(on)))  # the camera thread: stubbed
     monkeypatch.setattr(calhandlers.calreads, "answer", lambda *a, **k: None)
-    monkeypatch.setattr(calhandlers, "issuer", lambda live, page: (None, "page #1"))
     monkeypatch.setattr(visioncal, "verb", lambda live, msg: {})
 
 
 def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
-    """The verb path: the row, then the registry's handler, which reaches the vision calibration through live.vision."""
+    """The verb path, as the served machine runs a page's command: the row, then realcmd.run (the lease's look, the registry's handler), which
+    reaches the vision calibration through live.vision. The issuer is the real one (calhandlers.issuer), not a stub (round 7 review, item i)."""
     row = verbs.find(msg)
     assert row is not None and row.name == "calrun.vision.follow", "the command is not the calrun.vision.follow row"
-    handler = verbs.handler_for(calhandlers.REAL, msg)
-    assert handler is calhandlers.vision_follow
+    assert verbs.handler_for(calhandlers.REAL, msg) is calhandlers.vision_follow
+    from host.served import realcmd
     from host.served.reallive import RealLive
 
     live: Any = object.__new__(RealLive)  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
     live.vision, live.crank, live.session = vision, crank, vision.live.session
     live._stop_epoch, live._stops, live._cmd = 0, threading.Lock(), threading.local()
-    live.lease = None
-    handler(live, 1, msg)
+    live.lease, live.policy = None, verbs.policy_for("real")
+    realcmd.run(live, 1, msg)
 
 
 def test_platform_rig_follow_on_then_off_through_the_verb_path(_stubs):
     vc = _live(crank=None)
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": True})
     assert vc.follow.on is True and vc.on is True, "Follow did not turn on through the verb path"
+    assert vc.follow.issuer == (None, "page #1"), "the page that turned Follow on did not reach VisionCal (set_follow dropped the issuer)"
     _dispatch(vc, {"type": "calrun", "action": "vision.follow", "on": False})
     assert vc.follow.on is False, "Follow did not turn off through the verb path"
 
@@ -89,7 +90,8 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     live._stop_epoch, live._stops, live._cmd = 0, _t.Lock(), _t.local()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     handler = verbs.handler_for(calhandlers.REAL, msg)
-    assert handler is not None and verbs.find(msg).name == "calrun.trim"
+    row = verbs.find(msg)
+    assert handler is not None and row is not None and row.name == "calrun.trim"
     # the command is admitted at stop count 0 (its _run sets the thread's epoch); a Stop lands before the write takes the lock
     live._cmd.epoch = 0
     live._stop_epoch = 1

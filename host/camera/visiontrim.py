@@ -35,6 +35,12 @@ EVENTS = 200  # increments kept for the page
 
 
 class VisionTrim:
+    """Follow: each batch of N trusted rows is one estimate, and its legs' zeros move by it (caltrim.trim, checked against the batch's Stop
+    epoch). DECISION (round 7): a Stop voids the batch (the check), and the freeze holds the machine. A Follow turned OFF by a page (not a
+    Stop) can still land the one estimate its batch already decided: it is a correction the page asked to stop only after it was made,
+    bounded by one batch, and it moves nothing a Stop would hold. Stopping it sooner would need the check under VisionTrim's lock, which
+    the runner's lock order does not allow (the increment runs under the runner's lock)."""
+
     def __init__(self, live, clock=time.monotonic):
         self.live, self.clock = live, clock
         self.on = False
