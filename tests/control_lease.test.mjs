@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -44,6 +45,10 @@ test('Take control: two presses within ARM_MS hand it over; one press claims a l
   take.dispatch('click');
   assert.deepEqual(sent, [{ type: 'claim', action: 'take', who: WHO }]);
   l.frame(F(7, 0));
+  const before = sent.length;
+  take.dispatch('click'); // the take still waits (no frame showed us holding): busy, its press is swallowed
+  assert.equal(sent.length, before, 'a press while the take waits does not re-send');
+  inflight.clear(); // the take's wait lapses here (no frame or reply came)
   take.dispatch('click');
   assert.deepEqual(sent.at(-1), { type: 'claim', who: WHO });
   l.frame(F(3));
