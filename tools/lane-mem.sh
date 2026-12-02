@@ -32,6 +32,17 @@ mkdir -p "$jobs" "$paused"
 job_add() {  # job_add <slots>: this lane.sh is a running job (written whole: a reader never sees half of it)
   echo "$1 $(plat_now) $(plat_pstart $$)" >"$jobs/.$$" && mv -f "$jobs/.$$" "$jobs/$$"
 }
+job_unique_kb() {  # job_unique_kb <pid>: the KB the job's tree holds, each page once (#133: summed RSS counts a page a forked child shares in every
+  # process). macOS: the tree's phys_footprint (dirty and compressed pages: a clean page a child only reads is not in the child's). Linux: the
+  # tree's Pss (a shared page split among its sharers). Empty when neither reads: the report then gives the RSS.
+  local _tree _p
+  _tree="$1 $(plat_tree "$1" | awk '{ print $1 }' | tr '\n' ' ')"
+  if [ -n "${SP2_PLAT_FOOT_FILE:-}" ] || [ "$(plat_os)" = darwin ]; then
+    foot_snap | awk -v t=" $_tree " 'index(t, " " $1 " ") { s += $2; n++ } END { if (n) print s }'
+  else
+    for _p in $_tree; do awk '/^Pss:/ { print $2 }' "/proc/$_p/smaps_rollup" 2>/dev/null; done | awk '{ s += $1; n++ } END { if (n) print s }'
+  fi
+}
 job_del() {  # the entry goes; a record of a stop of this job (its processes are done or going) is continued and dropped
   rm -f "$jobs/$$" "$jobs/.$$"
   [ ! -e "$paused/$$" ] || job_resume "$$"
@@ -253,9 +264,9 @@ report() {  # lane.sh --report: this lane's facts, one line each, changing nothi
   #   machine <name>
   #   mem total_gb <n> avail_gb <n> swap_mb <n> swapping <0|1> load <n> cores <n>
   #   slots total <N> held <n> free <n>
-  #   job <pid> slots <n> admitted <epoch> rss_kb <n> paused <0|1> reason <words_joined_by_underscores|-> cmd <…>
+  #   job <pid> slots <n> admitted <epoch> rss_kb <n> unique_kb <n> paused <0|1> reason <words_joined_by_underscores|-> cmd <…>
   #   wait <ticket> prio <n> slots <n> pid <pid> alive <0|1> age_s <n>
-  local _h=0 _i=0 _snap _st _pid _slots _adm _kb _pd _rs _pz _cmd _t _key _prio _rest _wp _wsl _a _now _t0
+  local _h=0 _i=0 _snap _st _pid _slots _adm _kb _pd _rs _pz _cmd _t _key _prio _rest _wp _wsl _a _now _t0 _u
   echo "machine $(plat_machine)"
   echo "mem total_gb $(plat_memgb) avail_gb $(plat_availgb) swap_mb $(plat_swapused) swapping $(plat_swapping) load $(plat_loadavg) cores $(plat_ncpu)"
   while [ $_i -lt "$N" ]; do lane_slot_free "$dir/$_i.lock" || _h=$((_h + 1)); _i=$((_i + 1)); done
@@ -267,7 +278,8 @@ report() {  # lane.sh --report: this lane's facts, one line each, changing nothi
       _pz=0 _rs=-; _pd="$paused/$_pid"
       if [ -e "$_pd" ]; then _pz=1; _rs=$(sed -n 1p "$_pd" | cut -d' ' -f3- | tr ' ' _); fi
       _cmd=$(ps -o command= -p "$_pid" 2>/dev/null | cut -c1-200)
-      echo "job $_pid slots $_slots admitted $_adm rss_kb $_kb paused $_pz reason $_rs cmd $_cmd"
+      _u=$(job_unique_kb "$_pid")
+      echo "job $_pid slots $_slots admitted $_adm rss_kb $_kb unique_kb ${_u:-$_kb} paused $_pz reason $_rs cmd $_cmd"
     done
   fi
   _now=$(date +%s)
@@ -280,8 +292,8 @@ report() {  # lane.sh --report: this lane's facts, one line each, changing nothi
   done
 }
 memguard_up() {  # one watchdog: in its own session, like guard_up
-  ${lockf_cmd:-lockf} -k -s -t 0 "$dir/memguard.lock" true || return 0
-  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' ${lockf_cmd:-lockf} -k -s -t 0 "$dir/memguard.lock" sh "$0" --memguard \
+  ${lockf_cmd:-$(plat_lockf_cmd "$(dirname "$0")")} -k -s -t 0 "$dir/memguard.lock" true || return 0
+  (perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' ${lockf_cmd:-$(plat_lockf_cmd "$(dirname "$0")")} -k -s -t 0 "$dir/memguard.lock" sh "$0" --memguard \
     </dev/null >/dev/null 2>&1 &)
 }
 
