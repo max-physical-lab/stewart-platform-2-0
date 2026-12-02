@@ -1,4 +1,4 @@
-// Size: 171 lines, over the 150 target (kept whole): one closure: the shot, the world, the gate, the preview timer and the envelope are written by
+// Size: 165 lines, over the 150 target (kept whole): one closure: the shot, the world, the gate, the preview timer and the envelope are written by
 // every control here (presets, pad, rows, die, roll, configure); the pad and the sliders are web/control/catch/pad.js and web/control/catch/range.js, which hold none of it.
 // The Pitcher window (a card on the desk, every mode): the simulated world's
 // hand on the ball — what a person or a launcher does on the real machine:
@@ -18,13 +18,16 @@
 // One card, one closure: the shot, the world and the gate are written by every control here, so the card stays whole (its pad, the
 // physical sliders and the distance words are the modules web/control/catch/pad.js and web/control/catch/range.js: neither holds a shot or the world).
 import { policy } from '../policy.js';
-import { num, show } from 'hwc/ui/format.js';
+import { show } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
 import { inlineNote, reasonLine, stateWord } from '../notice/index.js';
 import { BY, command, presets, randomShot } from './throwspec.js';
 import { makeCard } from '../window/card.js';
 import { pitchPad } from './pad.js';
 import { row } from './range.js';
+import { readoutWords } from './readouts.js';
+import { firstValue, launchVisibility } from './launch.js';
+import { rollPlan } from './envelope.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
 const listed = (list, v) => (v != null && list.includes(v) ? v : null);
@@ -57,7 +60,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const height = row('height', (x) => set({ ...shot, height: x })); // ranges from hello (configure)
   const distance = row('distance', (x) =>
     set({ ...shot, distance: x, by: x && shot.by === 'rest' ? 'apex' : shot.by, value: x && shot.by === 'rest' ? shot.height + 1000 : shot.value }));
-  const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: start(b) }));
+  const by = select('', BY.map((b) => [b, b === 'rest' ? 'from rest' : b]), 'rest', (b) => set({ ...shot, by: b, value: firstValue(b, shot.height) }));
   let rows = {}; // the launch sliders by mode, from the host's table: built by buildLaunch (configure)
   function buildLaunch(range) {
     rows = Object.fromEntries(Object.entries(range).map(([b, r]) => [b, row({ text: `launch ${b}`, hidden: true }, (x) => set({ ...shot, value: x })).range(r)]));
@@ -88,17 +91,11 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       el('div', { class: 'cells four' }, throwBtn,
         flickBtn, pushBtn, placeBtn), reason.root, status.root] });
 
-  function start(b) { // a by's first value for this shot
-    if (b === 'apex') return Math.round(shot.height + 1000);
-    if (b === 'speed') return 8;
-    if (b === 'elevation') return shot.height > 1000 ? -20 : 15;
-    return b === 'time' ? 0.8 : 0;
-  }
   function draw() {
     aimPad.draw(shot);
     height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
     by.set(shot.by); arc.set(shot.arc);
-    for (const [b, r] of Object.entries(rows)) { r.root.hidden = b !== shot.by || shot.value === 'terminal'; if (b === shot.by && shot.value !== 'terminal') r.set(shot.value); }
+    for (const v of launchVisibility(shot, Object.keys(rows))) { rows[v.mode].root.hidden = v.hidden; if (v.write) rows[v.mode].set(shot.value); }
     arc.root.hidden = shot.by !== 'speed';
   }
   function set(s) { shot = s; draw(); ask(); }
@@ -116,9 +113,9 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   }
   function roll() {
     status.set('');
-    if (pool.get() === 'verified' && envelope) { // the host rolls it, as Balance's Monte Carlo draws them (host/world/world.py)
-      sim('drop', { roll: 'verified' }); onThrow(); // and drops it: its sideways speed is no field of the card's throw
-    } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch));
+    const plan = rollPlan({ pool: pool.get(), envelope, launch: world?.launch });
+    if (plan.how === 'host') { sim('drop', { roll: 'verified' }); onThrow(); } // the host rolls and drops it: its sideways speed is no field of the card's throw
+    else if (plan.how === 'random') set(randomShot(plan.envelope, plate, world.launch));
   }
   function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
 
@@ -156,13 +153,10 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     // the host's answer to this page's preview (host/world/pitch.py describe)
     preview(t) {
       status.set('');
-      put(outs.speed, `${num(t.speed / 1000, 1)} m/s`);
-      const l = t.landing;
-      put(outs.time, l ? `${num(l.t, 2)} s` : '–');
-      put(outs.impact, l ? `${num(Math.hypot(...l.v) / 1000, 1)} m/s` : '–');
-      put(outs.where, l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down');
-      stateWord(badge, t.verified ? 'verified for Balance' : 'beyond Balance\'s verified drops');
-      badge.className = `badge ${t.verified ? 'good' : 'warn'}`;
+      const words = readoutWords(t);
+      put(outs.speed, words.speed); put(outs.time, words.time); put(outs.impact, words.impact); put(outs.where, words.where);
+      stateWord(badge, words.badge);
+      badge.className = `badge ${words.tone}`;
       onPreview(t);
     },
     status, // the window's one status line (web/control/window/defineWindow.js)
