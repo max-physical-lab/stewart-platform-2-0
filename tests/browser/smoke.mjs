@@ -100,7 +100,7 @@ try {
   await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
   await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });
   await page.locator('[data-mode="script"]').click({ timeout: 10000 });
-  const run = page.locator('button[data-verb="script.run"]');
+  const run = page.locator('button[data-widget="script.run"]');
   await run.waitFor({ state: 'visible', timeout: 30000 }).catch((e) => { throw new Error(`the Run button is not visible (desk: ${desk}): ${String(e.message).split('\n')[0]}`); });
   await page.evaluate(() => { window.__press = { frame: window.__frame, ms: performance.now() }; });
   await run.click();
@@ -108,7 +108,7 @@ try {
   await page.evaluate(() => new Promise((resolve) => {
     const start = window.__frame, t0 = performance.now();
     const sample = () => {
-      const btn = document.querySelector('button[data-verb="script.run"]');
+      const btn = document.querySelector('button[data-widget="script.run"]');
       const meter = document.querySelector('progress');
       window.__timeline.push({ frame: window.__frame - window.__press.frame, ms: Math.round(performance.now() - window.__press.ms), label: btn?.textContent ?? null, progress: meter ? meter.value : null });
       if (performance.now() - t0 < 12000 && window.__frame - start < 100000) requestAnimationFrame(sample); else resolve();
