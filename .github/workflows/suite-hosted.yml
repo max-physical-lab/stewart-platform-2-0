@@ -78,7 +78,7 @@ jobs:
   shard:
     needs: [plan, products]
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
+    timeout-minutes: 40  # the step cap (1800 s) + its kill-after (120 s) + setup (~20 s) and upload, with 5+ min to spare: see the step
     strategy:
       fail-fast: false  # one shard's failure or hang never cancels the others: every shard reports
       matrix:
@@ -111,10 +111,12 @@ jobs:
           mkdir -p test-results
           # the default tier; each test has the repo's own timeout (pyproject.toml: 600 s, pytest-timeout), which names a hung test
           # with its stack. A hang outside every test's timer (collection, a session fixture's teardown: shard 5 on 12-02 ran 29 min
-          # after its last test with no report) is bounded here: 1500 s is under the job's 30 min, SIGINT makes pytest write its
-          # JUnit report on the way out (checked: exit 124, report written), and -k 120 kills it if that does not finish.
+          # after its last test with no report) is bounded here. The cap is sized from the measured shards, not from the job limit: on 12-02
+          # (run 46844361970, uncapped) shard 8 took 1534 s of step wall (pytest: 1493.82 s), the slowest healthy one; the others 16.4, 15 and
+          # 25.5 min. 1800 s is that plus 266 s (17%). The job limit (40 min) is the cap, its 120 s kill-after, setup (~20 s) and the upload,
+          # leaving 5+ min. SIGINT makes pytest write its JUnit report on the way out (checked: exit 124, report written); -k 120 kills it.
           # No durations file yet, so pytest-split splits by count (its duration-based algorithm falls back to the average)
-          timeout --signal=INT --kill-after=120 1500 uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
+          timeout --signal=INT --kill-after=120 1800 uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: ${{ !cancelled() }}
