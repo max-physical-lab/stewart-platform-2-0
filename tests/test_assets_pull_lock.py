@@ -1,6 +1,7 @@
 """tools/assets-pull.sh's checkout lock: one pull of a checkout at a time (a second one waits for the first, a wait that runs out is exit 74),
 a lock error that is not busy stops at once, and a fresh local copy takes no lock. The sandbox is the lane Box (tests/lane_box.py)."""
 
+import os
 import subprocess
 
 import pytest
@@ -36,15 +37,45 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
 
 
 def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
-    """lockf's status 73 (its lock file cannot be opened) is not busy: lockf's own message, then exit 1 with no wait."""
+    """lockf's status 73 (its lock file cannot be opened) is not busy: lockf's own message, then exit 73 (the copy was not judged) with no wait."""
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
     Box.write(b.t / "bin" / "lockf", 'echo "lockf: cannot open the lock (test)" >&2\nexit 73\n')
     r = pull(b)
-    assert r.returncode == 1 and "lockf: cannot open the lock (test)" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)
-    assert "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
-    assert is_stale(b) and staged(b) == []
+    assert r.returncode == 73 and "lockf: cannot open the lock (test)" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)
+    assert "not judged" in r.stderr and "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
+    assert is_stale(b) and staged(b) == [] and b.ssh_calls() == []
+
+
+@pytest.mark.parametrize("wait", ["x", "-1", "1.5"])
+def test_a_wait_that_is_not_a_non_negative_integer_is_refused_up_front(tmp_path, wait):
+    """SP2_ASSETS_PULL_WAIT_S is checked before anything is judged: a bad value is exit 73 with the variable named, no ssh, no lock, even when
+    the local copy is fresh (the lock is not reached)."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    r = pull(b, SP2_ASSETS_PULL_WAIT_S=wait)
+    assert r.returncode == 73 and "SP2_ASSETS_PULL_WAIT_S must be a non-negative integer" in r.stderr and "not judged" in r.stderr, (r.stdout, r.stderr)
+    assert is_stale(b) and b.ssh_calls() == [] and staged(b) == [] and not (b.repo / "design" / "out" / ".assets-pull.lock").exists()
+    (tmp_path / "fresh").mkdir()
+    fresh = Box(tmp_path / "fresh")  # local assets fresh: still refused, the value is checked before the judging
+    remote_copy(fresh)
+    r = pull(fresh, SP2_ASSETS_PULL_WAIT_S=wait)
+    assert r.returncode == 73 and "must be a non-negative integer" in r.stderr, (r.stdout, r.stderr)
+
+
+def test_an_unwritable_tmpdir_is_reported_as_the_lock_marker_before_the_lock_is_taken(tmp_path):
+    """TMPDIR that does not exist: the marker cannot be made, so the lock is never taken, and the message names the marker's place (not a
+    lock error). Exit 73: the copy was not judged."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    r = pull(b, TMPDIR=str(tmp_path / "no-such-tmpdir"))
+    assert r.returncode == 73 and f"cannot create the lock marker in {tmp_path / 'no-such-tmpdir'}" in r.stderr, (r.stdout, r.stderr)
+    assert "cannot take the lock" not in r.stderr and "lockf status" not in r.stderr, r.stderr
+    assert is_stale(b) and b.ssh_calls() == [] and staged(b) == []
+    assert not (b.repo / "design" / "out" / ".assets-pull.lock").exists()  # lockf never ran
 
 
 def test_a_lock_still_held_after_the_wait_is_exit_74_and_takes_nothing(tmp_path):
@@ -89,3 +120,27 @@ def test_a_fresh_local_copy_is_judged_without_taking_the_lock(tmp_path):
     finally:
         release_pull_lock(b, holder)
     assert r.returncode == 0 and r.stdout == "" and "waiting" not in r.stderr and b.ssh_calls() == [], (r.stdout, r.stderr)
+
+
+def test_a_run_whose_lock_file_cannot_be_opened_is_refused_with_exit_73_and_no_job(tmp_path):
+    """A lock file lockf cannot open (mode 000): not busy, so the other Mac's copy is not judged. tools/run.sh refuses the job with exit 73,
+    dry or not, and the job never runs (no marker, nothing placed)."""
+    if os.geteuid() == 0:
+        pytest.skip("root opens a mode-000 file")
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    lock = b.repo / "design" / "out" / ".assets-pull.lock"
+    lock.parent.mkdir(parents=True)
+    lock.touch()
+    os.chmod(lock, 0o000)
+    try:
+        dry = b.run("--dry", "-m", "0.5", "2", "true")
+        real = b.run("-m", "0.5", "2", "sh", "-c", "touch ran-marker")
+    finally:
+        os.chmod(lock, 0o644)
+    for r in (dry, real):
+        assert r.returncode == 73 and "refused (exit 73)" in r.stderr and "place:" not in r.stdout, (r.stdout, r.stderr)
+        assert "cannot take the lock" in r.stderr and "not judged" in r.stderr and "no fresh copy" not in r.stderr, r.stderr
+    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and b.ssh_calls() == [], (real.stdout, real.stderr)
+    assert is_stale(b)

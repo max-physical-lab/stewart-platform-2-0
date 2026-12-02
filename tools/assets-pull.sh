@@ -13,17 +13,23 @@
 # checkout): a second pull waits up to SP2_ASSETS_PULL_WAIT_S seconds (default 600), then judges what the first one left (the judging runs
 # again under the lock).
 # When felix has no cad/out, the local cad/out is taken out with the swap (it was never judged for this checkout), so the tree equals felix's.
-# It is kept at design/out/cad-out.replaced (an older one there is replaced), and the verdict names that path.
+# It is kept at design/out/cad-out.replaced; an older kept copy there is moved aside to design/out/cad-out.replaced.<UTC stamp> (never
+# deleted), and the verdict names both paths.
 # --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it places a
 # job, because a job on either Mac ships or reads these products.
 # Output: one verdict line on stdout when there is something to say (none when the local assets are fresh already); the judges' refusals
-# on stderr.
+# and the lock's errors on stderr.
 # Exit:
-#   0   fresh here now; or absent here with no fresh copy there (nothing to protect)
-#   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets, or its copy did not transfer or unpack),
-#       or a move failed, or the lock could not be taken (lockf failed for a reason other than busy: its message is printed, no wait)
+#   0   fresh here now; or absent here with no fresh copy there (nothing to protect); or the pull landed (a local cad/out that could not be kept
+#       after the swap is named in a WARNING and kept in the staging dir: the exit says what landed)
+#   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets), or a move into place failed (undone:
+#       the local copies are as they were)
 #   2   usage
 #   69  stale here and the other Mac not answering ssh in 4 s (kept as it is)
+#   73  the other Mac's copy was NOT judged, for a reason before or outside the judging: the lock could not be taken for a reason other than
+#       busy (lockf's message is printed, no wait); the lock marker could not be created in $TMPDIR; SP2_ASSETS_PULL_WAIT_S is not a
+#       non-negative integer (checked first, so a bad value is refused even when the local copy is fresh); design/out or the staging dir could
+#       not be made; the copy did not transfer or unpack (tools/run.sh refuses the job with this status, here and on a dry run)
 #   74  the lock is still held by another pull after the wait: nothing is judged or taken, and the other Mac's copy is not judged either
 #       (tools/run.sh refuses the job with this status, here and on a dry run)
 #   75  busy: the other Mac's copy is fresh for this checkout, but a lane job of this checkout runs here, so nothing is taken (tools/run.sh
@@ -36,6 +42,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 dry=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
 case ${1:-} in felix | oscar) peer=$1 ;; *) echo "usage: sh tools/assets-pull.sh [--dry] <felix|oscar>" >&2; exit 2 ;; esac
+# the lock's wait, checked first: a bad value is refused whatever the local state (an empty value is the default)
+wait_s=${SP2_ASSETS_PULL_WAIT_S:-600}
+case $wait_s in *[!0-9]*) echo "assets: SP2_ASSETS_PULL_WAIT_S must be a non-negative integer (seconds), not '$wait_s'; $peer's copy was not judged" >&2; exit 73 ;; esac
 set -- ${dry:+--dry} "$peer"  # the arguments as the lock's child is run with them
 top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "assets-pull: not a git checkout" >&2; exit 2; }
 top=$(cd "$top" && pwd -P)  # the real path: lsof reports cwds that way
@@ -86,24 +95,25 @@ else
   state=absent; word="none here"
 fi
 
-# the lock: taken only now, for a pull that has to fetch and swap. lockf -t 0 first; when another pull holds it, say so and wait up to 10 min.
+# the lock: taken only now, for a pull that has to fetch and swap. lockf -t 0 first; when another pull holds it, say so and wait up to the wait.
 # The child that runs under the lock is this script again (SP2_ASSETS_PULL_LOCKED set): it judges the local copy once more, under the lock.
 # lockf's own status 75 (lock busy) and the pull's 75 (busy) are the same number, so the marker, which the child touches once it holds the
-# lock, says which one it was.
+# lock, says which one it was. The marker's name is made (and freed again) before the lock is taken: a missing or unwritable $TMPDIR is then
+# reported as such, not as a lock error.
 if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ]; then
-  mkdir -p "$top/design/out" || { echo "assets-pull: cannot create $top/design/out" >&2; exit 1; }
+  mkdir -p "$top/design/out" || { echo "assets: cannot create $top/design/out; $peer's copy was not judged" >&2; exit 73; }
   lk="$top/design/out/.assets-pull.lock"
-  mark=$(mktemp -u "${TMPDIR:-/tmp}/sp2-assets-pull.XXXXXX")
-  wait_s=${SP2_ASSETS_PULL_WAIT_S:-600}
-  rm -f "$mark"
+  mark=$(mktemp "${TMPDIR:-/tmp}/sp2-assets-pull.XXXXXX" 2>/dev/null) && rm -f "$mark" ||
+    { echo "assets: cannot create the lock marker in ${TMPDIR:-/tmp}; $peer's copy was not judged" >&2; exit 73; }
   SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t 0 "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
   if [ ! -e "$mark" ]; then
-    # lockf's status 75 is busy (-s keeps lockf quiet about busy only; its other messages print); any other failure is a lock error: no wait
-    [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc)" >&2; exit 1; }
+    # lockf's status 75 is busy (-s keeps lockf quiet about busy only; its other messages print); any other failure is a lock error: not busy,
+    # the peer's copy is not judged, no wait
+    [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc); $peer's copy was not judged" >&2; exit 73; }
     echo "assets: another pull of this checkout is running: waiting (up to $wait_s s)" >&2
     SP2_ASSETS_PULL_LOCKED=1 lockf -k -s -t "$wait_s" "$lk" sh -c ': >"$1"; shift; exec "$@"' sh "$mark" sh "$0" "$@"; rc=$?
     if [ ! -e "$mark" ]; then
-      [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc)" >&2; exit 1; }
+      [ "$rc" -eq 75 ] || { echo "assets: cannot take the lock $lk (lockf status $rc); $peer's copy was not judged" >&2; exit 73; }
       echo "assets: no lock on $lk after $wait_s s: another pull still holds it; the other Mac's copy was not judged" >&2
       exit 74
     fi
@@ -112,6 +122,12 @@ if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ]; then
   exit $rc
 fi
 
+# unjudged <clause>: the other Mac's copy was not judged (a failure of the pull's own steps, not of the copy): the verdict on stderr and exit 73,
+# whatever the local state is (absent too: the copy may be fresh, and tools/run.sh refuses the job rather than run it on local products)
+unjudged() {
+  echo "assets: $word; $1" >&2
+  exit 73
+}
 # fail <exit status> <text>: the verdict line and the exit. Absent here is neutral: nothing is protected by refusing, so exit 0.
 fail() {
   echo "assets: $word; $2"
@@ -119,8 +135,8 @@ fail() {
   exit "$1"
 }
 
-stage=$(mkdir -p "$top/design/out" && mktemp -d "$top/design/out/.assets-pull.XXXXXX") || fail 1 "no staging dir under design/out"
-keep=  # set when a rollback move failed: the staging dir then holds copies and is kept
+stage=$(mkdir -p "$top/design/out" && mktemp -d "$top/design/out/.assets-pull.XXXXXX") || unjudged "no staging dir under design/out: $peer's copy was not judged"
+keep=  # set when a rollback move failed, or a copy had to be kept after the swap: the staging dir then holds copies and is kept
 trap '[ -n "$keep" ] || rm -rf "$stage"' EXIT
 
 ssh_ "$target" true </dev/null >/dev/null 2>&1 || fail 69 "$peer not answering ssh (kept as it is)"
@@ -130,15 +146,16 @@ ssh_ "$target" true </dev/null >/dev/null 2>&1 || fail 69 "$peer not answering s
 peer_tar() {
   ssh_ "$target" "cd ~/$repo && { [ -d web/assets ] || exit 3; set -- $1; [ \$# -gt 0 ] || exit 3; tar -cf - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
 }
-# fetch <paths>: the peer's copy unpacked into the staging dir; fail (exit) when it cannot be had
+# fetch <paths>: the peer's copy unpacked into the staging dir; exit when it cannot be had (a transfer or an unpack failure: not judged, 73; the
+# peer having no built assets is a copy that is not fresh, 1)
 fetch() {
   peer_tar "$1"; _rc=$?
   case $_rc in
     0) ;;
     3) fail 1 "$peer has no built assets to copy" ;;
-    *) fail 1 "$peer's copy did not transfer (ssh or tar status $_rc)" ;;
+    *) unjudged "$peer's copy did not transfer (ssh or tar status $_rc): it was not judged" ;;
   esac
-  tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || fail 1 "$peer's copy did not unpack"
+  tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || unjudged "$peer's copy did not unpack: it was not judged"
 }
 # step 1: the four files the leaf judge reads (a missing one is left out: the judge then refuses the copy)
 fetch '$(for f in web/assets/stewart.xml web/assets/motion_space.json web/assets/provenance.json web/assets/delivery.json; do [ -e "$f" ] && echo "$f"; done)'
@@ -216,12 +233,32 @@ case " $_placed " in
   *" cad/out "*) _what="web/assets and cad/out" ;;
   *) _what=web/assets ;;
 esac
-# the local cad/out that felix does not have is kept at design/out/cad-out.replaced (an older one there is replaced): the staging dir is
-# deleted on exit, so it cannot stay there
+# The local cad/out that felix does not have is kept at design/out/cad-out.replaced. A kept copy already there is moved aside to
+# cad-out.replaced.<UTC stamp> (never deleted; the verdict names it). The swap has landed by now, so a keep that fails does not fail the pull:
+# the local cad/out stays in the staging dir (kept, not deleted on exit), a WARNING names it, and the exit is 0 (the status matches what landed).
 _kept=$top/design/out/cad-out.replaced
-if [ -n "$_taken" ] && ! { rm -rf "$_kept" && mv "$stage/old-cad-out" "$_kept"; }; then
+_moved_older=
+keep_cad_out() {  # the local cad/out (staged as old-cad-out) to $_kept; an older kept copy there moves aside first. Status 1 when a move fails
+  if [ -e "$_kept" ]; then
+    _stamp=$(date -u +%Y%m%dT%H%M%SZ)
+    _older=$_kept.$_stamp
+    _n=1
+    while [ -e "$_older" ]; do _n=$((_n + 1)); _older=$_kept.$_stamp-$_n; done
+    mv "$_kept" "$_older" || return 1
+    _moved_older=$_older
+  fi
+  mv "$stage/old-cad-out" "$_kept"
+}
+if [ -n "$_taken" ] && ! keep_cad_out; then
   keep=1
-  echo "assets: pulled $peer's $_what (fresh for this checkout); the local cad/out could not be kept at $_kept: it is in $stage/old-cad-out (kept)"
-  exit 1
+  _where=$stage/old-cad-out
+  [ -e "$_where" ] || _where=$_kept
+  echo "assets: pulled $peer's $_what (fresh for this checkout); WARNING: the local cad/out could not be kept at $_kept: it is at $_where (kept; delete it when done)"
+  exit 0
 fi
-echo "assets: pulled $peer's $_what (fresh for this checkout)${_taken:+; cad/out taken out here ($peer has none), kept at $_kept}"
+_msg="assets: pulled $peer's $_what (fresh for this checkout)"
+if [ -n "$_taken" ]; then
+  _msg="$_msg; cad/out taken out here ($peer has none), kept at $_kept"
+  [ -z "$_moved_older" ] || _msg="$_msg; an older kept copy was moved to $_moved_older"
+fi
+echo "$_msg"

@@ -226,7 +226,7 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
     Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\n'
               f'case "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n')
     r = pull(b)
-    assert r.returncode == 1 and "did not transfer" in r.stdout and "no built assets" not in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 73 and "did not transfer" in r.stderr and "not judged" in r.stderr and "no built assets" not in r.stderr, (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
 
 
@@ -248,7 +248,8 @@ def test_a_peer_without_cad_out_takes_the_local_one_out(tmp_path):
     assert staged(b) == []
 
 
-def test_a_taken_out_cad_out_replaces_an_older_kept_copy(tmp_path):
+def test_a_taken_out_cad_out_moves_an_older_kept_copy_aside_under_a_stamped_name(tmp_path):
+    """An older kept copy is never deleted: it moves to cad-out.replaced.<UTC stamp>, and the verdict says where it went."""
     b = Box(tmp_path)
     mark_stale(b)
     peer = peer_checkout(b)
@@ -257,12 +258,36 @@ def test_a_taken_out_cad_out_replaces_an_older_kept_copy(tmp_path):
     (peer / "web" / "assets" / "motion_space.json").write_text("peer-space\n")
     (b.repo / "cad" / "out").mkdir(parents=True)
     (b.repo / "cad" / "out" / "new.step").write_text("new\n")
-    older = b.repo / "design" / "out" / "cad-out.replaced"
-    older.mkdir(parents=True)
-    (older / "older.step").write_text("older\n")
+    kept = b.repo / "design" / "out" / "cad-out.replaced"
+    kept.mkdir(parents=True)
+    (kept / "older.step").write_text("older\n")
     r = pull(b)
-    assert r.returncode == 0 and "kept at " in r.stdout, (r.stdout, r.stderr)
-    assert (older / "new.step").read_text() == "new\n" and not (older / "older.step").exists()
+    moved = [p for p in (b.repo / "design" / "out").glob("cad-out.replaced.*") if p.is_dir()]
+    assert r.returncode == 0 and "kept at " in r.stdout and "an older kept copy was moved to " in r.stdout, (r.stdout, r.stderr)
+    assert (kept / "new.step").read_text() == "new\n" and not (kept / "older.step").exists()
+    assert len(moved) == 1 and (moved[0] / "older.step").read_text() == "older\n" and str(moved[0].resolve()) in r.stdout, (r.stdout, moved)
+    assert staged(b) == []
+
+
+def test_a_cad_out_that_cannot_be_kept_after_the_swap_is_a_warning_and_exit_0(tmp_path):
+    """The pull landed (web/assets is felix's); the local cad/out cannot be moved into cad-out.replaced. The exit says what landed (0), the
+    WARNING names the copy's place, and that place is the kept staging dir (not deleted)."""
+    if os.geteuid() == 0:
+        pytest.skip("the move shim is what refuses; root is not refused by mode bits")
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)
+    (peer / "web" / "assets").mkdir(parents=True)
+    (peer / "web" / "assets" / "rig.json").write_text("peer\n")
+    (peer / "web" / "assets" / "motion_space.json").write_text("peer-space\n")
+    (b.repo / "cad" / "out").mkdir(parents=True)
+    (b.repo / "cad" / "out" / "old.step").write_text("old\n")
+    Box.write(b.t / "bin" / "mv", 'case "$*" in *cad-out.replaced*) echo "mv: refused (test)" >&2; exit 1 ;; esac\nexec /bin/mv "$@"\n')
+    r = pull(b)
+    assert r.returncode == 0 and "WARNING: the local cad/out could not be kept at" in r.stdout, (r.stdout, r.stderr)
+    assert (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n" and not (b.repo / "cad" / "out").exists()
+    kept = staged(b)
+    assert len(kept) == 1 and (kept[0] / "old-cad-out" / "old.step").read_text() == "old\n" and str(kept[0].resolve()) in r.stdout, (r.stdout, r.stderr)
 
 
 def test_a_peer_with_none_of_the_leaf_files_says_it_has_no_built_assets(tmp_path):
