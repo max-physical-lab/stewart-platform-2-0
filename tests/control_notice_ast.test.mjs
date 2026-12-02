@@ -75,7 +75,7 @@ const ALLOW_TEXT = {
     { fn: 'paintLast', lhs: 'c.e.textContent', rhs: "r?.ok ? num(r.e_deg[c.i], 3) : '–'", why: 'the last row\'s e-deg cell: a data cell of the table' },
   ],
   'calibrate/vision.js': [
-    { fn: 'update', lhs: 'put(calib)', rhs: "`Calibrate legs ${over.join(', ')}`", why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
+    { fn: 'calibHint', lhs: 'put(calib)', rhs: "`Calibrate legs ${over.join(', ')}`", why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
   ],
   'catch/balldash.js': [
     { fn: 'reset', lhs: 'c.textContent', rhs: "'–'", why: 'the ball dashboard\'s value cells reset to the dash: data cells' },

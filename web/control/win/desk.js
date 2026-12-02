@@ -94,33 +94,33 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // resize: sizes chosen again too (the plan's, stepped down to fit); otherwise only places
   // (a window's content changed height: re-sizing then would loop, a size step being a height change)
   // -> whether the layout is clear now (false: the plan could not clear what it shows, e.g. a tile grown with no room)
-  function arrange(resize = false) {
-    queued = 0;
-    if (dragger.busy()) { missed = true; return true; }
-    if (phone.matches) return true;
-    const list = shown();
-    if (resize) {
-      for (const w of list) {
-        const s = saved?.[w.id]?.s;
-        setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || layoutOf(w.id)?.size || w.sizes[w.sizes.length - 1]);
-      }
-      if (strip()) for (const t of tiles()) setSize(t, 'c'); // the strip's tiles start collapsed
+  // resize: each shown window takes the size it had, else its plan's, else its largest; a strip's tiles start collapsed
+  function sizeShown(list) {
+    for (const w of list) {
+      const s = saved?.[w.id]?.s;
+      setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || layoutOf(w.id)?.size || w.sizes[w.sizes.length - 1]);
     }
-    if (strip()) for (const t of tiles()) if (t.size === 'c') { const b = box(t.root); t.cw = b.w; t.ch = b.h; }
-    const v = view(), top = v.top, c = cur();
-    fit(ctx, top); // only shrinks, so a layout that changed height settles (no loop)
-    let at = lay(ctx, top);
+    if (strip()) for (const t of tiles()) setSize(t, 'c');
+  }
+  // the bottom row's last, squeezed: the largest of its sizes that fits instead (re-laid out only when it changed)
+  function fitBottomRowLast(c, top, at, resize) {
     const f = wins.get(c.fill);
-    if (resize && f && !f.root.hidden && !saved?.[f.id] && at[f.id]?.w < f.widths[f.size]) {
-      // the bottom row's last, squeezed: the largest of its sizes that fits instead
-      const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
-      if (s) { setSize(f, s); at = lay(ctx, top); }
-    }
-    for (const id of squeezeIds()) { // a window whose body scrolls, given less than its height by its column (geometry.js stack)
+    if (!(resize && f && !f.root.hidden && !saved?.[f.id] && at[f.id]?.w < f.widths[f.size])) return at;
+    const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
+    if (!s) return at;
+    setSize(f, s);
+    return lay(ctx, top);
+  }
+  // a window whose body scrolls, given less than its height by its column (geometry.js stack)
+  function squeezeScroll(at) {
+    for (const id of squeezeIds()) {
       const w = wins.get(id), h = at[id]?.h, sq = !!h && !saved?.[id];
       if (!w) continue;
       setVar(w.root, '--win-max-h', sq ? `${h}px` : ''); setVar(w.body, '--body-min-h', sq ? '0' : ''); setVar(w.body, '--body-oy', sq ? 'auto' : '');
     }
+  }
+  // a user's anchored window keeps its corner; the others go where the plan put them
+  function placeShown(list, at) {
     for (const w of list) {
       const a = saved?.[w.id]?.a;
       if (a) { w.anchor = a; reanchor(w); continue; }
@@ -128,6 +128,19 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       if (p.w && !saved?.[w.id]) setVar(w.root, '--win-w', `${p.w}px`); // the plan fits the bottom row's last to its room
       place(w, p.x, p.y);
     }
+  }
+  function arrange(resize = false) {
+    queued = 0;
+    if (dragger.busy()) { missed = true; return true; }
+    if (phone.matches) return true;
+    const list = shown();
+    if (resize) sizeShown(list);
+    if (strip()) for (const t of tiles()) if (t.size === 'c') { const b = box(t.root); t.cw = b.w; t.ch = b.h; }
+    const v = view(), top = v.top, c = cur();
+    fit(ctx, top); // only shrinks, so a layout that changed height settles (no loop)
+    const at = fitBottomRowLast(c, top, lay(ctx, top), resize);
+    squeezeScroll(at);
+    placeShown(list, at);
     if (strip()) placeTiles(ctx, v);
     resolveIn(ctx);
     return !clashes([...shown().map((w) => ({ id: w.id, ...box(w.root) })), ...fixed()], view());

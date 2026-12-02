@@ -29,6 +29,7 @@
     "@types/three": "0.160.0",
     "acorn": "8.19.0",
     "dependency-cruiser": "18.8.0",
+    "eslint": "9.39.5",
     "happy-dom": "21.0.4",
     "knip": "6.45.1",
     "parse5": "8.1.1",

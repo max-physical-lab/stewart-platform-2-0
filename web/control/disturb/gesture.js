@@ -120,33 +120,45 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     return true;
   }
   function drag(p, e) {
-    if (!p.pushing) {
-      if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < moveThreshold(e.pointerType)) return;
-      if (!startDrag(p, e)) return;
-    }
+    if (!p.pushing && !startAfterMove(p, e)) return;
     const s = S(), L = level(p, e), vec = L ? L.vec : [0, 0, 0], frac = L ? L.frac : 0, cap = capOf(p.T, 'stream');
     const Q = p.T.kind === 'torque' ? null : picker.flat(e, p.hit.P.z); // the cursor's projection on the plate's plane
+    const wave = recordSamples(p, vec, cap);
+    if (s.kind === 'sine' && wave && !p.loop) enterLoop(p, wave); // a wiggle is a loop by itself
+    if (p.loop) { showLoop(p, wave); return; }
+    drawHand(p, L, Q, frac);
+    if (streamsIn(s.kind) && L) stream(vec);
+    if (press !== p) return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
+    if (L) sayLive(p, s, L, frac, cap);
+    ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
+  }
+  // the press's moves before the drag starts: below the threshold, nothing; past it, the drag starts (false: the start was refused)
+  function startAfterMove(p, e) {
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < moveThreshold(e.pointerType)) return false;
+    return startDrag(p, e);
+  }
+  // the hand's recent levels, within the gesture window; the wave they make (null: none)
+  function recordSamples(p, vec, cap) {
     const t = performance.now();
     p.samples.push({ t, v: vec });
     while (p.samples.length && t - p.samples[0].t > 1.5 * policy.gesture.window) p.samples.shift();
-    const wave = analyse(p.samples, cap);
-    if (s.kind === 'sine' && wave && !p.loop) enterLoop(p, wave); // a wiggle is a loop by itself
-    if (p.loop) { // the hand's frequency now is the loop's: shown, not sent
-      ui({ phase: 'loop', key: p.key, f: p.loop.f, f1: wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? wave.f : undefined, frac: 1 });
-      hud.say(`SINE ${num(p.loop.f, 1)} Hz`, 'live', 1);
-      return;
-    }
+    return analyse(p.samples, cap);
+  }
+  // the hand's frequency now is the loop's: shown, not sent
+  function showLoop(p, wave) {
+    ui({ phase: 'loop', key: p.key, f: p.loop.f, f1: wave && Math.abs(wave.f / p.loop.f - 1) > 0.3 ? wave.f : undefined, frac: 1 });
+    hud.say(`SINE ${num(p.loop.f, 1)} Hz`, 'live', 1);
+  }
+  // the hand's mark: a twist of the rim, an arrow from the press to the cursor, the table's ripple
+  function drawHand(p, L, Q, frac) {
     if (p.T.kind === 'torque') hud.twist(p.theta0, L ? p.sweep : 0.01);
     else if (L && Q) hud.arrow(p.hit.P.toArray(), Q.toArray(), p.key, { thick: 3 + 9 * frac, red: frac >= 1 }); // tail at the press, head at the cursor
     else hud.arrow(null);
     if (p.key === 'table') hud.ripple(true, frac);
-    if (streamsIn(s.kind) && L) stream(vec);
-    if (press !== p) return; // a refused stream ended the press (the card cancels it): nothing of this move is drawn on a dead press
-    if (L) {
-      const dirText = dirWordOf(p.T.kind === 'torque', L.dir);
-      hud.say(liveSay(headOf(s.kind, p.T.kind === 'torque'), p.T.unit, L.level, frac, dirText, cap), 'live', frac);
-    }
-    ui({ phase: 'drag', key: p.key, frac, level: L?.level, f: wave?.f });
+  }
+  function sayLive(p, s, L, frac, cap) {
+    const dirText = dirWordOf(p.T.kind === 'torque', L.dir);
+    hud.say(liveSay(headOf(s.kind, p.T.kind === 'torque'), p.T.unit, L.level, frac, dirText, cap), 'live', frac);
   }
   // the click's direction: the plate's normal (down onto it), the rim's twist sign, the ball's and the table's the dock's arrow
   const clickDir = (p) => clickDirOf(p.key, { normal: p.key === 'plate' ? loads.plateNormal().negate().toArray() : null, twist: S().twist, dir: DIRS[S().dir] });

@@ -38,33 +38,44 @@ export function verbMsg(row, values = {}) {
   if (!row) throw new RangeError('not on this machine');
   const name0 = row.action ? `${row.type}.${row.action}` : row.type;
   const msg = { type: row.type, ...(row.action ? { action: row.action } : {}) };
-  for (const decl of Object.keys(row.args ?? {})) {
-    const key = decl.replace(/\?$/, '');
-    const optional = decl.endsWith('?');
-    const v = values[key] ?? row.defaults?.[key] ?? valueDefault(row, values, key);
-    if (v === undefined || v === null) {
-      if (optional) continue;
-      throw new RangeError(`${name0}: ${key} is needed`);
-    }
-    const b = row.bounds?.[key];
-    if (b) {
-      for (const x of Array.isArray(v) ? v : [v]) {
-        if (!finite(x) || x < b[0] || x > b[1]) throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
-      }
-    }
-    refuseNonFinite(v, `${name0}: ${key}`);
-    msg[key] = v;
+  for (const decl of Object.keys(row.args ?? {})) addArg(msg, row, values, decl, name0);
+  addOpenFields(msg, row, values, name0);
+  return msg;
+}
+
+// one declared arg (`key` or `key?`): its value, else its default; an optional one with none is left out
+function addArg(msg, row, values, decl, name0) {
+  const key = decl.replace(/\?$/, '');
+  const optional = decl.endsWith('?');
+  const v = values[key] ?? row.defaults?.[key] ?? valueDefault(row, values, key);
+  if (v === undefined || v === null) {
+    if (optional) return;
+    throw new RangeError(`${name0}: ${key} is needed`);
   }
-  // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, host/world/pitch.py)
-  // a null here is refused, not sent: the host reads each field as given (host/world/recipes.py resolve: a null overrides the preset, and
-  // its check refuses it), so an absent field is left out and a null one says so on the page
-  if (row.open) for (const [k, v] of Object.entries(values)) {
+  checkBounds(row.bounds?.[key], name0, key, v);
+  refuseNonFinite(v, `${name0}: ${key}`);
+  msg[key] = v;
+}
+
+// a bounded arg's value, or each of a list: finite and within [lo, hi] (the row's bounds, as the host would check)
+function checkBounds(b, name0, key, v) {
+  if (!b) return;
+  for (const x of Array.isArray(v) ? v : [v]) {
+    if (!finite(x) || x < b[0] || x > b[1]) throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
+  }
+}
+
+// an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, host/world/pitch.py)
+// a null here is refused, not sent: the host reads each field as given (host/world/recipes.py resolve: a null overrides the preset, and
+// its check refuses it), so an absent field is left out and a null one says so on the page
+function addOpenFields(msg, row, values, name0) {
+  if (!row.open) return;
+  for (const [k, v] of Object.entries(values)) {
     if (v === undefined || k in msg || k === 'type' || k === 'action') continue;
     if (v === null) throw new RangeError(`${name0}: ${k} is null (leave the field out, or give it a value)`);
     refuseNonFinite(v, `${name0}: ${k}`);
     msg[k] = v;
   }
-  return msg;
 }
 
 

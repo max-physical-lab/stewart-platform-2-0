@@ -106,44 +106,58 @@ export function makeLoads(v, rig, limits = {}) {
     // the frame: its base.pose (the plate's true pose) and sim.disturb
     frame(world, d, ball = null) { // ball: {pos, radius} | null, the frame's
       if (world) pose = world;
-      for (const a of [...forces, base]) a.visible = false;
-      if (!pulse) hit.visible = false;
-      arc.visible = puck.visible = false;
-      const keys = new Set((d?.events ?? []).map((e) => `${e.id}@${e.t0}`));
+      hideLoads();
+      const events = d?.events ?? [];
+      const keys = new Set(events.map((e) => `${e.id}@${e.t0}`));
       let i = 0;
-      for (const e of d?.events ?? []) {
+      for (const e of events) {
         if (seen && !seen.has(`${e.id}@${e.t0}`) && e.shape === 'tap') { // new since the last frame: the impact
           flash(this.anchor(e, ball), e.size, e.on === 'base' ? 220 : e.on === 'torque' ? 90 : 40, e.on === 'force', limitOf(e, e.on));
         }
-        if (!e.live || e.now == null) continue;
-        const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/world/disturb.py)
-        const dir = (e.dir ?? []).map((c) => sign * c), lim = limitOf(e, e.on), len = arrowLength(x, lim); // a couple has no dir
-        if (e.on === 'force' && i < forces.length) {
-          put(forces[i++], onTop(e.at), dir, len, sign < 0, hue(x, lim, 'force'));
-        } else if (e.on === 'ball' && ball && i < forces.length) { // the world's finger on the ball: along its direction, head at the ball
-          const r = new THREE.Vector3(...e.dir).multiplyScalar(-sign * ball.radius).add(new THREE.Vector3(...ball.pos));
-          put(forces[i++], r, dir, len, sign < 0, hue(x, lim, 'ball'));
-        } else if (e.on === 'base') {
-          put(base, new THREE.Vector3(center[0], center[1], 0), dir, len, false, hue(x, lim, 'base'));
-        } else if (e.on === 'torque') {
-          const ax = new THREE.Vector3(...e.axis).applyEuler(euler()).multiplyScalar(sign); // a sine turns both ways
-          arc.position.copy(onTop([0, 0]));
-          arc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ax);
-          arc.scale.setScalar(0.6 + 0.4 * Math.min(1, x / limitOf(e, 'torque')));
-          arc.visible = true;
-        }
+        i = drawEvent(e, ball, i);
       }
       seen = keys;
-      if (d?.weight) {
-        const { xy, radius: r, height } = d.weight;
-        puck.position.copy(onPlate([xy[0], xy[1], top + height / 2]));
-        puck.quaternion.setFromEuler(euler()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
-        puck.scale.set(r, height, r);
-        puck.visible = true;
-      }
+      if (d?.weight) drawWeight(d.weight);
       const any = root.children.some((c) => c.visible && c !== ring && c !== preview && c !== hit);
       if (any || drawn) v.render(); // a frame with nothing to draw, after one with nothing: no render of its own
       drawn = any;
     },
   };
+  function hideLoads() {
+    for (const a of [...forces, base]) a.visible = false;
+    if (!pulse) hit.visible = false;
+    arc.visible = puck.visible = false;
+  }
+  // one live event: its arrow, its arc or the base's arrow; returns the next free force arrow (i)
+  function drawEvent(e, ball, i) {
+    if (!e.live || e.now == null) return i;
+    const sign = e.now < 0 ? -1 : 1, x = Math.abs(e.now); // its own load now, along its direction (host/world/disturb.py)
+    const dir = (e.dir ?? []).map((c) => sign * c), lim = limitOf(e, e.on), len = arrowLength(x, lim); // a couple has no dir
+    if (e.on === 'force' && i < forces.length) {
+      put(forces[i], onTop(e.at), dir, len, sign < 0, hue(x, lim, 'force'));
+      return i + 1;
+    }
+    if (e.on === 'ball' && ball && i < forces.length) { // the world's finger on the ball: along its direction, head at the ball
+      const r = new THREE.Vector3(...e.dir).multiplyScalar(-sign * ball.radius).add(new THREE.Vector3(...ball.pos));
+      put(forces[i], r, dir, len, sign < 0, hue(x, lim, 'ball'));
+      return i + 1;
+    }
+    if (e.on === 'base') {
+      put(base, new THREE.Vector3(center[0], center[1], 0), dir, len, false, hue(x, lim, 'base'));
+    } else if (e.on === 'torque') {
+      const ax = new THREE.Vector3(...e.axis).applyEuler(euler()).multiplyScalar(sign); // a sine turns both ways
+      arc.position.copy(onTop([0, 0]));
+      arc.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), ax);
+      arc.scale.setScalar(0.6 + 0.4 * Math.min(1, x / limitOf(e, 'torque')));
+      arc.visible = true;
+    }
+    return i;
+  }
+  // the weight standing on the plate: a cylinder of its radius and height, its axis along the plate's normal
+  function drawWeight({ xy, radius: r, height }) {
+    puck.position.copy(onPlate([xy[0], xy[1], top + height / 2]));
+    puck.quaternion.setFromEuler(euler()).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2));
+    puck.scale.set(r, height, r);
+    puck.visible = true;
+  }
 }

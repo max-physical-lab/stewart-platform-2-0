@@ -81,9 +81,17 @@ export function timeChart(canvas, feed, spec) {
     const [lo, hi] = scale(values(), now);
     const y = (v) => PAD + (h - 2 * PAD) * (1 - (v - lo) / (hi - lo));
     const X = (t) => x1 - ((now - t) / span) * (x1 - x0);
+    const geo = { x0, x1, y, X, lo, hi, buf, i0, k, last, ends };
 
+    paintAxes(g, token, geo);
+    if (!buf.length) return;
+    paintSeries(g, token, geo);
+    paintEnds(g, token, geo);
+  }
+  // the bands (a red wash past each limit), the grid lines at the ticks and the unit
+  function paintAxes(g, token, { x0, x1, y, lo, hi }) {
     g.textBaseline = 'middle';
-    for (const [a, b] of spec.bands ?? []) { // limits: a red wash past them
+    for (const [a, b] of spec.bands ?? []) {
       g.fillStyle = token('--red');
       g.globalAlpha = 0.1;
       const ya = y(Math.max(lo, Math.min(hi, a))), yb = y(Math.max(lo, Math.min(hi, b)));
@@ -101,37 +109,42 @@ export function timeChart(canvas, feed, spec) {
       g.fillText(tickLabel(v), x0 - 6, yy);
     }
     if (spec.unit) { g.textAlign = 'left'; g.fillText(spec.unit, x0 + 4, PAD + 1); }
-    if (!buf.length) return;
-
+  }
+  // the lines, clipped to the plot area
+  function paintSeries(g, token, geo) {
     g.save();
-    g.beginPath(); g.rect(x0, 0, x1 - x0, h); g.clip();
+    g.beginPath(); g.rect(geo.x0, 0, geo.x1 - geo.x0, h); g.clip();
     g.lineJoin = 'round';
-    for (const s of spec.series) {
-      g.strokeStyle = token(s.color);
-      g.lineWidth = s.dash ? 1.1 : 1.6;
-      g.globalAlpha = s.dash ? 0.85 : 1;
-      g.setLineDash(s.dash ? [4, 3] : []);
-      g.beginPath();
-      let pen = false, tp = -Infinity;
-      const pts = [];
-      const at = (b) => {
-        const v = s.get(b);
-        if (v == null || !Number.isFinite(v)) { pen = false; return; }
-        if (pen && !(spec.gap && b.t - tp > spec.gap)) g.lineTo(X(b.t), y(v)); else g.moveTo(X(b.t), y(v));
-        pen = true;
-        tp = b.t;
-        if (spec.dots) pts.push([X(b.t), y(v)]);
-      };
-      for (let i = i0; i < buf.length; i += k) at(buf[i]);
-      if ((buf.length - 1 - i0) % k) at(buf[buf.length - 1]); // the newest sample always ends the line (once)
-      g.stroke();
-      if (pts.length) {
-        g.fillStyle = token(s.color);
-        for (const [px, py] of pts) { g.beginPath(); g.arc(px, py, 2, 0, 2 * Math.PI); g.fill(); }
-      }
-    }
+    for (const s of spec.series) strokeSeries(g, token, s, geo);
     g.restore();
-
+  }
+  // one series: its colour and dash; a gap where the spec's gap is passed; the dots on request. The newest sample always ends the line.
+  function strokeSeries(g, token, s, { buf, i0, k, X, y }) {
+    g.strokeStyle = token(s.color);
+    g.lineWidth = s.dash ? 1.1 : 1.6;
+    g.globalAlpha = s.dash ? 0.85 : 1;
+    g.setLineDash(s.dash ? [4, 3] : []);
+    g.beginPath();
+    let pen = false, tp = -Infinity;
+    const pts = [];
+    const at = (b) => {
+      const v = s.get(b);
+      if (v == null || !Number.isFinite(v)) { pen = false; return; }
+      if (pen && !(spec.gap && b.t - tp > spec.gap)) g.lineTo(X(b.t), y(v)); else g.moveTo(X(b.t), y(v));
+      pen = true;
+      tp = b.t;
+      if (spec.dots) pts.push([X(b.t), y(v)]);
+    };
+    for (let i = i0; i < buf.length; i += k) at(buf[i]);
+    if ((buf.length - 1 - i0) % k) at(buf[buf.length - 1]); // the newest sample always ends the line (once)
+    g.stroke();
+    if (pts.length) {
+      g.fillStyle = token(s.color);
+      for (const [px, py] of pts) { g.beginPath(); g.arc(px, py, 2, 0, 2 * Math.PI); g.fill(); }
+    }
+  }
+  // each series' label at the right gutter, spread so none overlaps another
+  function paintEnds(g, token, { x1, y, lo, hi, last, ends }) {
     const ys = spread(ends.map((s) => y(Math.max(lo, Math.min(hi, s.get(last))))), LINE, 5, h - 5);
     g.textAlign = 'left';
     ends.forEach((s, i) => { g.fillStyle = token(s.color); g.fillText(s.label(last), x1 + 6, ys[i]); });

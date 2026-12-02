@@ -104,34 +104,16 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     /** cal.vision* reply data: {live, busy, last, rows, trust_px, limit_deg, progress, result, tau, follow} */
     update(d) {
       if (!d) return;
-      trustPx = d.trust_px ?? trustPx;
-      limit = d.limit_deg ?? limit;
-      for (const r of rows.take(d.rows)) {
-        if (r.ok) feed.push({ t: r.at, e: r.e_deg, px: r.rms_px }); // (a row with no still says why in the board line, not as a hole)
-      }
-      if (rows.count()) feed.setSpan(Math.max(MIN_SPAN, rows.span()));
-      sw.show(d.live);
-      live.hidden = rowNote.root.hidden = tauBtn.hidden = !d.live;
-      off.hidden = !!d.live;
+      takeReply(d);
+      showLive(d.live);
       // a measurement the host is running: Measure and Calibrate wait for it (the host has no words of its own for it). The gate's lock owns
       // the control (bindLock): this reason is asked after the gate's, so a reply never unlocks what the gate holds
       busyWhy = d.busy ? 'a measurement is running' : null;
       relock(measure);
       relock(calib);
-      const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
-      calib.hidden = !over.length && d.progress?.job !== 'calibrate';
-      if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
-      const p = d.progress;
-      // the bar's value is clamped into [0, n] here (progressRow throws beyond it); no bar without a positive finite n (a job's
-      // count the host has not given), and a value that is not finite runs the bar with no measure
-      const n = p?.n;
-      busy.show(p && Number.isFinite(n) && n > 0 ? { value: Number.isFinite(p.k) ? Math.min(n, Math.max(0, p.k)) : null, max: n,
-        text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${n > 1 ? ` · ${p.k}/${n}` : ''}` } : null);
-      const res = d.result;
-      outcome.root.hidden = !res;
-      if (res) {
-        outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
-      }
+      calibHint(d);
+      busy.show(progressOf(d.progress));
+      showOutcome(d.result);
       policy.clear(fast);
       if (d.busy) fast = policy.after(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
       paintBoard(board, d.last, d.busy, trustPx);
@@ -142,4 +124,36 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       if (d.live && d.stream?.error) rowNote.set(`the stream: ${d.stream.error}`, 'warn');
     },
   };
+  // the host's limits and the rows since the last reply join the feed
+  function takeReply(d) {
+    trustPx = d.trust_px ?? trustPx;
+    limit = d.limit_deg ?? limit;
+    for (const r of rows.take(d.rows)) {
+      if (r.ok) feed.push({ t: r.at, e: r.e_deg, px: r.rms_px }); // (a row with no still says why in the board line, not as a hole)
+    }
+    if (rows.count()) feed.setSpan(Math.max(MIN_SPAN, rows.span()));
+  }
+  function showLive(on) {
+    sw.show(on);
+    live.hidden = rowNote.root.hidden = tauBtn.hidden = !on;
+    off.hidden = !!on;
+  }
+  // Calibrate shows when the last trusted reading is past the limit on a leg (or a calibrate job runs)
+  function calibHint(d) {
+    const r = d.last, over = r?.ok && r.trusted ? LEGS.filter((i) => Math.abs(r.e_deg[i]) >= limit) : [];
+    calib.hidden = !over.length && d.progress?.job !== 'calibrate';
+    if (over.length) put(calib, `Calibrate legs ${over.join(', ')}`);
+  }
+  // the bar's value is clamped into [0, n] here (progressRow throws beyond it); no bar without a positive finite n (a job's
+  // count the host has not given), and a value that is not finite runs the bar with no measure
+  function progressOf(p) {
+    const n = p?.n;
+    if (!(p && Number.isFinite(n) && n > 0)) return null;
+    return { value: Number.isFinite(p.k) ? Math.min(n, Math.max(0, p.k)) : null, max: n,
+      text: `${p.job === 'calibrate' ? 'calibrating' : 'measuring'}${p.step ? ` · ${p.step}` : ''}${n > 1 ? ` · ${p.k}/${n}` : ''}` };
+  }
+  function showOutcome(res) {
+    outcome.root.hidden = !res;
+    if (res) outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
+  }
 }

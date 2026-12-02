@@ -32,6 +32,11 @@ function detail(f) {
 
 export function status(f, { mode, goal = null, target, settle }) {
   const h = f.host, d = detail(f);
+  return hostLine(f, h, d) ?? modeLine(h, d, { mode, goal, target, settle, f });
+}
+
+// the host's own state, before any mode: booting, a fault (folded or lost pose), the drives off, planning a way; else null
+function hostLine(f, h, d) {
   if (h.power && h.power.state === 'booting') return { ...powerView(h.power), detail: d }; // no reads yet: not lost
   if (h.lost && h.folded) return { text: 'leg folded', tone: 'alarm', detail: d,
     say: `${h.lost}. The host holds the cranks and refuses Enable` };
@@ -41,29 +46,44 @@ export function status(f, { mode, goal = null, target, settle }) {
   if (h.certifying) return { text: `planning…${h.certifying.percent == null ? '' : ` ${h.certifying.percent} %`}`, tone: 'hot', detail: d,
     say: `${h.certifying.stage ?? 'starting'}: the way is certified on the motion space's meshes and planned, off the host's tick `
       + '(~0.1 s; seconds for a way out of where it rests); the host holds meanwhile' };
+  return null;
+}
+
+// the page's mode: idle, an unreachable command, then the script, the balance or the motion modes
+function modeLine(h, d, { mode, goal, target, settle, f }) {
   if (mode === 'idle') return { text: 'holding', tone: 'cool', detail: d, say: 'on, holding where it stands: pick a mode' };
   if (h.unreachable) return { text: 'holding', tone: 'alarm', detail: d,
     say: 'a leg cannot reach the commanded pose: the host keeps sending the last reachable one' };
-  if (mode === 'script') {
-    const s = h.script;
-    if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };
-    if (s.elapsed < 0) return { text: 'going home', tone: 'hot', detail: d, say: `then ${s.name}` };
-    if (s.elapsed < s.T) return { text: `running ${s.name}`, tone: 'hot', detail: d,
-      say: `streamed as written: ${show(words.f5Hz)} Hz crank angles to the drives` };
-    return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
-  }
-  if (mode === 'balance') {
-    if (!Number.isFinite(settle)) return { text: 'not judged', tone: 'cool', detail: d, say: 'hello gives no settle threshold (hello.judge): balance is not judged' };
-    const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
-    if (!h.est) return ball === null
-      ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }
-      : { text: 'looking', tone: 'cool', detail: d, say: 'the camera has not found the ball yet' };
-    const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
-    const v = Math.hypot(...h.est.vel);
-    return r < settle
-      ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` }
-      : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` };
-  }
+  if (mode === 'script') return scriptLine(h, d);
+  if (mode === 'balance') return balanceLine(h, d, f, target, settle);
+  return motionLine(h, d, mode, goal);
+}
+
+function scriptLine(h, d) {
+  const s = h.script;
+  if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };
+  if (s.elapsed < 0) return { text: 'going home', tone: 'hot', detail: d, say: `then ${s.name}` };
+  if (s.elapsed < s.T) return { text: `running ${s.name}`, tone: 'hot', detail: d,
+    say: `streamed as written: ${show(words.f5Hz)} Hz crank angles to the drives` };
+  return { text: 'done', tone: 'fine', detail: d, say: `${s.name} ended; the host holds its last pose` };
+}
+
+// the ball against the target: balanced inside the judge's settle distance
+function balanceLine(h, d, f, target, settle) {
+  if (!Number.isFinite(settle)) return { text: 'not judged', tone: 'cool', detail: d, say: 'hello gives no settle threshold (hello.judge): balance is not judged' };
+  const ball = f.sim ? f.sim.ball : undefined; // undefined: a real machine (no world to ask)
+  if (!h.est) return ball === null
+    ? { text: 'no ball', tone: 'cool', detail: d, say: 'Place one (the Pitcher’s Place: the simulated world’s hand)' }
+    : { text: 'looking', tone: 'cool', detail: d, say: 'the camera has not found the ball yet' };
+  const r = Math.hypot(h.est.pos[0] - target[0], h.est.pos[1] - target[1]);
+  const v = Math.hypot(...h.est.vel);
+  return r < settle
+    ? { text: 'balanced', tone: 'fine', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` }
+    : { text: 'balancing', tone: 'hot', detail: d, say: `ball ${num(r, 1)} mm from the target, ${num(v)} mm/s` };
+}
+
+// the pose's own motion: at the motion space's limit, a move under way, at the goal, or the mode's waiting and tracking lines
+function motionLine(h, d, mode, goal) {
   if (h.limit) return { text: 'at the limit', tone: 'hot', detail: d,
     say: outOfReach(`outside the motion space (${h.limit}): the host goes as far as it can`) };
   if (h.move) return { text: `moving ${num(100 * h.move.progress)} %`, tone: 'hot', detail: d,

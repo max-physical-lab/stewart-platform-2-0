@@ -105,20 +105,8 @@ export function makeInflight(clock = realClock) {
       for (const [key, e] of [...map]) {
         const c = confirmOf(key);
         if (c.by !== 'frame' || (rx != null && rx <= e.seen)) continue; // a frame received before the command was sent confirms nothing
-        if (e.state === 'asking') {
-          // a Stop that the frame shows winding down a certification: its wait runs to the planning wait from its press (windTo)
-          if (c.stop && f?.host?.certifying != null) windTo(key, e);
-          if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
-        } else if (e.state !== 'shown' && c.stop && c.shown(f, e.values, e, clk.now())) {
-          e.state = 'shown'; // a stop the host shows after its wait lapsed or was refused: the page says so (its cue clears), it was not lost
-          changed(key);
-        }
-        // a post-press frame that shows the machine not stopped yet (a transitional state): the Stop is answered, not confirmed. Its cue says so
-        const ps = f?.host?.power?.state;
-        if (c.stop && e.state !== 'shown' && ps != null && !STOPPED.includes(stateValue(ps)) && e.answered !== ps) {
-          e.answered = ps;
-          if (e.state !== 'asking') changed(key);
-        }
+        confirmFrame(f, key, e, c);
+        answerStop(f, key, e, c);
       }
       lastScript = sc ? { name: sc.name, elapsed: sc.elapsed, T: sc.T } : null; // after the asks: a press's pre is the run before its frame
     },
@@ -186,6 +174,26 @@ export function makeInflight(clock = realClock) {
     /** Tests: the clock the store times its waits on. Returns the restore. */
     useClock(c) { const prev = clk; clk = c; return () => { clk = prev; }; },
   };
+  // a frame's confirmation of one asking command (or a late one): a frame that shows it ends its wait as shown
+  function confirmFrame(f, key, e, c) {
+    if (e.state === 'asking') {
+      // a Stop that the frame shows winding down a certification: its wait runs to the planning wait from its press (windTo)
+      if (c.stop && f?.host?.certifying != null) windTo(key, e);
+      if (c.shown(f, e.values, e, clk.now())) end(key, 'shown');
+    } else if (e.state !== 'shown' && c.stop && c.shown(f, e.values, e, clk.now())) {
+      e.state = 'shown'; // a stop the host shows after its wait lapsed or was refused: the page says so (its cue clears), it was not lost
+      changed(key);
+    }
+  }
+  // a post-press frame that shows the machine not stopped yet (a transitional state): the Stop is answered, not confirmed. Its cue says so
+  function answerStop(f, key, e, c) {
+    const ps = f?.host?.power?.state;
+    if (c.stop && e.state !== 'shown' && ps != null && !STOPPED.includes(stateValue(ps)) && e.answered !== ps) {
+      e.answered = ps;
+      if (e.state !== 'asking') changed(key);
+    }
+  }
+
   return api;
 }
 
