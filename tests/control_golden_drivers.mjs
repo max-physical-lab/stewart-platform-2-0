@@ -25,7 +25,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watchdog and the cards' timers: no real clock
 
 const { makeLink } = await import('../web/control/link.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
+const { sendVerb, setVerbs } = await import('../web/control/verbmsg.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
@@ -286,7 +286,8 @@ export const drivers = {
   // main.js is one closure (the 3D app): these replay its call; main.js must still contain the pinned call (the table's `pin`)
   stream: () => { const { link, wire } = line(); link.send({ type: 'stream', target: POSE }); return wire(); },
   ranges: () => { const { link, wire } = line(); link.send({ type: 'ranges', pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]] }); return wire(); },
-  mode: () => { const { link, wire } = line(); link.send({ type: 'mode', mode: 'stream' }); return wire(); },
+  mode: () => { const { link, wire } = line(); sendVerb(link.send, 'mode', null, { mode: 'stream' }); return wire(); },
+  'mode.balance': () => { const { link, wire } = line(); sendVerb(link.send, 'mode', null, { mode: 'balance' }); return wire(); },
   'sim.timescale': () => { const { link, wire } = line(); link.sim('timescale', { k: 2 }); return wire(); },
 
   'sim.pause': () => {

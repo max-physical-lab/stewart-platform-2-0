@@ -11,6 +11,15 @@ export function rowOf(type, action = null) { return rows.find((v) => v.type === 
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
+// a default that holds for one value of an enum arg (hello.verbs valueDefaults: {mode: {balance: {secs: 20}}}): another value sends no such arg
+const valueDefault = (row, values, key) => {
+  for (const [enumArg, byValue] of Object.entries(row.valueDefaults ?? {})) {
+    const d = byValue[values[enumArg]]?.[key];
+    if (d !== undefined) return d;
+  }
+  return undefined;
+};
+
 /**
  * The message of `row` with `values` (by arg name). An arg the row does not declare is not sent; an optional one not given (and no
  * default) is left out; a required one not given is a RangeError. A bounded arg's value (a number, or a list of them) must lie in its
@@ -23,7 +32,7 @@ export function verbMsg(row, values = {}) {
   for (const decl of Object.keys(row.args ?? {})) {
     const key = decl.replace(/\?$/, '');
     const optional = decl.endsWith('?');
-    const v = values[key] ?? row.defaults?.[key];
+    const v = values[key] ?? row.defaults?.[key] ?? valueDefault(row, values, key);
     if (v === undefined || v === null) {
       if (optional) continue;
       throw new RangeError(`${name0}: ${key} is needed`);

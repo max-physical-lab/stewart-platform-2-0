@@ -36,7 +36,7 @@ import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
-import { setVerbs } from './verbmsg.js';
+import { sendVerb, setVerbs } from './verbmsg.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
@@ -168,7 +168,7 @@ function build(app, link, first) {
     move.cancel();
     script.cancel();
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
-    if (send) link.send({ type: 'mode', mode: m });
+    if (send) sendVerb(link.send, 'mode', null, { mode: m }, (e) => now.alert(String(e.message ?? e)));
     if (slider(m)) {
       pose.hint(targetHint(m, whyNot(gateOf())));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked

@@ -81,6 +81,7 @@ class Verb:
     cli: str | None = None  # host.client usage; None: not exposed (cli_why says why)
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
+    value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
     summary: str = ""
 
     @property
@@ -212,5 +213,14 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
              **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
              **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
-             **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
+             **({"valueDefaults": _value_defaults(v)} if v.value_defaults else {}),
+            **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
             for v in on(kind) if rig in v.rigs]
+
+
+def _value_defaults(v: Verb) -> dict:
+    """hello.verbs valueDefaults: {enum arg: {its value: {arg: default}}} (a row's value_defaults, grouped)."""
+    out: dict = {}
+    for enum, value, arg, dflt in v.value_defaults:
+        out.setdefault(enum, {}).setdefault(value, {})[arg] = dflt
+    return out

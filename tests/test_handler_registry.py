@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PINNED = {("move", None), ("calrun", "trim"), ("calrun", "current"), ("calrun", "zero.apply"), ("calrun", "fit"), ("calrun", "lens.record"),
           ("calrun", "restore"), ("calrun", "vision.apply"), ("calrun", "vision.follow"), ("cal", "status"), ("cal", "history"), ("cal", "diff"),
           ("cal", "job"), ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure"), ("cal", "vision.tau")}
+# the platform rig's rows the page builds messages from (the rig-less ones are on both rigs: the crank-level pin is PINNED)
+PINNED_PLATFORM = {("mode", None)}
 
 
 class Live:
@@ -68,8 +70,9 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     assert by[("calrun", "current")]["bounds"] == {"ma": [100.0, 3000.0]}
     assert "bounds" not in by[("claim", None)]
     pinned = json.loads((ROOT / "tests" / "verb_rows.json").read_text())
-    assert {(r["type"], r["action"]) for r in pinned} == PINNED
-    assert {(r["type"], r["action"]): r for r in pinned} == {k: by[k] for k in PINNED}
+    by_platform = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
+    assert {(r["type"], r["action"]) for r in pinned} == PINNED | PINNED_PLATFORM
+    assert {(r["type"], r["action"]): r for r in pinned} == {**{k: by[k] for k in PINNED}, **{k: by_platform[k] for k in PINNED_PLATFORM}}
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
@@ -134,4 +137,5 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
 
 if __name__ == "__main__":
     rows = [r for r in verbs.hello_verbs("real", "crank-level") if (r["type"], r["action"]) in PINNED]
+    rows += [r for r in verbs.hello_verbs("real", "platform") if (r["type"], r["action"]) in PINNED_PLATFORM]
     (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(rows, indent=2) + "\n")

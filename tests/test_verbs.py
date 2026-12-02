@@ -91,7 +91,7 @@ def test_hello_verbs_filtered_by_kind_and_rig():
 
 
 def test_verbs_imports_nothing_heavy():
-    code = ("import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.verbs.rows()\n"
+    code = ("import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.contract.verbs.rows()\n"
             "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
             "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))") % str(ROOT)
     r = subprocess.run([sys.executable, "-I", "-c", code], capture_output=True, text=True, cwd=ROOT)
@@ -111,3 +111,31 @@ def test_real_dispatch_has_no_shadowed_branch():
         name = f"calrun.{action}"
         got = verbs.handler_for(realcmd.REAL_HANDLERS, {"type": "calrun", "action": action})
         assert got is calhandlers.REAL[name], name
+
+
+def test_balance_trial_seconds_are_published_by_the_mode_row_and_inside_the_host_bound():
+    """Bug (a): the page's Balance press sends mode balance with no secs, and the host refuses it (realmodes.parse needs 0 < secs <= the
+    trial bound). The mode row declares the bound and the trial's default for balance only (hello.verbs valueDefaults: the page fills it,
+    any other mode is sent as it was), and the default is a message the host takes."""
+    from host.safety.trialmeter import TRIAL_MAX_S
+    from host.served import realmodes
+    row = verbs.find({"type": "mode", "mode": "balance"})
+    assert row is not None
+    pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
+    assert pub["valueDefaults"] == {"mode": {"balance": {"secs": 20.0}}}
+    assert pub["bounds"]["secs"] == [1.0, TRIAL_MAX_S]
+    assert [a.hi for a in row.args if a.name == "secs"] == [TRIAL_MAX_S]
+    assert "defaults" not in pub  # a value default is per mode: the stream mode's message does not carry it
+    assert realmodes.parse({"mode": "balance", "secs": 20.0}).secs == 20.0
+
+
+def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
+    """The page's Balance press: its message, with the row's value default filled (hello valueDefaults), goes through realmodes.plan at a
+    machine that passes the gate: the host starts the S1 trial (before the fix the host refused it: 'secs None')."""
+    from host.served import realmodes
+    from host.session import modegate
+    ready = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
+    pub = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}[("mode", None)]
+    msg = {"type": "mode", "mode": "balance", **pub["valueDefaults"]["mode"]["balance"]}
+    p = realmodes.plan(ready, msg)
+    assert (p.stage, p.request.secs) == ("S1", 20.0)

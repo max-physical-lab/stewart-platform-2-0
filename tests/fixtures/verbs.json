@@ -82,7 +82,9 @@
     ]
    },
    "secs": {
-    "type": "num"
+    "type": "num",
+    "lo": 1.0,
+    "hi": 120.0
    },
    "scale": {
     "type": "num"
