@@ -16,6 +16,7 @@
 #   knip                    no unused export under web/, tests/, tools/ (knip.json; #139): an export nothing imports is dead code
 #   strict typing           tools/strict_gate.py: every path listed in pyproject [tool.basedpyright] strict stays strict-clean on every run,
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
+#   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
@@ -65,6 +66,15 @@ if [ -n "$all" ]; then
 else
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step strict uv run python -I tools/strict_gate.py $pyfiles
+fi
+# the JS half (tools/strict_gate_js.py, #160): tsconfig.strict.json's listed web/ modules stay strict-clean and a changed web/ module
+# that passes strict is listed there. The changed web/*.js, as above.
+if [ -n "$all" ]; then
+  step strict-js uv run python -I tools/strict_gate_js.py --all
+else
+  jsfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- 'web/*.js'; git ls-files --others --exclude-standard -- 'web/*.js'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
+  # shellcheck disable=SC2086 — paths in this repo have no spaces
+  step strict-js uv run python -I tools/strict_gate_js.py $jsfiles
 fi
 # function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant) (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
 step complexity uv run python -I tools/complexity_gate.py

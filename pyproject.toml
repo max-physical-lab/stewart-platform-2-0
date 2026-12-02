@@ -192,6 +192,7 @@ strict = [
     "tools/ci_products.py",
     "tools/cloud_bundle.py",
     "tools/pyright_scope.py",
+    "tools/strict_gate_js.py",
     "tools/vulture_whitelist.py",
     "twin/__init__.py",
     "twin/glb.py",
