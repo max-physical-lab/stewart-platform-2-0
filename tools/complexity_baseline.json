@@ -13,11 +13,11 @@
  },
  "control/load.py::_change": {
   "cc": 20,
-  "lines": 54
+  "lines": 0
  },
  "control/load.py::fit": {
   "cc": 23,
-  "lines": 55
+  "lines": 0
  },
  "evals/contacts.py::scenarios": {
   "cc": 21,
@@ -29,7 +29,7 @@
  },
  "host/analysis/geomrec.py::main": {
   "cc": 18,
-  "lines": 60
+  "lines": 59
  },
  "host/analysis/geomrec.py::record": {
   "cc": 17,
@@ -45,19 +45,19 @@
  },
  "host/cal/geomfit.py::fit": {
   "cc": 23,
-  "lines": 52
+  "lines": 0
  },
  "host/cal/geomsolve.py::solve": {
   "cc": 29,
-  "lines": 90
+  "lines": 89
  },
  "host/calrun/boardcal.py::main": {
   "cc": 19,
-  "lines": 77
+  "lines": 73
  },
  "host/calrun/calwrites.py::trim": {
   "cc": 22,
-  "lines": 52
+  "lines": 0
  },
  "host/calrun/rezero.py::rezero": {
   "cc": 17,
@@ -73,7 +73,7 @@
  },
  "host/emu/emulator.py::main": {
   "cc": 0,
-  "lines": 61
+  "lines": 60
  },
  "host/emu/world.py::World._arrive.fn": {
   "cc": 18,
@@ -109,19 +109,19 @@
  },
  "host/rules/planning.py::plan_move": {
   "cc": 20,
-  "lines": 54
+  "lines": 51
  },
  "host/rules/setpoint_kernel.py::step": {
   "cc": 23,
-  "lines": 56
+  "lines": 52
  },
  "host/safety/crankway.py::by_cranks": {
   "cc": 0,
-  "lines": 64
+  "lines": 58
  },
  "host/safety/escape.py::descend": {
   "cc": 17,
-  "lines": 56
+  "lines": 0
  },
  "host/safety/escape.py::direction": {
   "cc": 21,
@@ -143,10 +143,6 @@
   "cc": 23,
   "lines": 0
  },
- "host/served/realbuild.py::build": {
-  "cc": 0,
-  "lines": 51
- },
  "host/served/reallive.py::RealLive._watch": {
   "cc": 19,
   "lines": 0
@@ -157,7 +153,7 @@
  },
  "host/served/realsession.py::Session.open": {
   "cc": 30,
-  "lines": 80
+  "lines": 73
  },
  "host/served/realsession.py::Session.reprobe": {
   "cc": 16,
@@ -201,7 +197,7 @@
  },
  "host/world/launch.py::solve": {
   "cc": 21,
-  "lines": 86
+  "lines": 81
  },
  "host/world/primitive.py::lower": {
   "cc": 31,
@@ -209,7 +205,7 @@
  },
  "host/world/profiles.py::series": {
   "cc": 0,
-  "lines": 53
+  "lines": 51
  },
  "host/world/recipes.py::resolve": {
   "cc": 32,
@@ -229,7 +225,7 @@
  },
  "ident/bringup.py::main": {
   "cc": 17,
-  "lines": 55
+  "lines": 54
  },
  "ident/camlatency.py::main": {
   "cc": 16,
@@ -253,11 +249,11 @@
  },
  "plant/gate.py::update": {
   "cc": 22,
-  "lines": 72
+  "lines": 65
  },
  "plant/kernel.py::drive": {
   "cc": 25,
-  "lines": 54
+  "lines": 51
  },
  "plant/loads.py::total": {
   "cc": 20,
@@ -269,11 +265,11 @@
  },
  "plant/plant.py::Plant.__init__": {
   "cc": 31,
-  "lines": 83
+  "lines": 75
  },
  "plant/stepper.py::steps": {
   "cc": 30,
-  "lines": 88
+  "lines": 82
  },
  "plant/through.py::apart": {
   "cc": 20,
@@ -309,11 +305,11 @@
  },
  "space/calibrate.py::main": {
   "cc": 25,
-  "lines": 56
+  "lines": 55
  },
  "space/collide.py::Collider.__init__": {
   "cc": 45,
-  "lines": 65
+  "lines": 62
  },
  "space/drift.py::Drift.__init__": {
   "cc": 18,
@@ -321,7 +317,7 @@
  },
  "space/extent.py::climb": {
   "cc": 19,
-  "lines": 63
+  "lines": 59
  },
  "space/heat.py::Heat.field": {
   "cc": 16,
@@ -343,10 +339,6 @@
   "cc": 20,
   "lines": 0
  },
- "space/nbprobe.py::first": {
-  "cc": 0,
-  "lines": 51
- },
  "space/nbtri.py::pt_tri": {
   "cc": 16,
   "lines": 0
@@ -361,11 +353,11 @@
  },
  "space/pipeline.py::motion_space": {
   "cc": 47,
-  "lines": 98
+  "lines": 90
  },
  "space/probe.py::Probe._probe": {
   "cc": 24,
-  "lines": 55
+  "lines": 54
  },
  "space/reseed.py::reseed": {
   "cc": 20,
@@ -377,7 +369,7 @@
  },
  "space/space.py::Space._walk": {
   "cc": 24,
-  "lines": 86
+  "lines": 85
  },
  "space/stops.py::kinematic": {
   "cc": 17,
@@ -413,7 +405,7 @@
  },
  "tests/test_emu_hang.py::test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers": {
   "cc": 17,
-  "lines": 54
+  "lines": 53
  },
  "tests/test_g474c_app.py::test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_in_fault": {
   "cc": 19,
@@ -421,7 +413,7 @@
  },
  "tests/test_g474c_scenarios.py::run": {
   "cc": 26,
-  "lines": 57
+  "lines": 51
  },
  "tests/test_g474c_wire.py::test_each_golden_frame_is_what_c_encodes_or_decodes": {
   "cc": 21,
@@ -509,7 +501,7 @@
  },
  "tools/stages.py::run_stage": {
   "cc": 21,
-  "lines": 79
+  "lines": 76
  },
  "twin/bearings.py::install": {
   "cc": 29,
@@ -518,10 +510,6 @@
  "twin/build.py::assemble": {
   "cc": 21,
   "lines": 0
- },
- "twin/build.py::main": {
-  "cc": 0,
-  "lines": 51
  },
  "twin/catalog.py::_arm_legs": {
   "cc": 16,
@@ -537,7 +525,7 @@
  },
  "twin/mjcf.py::to_xml": {
   "cc": 0,
-  "lines": 64
+  "lines": 62
  },
  "twin/nbcover.py::_dist": {
   "cc": 17,
@@ -545,11 +533,11 @@
  },
  "twin/nbpieces.py::_leaf": {
   "cc": 23,
-  "lines": 56
+  "lines": 51
  },
  "twin/nbpieces.py::pieces": {
   "cc": 25,
-  "lines": 71
+  "lines": 64
  },
  "twin/rig.py::build_rig": {
   "cc": 23,
@@ -561,11 +549,11 @@
  },
  "vision/camd_http.py::make_handler": {
   "cc": 0,
-  "lines": 93
+  "lines": 92
  },
  "vision/detect.py::Detector._refine": {
   "cc": 0,
-  "lines": 53
+  "lines": 51
  },
  "vision/sensor.py::VisionSensor._process": {
   "cc": 19,

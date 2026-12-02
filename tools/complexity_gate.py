@@ -9,11 +9,14 @@ lines. Today's offenders are listed in tools/complexity_baseline.json; the gate 
     uv run python -I tools/complexity_gate.py            the gate (tools/lint.sh)
     uv run python -I tools/complexity_gate.py --write    shrink the baseline to the current values; never adds or grows one
 
-radon's JSON gives each function's and each closure's line span (lineno..endline) and complexity.
+radon's JSON gives each function's and each closure's line span (lineno..endline) and complexity. The length is the BODY:
+from the first statement after the docstring to the end, so the signature's layout (one parameter per line once it passes the
+line length: ruff format) and the docstring do not count.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 import subprocess
 import sys
@@ -34,20 +37,32 @@ def tracked_python() -> list[str]:
 def measure() -> dict[str, dict[str, int]]:
     """-> {"file::qualname": {"cc": .., "lines": ..}} for every function over a limit (cc 0 / lines 0 when that one is under)."""
     files = tracked_python()
-    proc = subprocess.run(
-        ["uv", "run", "radon", "cc", "-j", "-s", *files],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
+    proc = subprocess.run(["uv", "run", "radon", "cc", "-j", "-s", *files], cwd=ROOT, capture_output=True, text=True)
     if proc.returncode != 0 or not proc.stdout.strip():
         sys.exit(f"complexity: radon failed (exit {proc.returncode}): {proc.stderr[-2000:]}")
     report = json.loads(proc.stdout)
     found: dict[str, dict[str, int]] = {}
 
+    trees: dict[str, dict[int, int]] = {}
+
+    def body_start(file: str, lineno: int) -> int:
+        """The first body line of the function defined at `lineno` (after its docstring); lineno when it cannot be found."""
+        if file not in trees:
+            starts: dict[int, int] = {}
+            for node in ast.walk(ast.parse((ROOT / file).read_text(encoding="utf-8"))):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+                    body = node.body
+                    doc = isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str)
+                    first = body[1] if doc and len(body) > 1 else body[0]
+                    line = min([first.lineno, *(d.lineno for d in getattr(first, "decorator_list", []))])
+                    for at in (node.lineno, *(d.lineno for d in node.decorator_list)):
+                        starts[at] = line
+            trees[file] = starts
+        return trees[file].get(lineno, lineno)
+
     def visit(file: str, name: str, unit: dict) -> None:
         cc = int(unit["complexity"])
-        lines = int(unit["endline"]) - int(unit["lineno"]) + 1
+        lines = int(unit["endline"]) - body_start(file, int(unit["lineno"])) + 1
         if cc < CC_LIMIT and lines <= LINE_LIMIT:
             return
         found[f"{file}::{name}"] = {"cc": cc if cc >= CC_LIMIT else 0, "lines": lines if lines > LINE_LIMIT else 0}
