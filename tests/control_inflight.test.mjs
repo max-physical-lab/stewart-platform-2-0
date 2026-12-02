@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { CONFIRM, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
+import { CONFIRM, askKey, confirmOf, keyOf, makeInflight, inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
@@ -86,11 +86,12 @@ test('a command with no observable confirmation is not confirmed by any frame or
 test('asking → refused when the host refuses the command (refuse(type, action))', () => {
   for (const key of Object.keys(CONFIRM)) {
     const s = makeInflight(fakeClock());
-    s.begin(key, CASE[key].values);
     const [type, action] = split(key);
-    assert.equal(s.refuse(type, action), true, `${key}: the refusal ends it`);
-    assert.equal(s.get(key).state, 'refused', key);
-    assert.equal(s.askedValues(key), null, `${key}: a refused command shows nothing of its own`);
+    const ask = askKey(type, action, CASE[key].values); // the key the page asks under (a reboot's leg included)
+    s.begin(ask, CASE[key].values);
+    assert.equal(s.refuse(type, action, CASE[key].values), true, `${key}: the refusal ends it`);
+    assert.equal(s.get(ask).state, 'refused', key);
+    assert.equal(s.askedValues(ask), null, `${key}: a refused command shows nothing of its own`);
   }
 });
 

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { askKey, confirmOf, endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
+import { hostRefusal } from './host_refusals.mjs';
 
 function fakeClock() {
   let t = 0;
@@ -35,16 +36,20 @@ test('two legs asked at once are confirmed each on its own: a frame shows the le
   assert.equal(s.get('power.reboot.2').state, 'asking', 'leg 2 is still listed: it asks on');
 });
 
-test('a refusal (no leg on the wire) ends the oldest asking leg: the host answers in the order sent', () => {
+test('a host refusal ends exactly its leg\'s ask, whichever leg was asked first: leg 2 refused while leg 1 still asks', () => {
   const s = makeInflight(fakeClock());
   s.begin('power.reboot.1', { leg: 1 });
   s.begin('power.reboot.2', { leg: 2 });
-  assert.equal(s.refuse('power', 'reboot'), true);
-  assert.equal(s.get('power.reboot.1').state, 'refused', 'the older ask is the one refused');
-  assert.equal(s.get('power.reboot.2').state, 'asking', 'the younger one keeps asking');
-  assert.equal(s.refuse('power', 'reboot'), true);
+  s.refuse('power', hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).action, { leg: hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).leg });
   assert.equal(s.get('power.reboot.2').state, 'refused');
-  assert.equal(s.refuse('power', 'reboot'), false, 'nothing asks: a refusal ends nothing');
+  assert.equal(s.get('power.reboot.1').state, 'asking', 'the older leg is not blamed: it still asks');
+});
+
+test('a refusal that names no leg ends no reboot (a wait that names no ask is not guessed at: it lapses)', () => {
+  const s = makeInflight(fakeClock());
+  s.begin('power.reboot.1', { leg: 1 });
+  assert.equal(s.refuse('power', 'reboot'), false);
+  assert.equal(s.get('power.reboot.1').state, 'asking');
 });
 
 test('a refusal of a command with no per-value key is exact, never a prefix: cal.vision does not end cal.vision.measure', () => {

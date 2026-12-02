@@ -93,6 +93,7 @@ class Node {
   // the child list as a browser reads it (the kit table reads them: a cell that holds nodes is not set over)
   get childNodes() { return this.children; }
   get firstChild() { return this.children[0] ?? null; }
+  get nextSibling() { const p = this.parentNode; if (!p) return null; return p.children[p.children.indexOf(this) + 1] ?? null; }
   get lastChild() { return this.children.at(-1) ?? null; }
   get textContent() { return this._text + this.children.map((c) => c.textContent).join(''); }
   // as a browser: the text becomes one text child node (none for ''), so childNodes and firstChild see it

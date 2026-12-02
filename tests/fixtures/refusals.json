@@ -1,0 +1,123 @@
+[
+  {
+    "msg": {
+      "action": "enable",
+      "type": "power"
+    },
+    "refusal": {
+      "action": "enable",
+      "message": "enable: the drives are not zeroed",
+      "re": "power",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "power.enable"
+    }
+  },
+  {
+    "msg": {
+      "action": "release",
+      "type": "power"
+    },
+    "refusal": {
+      "action": "release",
+      "message": "release: the drives are moving",
+      "re": "power",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "power.release"
+    }
+  },
+  {
+    "msg": {
+      "action": "reboot",
+      "leg": 2,
+      "type": "power"
+    },
+    "refusal": {
+      "action": "reboot",
+      "leg": 2,
+      "message": "reboot: leg 2's drive is on",
+      "re": "power",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "power.reboot"
+    }
+  },
+  {
+    "msg": {
+      "action": "reboot",
+      "leg": 1,
+      "type": "power"
+    },
+    "refusal": {
+      "action": "reboot",
+      "leg": 1,
+      "message": "dropped: a Release came after it",
+      "re": "power",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "power.reboot"
+    }
+  },
+  {
+    "msg": {
+      "action": "take",
+      "type": "claim",
+      "who": "bench"
+    },
+    "refusal": {
+      "action": "take",
+      "message": "another page holds the lease",
+      "re": "claim",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "lease.take"
+    }
+  },
+  {
+    "msg": {
+      "type": "claim",
+      "who": "bench"
+    },
+    "refusal": {
+      "message": "refused",
+      "re": "claim",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "lease.chip"
+    }
+  },
+  {
+    "msg": {
+      "mode": "move",
+      "type": "mode"
+    },
+    "refusal": {
+      "message": "not while the machine is held",
+      "re": "mode",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "bar.modes"
+    }
+  },
+  {
+    "msg": {
+      "target": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "type": "stream"
+    },
+    "refusal": {
+      "message": "not in a stream mode",
+      "re": "stream",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "target.sliders"
+    }
+  }
+]

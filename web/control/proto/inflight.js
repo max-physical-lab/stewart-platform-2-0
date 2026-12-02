@@ -13,8 +13,8 @@
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
 // values (a second Run with another script) is not sent while the first asks: intended, one ask at a time; the wait is bounded by the
 // policy timeout (a Run: planning, 120 s; a power press: ask, 2 s). The start and the end are announced once each (ui.js), not per update.
-// A reboot is asked per leg (askKey: 'power.reboot.<leg>'): two legs ask and are confirmed on their own. The host's refusal names no leg, so
-// it ends the oldest asking leg: the host answers over one link in the order it was sent. A same-name Run is confirmed only by the run that
+// A reboot is asked per leg (askKey: 'power.reboot.<leg>'): two legs ask and are confirmed on their own, and the host's refusal names its leg
+// (verbs.refusal), so it ends exactly that leg's ask. A same-name Run is confirmed only by the run that
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
 import { policy } from '../policy.js';
 
@@ -46,8 +46,7 @@ export const CONFIRM = Object.freeze({
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other
   // code (state_not_allowed) confirms nothing. Pinned by tests/power_can_reboot.json (the host's own encoding)
-  // one entry per leg (askKey: 'power.reboot.<leg>'): each leg's ask is its own, the frame shows its leg; a refusal (no leg on the wire) ends
-  // the oldest asking leg, since the host answers over one link in the order it was sent (refuse)
+  // one entry per leg (askKey: 'power.reboot.<leg>'): each leg's ask is its own; the frame shows its leg, and the host's refusal names it
   'power.reboot': { by: 'frame', timeout: 'reboot', shown: (f, v) => {
     const r = f.power_can?.reboot;
     if (r === 'nothing_to_reboot') return true;
@@ -156,14 +155,9 @@ export function makeInflight(clock = realClock) {
     /** The host's reply to the command (a `by: 'reply'` command): shown. */
     reply(key) { if (confirmOf(key).by === 'reply') end(key, 'shown'); },
     /** The host refused the command: refused (a refusal of a command not asking is nothing to end). */
-    refuse(type, action = null) {
-      const k = keyOf(type, action);
-      if (end(k, 'refused')) return true;
-      if (KEYED[k] === undefined) return false;
-      let oldest = null; // a per-value command (a reboot): the host answers in the order sent, so the oldest ask is the one refused
-      for (const [key, e] of map) if (key.startsWith(`${k}.`) && e.state === 'asking' && (oldest === null || e.t0 < map.get(oldest).t0)) oldest = key;
-      return oldest !== null && end(oldest, 'refused');
-    },
+    /** The host refused the command: refused. Its refusal names the ask (hwc's and the host's routing keys: the action, a reboot's leg;
+     *  host/contract/verbs.py refusal), so it ends exactly that ask. A refusal that names no ask ends nothing (the wait lapses). */
+    refuse(type, action = null, values = {}) { return end(askKey(type, action, values), 'refused'); },
     /** Ends the wait with an outcome (tests, and the page's own ends): shown | refused | timeout. */
     resolve(key, outcome) { return end(key, outcome); },
     /** The page stops waiting for the command with no outcome (a mode change, a new session, a send that threw). */

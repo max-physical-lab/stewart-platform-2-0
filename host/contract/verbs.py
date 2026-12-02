@@ -192,6 +192,12 @@ def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
             text = text[len(prefix):]
             break
     out = _hwc_refusal(msg, text, to, policy_for(kind))
+    # the routing keys the page ends its ask by, on every verb that has them: the command's action (hwc names it only for the types of
+    # its policy, so claim.take and the power verbs had none), and a reboot's leg (echoed, so each leg's ask ends on its own: no guessing)
+    if own[1] is not None:
+        out = {**out, "action": own[1]}
+    if own == ("power", "reboot") and "leg" in msg:
+        out = {**out, "leg": msg["leg"]}
     return {**out, **({"code": code} if code else {}), **({"widget": v.widget} if v is not None and v.widget else {})}
 
 

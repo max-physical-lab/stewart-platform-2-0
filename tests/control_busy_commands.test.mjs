@@ -12,6 +12,7 @@ import { inflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { ARM_MS } from '../web/control/ui.js';
+import { refuseByHost } from './host_refusals.mjs';
 
 install();
 useVerbRows(); // the page's rows: every command is built from them
@@ -78,7 +79,7 @@ test('power.enable: a host refusal ends the busy and the card says why; a lapse 
   const en = byVerb(c.root, 'power.enable');
   click(en);
   assert.equal(busy(en), true);
-  inflight.refuse('power', 'enable'); // what refusals.refused does with the host's refusal
+  refuseByHost({ type: 'power', action: 'enable' }); // the host's refusal, routed by the page
   c.failed('the machine is moving (stop, let it come to rest)');
   assert.equal(busy(en), false, 'refused: idle');
   assert.match(c.root.textContent, /the machine is moving/, 'refused: the words are on the card');
@@ -211,7 +212,7 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
   click(take); // press 3 sends
   assert.equal(sent.length, 1);
   assert.equal(busy(take), true);
-  inflight.refuse('claim', 'take');
+  refuseByHost({ type: 'claim', action: 'take' });
   assert.equal(busy(take), false, 'refused: idle');
 });
 

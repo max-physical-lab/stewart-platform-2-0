@@ -28,7 +28,7 @@ export function makeRefusals({ windows, fallback, mode }) {
   const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
-      inflight.refuse(r.re, r.action); // the command's wait ends (proto/inflight.js), whichever place shows the words
+      inflight.refuse(r.re, r.action, { leg: r.leg }); // the command's own wait ends (proto/inflight.js), whichever place shows the words
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
       clearTimeout(lateTimer);

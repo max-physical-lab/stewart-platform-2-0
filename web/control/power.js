@@ -97,10 +97,16 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     reboot.hidden = !legs || !r || typeof r !== 'object';
     if (!reboot.hidden) {
       const key = r.legs.join();
-      if (key !== legKey) {
+      if (key !== legKey) { // the legs changed: a leg still listed keeps its button (its focus, its busy wait); a new one is made; a gone one leaves
         legKey = key;
-        legBtns = new Map(r.legs.map((i) => [i, button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })]));
-        reboot.replaceChildren(...legBtns.values());
+        const next = new Map(r.legs.map((i) => [i, legBtns.get(i) ?? button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })]));
+        for (const [i, b] of legBtns) if (!next.has(i)) b.remove();
+        legBtns = next;
+        const nodes = [...next.values()];
+        for (let k = nodes.length - 1, ref = null; k >= 0; k--) { // in leg order, each before the one after it (only where it is not yet)
+          if (nodes[k].parentNode !== reboot || nodes[k].nextSibling !== ref) reboot.insertBefore(nodes[k], ref);
+          ref = nodes[k];
+        }
       }
       for (const [i, b] of legBtns) { // each leg's ask is its own: two legs can be rebooting at once, each busy and said on its own
         const k = askKey('power', 'reboot', { leg: i });

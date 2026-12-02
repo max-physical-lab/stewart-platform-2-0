@@ -7,6 +7,7 @@ import { install } from './fake_dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, endWord } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
+import { refuseByHost } from './host_refusals.mjs';
 
 install();
 useVerbRows();
@@ -90,7 +91,7 @@ for (const outcome of OUTCOMES) {
     assert.equal(busy(take), true);
     await said('Take control: taking…');
     if (outcome === 'shown') { confirmed({ lease: { holder: 3, who: null, ttl: 4 } }); l.frame({ lease: { holder: 3, who: null, ttl: 4 } }); }
-    if (outcome === 'refused') inflight.refuse('claim', 'take');
+    if (outcome === 'refused') refuseByHost({ type: 'claim', action: 'take' });
     if (outcome === 'timeout') inflight.resolve('claim.take', 'timeout');
     await said(`Take control ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
     assert.equal(busy(take), false);
@@ -123,7 +124,7 @@ for (const outcome of OUTCOMES) {
     assert.equal(busy(en), true);
     await said('Enable: enabling…');
     if (outcome === 'shown') { confirmed({ host: { power: { state: 'enabling' } } }); c.frame(P('enabling'), ON); }
-    if (outcome === 'refused') inflight.refuse('power', 'enable');
+    if (outcome === 'refused') refuseByHost({ type: 'power', action: 'enable' });
     if (outcome === 'timeout') inflight.resolve('power.enable', 'timeout');
     await said(`Enable ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
@@ -138,7 +139,7 @@ for (const outcome of OUTCOMES) {
     assert.equal(busy(rel), true);
     await said('Release: releasing…');
     if (outcome === 'shown') { confirmed({ host: { power: { state: 'off' } } }); c.frame(P('off'), ON); }
-    if (outcome === 'refused') inflight.refuse('power', 'release');
+    if (outcome === 'refused') refuseByHost({ type: 'power', action: 'release' });
     if (outcome === 'timeout') inflight.resolve('power.release', 'timeout');
     await said(`Release ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
@@ -154,7 +155,7 @@ for (const outcome of OUTCOMES) {
     assert.equal(busy(b1), true);
     await said('Reboot L1: rebooting…');
     if (outcome === 'shown') { confirmed({ power_can: { reboot: { legs: [2] } } }); c.frame(P('off'), { ...can, reboot: { legs: [2] } }); }
-    if (outcome === 'refused') inflight.refuse('power', 'reboot');
+    if (outcome === 'refused') refuseByHost({ type: 'power', action: 'reboot', leg: 1 });
     if (outcome === 'timeout') inflight.resolve('power.reboot.1', 'timeout'); // the leg's own ask
     await said(`Reboot L1 ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
   });
@@ -172,3 +173,21 @@ test('Take control of a lapsed lease (its key is claim, not claim.take): the end
   inflight.refuse('claim', null);
   await said('Take control refused');
 });
+
+test('a leg still asking keeps its button when the list of legs changes: the same node stays busy (no second start, focus kept)', async () => {
+  let t = 0;
+  const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+  c.hello(HELLO);
+  c.frame(P('off'), { ...ON, reboot: { legs: [1, 2] } });
+  const b2 = byText(c.root, 'Reboot L2');
+  click(b2);
+  await said('Reboot L2: rebooting…');
+  c.frame(P('off'), { ...ON, reboot: { legs: [1, 2, 3] } }); // a leg joins the list while leg 2 still asks
+  assert.ok(c.root.querySelectorAll('button').includes(b2), 'the same node: its focus and its busy wait stay (its label is busy text now)');
+  assert.equal(busy(b2), true, 'still busy');
+  assert.ok(byText(c.root, 'Reboot L3'), 'the new leg has its button');
+  inflight.resolve('power.reboot.2', 'timeout');
+  await said('Reboot L2 timed out');
+  assert.equal(b2.textContent, 'Reboot L2', 'its label is back');
+});
+

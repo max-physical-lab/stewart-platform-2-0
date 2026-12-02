@@ -681,7 +681,12 @@
           "properties": {
             "kind": {
               "description": "what is certified: a Go (move), a script, a recorded script (record), or Balance's way home (balance).",
-              "enum": ["move", "script", "record", "balance"]
+              "enum": [
+                "move",
+                "script",
+                "record",
+                "balance"
+              ]
             },
             "name": {
               "description": "the Go's name, the script's name, or the Balance mode.",
@@ -727,10 +732,20 @@
         "zeros": {
           "description": "the zeros check (host/calrun/zerocheck.py): unverified after a re-zero until a still taken after it reads the legs within the threshold; reason says why it refuses Enable and driving (null when verified or no calibration).",
           "type": "object",
-          "required": ["unverified", "reason"],
+          "required": [
+            "unverified",
+            "reason"
+          ],
           "properties": {
-            "unverified": {"type": "boolean"},
-            "reason": {"type": ["string", "null"]}
+            "unverified": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         }
       }
@@ -853,6 +868,47 @@
           }
         }
       }
+    },
+    "refusal": {
+      "description": "{type: refused} the host's answer to a command it refuses (host/contract/verbs.py refusal, built by hwc's refusal plus the routing keys): `re` the command's type, `action` its action when it has one (the page ends that ask by type.action), `leg` a reboot's leg (the page ends that leg's ask: power.reboot.<leg>), `widget` the verb row's widget, `code` a stable code when the host gave one. Generated fixtures: tests/fixtures/refusals.json.",
+      "type": "object",
+      "required": [
+        "type",
+        "re",
+        "message"
+      ],
+      "properties": {
+        "type": {
+          "const": "refused"
+        },
+        "to": {
+          "type": "string"
+        },
+        "re": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "action": {
+          "type": "string"
+        },
+        "leg": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "widget": {
+          "type": "string"
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   }
 }
