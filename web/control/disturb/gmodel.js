@@ -32,11 +32,11 @@ export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms)
 export const impulseOf = (ms, cap) => Number(sig(cap * Math.max(0.01, charge(ms)), 3));
 
 // a hand's message, built (cmd.build of its row) and handed to send. A value the row refuses goes to refused (the card's status) and
-// nothing is sent: a pointer handler never throws out of a press. True when sent.
+// nothing is sent: a pointer handler never throws out of a press. A send that answers false (the link is down) is refused too. True when sent.
 export function sendBuilt(make, send, refused) {
   let msg;
   try { msg = make(); } catch (e) { refused(String(e?.message ?? e)); return false; }
-  send(msg);
+  if (send(msg) === false) { refused(cmd.NOT_CONNECTED); return false; }
   return true;
 }
 

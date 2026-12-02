@@ -66,7 +66,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
     if (!name) return;
     status.set('');
     sizeNow();
-    try { send(command(name, kinds[name], edits)); } catch (e) { status.set(String(e?.message ?? e), 'bad'); } // a value the row refuses: the card's status
+    try { if (send(command(name, kinds[name], edits)) === false) status.set(cmd.NOT_CONNECTED, 'bad'); } catch (e) { status.set(String(e?.message ?? e), 'bad'); } // a value the row refuses: the card's status
   }
   function copyLast() {
     if (!last) return onSay('Nothing to copy yet', '');

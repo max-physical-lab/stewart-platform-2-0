@@ -54,9 +54,12 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
 
   // a command refused here (down): the refusal the page shapes for a local refusal (proto/cmd.js refusalOf), so the place comes from
   // its verb row's widget (refusals.js route), as a host refusal's does
-  const refusedHere = (msg) => cmd.refusalOf(msg.type, msg.action ?? null, 'not connected to the host: not sent');
+  const refusedHere = (msg) => cmd.refusalOf(msg.type, msg.action ?? null, cmd.NOT_CONNECTED);
+  // true when sent; false when refused here (the page's refusal path is told, and the caller treats it as refused: sendBuilt, cmd.run)
   function send(msg) {
-    if (!line.send(msg)) onRefused(refusedHere(msg)); // commands while down are refused, not queued
+    if (line.send(msg)) return true;
+    onRefused(refusedHere(msg)); // commands while down are refused, not queued
+    return false;
   }
   return {
     send,

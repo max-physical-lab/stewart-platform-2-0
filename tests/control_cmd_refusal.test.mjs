@@ -45,3 +45,19 @@ test('with no sink installed, a refused command with no onRefused throws (no sil
   cmd.setRefusalSink(null);
   assert.throws(() => cmd.run(() => {}, 'nosuch'), RangeError);
 });
+
+// a send that answers false (the link is down: nothing queued) is a refusal too: the call's onRefused hears it with the host's shape, the
+// command is not left asking (inflight.js), and nothing is reported as sent
+test('a send that answers false is refused to onRefused and is not left asking', () => {
+  const refused = [];
+  const down = () => false;
+  assert.equal(cmd.run(down, 'calrun', 'lens.record', { name: 'a', seconds: 60 }, (r) => refused.push(r)), false);
+  assert.equal(refused.length, 1);
+  assert.equal(refused[0].re, 'calrun');
+  assert.equal(refused[0].message, cmd.NOT_CONNECTED);
+  // the same command, once the link is up, is sent (it was not left waiting for an answer that never came)
+  const sent = [];
+  assert.equal(cmd.run((m) => sent.push(m) && true, 'calrun', 'lens.record', { name: 'a', seconds: 60 }, (r) => refused.push(r)), true);
+  assert.equal(sent.length, 1);
+  assert.equal(refused.length, 1);
+});

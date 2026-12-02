@@ -10,6 +10,7 @@ install();
 const { disturbCard } = await import('../web/control/disturb/card.js');
 const { sendBuilt } = await import('../web/control/disturb/gmodel.js');
 const { TARGETS, holdMsg } = await import('../web/control/disturb/gtarget.js');
+const { cmd } = await import('../web/control/proto/cmd.js');
 
 // the card's event list appends rows with appendChild (the fake DOM has none)
 const fakeNode = Object.getPrototypeOf(document.createElement('div'));
@@ -80,7 +81,17 @@ test('no disturb module sends a built message bare: a builder is always the argu
   }
   const gesture = readFileSync(dir + 'gesture.js', 'utf8');
   assert.doesNotMatch(gesture, /ctx\.send\(/, 'the press sends only through hand (sendBuilt)');
-  assert.match(gesture, /const hand = \(make\) => sendBuilt\(make, ctx\.send, ctx\.failed\)/, 'hand catches a refusal');
+  assert.match(gesture, /const hand = \(make\) => sendBuilt\(make, ctx\.send, \(msg\) => \{ refusals\+\+; ctx\.failed\(msg\); \}\)/, 'hand catches a refusal (and counts it)');
   assert.match(readFileSync(dir + 'view.js', 'utf8'), /failed: \(msg\) => failed\(msg\)/, 'the hands reach the card\'s failed');
   assert.match(readFileSync(dir + 'view.js', 'utf8'), /failed: \(msg\) => failed\(msg\) \}/, 'the weight reaches it too');
+});
+
+test('Apply while the link is down (its send answers false) says so on the card status, and does not throw', () => {
+  let cfg = null;
+  const card = disturbCard({ add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } }, () => false);
+  card.configure({ kinds: { push: PRESET }, limits: { push: { force: 10 } }, massMax: 1, dock: { presets: { push: 'push' } } }, null);
+  card.show('push', 100);
+  const apply = all(cfg.body).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Apply');
+  assert.doesNotThrow(() => apply.dispatch('click'));
+  assert.ok(all(cfg.body).some((n) => String(n.textContent ?? '').includes(cmd.NOT_CONNECTED)), 'the refusal is on the card status');
 });

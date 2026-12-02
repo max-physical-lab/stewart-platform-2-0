@@ -43,7 +43,7 @@ function quietReason(how) {
 
 /**
  * Sends the message of (type, action) built from its row. Returns true when sent. `send` is the caller's (the link's send, or a card's
- * injected one). The message is built before anything is sent: a refused value leaves the line alone and is refused (see the header).
+ * injected one) and answers false when it refused the message (down): that is a refusal like a build's. The message is built before anything is sent: a refused value leaves the line alone and is refused (see the header).
  */
 function run(send, type, action = null, values = {}, how = null) {
   const quiet = quietReason(how);
@@ -58,11 +58,19 @@ function run(send, type, action = null, values = {}, how = null) {
   }
   // asking: a command still waiting for its answer is not sent again (inflight.js); a send that throws leaves nothing asking
   if (!inflight.begin(keyOf(type, action), values)) return false;
-  try { send(msg); } catch (e) { inflight.drop(keyOf(type, action)); throw e; }
-  return true;
+  let sent;
+  try { sent = send(msg) !== false; } catch (e) { inflight.drop(keyOf(type, action)); throw e; }
+  if (sent) return true;
+  // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does
+  inflight.drop(keyOf(type, action));
+  (own ?? sink)?.(refusalOf(type, action, NOT_CONNECTED));
+  return false;
 }
 
 /** A read the page sends before the first hello: no verb row exists yet to build it from, and the hello's poll re-reads (quiet until then). */
 export const quietBeforeHello = { quiet: 'before the first hello: no verb row exists yet to build from; the hello poll re-reads' };
 
-export const cmd = { build, run, refusalOf, setRefusalSink };
+// the words of a send the link refused here (it is down: nothing is queued)
+export const NOT_CONNECTED = 'not connected to the host: not sent';
+
+export const cmd = { build, run, refusalOf, setRefusalSink, NOT_CONNECTED };

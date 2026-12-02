@@ -30,8 +30,9 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   const ac = new AbortController(), opt = { signal: ac.signal };
   const ui = (s) => ctx.ui?.(s);
   const S = () => ctx.state();
-  let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0;
-  const hand = (make) => sendBuilt(make, ctx.send, ctx.failed); // a refused value is the card's refusal, not a throw out of the press
+  let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, refusals = 0;
+  // a refused send (a value the row refuses, or the link is down) is the card's refusal, not a throw out of the press; refusals counts them
+  const hand = (make) => sendBuilt(make, ctx.send, (msg) => { refusals++; ctx.failed(msg); });
   const capOf = (T, which) => capPct(ctx.caps()[which][T.cap], S().pct); // the host's cap for the target, scaled
 
   function unhover() { // only when something is lit: the router leaves on every press and every move off a target
@@ -170,21 +171,24 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   // the click's direction: the plate's normal (down onto it), the rim's twist sign, the ball's and the table's the dock's arrow
   const clickDir = (p) => (p.key === 'plate' ? loads.plateNormal().negate().toArray() : p.key === 'rim' ? [0, 0, S().twist]
     : DIRS[S().dir]);
-  function gesturesEnd(e) { // the release: the level held, the gust sent, or the click's impulse
-    const p = press, s = S();
+  // the release: the level held, the gust sent, or the click's impulse. Its line is cleared after its sends, unless one of them was
+  // refused: a refusal says its own line (failed → view.js result) and must stay there
+  function gesturesEnd(e) {
+    const p = press, s = S(), n = refusals;
+    const settle = () => { if (refusals === n) hud.clearSay(); };
     if (p.loop) { commitLoop(); return; }
     if (p.pushing) {
-      if (s.kind === 'sine') { endPress(true); hud.result('No wiggle detected', 'bad'); return; }
+      if (s.kind === 'sine') { endPress(true); if (refusals === n) hud.result('No wiggle detected', 'bad'); return; }
       if (s.kind === 'wind') { // a gust: the level's size, along the level's direction
         const L = level(p, e);
         endPress(false);
         if (L && L.level > 0) hand(() => noiseMsg(p.T, p.hit.xy, L.level, L.dir, ctx.windS()));
-        hud.clearSay();
+        settle();
         return;
       }
       if ((s.kind === 'hold' || e.shiftKey) && hold()) return;
       endPress(true);
-      hud.clearSay();
+      settle();
       return;
     }
     const J = impulseOf(performance.now() - p.t0, capOf(p.T, 'hit')); // a cap of 0 % sends nothing
