@@ -1,0 +1,62 @@
+#!/bin/sh
+# sh tools/products-fetch.sh (#166): the built products (web/assets, cad/out) from the newest archive on the public GitHub release
+# `products`, which .github/workflows/products.yml publishes from felix main only when they are judged fresh for their commit. Plain HTTPS,
+# no login: gh when present (it may be unauthenticated), else curl. The release's LATEST names the archive; its sha256 must match; the
+# archive may hold only web/assets and cad/out. The copy is unpacked into a staging dir and judged there (source.assetsfresh, against this
+# checkout's inputs), and placed only when it is fresh. A local web/assets that is fresh already is left alone, with no download.
+# Exit: 0 placed and fresh, or already fresh; 1 nothing placed (the reason on stderr); 2 not run from a checkout.
+# The caller judges the result again (tools/bootstrap.sh). Test hooks: SP2_PRODUCTS_BASE=<URL or file:// directory> replaces the release's
+# URL (and gh is not used); SP2_PRODUCTS_JUDGE=<command> replaces the judge, which is called with the directory to judge.
+set -u
+cd "$(dirname "$0")/.." || exit 2
+repo=max-physical-lab/stewart-platform-2-0
+base=${SP2_PRODUCTS_BASE:-https://github.com/$repo/releases/download/products}
+
+judge() {  # judge <dir>: 0 fresh; the judge's reasons on stderr
+  if [ -n "${SP2_PRODUCTS_JUDGE:-}" ]; then $SP2_PRODUCTS_JUDGE "$1"; else uv run python -m source.assetsfresh "$1" >/dev/null; fi
+}
+sha256_of() {  # sha256_of <file>: the hex digest alone (macOS has shasum; most Linux has sha256sum)
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+if judge "$PWD/web/assets" 2>/dev/null; then
+  echo "products-fetch: built products are fresh here: nothing fetched"
+  exit 0
+fi
+
+mkdir -p design/out || exit 1
+stage=$(mktemp -d design/out/.products-fetch.XXXXXX) || exit 1
+trap 'rm -rf "$stage"' EXIT
+
+# get <asset>: the release's <asset> into $stage; status 0 when it is there
+get() {
+  if [ -z "${SP2_PRODUCTS_BASE:-}" ] && command -v gh >/dev/null 2>&1 &&
+    gh release download products -R "$repo" -p "$1" -D "$stage" --clobber >/dev/null 2>&1; then
+    return 0
+  fi
+  curl -fsSL -o "$stage/$1" "$base/$1" 2>/dev/null
+}
+
+get LATEST || { echo "products-fetch: no published products at $base (the release has no LATEST)" >&2; exit 1; }
+name=$(head -n 1 "$stage/LATEST")
+printf '%s\n' "$name" | grep -Eq '^products-[A-Za-z0-9._-]+\.tar\.gz$' || { echo "products-fetch: LATEST names no archive: '$name'" >&2; exit 1; }
+get "$name" && get "$name.sha256" || { echo "products-fetch: $name or $name.sha256 did not download from $base" >&2; exit 1; }
+want=$(cut -d' ' -f1 "$stage/$name.sha256")
+have=$(sha256_of "$stage/$name")
+[ -n "$want" ] && [ "$have" = "$want" ] || { echo "products-fetch: $name has sha256 $have, its .sha256 says '$want': not placed" >&2; exit 1; }
+
+tar -tzf "$stage/$name" >"$stage/list" 2>/dev/null || { echo "products-fetch: $name is not a gzip tar: not placed" >&2; exit 1; }
+if grep -Ev '^(web/assets|cad/out)(/|$)' "$stage/list" | grep -q . || grep -q '\.\.' "$stage/list"; then
+  echo "products-fetch: $name holds a path outside web/assets and cad/out: not placed" >&2
+  exit 1
+fi
+mkdir "$stage/unpack" && tar -xzf "$stage/$name" -C "$stage/unpack" || { echo "products-fetch: $name did not unpack: not placed" >&2; exit 1; }
+[ -d "$stage/unpack/web/assets" ] || { echo "products-fetch: $name holds no web/assets: not placed" >&2; exit 1; }
+judge "$stage/unpack/web/assets" || { echo "products-fetch: $name is not fresh for this checkout (the reasons above): not placed" >&2; exit 1; }
+
+# placed only now: the stale local web/assets goes; cad/out is replaced when the archive has one
+rm -rf web/assets && mkdir -p web cad && mv "$stage/unpack/web/assets" web/assets || { echo "products-fetch: could not place web/assets" >&2; exit 1; }
+if [ -d "$stage/unpack/cad/out" ]; then
+  rm -rf cad/out && mv "$stage/unpack/cad/out" cad/out || { echo "products-fetch: could not place cad/out" >&2; exit 1; }
+fi
+echo "products-fetch: placed $name from the published products (fresh for this checkout)"

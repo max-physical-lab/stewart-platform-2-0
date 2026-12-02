@@ -13,6 +13,7 @@ def test_the_npm_script_runs_the_bootstrap():
 
 def test_the_steps_run_in_order_and_fail_closed():
     text = (ROOT / "tools" / "bootstrap.sh").read_text()
-    order = [text.index(s) for s in ("uv sync --frozen", "npm ci", "tools/assets-pull.sh felix", "sh tools/run.sh 4 npm run assets")]
+    steps = ("uv sync --frozen", "npm ci", "tools/products-fetch.sh", "tools/assets-pull.sh felix", "sh tools/run.sh 4 npm run assets")
+    order = [text.index(s) for s in steps]
     assert order == sorted(order)
     assert "uv sync --frozen || {" in text and "npm ci --no-audit --no-fund || {" in text
