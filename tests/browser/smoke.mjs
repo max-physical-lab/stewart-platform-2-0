@@ -95,6 +95,11 @@ try {
     new MutationObserver(() => { if (window.__first == null && window.__press) window.__first = { frame: window.__frame - window.__press.frame, ms: performance.now() - window.__press.ms }; })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
   });
+  // Run is the Script mode's control, and Script is locked while the power is off (the mode's title says so): enable the drives (the emulator),
+  // then choose Script; Run shows after that (the desk check above is unchanged)
+  await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });
+  await page.locator('[data-mode="script"]').click({ timeout: 10000 });
   const run = page.locator('button[data-verb="script.run"]');
   await run.waitFor({ state: 'visible', timeout: 30000 }).catch((e) => { throw new Error(`the Run button is not visible (desk: ${desk}): ${String(e.message).split('\n')[0]}`); });
   await page.evaluate(() => { window.__press = { frame: window.__frame, ms: performance.now() }; });
