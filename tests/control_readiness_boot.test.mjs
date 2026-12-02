@@ -162,7 +162,7 @@ function startWiring(text) {
     built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
   };
 }
-// the modes hello of main.js's build(): the adoption is a running statement of the handler
+// the modes hello of page.js's build(): the adoption is a running statement of the handler
 function mainWiring(text) {
   const build = fnNamed(parseText(text), 'build');
   if (!build || shadowed(build)) return false;
@@ -180,8 +180,8 @@ test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, re
 });
 
 test('wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler', () => {
-  assert.ok(mainWiring(src('../web/control/main.js')));
-  assert.doesNotMatch(src('../web/control/main.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
+  assert.ok(mainWiring(src('../web/control/page.js')));
+  assert.doesNotMatch(src('../web/control/page.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
 });
 
 // the accepted forms: legitimate code the pins must not reject (block bodies, function expressions, a call on the optional chain)
@@ -216,7 +216,7 @@ test('a second makeLink (a dummy first, the real one unwired) is no wiring at al
   const text = "export async function start(build) { const dummy = makeLink({ onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); readiness.built(ui); }";
   assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
 });
-test('main.js: a local `store` shadowing the page state fails the pin', () => {
+test('page.js: a local `store` shadowing the page state fails the pin', () => {
   const main = "export async function build() { const store = null; const steps = { modes: { hello: (m) => { let store = 0; modes = modeNames(m); store.setReady(adoptHello(m)); } } }; }";
   assert.equal(mainWiring(main), false);
 });

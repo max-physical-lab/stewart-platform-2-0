@@ -1,4 +1,4 @@
-// The call sites of build() in web/control/main.js, read as text: build's top-level statements, each a unit (a named local function,
+// The call sites of build() in web/control/page.js, read as text: build's top-level statements, each a unit (a named local function,
 // the bus.add registrations, the returned object, or the rest: "build"), and each unit's calls in source order. Comments and string
 // contents are removed first; `?.` is `.`; a template's ${…} stays (its calls are real). Used by control_window_api.test.mjs.
 // No parser: the tokens are a call is an identifier chain followed by `(`; keywords are not calls.
@@ -32,9 +32,9 @@ export function callsIn(text) {
 // build()'s inner lines: from `function build(` to the line that closes it (a line of one brace at column 0)
 export function buildLines(src) {
   const lines = src.split('\n');
-  const start = lines.findIndex((l) => l.startsWith('function build('));
+  const start = lines.findIndex((l) => l.startsWith('function build(') || l.startsWith('export function build('));
   const end = lines.findIndex((l, i) => i > start && l === '}');
-  if (start < 0 || end < 0) throw new Error('main.js: function build( and its closing brace are not where the test expects them');
+  if (start < 0 || end < 0) throw new Error('page.js: function build( and its closing brace are not where the test expects them');
   return lines.slice(start + 1, end);
 }
 
@@ -158,7 +158,7 @@ function closeOf(code, i) {
     if ('([{'.includes(code[j])) depth++;
     else if (')]}'.includes(code[j]) && --depth === 0) return j;
   }
-  throw new Error(`main.js: unclosed bracket at "${code.slice(i, i + 40)}"`);
+  throw new Error(`page.js: unclosed bracket at "${code.slice(i, i + 40)}"`);
 }
 
 // split on commas at bracket depth 0 (a declarator's initialiser may hold commas inside calls and objects)

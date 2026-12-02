@@ -1,14 +1,14 @@
-// The control page's build() (web/control/main.js), run as the page runs it. The text of build() is read from main.js and evaluated with
-// main.js's own imports (the real modules, the real desk and library, real three.js), so the windows are the ones the page builds.
+// The control page's build() (web/control/page.js), run as the page runs it. The text of build() is read from main.js and evaluated with
+// page.js's own imports (the real modules, the real desk and library, real three.js), so the windows are the ones the page builds.
 // The only change to that text is one line before its `return {`: a call that hands build's top-level names to the test (`expose`),
 // so the test can read each window. Everything else the test needs (the 3D app, the rig, the link, the first hello) is in
-// control_window_env.mjs. control_window_api.test.mjs checks the rest against main.js's text.
+// control_window_env.mjs. control_window_api.test.mjs checks the rest against page.js's text.
 import { readFileSync } from 'node:fs';
 import * as acorn from 'acorn';
 import { FIRST, LINK, makeApp, RIG } from './control_window_env.mjs';
 import { declaredNames } from './control_window_reach.mjs';
 
-export const MAIN_URL = new URL('../web/control/main.js', import.meta.url);
+export const MAIN_URL = new URL('../web/control/page.js', import.meta.url);
 export const MAIN = readFileSync(MAIN_URL, 'utf8');
 
 // build()'s text with the module constant it reads (BOTH, main.js:64): from that line to build's closing brace
@@ -16,8 +16,8 @@ export function buildText(src = MAIN) {
   const lines = src.split('\n');
   const s = lines.findIndex((l) => l.startsWith('const BOTH ='));
   const e = lines.findIndex((l, i) => i > s && l === '}');
-  if (s < 0 || e < 0) throw new Error('main.js: no const BOTH or build closing brace where the test expects them');
-  return lines.slice(s, e + 1).join('\n');
+  if (s < 0 || e < 0) throw new Error('page.js: no const BOTH or build closing brace where the test expects them');
+  return lines.slice(s, e + 1).join('\n').replace(/^export /m, ''); // the module's export is not part of the body
 }
 
 // the names main.js imports: local binding -> the module's value. Read with acorn (any layout: multi-line, trailing comments).
@@ -32,7 +32,7 @@ export async function importsOf(src = MAIN) {
       else if (s.type === 'ImportDefaultSpecifier') out[s.local.name] = mod.default;
       else {
         const name = s.imported.name ?? s.imported.value;
-        if (!(name in mod)) throw new Error(`main.js: import "${name}" is not a binding the module exports`);
+        if (!(name in mod)) throw new Error(`page.js: import "${name}" is not a binding the module exports`);
         out[s.local.name] = mod[name];
       }
     }
@@ -44,7 +44,7 @@ export async function importsOf(src = MAIN) {
 export function instrumented(src = MAIN) {
   const text = buildText(src);
   const at = text.search(/^ {2}return \{$/m);
-  if (at < 0) throw new Error('main.js: build() has no top-level `return {` where the test can expose its names');
+  if (at < 0) throw new Error('page.js: build() has no top-level `return {` where the test can expose its names');
   return `${text.slice(0, at)}  __expose({ ${declaredNames(src).join(', ')} });\n${text.slice(at)}`;
 }
 

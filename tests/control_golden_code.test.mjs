@@ -43,9 +43,9 @@ test('a call that runs is found, with its whitespace normalized; a direct call a
   assert.equal(callsOf(`if (y) {\n  ${PIN};\n}`).length, 1);
 });
 
-test('the real pins: the check passes for a call in main.js and refuses a commented one', () => {
-  assert.equal(callRuns('main.js', "sim('pause', { on })"), true);
-  assert.equal(callRuns('main.js', "sim('nonexistent', { on })"), false);
+test('the real pins: the check passes for a call in page.js and refuses a commented one', () => {
+  assert.equal(callRuns('page.js', "sim('pause', { on })"), true);
+  assert.equal(callRuns('page.js', "sim('nonexistent', { on })"), false);
 });
 
 test('a candidate: a sender, a literal type key, JSON text that spells the key, cmd.run; a bare JSON.parse is not', () => {

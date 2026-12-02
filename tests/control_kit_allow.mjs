@@ -80,7 +80,7 @@ export const ALLOW = {
     { kind: "attr key", text: "title: 'drag, or tap to step its height'",
       why: "pointer-only: a drag or a tap on the grabber steps the sheet between its detents; no keyboard path to the height (the segbar above picks the half, not the height), so the sheet's height has no key" },
   ],
-  "web/control/main.js": [
+  "web/control/page.js": [
     { kind: "clickable", text: "document.addEventListener('keydown', pal.shortcut)",
       why: "the ⌘K / Ctrl-K shortcut to the command palette: a keyboard alias of the palette's own kit button, a document key listener, not a clickable node" },
   ],

@@ -1,5 +1,5 @@
 // The golden table (control_golden_messages.mjs): every control the page has that sends a host message is run once, and the message
-// it puts on the wire must deep-equal its row (key presence included). A row with `pin` also needs that call in main.js: a call that
+// it puts on the wire must deep-equal its row (key presence included). A row with `pin` also needs that call in page.js: a call that
 // can run (acorn: not a comment, a string or a dead branch), its whole text, callback arguments included: the closure the page's own
 // wiring lives in, which the drivers only replay. The table's counts:
 // rows whose message is a hand-written literal (viaVerbMsg false) are the Phase 1 checklist (control_golden_sites.test.mjs).
@@ -41,7 +41,7 @@ function withoutAsk(row, msgs) {
 for (const row of GOLDEN) {
   test(`${row.control} · ${row.trigger}`, () => {
     inflight.clear(); // each row is a trigger on a fresh page (a hello between two rows would have cleared it)
-    if (row.pin) assert.ok(callRuns('main.js', row.pin), `main.js has no call that can run: ${row.pin}`);
+    if (row.pin) assert.ok(callRuns('page.js', row.pin), `page.js has no call that can run: ${row.pin}`);
     assert.deepEqual(withoutAsk(row, drivers[row.id]()), row.messages);
   });
 }

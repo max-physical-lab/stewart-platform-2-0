@@ -133,7 +133,7 @@ const UNVERIFIED = {
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
   'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
   'console.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
-  'console.js::sim.undisturb': 'End loads: its node is built and tagged in console.js (a variable here); its press is onEndLoads (main.js: disturbs.stopAll, the card\'s endAll, EXEMPT)',
+  'console.js::sim.undisturb': 'End loads: its node is built and tagged in console.js (a variable here); its press is onEndLoads (page.js: disturbs.stopAll, the card\'s endAll, EXEMPT)',
   'panels/legs.js::script': 'arrive, roundtrip: the legs panel\'s startCmd sends script (bound where built)',
   'panels/legs.js::move': 'move all: the legs panel\'s moveCmd sends move (bound where built)',
   'panels/legs.js::script.pause': 'pause: the legs panel\'s pauseCmd sends script.pause (bound where built)',
@@ -150,7 +150,7 @@ const EXEMPT = {
   'disturb/pins.js::(anon)::sim.undisturb': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
   'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
-  'main.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
+  'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'panels/legs.js::attempt::?': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
   'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
   'scriptcard.js::stop::stopScript': 'Stop\'s callback: stopBtn is bindLock\'d with its verb (stopScript, a stop: never locked, DV8)',
@@ -163,7 +163,7 @@ const RAW_SENDS = {
   'drag.js::move::send': 'a local pose pump (onDrag): not a wire send; the stream is sent by main.js (cmd.run(link.send, \'stream\'))',
   'link.js::send::line.send': 'the link\'s own transport (line.send): the wire itself',
   'move.js::go::send': 'the move panel\'s go (an injected send): main.js passes a function that calls cmd.run(link.send, \'move\')',
-  'pause.js::ask::send': 'the pause control\'s ask (an injected send): main.js passes (on) => sim(\'pause\', {on}) (cmd.run in main.js sim)',
+  'pause.js::ask::send': 'the pause control\'s ask (an injected send): main.js passes (on) => sim(\'pause\', {on}) (cmd.run in page.js sim)',
   'proto/cmd.js::run::send': 'the one wire send: cmd.run hands its built message to the caller\'s send',
   'target.js::pump::send': 'the target\'s pump: a local send of its own question (the ranges / preview query), not a command',
 };
@@ -241,8 +241,8 @@ test('every raw send( (a call of send, not cmd.run) is pinned by file, function 
   for (const [key, why] of Object.entries(RAW_SENDS)) assert.ok(why.length >= 40, `${key}: the reason is too short`);
 });
 
-test('main.js: lock() calls the gate\'s changed() (every page change repaints the bound controls)', () => {
-  const src = readFileSync(join(CONTROL, 'main.js'), 'utf8');
+test('page.js: lock() calls the gate\'s changed() (every page change repaints the bound controls)', () => {
+  const src = readFileSync(join(CONTROL, 'page.js'), 'utf8');
   const body = src.slice(src.indexOf('const lock = () => {'), src.indexOf('\n  };', src.indexOf('const lock = () => {')));
   assert.ok(/gate\.changed\(\)/.test(body), 'lock() calls gate.changed()');
 });
@@ -333,10 +333,10 @@ test('every bindLock takes the page\'s gate (its second argument is the identifi
 });
 
 test('main.js gives the power card its two reasons: Enable\'s (power.enable) and Release\'s (power.release: taken paused) (M11)', () => {
-  const main = parsed.find(([file]) => file === 'main.js')[1];
+  const main = parsed.find(([file]) => file === 'page.js')[1];
   const found = [];
   const visit = (n) => { if (ts.isCallExpression(n) && calleeOf(n) === 'power.gate') found.push(n); ts.forEachChild(n, visit); };
   visit(main);
-  assert.equal(found.length, 1, 'one power.gate call in main.js');
+  assert.equal(found.length, 1, 'one power.gate call in page.js');
   assert.deepEqual(found[0].arguments.map(whyKeyOf), ['power.enable', 'power.release'], 'Enable\'s reason, then Release\'s');
 });

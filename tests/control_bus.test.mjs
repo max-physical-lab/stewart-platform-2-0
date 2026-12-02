@@ -105,11 +105,11 @@ test('one definition of the shared helpers on the page: no local put, no second 
 });
 
 test('the main page is under the 300-line limit and registers its windows on the bus (no hand fan-out)', () => {
-  const src = readFileSync(join(ROOT, 'main.js'), 'utf8');
-  assert.ok(src.split('\n').length <= 300, 'main.js is over 300 lines');
-  assert.ok(!/\bhello\(m\) \{/.test(src) && !/\bframe\(f\) \{/.test(src), 'main.js keeps a hand-written hello or frame body');
-  assert.equal((src.match(/bus\.add\(/g) ?? []).length, 0, 'main.js hand-registers no bus unit: window/registry.js BUS declares them');
-  assert.ok(/busFrom\(BUS, steps\)/.test(src), 'main.js builds the bus from BUS and its steps');
+  const src = readFileSync(join(ROOT, 'page.js'), 'utf8');
+  assert.ok(src.split('\n').length <= 300, 'page.js is over 300 lines');
+  assert.ok(!/\bhello\(m\) \{/.test(src) && !/\bframe\(f\) \{/.test(src), 'page.js keeps a hand-written hello or frame body');
+  assert.equal((src.match(/bus\.add\(/g) ?? []).length, 0, 'page.js hand-registers no bus unit: window/registry.js BUS declares them');
+  assert.ok(/busFrom\(BUS, steps\)/.test(src), 'page.js builds the bus from BUS and its steps');
 });
 
 // The page's registrations as main.js declared them before BUS (name, hello stage, frame stage): the order the page runs, snapshotted.

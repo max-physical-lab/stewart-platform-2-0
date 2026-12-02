@@ -109,8 +109,8 @@ test('the real repo: the reach check finds nothing; the walk reaches FLOOR modul
   assert.ok(seen.size >= FLOOR, `only ${seen.size} modules reached: the walk is vacuous`);
   assert.ok(seen.has('web/main.js') && seen.has(relative(ROOT, join(HWC, 'agent.js'))), 'web/main.js reaches the kit agent.js through the alias');
 });
-test('the pattern is the kit’s real location: the rule with from = control/main.js reports the kit, so the pattern matches it', async () => {
-  const rule = { ...CFG.forbidden[0], from: { path: '^web/control/main\\.js$' } };
+test('the pattern is the kit’s real location: the rule with from = control/page.js reports the kit, so the pattern matches it', async () => {
+  const rule = { ...CFG.forbidden[0], from: { path: '^web/control/page\\.js$' } };
   const { summary: { violations } } = await cruiseTree(ROOT, [rule]);
   assert.ok(violations.some((v) => v.to.includes('/ui/')), `no kit violation: ${JSON.stringify(violations.map((v) => v.to))}`);
 });

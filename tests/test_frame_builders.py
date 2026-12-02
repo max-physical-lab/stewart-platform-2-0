@@ -21,7 +21,7 @@ def test_only_hostframe_calls_the_wire_builders():
 
 
 def test_the_page_reads_q_and_base_pose_only():
-    for rel in ("web/control/main.js",):
+    for rel in ("web/control/page.js",):
         src = _text(rel)
         assert not re.search(r"host\.(joints|drawn)\b", src), f"{rel} reads a removed host key"
         assert "f.base.pose" in src and "byLeg(f.q" in src
