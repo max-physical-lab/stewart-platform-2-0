@@ -43,6 +43,7 @@ import tty
 from host.emu import board as B
 from host.emu import geomsim
 from host.emu.plants import MujocoPlant
+from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
@@ -311,7 +312,7 @@ def main(argv=None) -> None:
     lash = None if ident is None else ident["lash"]
     print(f"emulator geometry: {'identified' if mech is not None else 'CAD'}"
           f"{'' if lash is None else ', with the drives backlash'}", file=sys.stderr, flush=True)
-    board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash)
+    board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash, keep=KEEP)  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
     cam = None
     plant = board.world.p

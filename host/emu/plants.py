@@ -18,12 +18,13 @@ from hw.servo import MACHINE_VDC, load, with_vdc
 from host.link.wiremsg import N
 
 from .drivelink import DriveLink
+from .record import Record
 
 
 class CrudePlant:
     """Each shaft: a unit inertia driven by the drive's acceleration command, held by stops."""
 
-    def __init__(self, abs0, clocks, theta0, log: list):
+    def __init__(self, abs0, clocks, theta0, log: Record):
         p, fixed = load()
         self.servo_p = with_vdc(p, fixed, MACHINE_VDC)
         self.dt = self.servo_p["dt"]
@@ -59,13 +60,13 @@ class CrudePlant:
 class MujocoPlant:
     """plant/plant.py's Plant, unpowered (a cold machine falls onto its stops), its drives wrapped as links."""
 
-    def __init__(self, abs0, clocks, log: list, ball: str | None = "golf", powered: bool = False, **plant_kw):
+    def __init__(self, abs0, clocks, log: Record, ball: str | None = "golf", powered: bool = False, **plant_kw):
         from plant.plant import Plant  # the simulator loads only here  # lazy: defers coal/mujoco/numba/scipy
 
         self._wrap(Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log)  # (plant_kw: Plant's own, e.g. vdc)
 
     @classmethod
-    def around(cls, plant, log: list) -> "MujocoPlant":
+    def around(cls, plant, log: Record) -> "MujocoPlant":
         """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, evals/scenarios.py), made cold (its drives
         off: the firmware boots them)."""
         for dv in plant.drives:
@@ -74,7 +75,7 @@ class MujocoPlant:
         mp._wrap(plant, log)
         return mp
 
-    def _wrap(self, plant, log: list) -> None:
+    def _wrap(self, plant, log: Record) -> None:
         self.plant = plant
         self.dt, self.n, self.ratio = plant.m.opt.timestep, plant.n, plant.ratio
         self.drives = [DriveLink(i, log, dv) for i, dv in enumerate(plant.drives)]

@@ -31,6 +31,7 @@ from hw.drive import REPLY_LATE
 from . import applib as A
 from . import board as B
 from .plants import MujocoPlant
+from .record import record
 from .settings import SettingsWorld
 
 DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order -> the wire's names
@@ -42,15 +43,15 @@ class CMachine:
     hold_enable: str | None = None  # (no calibration journal in the simulation: nothing holds Enable)
 
     def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None,
-                 usb: bool = False, **plant_kw):
+                 usb: bool = False, keep: int | None = None, **plant_kw):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
         G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine/machine.py machine_clocks). `usb`: a
         TARGET reaches the G474 over the PC's USB (host/link/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
-        on the host's own step."""
+        on the host's own step. `keep`: the newest entries each of its records keeps (host/emu/record.py; None: every one)."""
         rng = np.random.default_rng(seed)
-        (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), []
+        (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), record(keep)
         tim = drawn if tim is None else tim
         if plant is None:
             mp = MujocoPlant(abs0, clocks, self.log, ball, powered=False, **plant_kw)
@@ -66,7 +67,7 @@ class CMachine:
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
-        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed)
+        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
         self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
@@ -236,21 +237,21 @@ class CMachine:
         return min(due)
 
 
-def machine_around(plant, tim, seed: int, booted: bool = True, level: tuple | None = None) -> CMachine:
+def machine_around(plant, tim, seed: int, booted: bool = True, level: tuple | None = None, keep: int | None = None) -> CMachine:
     """The C machine around `plant` (not stepped; its boot is the first call that needs the firmware, unless the caller boots it), its
     F5 timer `tim`, and `seed` for what the machine draws (its bus clocks). `level`: (roll, pitch) deg of pose 0's hidden mis-level
-    (CMachine.level), set before the boot: the CONFIG holds the turns the mis-level implies."""
-    m = CMachine(plant=plant, seed=seed, booted=booted, tim=tim)
+    (CMachine.level), set before the boot: the CONFIG holds the turns the mis-level implies. `keep`: CMachine's."""
+    m = CMachine(plant=plant, seed=seed, booted=booted, tim=tim, keep=keep)
     if level is not None:
         m.level(*level)
     return m
 
 
-def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tuple | None = None) -> tuple[CMachine, Link]:
+def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tuple | None = None, keep: int | None = None) -> tuple[CMachine, Link]:
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`: see machine_around. The host's
     calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag) and the shadow."""
-    m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level)
+    m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level, keep)
     m.boot() if booted else m.configure()
     return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())

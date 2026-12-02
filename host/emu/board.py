@@ -23,6 +23,7 @@ from host.machine.machine import machine_clocks
 from . import applib as A
 from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
+from .record import record
 
 LANDING = 1.5  # s a cold machine is left to fall onto its stops 
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
@@ -58,14 +59,14 @@ class Board:
 
 
 def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = REPLY_LATE,
-          mech: np.ndarray | None = None, lash: np.ndarray | None = None) -> Board:
+          mech: np.ndarray | None = None, lash: np.ndarray | None = None, keep: int | None = None) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
     lateness (host/emu/world.py `_late`; None: none). `mech`: the identified legs (kin/mech.py, 66; the mujoco plant only) and `lash` their
     drives' backlash (rad, 6): the machine is that one, and the calibration the host knows is its zero (crank = q + zero: encoders at pose 0
     less the error; the encoders read the cranks less the backlash, plant/plant.py `off`)."""
     rng = np.random.default_rng(seed)
-    clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), []
+    clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), record(keep)  # keep: host/emu/record.py
     enc0 = np.zeros(6)  # the encoders' angles at pose 0 (kin/mech.py pose0 for the identified machine; CAD's is zero)
     if plant == "crude":
         if mech is not None:
@@ -82,7 +83,7 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True)))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
-    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed), app, calib, err, None, kw)
+    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep), app, calib, err, None, kw)
     if booted:
         bring_up(board)
     return board

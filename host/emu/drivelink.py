@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import math
 
+from .record import Record
+
 Q = 16384 / (2 * math.pi)  # absAxis counts per motor rad
 
 
@@ -24,7 +26,7 @@ def qz(x: float) -> float:
 
 
 class DriveLink:
-    def __init__(self, leg: int, log: list, drive):
+    def __init__(self, leg: int, log: Record, drive):
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft (restart, turn)

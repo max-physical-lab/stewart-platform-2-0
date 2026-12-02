@@ -16,6 +16,7 @@ from host.machine.machine import machine_clocks
 from host.base.rate import HOST_HZ
 from host.session.runner import Runner
 from ..emu.cmachine import CMachine, machine_around, wired
+from ..emu.record import KEEP
 
 if TYPE_CHECKING:
     from plant.plant import Plant
@@ -65,9 +66,9 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
         _, tim = machine_clocks(rng)  # the G474's F5 timer (its drives' clocks are the plant's own)
         p = plant
     if usb:
-        machine, link = wired(p, tim, rng, booted=booted, level=level)
+        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=KEEP)  # a hub's machine runs for days: bounded records
     else:  # the lumped machine: booted lazily at its first call, as CMachine(plant=…) has always been
-        machine, link = machine_around(p, tim, 0, booted, level), None  # seed 0: the lumped runs' machine as it has always been
+        machine, link = machine_around(p, tim, 0, booted, level, KEEP), None  # seed 0: the lumped runs' machine as it has always been
     host = Host(p.rig, rate, belief)
     machine.calibrate_host(host)
     if zero is not None:  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)

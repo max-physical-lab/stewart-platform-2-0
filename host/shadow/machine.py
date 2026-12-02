@@ -13,6 +13,7 @@ import numpy as np
 from plant.plant import Plant
 from plant.whatif import set_j0
 from host.emu.cmachine import CMachine, wired
+from host.emu.record import KEEP
 from host.link.wiremsg import Status
 from host.machine.machine import machine_clocks
 
@@ -71,7 +72,7 @@ def build(rng: np.random.Generator, *, cal=None, servo: dict | None = None, j0: 
     p = Plant(None, clocks=clocks, abs0=abs0) if servo is None else Plant(None, clocks=clocks, abs0=abs0, servo=servo)
     if j0 is not None:
         set_j0(p, j0)
-    m, _ = wired(p, tim, rng)  # (its Link is the live session's USB model: the shadow is fed the real link's bytes instead)
+    m, _ = wired(p, tim, rng, keep=KEEP)  # the REAL hub's shadow runs for days: bounded records  # (its Link is the live session's USB model: the shadow is fed the real link's bytes instead)
     return p, ShadowMachine(m, cal)
 
 

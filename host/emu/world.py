@@ -19,6 +19,7 @@ from hw.can import buses
 from . import lib as c
 from .drivelink import Q
 from .plants import N, CrudePlant, Plant
+from .record import Record, record
 
 FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
 # The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
@@ -29,19 +30,20 @@ DRIVE_SILENCE_OFFSET_S = 0.0026
 class World:
     name = "c"
 
-    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[list], Plant] | None = None,
-                 log: list | None = None, jitter: tuple[float, float] | None = None, seed: int = 0):
+    def __init__(self, abs0, cal, theta0, clocks, fw=None, addr=None, plant: Callable[[Record], Plant] | None = None,
+                 log: Record | None = None, jitter: tuple[float, float] | None = None, seed: int = 0, keep: int | None = None):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
         world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). jitter: (sigma s, tail share) of a drive's reply
-        time past its tick (None: none, the parity worlds'); see `_late`."""
-        self.log: list = [] if log is None else log
+        time past its tick (None: none, the parity worlds'); see `_late`. keep: the newest entries each record keeps (host/emu/record.py;
+        None: every one)."""
+        self.log: Record = record(keep) if log is None else log
         self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log)
         self.buses = buses()
-        self.wlog: list = []
+        self.wlog: Record = record(keep)
         tap(self.buses, self.wlog)
         self.addr = list(addr) if addr else list(range(1, N + 1))
-        self.sent: list = []  # (bus, address, command byte) of every frame the firmware sent
+        self.sent: Record = record(keep)  # (bus, address, command byte) of every frame the firmware sent
         self.fw = fw or c.FwC(0.0)
         if cal is not None:
             self.fw.set_cal(cal.abs_zero, cal.land)
@@ -190,7 +192,7 @@ class World:
                 "usb_t": g(102)}
 
 
-def tap(buses_, wlog: list) -> None:
+def tap(buses_, wlog: Record) -> None:
     """Note every frame put on a bus: (time sent, bus, data bytes)."""
     for k, b in enumerate(buses_):
         send = b.send
