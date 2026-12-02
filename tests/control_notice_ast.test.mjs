@@ -1,42 +1,48 @@
-// The notice guard (Phase 3c): feedback under web/control goes through notice/ (its five forms). The AST walk (acorn) of every page module
-// judges three things, and a hit outside notice/ fails:
-//   1 a live region by hand: a role of 'status' or 'alert' (an object's role key, or setAttribute('role', …)), or an aria-live attribute.
+// The notice guard (Phase 3c): feedback under web/control goes through notice/ (its five forms). The walker (control_notice_walk.mjs, acorn)
+// judges every page module outside notice/, and a hit fails:
+//   1 a live region by hand: a role of 'status' or 'alert' written any way the walker can see: an object's role key (a literal, a conditional
+//     or logical whose branch may be live, or a computed value), `x.role = …`, `x.ariaLive = …`, `x[k] = 'alert'`, setAttribute with a live
+//     role or aria-live (any computed attribute name counts), innerHTML / outerHTML / insertAdjacentHTML whose markup says role= or aria-live.
 //     Only notice/index.js sets a message's role (setRole, liveNode). Other roles (group, dialog, img) are not feedback and pass.
-//   2 the kit's feedback builders by name: note and progressRow imported from the ui kit (or the kit's status module). A card builds its
-//     line with inlineNote, its progress with progress, its reason with reasonLine (notice/index.js). busyAnnounce stays: it is the kit's
-//     one announcer (form 3), re-exported through ui.js.
-//   3 a timer that carries a message: setTimeout / setInterval named outside notice/ is a ratchet. Each file has an exact count and a reason
-//     (ALLOW_TIMERS); a new timer, or one more in a file, fails. A feedback message's timer is notice's (show's ms); the ratchet keeps the
-//     rest from growing until Phase 7 moves the page's timers into policy.js.
-// The guard is exact: a self-check below flags each form in a sample and passes its look-alikes (a role on a non-feedback element, an
-// identifier named note that is not the kit's import). The walk is over the real page modules (web/control, except notice/).
+//   2 the kit's feedback builders: note and progressRow, imported by name or read from a namespace import (import * as ui; ui.note()).
+//     A card builds its line with inlineNote, its progress with progress, its reason with reasonLine (notice/index.js). busyAnnounce stays.
+//   3 a timer: every reference to setTimeout / setInterval (a call or a default parameter) is a site. The ratchet is per site: each site is
+//     its file and enclosing function, with the purpose recorded in ALLOW_TIMERS; a site that is not recorded, a recorded site that is gone,
+//     or a timer whose callback writes a message (a text, a hidden flag, a notice-like call: notice's show(ms) is the form) fails.
+// Limits, stated: the walker reads the code as written; it does not follow a role string built by a helper in another module (a helper that
+// returns a role is a helper's hit only if it is written in the page module). The self-check below pins each mutant and each look-alike.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { parse } from 'acorn';
+import { hitsOf } from './control_notice_walk.mjs';
 
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
-const LIVE_ROLES = new Set(['status', 'alert']);
-// the kit's feedback builders a card must not import (notice/index.js wraps them)
-const KIT_FEEDBACK = new Set(['note', 'progressRow']);
-// a timer outside notice/ that is not a message's timer: the file, its exact count and the reason it is there (a ratchet: fewer is fine,
-// more fails)
+// each timer site outside notice/: its file, the enclosing function and the purpose (one entry per site; a timer's message, if any, is notice's)
 const ALLOW_TIMERS = {
-  'calibrate/panel.js': { n: 1, why: 'the calibration poll (POLL_MS, an interval of reads, not a message)' },
-  'calibrate/vision.js': { n: 2, why: 'the vision read\'s fast repeat and the revoked blob URL (a timer for a read and for memory, not a message)' },
-  'catch/pitcher.js': { n: 1, why: 'the aim preview\'s debounce (PREVIEW_MS): a command timer, not a message' },
-  'disturb/gesture.js': { n: 2, why: 'the gesture\'s batch flush and its hold beat (commands at a pace, not messages)' },
-  'hubswitch.js': { n: 1, why: 'the hub poll (every: setInterval, a default parameter): a read, not a message' },
-  'lease.js': { n: 2, why: 'the lease renewal interval and its later (the lease\'s own clock, a default parameter)' },
-  'loader.js': { n: 1, why: 'the loader poll (POLL_MS): the start-up progress is redrawn, its words are the loader\'s' },
-  'pose.js': { n: 1, why: 'the adopt-ask timer (ADOPT_MS): a command timer for the target, not a message' },
-  'power.js': { n: 1, why: 'the default `later` of the two-press arming (ARM_MS): the arming\'s clock, the kit\'s arming() shape' },
-  'refusals.js': { n: 1, why: 'the Stream refusal\'s judge after its frame (LATE_MS): a refusal\'s timing, judged then routed through its owner' },
-  'proto/inflight.js': { n: 1, why: 'the in-flight store\'s lapse clock (policy.inflight): the wait, not a message (its end is a state)' },
-  'target.js': { n: 1, why: 'the default `later` of the target\'s timers (a parameter): the target\'s own clock' },
-  'win/desk.js': { n: 1, why: 'the layout queue (a frame\'s coalescing timer), not a message' },
+  'calibrate/panel.js': [{ fn: 'poll', why: 'the calibration poll (POLL_MS): a read interval, not a message' }],
+  'calibrate/vision.js': [
+    { fn: 'save', why: 'the revoke of a saved frame\'s blob URL (memory, 0 ms): not a message' },
+    { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (FAST_MS): a read, the progress is redrawn by the row' },
+  ],
+  'catch/pitcher.js': [{ fn: 'ask', why: 'the aim preview\'s debounce (PREVIEW_MS): a command timer, not a message' }],
+  'disturb/gesture.js': [
+    { fn: 'stream', why: 'the gesture\'s hold beat (BEAT_MS): a command at a pace, not a message' },
+    { fn: 'startDrag', why: 'the gesture\'s batch flush (wait): commands at a pace, not messages' },
+  ],
+  'hubswitch.js': [{ fn: 'hubSwitch', why: 'the hub poll (every: setInterval, a default parameter): a read, not a message' }],
+  'lease.js': [
+    { fn: 'makeLease', why: 'the lease renewal interval (the lease\'s own clock, a default parameter)' },
+    { fn: 'makeLease', why: 'the lease\'s later (a default parameter): the lease\'s clock for the renewal due time' },
+  ],
+  'loader.js': [{ fn: '<module>', why: 'the loader poll (POLL_MS): the start-up progress is redrawn, its words are the loader\'s' }],
+  'pose.js': [{ fn: 'adopt', why: 'the adopt-ask timer (ADOPT_MS): a command timer for the target, not a message' }],
+  'power.js': [{ fn: 'powerCard', why: 'the default `later` of the two-press arming (ARM_MS): the arming\'s clock, the kit\'s arming() shape' }],
+  'proto/inflight.js': [{ fn: 'after', why: 'the in-flight store\'s lapse clock (policy.inflight): the wait, not a message (its end is a state)' }],
+  'refusals.js': [{ fn: 'refused', why: 'the Stream refusal\'s judge after its frame (LATE_MS): a refusal\'s timing, judged then routed through its owner' }],
+  'target.js': [{ fn: 'makeTarget', why: 'the default `later` of the target\'s timers (a parameter): the target\'s own clock' }],
+  'win/desk.js': [{ fn: 'later', why: 'the layout queue (a frame\'s coalescing timer): not a message' }],
 };
 
 function files(dir, out = []) {
@@ -48,98 +54,88 @@ function files(dir, out = []) {
   return out;
 }
 
-// the walk: every node in the tree, each once (acorn's nodes are plain objects with a type)
-function* nodes(n) {
-  if (!n || typeof n.type !== 'string') return;
-  yield n;
-  for (const k of Object.keys(n)) {
-    if (k === 'type') continue;
-    const v = n[k];
-    if (Array.isArray(v)) for (const c of v) yield* nodes(c);
-    else if (v && typeof v === 'object' && typeof v.type === 'string') yield* nodes(v);
-  }
-}
-
-const keyOf = (p) => (p.key.type === 'Identifier' ? p.key.name : p.key.value);
-const strOf = (v) => (v && v.type === 'Literal' && typeof v.value === 'string' ? v.value : null);
-
-// the hits in one module: [{kind, line, what}]
-export function hitsOf(src) {
-  const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
-  const hits = [];
-  const at = (n, kind, what) => hits.push({ kind, line: n.loc.start.line, what });
-  for (const n of nodes(ast)) {
-    if (n.type === 'Property' && !n.computed) {
-      const k = keyOf(n);
-      if (k === 'role' && LIVE_ROLES.has(strOf(n.value))) at(n, 'role', `role: '${strOf(n.value)}'`);
-      if (k === 'aria-live') at(n, 'aria-live', 'aria-live');
-    }
-    if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression' && n.callee.property.name === 'setAttribute') {
-      const name = strOf(n.arguments[0]), val = strOf(n.arguments[1]);
-      if (name === 'role' && LIVE_ROLES.has(val)) at(n, 'role', `setAttribute('role', '${val}')`);
-      if (name === 'aria-live') at(n, 'aria-live', 'setAttribute aria-live');
-    }
-    if (n.type === 'ImportDeclaration' && /(^|\/)ui(\/index)?\.js$|hwc\/ui\//.test(n.source.value) && !/busy/.test(n.source.value)) {
-      for (const s of n.specifiers) if (s.type === 'ImportSpecifier' && KIT_FEEDBACK.has(s.imported.name)) at(s, 'kit-feedback', `import ${s.imported.name}`);
-    }
-    if (n.type === 'ImportDeclaration' && /hwc\/ui\/status\.js$/.test(n.source.value)) at(n, 'kit-feedback', `import from ${n.source.value}`);
-    if (n.type === 'Identifier' && (n.name === 'setTimeout' || n.name === 'setInterval')) at(n, 'timer', n.name);
-  }
-  return hits;
-}
-
-// the judge over the real modules: every hit outside notice/ is a finding (roles, aria-live, kit builders), timers are the ratchet
-function findings() {
+// the findings of one module: the hits that are never allowed, and its timer sites against its record (the same multiset of functions)
+export function siteFindings(rel, hits, allowed = []) {
   const out = [];
-  const timers = {};
-  for (const f of files(CONTROL)) {
-    const rel = relative(CONTROL, f);
-    for (const h of hitsOf(readFileSync(f, 'utf8'))) {
-      if (h.kind !== 'timer') out.push(`${rel}:${h.line} [${h.kind}] ${h.what}`);
-      else timers[rel] = (timers[rel] ?? 0) + 1;
-    }
-  }
-  for (const [rel, n] of Object.entries(timers)) {
-    const allowed = ALLOW_TIMERS[rel]?.n ?? 0;
-    if (n > allowed) out.push(`${rel} [timer] ${n} timers, ${allowed} allowed: a message's timer is notice's (show's ms)`);
+  for (const h of hits) if (h.kind !== 'timer') out.push(`${rel}:${h.line} [${h.kind}] ${h.what}`);
+  const sites = hits.filter((h) => h.kind === 'timer' || h.kind === 'timer-writes');
+  for (const h of sites) if (h.kind === 'timer-writes') out.push(`${rel}:${h.line} [timer-writes] ${h.what} (in ${h.fn})`);
+  const count = (xs) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
+  const got = count(sites.filter((h) => h.kind === 'timer').map((h) => h.fn));
+  const want = count(allowed.map((a) => a.fn));
+  for (const fn of new Set([...got.keys(), ...want.keys()])) {
+    const g = got.get(fn) ?? 0, w = want.get(fn) ?? 0;
+    if (g > w) out.push(`${rel} [timer] ${g - w} timer(s) in ${fn} not recorded in ALLOW_TIMERS (a message's timer is notice's; a new timer needs its purpose)`);
+    if (g < w) out.push(`${rel} [timer] ALLOW_TIMERS records ${w - g} timer(s) in ${fn} that are gone: remove the entry`);
   }
   return out;
 }
 
-test('the page modules put a message in a live region only through notice/ (no role, aria-live or kit note / progressRow)', () => {
+function findings() {
+  const out = [];
+  for (const f of files(CONTROL)) {
+    const rel = relative(CONTROL, f);
+    out.push(...siteFindings(rel, hitsOf(readFileSync(f, 'utf8')), ALLOW_TIMERS[rel] ?? []));
+  }
+  return out;
+}
+
+test('the page modules put a message in a live region only through notice/ (roles, aria-live, kit builders, message timers)', () => {
   assert.deepEqual(findings(), [], 'a feedback hit outside notice/: route it through inlineNote, progress, notice, liveNode or reasonLine');
 });
 
-test('the timer ratchet: each file names its timers and their reasons; no reason is empty; no entry is stale', () => {
-  const timers = {};
-  for (const f of files(CONTROL)) {
-    const rel = relative(CONTROL, f);
-    const n = hitsOf(readFileSync(f, 'utf8')).filter((h) => h.kind === 'timer').length;
-    if (n) timers[rel] = n;
-  }
-  for (const [rel, { n, why }] of Object.entries(ALLOW_TIMERS)) {
-    if (n === 0) continue;
-    assert.ok(why.length >= 30, `${rel}: a reason of 30+ characters`);
-    assert.equal(timers[rel] ?? 0, n, `${rel}: its timer count is ${timers[rel] ?? 0}, the allowance says ${n}: update the entry (a stale count fails)`);
-  }
+test('the timer ratchet: each site is recorded with a purpose of 30+ characters; no record is stale; no site is unrecorded', () => {
+  for (const [rel, list] of Object.entries(ALLOW_TIMERS)) for (const { why } of list) assert.ok(why.length >= 30, `${rel}: a purpose of 30+ characters (${why})`);
+  const stale = findings().filter((s) => s.includes('ALLOW_TIMERS records') || s.includes('not recorded'));
+  assert.deepEqual(stale, [], 'the timer sites match the record');
 });
 
-test('the guard flags each form in a sample and passes its look-alikes', () => {
-  const flagged = (src) => hitsOf(src).map((h) => h.kind);
-  assert.deepEqual(flagged("el('p', { role: 'status' })"), ['role']);
-  assert.deepEqual(flagged("el('p', { role: 'alert', hidden: '' })"), ['role']);
-  assert.deepEqual(flagged("n.setAttribute('role', 'alert')"), ['role']);
-  assert.deepEqual(flagged("el('p', { 'aria-live': 'polite' })"), ['aria-live']);
-  assert.deepEqual(flagged("n.setAttribute('aria-live', 'assertive')"), ['aria-live']);
-  assert.deepEqual(flagged("import { button, note } from '../ui.js';"), ['kit-feedback']);
-  assert.deepEqual(flagged("import { progressRow } from 'hwc/ui/index.js';"), ['kit-feedback']);
-  assert.deepEqual(flagged("import { x } from 'hwc/ui/status.js';"), ['kit-feedback']);
-  assert.deepEqual(flagged("setTimeout(() => {}, 5)"), ['timer']);
-  // look-alikes: a group, dialog or img role is not feedback; a note from notice is the page's; busyAnnounce is the kit's announcer
-  assert.deepEqual(flagged("el('div', { role: 'group' })"), []);
-  assert.deepEqual(flagged("el('div', { role: 'dialog', 'aria-label': 'commands' })"), []);
-  assert.deepEqual(flagged("el('svg', { role: 'img' })"), []);
-  assert.deepEqual(flagged("import { inlineNote } from './notice/index.js'; inlineNote(1);"), []);
-  assert.deepEqual(flagged("import { busyAnnounce, button } from './ui.js';"), []);
-  assert.deepEqual(flagged("const role = 'status'; const note = 1;"), [], 'a variable named role is not a role attribute');
+// each mutant is a page-module line a card might write; the walker must flag it (a sample: the verdict is the kind list)
+const MUTANTS = [
+  ["el('p', { role: 'alert' })", 'role'],
+  ["el('p', { role: c ? 'alert' : 'group' })", 'role'],
+  ["el('p', { role: pick(x) })", 'role'],
+  ["n.role = 'alert';", 'role'],
+  ["n.ariaLive = 'polite';", 'aria-live'],
+  ["n.setAttribute(v, 'polite');", 'role'],
+  ["n.setAttribute('role', x ? 'status' : 'group');", 'role'],
+  ["n.innerHTML = '<p role=\"alert\">x</p>';", 'role'],
+  ["n.insertAdjacentHTML('beforeend', '<i aria-live=\"polite\"></i>');", 'role'],
+  ["el('p', { 'aria-live': 'polite' })", 'aria-live'],
+  ["n.setAttribute('aria-live', 'assertive');", 'aria-live'],
+  ["import * as ui from '../ui.js'; ui.note(1);", 'kit-feedback'],
+  ["import { note as n } from '../ui.js';", 'kit-feedback'],
+  ["import { progressRow } from 'hwc/ui/index.js';", 'kit-feedback'],
+  ["setTimeout(() => {}, 5);", 'timer'],
+  ["function later(fn, ms) { return setTimeout(fn, ms); }", 'timer'],
+  ["const f = { later: setTimeout }; const g = (a = setInterval) => a;", 'timer'],
+  ["function restore() { setTimeout(() => { w.textContent = 'x'; }, 3000); }", 'timer-writes'],
+  ["function arm() { setTimeout(() => done.set('restore', 'bad'), 3000); }", 'timer-writes'],
+];
+const LOOKALIKES = [
+  "el('div', { role: 'group' })", "el('div', { role: 'dialog', 'aria-label': 'commands' })", "el('svg', { role: 'img' })",
+  "const role = 'status'; const note = 1;", "const r = n.role;", "n.setAttribute('data-x', 'alert');",
+  "n.innerHTML = '<p class=\"alert\">x</p>';", "el('p', { 'aria-live': 'off' })", "import { inlineNote } from './notice/index.js'; inlineNote(1);",
+  "import { busyAnnounce, button } from './ui.js';", "import * as ui from '../ui.js'; ui.button('x');",
+  "setTimeout(() => { target.ready = true; }, 3000);",
+];
+
+test('the guard flags each mutant and passes each look-alike', () => {
+  for (const [src, kind] of MUTANTS) {
+    const kinds = hitsOf(src).map((h) => h.kind);
+    assert.ok(kinds.includes(kind), `mutant missed (want ${kind}): ${src} -> ${kinds.join(',') || 'none'}`);
+  }
+  for (const src of LOOKALIKES) assert.deepEqual(hitsOf(src).filter((h) => h.kind !== 'timer').map((h) => h.kind), [], `look-alike flagged: ${src}`);
+});
+
+test('the ratchet: a timer whose callback writes a message is flagged even at its recorded site', () => {
+  const hits = hitsOf("function restore() { setTimeout(() => { w.textContent = 'x'; }, 3000); }");
+  const found = siteFindings('calibrate/x.js', hits, [{ fn: 'restore', why: 'a purpose long enough to pass the length check' }]);
+  assert.ok(found.some((s) => s.includes('[timer-writes]')), 'the writing timer is a finding');
+});
+
+test('the ratchet: a second timer in a recorded function is not recorded and fails', () => {
+  const hits = hitsOf("function poll() { setInterval(a, 1); setInterval(b, 2); }");
+  const found = siteFindings('x.js', hits, [{ fn: 'poll', why: 'one recorded timer, not two in the same function' }]);
+  assert.ok(found.some((s) => s.includes('not recorded')), 'the extra timer is a finding');
 });

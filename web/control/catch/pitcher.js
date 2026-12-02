@@ -144,7 +144,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     ball.setAttribute('cx', x); ball.setAttribute('cy', String(-y));
     const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
     hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
-    for (const [k, v] of [['x1', x], ['y1', -y], ['x2', hx], ['y2', hy]]) way.setAttribute(k, v);
+    way.setAttribute('x1', x); way.setAttribute('y1', -y); way.setAttribute('x2', hx); way.setAttribute('y2', hy);
     hand.style.display = way.style.display = side ? '' : 'none';
     height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
     by.set(shot.by); arc.set(shot.arc);
