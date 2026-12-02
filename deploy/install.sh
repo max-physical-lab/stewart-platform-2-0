@@ -1,5 +1,5 @@
 #!/bin/sh
-# deploy/install.sh <sim|real|camd|backup|lanewatch> [--uninstall|status]: (re)load com.stewart2.<svc> in this user's launchd from its
+# deploy/install.sh <sim|real|camd|backup|lanewatch|resume> [--uninstall|status]: (re)load com.stewart2.<svc> in this user's launchd from its
 # template (deploy/launchd/<label>.plist.in, @HOME@ and @SVC@ filled in). Idempotent: an installed plist equal to the rendering, loaded,
 # is left alone. `real` passes the deploy gate first (host/tools/deploygate.py, the same gate as deploy-felix.sh): bootstrapping it
 # starts the hub that owns the G474. --uninstall boots it out and moves the plist to ~/sp2-state/legacy/ (kept, not deleted).

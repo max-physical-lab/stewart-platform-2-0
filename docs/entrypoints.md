@@ -35,6 +35,7 @@
 | `com.stewart2.camd` | `deploy/launchd/com.stewart2.camd.plist.in` | `sp2-host.sh camd`，:8751 | `~/deploy/camd`（現行不用，見下） |
 | `com.stewart2.backup` | `deploy/launchd/com.stewart2.backup.plist.in` | `deploy/backup.sh`，每日 04:20，經 uv 啟動（取得寫冷藏碟的 FDA） | plist 寫死 `~/deploy/sim/deploy/backup.sh` |
 | `com.stewart2.lanewatch` | `deploy/launchd/com.stewart2.lanewatch.plist.in` | `tools/lanewatch.sh --continue-stopped`，KeepAlive；腿不安全時把 lane 工作降到背景 QoS，從不停工作 | `~/deploy/real/tools/lanewatch.sh` |
+| `com.stewart2.resume` | `deploy/launchd/com.stewart2.resume.plist.in` | `uv run python tools/stages.py resume`，登入時跑一次（RunAtLoad，無 KeepAlive，跑完即結束），無埠 | 主 checkout `~/project/max-physical-lab/stewart-platform-2-0`（WorkingDirectory） |
 
 - **部署**：`sh deploy/deploy-felix.sh sim|real|camd <sha|main>`：每個 sha 一個 worktree `~/deploy/sp2-<sha12>`，`~/deploy/<svc>` 符號連結指向它，`launchctl kickstart -k`；超時自動切回前一個目錄。real 不得領先 sim（U16）。
 - **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體尚未實作）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。

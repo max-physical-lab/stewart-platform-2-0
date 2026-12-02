@@ -422,13 +422,14 @@
 | `build()` 頂層 `let` | 6 行（main.js） | 5 行（page.js） | `grep -cE '^  let '`；12 個名稱列於 `tests/control_lets_ast.test.mjs` `ALLOW_BUILD`，各附理由 | 達成（有理由者留）；「閉包變數 ≥ 10」的之前數字未逐一重量 |
 | 重複 verb 控件 | End loads 3 處；Hand 1；Move 工具 1 | End loads 1 處；Hand 0；Move 工具 0（工具改名 Drag） | `grep -rn "'End loads'" web/control`、`grep -rn "'Hand'"`、`grep -rn "'Move'"` | 達成 |
 | `fake_dom` 測試 | 43 檔參照 | 0（`tests/fake_dom.mjs` 已刪） | `grep -rl fake_dom tests \| wc -l` | 達成（計畫寫 41，量得 43） |
-| ≥ 150 行檔（js＋css，`wc -l`） | 13（js 11、css 2）；有 Size 說明 0 | 10（js 8、css 2）；有 Size 說明 9 | `find web/control -name '*.js'`、`find web/look -name '*.css'` 逐檔 `wc -l`；Size 說明看檔頭 600 bytes | **未達**：10 ＞ 目標 ≤ 4；`disturb/gesture.js` 226 行無 Size 說明 |
-| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度只有 `progress({live:true})` 的 2 處里程碑 | `grep -rn 'live: true' web/control`；role 只由 `notice/role.js` 寫 | 部分達成（進度預設不播報，屬設計） |
+| ≥ 150 行檔（js＋css，`wc -l`） | 13（js 11、css 2）；有 Size 說明 0 | 9（js 8、css 1）；有 Size 說明 9 | `find web/control -name '*.js'`、`find web/look -name '*.css'` 逐檔 `wc -l`；Size 說明看檔頭前 3 行 | **未達**：9 ＞ 目標 ≤ 4；9 個皆有 Size 說明 |
+| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度預設不播報（`notice/progress.js:9` 的 `live = false`；全頁 0 處傳 `live: true`，里程碑無播報） | `grep -rnE 'progress\(\{ ?live' web/control`（僅定義，0 呼叫）；role 只由 `notice/role.js` 寫 | 部分達成（進度預設不播報，屬設計；無里程碑播報） |
 | 計時器呼叫（`setTimeout`／`setInterval`） | 17 | 2（皆在 `policy.js`） | `grep -rnE 'set(Timeout\|Interval)\(' web/control \| wc -l` | 達成（Phase 7） |
 | inline style 寫入（`.style.x =`） | 39 | 0（唯一寫入者 `style.js` 用 `setProperty`） | `grep -rnE '\.style\.[a-zA-Z]+ = ' web/control \| wc -l` | 達成（Phase 7） |
 | 色碼字面量（js） | 7 | 0 | `grep -rhoE '#[0-9a-fA-F]{6}\b\|#[0-9a-fA-F]{3}\b' web/control --include='*.js' \| wc -l` | 達成（Phase 7） |
 
 **未達與未量測的說明**
-- ≥ 150 行檔：10 個（js 8、css 2），目標 ≤ 4。有 Size 說明的 9 個是「經檢查、保留完整」；`disturb/gesture.js`（226 行）沒有 Size 說明，需要補一行或拆分，本次只改文件，未動程式。
+- ≥ 150 行檔：9 個（js 8、css 1），目標 ≤ 4；9 個皆有 Size 說明，皆為「經檢查、保留完整」。`disturb/gesture.js` 的 Size 說明在檔頭第 11 行（先前量測時的 600-byte 探測漏看，原記「無 Size」）；行數 228（原記 226）。
+- 修正（2026-12-02 拆分批次）：原表 10 個含 `console.css`（180 行），拆為 `console.css` 140／`viewmenu.css` 14／`console-phone.css` 30 後降為 9；`catch/pitcher.js` 171→165 行，仍 ＞150，保留完整（單一閉包）。本段之後 `web/control` 與 `tests/control_*` 已有變更，表內數字是 b6eb0cbe 的量測，以本修正為準。
 - 「可按但被拒」控件：沒有靜態量法，未量測，只能靠 `tests/control_gate_table.test.mjs` 的表格式測試保證 gate 規則。
 - 「之前」欄標註「計畫盤點」的三列（回饋 17、視窗 API ≥ 8、螢幕閱讀器 2）是 2026-12-02 計畫的盤點數字，當時未重新量測。
