@@ -381,3 +381,57 @@ def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_g
     assert "recording" in capsys.readouterr().err
     assert log == ["closed"] and live.absent and live.serial_token is None
     assert port_is_unmarked()
+
+
+def _recording(name: str = "r1", *, detach_raises: bool = False) -> SimpleNamespace:
+    """A session recording with five ticks, as the tap leaves it: its detach may raise."""
+
+    def detach() -> None:
+        if detach_raises:
+            raise OSError("the tap is gone")
+
+    return SimpleNamespace(name=name, t0=0.0, ticks=lambda: 5, detach=detach)
+
+
+def _boom(*a: object, **k: object) -> None:
+    raise OSError("the event log is full")
+
+
+def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
+    """A demote with a session recording under way; returns (saved, page frames, session's trace)."""
+    from host.served import realrecord
+
+    saved: list = []
+    monkeypatch.setattr(realrecord, "save_soon", lambda live, r, ended: saved.append((r.name, ended)))
+    out: list = []
+    trace: list = []
+    absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
+    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, None, 1.0)
+    fake = Fake(trace)
+    if log_add_raises:
+        fake.__dict__["log"] = SimpleNamespace(add=_boom)  # (the session's event log, which raises)
+    live.session = cast(Any, fake)
+    live.session_rec = cast(Any, rec)
+    live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.demote("the cable is pulled")
+    return saved, out, trace, live
+
+
+def test_a_demote_whose_recording_log_add_raises_saves_it_and_tells_the_page(monkeypatch):
+    """#176: a raising event-log write during the recording's end is said to the page (an error naming the recording), and the recording
+    is still cleared and saved with what it holds, the session still closed, the port still let go."""
+    saved, out, trace, live = _demote_with_recording(monkeypatch, _recording(), log_add_raises=True)
+    assert live.session_rec is None and saved == [("r1", "closed")]
+    assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
+    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert port_is_unmarked()
+
+
+def test_a_demote_whose_recording_detach_raises_saves_it_and_tells_the_page(monkeypatch):
+    """#176: the same for a raising detach: the event-log step still runs, the recording is saved with what it has, the page is told."""
+    rec = _recording(detach_raises=True)
+    saved, out, trace, live = _demote_with_recording(monkeypatch, rec, log_add_raises=False)
+    assert live.session_rec is None and saved == [("r1", "closed")]
+    assert [m for m in out if m.get("type") == "error" and "r1" in m.get("message", "")], out
+    assert trace == ["closed"] and live.absent and live.serial_token is None
+    assert port_is_unmarked()

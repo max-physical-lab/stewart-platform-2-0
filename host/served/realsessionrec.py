@@ -53,12 +53,18 @@ def finish(live, ended: str) -> bool:
     when they are written (`recorded`, host/served/realrecord.py save_soon). Fewer than two ticks (a machine whose loop did not run) is no
     recording: told as an error, nothing written."""
     s = live.session
+    failed: list[str] = []
     with s.runner.lock:
-        rec, live.session_rec = live.session_rec, None
+        rec, live.session_rec = live.session_rec, None  # (cleared first: a step that raises never leaves the recording on)
         if rec is None:
             return False
-        s.log.add("rec_end", name=rec.name, ended=ended)
-        rec.detach()
+        for step in (lambda: s.log.add("rec_end", name=rec.name, ended=ended), rec.detach):
+            try:  # (each step runs even when an earlier one raised: the recording is saved with what it holds)
+                step()
+            except Exception as e:  # noqa: BLE001 (said to the page below, not raised: the swap that calls finish goes on)
+                failed.append(f"{type(e).__name__}: {e}")
+    if failed:
+        live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
     if rec.ticks() < 2:
         live._out({"type": "error", "message": f"record {rec.name}: fewer than two ticks were recorded (the machine's loop was not running): nothing written"})
     else:
