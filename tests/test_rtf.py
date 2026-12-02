@@ -5,8 +5,8 @@ conditions, its exit status comes back; tools/lane.sh hints at rtf.sh for a timi
 import subprocess
 import time
 from pathlib import Path
-from tests.lane_harness import inherited_env
-from tests.waiting import path_appears
+from tests.lane_harness import inherited_env, reap
+from tests.waiting import holds_within, path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
 RTF = ROOT / "tools" / "rtf.sh"
@@ -59,9 +59,26 @@ def test_busy_machine_warns_after_the_quiet_wait_and_still_runs(tmp_path):
     assert "WARNING machine not quiet" in stderr(p)
 
 
+def _lane_stderr(tmp: Path, command: str) -> str:
+    """tools/lane.sh's stderr for `echo <command>` until the hint line is out, or the run ends. The hint is printed before the lane
+    admits the job, so the test does not wait for the job itself: on a host without lockf(1) (the hosted Linux runners) the admission
+    never comes and the job would hold the test to its 600 s timer (46844361970 shard 8). The call's own lane (tmp) is reaped here."""
+    tmp.mkdir(parents=True)
+    e = env(tmp) | {"SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5", "SP2_LANE_MAIN": "1"}
+    err = tmp / "lane.err"
+    with err.open("w") as f:
+        p = subprocess.Popen(["sh", str(LANE), "1", "echo", command], env=e, stdout=subprocess.DEVNULL, stderr=f)
+    try:
+        holds_within(lambda: "tools/rtf.sh" in err.read_text() or p.poll() is not None, 60)
+        return err.read_text()
+    finally:
+        p.kill()
+        p.wait()
+        reap(tmp)
+
+
 def test_lane_hints_at_rtf_for_a_timing_command(tmp_path):
-    e = env(tmp_path) | {"SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp_path / "lane"),
-                         "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5", "SP2_LANE_MAIN": "1"}
-    timing = subprocess.run(["sh", str(LANE), "1", "echo", "space.bench"], env=e, capture_output=True, text=True)
-    plain = subprocess.run(["sh", str(LANE), "1", "echo", "hello"], env=e, capture_output=True, text=True)
-    assert "tools/rtf.sh" in timing.stderr and "tools/rtf.sh" not in plain.stderr
+    timing = _lane_stderr(tmp_path / "timing", "space.bench")
+    plain = _lane_stderr(tmp_path / "plain", "hello")
+    assert "tools/rtf.sh" in timing
+    assert "tools/rtf.sh" not in plain
