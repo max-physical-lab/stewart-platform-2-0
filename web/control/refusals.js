@@ -10,7 +10,7 @@ export { route };
 // LATE_MS on when no frame comes (paused).
 // windows: Map id → window (defineWindow); fallback(text): the Now panel's alarm; mode(): this page's mode; shown(id): the window is on the
 // desk and its panel wants it. A refusal of a window that is not shown is said on Now as well: the owner records it too (for when it shows).
-export function makeRefusals({ windows, fallback, mode, shown = () => true }) {
+export function makeRefusals({ windows, fallback, mode, shown = (/** @type {string} */ _id) => true }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
