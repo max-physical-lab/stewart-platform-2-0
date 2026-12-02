@@ -13,7 +13,7 @@ export function stopCueText(key, e) {
   const kind = KIND[key] ?? key;
   const why = e.why ? String(e.why) : 'no reason given';
   switch (e.state) {
-    case 'timeout': return `${kind}: ${STOP_UNANSWERED}`;
+    case 'timeout': return e.answered != null ? `${kind}: answered, not stopped yet (machine: ${e.answered})` : `${kind}: ${STOP_UNANSWERED}`;
     case 'refused': return `${kind} refused: ${why}`;
     case 'dropped': return `${kind} not sent: ${why}`;
     default: return null;

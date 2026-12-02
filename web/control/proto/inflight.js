@@ -144,7 +144,7 @@ export function makeInflight(clock = realClock) {
   };
   const get = (key) => {
     const e = map.get(key);
-    return e ? { key, state: e.state, values: e.values, t0: e.t0, ask: e.ask, ...(e.why != null ? { why: e.why } : {}) } : null;
+    return e ? { key, state: e.state, values: e.values, t0: e.t0, ask: e.ask, ...(e.why != null ? { why: e.why } : {}), ...(e.answered != null ? { answered: e.answered } : {}) } : null;
   };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -181,6 +181,12 @@ export function makeInflight(clock = realClock) {
         } else if (e.state !== 'shown' && c.stop && c.shown(f, e.values, e, clk.now())) {
           e.state = 'shown'; // a stop the host shows after its wait lapsed or was refused: the page says so (its cue clears), it was not lost
           changed(key);
+        }
+        // a post-press frame that shows the machine not stopped yet (a transitional state): the Stop is answered, not confirmed. Its cue says so
+        const ps = f?.host?.power?.state;
+        if (c.stop && e.state !== 'shown' && ps != null && !STOPPED_STATES.includes(ps) && e.answered !== ps) {
+          e.answered = ps;
+          if (e.state !== 'asking') changed(key);
         }
       }
       lastScript = sc ? { name: sc.name, elapsed: sc.elapsed, T: sc.T } : null; // after the asks: a press's pre is the run before its frame

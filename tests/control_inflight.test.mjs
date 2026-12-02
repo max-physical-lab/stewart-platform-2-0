@@ -440,3 +440,14 @@ test('endWord ignores a dropped Stop: nothing to say for it (the next outcome of
   assert.equal(endWord('power.stop'), 'done', 'dropped is not refused, timed out or done-said');
   I.drop('power.stop');
 });
+
+test('F1 follow-up: a post-press frame in a transitional state answers an unconfirmed E-stop; its cue says so (not "no answer"), a stopped frame clears it', () => {
+  const r = stopRig();
+  pressStop(r.I, 'power.stop', 1);
+  r.I.frame(r.I.arrive({ host: { power: { state: 'enabling' } } }));
+  assert.equal(r.I.get('power.stop').answered, 'enabling', 'the answer is recorded on the ask');
+  r.clk.advance(policy.inflight.ask + 1);
+  assert.deepEqual(r.cues.list(), ['E-stop: answered, not stopped yet (machine: enabling)']);
+  r.I.frame(r.I.arrive({ host: { power: { state: 'stopped' } } }));
+  assert.deepEqual(r.cues.list(), [], 'the stopped frame clears the cue');
+});
