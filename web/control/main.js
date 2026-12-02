@@ -280,7 +280,7 @@ function build(app, link, first) {
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
     preview: (t) => catcher.preview(t), // this page's aim
-    readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew (a request's reply carries `to`: it is this page's, and merged the same way; the broadcast push has none)
+    readiness: (r) => { ready = newer(ready, r); lock(); }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
     recorded: (r) => now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`), // every page: the file is written
