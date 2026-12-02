@@ -63,87 +63,97 @@ const ALLOW_TIMERS = {
 // already sit in a notice). Keyed by the function and the target expression (lhs): a write of another target in the same function is a finding.
 const ALLOW_TEXT = {
   'bench/gauge.js': [
-    { fn: 'range', lhs: 'hi.textContent', why: 'the gauge\'s high end label: a numeric readout of the axis range' },
-    { fn: 'range', lhs: 'lo.textContent', why: 'the gauge\'s low end label: a numeric readout of the axis range' },
+    { fn: 'range', lhs: 'hi.textContent', rhs: "num(hi_, 0)", why: 'the gauge\'s high end label: a numeric readout of the axis range' },
+    { fn: 'range', lhs: 'lo.textContent', rhs: "num(lo_, 0)", why: 'the gauge\'s low end label: a numeric readout of the axis range' },
   ],
   'calibrate/history.js': [
-    { fn: 'set', lhs: 'restore.textContent', why: 'the Restore button\'s label (Restore / Confirm / back): a control label, its arming is the kit\'s arming()' },
-    { fn: 'set', lhs: 'restore.textContent', why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
-    { fn: 'set', lhs: 'restore.textContent', why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (Restore / Confirm / back): a control label, its arming is the kit\'s arming()' },
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
   ],
   'calibrate/vision.js': [
-    { fn: 'paintLast', lhs: 'c.e.textContent', why: 'the last row\'s e-deg cell: a data cell of the table' },
-    { fn: 'update', lhs: 'put(calib)', why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
+    { fn: 'paintLast', lhs: 'c.e.textContent', rhs: "r?.ok ? num(r.e_deg[c.i], 3) : '–'", why: 'the last row\'s e-deg cell: a data cell of the table' },
+    { fn: 'update', lhs: 'put(calib)', rhs: "`Calibrate legs ${over.join(', ')}`", why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
   ],
   'catch/balldash.js': [
-    { fn: 'reset', lhs: 'c.textContent', why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
-    { fn: 'reset', lhs: 'val.textContent', why: 'the ball dashboard\'s tilt value reset to the dash: a data cell' },
-    { fn: 'reset', lhs: 'gap.textContent', why: 'the ball dashboard\'s gap cell reset to empty: a data cell' },
-    { fn: 'reset', lhs: 'mini.textContent', why: 'the ball dashboard\'s mini cell reset to empty: a data cell' },
-    { fn: 'update', lhs: 'put(gap)', why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
-    { fn: 'update', lhs: 'put(mini)', why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
+    { fn: 'reset', lhs: 'c.textContent', rhs: "'–'", why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
+    { fn: 'reset', lhs: 'val.textContent', rhs: "'–'", why: 'the ball dashboard\'s tilt value reset to the dash: a data cell' },
+    { fn: 'reset', lhs: 'gap.textContent', rhs: "mini.textContent = ''", why: 'the ball dashboard\'s gap cell reset to empty: a data cell' },
+    { fn: 'reset', lhs: 'mini.textContent', rhs: "''", why: 'the ball dashboard\'s mini cell reset to empty: a data cell' },
+    { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` // no judge (hello): the gap only : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
+    { fn: 'update', lhs: 'put(mini)', rhs: "ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball'", why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
   ],
   'catch/pitcher.js': [
-    { fn: 'preview', lhs: 'put(outs.where)', why: 'the aim preview\'s landing output: a readout of the computed landing, a data cell' },
-    { fn: 'preview', lhs: 'put(badge)', why: 'the verified badge (on the plate or beyond the drops): a state word of the preview' },
+    { fn: 'preview', lhs: 'put(outs.where)', rhs: "l ? (l.onPlate ? 'on the plate' : 'misses the plate') : 'never comes down'", why: 'the aim preview\'s landing output: a readout of the computed landing, a data cell' },
+    { fn: 'preview', lhs: 'put(badge)', rhs: "t.verified ? 'verified for Balance' : 'beyond Balance\\'s verified drops'", why: 'the verified badge (on the plate or beyond the drops): a state word of the preview' },
   ],
   'compare/window.js': [
-    { fn: 'frame', lhs: 'put(delay)', why: 'the shadow delay readout (ms): a data cell of the comparison' },
-    { fn: 'frame', lhs: 'put(btn)', why: 'the shadow toggle\'s label (shadow on / off): a control label' },
+    { fn: 'frame', lhs: 'put(delay)', rhs: "m.delay == null ? '–' : `${num(m.delay, 1)} ms`", why: 'the shadow delay readout (ms): a data cell of the comparison' },
+    { fn: 'frame', lhs: 'put(btn)', rhs: "s && s.state !== 'off' ? 'shadow off' : 'shadow on'", why: 'the shadow toggle\'s label (shadow on / off): a control label' },
   ],
-  'console.js': [{ fn: 'frame', lhs: 'put(rateMax)', why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
+  'console.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
   'disturb/card.js': [
-    { fn: 'render', lhs: 'put(capNote)', why: 'the weight\'s cap readout (edits and the unit): a data readout of the card' },
-    { fn: 'changed', lhs: 'put(where)', why: 'the drag\'s where readout (about the axis, along the vector): a data readout' },
-    { fn: 'frame', lhs: 'put(mini)', why: 'the disturb card\'s mini readout (acting, the weight on): a state word of the card' },
+    { fn: 'render', lhs: 'put(capNote)', rhs: "`${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`", why: 'the weight\'s cap readout (edits and the unit): a data readout of the card' },
+    { fn: 'changed', lhs: 'put(where)', rhs: "k.on === 'torque' ? `about ${k.axis}` : k.on === 'base' ? `the table, along ${vec(dir, 2)}` : `at ${vec(at)} mm${dir ? `, along ${vec(dir, 2)}` : ''}`", why: 'the drag\'s where readout (about the axis, along the vector): a data readout' },
+    { fn: 'frame', lhs: 'put(mini)', rhs: "live ? `${live} acting` : d.weight ? `${d.weight.mass} kg on` : ''", why: 'the disturb card\'s mini readout (acting, the weight on): a state word of the card' },
   ],
   'disturb/gweight.js': [
-    { fn: 'pm', lhs: 'put(kgText)', why: 'the weight ghost\'s kg readout (after a wheel step): a data readout of the drag' },
-    { fn: 'show', lhs: 'ghost.children[0].textContent', why: 'the weight ghost\'s glyph: a fixed symbol of the drag' },
-    { fn: 'show', lhs: 'ghost.children[1].textContent', why: 'the weight ghost\'s kg readout: a data readout of the drag' },
-    { fn: 'attachWeight', lhs: 'put(kgText)', why: 'the weight ghost\'s kg readout (on attach): a data readout of the drag' },
+    { fn: 'pm', lhs: 'put(kgText)', rhs: "`${session.kept} kg`", why: 'the weight ghost\'s kg readout (after a wheel step): a data readout of the drag' },
+    { fn: 'show', lhs: 'ghost.children[0].textContent', rhs: "'⚖'", why: 'the weight ghost\'s glyph: a fixed symbol of the drag' },
+    { fn: 'show', lhs: 'ghost.children[1].textContent', rhs: "`${drag.kg} kg`", why: 'the weight ghost\'s kg readout: a data readout of the drag' },
+    { fn: 'attachWeight', lhs: 'put(kgText)', rhs: "`${session.kept} kg`", why: 'the weight ghost\'s kg readout (on attach): a data readout of the drag' },
   ],
-  'disturb/pins.js': [{ fn: 'frame', lhs: 'c.el.textContent', why: 'a pin\'s value cell: a data cell of the host frame' }],
-  'lease.js': [{ fn: 'paint', lhs: 'take.textContent', why: 'the take control button\'s label (Take control / Confirm take): a control label' }],
-  'library.js': [{ fn: 'update', lhs: 'r.name.textContent', why: 'a window\'s name in the Components menu: data (the window\'s title)' }],
+  'disturb/guia.js': [
+    { fn: 'sync', lhs: 'dirBtn@aria-label', rhs: '`${dir}: click direction`', why: "the direction button's accessible name (its direction, click direction): a control label, not a message" },
+    { fn: 'sync', lhs: 'twistBtn@aria-label', rhs: '`${twist}: sign`', why: "the twist button's accessible name (its sign): a control label, not a message" },
+  ],
+  'disturb/pins.js': [{ fn: 'frame', lhs: 'c.el.textContent', rhs: "text", why: 'a pin\'s value cell: a data cell of the host frame' }],
+  'lease.js': [{ fn: 'paint', lhs: 'take.textContent', rhs: "confirming ? 'Confirm take' : 'Take control'", why: 'the take control button\'s label (Take control / Confirm take): a control label' }],
+  'library.js': [{ fn: 'update', lhs: 'r.name.textContent', rhs: "it.title", why: 'a window\'s name in the Components menu: data (the window\'s title)' }],
   // the loader draws before the page's code (it imports the kit's plumbing only, never notice/ or ui.js): its own lines, by design. Its
   // polite status is declared in web/control.html (the markup's role="status"), not written here
   'loader.js': [
-    { fn: 'render', lhs: 'line.textContent', why: 'the loader\'s current-step line (before the page code): it draws before notice/ exists' },
-    { fn: 'render', lhs: 'r.detail.textContent', why: 'a stage\'s detail (before the page code): the loader draws before notice/ exists' },
-    { fn: 'render', lhs: 'r.time.textContent', why: 'a stage\'s time (before the page code): the loader draws before notice/ exists' },
+    { fn: 'render', lhs: 'line.textContent', rhs: "v.error ? `${v.error.label} failed: ${v.error.message}` : v.stalled ? `${c.label}: no progress for ${Math.round(v.stalled / 1000)} s · ${c.detail}` : c ? `${c.label}${c.detail ? ` · ${c.detail}` : ''}` : ''", why: 'the loader\'s current-step line (before the page code): it draws before notice/ exists' },
+    { fn: 'render', lhs: 'r.detail.textContent', rhs: "s.detail", why: 'a stage\'s detail (before the page code): the loader draws before notice/ exists' },
+    { fn: 'render', lhs: 'r.time.textContent', rhs: "s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`", why: 'a stage\'s time (before the page code): the loader draws before notice/ exists' },
   ],
   'machinepill.js': [
-    { fn: 'hello', lhs: 'put(sub)', why: 'the machine pill\'s sub line (the device name): a readout of the link, not a message' },
-    { fn: 'frame', lhs: 'put(lwhere)', why: 'the link\'s where word (the emulator, this process): a state word of the link' },
+    { fn: 'hello', lhs: 'put(sub)', rhs: "kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine'", why: 'the machine pill\'s sub line (the device name): a readout of the link, not a message' },
+    { fn: 'frame', lhs: 'put(lwhere)', rhs: "v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')", why: 'the link\'s where word (the emulator, this process): a state word of the link' },
   ],
   'panels/camera.js': [
-    { fn: 'update', lhs: 'put(age)', why: 'the frame age readout (ms): a data readout of the camera' },
-    { fn: 'update', lhs: 'put(mini)', why: 'the camera card\'s mini readout (live, no frame, not seen): a state word of the card' },
+    { fn: 'update', lhs: 'put(age)', rhs: "c ? `· ${num(1e3 * (host.t - c.t), 0)} ms` : ''", why: 'the frame age readout (ms): a data readout of the camera' },
+    { fn: 'update', lhs: 'put(mini)', rhs: "c === undefined ? 'live' : !c ? 'no frame' : c.px ? `ball · ${num(1e3 * (host.t - c.t), 0)} ms` : 'not seen'", why: 'the camera card\'s mini readout (live, no frame, not seen): a state word of the card' },
   ],
   'panels/drives.js': [
-    { fn: 'configure', lhs: 'omega.lastChild.textContent', why: 'the omega axis label (ω of rpm): a data label' },
-    { fn: 'update', lhs: 'put(mini)', why: 'the drives card\'s mini readout (the peak load per leg): a data readout' },
+    { fn: 'configure', lhs: 'omega.lastChild.textContent', rhs: "`ω of ${rpmMax}`", why: 'the omega axis label (ω of rpm): a data label' },
+    { fn: 'update', lhs: 'put(mini)', rhs: "`${num(dist, 2)} mm ${num(distDeg, 1)}°`", why: 'the drives card\'s mini readout (the peak load per leg): a data readout' },
   ],
-  'panels/now.js': [{ fn: 'update', lhs: 'put(dist)', why: 'the Now panel\'s distance readout (mm and degrees to target): a data readout' }],
+  'panels/now.js': [{ fn: 'update', lhs: 'put(dist)', rhs: "s.dist == null ? '–' : `${num(s.dist, 2)} mm ${num(s.deg, 1)}°`", why: 'the Now panel\'s distance readout (mm and degrees to target): a data readout' }],
   'panels/timeline.js': [
-    { fn: 'labels', lhs: 'c.name.lastChild.textContent', why: 'a timeline row\'s label: a data label' },
-    { fn: 'update', lhs: 'put(mini)', why: 'the timeline\'s mini readout (the lag in mm): a data readout' },
+    { fn: 'labels', lhs: 'c.name.lastChild.textContent', rhs: "view === 'pose' ? AXES[k] : `L${k}`", why: 'a timeline row\'s label: a data label' },
+    { fn: 'update', lhs: 'put(mini)', rhs: "lag == null ? '' : `lag ${num(lag, 3)} mm`", why: 'the timeline\'s mini readout (the lag in mm): a data readout' },
   ],
-  'pause.js': [{ fn: 'paint', lhs: 'lbl.textContent', why: 'the pause button\'s label: a control label' }],
+  'pause.js': [{ fn: 'paint', lhs: 'pauseBtn@aria-label', rhs: 'v.title', why: "the pause button's accessible name (the pause control's own title word): a control label, not a message" }, { fn: 'paint', lhs: 'lbl.textContent', rhs: "v.label", why: 'the pause button\'s label: a control label' }],
   'pick.js': [
-    { fn: 'open', lhs: 'name.textContent', why: 'a pick row\'s name: data (the entry\'s name)' },
-    { fn: 'open', lhs: 'meta.textContent', why: 'a pick row\'s id and volume: data' },
-    { fn: 'sync', lhs: 'isolate.textContent', why: 'the isolate button\'s label (Isolate / Show all): a control label' },
+    { fn: 'open', lhs: 'name.textContent', rhs: "full", why: 'a pick row\'s name: data (the entry\'s name)' },
+    { fn: 'open', lhs: 'meta.textContent', rhs: "`id ${id} · ${num(entry.volume / 1000, 2)} cm³`", why: 'a pick row\'s id and volume: data' },
+    { fn: 'sync', lhs: 'isolate.textContent', rhs: "shown() === picked.mesh.userData.name ? 'Show all' : 'Isolate'", why: 'the isolate button\'s label (Isolate / Show all): a control label' },
   ],
-  'pose.js': [{ fn: 'readout', lhs: 'put(mini)', why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
+  'pose.js': [{ fn: 'readout', lhs: 'put(mini)', rhs: "off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home'", why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
   'power.js': [
-    { fn: 'busyOr', lhs: 'node.textContent', why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
-    { fn: 'paint', lhs: 'landBtn.textContent', why: 'the landing confirm button\'s label: a control label' },
-    { fn: 'paint', lhs: 'b.textContent', why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
+    { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
+    { fn: 'paint', lhs: 'landBtn.textContent', rhs: "live('land') ? 'Yes: it stands as drawn' : 'Confirm landing'", why: 'the landing confirm button\'s label: a control label' },
+    { fn: 'paint', lhs: 'b.textContent', rhs: "`Reboot L${i}`", why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
   ],
-  'viewcube.js': [{ fn: 'viewCube', lhs: 'text.textContent', why: 'a view cube face\'s label: a fixed label' }],
-  'win/desk.js': [{ fn: 'setSize', lhs: 'w.grow.textContent', why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
+  'viewcube.js': [{ fn: 'viewCube', lhs: 'text.textContent', rhs: "a", why: 'a view cube face\'s label: a fixed label' }],
+  'win/desk.js': [{ fn: 'setSize', lhs: 'w.grow@aria-label', rhs: "big ? 'smaller' : 'larger'", why: "the grow button's accessible name (smaller / larger): a control label of its window, not a message" }, { fn: 'setSize', lhs: 'w.grow.textContent', rhs: "big ? '⤡' : '⤢'", why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
+};
+
+// a deferred callback that writes a message-shaped text, recorded by the function that schedules it. Only the loader's own frame: its progress
+// line draws before notice/ exists (the loader imports the kit's plumbing only); any other deferred write is a finding.
+const ALLOW_DEFERRED = {
+  'loader.js': [{ fn: 'draw', why: "the loader's own paint frame (requestAnimationFrame(render)): redraws the start-up progress line, which draws before notice/ exists" }],
 };
 
 // the kit's surface: a module that re-exports the kit whole (`export * from` the kit's ui) is the page's door to the kit, and every page module
@@ -162,20 +172,20 @@ function files(dir, out = []) {
 }
 
 const count = (xs) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
-const textKey = (fn, lhs) => `${fn} ${lhs}`;
+const textKey = (fn, lhs, rhs) => `${fn} ${lhs} = ${rhs}`;
 
 // the findings of one module: the hits that are never allowed, its timer sites against its record (the same multiset of functions), and its
 // text writes against their record (the same multiset of function and target)
-export function siteFindings(rel, hits, allowed = [], allowedText = [], allowedKit = null) {
+export function siteFindings(rel, hits, allowed = [], allowedText = [], allowedKit = null, allowedDeferred = []) {
   const out = [];
   const kit = allowedKit ?? KIT_SURFACE[rel];
   for (const h of hits) {
-    if (h.kind === 'timer' || h.kind === 'text-write') continue;
+    if (h.kind === 'timer' || h.kind === 'text-write' || h.kind === 'timer-writes') continue;
     if (kit && h.kind === 'kit-feedback' && h.what.startsWith('export * from')) continue; // the recorded kit surface (KIT_SURFACE)
     out.push(`${rel}:${h.line} [${h.kind}] ${h.what}`);
   }
   const sites = hits.filter((h) => h.kind === 'timer' || h.kind === 'timer-writes');
-  for (const h of sites) if (h.kind === 'timer-writes') out.push(`${rel}:${h.line} [timer-writes] ${h.what} (in ${h.fn})`);
+  for (const h of sites) if (h.kind === 'timer-writes' && !allowedDeferred.some((a) => a.fn === h.fn)) out.push(`${rel}:${h.line} [timer-writes] ${h.what} (in ${h.fn})`);
   const got = count(sites.filter((h) => h.kind === 'timer').map((h) => h.fn));
   const want = count(allowed.map((a) => a.fn));
   for (const fn of new Set([...got.keys(), ...want.keys()])) {
@@ -184,8 +194,8 @@ export function siteFindings(rel, hits, allowed = [], allowedText = [], allowedK
     if (g < w) out.push(`${rel} [timer] ALLOW_TIMERS records ${w - g} timer(s) in ${fn} that are gone: remove the entry`);
   }
   const texts = hits.filter((h) => h.kind === 'text-write');
-  const gotT = count(texts.map((h) => textKey(h.fn, h.lhs)));
-  const wantT = count(allowedText.map((a) => textKey(a.fn, a.lhs)));
+  const gotT = count(texts.map((h) => textKey(h.fn, h.lhs, h.rhs)));
+  const wantT = count(allowedText.map((a) => textKey(a.fn, a.lhs, a.rhs)));
   for (const k of new Set([...gotT.keys(), ...wantT.keys()])) {
     const g = gotT.get(k) ?? 0, w = wantT.get(k) ?? 0;
     if (g > w) out.push(`${rel} [text] ${g - w} text write(s) "${k}" not recorded in ALLOW_TEXT (a feedback message is a notice form; a label or a data cell records its reason)`);
@@ -198,7 +208,7 @@ function findings() {
   const out = [];
   for (const f of files(CONTROL)) {
     const rel = relative(CONTROL, f);
-    out.push(...siteFindings(rel, hitsOf(readFileSync(f, 'utf8')), ALLOW_TIMERS[rel] ?? [], ALLOW_TEXT[rel] ?? []));
+    out.push(...siteFindings(rel, hitsOf(readFileSync(f, 'utf8')), ALLOW_TIMERS[rel] ?? [], ALLOW_TEXT[rel] ?? [], undefined, ALLOW_DEFERRED[rel] ?? []));
   }
   return out;
 }
@@ -243,6 +253,22 @@ const MUST_FAIL = [
   ['hidden flag in a recorded timer', 'function adopt(){ setTimeout(() => { n.root.hidden = false; }, 2000); }', 'timer-writes'],
   ['a put() of words', "put(n, 'refused: out of reach');", 'text-write'],
   ['a put() of a conditional words value', "put(n, busy ? 'measuring…' : 'board: not measured yet');", 'text-write'],
+  // round 3 (the bypass probes P01–P20 that are plausible accidental sinks; the deliberate evasions are OUT_OF_SCOPE in the walker)
+  ['P01 a computed key built by concatenation', "const a = 'text'; n[a + 'Content'] = 'saved';", 'text-write'],
+  ['P04 innerHTML template with a live role', 'n.innerHTML = `<p role="alert">${m}</p>`;', 'role'],
+  ['P05 createContextualFragment (markup may carry a role)', "const f = r.createContextualFragment('<p role=\"alert\">x</p>'); n.append(f);", 'role'],
+  ['P06 insertNode of a text node', "r.insertNode(document.createTextNode('saved'));", 'text-write'],
+  ['P07 insertAdjacentText', "n.insertAdjacentText('beforeend', 'saved');", 'text-write'],
+  ['P10 setAttribute aria-label with a message', "n.setAttribute('aria-label', 'saved');", 'text-write'],
+  ['P10b setAttribute title with a variable', 'n.setAttribute(\'title\', v);', 'text-write'],
+  ['P11 firstChild.nodeValue', "n.firstChild.nodeValue = 'saved';", 'text-write'],
+  ['P12 a Text node\'s .data', "t.data = 'saved';", 'text-write'],
+  ['P13 appendChild of a text node', "n.appendChild(document.createTextNode('saved'));", 'text-write'],
+  ['P15 setAttributeNode (an attribute node the walker does not read)', "const a = document.createAttribute('role'); a.value = 'alert'; n.setAttributeNode(a);", 'role'],
+  ['P19 replaceChildren of a text node', "n.replaceChildren(document.createTextNode('saved'));", 'text-write'],
+  ['P20 replaceChildren of String(msg), behind a then', "Promise.resolve().then(() => n.replaceChildren(String(msg)));", 'text-write'],
+  ['P17 a timer whose callback calls an imported helper', "import { render } from './x.js'; function adopt(){ setTimeout(() => render(n), 2000); }", 'timer-writes'],
+  ['P18 a timer whose callback calls a local helper that writes (one level)', "function flip(n){ n.textContent = 'saved'; } function adopt(){ setTimeout(() => flip(n), 2000); }", 'timer-writes'],
 ];
 // the same page-module shapes that are legal: each is no finding (the walker's kinds, timers aside)
 const LOOKALIKES = [
@@ -285,4 +311,37 @@ test('the ratchet: a second timer in a recorded function is not recorded and fai
   const hits = hitsOf('function poll() { setInterval(a, 1); setInterval(b, 2); }');
   const found = siteFindings('x.js', hits, [{ fn: 'poll', why: 'one recorded timer, not two in the same function' }]);
   assert.ok(found.some((s) => s.includes('not recorded')), 'the extra timer is a finding');
+});
+
+// Round 3 item 5: the loophole (a recorded label's write swapped for a message in the same function, same target) fails by its value;
+// the walker's OUT_OF_SCOPE list is true (each listed evasion is not a hit: documented, not hidden); each caught probe is a finding.
+test('the record pins the value: a recorded label swapped for a message in the same function and target fails (loophole)', () => {
+  const labelOnly = "function set(revs) { restore.textContent = 'Restore'; restore.classList.remove('danger'); restore.textContent = 'Confirm'; restore.textContent = 'Restore'; }";
+  const swapped = "function set(revs) { restore.textContent = 'Restore'; restore.textContent = r.message; restore.textContent = 'Restore'; }";
+  const rec = [
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore label (a control label: its state words)' },
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore label while armed (a control label, not a message)' },
+    { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore label after the confirm (a control label)' },
+  ];
+  assert.deepEqual(siteFindings('calibrate/history.js', hitsOf(labelOnly), [], rec), [], 'the recorded labels pass');
+  const found = siteFindings('calibrate/history.js', hitsOf(swapped), [], rec);
+  assert.ok(found.some((s) => s.includes('r.message')), 'the message written where a label was recorded is a finding (by its value)');
+});
+
+test('the deferred rule: a timer whose callback calls an imported helper is a finding; a local helper is resolved one level', () => {
+  const imported = "import { render } from './x.js'; function adopt(){ setTimeout(() => render(n), 2000); }";
+  assert.ok(siteFindings('f.js', hitsOf(imported), [{ fn: 'adopt', why: 'a recorded command timer for the fixture (30+ chars)' }]).some((s) => s.includes('[timer-writes]')));
+  const quiet = "function read(n){ return n.dataset.x; } function adopt(){ setTimeout(() => read(n), 2000); }";
+  assert.deepEqual(siteFindings('f.js', hitsOf(quiet), [{ fn: 'adopt', why: 'a recorded command timer for the fixture (30+ chars)' }]), [], 'a local helper that writes no message is no finding');
+});
+
+// the deliberate evasions (the walker's OUT_OF_SCOPE): each is not a hit, by design (documented so the boundary is visible)
+test('OUT_OF_SCOPE evasions are not hits (the list is true), and every caught probe is a finding', async () => {
+  const { OUT_OF_SCOPE } = await import('./control_notice_walk.mjs');
+  assert.ok(OUT_OF_SCOPE.length >= 6, 'the list names the evasions the walker does not see');
+  for (const { src, why } of OUT_OF_SCOPE) {
+    assert.ok(why.length >= 30, `a reason for: ${src}`);
+    const hits = hitsOf(src).filter((h) => h.kind !== 'timer');
+    assert.deepEqual(hits.map((h) => h.kind), [], `an out-of-scope evasion is not a hit: ${src}`);
+  }
 });
