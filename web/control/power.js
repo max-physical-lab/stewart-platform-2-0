@@ -6,9 +6,10 @@
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
-import { ARM_MS, arming, button, el, lockNode, note, retitle, tag } from './ui.js';
+import { ARM_MS, arming, busy, button, el, lockNode, note, retitle, tag } from './ui.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
+import { inflight } from './proto/inflight.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -45,11 +46,12 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
-  const release = tag(button('Release', () => twice('release', () => act('release')),
+  const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
     { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
   const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
+  let legKey = '', legBtns = new Map(); // the reboot buttons, kept while the legs stay the same: the one pressed is the one that shows busy
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
@@ -66,6 +68,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     later(paint, ARM_MS);
   };
   const live = (what) => arm.live(what);
+  // the node says busyText while its command asks (inflight), else its label
+  const busyOr = (node, key, busyText, label) => { if (inflight.asking(key)) busy(node, busyText); else { busy(node, null); node.textContent = label; } };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
 
@@ -77,23 +81,33 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const enBlock = no('enable') !== null || !!why;
     lockNode(enable, enBlock ? (why || sayNo(no('enable')) || NO_REASON) : null);
     enable.classList.toggle('primary', !enBlock);
+    busyOr(enable, 'power.enable', 'enabling…', 'Enable');
     retitle(clear, `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`);
     lockNode(clear, why || null);
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
-    release.textContent = live('release') ? 'Confirm release' : 'Release';
+    busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release');
     lockNode(landBtn, why || null);
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     const r = can?.reboot;
     reboot.hidden = !legs || !r || typeof r !== 'object';
     if (!reboot.hidden) {
-      reboot.replaceChildren(...r.legs.map((i) => {
-        const b = button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` });
+      const key = r.legs.join();
+      if (key !== legKey) {
+        legKey = key;
+        legBtns = new Map(r.legs.map((i) => [i, button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` })]));
+        reboot.replaceChildren(...legBtns.values());
+      }
+      const asked = inflight.askedValues('power.reboot')?.leg;
+      for (const [i, b] of legBtns) {
+        if (asked === i) busy(b, 'rebooting…'); else { busy(b, null); b.textContent = `Reboot L${i}`; }
         lockNode(b, why || null);
-        return b;
-      }));
+      }
     }
   }
+
+  // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
+  inflight.on((key) => { if (key.startsWith('power.')) paint(); });
 
   return {
     root: w.root,

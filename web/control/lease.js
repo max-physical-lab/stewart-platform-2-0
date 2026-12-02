@@ -4,8 +4,9 @@
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
-import { ARM_MS, arming, button, el, num, tag } from './ui.js';
+import { ARM_MS, arming, busy, button, el, num, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
+import { inflight } from './proto/inflight.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
@@ -30,9 +31,9 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const take = tag(button('Take control', () => {
     const m = takeMsg(view);
     if (!m) return;
-    if (m.action === 'take' && !arm.press('take')) { paint(); return; } // the first press arms; the next frame paints it back
+    if (m.action === 'take' && !arm.press('take')) { paint(); return; } // the first press arms; the clock (tick) paints it back at ARM_MS
     arm.disarm();
-    send(m);
+    cmd.run(send, 'claim', m.action ?? null, { who: WHO }, refused); // the send begins the wait (inflight: a frame that shows this page holding it, a refusal, or the lapse)
     paint();
   }, { shape: 'pill', title: 'take control of the machine from the page that drives it', attrs: { hidden: '' } }), 'claim.take', 'lease.take');
   const root = el('div', { class: 'sec lease' }, el('b', {}, 'DRIVER'), word, take);
@@ -45,8 +46,13 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     word.className = `lword ${view.tone}`;
     const m = takeMsg(view), confirming = m?.action === 'take' && arm.live('take');
     take.hidden = !m;
-    take.textContent = confirming ? 'Confirm take' : 'Take control'; // not locked: the label's text is the button's whole content
+    // a take asks (or a claim of a lapsed lease, while this page does not hold it yet): busy; else the label (not locked)
+    if (inflight.asking('claim.take') || (inflight.asking('claim') && !view.mine)) busy(take, 'taking…');
+    else { busy(take, null); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
   };
+  inflight.on((key) => { if (key === 'claim.take' || key === 'claim') paint(); }); // the press, the frame that shows it, a refusal, a lapse
+  // the clock's repaint: the armed label reverts at ARM_MS with no frame (bug d); the renewal rides the same tick
+  const tick = () => { paint(); renew(); };
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)
   const renew = () => {
     if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) { lastClaim = clock(); cmd.run(send, 'claim', null, { who: WHO }, refused); }
@@ -58,7 +64,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     hello(m) {
       you = m.you ?? null; renewMs = 1000 * (m.leaseRenewS ?? 1); view = leaseView(null, you); paint();
       clearInterval(timer);
-      timer = every(renew, Math.min(renewMs, 250)); // a paused session sends no frames: the renewals go on without them
+      timer = every(tick, Math.min(renewMs, 250)); // a paused session sends no frames: the renewals and the label's clock go on without them
     },
     frame(f) { view = leaseView(f, you); paint(); renew(); },
     renew,

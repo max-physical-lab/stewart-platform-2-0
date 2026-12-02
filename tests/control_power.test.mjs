@@ -50,7 +50,7 @@ test('Release: the first press arms, a second within ARM_MS sends once; a late s
   tick(200);
   rel.dispatch('click');
   assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
-  assert.equal(rel.textContent, 'Release');
+  assert.equal(rel.textContent, 'releasing…', 'the sending press is busy until the frame shows the drives off (inflight)');
 });
 
 test('no Force… on the card: a release has no pose guard to force', () => {
