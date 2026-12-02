@@ -39,6 +39,7 @@ def test_the_serial_write_timeout_is_a_few_milliseconds_not_the_ticks_200():
     assert FdTransport(-1, own=False).write_timeout == WRITE_TIMEOUT
 
 
+@pytest.mark.timing  # the second half is a latency claim: a full pipe gives up at its own write timeout (a speed, so the quiet Mac's clock)
 def test_a_write_to_a_pipe_nobody_reads_is_link_trouble_within_the_timeout():
     r, w = os.pipe()
     os.set_blocking(w, False)
@@ -48,11 +49,11 @@ def test_a_write_to_a_pipe_nobody_reads_is_link_trouble_within_the_timeout():
         with pytest.raises(LinkClosed):
             for _ in range(10_000):  # (a pipe holds 64 KB at most)
                 tp.write(b"x" * 1024)
-        assert time.monotonic() - t0 < 2.0
+        assert time.monotonic() - t0 < 500 * WRITE_TIMEOUT  # hang guard: the pipe fills in ~64 writes, then one write timeout
         t1 = time.monotonic()
         with pytest.raises(LinkClosed):
             tp.write(b"x" * 1024)
-        assert time.monotonic() - t1 < 0.1  # (a full pipe: the stop path does not wait 200 ms)
+        assert time.monotonic() - t1 < 20 * WRITE_TIMEOUT  # 100 ms: one write timeout (5 ms) and a 20x margin, not a stop-path wait
     finally:
         os.close(r)
         os.close(w)
@@ -96,7 +97,8 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
     """EAGAIN after select said ready (a pty does it under load): a read is 'nothing yet', a write waits within its timeout, and only
     a write that stays blocked is link trouble."""
     r, w = os.pipe()
-    tp = FdTransport(w, own=False, write_timeout=0.05)
+    write_timeout = 0.05
+    tp = FdTransport(w, own=False, write_timeout=write_timeout)
     rd = FdTransport(r, own=False)
     real_read, real_write = os.read, os.write
     n = {"read": 0, "write": 0}
@@ -127,7 +129,7 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
         t0 = time.monotonic()
         with pytest.raises(LinkClosed, match="write stuck"):
             tp.write(b"abc")  # blocked for good: link trouble after the timeout, not an exception of another kind
-        assert 0.04 < time.monotonic() - t0 < 0.5
+        assert 0.8 * write_timeout < time.monotonic() - t0 < 500 * write_timeout  # it waited (most of) its timeout; the upper is a hang guard
         drop = FdTransport(w, own=False, drop_when_full=True)
         with pytest.raises(LinkClosed, match="full"):
             drop.write(b"abc")

@@ -46,6 +46,7 @@ def test_the_production_timeout_is_50_ms_and_a_g474_at_800_hz_is_not_a_loss(make
         m.close()
 
 
+@pytest.mark.timing  # a latency claim: 5 link timeouts (a speed, so it runs on the quiet Mac's clock; pyproject markers)
 def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
     g = make(hz=800.0)
     m = machine(g, link_timeout=LINK_TIMEOUT).open()
@@ -54,8 +55,8 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
         assert holds_within(lambda: m.status().state == "on")
         t0 = time.monotonic()
         g.mute = True
-        assert holds_within(lambda: m.link.lost is not None, 2)
-        assert time.monotonic() - t0 < 0.25  # (the 50 ms, the reader's period, this computer's threads)
+        assert holds_within(lambda: m.link.lost is not None, 500 * LINK_TIMEOUT)  # hang guard: 500 link timeouts
+        assert time.monotonic() - t0 < 5 * LINK_TIMEOUT  # 250 ms: the timeout, the reader's 50 ms period, this computer's threads
         assert holds_within(lambda: "stop" in g.powers and g.state == "stopped")
     finally:
         m.close()
@@ -110,6 +111,7 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
         m.close()
 
 
+@pytest.mark.timing  # a latency claim: caught inside the G474's own USB_FAULT window (a speed, so the quiet Mac's clock)
 @pytest.mark.parametrize("enabled", [True, False])
 def test_a_g474_that_stops_applying_targets_is_caught_in_any_state_before_its_own_250_ms(make, enabled):
     g = make(hz=800.0, usb_fault=0.25)
@@ -122,8 +124,8 @@ def test_a_g474_that_stops_applying_targets_is_caught_in_any_state_before_its_ow
             assert holds_within(lambda: g.tgt > 100)
             t0 = time.monotonic()
             g.deaf = True  # its USB receive hung: STATUS goes on
-            assert holds_within(lambda: m.log.events("deaf"), 1.0)
-            assert time.monotonic() - t0 < 0.2
+            assert holds_within(lambda: m.log.events("deaf"), 500 * LINK_TIMEOUT)  # hang guard
+            assert time.monotonic() - t0 < g.usb_fault  # caught before the window the firmware gives it ends
         ev = m.log.events("deaf")[0]
         assert ev["sent"] >= 16 and holds_within(lambda: m.link.lost is not None)
         st = m.status()

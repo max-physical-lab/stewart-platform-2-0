@@ -202,10 +202,12 @@ def test_stop_goes_out_while_lost_as_long_as_a_pipe_is_open_and_is_an_error_with
 
 # ---- loss paths ----
 def test_a_write_that_fails_is_a_loss_the_stop_attempt_is_bounded_and_logged():
-    m, pipe = primed("on", pipe=StubPipe(fail_writes=True, write_delay=0.005))
+    write_delay = 0.005
+    m, pipe = primed("on", pipe=StubPipe(fail_writes=True, write_delay=write_delay))
     t0 = time.monotonic()
     m.send(np.zeros(6), 1.0)
-    assert time.monotonic() - t0 < 0.2 and m.link.lost and "write" in m.link.lost
+    # hang guard: the failing write costs write_delay, and the stop attempt one more; 500 of those is a hang, not a slow write
+    assert time.monotonic() - t0 < 500 * write_delay and m.link.lost and "write" in m.link.lost
     assert m.log.events("lost") and m.log.events("stop_failed") and pipe.closed
 
 

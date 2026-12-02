@@ -177,7 +177,8 @@ def test_asked_detection_is_the_next_frame_not_a_stale_one(out):
     t0 = time.monotonic()
     got = d.detections(head, wait=1.0)
     assert got["dets"] and got["dets"][0]["seq"] == head + 1
-    assert time.monotonic() - t0 < 0.3 and got["dets"][0]["mono"] >= t0 - 0.05
+    # 1.0 s: the idle detection wait (vision/camd.py, the 1 s idle period). The next frame (LiveSrc: 50 fps, 20 ms) is far under it.
+    assert time.monotonic() - t0 < 1.0 and got["dets"][0]["mono"] >= t0 - 0.05
     d.src.close()
 
 

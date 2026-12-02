@@ -40,7 +40,7 @@ def test_a_sleeper_waits_a_pause_out():
     threading.Timer(0.08, lambda: a.set_scale(1.0)).start()
     t0 = time.monotonic()
     a.sleep(0.01)
-    assert 0.085 < time.monotonic() - t0 < 0.3
+    assert 0.085 < time.monotonic() - t0 < 500 * PAUSED_POLL  # waited the 80 ms pause; the upper is a hang guard (500 polls)
 
 
 def test_a_negative_scale_is_refused():

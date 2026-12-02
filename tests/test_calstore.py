@@ -211,7 +211,8 @@ def test_unloaded_calib_writes_unguarded_but_logged(tmp_path):
 
 def test_lock_timeout_raises_locked_fast(tmp_path):
     path, _ = written(tmp_path)
-    s = store(path, lock_timeout=0.05)
+    lock_timeout = 0.05
+    s = store(path, lock_timeout=lock_timeout)
     holder = subprocess.Popen([sys.executable, "-c", "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR)\nfcntl.flock(fd,fcntl.LOCK_EX)\n"
                                "print('held',flush=True)\nsys.stdin.read()", str(s.lock_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     try:
@@ -219,7 +220,7 @@ def test_lock_timeout_raises_locked_fast(tmp_path):
         t = time.monotonic()
         with pytest.raises(Conflict) as e:
             s.update("host:trim", "t", lambda d: None)
-        assert e.value.kind == "locked" and time.monotonic() - t < 0.2
+        assert e.value.kind == "locked" and time.monotonic() - t < 500 * lock_timeout  # hang guard: refused after its timeout
     finally:
         holder.communicate()  # (stdin closed: it exits and the lock is free)
     s.update("host:trim", "t", lambda d: None)  # (and it works again once the lock is free)

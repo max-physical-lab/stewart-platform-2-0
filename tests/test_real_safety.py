@@ -40,7 +40,8 @@ def test_stop_does_not_wait_behind_an_enable_that_waits_for_its_reply():
             t0 = time.monotonic()
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             r = await next_msg(a, "refused", has="stop")  # (the cold machine is off: the G474 refuses a stop; the answer is the proof it ran)
-            assert time.monotonic() - t0 < 0.4 and r["re"] == "power", time.monotonic() - t0
+            # the stop is answered while the enable is still inside its wait (enable.secs): it did not queue behind it
+            assert time.monotonic() - t0 < enable.secs and r["re"] == "power", time.monotonic() - t0
             assert enable.calls[:2] == ["enable", "stop"]
             await a.close()
     run(go())

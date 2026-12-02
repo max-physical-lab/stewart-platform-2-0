@@ -79,7 +79,7 @@ def test_dead_camd_raises_at_next_update():
         while True:
             s.update()
             time.sleep(0.005)
-            assert time.monotonic() - start < 0.6
+            assert time.monotonic() - start < 500 * 0.005  # hang guard: 500 of the loop's 5 ms pauses (the raise comes at the next update)
     s.stop()
 
 

@@ -359,3 +359,35 @@ def test_pyproject_names_existing_test_files() -> None:
     named = set(re.findall(r"\btest_[A-Za-z0-9_]+\.py\b", (ROOT / "pyproject.toml").read_text()))
     missing = sorted(n for n in named if not (ROOT / "tests" / n).is_file())
     assert not missing, f"pyproject.toml names test files that do not exist: {missing}"
+
+
+def _reads_wall_clock(node: ast.AST) -> bool:
+    return any(isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr in {"monotonic", "time", "perf_counter"}
+               and isinstance(c.func.value, ast.Name) and c.func.value.id == "time" for c in ast.walk(node))
+
+
+def _literal_sub_second_limit(node: ast.AST) -> bool:
+    """A comparison `<wall-clock reading> < 0.x` (or <=): the right-hand side is the literal limit itself, not a term of a derived bound."""
+    for c in ast.walk(node):
+        if isinstance(c, ast.Compare):
+            operands = [c.left, *c.comparators]
+            for op, lhs, rhs in zip(c.ops, operands, operands[1:], strict=True):
+                if isinstance(op, (ast.Lt, ast.LtE)) and _reads_wall_clock(lhs) and isinstance(rhs, ast.Constant) \
+                        and isinstance(rhs.value, float) and 0 < rhs.value < 1:
+                    return True
+    return False
+
+
+def test_wall_clock_limits_under_a_second_are_timing_tests() -> None:
+    """An assert that compares a wall-clock reading with a literal limit under one second is a speed claim: it carries the
+    timing marker (pyproject.toml), or its bound is derived (500 times a named structural quantity, a separation from a
+    named constant). A literal sub-second wall limit fails on a loaded machine for no real reason (audit-3 tests:2)."""
+    bad = []
+    for f in tracked(".py"):
+        if not f.startswith("tests/test_"):
+            continue
+        for fn in ast.walk(ast.parse((ROOT / f).read_text())):
+            if not isinstance(fn, ast.FunctionDef) or any("mark.timing" in ast.unparse(d) for d in fn.decorator_list):
+                continue
+            bad += [f"{f}:{a.lineno}" for a in ast.walk(fn) if isinstance(a, ast.Assert) and _reads_wall_clock(a.test) and _literal_sub_second_limit(a.test)]
+    assert not bad, f"sub-second wall limits (mark the test timing, or derive the bound): {bad}"
