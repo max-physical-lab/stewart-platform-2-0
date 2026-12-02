@@ -3,6 +3,7 @@ test_legs_record (removed)), the tape/0 files of the first runs read as the curr
 legs-record shim, and the import rule (a tape reader never loads a simulator)."""
 
 import json
+import queue
 import subprocess
 import sys
 import threading
@@ -179,3 +180,29 @@ def test_a_write_error_is_recorded_passed_on_and_returned_by_join(tmp_path, monk
     lines = [json.loads(ln) for ln in open(path) if ln.strip()]
     assert [ln["kind"] for ln in lines] == ["header", "end"]
     assert "disk gone" in lines[-1]["write_error"] and lines[-1]["dropped"] >= 1
+
+
+def test_a_line_queued_before_close_is_written_when_the_writer_times_out_on_an_empty_queue(tmp_path, monkeypatch):
+    """The interleaving forced, not timed: the writer's first get is parked; the producer's line and close land while it is parked; then
+    the get reports empty. The writer must still write that line (the producer's lines are all before the closing flag it reads)."""
+    real_get = queue.Queue.get
+    entered, release, parked = threading.Event(), threading.Event(), []
+
+    def get(self, block=True, timeout=None):  # (the writer thread's first get parks, then reports empty; every other get is real)
+        if threading.current_thread().name == "run-writer" and not parked:
+            parked.append(True)
+            entered.set()
+            release.wait(30)
+            raise queue.Empty
+        return real_get(self, block, timeout)
+
+    monkeypatch.setattr(queue.Queue, "get", get)
+    w = tape.RunWriter(str(tmp_path / "run.jsonl"))
+    assert entered.wait(30)
+    w.line("tick", i=1)
+    w.close("end", phase="done", why="", wall=0.0, t=0.0, prog=0.0)
+    release.set()
+    assert w.join(10) == ""
+    rows = [json.loads(ln) for ln in open(tmp_path / "run.jsonl") if ln.strip()]
+    assert [r["kind"] for r in rows] == ["tick", "end"], rows
+    assert rows[-1]["dropped"] == 0

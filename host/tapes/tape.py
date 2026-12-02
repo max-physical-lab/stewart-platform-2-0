@@ -118,10 +118,13 @@ class RunWriter:
     def _write(self) -> None:
         try:
             while True:
+                # read before the get: a True here means every line the producer queued is already in the queue, so an empty get
+                # that follows is the true end (a flag read after an empty get could be set by a line queued just before it)
+                closing = self._closing.is_set()
                 try:
                     kind, fields = self._q.get(timeout=0.1)
                 except queue.Empty:
-                    if self._closing.is_set():  # the producer is done (it sets this after its last line): nothing is left
+                    if closing:
                         break
                     continue
                 self._emit(kind, fields)
