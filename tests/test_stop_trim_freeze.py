@@ -278,7 +278,6 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
     """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's freeze, epoch bump and token are written under
     the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock. The drive's thaw is
     ordered by the same admission lock (thaw_if_no_stop), not by the runner's lock."""
-    import time
 
     from host.served import reallive
     from host.served.realstops import StopQueue
@@ -296,11 +295,9 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
     runner_lock.acquire()  # a drive's install (or a zero) holds the runner's lock
     try:
         t = threading.Thread(target=live.command, args=({"type": "power", "action": "stop"}, 1), daemon=True)
-        t0 = time.monotonic()
         t.start()
-        t.join(0.2)
+        t.join(30)  # the runner's lock stays held until finally: a Stop that waited for it would still be alive here
         assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
-        assert time.monotonic() - t0 < 0.2
         assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop was not admitted and frozen while the runner's lock was held"
     finally:
         runner_lock.release()

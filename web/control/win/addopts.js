@@ -1,5 +1,5 @@
 // Size: 23 lines, under the 150 target: a window's nodes and its record, assembled from the options add() is given (desk.js).
-// It holds no state: the record is returned to desk.js, which registers it and wires its listeners. Its one outside call is ctx.step
+// It holds no state: the record is returned to desk.js, which registers it and wires its listeners. Its one outside call is the step function on ctx
 // (the size step the ⤢/⤡ button makes), passed in explicitly so this module never reaches into the desk's closure.
 import { button, el } from '../ui.js';
 
