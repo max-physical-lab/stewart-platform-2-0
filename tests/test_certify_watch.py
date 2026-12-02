@@ -107,8 +107,8 @@ def test_a_script_start_is_certified_as_a_script_in_two_calls_with_percent_that_
     checks = [f for f in frames if f["stage"].startswith("checking")]
     ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
     assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 90  # its share
-    # plan_home's own stages fill its share (90..100 %, a word at most 99): "certifying the way" at 0, 50, 100 %, then "timing the move" is unmeasured: its name, no percent
-    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, None] and ways[-1]["stage"] == "timing the move"
+    # plan_home's own stages fill its share (90..100 %, a word at most 99): "certifying the way" at 0, 50, 100 %, then "timing the move" is unmeasured: its name, and the percent so far
+    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, 99] and ways[-1]["stage"] == "timing the move"
 
 
 def test_a_recorded_script_is_certified_as_a_record(monkeypatch):
@@ -167,7 +167,7 @@ def test_an_unmeasured_stage_shows_its_name_and_no_percent():
     w.attach(cast(Any, _Call()))
     w.progress("certifying the way", 1.0)
     w.progress("timing the move", None)
-    assert w.state() == {"kind": "move", "name": "move", "stage": "timing the move"}
+    assert w.state() == {"kind": "move", "name": "move", "stage": "timing the move", "percent": 99}, "the percent reached so far stays"
 
 
 def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):
@@ -352,7 +352,7 @@ def test_a_two_call_start_has_one_percent_that_never_goes_back_and_reaches_100_o
     assert pcts[-1] == 99 and all(p < 100 for p in pcts), pcts  # (100 is the finish: `Watch.finish`, after the last word, not a frame)
     assert max(f["percent"] for f in frames if f["stage"].startswith("checking")) == 90, "script_check ends at its share"
     ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
-    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, None], "plan_home's words are 90..100 % of the start, never 100"
+    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, 99], "plan_home's words are 90..100 % of the start, never 100"
     assert ways[-1]["stage"] == "timing the move"
 
 
