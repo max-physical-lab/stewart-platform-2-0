@@ -337,4 +337,5 @@ export const drivers = {
   }),
   'cal.panel-poll': () => { const { link, wire } = line(); const p = calibratePanel(desk(), { send: link.send }); p.hello({ verbs: [] }); p.active(true); return wire(); },
   'cal.vision-read': () => calibrateDriver((send) => visionCal({ send }), (v) => v.read()),
+  'cal.vision-read-since': () => calibrateDriver((send) => { const v = visionCal({ send }); v.update({ rows: [{ at: 1000.5, ok: false, why: 'board not detected' }] }); return v; }, (v) => v.read()),
 };
