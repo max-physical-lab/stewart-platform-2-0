@@ -21,7 +21,8 @@
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
     "lint": "sh tools/lint.sh",
-    "lint:all": "sh tools/lint.sh --all"
+    "lint:all": "sh tools/lint.sh --all",
+    "test:smoke": "node tests/browser/smoke.mjs"
   },
   "devDependencies": {
     "@types/three": "0.160.0",
@@ -29,6 +30,7 @@
     "dependency-cruiser": "18.8.0",
     "happy-dom": "21.0.4",
     "parse5": "8.1.1",
+    "playwright-core": "1.64.1",
     "three": "0.160.0",
     "typescript": "5.6.3"
   }

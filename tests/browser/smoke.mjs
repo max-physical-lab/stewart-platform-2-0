@@ -1,0 +1,105 @@
+// The real-browser smoke (npm run test:smoke; run on felix via tools/run.sh, never in the default push gate).
+// Starts the SIM host (the emulator, `python -m host.server`) on a local port, loads /control.html in the system Chrome through
+// playwright-core (no browser download: channel 'chrome'), and asserts: the hello arrives (the live-session banner clears); every
+// desk window of the registry (DESK_IDS) is on the page and shown; one Run press gives its first visible change within one animation
+// frame of the press (the page's own rAF clock). The planning-percent timeline of that Run is recorded.
+// Exit codes: 0 = pass, or SKIP with a printed reason when no Chrome exists (no browser here: nothing to test); 1 = the page or the host
+// failed (a real failure, never a skip); 2 = the host could not start (stale assets, port in use): see its own log.
+// Env: SMOKE_PORT (default 8799), SMOKE_RECORD=<dir> writes the measurement JSON and a screenshot there (felix: docs/process).
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+import { DESK_IDS } from '../../web/control/window/registry.js';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const PORT = Number(process.env.SMOKE_PORT ?? 8799);
+const BASE = `http://127.0.0.1:${PORT}`;
+const RECORD = process.env.SMOKE_RECORD ?? null;
+
+function skip(reason) { console.log(`SKIP test:smoke: ${reason}`); process.exit(0); }
+function fail(code, msg) { console.error(`FAIL test:smoke: ${msg}`); process.exit(code); }
+
+// 1. a Chrome to drive: the system install only (channel 'chrome'); none here is a skip, not a failure
+let browser;
+try { browser = await chromium.launch({ channel: 'chrome', headless: true }); }
+catch (e) {
+  const msg = String(e?.message ?? e).split('\n')[0];
+  if (/Executable doesn't exist|Failed to launch|not found|channel/i.test(msg)) skip(`no system Chrome (${msg})`);
+  fail(1, `Chrome failed to launch: ${msg}`);
+}
+
+// 2. the SIM host: the emulator, on the port the dev uses for it (tools/run.sh runs this same command on felix)
+const host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+let hostErr = '';
+host.stderr.on('data', (d) => { hostErr += d; });
+let hostDied = false;
+host.on('exit', () => { hostDied = true; });
+const stop = async () => { host.kill('SIGTERM'); await browser.close(); };
+const up = async () => {
+  for (let i = 0; i < 240 && !hostDied; i += 1) {
+    try { if ((await fetch(`${BASE}/control.html`)).ok) return true; } catch { /* not yet */ }
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+};
+if (!(await up())) { await stop(); console.error(hostErr.split('\n').slice(-6).join('\n')); process.exit(2); }
+
+const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(String(e)));
+try {
+  await page.goto(`${BASE}/control.html`);
+  // 3. hello: the live-session banner is gone and the desk is built
+  await page.waitForFunction(() => !document.body.innerText.includes('the host went away') && document.querySelectorAll('section.win').length > 0, null, { timeout: 180000 });
+
+  // 4. every desk window of the registry is on the page and shown
+  const windows = await page.evaluate((ids) => ids.map((id) => {
+    const s = document.getElementById(`win-${id}`);
+    return { id, present: !!s, shown: !!s && !s.hidden && s.getBoundingClientRect().width > 0 };
+  }), DESK_IDS);
+  const missing = windows.filter((w) => !w.present || !w.shown).map((w) => w.id);
+  if (missing.length) throw new Error(`desk windows not visible: ${missing.join(', ')}`);
+
+  // 5. one Run press: the first visible change, in frames of the page's own rAF clock
+  await page.evaluate(() => {
+    window.__frame = 0;
+    const tick = () => { window.__frame += 1; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    window.__first = null; window.__timeline = [];
+    new MutationObserver(() => { if (window.__first == null && window.__press) window.__first = { frame: window.__frame - window.__press.frame, ms: performance.now() - window.__press.ms }; })
+      .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
+  });
+  const run = page.locator('button[data-verb="script.run"]');
+  await run.waitFor({ state: 'visible', timeout: 30000 });
+  await page.evaluate(() => { window.__press = { frame: window.__frame, ms: performance.now() }; });
+  await run.click();
+  // the planning timeline: the Run button's label and any progress meter, once per frame for up to 12 s
+  await page.evaluate(() => new Promise((resolve) => {
+    const start = window.__frame, t0 = performance.now();
+    const sample = () => {
+      const btn = document.querySelector('button[data-verb="script.run"]');
+      const meter = document.querySelector('progress');
+      window.__timeline.push({ frame: window.__frame - window.__press.frame, ms: Math.round(performance.now() - window.__press.ms), label: btn?.textContent ?? null, progress: meter ? meter.value : null });
+      if (performance.now() - t0 < 12000 && window.__frame - start < 100000) requestAnimationFrame(sample); else resolve();
+    };
+    requestAnimationFrame(sample);
+  }));
+  const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
+  if (!first) throw new Error('no visible change after the Run press');
+  if (first.frame > 1) throw new Error(`first visible feedback ${first.frame} frames after the press (limit 1)`);
+  console.log(`PASS test:smoke: Run -> first visible feedback at frame +${first.frame} (${first.ms.toFixed(0)} ms); ${DESK_IDS.length} desk windows shown; ${pageErrors.length} page errors`);
+  if (RECORD) {
+    mkdirSync(RECORD, { recursive: true });
+    writeFileSync(join(RECORD, 'run-feedback.json'), JSON.stringify({ first, timeline, windows, pageErrors }, null, 2));
+    await page.screenshot({ path: join(RECORD, 'run-feedback.jpg'), type: 'jpeg', quality: 80 });
+  }
+  if (pageErrors.length) throw new Error(`page errors: ${pageErrors.slice(0, 3).join(' | ')}`);
+  await stop();
+  process.exit(0);
+} catch (e) {
+  await stop().catch(() => {});
+  const tail = hostErr.split("\n").filter(Boolean).slice(-2).join(" | ");
+  fail(1, `${e?.message ?? e}${tail ? `; host: ${tail.slice(0, 300)}` : ""}`);
+}
