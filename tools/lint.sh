@@ -14,8 +14,8 @@
 #                           signature other files call. A fixed hit leaves the baseline when
 #                           `uv run basedpyright --writebaseline` rewrites it.
 #   knip                    no unused export under web/, tests/, tools/ (knip.json; #139): an export nothing imports is dead code
-#   basedpyright host/safety  strict (pyproject.toml [tool.basedpyright] strict), on every run: a signature
-#                           elsewhere that the safety code calls changes its types though host/safety is unchanged.
+#   strict typing           tools/strict_gate.py: every path listed in pyproject [tool.basedpyright] strict stays strict-clean on every run,
+#                           and a changed module that passes strict must be listed (--all: every tracked module). #160
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -56,6 +56,15 @@ if [ -n "$pyfiles" ]; then
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step ruff-format uv run ruff format --check $pyfiles
 fi
+# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
+step vulture uv run vulture
+# strict typing: the listed paths stay clean and a changed module that passes strict is listed (tools/strict_gate.py, #160)
+if [ -n "$all" ]; then
+  step strict uv run python -I tools/strict_gate.py --all
+else
+  # shellcheck disable=SC2086 — paths in this repo have no spaces
+  step strict uv run python -I tools/strict_gate.py $pyfiles
+fi
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright
@@ -81,6 +90,5 @@ else
   fi
 fi
 
-step basedpyright-strict uv run basedpyright host/safety
 
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }

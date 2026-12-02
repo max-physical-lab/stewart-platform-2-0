@@ -1,0 +1,104 @@
+"""The strict-typing ratchet (#160): basedpyright strict over the paths listed in pyproject [tool.basedpyright] strict.
+
+Two checks, both with basedpyright itself:
+  1. every listed path is still strict-clean (0 errors, 0 warnings);
+  2. every candidate (a changed .py, or with --all every tracked .py, that no listed path covers) is NOT strict-clean:
+     a candidate that passes strict has to be listed, so the list keeps every module that can be strict.
+
+The list only grows by convention; this gate checks the two facts that make growth safe. No suppressions are added.
+
+    uv run python -I tools/strict_gate.py [--all] [FILE ...]      (tools/lint.sh passes the changed .py files)
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+TMP_CONFIG = ROOT / "pyrightconfig.strict.tmp.json"  # written and removed by this script; relative paths resolve against ROOT
+# repo folders that are not Python source (basedpyright excludes them too: pyproject [tool.basedpyright] exclude)
+NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
+
+
+def listed(cfg: dict) -> list[str]:
+    return list(cfg["tool"]["basedpyright"]["strict"])
+
+
+def covered(path: str, strict: list[str]) -> bool:
+    return any(path == s or path.startswith(s.rstrip("/") + "/") for s in strict)
+
+
+def tracked_python() -> list[str]:
+    out = subprocess.run(["git", "ls-files", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return [f for f in out.splitlines() if not f.startswith(NOT_SOURCE)]
+
+
+def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[str]]:
+    """basedpyright over `targets` with `strict` as the strict set; -> {file: [messages]} for each file with a diagnostic."""
+    base = {k: v for k, v in cfg["tool"]["basedpyright"].items() if k not in ("strict", "typeCheckingMode")}
+    TMP_CONFIG.write_text(json.dumps({**base, "typeCheckingMode": "basic", "strict": strict}, indent=2), encoding="utf-8")
+    try:
+        proc = subprocess.run(
+            ["uv", "run", "basedpyright", "-p", TMP_CONFIG.name, "--outputjson", *targets],
+            cwd=ROOT, capture_output=True, text=True,
+        )
+    finally:
+        TMP_CONFIG.unlink(missing_ok=True)
+    try:
+        report = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        sys.exit(f"strict: basedpyright gave no JSON report (exit {proc.returncode}):\n{proc.stderr[-2000:]}")
+    hits: dict[str, list[str]] = {}
+    for d in report.get("generalDiagnostics", []):
+        if d["severity"] in ("error", "warning"):
+            f = Path(d["file"]).resolve().relative_to(ROOT).as_posix()
+            hits.setdefault(f, []).append(f"{d['range']['start']['line'] + 1}: {d['message'].splitlines()[0]}")
+    return hits
+
+
+def report(hits: dict[str, list[str]], what: str) -> bool:
+    for f, msgs in sorted(hits.items()):
+        print(f"strict: {f} {what} ({len(msgs)}):", file=sys.stderr)
+        for m in msgs[:5]:
+            print(f"  {m}", file=sys.stderr)
+    return bool(hits)
+
+
+def check_listed(strict: list[str], cfg: dict) -> bool:
+    """1: every listed path exists and stays strict-clean. -> True when it fails."""
+    existing = [p for p in strict if (ROOT / p).exists()]
+    missing = [p for p in strict if p not in existing]
+    if missing:
+        print(f"strict: listed but missing: {missing}", file=sys.stderr)
+    return bool(missing) | report(check(strict, existing, cfg), "is listed but not strict-clean")
+
+
+def check_candidates(candidates: list[str], cfg: dict) -> bool:
+    """2: a candidate that passes strict must be listed. -> True when one does."""
+    if not candidates:
+        return False
+    clean = [f for f in candidates if f not in check(candidates, candidates, cfg)]
+    for f in clean:
+        print(f"strict: {f} passes strict with 0 diagnostics: add it to [tool.basedpyright] strict", file=sys.stderr)
+    return bool(clean)
+
+
+def main(argv: list[str]) -> int:
+    all_files = "--all" in argv
+    changed = [a for a in argv if a != "--all"]
+    cfg = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    strict = listed(cfg)
+    pool = tracked_python() if all_files else [f for f in changed if f.endswith(".py") and (ROOT / f).is_file()]
+    candidates = sorted({f for f in pool if not covered(f, strict) and not f.startswith(NOT_SOURCE)})
+    failed = check_listed(strict, cfg) | check_candidates(candidates, cfg)
+    print(f"strict: {len(strict)} listed paths, {len(candidates)} candidates checked" + (" (failed)" if failed else ""),
+          file=sys.stderr)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
