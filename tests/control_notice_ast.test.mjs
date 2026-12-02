@@ -71,8 +71,10 @@ const ALLOW_TEXT = {
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Confirm'", why: 'the Restore button\'s label (Confirm while armed): a control label, not a message' },
     { fn: 'set', lhs: 'restore.textContent', rhs: "'Restore'", why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
   ],
-  'calibrate/vision.js': [
+  'calibrate/vision-paint.js': [
     { fn: 'paintLast', lhs: 'c.e.textContent', rhs: "r?.ok ? num(r.e_deg[c.i], 3) : '–'", why: 'the last row\'s e-deg cell: a data cell of the table' },
+  ],
+  'calibrate/vision.js': [
     { fn: 'update', lhs: 'put(calib)', rhs: "`Calibrate legs ${over.join(', ')}`", why: 'the Calibrate button\'s label (Calibrate legs …): a control label, the words name the legs' },
   ],
   'catch/balldash.js': [

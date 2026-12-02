@@ -32,7 +32,7 @@ const TYPE_ALLOW = {
 const REASON_MIN = 40; // a reason says why, in a sentence: shorter is refused (the allowances' check below)
 const reasonOk = (r) => typeof r === 'string' && r.length >= REASON_MIN;
 const DYNAMIC_ALLOW = {
-  'catch/pitcher.js': {
+  'catch/pad.js': {
     'out[moved]': 'a local vector by axis index (0 or 1); the pitcher\'s geometry, never a message',
   },
   'catch/trail.js': { 'times[n]': 'the trail\'s ring buffer of sample times, a typed array by index; local state, never a message' },
