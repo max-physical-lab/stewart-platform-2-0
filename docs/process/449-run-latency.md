@@ -21,7 +21,7 @@
 - 冷−暖差（現行）：excite 8.98、wave 8.96、brown 9.93、chirp 8.75 s；前次：8.86、9.13、7.65、9.31 s。兩次合併範圍 7.65–9.93 s。零長度 plan_home 冷−暖 8.85 s。
 - 拆分（Run）：script_check 占總時間，中位數 99.8 %（現行）／99.7 %（前次），各格最低 79.8 %。最低值兩次都出現在 excite 冷 rep 0：現行總 18.60 s、plan_home 3.709 s，占 79.8 %；前次總 19.75 s、plan_home 2.896 s，占 85.1 %。原因未查。除這兩個 outlier，冷 Run 的 plan_home 為 0.037–0.098 s，暖 Run 為 0.004–0.018 s。
 - Run 一次做 **2 次認證**（script_check、plan_home），`Worker.call` 計數確認；Go 做 **1 次**（plan_home）。
-- `certifying` 幀：Go 設 `live.planning = certify.Watch`（realmove.start），幀由 `realframe._planning` 讀出；Run 經 `realscripts._ask` 時 `watch=None`，`live.planning` 不被設，**Run 的幀不帶 `certifying`**（程式碼讀取，未以幀實測）。
+- `certifying` 幀：Go（realmove.start）、Run（realscripts.start，script 與 record）與 Balance（realmodes.start）都設 `live.planning = certify.Watch`，幀由 `realframe._planning` 讀出。Run 的兩次認證（script_check、plan_home）共用一個 Watch：百分比整段單調不回退（script_check 佔 0–90 %、plan_home 佔 90–100 %）；此前的量測（上表）是在這之前的版本上做的，不含此行為。
 
 ## 讀數（只列數字）
 

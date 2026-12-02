@@ -231,7 +231,9 @@ class RealLive:
         self._shutdown()
 
     def command(self, msg, page=None) -> bool:
-        """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more."""
+        """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.
+        A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
+        trailing hold, which runs after the G474's reply (realstops.py, pinned by tests/test_real_stop_batch.py)."""
         verdict = realcmd.admit(self, msg, page)
         if verdict is True:
             key, kind = id(msg), self.policy.key(msg)
