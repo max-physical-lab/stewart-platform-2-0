@@ -7,6 +7,7 @@
 import { LEGS } from '../common.js';
 import { num } from '../ui.js';
 import { verbMsg } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 
 export const TRIM_STEPS = [-1, -0.1, 0.1, 1]; // deg: the trim buttons (a ± step each)
 export const MODES = ['arrive', 'roundtrip', 'traj']; // legs.start's shapes
@@ -48,20 +49,20 @@ export function startMsg(o = /** @type {any} */ ({})) {
   const { mode = 'roundtrip', to, peak, gate, traj, dt } = o;
   if (!MODES.includes(mode)) throw new RangeError(`start: mode ${MODES.join(', ')}`);
   if (!finite(peak) || peak <= 0) throw new RangeError('start: peak (deg/s) is a positive number');
-  const msg = { type: 'script', name: mode, peak };
+  const fields = { name: mode, peak };
   if (mode === 'traj') {
     if (!Array.isArray(traj) || traj.length < 3 || !finite(dt)) throw new RangeError('start: traj (N x 6, N >= 3) and dt (s)');
-    Object.assign(msg, { traj, dt });
+    Object.assign(fields, { traj, dt });
   } else {
     if (!finite(to) && !Array.isArray(to)) throw new RangeError('start: to (theta, deg)');
-    msg.to = to;
+    fields.to = to;
   }
-  if (finite(gate) && gate > 0) msg.gate = gate;
-  return msg;
+  if (finite(gate) && gate > 0) fields.gate = gate;
+  return cmd.build('script', null, fields);
 }
 
 /** script.pause / script.resume. */
-export const pauseMsg = (resume) => ({ type: 'script', action: resume ? 'resume' : 'pause' });
+export const pauseMsg = (resume) => cmd.build('script', resume ? 'resume' : 'pause');
 
 /** calrun.current from the current row: six mA values (or one, for all six), sent only while the machine is off (the G474 takes a current only
  *  then). null: not now. The bounds are the row's. */

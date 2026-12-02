@@ -5,6 +5,7 @@
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
 import { ARM_MS, arming, button, el, num, tag } from './ui.js';
+import { cmd } from './proto/cmd.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
@@ -20,7 +21,7 @@ export function leaseView(f, you) {
 }
 
 // The message the chip's button sends now (null: none): a claim once lapsed, a hand-over (two presses) while live.
-export const takeMsg = (v) => (v.canClaim ? { type: 'claim', who: WHO } : v.canTake ? { type: 'claim', action: 'take', who: WHO } : null);
+export const takeMsg = (v) => (v.canClaim ? cmd.build('claim', null, { who: WHO }) : v.canTake ? cmd.build('claim', 'take', { who: WHO }) : null);
 
 // send(msg), up(): the link's; visible(): whether the page is seen (document.visibilityState); clock(): ms; every: setInterval.
 export function makeLease({ send, up = () => true, visible = () => document.visibilityState === 'visible', clock = () => performance.now(),
@@ -47,7 +48,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   };
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)
   const renew = () => {
-    if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) { lastClaim = clock(); send({ type: 'claim', who: WHO }); }
+    if (view.mine && up() && visible() && clock() - lastClaim >= renewMs) { lastClaim = clock(); cmd.run(send, 'claim', null, { who: WHO }); }
   };
 
   return {

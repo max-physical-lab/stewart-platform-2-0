@@ -9,8 +9,6 @@ import { codeFile, controlFiles, hits } from './control_golden_code.mjs';
 
 // the candidates that are not a message on the wire (each with its reason); `dead`: a builder that must have no production caller
 const EXCLUDED = [
-  { file: 'disturb/gtarget.js', needle: 'const head = (T, profile)', why: 'a helper: the builders that spread it are the sites (start, tap, hold, loop, noise)' },
-  { file: 'disturb/gmodel.js', needle: 'export const copyText', why: 'the clipboard text of the last hit (Copy): never sent to the host' },
   { file: 'verbmsg.js', needle: 'export function verbMsg(', why: 'the generic builder: every row goes through it (proto/cmd.js run)' },
   { file: 'verbmsg.js', needle: 'const msg = { type: row.type', why: 'the literal inside verbMsg (the generic builder above)' },
   { file: 'bench/legs.js', needle: 'export function trimMsg(', dead: 'trimMsg', why: 'no production caller (tests/control_bench.test.mjs only): reported, not deleted' },
@@ -63,8 +61,9 @@ test('a dead builder has no production caller (its name in web/control outside i
 });
 
 test('the checklist counts: candidates, rows, sites', () => {
-  const rows = GOLDEN.filter((r) => !r.viaVerbMsg).length;
+  const rows = GOLDEN.filter((r) => !r.viaVerbMsg).length; // hand-written rows: none (every message goes through proto/cmd.js)
   const sites = new Set(SITES.map((s) => `${s.file} > ${s.needle}`)).size;
   console.log(`candidates ${candidates.length} (excluded ${EXCLUDED.length}), rows with a hand-written site ${rows}, distinct sites ${sites}`);
-  assert.ok(candidates.length > 0 && rows > 0 && sites > 0);
+  assert.equal(rows, 0);
+  assert.ok(candidates.length > 0 && sites > 0);
 });

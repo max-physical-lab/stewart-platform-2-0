@@ -3,6 +3,7 @@
 // its id). Chips are DOM over the canvas, moved when a frame or the camera does; nothing runs while there are none.
 
 import { button, el } from '../ui.js';
+import { cmd } from '../proto/cmd.js';
 
 // v: viewer; loads: draw.js (anchor, onTop); send(msg): to the host; controls: the orbit's (the chips follow the camera)
 export function makePins(v, loads, send, controls) {
@@ -42,7 +43,7 @@ export function makePins(v, loads, send, controls) {
         const k = `${e.id}@${e.t0}`;
         let c = chips.get(k);
         if (!c) {
-          const chip = button('✕', () => send({ type: 'sim', action: 'undisturb', id: e.id }), { shape: 'pill',
+          const chip = button('✕', () => cmd.run(send, 'sim', 'undisturb', { id: e.id }), { shape: 'pill',
             attrs: { class: 'gest-pin', 'aria-label': `End ${e.say ?? e.label}` } });
           layer.append(chip);
           chips.set(k, c = { el: chip, e, at: null });

@@ -1,7 +1,7 @@
 // The golden table (control_golden_messages.mjs): every control the page has that sends a host message is run once, and the message
 // it puts on the wire must deep-equal its row (key presence included). A row with `pin` also needs that call verbatim in main.js, in
 // its code (a comment does not count): the closure the page's own wiring lives in, which the drivers only replay. The table's counts:
-// rows whose message is a hand-written literal (viaVerbMsg false) are the Phase 1 checklist (control_golden_sites.test.mjs).
+// viaVerbMsg: built by verbMsg from its row (proto/cmd.js). A hand-written row (false) is a Phase 1 failure: none is left.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { drivers } from './control_golden_drivers.mjs';
@@ -25,9 +25,8 @@ for (const row of GOLDEN) {
   });
 }
 
-test('the Phase 1 checklist: hand-written rows (viaVerbMsg false), and the rows that go through verbMsg', () => {
+test('the Phase 1 checklist: no hand-written row is left (every message goes through verbMsg, proto/cmd.js)', () => {
   const raw = GOLDEN.filter((r) => !r.viaVerbMsg);
-  const sites = [...new Set(raw.flatMap((r) => [r.site].flat()))].sort();
-  console.log(`raw rows ${raw.length}, verbMsg rows ${GOLDEN.length - raw.length}, raw sites ${sites.length}: ${sites.join(' ')}`);
-  assert.ok(raw.length > 0);
+  console.log(`rows ${GOLDEN.length}, verbMsg rows ${GOLDEN.length - raw.length}, hand-written rows ${raw.length}`);
+  assert.deepEqual(raw.map((r) => r.id), []);
 });

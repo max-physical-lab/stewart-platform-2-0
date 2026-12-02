@@ -4,6 +4,7 @@
 // scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
 import { round, sig } from 'hwc/ui/format.js';
+import { cmd } from '../proto/cmd.js';
 
 export const CHARGE_S = 1.2; // s held for the full hit
 export const MIN_PX = 4; // px a drag must travel to have a direction
@@ -30,10 +31,10 @@ export const ring = (ms) => ({ sweep: 2 * Math.PI * charge(ms), full: charge(ms)
 // a click's impulse: linear in the charge to the cap, never less than a hundredth of it (a light tap is still felt)
 export const impulseOf = (ms, cap) => Number(sig(cap * Math.max(0.01, charge(ms)), 3));
 
-export const streamMsg = (vec) => ({ type: 'sim', action: 'stream', vec: vec.map((x) => round(x, 4)) });
-export const endMsg = () => ({ type: 'sim', action: 'stream', end: true });
+export const streamMsg = (vec) => cmd.build('sim', 'stream', { vec: vec.map((x) => round(x, 4)) });
+export const endMsg = () => cmd.build('sim', 'stream', { end: true });
 // a command as the user pastes it: the event's cmd under the sim disturb envelope
-export const copyText = (cmd) => JSON.stringify({ type: 'sim', action: 'disturb', ...cmd });
+export const copyText = (c) => JSON.stringify(cmd.build('sim', 'disturb', c));
 
 // the policy (no DOM): the hands and the dock's kinds and gestures take a press only with the Disturb tool and not paused;
 // End loads (and copy) is never off

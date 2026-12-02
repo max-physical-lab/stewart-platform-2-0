@@ -9,6 +9,7 @@ import { button, el, lockNode, note, put, slider, tag } from '../ui.js';
 import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
+import { cmd } from '../proto/cmd.js';
 const vec = (v, d = 0) => (v ? v.map((x) => num(x, d)).join(', ') : '–');
 
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
@@ -23,7 +24,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const fieldsBox = el('div', { 'data-min': 'm' });
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
   const apply = tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add');
-  const endAll = () => { status.set(''); send({ type: 'sim', action: 'undisturb' }); };
+  const endAll = () => { status.set(''); cmd.run(send, 'sim', 'undisturb'); };
   const stop = tag(button('End loads', () => endAll(), { title: 'end every load and take the weight off (always on)',
     attrs: { 'aria-label': 'End loads', 'data-c': 'also' } }), 'sim.undisturb', 'disturb.off');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });

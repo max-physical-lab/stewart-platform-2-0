@@ -8,6 +8,7 @@
 import { JOINTS_PER_LEG, LEGS } from '../common.js';
 import { makeGhost } from '../ghost.js';
 import { compareWindow } from './window.js';
+import { cmd } from '../proto/cmd.js';
 
 export const LAG_FADE = 0.1; // s the shadow may run behind the machine before its ghost fades
 export const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and while it lags
@@ -29,7 +30,7 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
       if (on && !ghost) ghost = build(app, { token: '--stage-simghost', opacity: OPACITY, name: 'simghost', order: 3 });
       if (ghost) ghost.visible(on && !twin); // the twin shows from the shadow's first block
       cmp.configure(on);
-      if (twin && on && !h.shadow.on) send({ type: 'shadow', action: 'on' });
+      if (twin && on && !h.shadow.on) cmd.run(send, 'shadow', 'on');
     },
     /** a frame: the ghost where the shadow is, faded while it lags, gone when it is not running */
     frame(f) {

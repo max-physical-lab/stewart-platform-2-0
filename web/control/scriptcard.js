@@ -3,6 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { button, checkbox, el, note, select, tag } from './ui.js';
+import { cmd } from './proto/cmd.js';
 
 const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
@@ -21,10 +22,10 @@ export function scriptCard(send) {
     state = 'sent';
     mine = pick.get() ?? '';
     status.set('');
-    send({ type: 'script', name: mine });
+    cmd.run(send, 'script', null, { name: mine });
   }
   function stop() {
-    send({ type: 'stopScript' }); // whoever started it: Stop stops the host's script
+    cmd.run(send, 'stopScript'); // whoever started it: Stop stops the host's script
     state = 'idle';
   }
 
@@ -48,7 +49,7 @@ export function scriptCard(send) {
       if (s.name !== mine) { state = 'idle'; return; } // another page's run
       if (state === 'running' && loop.get() && s.elapsed >= s.T + LOOP_REST) {
         state = 'sent';
-        send({ type: 'script', name: s.name });
+        cmd.run(send, 'script', null, { name: s.name });
       }
     },
     failed: (msg) => { state = 'idle'; status.set(msg, 'bad'); }, // this page's Run or Stop, refused

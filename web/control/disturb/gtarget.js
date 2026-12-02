@@ -5,6 +5,7 @@
 // The caps are the host's (hello.sim.disturb.gesture), scaled by the card's percentage.
 import { round, sig } from 'hwc/ui/format.js';
 import { MIN_PX, magnitude } from './gmodel.js';
+import { cmd } from '../proto/cmd.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
 const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
@@ -19,28 +20,29 @@ export const TARGETS = {
 const r1 = (xy) => xy.map((x) => Math.round(x * 10) / 10);
 const r4 = (v) => v.map((x) => round(x, 4));
 const where = (T, xy) => (T.target === 'plate' && T.kind === 'force' ? { point: r1(xy) } : {});
-const head = (T, profile) => ({ type: 'sim', action: 'disturb', target: T.target, kind: T.kind, profile });
+const head = (T, profile) => ({ target: T.target, kind: T.kind, profile });
+const disturb = (fields) => cmd.build('sim', 'disturb', fields);
 
 // the stream's start (the level follows as `stream` messages); a rim's stream is a yaw, the others' [1, 0, 0] until a level
-export const startMsg = (T, xy) => ({ ...head(T, 'stream'), ...where(T, xy), dir: T.kind === 'torque' ? 'yaw' : [1, 0, 0] });
+export const startMsg = (T, xy) => disturb({ ...head(T, 'stream'), ...where(T, xy), dir: T.kind === 'torque' ? 'yaw' : [1, 0, 0] });
 // a click: the impulse J along dir (a rim's: [0, 0, ±1], the twist's sign; the plate's hit comes down against its normal)
-export const tapMsg = (T, xy, J, dir) => ({ ...head(T, 'impulse'), size: J, ...where(T, xy), dir: r4(dir) });
+export const tapMsg = (T, xy, J, dir) => disturb({ ...head(T, 'impulse'), size: J, ...where(T, xy), dir: r4(dir) });
 // Hold: the level the hand had, held until its ✕ (the table's has no end without its T: host/world/primitive.py)
 export function holdMsg(T, xy, vec) {
   const n = Math.hypot(...vec);
-  return { ...head(T, 'hold'), size: Number(sig(n, 3)), ...where(T, xy), dir: r4(vec.map((x) => x / n)) };
+  return disturb({ ...head(T, 'hold'), size: Number(sig(n, 3)), ...where(T, xy), dir: r4(vec.map((x) => x / n)) });
 }
 // Sine: the wiggle looped — a sine at f (Hz), or a chirp f0 → f1 — of amplitude amp along axis, for LOOP_S s
 export function loopMsg(T, xy, l) {
   const { f, f1, amp, axis } = l;
-  return { ...head(T, 'periodic'), size: Number(sig(amp, 3)), ...where(T, xy),
+  return disturb({ ...head(T, 'periodic'), size: Number(sig(amp, 3)), ...where(T, xy),
     ...(f1 === undefined ? { f: round(f, 2) } : { f0: round(f, 2), f1: round(f1, 2) }), T: LOOP_S,
-    dir: T.kind === 'torque' ? 'yaw' : r4(axis) };
+    dir: T.kind === 'torque' ? 'yaw' : r4(axis) });
 }
 // Wind: a gust of rms `size` along dir for windS s (hello.sim.disturb.dock.windS: the host's wind preset)
-export const noiseMsg = (T, xy, size, dir, windS) => ({ ...head(T, 'noise'), size: Number(sig(size, 3)), ...where(T, xy),
+export const noiseMsg = (T, xy, size, dir, windS) => disturb({ ...head(T, 'noise'), size: Number(sig(size, 3)), ...where(T, xy),
   dir: T.kind === 'torque' ? [0, 0, 1] : r4(dir), T: windS });
-export const weightMsg = (xy, kg) => ({ type: 'sim', action: 'disturb', target: 'plate', kind: 'mass', size: kg, point: r1(xy) });
+export const weightMsg = (xy, kg) => disturb({ target: 'plate', kind: 'mass', size: kg, point: r1(xy) });
 
 // the level a drag makes now: h = [x, y] the unit horizontal drag on the plate (world), s = [x, up] the unit screen
 // drag (Lift: the screen's vertical becomes z, for a force or the ball), lenPx its length, Rpx the plate's radius on

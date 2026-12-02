@@ -5,6 +5,7 @@
 
 import { num } from 'hwc/ui/format.js';
 import { sigValue } from '../units.js';
+import { cmd } from '../proto/cmd.js';
 
 // field: [key, label, unit, min, max, step] per time shape: the UI's slider ranges, a subset of what host/world/profiles.py accepts (the host re-validates)
 export const FIELDS = {
@@ -32,9 +33,9 @@ export const sized = (r, pct) => sigValue(r.top * pct / 100, 3);
 
 // the command for preset `name` (its host defaults `k`) as edited (`edits`: fields set on the card)
 export function command(name, k, edits) {
-  const msg = { type: 'sim', action: 'disturb', kind: name };
-  for (const [key, v] of Object.entries(edits)) if (v !== undefined && v !== k[key]) msg[key] = v;
-  return msg;
+  const fields = { kind: name };
+  for (const [key, v] of Object.entries(edits)) if (v !== undefined && v !== k[key]) fields[key] = v;
+  return cmd.build('sim', 'disturb', fields);
 }
 
 // mm of arrow for a load of `x` in a unit whose top is `top`: 20 mm at nothing, 140 at the top, sqrt between
