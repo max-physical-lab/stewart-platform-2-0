@@ -29,7 +29,7 @@ def run(box, *args):
 
 
 def test_a_platform_with_no_records_skips_with_the_reason(box):
-    r = run(box)
+    r = run(box, "-rs")  # (the skip reason is in the -rs summary; the project's addopts do not ask for it)
     r.assert_outcomes(passed=1, skipped=1)
     r.stdout.fnmatch_lines(["*no goldens for*record with --force-regen*"])
 
