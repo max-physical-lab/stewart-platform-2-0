@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from hw.drive import REPLY_LATE
 from host.link import wire
 from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine.machine import machine_clocks
@@ -24,7 +25,6 @@ from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
 
 LANDING = 1.5  # s a cold machine is left to fall onto its stops 
-JITTER = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (world.py `_late`)
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
@@ -57,7 +57,7 @@ class Board:
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = JITTER,
+def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = REPLY_LATE,
           mech: np.ndarray | None = None, lash: np.ndarray | None = None) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply

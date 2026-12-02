@@ -27,6 +27,7 @@ from host.link.calmodel import IDENTITY, Calib
 from host.link.wiremsg import Status
 from host.machine.machine import machine_clocks
 
+from hw.drive import REPLY_LATE
 from . import applib as A
 from . import board as B
 from .plants import MujocoPlant
@@ -40,7 +41,7 @@ class CMachine:
     has_firmware = False  # (its HEALTH frames are not served yet: health() is empty)
     hold_enable: str | None = None  # (no calibration journal in the simulation: nothing holds Enable)
 
-    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=B.JITTER, plant=None, tim=None,
+    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None,
                  usb: bool = False, **plant_kw):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:

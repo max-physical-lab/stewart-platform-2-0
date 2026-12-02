@@ -22,7 +22,7 @@ half their peak. Stored: the worst phase's peak as `spread` s, the band
 beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
 so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
 lost frame: ASSUMED 1e-3 a frame) and the drives' rare late replies (0.2-1 ms
-past their tick, 1.5 % of replies: host/emu/board.py JITTER, the share the
+past their tick, 1.5 % of replies: hw/drive.py REPLY_LATE, the share the
 bench's) are left out: they pile frames up or move one F5 a tick, and the
 drives saturate for a tick or two (measured 11-30: with them the worst peak
 is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
@@ -48,12 +48,12 @@ import numpy as np
 from core import procpool
 from core import durable
 from plant.plant import Plant
+from hw.drive import REPLY_LATE
 from hw.servo import load
 from source.terms import MACRO_DEFAULT
 from source import provenance
 from space.cores import workers
 
-from host.emu import board as emu_board
 from host.emu.cmachine import CMachine
 from host.session.host import Follow, Host
 from host.link import usb
@@ -62,7 +62,7 @@ from host.session.runner import Runner
 from host.machine.machine import FW_TICK
 from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST, SECONDS, SEEDS, SKIP, WINDOW, timing
 
-STEADY = (emu_board.JITTER[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
+STEADY = (REPLY_LATE[0], 0.0)  # the drives' reply timing without its rare late tails (left out: above)
 
 
 @contextmanager

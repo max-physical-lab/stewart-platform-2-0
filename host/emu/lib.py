@@ -14,11 +14,10 @@ from pathlib import Path
 
 import numpy as np
 
+from core import paths
 from host.link.wiremsg import N
 from host.base.rate import FIRMWARE_HZ
-
-ROOT = Path(__file__).resolve().parents[2]
-FW = ROOT / "firmware" / "g474"
+FW = paths.FW_G474
 EXT = "dylib" if sys.platform == "darwin" else "so"
 
 

@@ -84,6 +84,7 @@ AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
+REPLY_LATE = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (host/emu/world.py `_late`)
 REPLY_PROC = 0.55e-3 - min_frame_time(2) - min_frame_time(8)  # s (0.202), a read served → its reply on the wire: the least round trip (id3 §3) less both wires at their unstuffed least (ASSUMED: all of it after the tick)
 
 

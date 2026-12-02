@@ -12,6 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
+FW_G474 = ROOT / "firmware" / "g474"  # the G474 firmware tree: the simulated core is built from it (host/emu/lib.py), the delivery reads its sources
 LOOPBACK = "127.0.0.1"
 RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")  # a record's name: the stem of its file under a folder
 

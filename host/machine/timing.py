@@ -7,8 +7,6 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import paths
-from host.emu import board as emu_board
-from host.emu.lib import FW
 from host.link import usb
 from host.link.fwcfg import const
 from host.machine.machine import DRIFT, FW_TICK, XTAL
@@ -31,7 +29,7 @@ F5_RPM = const("F5_RPM")  # the F5 speed field the G474 sends (fw_cfg.h)
 WINDOW = 200  # plant steps (20 ms)
 FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
-FIRMWARE = tuple(sorted((FW / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
+FIRMWARE = tuple(sorted((paths.FW_G474 / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
 
 
 def timing() -> dict:
@@ -39,7 +37,7 @@ def timing() -> dict:
     p, _ = load()
     return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
-            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES], provenance.digests([Path(can.__file__)])], "can_jitter": list(emu_board.JITTER),
+            "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES], provenance.digests([Path(can.__file__)])], "can_jitter": list(drive.REPLY_LATE),
             "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
