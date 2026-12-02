@@ -62,6 +62,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - [`docs/workflow.md`](docs/workflow.md)：指令、推送閘、git 規則。
 - [`docs/compute.md`](docs/compute.md)：felix lane、run.sh、計時。
 - [`docs/entrypoints.md`](docs/entrypoints.md)：行程、埠、launchd、部署。
+- [`docs/decisions.md`](docs/decisions.md)：關鍵決策紀錄（ADR），每條附理由與出處。
 - [`docs/hardware/`](docs/hardware/README.md)：2.0 的硬體清單與待定項、1.0 實機教訓、SERVO42D CAN 手冊。
 - [`docs/process/`](docs/process/README.md)：數位分身建構過程的截圖與結論。
 

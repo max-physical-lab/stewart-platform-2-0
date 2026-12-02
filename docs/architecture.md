@@ -1,6 +1,6 @@
 # 架構：CAD → 數位分身與主機
 
-本文件是系統結構與擁有權的真相（SoT）。細節各有擁有者：幾何與關節拓撲 → [`mechanism.md`](mechanism.md)；齒輪與伺服 → [`mechanics.md`](mechanics.md)；MuJoCo 模型 → [`simulation.md`](simulation.md)；指令與推送閘 → [`workflow.md`](workflow.md)；行程、頁面、埠 → [`entrypoints.md`](entrypoints.md)；實機 → [`bringup.md`](bringup.md)；算力 → [`compute.md`](compute.md)；坑 → [`pitfalls.md`](pitfalls.md)。
+本文件是系統結構與擁有權的真相（SoT）。細節各有擁有者：幾何與關節拓撲 → [`mechanism.md`](mechanism.md)；齒輪與伺服 → [`mechanics.md`](mechanics.md)；MuJoCo 模型 → [`simulation.md`](simulation.md)；指令與推送閘 → [`workflow.md`](workflow.md)；行程、頁面、埠 → [`entrypoints.md`](entrypoints.md)；決策與理由 → [`decisions.md`](decisions.md)；實機 → [`bringup.md`](bringup.md)；算力 → [`compute.md`](compute.md)；坑 → [`pitfalls.md`](pitfalls.md)。
 
 ## 系統結構
 
