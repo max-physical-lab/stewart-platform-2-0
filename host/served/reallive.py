@@ -384,6 +384,7 @@ class RealLive(StopGate):
         with self.session.runner.lock:
             h = self.session.host
             self.check_stop(epoch)
+            seen = self._stop_epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 self.session.require_on()
                 if page is not None and self.lease.holder != page:
@@ -393,13 +394,17 @@ class RealLive(StopGate):
             if recording is not None:
                 recording.attach(h, self.session.machine, self.session.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
-            h.trim_frozen = False  # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim).
-            # Only here, after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2)
+            # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,
+            # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since
+            # (docs/pitfalls.md#trim-freeze-rule)
+            # (round 10: the Stop's freeze is written under the admission lock alone, so the thaw is ordered by it, not by the runner's lock)
+            self.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
         its meter, and its recording (`rec`, made by the caller so a bad name is refused before anything moves), tapped from the same tick.
-        `epoch` (the Stop count taken before the build): a Stop since, even one that landed after the install, starts none of it (check_stop)."""
+        `epoch` (the Stop count taken before the build): a Stop since starts none of it (check_stop). A Stop admitted after that check but before
+        the thaw keeps the freeze and the trial runs until its trailing hold ends it (that hold runs under the runner's lock, after this start)."""
         from host.session.holdtap import HoldTap  # lazy: defers numba
 
         s = self.session
@@ -407,22 +412,19 @@ class RealLive(StopGate):
         with s.runner.lock:
             self.check_stop(epoch)
             h = s.host
-            frozen = h.trim_frozen  # (a failure leaves the freeze as it was: a start creates none; round 9 M3, decision 4)
-            try:
-                tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
-                plant = s.ready()[0]
-                self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
-                self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
-                if rec is not None:
-                    rec.attach(h, s.machine, s.runner)
-                self.recording = rec
-                self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
-                # the trial's Balance is installed by the caller under this lock: the trim follows it again. The last step: after every
-                # fallible one above, so a start that fails leaves the freeze (round 7 P2: a raise after an early thaw held a free trim)
-                h.trim_frozen = False
-            except BaseException:
-                h.trim_frozen = frozen
-                raise
+            seen = self._stop_epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
+            # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
+            tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+            plant = s.ready()[0]
+            meter = Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
+            if rec is not None:
+                rec.attach(h, s.machine, s.runner)
+            hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+            self.trial, self.meter = tr, meter
+            self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
+            self.recording, self.hold_tap = rec, hold_tap
+            # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
+            self.thaw_if_no_stop(seen)
 
     def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:

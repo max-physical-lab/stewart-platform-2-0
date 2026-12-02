@@ -56,8 +56,9 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
     The checks, the store write and the memory update are one step under eng.lock (calstore's lock is taken inside it, waited on up to
     LOCK_WAIT_S): a refusal comes before the file changes, and no other writer can change the zero between the check and the save.
-    `admission` (the served session's admission lock, `live._stops`) is held inside eng.lock: a Stop's admission is waited for, and never
-    interleaves the check (order: engine, then admission; a Stop's admission never takes the engine's lock: round 9 nit 10)."""
+    `admission` (the served session's admission lock, `live._stops`) is held inside eng.lock: a Stop's admission waits for this section and
+    never interleaves the check. Lock order: engine, then admission. A Stop's admission takes the admission lock only, never the engine's
+    (round 10 BLOCK), so the order cannot invert."""
     s = eng.s
     with eng.lock, (admission if admission is not None else contextlib.nullcontext()):
         if eng.m.status().state != "on" or eng.c_deg is None:

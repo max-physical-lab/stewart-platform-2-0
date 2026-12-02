@@ -230,6 +230,7 @@ class Host:
         if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
         try:  # the angles sent, the calibrated zero put back (the plate's model as it is, the ramp's remainder in it) must close on a pose.
+            # (rule: docs/pitfalls.md#trim-freeze-rule)
             # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode except after a Stop (trim_frozen: only a Stop's freeze, kept by every other hold, and thawed by a drive's install), Follow's vision increments
             # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
             # correction dropped the whole calibration halfway).

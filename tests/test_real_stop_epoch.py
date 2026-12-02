@@ -174,29 +174,32 @@ def test_a_stop_while_the_worker_is_made_cancels_the_start_before_it_certifies(m
     assert answers == [None] and certified_calls == [] and live.planning is None
 
 
-def test_a_stop_that_comes_during_the_install_waits_for_its_lock_then_holds_the_balance(monkeypatch):
-    """Round 9 (nit 5): a Stop's admission takes the runner's lock first, where the Balance's install holds it. A Stop that comes meanwhile
-    waits, is admitted after the install's check (so that start is not voided), and then holds the Balance: it is never left driving."""
+def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
+    """Round 9 (nit 5), rewritten for round 10: a Stop's admission takes the admission lock alone, so a Stop that comes while the Balance's
+    install holds the runner's lock is admitted at once (its epoch and freeze written then), without waiting for the install. The install's
+    thaw is then skipped (a Stop came since), and the Stop's hold leaves the Balance held: it is never left driving."""
     from host.session.host import Hold
 
     live, _ = _live(monkeypatch, lambda live_: None)
     _balance_fakes(monkeypatch, live)
     stops: list[threading.Thread] = []
 
-    def trial_while_a_stop_waits(page, p, rec, sig, epoch=None):
-        th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: blocked on the install's lock
+    def trial_while_a_stop_comes(page, p, rec, sig, epoch=None):
+        th = threading.Thread(target=live.command, args=(STOP, 2), daemon=True)  # the Stop: admitted on its own thread
         stops.append(th)
         th.start()
-        time.sleep(0.1)
-        live.check_stop(epoch)  # the install's check: no Stop admitted yet, so the start is not voided here
+        th.join(0.5)
+        assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
+        assert live._stop_epoch == 1, "the Stop was not admitted during the install"
 
-    monkeypatch.setattr(live, "start_trial", trial_while_a_stop_waits)
+    monkeypatch.setattr(live, "start_trial", trial_while_a_stop_comes)
     realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
     stops[0].join(5)
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline and live._stop_queue._busy:
         time.sleep(0.005)
     assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
+    assert live.session.host.trim_frozen is True, "the Stop's freeze was thawed by the install that it came during"
 
 
 def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeypatch):

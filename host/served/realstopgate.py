@@ -3,7 +3,6 @@ the admission guard for a Follow turned on, and the Stop's freeze of the trim an
 
 from __future__ import annotations
 
-from contextlib import nullcontext
 from typing import Any
 
 POWER_STOP = ("power", "stop")  # the key of the power Stop (verbs.rows): a power Stop holds a pending token until its state is applied
@@ -22,10 +21,10 @@ class StopGate:
     policy: Any
     vision: Any
     session: Any
-    _stop_tokens: int = 0  # the power Stops admitted and not yet applied, under `_stops` (a token per Stop call, given back when its state is applied)
+    _stop_tokens: int = 0  # the Stops admitted and not yet applied, under `_stops` (a token per Stop call, given back when its state is applied)
 
     def stop_pending(self) -> bool:
-        """A crank power Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""
+        """A Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""
         return self._stop_tokens > 0
 
     def take_stop_token(self) -> None:
@@ -38,22 +37,27 @@ class StopGate:
             self._stop_tokens -= 1
 
     def admit(self, msg: dict, key, kind, is_stop: bool) -> str | None:
-        """A command's admission (RealLive.command), under the admission lock: a driving command is refused while a power Stop is pending (its
-        token is taken with the Stop's epoch bump, so a drive checked before the Stop cannot be admitted after it: round 9 BLOCK 2); a Stop closes
-        Follow and freezes the trim FIRST, then bumps the epoch (a power Stop takes its token with the bump). Returns the refusal's words, or None
-        when admitted (`_admitted` holds its epoch)."""
-        runner = getattr(getattr(self, "session", None), "runner", None)  # a Stop's freeze is written under the runner's lock, where a drive's
-        # install thaws the trim: the order is the runner's, then the admission's (round 9 nit 5; caltrim takes the same order)
-        with (runner.lock if is_stop and runner is not None else nullcontext()), self._stops:
+        """A command's admission (RealLive.command), under the admission lock ONLY (never the engine's lock: a Stop does not wait for a zero or a
+        rezero that holds it; round 10 BLOCK): a driving command is refused while a Stop is pending (every Stop takes a token with its epoch
+        bump, given back when its state is applied; so a drive checked before the Stop cannot be admitted after it: round 9 BLOCK 2); a Stop closes
+        Follow and freezes the trim FIRST, then bumps the epoch. Returns the refusal's words, or None when admitted (`_admitted` holds its epoch)."""
+        with self._stops:
             if not is_stop and self._stop_tokens > 0 and msg.get("type") in self.policy.drives:
                 return PENDING_WHY
             if is_stop:
                 self._stop_everything_trim()  # (the Follow close and the freeze FIRST, then the epoch: a camera batch that sees the new epoch sees Follow closed too)
                 self._stop_epoch += 1
-                if kind == POWER_STOP:
-                    self._stop_tokens += 1
+                self._stop_tokens += 1
             self._admitted[key] = self._stop_epoch
         return None
+
+    def thaw_if_no_stop(self, epoch: int) -> None:
+        """Rule: docs/pitfalls.md#trim-freeze-rule. A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
+        and none is pending: a Stop's freeze is written under `_stops` alone, so this check and the Stop's freeze are ordered by that lock. The
+        caller holds the runner's lock (order: runner, then `_stops`; a Stop never takes the runner's lock)."""
+        with self._stops:
+            if self._stop_tokens == 0 and self._stop_epoch == epoch:
+                self.session.host.trim_frozen = False
 
     def follow_on(self, set_follow, who, client) -> None:
         """Vision Follow turned on (calrun.vision.follow, under the admission lock: admission_guard): refused while a Stop's freeze holds the trim.
@@ -64,19 +68,18 @@ class StopGate:
         set_follow(True, who, client)
 
     def _submit_stop(self, kind, page, msg: dict) -> None:
-        """A Stop's call on the StopQueue. The caller holds the power Stop's pending token (taken with its admission in `admit`, or for a re-sent
-        Stop in _commands); a Stop that joins a waiting call of its kind gives its own back at once (that call's one run gives back the one it holds)."""
-        if not self._stop_queue.submit(kind, page, msg) and kind == POWER_STOP:
+        """A Stop's call on the StopQueue. The caller holds the Stop's pending token (taken with its admission in `admit`, or for a re-sent power
+        Stop in _commands); a Stop that joins a waiting call gives its own back at once (that call's one run gives back the one it holds)."""
+        if not self._stop_queue.submit(kind, page, msg):
             self.give_stop_token()
 
     def _run_stop(self, msg) -> str | None:
-        """The StopQueue's run of one Stop call: `_run`, then a power Stop's token given back (its state is applied by then, or handed to the
-        thread powerverb starts for a busy lock, which gives its own back)."""
+        """The StopQueue's run of one Stop call: `_run`, then its token given back (its state is applied by then, or handed to the thread
+        powerverb starts for a busy lock, which gives its own back)."""
         try:
             return self._run(None, msg)
         finally:
-            if self.policy.key(msg) == POWER_STOP:
-                self.give_stop_token()
+            self.give_stop_token()
 
     def _stop_everything_trim(self) -> None:
         """A Stop closes Vision Follow and freezes the host's trim where it is (host.py _retrim): a Stop holds everything. The freeze is

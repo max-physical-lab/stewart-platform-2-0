@@ -9,6 +9,8 @@ from typing import Any, cast
 
 import numpy as np
 
+from host.served.realstopgate import StopGate
+
 from core import paths
 from host.camera import visiontrim
 from host.calrun import caltrim
@@ -144,7 +146,8 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
     stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=h), check_stop=lambda e: None,
-                           started_by=None, recording=None)
+                           started_by=None, recording=None, _stop_epoch=0, _stops=threading.Lock(), _stop_tokens=0)
+    stub.thaw_if_no_stop = lambda epoch: StopGate.thaw_if_no_stop(cast(Any, stub), epoch)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
     run(h, 200, drive)
     assert h.trim is not None and np.abs(h.trim).max() > 0, "a new drive did not move the trim: the freeze outlived its Stop"
@@ -190,6 +193,8 @@ def _live(h, *, ready=None, epoch: int = 0):
     live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None,
                            completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch, _stop_epoch=epoch,
                            lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
+    live._stops, live._stop_tokens = threading.Lock(), 0  # the admission lock and the pending Stops (realstopgate)
+    live.thaw_if_no_stop = lambda epoch: StopGate.thaw_if_no_stop(cast(Any, live), epoch)
     for name in ("drive", "start_trial", "hold"):
         setattr(live, name, (lambda n: (lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k)))(name))
     return live
@@ -269,10 +274,10 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
     assert seen["cal_at_admission"] is not None, "the Stop was admitted before the increment's zero was written"
 
 
-def test_a_stops_freeze_is_written_under_the_runners_lock_the_drive_installs_thaw_under(monkeypatch):
-    """Round 9 nit 5: a Stop's freeze is written under the runner's lock (the drive's install thaws the trim under it, then takes the admission
-    lock: R then S). While an install holds the runner's lock, the Stop's admission waits: the freeze is never written in the middle of an
-    install, so the final state is the Stop's (frozen) whichever of the two runs first."""
+def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_lock_is_held(monkeypatch):
+    """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's freeze, epoch bump and token are written under
+    the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock. The drive's thaw is
+    ordered by the same admission lock (thaw_if_no_stop), not by the runner's lock."""
     import time
 
     from host.served import reallive
@@ -288,14 +293,18 @@ def test_a_stops_freeze_is_written_under_the_runners_lock_the_drive_installs_tha
     live.vision = None
     live._stop_queue = StopQueue(run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)  # (the Stop's call is not the test's)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
-    runner_lock.acquire()  # a drive's install (or a tick) is under way
-    t = threading.Thread(target=live.command, args=({"type": "power", "action": "stop"}, 1), daemon=True)
-    t.start()
-    time.sleep(0.2)
-    assert host.trim_frozen is False, "the Stop's freeze was written while the runner's lock was held (not ordered with the install)"
-    runner_lock.release()
-    t.join(5)
-    assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop's admission did not freeze and bump once the lock was free"
+    runner_lock.acquire()  # a drive's install (or a zero) holds the runner's lock
+    try:
+        t = threading.Thread(target=live.command, args=({"type": "power", "action": "stop"}, 1), daemon=True)
+        t0 = time.monotonic()
+        t.start()
+        t.join(0.2)
+        assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
+        assert time.monotonic() - t0 < 0.2
+        assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop was not admitted and frozen while the runner's lock was held"
+    finally:
+        runner_lock.release()
+
 
 
 def _real(h, *, ready=None):
