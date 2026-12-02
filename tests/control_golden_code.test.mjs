@@ -3,7 +3,7 @@
 // The real pins are checked in control_golden_messages.test.mjs; these cases are what the check must refuse.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { callRuns, callsOf, codeOf } from './control_golden_code.mjs';
+import { callRuns, callsOf, candidateLinesOf, codeOf } from './control_golden_code.mjs';
 
 const PIN = "link.send({ type: 'move', target, speed })";
 
@@ -46,4 +46,12 @@ test('a call that runs is found, with its whitespace normalized; a direct call a
 test('the real pins: the check passes for a call in main.js and refuses a commented one', () => {
   assert.equal(callRuns('main.js', "sim('pause', { on })"), true);
   assert.equal(callRuns('main.js', "sim('nonexistent', { on })"), false);
+});
+
+test('a candidate: a sender, a literal type key, JSON text that spells the key, cmd.run; a bare JSON.parse is not', () => {
+  const lines = (src) => [...candidateLinesOf(codeOf(src))];
+  assert.deepEqual(lines(`JSON.parse('{"type":"sim"}');`), [1], 'JSON text that spells the key builds a message');
+  assert.deepEqual(lines(`Object.fromEntries([['type', 'sim']]);`), [1], 'a literal type key in fromEntries');
+  assert.deepEqual(lines(`cmd.run(send, 'move', null, {}, () => {});`), [1], 'a cmd.run call is a candidate');
+  assert.deepEqual(lines('JSON.parse(x);'), [], 'a JSON.parse of a value we cannot read is not a candidate');
 });

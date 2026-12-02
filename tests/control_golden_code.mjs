@@ -76,13 +76,21 @@ const fold = (n) => {
   if (n.type === 'BinaryExpression' && n.operator === '+') { const a = fold(n.left), b = fold(n.right); return a === undefined || b === undefined ? undefined : a + b; }
   return undefined;
 };
-const spellsType = (n) => JSON.stringify(n).includes('"type"') && hasLiteralType(n);
+const JSON_TYPE = /"type"\s*:/;
 function hasLiteralType(n) {
   if (!n || typeof n.type !== 'string') return false;
   if (n.type === 'Literal' && n.value === 'type') return true;
+  // JSON text that spells the key: JSON.parse('{"type":…}') builds a message too
+  if (n.type === 'Literal' && typeof n.value === 'string' && JSON_TYPE.test(n.value)) return true;
+  if (n.type === 'TemplateLiteral' && n.quasis.some((q) => JSON_TYPE.test(q.value.cooked))) return true;
   return Object.keys(n).some((k) => { const v = n[k]; return Array.isArray(v) ? v.some(hasLiteralType) : v && typeof v.type === 'string' && hasLiteralType(v); });
 }
 export function candidateLines(rel) {
+  return candidateLinesOf(codeFile(rel));
+}
+
+// the lines of a comment-blanked source that build a message (the candidate set): a sender, a literal type key, a cmd.run
+export function candidateLinesOf(code) {
   const lines = new Set();
   const visit = (n) => {
     if (!n || typeof n.type !== 'string') return;
@@ -101,6 +109,6 @@ export function candidateLines(rel) {
     if (hit) lines.add(n.loc.start.line);
     for (const k of Object.keys(n)) { const v = n[k]; if (Array.isArray(v)) v.forEach(visit); else if (v && typeof v.type === 'string') visit(v); }
   };
-  visit(parse(codeFile(rel), OPTS));
+  visit(parse(code, OPTS));
   return lines;
 }
