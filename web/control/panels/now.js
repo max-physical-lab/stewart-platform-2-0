@@ -27,7 +27,7 @@ export function nowPanel(desk) {
   const clock = el('div', { class: 'muted line', 'data-min': 'l' });
   const alarm = notice({ level: 'assertive', className: 'alarm keep2' }); // the Now alarm: a refusal or an error, role=alert (form 4)
   const ringBox = el('div', { 'data-min': 'm', class: 'ringbox' }, ring);
-  const w = desk.add({ id: 'now', kind: 'panel', title: 'Now', sizes: ['s', 'm', 'l'], widths: { s: 176, m: 196, l: 272 },
+  const w = desk.add({ id: 'now', kind: 'panel', title: 'Now', pinned: true, sizes: ['s', 'm', 'l'], widths: { s: 176, m: 196, l: 272 },
     end: [mini], body: [ringBox, big, el('div', { class: 'line' }, el('span', {}, 'to target'), dist), say, detail, clock, alarm.root] });
   w.root.classList.add('now');
   let state = null;

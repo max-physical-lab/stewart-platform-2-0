@@ -39,7 +39,7 @@ export function library(desk) {
     return w;
   };
   td.tabs = {
-    /** id off the desk (true) or onto it (false); its panel's own show(on) still decides */
+    /** id off the desk (true) or onto it (false); its panel's own show(on) still decides. A pinned window is never taken off. */
     away(id, off) {
       if (on.has(id) === !off || wins.get(id)?.pinned) return;
       if (off) on.delete(id); else on.add(id);
@@ -49,6 +49,9 @@ export function library(desk) {
       listeners.forEach((fn) => fn(id));
     },
     isAway: (id) => !on.has(id),
+    /** on the desk and its panel wants it: its refusals are seen where they land (refusals.js). A window the desk does not hold (the top
+     *  bar, the console) is always shown */
+    isShown: (id) => { const r = wins.get(id); return !r || (on.has(id) && r.want); },
     /** id -> {title, on (on the desk), want (its panel shows it), why (what it waits for)} | null (no such window on this page) */
     item: (id) => { const r = wins.get(id); return r && !r.pinned && offered.get(id) !== false ? { title: r.title, on: on.has(id), want: r.want, why: r.why } : null; },
     /** {id: bool}: which windows this machine can use (main.js, from hello) */

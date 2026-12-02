@@ -59,3 +59,18 @@ test('a send that answers false is refused to onRefused and is not left asking',
   assert.equal(sent.length, 1);
   assert.equal(refused.length, 1);
 });
+
+// B3: a refusal of a closed (or waiting) owner lands on Now as well: the owner still records it for when it reopens
+test('a refusal of a window that is not shown (closed) reaches Now too; the owner records it; a shown owner alone takes it', () => {
+  const got = [];
+  const rec = (name) => (...a) => got.push([name, ...a]);
+  const windows = new Map(Object.entries({ target: { refused: rec('target') } }));
+  const shown = new Set();
+  const r = makeRefusals({ windows, fallback: rec('now'), mode: () => 'move', shown: (id) => shown.has(id) });
+  r.refused({ re: 'move', message: 'the host refused the Go: out of reach' });
+  assert.deepEqual(got, [['target', 'the host refused the Go: out of reach', undefined, 'move'], ['now', 'the host refused the Go: out of reach']], 'closed: the owner records it, Now shows it');
+  got.length = 0;
+  shown.add('target');
+  r.refused({ re: 'move', message: 'the host refused the Go: busy' });
+  assert.deepEqual(got, [['target', 'the host refused the Go: busy', undefined, 'move']], 'shown: the owner alone');
+});

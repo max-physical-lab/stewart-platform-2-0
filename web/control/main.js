@@ -169,7 +169,7 @@ function build(app, link, first) {
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
     calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])),
   });
-  const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf });
+  const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   const reload = reloadPrompt(); document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); desk.ready(); // bottom right

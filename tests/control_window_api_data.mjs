@@ -228,6 +228,7 @@ export const UNITS = {
     'now.alert',
     'makeRefusals',
     'now.alert',
+    'desk.tabs.isShown',
     'store.subscribe',
     'lock',
     'reloadPrompt',
@@ -387,7 +388,7 @@ export const UNITS = {
 
 // ---- the desk (win/desk.js through library.js), its tabs, and a desk window ----
 export const DESK = ['add', 'dispose', 'ready', 'reset', 'tabs'];
-export const DESK_TABS = ['away', 'isAway', 'item', 'offer', 'onChange'];
+export const DESK_TABS = ['away', 'isAway', 'isShown', 'item', 'offer', 'onChange'];
 export const DESK_WIN = ['body', 'root', 'show', 'size'];
 
 // ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----

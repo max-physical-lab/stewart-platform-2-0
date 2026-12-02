@@ -67,3 +67,10 @@ test('a Power card: a command the link refuses (send answers false) is a live al
   assert.ok(line, 'the refusal words are on the card');
   assert.equal(line.getAttribute('role'), 'alert');
 });
+
+// B3: the Now panel is pinned in the library (it is the page's fallback for a refusal: it cannot be closed)
+test('the Now panel asks the desk to pin it (no ×, always on the desk)', () => {
+  let opts = null;
+  nowPanel({ add: (o) => { opts = o; return { root: document.createElement('section') }; } });
+  assert.equal(opts.pinned, true);
+});

@@ -8,8 +8,9 @@ export { route };
 // A refused mode is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on the next frame, or
 // LATE_MS on when no frame comes (paused).
-// windows: Map id → window (defineWindow); fallback(text): the Now panel's alarm; mode(): this page's mode.
-export function makeRefusals({ windows, fallback, mode }) {
+// windows: Map id → window (defineWindow); fallback(text): the Now panel's alarm; mode(): this page's mode; shown(id): the window is on the
+// desk and its panel wants it. A refusal of a window that is not shown is said on Now as well: the owner records it too (for when it shows).
+export function makeRefusals({ windows, fallback, mode, shown = () => true }) {
   const LATE_MS = 300; // no frame comes (paused): judged anyway
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or LATE_MS on)
@@ -23,7 +24,7 @@ export function makeRefusals({ windows, fallback, mode }) {
     if (r.re === 'mode') modeRefused = performance.now();
     const id = route(r.re, r.action, r.widget), text = String(r.message ?? ''), owner = id ? windows.get(id) : null;
     if (owner) owner.refused(text, r.action, r.re);
-    else fallback(text);
+    if (!owner || !shown(id)) fallback(text);
   }
   const api = {
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)

@@ -83,3 +83,16 @@ test('a row\'s title follows its window: a re-added window\'s new title shows in
   assert.equal(rowOf(m, 'Drives'), undefined, 'the old title is gone');
   assert.ok(rowOf(m, 'Drives 2'), 'the row says the new one');
 });
+
+// B3: Now is pinned: it cannot be taken off the desk (no ×, no away()), and a window that is closed is not shown (tabs.isShown)
+test('Now is pinned: taken off the desk it stays on; a closed window is not shown; a shown one is', () => {
+  const td = library(desk);
+  td.add({ id: 'now', title: 'Now', pinned: true });
+  td.add({ id: 'target', title: 'Target' });
+  td.tabs.away('now', true);
+  assert.equal(td.tabs.isAway('now'), false, 'Now cannot be closed');
+  assert.equal(td.tabs.isShown('now'), true, 'on the desk and wanted: shown');
+  td.tabs.away('target', true);
+  assert.equal(td.tabs.isAway('target'), true, 'Target closes');
+  assert.equal(td.tabs.isShown('target'), false, 'a closed window is not shown');
+});

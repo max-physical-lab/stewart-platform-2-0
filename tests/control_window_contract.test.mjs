@@ -135,7 +135,9 @@ test('every verb row\'s refusal reaches its owner: the exact owner, and the exac
       // directly and checks the owner and its sink; the route (owner) is still asserted above for every row, stream included
       if (row.type === 'stream') W.get(owner).refused(m, row.action ?? null, row.type);
       else win.refusals.refused({ re: row.type, action: row.action ?? null, widget: row.widget ?? null, message: m });
-      assert.deepEqual(log.splice(0), sinkOf(owner, row, m), `${row.type}.${row.action ?? ''} [${row.widget ?? ''}] owned by ${owner}`);
+      // a refusal of a window that is not shown is said on Now too (refusals.js), after the owner's sink
+      const seenOnNow = owner !== null && row.type !== 'stream' && !win.desk.tabs.isShown(owner) ? [`now.alert(${JSON.stringify(m)})`] : [];
+      assert.deepEqual(log.splice(0), [...sinkOf(owner, row, m), ...seenOnNow], `${row.type}.${row.action ?? ''} [${row.widget ?? ''}] owned by ${owner}`);
       checked += 1;
     }
   } finally { undo.forEach((u) => u()); }
