@@ -1,7 +1,8 @@
 // The real-browser smoke (npm run test:smoke; run on felix via tools/run.sh, never in the default push gate).
 // Starts the SIM host (the emulator, `python -m host.server`) on a local port, loads /control.html in the system Chrome through
 // playwright-core (no browser download: channel 'chrome'), and asserts: the hello arrives (the live-session banner clears); every
-// desk window of the registry (DESK_IDS) is on the page and shown; one Run press gives its first visible change within one animation
+// desk window of the registry (DESK_IDS) is on the page, and shown or hidden for a reason the page's Components menu states (deskcheck.mjs,
+// unit-pinned by deskcheck.test.mjs); one Run press gives its first visible change within one animation
 // frame of the press (the page's own rAF clock). The planning-percent timeline of that Run is recorded.
 // Exit codes: 0 = pass, or SKIP with a printed reason when no Chrome exists (no browser here: nothing to test); 1 = the page or the host
 // failed (a real failure, never a skip); 2 = the host could not start (stale assets, port in use): see its own log.
@@ -11,7 +12,8 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
+import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
+import { classifyDesk, summarize } from './deskcheck.mjs';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -67,13 +69,21 @@ try {
   const absent = liveNodes.filter((n) => !n.present || !n.inTree).map((n) => n.role);
   if (absent.length) throw new Error(`console live node(s) not in the accessibility tree: ${absent.join(', ')}`);
 
-  // 4. every desk window of the registry is on the page and shown
+  // 4. every desk window of the registry is on the page; shown, or hidden for a reason the page's own Components menu states (deskcheck.mjs)
   const windows = await page.evaluate((ids) => ids.map((id) => {
     const s = document.getElementById(`win-${id}`);
-    return { id, present: !!s, shown: !!s && !s.hidden && s.getBoundingClientRect().width > 0 };
+    return { id, title: s?.querySelector('.head .name')?.textContent ?? null, present: !!s, shown: !!s && !s.hidden && s.getBoundingClientRect().width > 0 };
   }), DESK_IDS);
-  const missing = windows.filter((w) => !w.present || !w.shown).map((w) => w.id);
-  if (missing.length) throw new Error(`desk windows not visible: ${missing.join(', ')}`);
+  await page.locator('.lib-fab').click(); // the Components menu: its rows carry each hidden window's reason (library.js: waits / off / not offered)
+  await page.waitForSelector('#lib-pop:not([hidden])', { timeout: 10000 });
+  const rows = await page.evaluate(() => [...document.querySelectorAll('#lib-pop button.libitem')].map((b) => {
+    const wait = b.querySelector('.wait')?.textContent ?? '';
+    return { name: (b.textContent ?? '').replace(wait, '').trim(), pressed: b.getAttribute('aria-pressed') === 'true', na: b.classList.contains('na'), wait: wait.replace(/^waits:\s*/, ''), hidden: b.hidden };
+  }));
+  await page.keyboard.press('Escape'); // the menu off the Run button
+  const { table, problems } = classifyDesk(windows, rows, defaultOf());
+  if (problems.length) throw new Error(`desk check: ${problems.join('; ')}`);
+  const desk = summarize(table);
 
   // 5. one Run press: the first visible change, in frames of the page's own rAF clock
   await page.evaluate(() => {
@@ -102,10 +112,11 @@ try {
   const { first, timeline } = await page.evaluate(() => ({ first: window.__first, timeline: window.__timeline }));
   if (!first) throw new Error('no visible change after the Run press');
   if (first.frame > 1) throw new Error(`first visible feedback ${first.frame} frames after the press (limit 1)`);
-  console.log(`PASS test:smoke: Run -> first visible feedback at frame +${first.frame} (${first.ms.toFixed(0)} ms); ${DESK_IDS.length} desk windows shown; ${pageErrors.length} page errors`);
+  console.log(`PASS test:smoke: Run -> first visible feedback at frame +${first.frame} (${first.ms.toFixed(0)} ms); ${DESK_IDS.length} desk windows: ${desk}; ${pageErrors.length} page errors`);
   if (RECORD) {
     mkdirSync(RECORD, { recursive: true });
-    writeFileSync(join(RECORD, 'run-feedback.json'), JSON.stringify({ first, timeline, windows, pageErrors }, null, 2));
+    writeFileSync(join(RECORD, 'desk.json'), JSON.stringify({ table, rows }, null, 2));
+    writeFileSync(join(RECORD, 'run-feedback.json'), JSON.stringify({ first, timeline, pageErrors }, null, 2));
     await page.screenshot({ path: join(RECORD, 'run-feedback.jpg'), type: 'jpeg', quality: 80 });
   }
   if (pageErrors.length) throw new Error(`page errors: ${pageErrors.slice(0, 3).join(' | ')}`);
