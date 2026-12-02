@@ -19,19 +19,15 @@
 // What the target does to the machine is the mode's business (main.js).
 import { SOFT, current } from './band.js';
 import { makeTarget } from './target.js';
+import { AXES, usableReach } from './poseaxes.js';
 import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
 import { inlineNote, reasonLine, stateWord } from './notice/index.js';
 
-// The axes; each slider's track spans the machine's reach along it: the motion
-// space's certified extremes (hello.space, motion_space.json extents), from home.
-const AXES = [['x', 'mm'], ['y', 'mm'], ['z', 'mm'], ['roll', '°'], ['pitch', '°'], ['yaw', '°']];
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
 const ADOPT_MS = 250; // an adopted target asks for its walls once it has rested this long
-// a reach the tracks can take: two ends, each one finite number per axis (a missing or null entry is not one)
-const usableReach = (r) => Array.isArray(r) && r.length === 2 && r.every((v) => Array.isArray(v) && v.length === AXES.length && v.every(Number.isFinite));
 const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
