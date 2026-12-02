@@ -127,8 +127,14 @@ def progress(rec: dict | None, stages: list[dict], current: int | None = None) -
     save(rec)
 
 
-def finish(rec: dict | None, status_state: str) -> None:
+def finish(rec: dict | None, status_state: str, resumable: bool = False) -> None:
+    """The run's end. `resumable`: the run was stopped by SIGTERM (a machine stop, or a kill): it stays `running` with no live runner, which is
+    what resume() relaunches (a shutdown's SIGTERM comes before any SIGKILL, so the record must not say the run ended)."""
     if rec is None:
+        return
+    if resumable:
+        rec.update(note="stopped by SIGTERM (shutdown or a kill): resume relaunches it", current=None)
+        save(rec)
         return
     rec["state"] = {"done": "done", "interrupted": "interrupted"}.get(status_state, "failed")
     rec["ended"] = round(time.time(), 1)

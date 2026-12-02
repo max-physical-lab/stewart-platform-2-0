@@ -199,6 +199,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
             log_errors.append(f"closing the log: {e}")
     if interrupted:
         s["state"] = "interrupted"
+        s["signal"] = interrupted[0]
         return 128 + interrupted[0]
     if log_errors:
         s["log_error"] = "; ".join(log_errors)
@@ -349,7 +350,10 @@ def run(name: str, cmds: list[str], out: Path, first: int = 1, tick: float = 30.
         raise
     finally:
         reg.unlink(missing_ok=True)
-    jobrec.finish(rec, st.data["state"])
+    # A stop by SIGTERM is a machine stop (shutdown, logout) or a kill: the run stays resumable (resume relaunches it from the stage it was in).
+    # A SIGINT (Ctrl-C, kill -INT) is the deliberate stop: interrupted, and never relaunched.
+    stopped_by_term = any(s.get("signal") == signal.SIGTERM for s in st.data["stages"])
+    jobrec.finish(rec, st.data["state"], resumable=stopped_by_term)
     return rc
 
 

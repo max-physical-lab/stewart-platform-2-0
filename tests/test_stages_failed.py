@@ -2,6 +2,7 @@
 it); a record resumed MAX_RESUMES times that dies again is not relaunched. In process, with the state dir under a temp dir."""
 
 import importlib.util
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -90,3 +91,26 @@ def test_the_chain_count_survives_the_relaunch_so_max_resumes_stops_a_resume_loo
     assert len(relaunched) == jobrec.MAX_RESUMES
     assert jobrec.load(relaunched[-1])["resumes"] == jobrec.MAX_RESUMES
     assert jobrec.load_all()[-1]["state"] == "failed"
+
+
+def test_a_sigterm_stop_leaves_the_run_resumable_and_a_sigint_stop_does_not(tmp_path, monkeypatch):
+    """A machine shutdown sends SIGTERM to user processes before SIGKILL: a run stopped that way must stay `running` (resume relaunches it), as a
+    crash does. Ctrl-C (SIGINT) is the deliberate stop: `interrupted`, never relaunched. The stage signals its runner ($PPID) only once run_stage
+    has installed its handlers (the ready file is written by the install itself): a signal before that would kill the test process."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    real_signal = signal.signal
+    for sig, want in (("TERM", "running"), ("INT", "interrupted")):
+        rid, ready = f"sig-{sig.lower()}", tmp_path / f"ready-{sig}"
+
+        def installing(signum, handler, _ready=ready):
+            old = real_signal(signum, handler)
+            if signum == signal.SIGINT and callable(handler):  # run_stage installs TERM then INT
+                _ready.touch()
+            return old
+
+        monkeypatch.setattr(stages.signal, "signal", installing)
+        cmd = f"while [ ! -e {ready} ]; do sleep 0.05; done; kill -{sig} $PPID; sleep 30"
+        stages.run("sigprobe", [cmd], tmp_path / rid, cwd=ROOT, record=True, record_id=rid)
+        monkeypatch.setattr(stages.signal, "signal", real_signal)
+        rec = jobrec.load(rid)
+        assert rec["state"] == want, (sig, rec["state"], rec.get("note"))
