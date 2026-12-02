@@ -3,6 +3,7 @@ the admission guard for a Follow turned on, and the Stop's freeze of the trim an
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from typing import Any
 
 POWER_STOP = ("power", "stop")  # the key of the power Stop (verbs.rows): a power Stop holds a pending token until its state is applied
@@ -41,7 +42,9 @@ class StopGate:
         token is taken with the Stop's epoch bump, so a drive checked before the Stop cannot be admitted after it: round 9 BLOCK 2); a Stop closes
         Follow and freezes the trim FIRST, then bumps the epoch (a power Stop takes its token with the bump). Returns the refusal's words, or None
         when admitted (`_admitted` holds its epoch)."""
-        with self._stops:
+        runner = getattr(getattr(self, "session", None), "runner", None)  # a Stop's freeze is written under the runner's lock, where a drive's
+        # install thaws the trim: the order is the runner's, then the admission's (round 9 nit 5; caltrim takes the same order)
+        with (runner.lock if is_stop and runner is not None else nullcontext()), self._stops:
             if not is_stop and self._stop_tokens > 0 and msg.get("type") in self.policy.drives:
                 return PENDING_WHY
             if is_stop:

@@ -267,3 +267,32 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
     assert seen["admitted_during_check"] is False, "a Stop was admitted between an increment's check and its zero write"
     assert done.wait(5), "the Stop was never admitted"
     assert seen["cal_at_admission"] is not None, "the Stop was admitted before the increment's zero was written"
+
+
+def test_a_stops_freeze_is_written_under_the_runners_lock_the_drive_installs_thaw_under(monkeypatch):
+    """Round 9 nit 5: a Stop's freeze is written under the runner's lock (the drive's install thaws the trim under it, then takes the admission
+    lock: R then S). While an install holds the runner's lock, the Stop's admission waits: the freeze is never written in the middle of an
+    install, so the final state is the Stop's (frozen) whichever of the two runs first."""
+    import time
+
+    from host.served import reallive
+    from host.served.realstops import StopQueue
+    from host.contract import verbs
+    from tests.livestub import real_live
+
+    runner_lock = threading.Lock()
+    host = SimpleNamespace(trim_frozen=False)
+    session = SimpleNamespace(runner=SimpleNamespace(lock=runner_lock), host=host, log=SimpleNamespace(add=lambda *a, **k: None))
+    live = real_live(session, lambda msg: None)
+    live.policy = verbs.policy_for("real")
+    live.vision = None
+    live._stop_queue = StopQueue(run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)  # (the Stop's call is not the test's)
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
+    runner_lock.acquire()  # a drive's install (or a tick) is under way
+    t = threading.Thread(target=live.command, args=({"type": "power", "action": "stop"}, 1), daemon=True)
+    t.start()
+    time.sleep(0.2)
+    assert host.trim_frozen is False, "the Stop's freeze was written while the runner's lock was held (not ordered with the install)"
+    runner_lock.release()
+    t.join(5)
+    assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop's admission did not freeze and bump once the lock was free"
