@@ -37,8 +37,6 @@ from host.base.refused import Refused
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 
 
-
-
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
     settle_error: str | None = None  # why the last Stop's trim zero was not saved (calwrites.settle_trim); None: it was, or there was no trim
@@ -117,9 +115,21 @@ class Engine:
         th0 = self.theta(self.c_deg)
         msg = self.m.msg
         self.runner.period.mark()  # the loop window of this run: its end line carries it
-        run.begin(self.clock.now(), th0, self.runs_dir, zero_deg=self.zero_deg.tolist(), turns=list(self.s.calib.turns), fw=msg.fw if msg else None,
-                  cfg=msg.cfg if msg else None, link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
-                  machine=self.machine, scale=self.clock.scale, git=self.git, calibration_sha=self._calib_sha, hz=self.runner.rate)
+        run.begin(
+            self.clock.now(),
+            th0,
+            self.runs_dir,
+            zero_deg=self.zero_deg.tolist(),
+            turns=list(self.s.calib.turns),
+            fw=msg.fw if msg else None,
+            cfg=msg.cfg if msg else None,
+            link_log=f"{self.link_log} (+ .raw.N: every byte of the wire)",
+            machine=self.machine,
+            scale=self.clock.scale,
+            git=self.git,
+            calibration_sha=self._calib_sha,
+            hz=self.runner.rate,
+        )
         self.s.log.add("run", phase="running", to=np.asarray(run.start.to).tolist(), dur=run.dur, th0=th0.tolist(), file=run.file)
 
     def run_end(self, phase: str, why: str = "") -> None:
@@ -170,6 +180,39 @@ class Engine:
         self.installed(epoch)
 
     on_install = None  # the served rig's install hook (realbuild.attach: the Stop's freeze thaws through it); None: nothing thaws
+    # The attributes an Engine owns, declared here so a new one is a decision (tests/test_crank_install_choke.py checks every write under host/ against
+    # these two lists). DRIVE_STATE: an install writes a value into these, a stop or a release clears them; each write goes through an enumerated
+    # install. NON_DRIVE_STATE: everything else the Engine assigns, and what the crank modules write on it (settle_error).
+    DRIVE_STATE = ("run", "ramp_deg", "stream_rad", "recovering")
+    NON_DRIVE_STATE = (
+        "_calib_sha",
+        "c_deg",
+        "clock",
+        "enabling",
+        "git",
+        "held_deg",
+        "last_stat",
+        "link_log",
+        "lock",
+        "m",
+        "machine",
+        "make_run",
+        "mode",
+        "note",
+        "persist_zero",
+        "rebased",
+        "run_seq",
+        "runner",
+        "runs_dir",
+        "s",
+        "setpoint",
+        "settle",
+        "settle_error",
+        "snap",
+        "task",
+        "zero_deg",
+    )
+
     def installed(self, epoch: int) -> None:
         """The one choke point of a crank drive install (start_run, start_move, stream_target, and recover in rigverbs.run): the Stop's trim
         freeze thaws here, unless a Stop came since `epoch` (the command's admission: StopAdmission.thaw_if_no_stop). A new install path calls it,
@@ -297,8 +340,7 @@ class Engine:
     def _record_tick(self, t: float, st, r, c, run, th_cmd) -> None:
         """A tick that stayed within its limits: the run's file takes it, and a run ends `done` at its last tick."""
         if run and run.recording:
-            run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives),
-                     fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
+            run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives), fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
         if run and run.active and run.prog >= run.dur:
             self.run_end("done")
 
@@ -325,7 +367,7 @@ class Engine:
     def _ramp_tick(self, t: float, ramp: dict, r) -> None:
         """One tick of the min-jerk move or trim `ramp` (ramp_deg); the ramp ends at its last tick."""
         if ramp["t0"] is None:  # its clock starts at its first tick, on the tick's time (the guard's): a ramp made long before a late
-            ramp["t0"] = t      # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
+            ramp["t0"] = t  # tick, or read on clock.now() mid-tick, is a step the guard reads as an acceleration
         u = min(1.0, max(t - ramp["t0"], 0.0) / ramp["T"])
         self.c_deg = ramp["c0_deg"] + ramp["dq_deg"] * min_jerk(u)[0]
         if u >= 1.0:
@@ -371,6 +413,7 @@ class Engine:
     def refresh_status(self, st, r) -> None:
         if self.clock.now() - self.last_stat >= 0.2:  # the page's legs block (host/cranklevel/rigfold.py snapshot), five times a second
             self.last_stat, self.snap = self.clock.now(), snapshot(self, st, r)
+
 
 def fmt(th) -> str:
     return " ".join("%.1f" % x for x in th)

@@ -23,24 +23,12 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "host"
 
 # the install call sites, enumerated from the code (file, enclosing function): a new one must be added here, and thaw through the choke
-START_CALLS = {
-    ("host/cranklevel/rigverbs.py", "move"),
-    ("host/cranklevel/rigverbs.py", "script"),
-    ("host/cranklevel/rigverbs.py", "stream"),
-    ("host/calrun/boardrec.py", "_run"),
-}
+START_CALLS = {("host/cranklevel/rigverbs.py", "move"), ("host/cranklevel/rigverbs.py", "script"), ("host/cranklevel/rigverbs.py", "stream"), ("host/calrun/boardrec.py", "_run")}
 RECOVER_CALLS = {("host/cranklevel/rigverbs.py", "run")}  # recover.begin is an install: the choke is called right after it
 # the thaw call sites: the choke (the platform's drive and trial installs, each under its own lock) and nothing else
-THAW_CALLS = {
-    ("host/served/reallive.py", "drive"),
-    ("host/served/realmodes.py", "install_trial"),
-}
+THAW_CALLS = {("host/served/reallive.py", "drive"), ("host/served/realmodes.py", "install_trial")}
 # the platform's installs go through drive() or the trial install; the crank's through Engine.installed (the one choke)
-PLATFORM_DRIVE_CALLERS = {
-    ("host/served/realscripts.py", "start"),
-    ("host/served/realmove.py", "start"),
-    ("host/session/streamverb.py", "_platform"),
-}
+PLATFORM_DRIVE_CALLERS = {("host/served/realscripts.py", "start"), ("host/served/realmove.py", "start"), ("host/session/streamverb.py", "_platform")}
 
 
 def _calls(rel_path: str, attr_names: set[str]) -> set[tuple[str, str]]:
@@ -93,11 +81,11 @@ def test_the_crank_choke_is_wired_by_the_served_rig():
 
 # ---- behaviour: each enumerated install through its real handler and the real Engine ----
 
+
 def _served(tmp_path, machine: Machine):
     live = real_live(None, lambda msg: None)
     host = SimpleNamespace(trim_frozen=False, mode=None, cal=None, trim=None, setpoint=np.zeros(6))
-    live.session = SimpleNamespace(host=host, machine=None, runner=SimpleNamespace(lock=threading.RLock()),
-                                   calib=SimpleNamespace(rev=7), geom=None, log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = SimpleNamespace(host=host, machine=None, runner=SimpleNamespace(lock=threading.RLock()), calib=SimpleNamespace(rev=7), geom=None, log=SimpleNamespace(add=lambda *a, **k: None))
     live.vision = None
     eng = engine(tmp_path, machine, _calib(tmp_path))
     eng.run_seq = 0
@@ -109,6 +97,7 @@ def _served(tmp_path, machine: Machine):
 def _calib(tmp_path):
     from tests.calfixtures import GOOD
     from host.link import calmodel
+
     return calmodel.validate(GOOD)
 
 
@@ -146,6 +135,7 @@ def test_a_crank_script_thaws_the_freeze(tmp_path, monkeypatch):
 
 def test_a_crank_recover_thaws_the_freeze(tmp_path, monkeypatch):
     from host.safety import recover
+
     monkeypatch.setattr(recover, "_qok", lambda eng: 0)  # (a fault with no leg angle valid: the recover has work)
     live, host, eng = _served(tmp_path, Machine(state="fault"))
     _stop(live)
@@ -158,69 +148,112 @@ def test_a_board_record_run_thaws_the_freeze(tmp_path):
     live, host, eng = _served(tmp_path, Machine())
     eng.make_run = lambda req, dur, seq: _run_stub()
     _stop(live)
-    rec = boardrec.Record(name="t", epoch=live.stops.epoch, eng=eng, lock=eng.lock, camd=lambda path: {"ok": True}, th_pose0=np.zeros(6),
-                          blocks=[np.zeros((1, 6))], poses=1, scale=0.5, calib_rev=7, rig_sha=None, dir=tmp_path,
-                          check_stop=lambda: live.stops.check(live.stops.epoch))
+    rec = boardrec.Record(
+        name="t",
+        epoch=live.stops.epoch,
+        eng=eng,
+        lock=eng.lock,
+        camd=lambda path: {"ok": True},
+        th_pose0=np.zeros(6),
+        blocks=[np.zeros((1, 6))],
+        poses=1,
+        scale=0.5,
+        calib_rev=7,
+        rig_sha=None,
+        dir=tmp_path,
+        check_stop=lambda: live.stops.check(live.stops.epoch),
+    )
     rec._run()
     assert host.trim_frozen is False, "a board record's run did not thaw the Stop's freeze"
     assert rec.runs, "the record started no run"
 
 
-# #177: the guards above key on call names, so a drive install that writes the drive state directly (no start_* call, no installed())
-# passes them. The drive state is derived: an attribute an install (an Engine method that calls installed, or recover's climb) sets to a value
-# and that rests at None (Engine's constructor, or a clear anywhere under host/). Every write of a value to one of them must sit in a writer
-# listed here, so a new one (a jog that sets ramp_deg) fails until it is listed and reaches the choke.
+# #177 / #186: the drive state is declared in Engine (DRIVE_STATE, NON_DRIVE_STATE, host/cranklevel/rigengine.py). The guards read those
+# declarations from the AST. Every attribute an Engine owns, and every attribute a host module writes on an engine (eng.x, self.eng.x), must be
+# declared; a write of a value to a drive-state attribute, anywhere under host/, must sit in an enumerated writer. A new field is a decision.
 DRIVE_STATE_WRITERS = {
     ("host/cranklevel/rigengine.py", "start_run"),
     ("host/cranklevel/rigengine.py", "start_move"),
     ("host/cranklevel/rigengine.py", "stream_target"),
-    ("host/safety/recover.py", "begin"),  # recover's install is the choke's: installed() right after (rigverbs.run)
+    ("host/safety/recover.py", "begin"),  # recover's install sets recovering; installed() follows it in rigverbs.run (the choke)
     ("host/safety/recover.py", "step"),  # the climb sets recovering
     ("host/calrun/calwrites.py", "trim"),  # a calibration trim's ramp: refused while a Stop froze the trim (trim_check), no thaw
 }
 
 
-def _assigns(node: ast.AST) -> list[tuple[str, bool]]:
-    """(attribute, set to None?) for each attribute an assignment or annotated assignment writes, tuple targets paired with tuple values."""
-    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Attribute):
-        return [(node.target.attr, node.value is None or (isinstance(node.value, ast.Constant) and node.value.value is None))]
-    if not isinstance(node, ast.Assign):
+def _declared(name: str) -> tuple[str, ...]:
+    """The string tuple Engine declares as `name` (read from the AST: the declaration is the source of truth)."""
+    tree = ast.parse((ROOT / "host/cranklevel/rigengine.py").read_text(encoding="utf-8"))
+    engine = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Engine")
+    for node in engine.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == name for t in node.targets):
+            assert isinstance(node.value, ast.Tuple), f"Engine.{name} is not a literal tuple"
+            return tuple(str(e.value) for e in node.value.elts if isinstance(e, ast.Constant) and isinstance(e.value, str))
+    raise AssertionError(f"Engine declares no {name}")
+
+
+def _assigned_attrs(node: ast.AST) -> list[ast.Attribute]:
+    """Every attribute an assignment (plain, annotated or augmented) writes, tuple targets included."""
+    if isinstance(node, ast.Assign):
+        targets = node.targets
+    elif isinstance(node, (ast.AnnAssign, ast.AugAssign)):
+        targets = [node.target]
+    else:
         return []
-    out: list[tuple[str, bool]] = []
-    for tgt in node.targets:
-        if isinstance(tgt, ast.Tuple) and isinstance(node.value, ast.Tuple) and len(tgt.elts) == len(node.value.elts):
-            pairs = zip(tgt.elts, node.value.elts, strict=True)
-        else:
-            pairs = [(t, node.value) for t in (tgt.elts if isinstance(tgt, ast.Tuple) else [tgt])]
-        for t, v in pairs:
+    out = []
+    for tgt in targets:
+        for t in tgt.elts if isinstance(tgt, ast.Tuple) else [tgt]:
             if isinstance(t, ast.Attribute):
-                out.append((t.attr, isinstance(v, ast.Constant) and v.value is None))
+                out.append(t)
     return out
 
 
-def _trees() -> dict[Path, ast.AST]:
+def _value_writes(node: ast.AST) -> set[str]:
+    """The attributes an assignment sets to a value other than None (a bare None is a clear; an augmented assignment is a write)."""
+    if isinstance(node, ast.AnnAssign):
+        return {t.attr for t in _assigned_attrs(node) if node.value is not None and not _is_none(node.value)}
+    if isinstance(node, ast.Assign):
+        return {t.attr for tgt in node.targets for t, v in _target_values(tgt, node.value) if isinstance(t, ast.Attribute) and not _is_none(v)}
+    return {t.attr for t in _assigned_attrs(node)}
+
+
+def _target_values(tgt: ast.expr, value: ast.expr) -> list[tuple[ast.expr, ast.expr]]:
+    """Each target paired with the value it receives (tuple targets paired with tuple values)."""
+    if isinstance(tgt, ast.Tuple) and isinstance(value, ast.Tuple) and len(tgt.elts) == len(value.elts):
+        return list(zip(tgt.elts, value.elts, strict=True))
+    return [(t, value) for t in (tgt.elts if isinstance(tgt, ast.Tuple) else [tgt])]
+
+
+def _is_none(v: ast.expr) -> bool:
+    return isinstance(v, ast.Constant) and v.value is None
+
+
+def _is_engine_base(base: ast.expr) -> bool:
+    return (isinstance(base, ast.Name) and base.id == "eng") or (isinstance(base, ast.Attribute) and base.attr == "eng")
+
+
+def _host_trees() -> dict[Path, ast.AST]:
     return {p: ast.parse(p.read_text(encoding="utf-8")) for p in HOST.rglob("*.py")}
 
 
-def _drive_state(trees: dict[Path, ast.AST]) -> set[str]:
-    installs: set[str] = set()
-    for path, tree in trees.items():
-        for fn in ast.walk(tree):
-            if not isinstance(fn, ast.FunctionDef):
-                continue
-            calls_installed = any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "installed" for n in ast.walk(fn))
-            climb = path.name == "recover.py" and fn.name == "step"
-            if (path.name == "rigengine.py" and calls_installed) or climb:
-                installs |= {a for n in ast.walk(fn) for a, is_none in _assigns(n) if not is_none}
-    rests: set[str] = {a for tree in trees.values() for n in ast.walk(tree) for a, is_none in _assigns(n) if is_none}
-    return installs & rests
+def test_every_engine_attribute_and_engine_write_is_declared():
+    """#186: an attribute the Engine assigns (self.x), or a host module writes on an engine (eng.x), is declared drive or non-drive state."""
+    drive, non = _declared("DRIVE_STATE"), _declared("NON_DRIVE_STATE")
+    assert not set(drive) & set(non), f"declared both drive and non-drive: {sorted(set(drive) & set(non))}"
+    declared = set(drive) | set(non)
+    owned = {
+        t.attr
+        for t in (a for n in ast.walk(ast.parse((ROOT / "host/cranklevel/rigengine.py").read_text(encoding="utf-8"))) for a in _assigned_attrs(n))
+        if isinstance(t.value, ast.Name) and t.value.id == "self"
+    }
+    written = {t.attr for tree in _host_trees().values() for n in ast.walk(tree) for t in _assigned_attrs(n) if _is_engine_base(t.value)}
+    undeclared = sorted((owned | written) - declared)
+    assert not undeclared, f"Engine attributes not declared as drive or non-drive state (declare them in Engine): {undeclared}"
 
 
 def test_the_drive_state_is_written_only_by_the_enumerated_installs():
-    """#177: a function that writes a value into the drive state (ramp_deg, stream_rad, run, recovering, ...) is an install: it is listed."""
-    trees = _trees()
-    fields = _drive_state(trees)
-    assert {"run", "ramp_deg", "stream_rad", "recovering"} <= fields, f"the derived drive state lost a field: {sorted(fields)}"
-    writers = {(str(p.relative_to(ROOT)), fn.name) for p, tree in trees.items() for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef)
-               for n in ast.walk(fn) if any(a in fields and not is_none for a, is_none in _assigns(n))}
-    assert writers == DRIVE_STATE_WRITERS, f"drive-state writers changed (a new install must reach installed() and be listed): {sorted(writers ^ DRIVE_STATE_WRITERS)}"
+    """#177: a write of a value to a declared drive-state attribute, anywhere under host/, is an install: it is listed here."""
+    drive = set(_declared("DRIVE_STATE"))
+    assert {"run", "ramp_deg", "stream_rad", "recovering"} <= drive, f"the declared drive state lost a field: {sorted(drive)}"
+    writers = {(str(p.relative_to(ROOT)), fn.name) for p, tree in _host_trees().items() for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for n in ast.walk(fn) if _value_writes(n) & drive}
+    assert writers == DRIVE_STATE_WRITERS, f"drive-state writers changed (an install must reach installed() and be listed): {sorted(writers ^ DRIVE_STATE_WRITERS)}"
