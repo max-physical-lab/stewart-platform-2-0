@@ -10,10 +10,10 @@ within `--stage-max`). Every `missing[].code` is a key of CODES.
 
 from __future__ import annotations
 
-import contextlib
 import json
+import threading
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
 from core import paths
@@ -41,12 +41,11 @@ CODES = {
     "planner": "the planner process is not alive or not warm",
     "stage_max": "past this deploy's --stage-max",
     "lag": "the ball's lag fit failed",
+    "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
 HINTS: dict[str, str] = {}  # code -> a host.client command line that resolves it (none yet: test_every_hint_parses checks each one)
 STEP_NEEDS: dict[str, tuple[str, ...]] = {}  # mode -> calibration steps it needs; balance (S2) runs at its bring-up tier without them
 BALLS: dict[str, tuple[str, ...]] = {}  # mode -> the balls it takes (unlisted: any)
-_rev = [0]  # the revision of the last document (report): it moves when the content does, never by itself
-_last: list[str | None] = [None]  # the content of the last document (its JSON without rev)
 
 
 class _MissingCore(TypedDict):
@@ -96,8 +95,10 @@ class RunnerLike(Protocol):
 
 
 class HostLike(Protocol):
-    """The host's facts the readiness reads: why the pose is unknown (None: it is not) and the mode it runs."""
+    """The host's facts the readiness reads: why the pose is unknown (None: it is not), its camera report when the camera saw the plate
+    (host.lost_camera; None otherwise), and the mode it runs."""
     lost: str | None
+    lost_camera: object
     mode: object
 
 
@@ -127,6 +128,7 @@ class Snapshot:
     planner: bool = False  # the twin (plan and lag fit) is built
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
+    unread: str | None = None  # a read that failed (the calibration file, the session): every mode that needs it is refused with this error
 
 
 def _missing(code: str, why: str | None = None, step: str | None = None) -> Missing:
@@ -149,6 +151,8 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         return [] if mode == "idle" else [_missing("rig", f"rig {snap.rig}: no platform")]
     if mode in RUNS:
         return []
+    if snap.unread is not None:  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
+        return [_missing("unreadable", snap.unread)]
     out: list[Missing] = []
     if snap.power != "on":
         out.append(_missing("power", f"the machine is {snap.power}: Enable it first"))
@@ -219,25 +223,44 @@ def snapshot(live: LiveLike) -> Snapshot:
     s: SessionLike | None = getattr(live, "session", None)
     if s is None:
         return snap
-    with contextlib.suppress(Exception):
-        doc = CalStore(paths.calibration_path()).read()
-        steps: dict[str, str] = {}
-        with contextlib.suppress(Exception):
-            from host.cal.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
+    try:
+        return _session_snapshot(snap, s, kind)
+    except Exception as e:  # noqa: BLE001 a read that fails is the machine's refusal, with its error: never a default power (off) blamed
+        return replace(snap, unread=f"{type(e).__name__}: {e}")
 
-            cf = CalFile(paths.calibration_path(), kind=doc.get("kind", kind))
-            steps = {st: cf.status(st) for st in STEPS}
-        twin: Sequence[TiltPlant] | None = s._twin  # pyright: ignore[reportPrivateUsage] (the built twin; None before the first Balance, not a lazy build)
-        cap, why = _cap(twin)
-        sensor = s.runner.sensor
-        snap = Snapshot(kind=kind, rig=rig, power=s.status().state, lost=s.host.lost, busy=_busy(s),
-                        steps=steps,
-                        camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
-                        ball=s.ball, stage_max=stage_max, planner=twin is not None,
-                        tilt_cap=cap, tilt_why=why,
-                        sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
-                        ladder=snap.ladder)
-    return snap
+
+def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
+    """The session's facts and the calibration's (read by _calibration); raises on a read that fails (snapshot says why)."""
+    doc, steps = _calibration(kind)
+    twin: Sequence[TiltPlant] | None = s._twin  # pyright: ignore[reportPrivateUsage] (the built twin; None before the first Balance, not a lazy build)
+    cap, why = _cap(twin)
+    sensor = s.runner.sensor
+    return replace(snap, power=s.status().state, lost=_pose_lost(s.host), busy=_busy(s), steps=steps,
+                   camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
+                   ball=s.ball, planner=twin is not None, tilt_cap=cap, tilt_why=why,
+                   sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")))
+
+
+def _calibration(kind: str) -> tuple[dict, dict[str, str]]:
+    """The calibration file (its object) and the bring-up steps' status in it. Raises when it cannot be read."""
+    from host.cal.calfile import STEPS, CalFile  # the bring-up file's own status (stale: DEPENDS, PRODUCES)
+
+    path = paths.calibration_path()
+    doc = CalStore(path).read()
+    cf = CalFile(path, kind=doc.get("kind", kind))
+    return doc, {st: cf.status(st) for st in STEPS}
+
+
+POSE_CAMERA = ("the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)")
+
+
+def _pose_lost(host: HostLike) -> str | None:
+    """The pose's reason for the document: the same words every frame while the pose stays lost. host.lost carries the camera's pose and
+    its age (they change every frame: the frame carries them), so a camera-seen loss says the words here; a document whose words do not
+    change is not pushed again (realframe/readypush)."""
+    if host.lost is None:
+        return None
+    return POSE_CAMERA if getattr(host, "lost_camera", None) is not None else host.lost
 
 
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:
@@ -257,15 +280,40 @@ def _busy(s: SessionLike) -> bool:
     return isinstance(s.host.mode, ScriptRun)
 
 
-def report(live: LiveLike) -> Readiness:
-    """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list."""
+class Revisions:
+    """One live's readiness revisions. The revision moves when the document's content does (a repeat keeps it), so the page's `newer`
+    and the push's change test agree. Each live owns one (host/served/readypush.py): the hello and the frame thread stamp through its lock."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._rev = 0
+        self._key: str | None = None
+
+    def stamp(self, body: Mapping[str, object]) -> int:
+        key = json.dumps(body, sort_keys=True)
+        with self._lock:
+            if key != self._key:
+                self._rev += 1
+                self._key = key
+            return self._rev
+
+
+def _mode_view(snap: Snapshot, mode: str) -> StageView:
+    """One mode's view. A rule that cannot be read (a file it reads is corrupt) refuses that mode with the read error as its reason: the
+    document is still whole, and the other modes are unaffected."""
+    try:
+        return _stage_view(snap, mode, missing(snap, mode))
+    except Exception as e:  # noqa: BLE001 the read error is the mode's refusal, its words (code unreadable), not a dead document
+        return {"ok": False, "stage": stage_of(mode, snap.camera != "none"), "tier": None, "scale": None, "tiltCapDeg": None,
+                "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")]}
+
+
+def report(live: LiveLike, revs: Revisions) -> Readiness:
+    """The readiness document of `live`'s machine: every mode's ok, stage, tier, scale, tilt cap and missing list. Its rev is `revs`'s:
+    it moves only when the content does."""
     snap = snapshot(live)
-    modes = {m: _stage_view(snap, m, missing(snap, m)) for m in MODES}
-    key = json.dumps({"kind": snap.kind, "rig": snap.rig, "modes": modes}, sort_keys=True)  # a report that repeats the last keeps its revision
-    if key != _last[0]:
-        _rev[0] += 1
-        _last[0] = key
-    return {"rev": _rev[0], "kind": snap.kind, "rig": snap.rig, "modes": modes}
+    modes = {m: _mode_view(snap, m) for m in MODES}
+    return {"rev": revs.stamp({"kind": snap.kind, "rig": snap.rig, "modes": modes}), "kind": snap.kind, "rig": snap.rig, "modes": modes}
 
 
 def require(snap: Snapshot, mode: str, msg: Mapping[str, object]) -> tuple[str | None, str | None, float | None]:

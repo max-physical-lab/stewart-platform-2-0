@@ -13,6 +13,11 @@ from host.served import realframe, reallive
 from host.session import modegate
 
 
+def _rep(live):
+    return modegate.report(live, modegate.Revisions())
+
+
+
 def _snap(power: str) -> modegate.Snapshot:
     """A real machine, ready for S1 (balance, no camera), its power as given."""
     return modegate.Snapshot(kind="real", rig="platform", power=power, tilt_cap=2.4, planner=True, stage_max="S1", sig="abc")
@@ -20,7 +25,7 @@ def _snap(power: str) -> modegate.Snapshot:
 
 def _live(snap_of) -> SimpleNamespace:
     """A stand-in for the served live: only what realframe.readiness_push and RealLive._frames read."""
-    return SimpleNamespace(ready_rev=None, late_frames=0)
+    return SimpleNamespace(ready_rev=None, late_frames=0, revisions=modegate.Revisions())
 
 
 def test_readiness_push_sends_only_a_changed_document(monkeypatch):
@@ -47,6 +52,7 @@ def test_the_frame_loop_pushes_the_change_and_nothing_between(monkeypatch):
     out: list[dict] = []
     live: Any = object.__new__(reallive.RealLive)  # the loop's own attributes only (no session, no plant)
     live._stop, live._out, live.late_frames, live.ready_rev = threading.Event(), out.append, 0, None
+    live.revisions = modegate.Revisions()
     live.gate = SimpleNamespace(watched=True)
     live.session = SimpleNamespace(runner=SimpleNamespace(failed=None))
     live._die = lambda why: out.append({"type": "fatal", "why": why})
@@ -70,18 +76,14 @@ def test_the_frame_loop_pushes_the_change_and_nothing_between(monkeypatch):
     assert not any(m["type"] == "fatal" for m in out)
 
 
-def test_the_document_revision_moves_with_its_content_only():
-    """report() carries a revision that changes when the content does, and stays when it does not: the page's `newer` takes the larger."""
+def test_the_document_revision_moves_with_its_content_only(monkeypatch):
     snap = {"s": _snap("on")}
-    orig = modegate.snapshot
-    modegate.snapshot = lambda _live: snap["s"]
+    monkeypatch.setattr(modegate, "snapshot", lambda _live: snap["s"])
+    revs = modegate.Revisions()
     nolive: Any = None
-    try:
-        a = modegate.report(nolive)
-        b = modegate.report(nolive)
-        assert a["rev"] == b["rev"]
-        snap["s"] = _snap("off")
-        c = modegate.report(nolive)
-        assert c["rev"] > b["rev"]
-    finally:
-        modegate.snapshot = orig
+    a = modegate.report(nolive, revs)
+    b = modegate.report(nolive, revs)
+    assert a["rev"] == b["rev"]
+    snap["s"] = _snap("off")
+    c = modegate.report(nolive, revs)
+    assert c["rev"] > b["rev"]

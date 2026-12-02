@@ -176,7 +176,10 @@ class Ladder:
     def _load(self) -> list[Entry]:
         if self.store is None or not self.store.exists():
             return []
-        doc = json.loads(self.store.read_text())
+        try:
+            doc = json.loads(self.store.read_text())
+        except ValueError as e:  # (the reason a readiness refusal shows names the file)
+            raise ValueError(f"{self.store}: cannot be read ({e})") from e
         if doc.get("schema") != SCHEMA:
             raise ValueError(f"{self.store}: schema {doc.get('schema')!r}, this host reads {SCHEMA!r}")
         return doc["entries"]

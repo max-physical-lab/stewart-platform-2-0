@@ -10,6 +10,11 @@ from host.safety.ladder import Ladder
 from host.contract.modereg import MODES
 
 
+def _rep(live):
+    return modegate.report(live, modegate.Revisions())
+
+
+
 def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes
     return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig)
 
@@ -18,7 +23,7 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     """Each code a readiness document can carry is a key of CODES: the sweep takes every kind and rig, and the states whose rules refuse."""
     seen = set()
     for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), (None, "platform"), ("bogus", "platform")):
-        for m in modegate.report(_live(kind, rig))["modes"].values():
+        for m in _rep(_live(kind, rig))["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
     snaps = [_ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
              _ready(camera="live", stage_max=None), _ready(camera="live", stage_max="S1"),
@@ -34,7 +39,7 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
 
 @pytest.mark.parametrize("kind", [None, "sim", "bogus"])
 def test_an_unknown_or_missing_kind_refuses_every_mode(kind):
-    doc = modegate.report(_live(kind))
+    doc = _rep(_live(kind))
     assert doc["kind"] is None and not any(m["ok"] for m in doc["modes"].values())
     assert all([x["code"] for x in m["missing"]] == ["kind"] for m in doc["modes"].values())
     assert all(modegate.refusal(doc, mode) for mode in MODES)
@@ -52,11 +57,11 @@ def test_every_hint_parses():
 
 def test_p1_rules():
     ok = lambda doc: {n for n, m in doc["modes"].items() if m["ok"]}
-    real = modegate.report(_live("real"))
+    real = _rep(_live("real"))
     assert ok(real) == set(modegate.RUNS)  # what the real host runs today (Stream since dcc27381)
     assert [x["code"] for x in real["modes"]["balance"]["missing"]] == ["power", "tilt_cap", "planner", "stage_max"]
-    assert ok(modegate.report(_live("emu", "crank-level"))) == {"idle"}
-    assert modegate.report(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
+    assert ok(_rep(_live("emu", "crank-level"))) == {"idle"}
+    assert _rep(_live("emu", "crank-level"))["modes"]["move"]["missing"][0]["code"] == "rig"
     assert set(real["modes"]["balance"]) == {"ok", "stage", "tier", "scale", "tiltCapDeg", "missing"}
     assert modegate.refusal(real, "idle") is None and "stage_max" in (modegate.refusal(real, "balance") or "")
 
@@ -127,4 +132,4 @@ def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
     live: Any = SimpleNamespace(spec=SimpleNamespace(kind="real"), rig_kind="platform", session=None, stage_max=None)
     snap = modegate.snapshot(live)
     assert snap.kind == "real" and snap.power == "off"
-    assert all(x["code"] for m in modegate.report(live)["modes"].values() for x in m["missing"])
+    assert all(x["code"] for m in _rep(live)["modes"].values() for x in m["missing"])

@@ -31,7 +31,7 @@ import numpy as np
 from hwc.serve.inbox import Inbox
 
 from host.base.threadguard import guarded
-from host.session import machsel
+from host.session import machsel, modegate
 from host.contract import verbs
 from core import paths
 from . import realcmd, realframe, realmodes, realmove, realrecord, realscripts
@@ -77,6 +77,7 @@ class RealLive:
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.ready_rev: int | None = None  # the revision of the readiness document last pushed to the pages (realframe.readiness_push)
+        self.revisions = modegate.Revisions()  # this live's readiness revisions (hello, requests and the push stamp through it)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)

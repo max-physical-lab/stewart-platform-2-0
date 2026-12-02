@@ -51,6 +51,7 @@ from host.sense.campose import CameraPose
 BELIEFS = ("command", "lagged")
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); belief "lagged" reads it that late
+NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
 FAR_SEEDS = tuple(np.array([0, 0, z, 0, 0, 0.0]) for z in (40, 80, 120, 138))  # poses FK also starts from when pose 0 and the last pose fail
 FAR_EVERY = 200  # ticks between those (800 Hz: 4 a second; each failed Newton costs)
 NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
@@ -323,8 +324,8 @@ class Host:
                 self._fk = self.ik.forward(q, guess)
                 self.folded, self.unsolved = None, 0
                 return self._fk.copy(), None
-            except ValueError as e:
-                why = f"the crank angles have no platform pose ({e})"
+            except ValueError:
+                why = NO_POSE  # (the exception's numbers change every frame: the readiness document carries the words, see modegate._pose_lost)
         self.unsolved += 1
         if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
             return self._fold(*got)
@@ -340,8 +341,8 @@ class Host:
         for guess in (seen, self._fk, ZERO, *far):
             try:
                 x = self.ik.forward(q, guess)
-            except ValueError as e:
-                why = f"the crank angles have no platform pose ({e})"
+            except ValueError:
+                why = NO_POSE  # (the exception's numbers change every frame: the readiness document carries the words, see modegate._pose_lost)
                 continue
             if not any(np.abs(x - y).max() < 1e-6 for y in sols):
                 sols.append(x)
