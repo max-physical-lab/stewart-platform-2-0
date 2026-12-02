@@ -32,6 +32,7 @@ const SOURCE = {
   calibrate: { owns: ['cal', 'calrun', 'cal-'], library: { group: 'Calibration', rank: 0 }, layout: { column: 'right', size: 'm', shrink: 10 } },
   now: { owns: [], library: { group: 'Monitor', rank: 0, default: true }, layout: { column: 'bottom', size: 'm', shrink: 3, narrow: { shrink: 3 } } }, // the Now panel: the page's fallback
   time: { owns: [], library: { group: 'Monitor', rank: 1, default: true }, layout: { column: 'bottom', size: 'm', min: 's', shrink: 4, strip: 3 } }, // the bottom row's fill (plan.js); a chart
+  recorder: { owns: ['rec', 'rec.', 'runs', 'runs.'], library: { group: 'Monitor', rank: 7 }, layout: { column: 'right', size: 'm', shrink: 11 } }, // record the session, the catalogue of runs, a run played in place (web/control/panels/recorder.js)
   console: { owns: ['mode', 'claim', 'lease.', 'bar.', 'sim.timescale', 'sim.pause', 'pause.'] }, // the top bar: modes, who drives, rate, Pause
 };
 // frozen all the way down: an owns list or a layout is the registry's, never a window's to change

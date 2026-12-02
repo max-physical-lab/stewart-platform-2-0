@@ -56,6 +56,46 @@ const script = {
   },
 };
 
+// A session recording of the served machine (host/served/realsessionrec.py, meta.kind "session"): the setpoint ghost as a script's, and the event log's
+// lines beside it (meta.events: the modes, moves and power changes, in the run's seconds); the last one the playhead has passed is marked.
+function eventsPanel(p, events) {
+  if (p.state.events) p.state.events.box.remove();
+  const rows = events.map((e) => {
+    const { t, kind, ...rest } = e;
+    const more = JSON.stringify(rest);
+    return { t, row: ui.el('li', {}, `${num(t, 2, 7)} s  ${kind}${more === '{}' ? '' : `  ${more.length > 70 ? `${more.slice(0, 67)}…` : more}`}`) };
+  });
+  const box = ui.el('section', { class: 'panel' }, ui.el('h2', {}, `Events (${events.length})`), ui.el('ul', { class: 'muted' }, ...rows.map((r) => r.row)));
+  p.right.append(box);
+  p.state.events = { box, rows, last: -1 };
+  return p.state.events;
+}
+
+const session = {
+  load(run, ctx, p) {
+    p.state.ball?.dispose();
+    p.state.ball = null;
+    p.plot.root.hidden = true; // no ball, no camera, no plot: the machine's ticks and its event log
+    const events = eventsPanel(p, run.meta.events ?? []);
+    put(p.say, run.label);
+    put(p.facts, `${run.meta.machine ?? '?'} · ended: ${run.meta.ended} · ${events.rows.length} events${run.meta.events_dropped ? ` (${run.meta.events_dropped} dropped)` : ''}`);
+    return undefined;
+  },
+  frame(s, run, p) {
+    const { setpoint, setpoint_joints: sj } = s.extra;
+    p.ghost.place(setpoint, sj);
+    const ev = p.state.events;
+    const last = ev.rows.findLastIndex((r) => r.t <= s.t);
+    if (last !== ev.last) {
+      ev.rows[ev.last]?.row.removeAttribute('aria-current');
+      ev.rows[last]?.row.setAttribute('aria-current', 'true');
+      ev.last = last;
+    }
+    put(p.word, s.ended ? 'done' : 'running');
+    put(p.now, `t ${num(s.t, 3, 6)} s · tilt ${num(Math.hypot(setpoint[3], setpoint[4]), 1, 4)}° · heave ${num(setpoint[2], 1, 5)} mm`);
+  },
+};
+
 // A tape of the legs bench (host/tapes/tapeout.py via host/served/tape_export.py): the crank is drawn as joint A of each leg; the panel shows,
 // per leg, the command, the read and the error at the time shown, the worst leg highlighted.
 function legsPanel(p) {
@@ -117,7 +157,7 @@ const generic = {
   },
 };
 
-export const KINDS = { 'sim-ball': simBall, script, 'tape-legs': tapeLegs };
+export const KINDS = { 'sim-ball': simBall, script, session, 'tape-legs': tapeLegs };
 export const kindOf = (run) => run?.meta?.kind ?? 'sim-ball';
 export const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)] : generic);
 

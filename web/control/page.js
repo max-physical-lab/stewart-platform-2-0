@@ -69,6 +69,7 @@ import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
+import { recorderPanel } from './panels/recorder.js';
 import { busFrom } from './bus.js';
 import { createPageState } from './state/pageState.js';
 const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/tools/hubs.py views)
@@ -95,7 +96,7 @@ export function build(app, link, first) {
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate);
+  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate), recorder = recorderPanel(desk, link.send, gate); // recorder: its window is in the Components menu, off the first desk
   // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
@@ -176,7 +177,7 @@ export function build(app, link, first) {
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { status: poseCtl.status, gate: () => { pose.lock(modeOf() === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(modeOf())) pose.hint(targetHint(modeOf(), sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
-    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
+    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
@@ -243,6 +244,7 @@ export function build(app, link, first) {
     } },
     ball: { frame: (f) => { if (ball && f.sim) { ball.set(f.sim.ball, f.sim.kind, f.sim.radius); ball.estimate(f.host.est, f.base.pose); } } },
     instruments: { frame: (f) => {
+      recorder.update(f.host); // what the host records (host.recording)
       sample(f, f.host, slider(modeOf()) ? pose.pose() : f.host.target, modeOf(), h); // the feed, then the instruments' numbers
       move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
       script.frame(f);
@@ -253,7 +255,7 @@ export function build(app, link, first) {
   return {
     hello: (m) => bus.hello(m), // every (re)connect: the session may be new, or another page's
     frame: (f) => bus.frame(f),
-    linkUp: () => store.setLink(true), // the line is back (start.js): the gate's locks follow
+    linkUp: () => { store.setLink(true); recorder.refresh(); }, // the line is back (start.js): the gate's locks follow, the runs' catalogue is asked again
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
@@ -261,7 +263,8 @@ export function build(app, link, first) {
     readiness: (r) => { store.setReady(newer(store.get().ready, r)); }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
-    recorded: (r) => now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`), // every page: the file is written
+    recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(r); }, // every page: the file is written
+    runs: (m) => recorder.runs(m), // the recorded runs' catalogue
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

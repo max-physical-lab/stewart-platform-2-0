@@ -1,0 +1,83 @@
+// The Recorder window (Monitor group): record the session (rec start / rec stop: the host taps every tick, camera frame and event-log line, whatever the
+// machine does, host/served/realsessionrec.py), list the recorded runs (runs list: tape + replay document + manifest, host/served/runbundle.py), play one
+// back in place (the replay page, /replay.html, in the window at its large size: one player for the page and for this window), delete one (to the trash,
+// two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
+// (host.recording: {name, kind, t}) and the catalogue in `runs` messages; a `recorded` message (a file written) asks for the catalogue again.
+import { bindLock } from '../gate/bind.js';
+import { openGate } from '../gate/gate.js';
+import { arming, button, el, num, put, tag, textField } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
+import { cmd } from '../proto/cmd.js';
+
+const MB = 1e6;
+const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
+// what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
+const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : `${r.kind ?? '?'} · ${num(r.duration_s ?? 0, 1)} s · ${r.ended ?? '?'} · ${r.events ?? 0} events · ${size(r)}`);
+
+/** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
+export function recorderPanel(desk, send, gate = openGate()) {
+  const say = inlineNote(1);
+  say.root.classList.add('line');
+  const refuse = (r) => say.set(r.message, 'bad');
+  const name = textField({ label: { text: 'run name', hidden: true }, placeholder: 'name (blank: stamped)', attrs: { class: 'rec-name' } });
+  const start = bindLock(tag(button('Record', () => { if (cmd.run(send, 'rec', 'start', name.get() ? { name: name.get() } : {}, refuse)) say.clear(); }, { variant: 'primary' }),
+    'rec.start', 'rec.start'), gate, 'rec.start');
+  const end = bindLock(tag(button('End recording', () => { if (cmd.run(send, 'rec', 'end', {}, refuse)) say.clear(); }, { variant: 'danger' }), 'rec.end', 'rec.end'), gate, 'rec.end');
+  const refresh = bindLock(tag(button('Refresh', () => { cmd.run(send, 'runs', 'list', {}, refuse); }, { size: 'sm', variant: 'quiet' }), 'runs.list', 'runs.list'), gate, 'runs.list');
+  const mini = el('span', { class: 'mini', 'data-c': 'only' }, 'idle'), clock = el('span', { class: 'rec-clock muted' }, '');
+  const list = el('ul', { class: 'rec-list' });
+  const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
+  const arm = arming();
+  let runs = [], playing = null, large = false, win = null;
+
+  const paintPlayer = () => {
+    const want = large && playing ? `/replay.html?run=${encodeURIComponent(playing)}` : '';
+    if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
+    player.hidden = !want;
+  };
+  function play(n) {
+    playing = n;
+    if (win && win.size !== 'l') win.grow.click(); // the player is the large size: the window steps up (its sized() then shows it)
+    paintPlayer();
+    draw();
+  }
+  function draw() {
+    list.replaceChildren(...runs.map((r) => el('li', { class: 'rec-run', ...(r.name === playing ? { 'aria-current': 'true' } : {}) },
+      el('div', { class: 'rec-what' }, el('strong', {}, r.label && r.label !== r.name ? r.label : r.name), el('span', { class: 'muted' }, r.label && r.label !== r.name ? ` ${r.name}` : ''),
+        el('div', { class: 'muted' }, facts(r))),
+      el('div', { class: 'rec-act' },
+        button('Play', () => play(r.name), { size: 'sm', variant: 'quiet' }),
+        bindLock(tag(button('Delete', () => { // two presses (arming): the first says what it will do, the second (within a few seconds) asks the host
+          if (!arm.press(r.name)) { say.set(`press Delete again to move ${r.name} to the trash`, 'warn'); return; }
+          if (cmd.run(send, 'runs', 'delete', { name: r.name }, refuse) && playing === r.name) { playing = null; paintPlayer(); }
+        }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
+    if (!runs.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
+  }
+  win = desk.add({ id: 'recorder', kind: 'panel', title: 'Recorder', sizes: ['m', 'l'], widths: { m: 340, l: 780 }, end: [mini],
+    body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list, player],
+    sized: (s) => { large = s === 'l'; paintPlayer(); } });
+  win.root.classList.add('rec');
+  end.hidden = true;
+  draw();
+  paintPlayer();
+  return {
+    win,
+    refused: (text) => say.set(text, 'bad'),
+    /** a frame's host block: host.recording {name, kind, t} | null */
+    update(host) {
+      const r = host.recording ?? null;
+      start.hidden = r != null; end.hidden = r?.kind !== 'session';
+      put(clock, r ? `${r.kind} ${r.name} · ${num(r.t, 1)} s` : '');
+      put(mini, r ? `● ${num(r.t, 0)} s` : 'idle');
+    },
+    /** a `runs` message: the catalogue (a reply to this page's list, or any page's delete) */
+    runs(m) {
+      runs = m.runs ?? [];
+      if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
+      draw();
+    },
+    /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */
+    recorded(r) { refresh.click(); if (large) play(r.name); },
+    refresh: () => refresh.click(),
+  };
+}

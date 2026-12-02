@@ -37,6 +37,7 @@ export const SNAPSHOT = {
   'pose': ['adopt:function', 'ask:function', 'decided:function', 'end:object', 'failed:function', 'follow:function', 'hint:function', 'home:function', 'idle:function', 'leads:function', 'lock:function', 'pose:function', 'ranges:function', 'redraw:function', 'retell:function', 'root:object', 'set:function', 'streaming:function'],
   'poseCtl': ['status:object', 'hello:function', 'readiness:function', 'select:function', 'window:object'],
   'power': ['status:object', 'failed:function', 'frame:function', 'gate:function', 'hello:function', 'root:object'],
+  'recorder': ['recorded:function', 'refresh:function', 'refused:function', 'runs:function', 'update:function', 'win:object'],
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
@@ -55,7 +56,7 @@ export const SNAPSHOT = {
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down', 'linkUp'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'error', 'down', 'linkUp'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
@@ -95,6 +96,7 @@ export const UNITS = {
     'nowPanel',
     'powerCard',
     'legsPanel',
+    'recorderPanel',
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
@@ -235,6 +237,7 @@ export const UNITS = {
     'disturbs.failed',
     'shadow.refused',
     'calib.refused',
+    'recorder.refused',
     'legs.refused',
     'now.alert',
     'makeRefusals',
@@ -336,6 +339,7 @@ export const UNITS = {
     'ghost.place',
     'ball.set',
     'ball.estimate',
+    'recorder.update',
     'sample',
     'slider',
     'modeOf',
@@ -376,6 +380,7 @@ export const UNITS = {
     'bus.hello',
     'bus.frame',
     'store.setLink',
+    'recorder.refresh',
     'move.planned',
     'pose.ranges',
     'catcher.thrown',
@@ -386,6 +391,8 @@ export const UNITS = {
     'calib.reply',
     'now.alert',
     'now.alert',
+    'recorder.recorded',
+    'recorder.runs',
     'refusals.refused',
     'now.alert',
     'built.restarted',

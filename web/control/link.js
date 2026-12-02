@@ -23,7 +23,7 @@ export function arrivalStamped(handOn) {
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
@@ -43,6 +43,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       else if (m.type === 'readiness') onReadiness(m); // which modes may run now, anew
       else if (m.type === 'cal' || m.type === 'calrun') onCal(m); // the Calibrate tab's reads and writes' replies (calibrate/panel.js)
       else if (m.type === 'trial') onTrial(m); // a real trial's end: its stage, mode, how it ended and whether its evidence passed
+      else if (m.type === 'runs') onRuns(m); // the recorded runs' catalogue (a reply to this page's list, or any page's delete)
       else if (m.type === 'recorded') onRecorded(m); // a script's recording is written (name, samples, how its run ended)
     },
     // ever: a line has been up (a failed redial is not "no host")

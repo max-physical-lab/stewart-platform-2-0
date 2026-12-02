@@ -14,6 +14,10 @@ import { candidateLines, codeFile, controlFiles, hits } from './control_golden_c
 const EXCLUDED = [
   { file: "disturb/gmodel.js", needle: "if (send(msg) === false)", why: "the send sendBuilt hands the built message to: a hand's or the card's builder built it (cmd.build of its row); a refused build never reaches it" },
   { file: "panels/legs.js", needle: "sent = cmd.run(send, type, action, values, refuse);", why: "the attempt helper sends the command a legs builder (bench/legs.js startCmd, moveCmd, pauseCmd) returns: each legs row names that builder" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'start'", why: "the Recorder window's Record button (bindLock rec.start): its message is the verb row's, end to end in tests/test_session_rec.py" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'rec', 'end'", why: "the Recorder window's End recording button (bindLock rec.end): its message is the verb row's, end to end in tests/test_session_rec.py" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'runs', 'list'", why: "the Recorder window's Refresh button (bindLock runs.list; a recorded message and a reconnect press it): the verb row's own message" },
+  { file: 'panels/recorder.js', needle: "cmd.run(send, 'runs', 'delete'", why: "the Recorder window's Delete button (bindLock runs.delete, two presses): the verb row's own message, tested through the hub in tests/test_session_rec.py" },
   { file: 'verbmsg.js', needle: 'const msg = { type: row.type', why: 'the literal inside verbMsg (the generic builder above)' },
   { file: 'link.js', needle: 'if (line.send(msg)) return true;', why: 'the socket\'s own send: every row\'s wire passes through it; it sends what a row built and builds nothing' },
   { file: 'proto/cmd.js', needle: 'return verbMsg(rowOf(type, action), values)', why: 'the one builder of a verb row (cmd.run\'s build): every viaVerbMsg row passes through it' },

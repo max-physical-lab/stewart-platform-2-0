@@ -44,6 +44,25 @@ test('a script kind needs no metrics: its facts are the script, its params and h
   assert.equal(p.plot.root.hidden, true);
 });
 
+test('a session kind lists its event log beside the playhead: the last event the playhead has passed is marked, one panel per run', () => {
+  const p = parts();
+  const events = [{ t: 0, kind: 'rec_start', name: 's1' }, { t: 1.5, kind: 'mode', mode: 'script' }, { t: 3, kind: 'rec_end', ended: 'ended' }];
+  const run = { label: 'a session', t: [0, 3], meta: { kind: 'session', machine: 'emu', ended: 'ended', events, events_dropped: 0 } };
+  assert.equal(kindOf(run), 'session');
+  loadRun(run, ctx, p);
+  assert.equal(text(p.facts), 'emu · ended: ended · 3 events');
+  assert.equal(p.plot.root.hidden, true);
+  const items = () => [...p.right.querySelectorAll('li')];
+  assert.equal(items().length, 3);
+  const at = (t) => frameRun({ t, extra: { setpoint: sixOf(0), setpoint_joints: [] } }, run, p);
+  at(0.2);
+  assert.deepEqual(items().map((li) => li.getAttribute('aria-current')), ['true', null, null]);
+  at(2);
+  assert.deepEqual(items().map((li) => li.getAttribute('aria-current')), [null, 'true', null]);
+  loadRun(run, ctx, p);  // the same run again (the list is rebuilt, not doubled)
+  assert.equal(p.right.querySelectorAll('li').length, 3);
+});
+
 test('a known kind whose own load fails says so on the facts line and does not throw', () => {
   const p = parts();
   const bad = { label: 'broken', t: undefined, meta: { kind: 'tape-legs' } };
