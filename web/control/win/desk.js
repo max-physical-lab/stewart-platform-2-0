@@ -217,13 +217,15 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
 
   const stack = () => { if (!phone.matches) later(true); }; // a phone's layout: web/control/win/phone.js
   phone.addEventListener('change', stack);
-  narrow.addEventListener('change', () => later(true)); // the strip comes or goes: the layout is laid again
+  const onNarrow = () => later(true); // the strip comes or goes: the layout is laid again
+  narrow.addEventListener('change', onNarrow);
+  let disposed = false; // the page is torn down: a late font load does not lay the desk out again
   const onResize = () => { if (saved) shown().forEach((w) => w.anchor && reanchor(w)); if (!saved || strip()) later(true); };
   window.addEventListener('resize', onResize);
   return {
     add,
     // the first pass; and once the fonts are in (the windows' heights settle), another
-    ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => later(true)); },
+    ready() { stack(); arrange(true); band().forEach((e) => e && bandRO.observe(e)); document.fonts?.ready.then(() => { if (!disposed) later(true); }); },
     reset() { saved = null; persist(key, null); arrange(true); }, // what is shown, packed to the edges (the user's places forgotten)
     // the observers and listeners go, and the desk's elements with them (the page is torn down)
     dispose() {
@@ -231,6 +233,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       dragger.dispose();
       window.removeEventListener('resize', onResize);
       phone.removeEventListener('change', stack);
+      narrow.removeEventListener('change', onNarrow);
+      disposed = true;
       policy.clear(queued);
       for (const n of [root, gv, gh, toast.root]) n.remove();
     },
