@@ -28,9 +28,11 @@ def script(live, page, msg: dict) -> None:
 
 
 def stop_script(live, page, msg: dict) -> None:
-    """`stopScript` on the crank-level rig: a running script ends in a Hold where the machine is; nothing running is refused."""
+    """`stopScript` on the crank-level rig: whatever drives the legs (a run, a move, a stream) holds where the machine is; nothing driving is
+    refused (Engine.script_stop)."""
     with live.crank.lock:
-        live.crank.script_stop("the script was stopped")
+        if not live.crank.script_stop("the script was stopped"):
+            raise ValueError("Stop: no script is running")
 
 
 def _pause(live, rig: str, action: str) -> None:

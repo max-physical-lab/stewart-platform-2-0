@@ -33,6 +33,7 @@ class FakeCrank:
 
     def script_stop(self, why):
         self.calls.append(("stop",))
+        return True  # (something drove: the Stop is answered, not refused)
 
 
 def _live(crank):

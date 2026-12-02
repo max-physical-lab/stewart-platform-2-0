@@ -165,10 +165,21 @@ class Engine:
             self.stream_rad.reset(np.radians(self.c_deg))
         self.stream_rad.set(target)
 
-    def script_stop(self, why: str) -> None:
-        """stopScript on the crank-level rig: the run ends `stopped`; the legs hold where they stand (no drive is told stop)."""
+    def script_stop(self, why: str) -> bool:
+        """stopScript on the crank-level rig: whatever drives the legs stops where it is, and the legs hold at the command they have reached
+        (no drive is told stop, no power action): a run ends `stopped`, a move's ramp and a stream are dropped (the tick sends the last
+        command again). Returns whether anything drove; False: nothing did (the caller refuses the Stop)."""
+        drove = False
         if self.run_live():
             self.run_end("stopped", why)
+            drove = True
+        if self.ramp_deg is not None:
+            self.ramp_deg, self.task = None, "stopped: " + why
+            drove = True
+        if self.stream_rad is not None:
+            self.stream_rad = None
+            drove = True
+        return drove
 
     def do_stop(self, why: str) -> None:
         self.run_end("aborted", why)

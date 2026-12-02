@@ -16,8 +16,8 @@ def platform_live(mode=None):
 
 
 def crank_live(calls):
-    crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop=lambda why: calls.append(("script_stop", why)))
-    return SimpleNamespace(rig_kind="crank-level", crank=crank, session=None)
+    crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop=lambda why: calls.append(("script_stop", why)) or True)
+    return SimpleNamespace(rig_kind="crank-level", crank=crank, session=None, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
 
 
 def test_a_crank_script_goes_to_the_engine_and_is_filed_there(monkeypatch):
