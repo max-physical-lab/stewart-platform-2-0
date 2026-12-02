@@ -16,7 +16,9 @@ from host.session.streammode import Stream
 
 def stream(live, page, msg: dict) -> None:
     if rig_kind_of(live) == verbs.CRANK:
+        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the stream, even when it waited on the lock: check_stop)
         with live.crank.lock:
+            live.check_stop(epoch)
             live.crank.note = rigverbs.stream(live.crank, msg)
     else:
         _platform(live, page, msg)

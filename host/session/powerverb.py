@@ -19,7 +19,9 @@ def power(live, msg: dict) -> None:
     if action == "recover":
         if rig != powerrules.CRANK:
             raise ValueError("power recover: this machine is not a crank-level rig")
+        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
         with live.crank.lock:
+            live.check_stop(epoch)
             live.crank.note = rigverbs.run(live.crank, "recover", msg)
         return
     leg = msg.get("leg")

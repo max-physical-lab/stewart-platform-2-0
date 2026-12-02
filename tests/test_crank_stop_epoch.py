@@ -1,0 +1,103 @@
+"""A crank-level start (script, move, stream, recover) that was admitted before a Stop does not run after it, even when it waited on the
+crank's lock while the Stop took that lock first (host/served/reallive.py `check_stop`, under the same lock as the engine's verb).
+The handlers are the real ones (host/session/scriptverb.py, host/served/realcmd.py move, host/session/streamverb.py,
+host/session/powerverb.py recover); the engine is a recorder. The thread-local epoch is set as `_run` sets it for a dequeued command."""
+
+from __future__ import annotations
+
+import threading
+import time
+from types import SimpleNamespace
+
+import pytest
+
+from host.safety import recover as recover_mod
+from host.served import realcmd, reallive
+from host.session import powerverb, scriptverb, streamverb
+
+
+class FakeCrank:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.note = ""
+        self.calls: list = []
+
+    def start_run(self, args):
+        self.calls.append(("run",))
+        return "run"
+
+    def start_move(self, legs, th, speed):
+        self.calls.append(("move",))
+
+    def stream_target(self, th):
+        self.calls.append(("stream",))
+
+    def script_stop(self, why):
+        self.calls.append(("stop",))
+
+
+def _live(crank):
+    live = object.__new__(reallive.RealLive)
+    live.crank, live._stop_epoch, live._cmd = crank, 0, threading.local()
+    return live
+
+
+CASES = {
+    "script": (lambda live: scriptverb.script(live, 2, {"type": "script", "name": "arrive"}), ("run",)),
+    "move": (lambda live: realcmd.move(live, 2, {"type": "move", "target": 0.0, "speed": 0.5}), ("move",)),
+    "stream": (lambda live: streamverb.stream(live, 2, {"type": "stream", "target": [1.0] * 6}), ("stream",)),
+    "recover": (lambda live: powerverb.power(live, {"type": "power", "action": "recover"}), ("recover",)),
+}
+
+
+@pytest.fixture
+def crank(monkeypatch):
+    c = FakeCrank()
+    monkeypatch.setattr(recover_mod, "begin", lambda eng: c.calls.append(("recover",)))
+    return c
+
+
+@pytest.mark.parametrize("which", sorted(CASES))
+def test_a_start_admitted_before_a_stop_does_not_run_after_it(crank, which):
+    call, started = CASES[which]
+    live = _live(crank)
+    out: dict = {}
+
+    def admitted_start():
+        live._cmd.epoch = 0  # admitted at epoch 0 (`_run` sets it for the dequeued command)
+        try:
+            call(live)
+        except ValueError as e:
+            out["why"] = str(e)
+
+    crank.lock.acquire()  # the Stop takes the lock first
+    t = threading.Thread(target=admitted_start, daemon=True)
+    t.start()
+    time.sleep(0.1)  # the start is waiting on the lock
+    live._stop_epoch += 1  # the Stop is admitted after the start
+    try:
+        scriptverb.stop_script(live, 3, {"type": "stopScript"})
+    finally:
+        crank.lock.release()
+    t.join(5)
+    assert "a Stop came" in out.get("why", ""), out
+    assert started not in crank.calls and ("stop",) in crank.calls
+
+
+@pytest.mark.parametrize("which", sorted(CASES))
+def test_a_start_admitted_after_a_stop_runs(crank, which):
+    call, started = CASES[which]
+    live = _live(crank)
+    live._stop_epoch = 1
+    live._cmd.epoch = 1
+    call(live)
+    assert started in crank.calls
+
+
+def test_a_dry_move_starts_nothing_and_is_not_refused_by_a_later_stop(crank, monkeypatch):
+    live = _live(crank)
+    live._cmd.epoch = 0
+    live._stop_epoch = 1
+    monkeypatch.setattr(crank, "move_plan", lambda legs, th, speed: (None, None, 1.0), raising=False)
+    realcmd.move(live, 2, {"type": "move", "target": 0.0, "speed": 0.5, "dry": True})
+    assert crank.calls == [] and crank.note.startswith("planned")

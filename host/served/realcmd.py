@@ -124,7 +124,10 @@ def stop_script(live, page, msg: dict) -> None:
 def move(live, page, msg: dict) -> None:
     """Go: the crank-level rig's move (host/cranklevel/rigverbs.py move) on its lock, or the platform's certified move (host/served/realmove.py)."""
     if live.crank is not None:
+        epoch = live.admitted_epoch()  # (a dry move starts nothing: the check is for the one that drives, under the lock; check_stop)
         with live.crank.lock:
+            if msg.get("dry") is not True:
+                live.check_stop(epoch)
             live.crank.note = rigverbs.move(live.crank, msg)
     else:
         realmove.start(live, page, msg)
