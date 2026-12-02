@@ -28,8 +28,8 @@ function fakeGate() {
 
 // every node under root (and root), as the test reads a card's lines
 const every = (root) => [root, ...root.all()];
-// the nodes that hold `text` themselves: text in a node with no child that holds it (an ancestor holds it only through its child)
-const holders = (root, text) => every(root).filter((n) => n.textContent === text && !(n.children ?? []).some((c) => c.textContent === text));
+// the elements that hold `text` themselves: text in an element with no child that holds it (an ancestor holds it only through its child)
+const holders = (root, text) => every(root).filter((n) => n.tagName !== '#TEXT' && n.textContent === text && !(n.children ?? []).some((c) => c.tagName !== '#TEXT' && c.textContent === text));
 
 test('bindReason: the line says the first held reason among its keys, repaints on each gate change, and unbinds', () => {
   const gate = fakeGate();

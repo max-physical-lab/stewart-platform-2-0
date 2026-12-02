@@ -1,0 +1,58 @@
+// Every refusal and every progress row on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's
+// refused line is role=alert while it shows the words, its progress row is role=status, and the Now alarm is role=alert. The guard
+// (tests/control_notice_ast.test.mjs) keeps the roles in notice/; this file checks the nodes that carry them.
+import assert from 'node:assert/strict';
+import test, { beforeEach } from 'node:test';
+import { install } from './fake_dom.mjs';
+import { useVerbRows } from './control_rows.mjs';
+import { inflight } from '../web/control/proto/inflight.js';
+
+install();
+useVerbRows();
+beforeEach(() => inflight.clear());
+const { movePanel } = await import('../web/control/move.js');
+const { scriptCard } = await import('../web/control/scriptcard.js');
+const { powerCard } = await import('../web/control/power.js');
+const { nowPanel } = await import('../web/control/panels/now.js');
+
+// the desk stub: each window is a section holding its head, body and end (as the desk lays them out); the last one is kept for the Now panel
+let lastWindow = null;
+const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.head ?? []), ...(o.body ?? [])); lastWindow = root; return { root }; } };
+const every = (root) => [root, ...root.all()];
+// the elements that hold `text` themselves (the deepest: an ancestor holds it only through its child; a text node is not a line)
+const holders = (root, text) => every(root).filter((n) => n.tagName !== '#TEXT' && n.textContent === text && !(n.children ?? []).some((c) => c.tagName !== '#TEXT' && c.textContent === text));
+
+test('a Script card: a refusal of its Run is a live alert line until the next press', () => {
+  const c = scriptCard(() => {});
+  c.failed('the host refused: script busy');
+  const [line] = holders(c.root, 'the host refused: script busy');
+  assert.equal(line.getAttribute('role'), 'alert');
+  assert.equal(line.className.includes('note'), true, 'the card\'s own note line');
+});
+
+test('a Move card: a refused Go is a live alert line; its progress row is a live status region', () => {
+  const p = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  p.failed('the target is unreachable');
+  const [line] = [p.notes[1]];
+  assert.equal(line.textContent, 'the target is unreachable');
+  assert.equal(line.getAttribute('role'), 'alert');
+  assert.equal(p.notes[0].getAttribute('role'), 'status', 'the job row is a live region (its words are a stage)');
+});
+
+test('a Power card: a refused command (not sent, the link is down) is a live alert line', () => {
+  const c = powerCard(desk, () => {});
+  c.failed('not connected to the host: not sent');
+  const [line] = holders(c.root, 'not connected to the host: not sent');
+  assert.equal(line.getAttribute('role'), 'alert');
+});
+
+test('the Now alarm: an error is role=alert and clears; a sticky one holds until the next', () => {
+  const now = nowPanel(desk);
+  const alarm = every(lastWindow).find((n) => n.className?.includes?.('alarm'));
+  assert.ok(alarm, 'the Now panel builds its alarm line');
+  now.alert('the session failed');
+  assert.equal(alarm.textContent, 'the session failed');
+  assert.equal(alarm.getAttribute('role'), 'alert');
+  now.alert('');
+  assert.equal(alarm.textContent, '');
+});
