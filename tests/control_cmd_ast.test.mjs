@@ -3,10 +3,13 @@
 //   an object's `type` key (any value: a literal, a variable, the shorthand {type}, a computed ['type'], a spread beside it),
 //   an assignment to a `.type` member (m.type = x, m['type'] = x, m.type += x),
 //   a pair ['type', v] (Object.fromEntries, new Map), a key defined by name (Reflect.set, defineProperty),
-//   a string that spells a JSON key (JSON.parse('{"type":…}')).
+//   a string that spells a JSON key (JSON.parse('{"type"…}')), a string concatenation or template folded like the golden scan does
+//   ('{"type"' + ':"x"}', `{"type": ${x}}`).
+// A key that is not a literal may name `type` at run time, so the dynamic forms are read too: a computed object key ({[k]: x}), an
+// assignment to a member by a non-literal key (m[k] = x), Reflect.set / defineProperty by a non-literal key, and a [key, value] pair
+// with a non-literal key in Object.fromEntries or a Map. Each of those in web/control is either a message builder's own key (ALLOW below,
+// each with its reason) or it is a list of a page's own state (an index, a window id), and it is not a message.
 // Strings and comments that only name a type, reading `m.type`, and destructuring `{ type }` from a value are not messages.
-// The one allowance is a dynamic `type:` (its value is an expression, not a literal) in the two modules that build messages from the
-// verb row (ALLOW below), each with the reason it may. A literal type is never allowed.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -15,9 +18,46 @@ import test from 'node:test';
 import { parse } from 'acorn';
 
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
-const ALLOW = {
+// a dynamic `type:` is allowed only in the one builder: its value is an expression (the row's own type), never a literal
+const TYPE_ALLOW = {
   'verbmsg.js': 'the one builder: msg = { type: row.type, ... } copies the verb row\'s own type (an expression, never a literal)',
-  'proto/cmd.js': 'the one sender: it names the type of a refusal from the caller\'s argument, so a dynamic type key may appear here',
+};
+// the legitimate dynamic keys, by file and the exact source of the member or key (a reason of 20+ characters each; a stale entry fails)
+const DYNAMIC_ALLOW = {
+  'catch/pitcher.js': {
+    'out[moved]': 'a local vector by axis index (0 or 1); the pitcher\'s geometry, never a message',
+  },
+  'catch/trail.js': { 'times[n]': 'the trail\'s ring buffer of sample times, a typed array by index; local state, never a message' },
+  'chart/timeaxis.js': {
+    'out[k]': 'a layout of numbers by label index (chart geometry, pixels); never a message',
+    'out[out.length - 1]': 'the last label of the layout (chart geometry, pixels); never a message',
+    'res[i]': 'the layout result by label index (chart geometry, pixels); never a message',
+  },
+  'disturb/card.js': {
+    '[r.key]': 'the range\'s own field name (sizeRange: "size"), into the card\'s local edits; the command goes through cmd.build (verbMsg)',
+    '[key]': 'a field name from the FIELDS table (a literal list), into the card\'s local edits; the command goes through cmd.build (verbMsg)',
+  },
+  'disturb/guia.js': { 'badges[g]': 'a DOM badge by the guide\'s own name, a local table of elements; never a message' },
+  'disturb/model.js': {
+    'fields[key]': 'command(): the card\'s own edited fields (its FIELDS names) into cmd.build; verbMsg refuses a null and skips type and action',
+  },
+  'ghost.js': {
+    'mounts[b.i]': 'a three.js mesh by leg index in a local table; never a message',
+    'links[b.i]': 'a three.js mesh list by leg index in a local table; never a message',
+    '(links[b.i] ??= [])[b.k]': 'a three.js mesh by leg and body index in a local table; never a message',
+  },
+  'pose.js': {
+    'owed[what]': 'the set of owed answers by name (onSettle, walls): local flags for the target, never a message',
+    'pose[k]': 'a joint vector by joint name (the leg table\'s own names), a local array of numbers; never a message',
+  },
+  'verbmsg.js': {
+    'msg[key]': 'the one builder: a declared arg of the row (the host\'s verb table declares no arg named type)',
+    'msg[k]': 'the one builder: an open row\'s field; type and action are skipped above, so the row\'s type is not overwritten',
+  },
+  'win/desk.js': { 'next[w.id]': 'a window\'s layout by its id in a local table; never a message' },
+  'win/drag.js': { 'g.style[side]': 'a DOM style property by side name (top or left); never a message' },
+  'win/geometry.js': { 'out[b.id]': 'a window\'s layout by its id in a local table; never a message' },
+  'win/strip.js': { 'at[t.id]': 'a tab\'s position by its id in a local table; never a message' },
 };
 
 const keyName = (p) => {
@@ -25,16 +65,32 @@ const keyName = (p) => {
   return p.key.type === 'Identifier' ? p.key.name : p.key.value;
 };
 const isStr = (v) => (v.type === 'Literal' && typeof v.value === 'string') || (v.type === 'TemplateLiteral' && v.expressions.length === 0);
+const isLit = (v) => (v.type === 'Literal' && (typeof v.value === 'string' || typeof v.value === 'number')) || (v.type === 'TemplateLiteral' && v.expressions.length === 0);
 const strOf = (v) => (v.type === 'Literal' && typeof v.value === 'string' ? v.value : v.type === 'TemplateLiteral' && v.expressions.length === 0 ? v.quasis[0].value.cooked : null);
-const JSON_TYPE_KEY = /["']type["']\s*:/; // a string spelling a quoted key: JSON text with a type key
+const JSON_TYPE_KEY = /["']type["']\s*[:\u0000]/; // a string spelling a quoted key (\u0000: a dynamic piece, which may be the colon)
 const memberName = (m) => (m.computed ? strOf(m.property) : m.property.name);
+const PLACEHOLDER = '\u0000';
+// the text a string-building chain spells, its dynamic pieces as a placeholder
+const pieceText = (p) => (p.type === 'Literal' && typeof p.value === 'string' ? p.value
+  : p.type === 'TemplateLiteral' ? p.quasis.map((q) => q.value.cooked ?? '').join(PLACEHOLDER) : PLACEHOLDER);
+const spelled = (parts) => parts.map(pieceText).join('');
+const plusLeaves = (n) => (n.type === 'BinaryExpression' && n.operator === '+' ? [...plusLeaves(n.left), ...plusLeaves(n.right)] : [n]);
 
-/** The message-shaped forms of one module's source: [{ line, text, why }]. `file` is its path under web/control (the ALLOW key). */
+/** The message-shaped forms of one module's source: [{ line, text, full, why }]. `text` is short (for a report), `full` the exact source. */
 export function rawMessages(src, file = '') {
   const hits = [];
+  const seen = new Set();
   const ast = parse(src, { ecmaVersion: 'latest', sourceType: 'module', locations: true });
-  const add = (node, why) => hits.push({ line: node.loc.start.line, text: src.slice(node.start, node.end).slice(0, 120), why });
+  // full: the exact source a DYNAMIC_ALLOW entry names (the node's own, or the bracketed key of a computed property)
+  const add = (node, why, full = src.slice(node.start, node.end)) => {
+    const key = `${node.start}:${why}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    hits.push({ line: node.loc.start.line, text: full.slice(0, 120), full, why });
+  };
   const blobOptions = new Set(); // new Blob([...], { type }): the MIME type of a file, not a message
+  const inChain = new Set(); // the pieces of a string chain: the chain is read as one, not piece by piece
+  const doneChain = new Set();
   (function visit(node) {
     if (!node || typeof node.type !== 'string') return;
     if (node.type === 'NewExpression' && ['Blob', 'File'].includes(node.callee.name) && node.arguments[1]?.type === 'ObjectExpression') {
@@ -42,23 +98,40 @@ export function rawMessages(src, file = '') {
     }
     if (node.type === 'ObjectExpression' && !blobOptions.has(node)) {
       for (const p of node.properties) {
-        if (p.type !== 'Property' || keyName(p) !== 'type') continue;
+        if (p.type !== 'Property') continue;
+        if (p.computed && !isLit(p.key)) add(p, 'a computed key that is not a literal', `[${src.slice(p.key.start, p.key.end)}]`);
+        if (keyName(p) !== 'type') continue;
         const dynamic = !p.shorthand && !isStr(p.value);
-        if (ALLOW[file] && dynamic) continue;
+        if (TYPE_ALLOW[file] && dynamic) continue;
         add(node, p.shorthand ? 'a shorthand type key' : 'a type key');
         break;
       }
-    } else if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression' && memberName(node.left) === 'type') {
-      add(node, 'assigns a .type member');
+    } else if (node.type === 'AssignmentExpression' && node.left.type === 'MemberExpression') {
+      if (memberName(node.left) === 'type') add(node, 'assigns a .type member');
+      else if (node.left.computed && !isLit(node.left.property)) add(node, 'assigns a member by a key that is not a literal', src.slice(node.left.start, node.left.end));
     } else if (node.type === 'ArrayExpression' && node.elements.length === 2 && node.elements[0] && strOf(node.elements[0]) === 'type') {
       add(node, 'a [type, value] pair');
-    } else if (node.type === 'CallExpression') {
-      const name = node.callee.type === 'Identifier' ? node.callee.name : node.callee.type === 'MemberExpression' ? node.callee.property.name : '';
+    } else if (node.type === 'CallExpression' || node.type === 'NewExpression') {
+      const callee = node.callee;
+      const name = callee.type === 'Identifier' ? callee.name : callee.type === 'MemberExpression' ? callee.property.name : '';
       if ((name === 'defineProperty' || name === 'set') && node.arguments[1] && strOf(node.arguments[1]) === 'type') add(node, 'defines a type key by name');
-    } else if (node.type === 'Literal' && typeof node.value === 'string' && JSON_TYPE_KEY.test(node.value)) {
-      add(node, 'JSON text with a type key');
-    } else if (node.type === 'TemplateLiteral' && node.quasis.some((q) => JSON_TYPE_KEY.test(q.value.cooked ?? ''))) {
-      add(node, 'JSON text with a type key');
+      const reflective = callee.type === 'MemberExpression' && ['Reflect', 'Object'].includes(callee.object.name) && ['set', 'defineProperty'].includes(callee.property.name);
+      if (reflective && node.arguments[1] && !isLit(node.arguments[1])) add(node, 'defines a key by a name that is not a literal');
+      if (name === 'fromEntries' || (node.type === 'NewExpression' && callee.name === 'Map')) {
+        for (const a of node.arguments) for (const e of a.type === 'ArrayExpression' ? a.elements : []) {
+          if (e?.type === 'ArrayExpression' && e.elements.length === 2 && e.elements[0] && !isLit(e.elements[0])) add(e, 'a [key, value] pair with a key that is not a literal');
+        }
+      }
+    } else if (node.type === 'BinaryExpression' && node.operator === '+' && !doneChain.has(node)) {
+      const leaves = plusLeaves(node);
+      for (const l of leaves) inChain.add(l);
+      // every '+' inside the chain is part of it: its pieces are read once, from the top
+      (function mark(n) { if (n.type === 'BinaryExpression' && n.operator === '+') { doneChain.add(n); mark(n.left); mark(n.right); } })(node);
+      if (JSON_TYPE_KEY.test(spelled(leaves))) add(node, 'JSON text with a type key (a string chain)');
+    } else if (node.type === 'Literal' && typeof node.value === 'string' && !inChain.has(node)) {
+      if (JSON_TYPE_KEY.test(node.value)) add(node, 'JSON text with a type key');
+    } else if (node.type === 'TemplateLiteral' && !inChain.has(node)) {
+      if (JSON_TYPE_KEY.test(spelled([node]))) add(node, 'JSON text with a type key');
     }
     for (const k of Object.keys(node)) {
       const v = node[k];
@@ -68,7 +141,6 @@ export function rawMessages(src, file = '') {
   })(ast);
   return hits;
 }
-
 /**
  * The cmd.run calls of one module's source that pass no refusal handler (the 5th argument): [{ line, text }]. Without one, a value the
  * verb row refuses (a missing row, a bound) throws out of the handler, and the card shows nothing (proto/cmd.js).
@@ -101,6 +173,20 @@ function modules(dir) {
 const wrap = (body) => `export const f = () => {\n${body}\n};`;
 const hitsOf = (body, file = 'x.js') => rawMessages(wrap(body), file);
 
+// the page's hits, minus the allowed dynamic keys; `used` records which allowances matched a form (a stale one fails below)
+const DYNAMIC = /a computed key that is not|a key that is not a literal|a key by a name that is not|a \[key, value\] pair with a key/;
+function pageHits() {
+  const out = [], used = new Set();
+  for (const p of modules(CONTROL)) {
+    const file = relative(CONTROL, p);
+    for (const h of rawMessages(readFileSync(p, 'utf8'), file)) {
+      if (DYNAMIC.test(h.why) && DYNAMIC_ALLOW[file]?.[h.full]) { used.add(`${file}|${h.full}`); continue; }
+      out.push(`${file}:${h.line}: ${h.why}: ${h.text}`);
+    }
+  }
+  return { out, used };
+}
+
 test('the scan finds each form a hand-made message can take (an empty scan would pass everything else)', () => {
   const forms = [
     "send({ type: 'x' })", "send({ 'type': 'x' })", 'send({ type: `x` })', "send({ ['type']: 'x' })", "send({ ...base, type: 'x' })",
@@ -128,19 +214,48 @@ test('the scan reads each evasion of the type key as a message (a red test per f
   for (const f of evasions) assert.ok(hitsOf(f).length >= 1, `not read: ${f}`);
 });
 
-test('a dynamic type key is allowed only in the two message modules (ALLOW), and a literal type never is', () => {
+test('the scan reads each dynamic-key form: a computed key, a member set by a variable, Reflect.set, a pair with a variable key', () => {
+  const forms = [
+    'send({ [k]: x })', "send({ ['ty' + 'pe']: x })", 'send({ [`${k}`]: x })', 'm[k] = x;', 'm[k] += x;',
+    'Reflect.set(m, k, x);', 'Object.defineProperty(m, k, { value: x });', 'const o = Object.fromEntries([[k, x]]);',
+    'const o = new Map([[k, x]]);',
+  ];
+  for (const f of forms) assert.equal(hitsOf(f, 'x.js').length, 1, `not read: ${f}`);
+});
+
+test('a dynamic key that is a literal (a number index, a quoted name) is not a dynamic form', () => {
+  const quiet = ['const a = [0, 1]; a[0] = x;', "m['name'] = x;", "send({ ['kind']: x, [2]: y });", 'const o = new Map([[1, x]]);', 'Reflect.set(m, "kind", x);'];
+  for (const f of quiet) assert.deepEqual(hitsOf(f), [], f);
+});
+
+test('a string built from pieces is read as one: the golden scan folds a constant concatenation, and a dynamic piece is a placeholder', () => {
+  const forms = [
+    "const s = '{\"type\"' + ':\"x\"}';", // the spec's pair of pieces
+    "const s = '{\"ty' + 'pe\":\"x\"}';", // the key split across pieces
+    "const s = '{\"type\":' + x + '}';", // a variable value after the colon
+    "const s = '{\"type\"' + x + ':\"v\"}';", // a variable between the key and the colon
+  ];
+  for (const f of forms) assert.ok(hitsOf(f).length >= 1, `not read: ${f}`);
+  assert.deepEqual(hitsOf("const s = '{\"name\":' + x + '}';"), [], 'a string chain that spells no type key is not a message');
+  assert.equal(hitsOf("const s = '{\"type\"' + ':\"x\"}';").length, 1, 'read once, from the chain, not again from its pieces');
+});
+
+test('a dynamic type key is allowed only in the one message builder (TYPE_ALLOW), and a literal type never is', () => {
   assert.deepEqual(hitsOf('send({ type: row.type });', 'verbmsg.js'), []);
-  assert.deepEqual(hitsOf('send({ type: row.type });', 'proto/cmd.js'), []);
+  assert.equal(hitsOf('send({ type: row.type });', 'proto/cmd.js').length, 1, 'cmd.js builds no message: no allowance');
   assert.equal(hitsOf('send({ type: row.type });', 'bench/legs.js').length, 1);
   assert.equal(hitsOf("send({ type: 'x' });", 'verbmsg.js').length, 1);
-  assert.equal(hitsOf("send({ type: 'x' });", 'proto/cmd.js').length, 1);
   assert.equal(hitsOf('send({ type });', 'verbmsg.js').length, 1, 'the shorthand is a key the allowance does not cover');
 });
 
-test('the allowance has a reason of 40+ characters for each module, and each module exists', () => {
-  for (const [file, reason] of Object.entries(ALLOW)) {
+test('the allowances have reasons of 20+ characters, and each TYPE_ALLOW module exists', () => {
+  for (const [file, reason] of Object.entries(TYPE_ALLOW)) {
     assert.ok(reason.length >= 40, `${file}: a reason of 40+ characters`);
     assert.doesNotThrow(() => readFileSync(join(CONTROL, file)), file);
+  }
+  for (const [file, byText] of Object.entries(DYNAMIC_ALLOW)) {
+    assert.doesNotThrow(() => readFileSync(join(CONTROL, file)), file);
+    for (const [text, reason] of Object.entries(byText)) assert.ok(reason.length >= 20, `${file} ${text}: a reason of 20+ characters`);
   }
 });
 
@@ -165,9 +280,13 @@ test('every page command names its refusal handler: a build refusal (no row, a b
 });
 
 test('no page module under web/control builds a host message by hand (every message is cmd.run / cmd.build of its verb row)', () => {
-  const hits = modules(CONTROL).flatMap((p) => {
-    const file = relative(CONTROL, p);
-    return rawMessages(readFileSync(p, 'utf8'), file).map((h) => `${file}:${h.line}: ${h.why}: ${h.text}`);
-  });
-  assert.deepEqual(hits, []);
+  const { out } = pageHits();
+  assert.deepEqual(out, []);
+});
+
+test('each dynamic-key allowance is used by a real form, so a stale or mistyped entry cannot hide a new one', () => {
+  const { used } = pageHits();
+  for (const [file, byText] of Object.entries(DYNAMIC_ALLOW)) {
+    for (const text of Object.keys(byText)) assert.ok(used.has(`${file}|${text}`), `${file}: "${text}" matches no form (stale)`);
+  }
 });
