@@ -39,9 +39,9 @@ test('Apply sends the preset as the card shows it, and an edit sends only the fi
   assert.deepEqual(sent.at(-1), { type: 'sim', action: 'disturb', kind: 'push', size: 10, hold: 4 });
 });
 
-// Copy and End loads on the Disturb card are the kit's buttons: Copy is locked until the host reports a load (its reason is
-// the title), End loads is in the head and sends the undisturb
-test('Copy is a locked kit button until a load is reported; End loads is a kit button in the head', () => {
+// Copy on the Disturb card is a kit button: locked until the host reports a load (its reason is the title). End loads is not
+// on the card (Phase 6): the console's one control of sim.undisturb is the only one
+test('Copy is a locked kit button until a load is reported; the card has no End loads (one control per verb)', () => {
   let cfg;
   const sent = [];
   const fakeNode = Object.getPrototypeOf(document.createElement('div'));
@@ -53,10 +53,9 @@ test('Copy is a locked kit button until a load is reported; End loads is a kit b
   assert.equal(copy.getAttribute('aria-disabled'), 'true');
   assert.equal(copy.title, 'nothing applied yet');
   assert.notEqual(copy.disabled, true, 'no native disabled');
-  const stop = all(cfg.head).find((n) => n.tagName === 'BUTTON' && n.textContent === 'End loads');
-  assert.equal(stop.getAttribute('data-verb'), 'sim.undisturb');
-  stop.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [{ type: 'sim', action: 'undisturb' }]);
+  assert.equal(all(cfg.head).length, 0, 'the head is empty: no second End loads');
+  assert.equal(all(cfg.head).find((n) => n.getAttribute?.('data-verb') === 'sim.undisturb'), undefined);
+  assert.deepEqual(sent, []);
   card.frame({ events: [{ cmd: 'disturb push', say: 'a push', metrics: {}, label: 'push', size: 1, unit: 'N' }], weight: null });
   assert.equal(copy.getAttribute('aria-disabled'), null, 'a load reported: Copy is on');
 });

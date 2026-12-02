@@ -1,8 +1,8 @@
 // The Disturb dock and card on happy-dom (web/control/disturb/guia.js, card.js): every labelled control carries its label
 // as an attribute, Move and paused gate the right controls (the tools stay on), Copy answers on the line under the view,
-// End loads is on the card's head (no data-c: shown when the dock is closed), the dock's width follows its open state,
+// the ± weight keys lock with the dock (Move, paused), the dock's width follows its open state,
 // and the CSS keeps the tools clickable in Move (gestui.css). No layout here: the widths are checked in a browser.
-// End loads is on the card's head, shown collapsed too (data-c 'also'), and in the top bar beside E-stop while a load acts.
+// End loads is the console's (console_end test); the card has none.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -28,7 +28,7 @@ function dock(ctx = {}) {
   const win = { root: { classList: { add() {}, toggle: () => false, contains: () => false }, style: {}, querySelector: () => body } };
   const router = { busy: () => false, onTool(fn) { this.fn = fn; } };
   const d = mountDock({ win, router, hover() {}, copy() {}, stop() {}, copyable: true, state: () => ({}), set() {},
-    weight: () => ({ cancel() {}, dispose() {} }), ...ctx });
+    weight: () => ({ cancel() {}, dispose() {}, lock() {} }), ...ctx });
   return { d, body, tool: (t) => router.fn(t) };
 }
 const buttons = (body) => body.querySelectorAll('button');
@@ -119,16 +119,11 @@ test('Copy answers on the line under the view: nothing yet, no clipboard, copied
   assert.deepEqual(said.at(-1), ['Copy failed: denied', 'bad']);
 });
 
-test("End loads is a safety control: on the card's head with data-c 'also', so it shows collapsed too", () => {
+test('the card has no End loads (Phase 6: the console\'s one control of sim.undisturb); one size, the open state sets the width', () => {
   let cfg = null;
   const desk = { add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } };
-  const sent = [];
-  disturbCard(desk, (m) => sent.push(m));
-  const stop = cfg.head.find((n) => n.getAttribute('aria-label') === 'End loads');
-  assert.ok(stop, 'End loads in the head');
-  assert.equal(stop.getAttribute('data-c'), 'also', 'shown in the collapsed title too (desk.css keeps data-c nodes)');
-  stop.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'sim', action: 'undisturb' });
+  disturbCard(desk, () => {});
+  assert.deepEqual(cfg.head, [], 'no head control: End loads is the console\'s, always in view');
   assert.deepEqual(cfg.sizes, ['m'], 'one size: the open state sets the width');
 });
 
@@ -158,10 +153,31 @@ test('Move: a locked gesture tile and modifier shows the dock\'s reason as its t
   assert.equal(mod.getAttribute('title'), 'the direction of a click on the ball or the table, with no drag (the arrow shows it)');
 });
 
+// the ± kg keys (gweight.js) take the dock's own reason, as the grid does: locked in Move and while paused, on again after
+test('± kg: locked in Move and while paused, with the dock\'s reason as the title; on again after', async () => {
+  const { attachWeight } = await import('../web/control/disturb/gweight.js');
+  const picker = { plateXY: () => null }, hud = { hover() {} };
+  const { d, body, tool } = dock({ weight: (icon, host) => attachWeight(icon, picker, 10, hud, { send() {}, enabled: () => true, host, failed() {} }) });
+  const step = buttons(body).filter((b) => b.className.includes('g-pm'));
+  assert.equal(step.length, 2, 'the − and + of the weight row');
+  const off = mechanism();
+  tool('disturb');
+  assert.ok(step.every((b) => !off(b)), '± on with the Disturb tool');
+  tool('move');
+  assert.ok(step.every((b) => off(b)), '± locked in Move');
+  assert.equal(step[0].getAttribute('title'), 'Pick ✋ Disturb to use the hands');
+  tool('disturb');
+  d.paused(true);
+  assert.ok(step.every((b) => off(b)), '± locked while paused');
+  assert.equal(step[1].getAttribute('title'), 'Resume to disturb');
+  d.paused(false);
+  assert.ok(step.every((b) => !off(b)), '± on again');
+});
+
 // the labels start with what shows (WCAG 2.5.3): Dir and Twist name their value; the ± row is outside the tiles' group
 test('Dir and Twist: the name starts with the visible text, and the weight row goes in the tiles\' wrapper, not the group', () => {
   let host = null;
-  const { d, body } = dock({ weight: (icon, h) => { host = h; return { cancel() {}, dispose() {} }; } });
+  const { d, body } = dock({ weight: (icon, h) => { host = h; return { cancel() {}, dispose() {}, lock() {} }; } });
   d.sync(null, { kind: 'hit', lift: false, dir: 0, twist: 1 });
   for (const b of buttons(body).filter((x) => /^(Dir|↻|↺)/.test(x.textContent))) {
     assert.ok(b.getAttribute('aria-label').startsWith(b.textContent), `${b.getAttribute('aria-label')} starts with ${b.textContent}`);

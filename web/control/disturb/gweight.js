@@ -2,7 +2,7 @@
 // the wheel while dragging or by the ± buttons (touch too), and the last one set is kept for the session. A command
 // (`kind: mass`: host/world/primitive.py); the page only turns a drop into a place. The weight stays until its ✕ (pins.js).
 import { ESC, onEscape } from '../pointer.js';
-import { button, el, put } from '../ui.js';
+import { button, el, lockNode, put } from '../ui.js';
 import { weightMsg } from './gtarget.js';
 import { sendBuilt } from './gmodel.js';
 import { sigValue } from '../units.js';
@@ -68,5 +68,6 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
   }, opt);
   icon.addEventListener('pointercancel', end, opt);
   const offEscape = onEscape(() => { if (drag) end(); return false; }, ESC.dismiss);
-  return { cancel: end, dispose() { offEscape(); ac.abort(); ghost.remove(); step.remove(); } };
+  // the ± keys wait with the dock's reason (guia.js gate): a lock is the kit's, its reason the title (Move, paused)
+  return { cancel: end, lock: (why) => { lockNode(minus, why); lockNode(plus, why); }, dispose() { offEscape(); ac.abort(); ghost.remove(); step.remove(); } };
 }

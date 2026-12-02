@@ -19,6 +19,7 @@ document.body.append = (...n) => appended.push(...n.filter((x) => x.getAttribute
 document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('../web/control/console.js');
 const { machinePill } = await import('../web/control/machinepill.js');
+const { createGate } = await import('../web/control/gate/gate.js');
 const { icon } = await import('../web/control/disturb/gicons.js');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -54,6 +55,21 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
   assert.equal(end.getAttribute('aria-disabled'), null, 'a load acts: unlocked');
   end.dispatchEvent(new Event('click'));
   assert.equal(ends, 1);
+});
+
+// Phase 6: End loads is the one control of sim.undisturb (the Disturb card has none); its lock is the gate's (the link) and the
+// console's own (no load acts), the gate's reason first
+test('End loads is the one sim.undisturb control, locked by the gate\'s link as well as by no load acting', () => {
+  appended.length = 0;
+  const down = createGate(() => ({ up: false, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));
+  const b = makeBar({ onGhost: noop, onRate: noop, onEndLoads: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), gate: down });
+  const end = button('End loads');
+  assert.equal(end.getAttribute('data-verb'), 'sim.undisturb');
+  assert.equal(end.getAttribute('data-widget'), 'disturb.off');
+  assert.equal(end.getAttribute('aria-disabled'), 'true');
+  assert.equal(titleOf(end), 'Not connected to the host', 'the gate\'s reason first');
+  b.loads(true);
+  assert.equal(end.getAttribute('aria-disabled'), 'true', 'a load acting does not unlock a link that is down');
 });
 
 test('a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither', () => {

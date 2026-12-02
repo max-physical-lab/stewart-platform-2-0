@@ -103,6 +103,7 @@ export function mountDock(ctx) {
     lockNode(dirBtn, why);
     lockNode(twistBtn, why);
     grid.lock(why);
+    weight.lock(why); // the ± kg keys: the same reason as the grid (gweight.js)
     note.set(why);
     note.root.hidden = !off;
   }

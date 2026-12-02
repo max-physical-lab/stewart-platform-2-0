@@ -11,7 +11,8 @@
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
-import { bindLock } from './gate/bind.js';
+import { bindLock, relock } from './gate/bind.js';
+import { openGate } from './gate/gate.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
 import { slider } from 'hwc/ui/index.js';
@@ -27,13 +28,15 @@ const NO_LOAD = 'no load is acting: nothing to end';
 // onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
 // (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
 export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onReset, show, pause,
-  machine = null, lease = null, tabs = null, palette = null, gate = null }) {
+  machine = null, lease = null, tabs = null, palette = null, gate = openGate() }) {
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
 
-  // ---- End loads (a sim's) ----
-  const endLoads = button('End loads', () => onEndLoads(), { shape: 'pill', variant: 'danger', title: 'end every load and take the weight off',
-    attrs: { class: 'endloads' } });
-  lockNode(endLoads, NO_LOAD); // locked until a load acts (loads(on))
+  // ---- End loads (a sim's): the one control of sim.undisturb (the Disturb card has none). The gate's reason first (the link);
+  // then the page's own: no load acts, nothing to end (loads(on) asks again)
+  let acting = false;
+  const endLoads = tag(button('End loads', () => onEndLoads(), { shape: 'pill', variant: 'danger', title: 'end every load and take the weight off',
+    attrs: { class: 'endloads' } }), 'sim.undisturb', 'disturb.off');
+  bindLock(endLoads, gate, 'sim.undisturb', () => (acting ? null : NO_LOAD));
 
   // ---- TIME (a sim's) ----
   // the range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes
@@ -44,7 +47,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
     onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
   const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
-  if (gate) bindLock(rate, gate, 'sim.timescale'); // the TIME slider waits for the lease only (taken while paused)
+  bindLock(rate, gate, 'sim.timescale'); // the TIME slider waits for the lease only (taken while paused)
   const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
   let kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: proto/inflight.js)
   const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
@@ -124,7 +127,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
         s.retitle('move', can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`);
       });
     },
-    loads(on) { lockNode(endLoads, on ? null : NO_LOAD); },
+    loads(on) { acting = on; relock(endLoads); },
     // why the controls wait (null: none): the status line (the mode pills are Pose control's: modeswitch.js)
     lock(w) {
       why = w;

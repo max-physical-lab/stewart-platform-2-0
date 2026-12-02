@@ -1,8 +1,8 @@
-// The Disturb card on the desk: End loads (every load ends and the weight comes off), the cap (a percentage of the host's
-// top, for the hands and for Apply), Apply (the kind's preset as the card edits it, sent as one command), the advanced
-// fields (the preset's time shape, where, copy as command) and what the host measured of each load. Below: the charts.
+// The Disturb card on the desk: the cap (a percentage of the host's top, for the hands and for Apply), Apply (the kind's
+// preset as the card edits it, sent as one command), the advanced fields (the preset's time shape, where, copy as command)
+// and what the host measured of each load. Below: the charts. End loads is the console's (console.js), not the card's.
 // The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
-// End loads is in the head (the title row), so it shows with the dock closed; the window's width is the dock's (guia.js).
+// The window's width is the dock's (guia.js).
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { timeChart } from '../chart/timechart.js';
@@ -28,8 +28,6 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const where = el('div', { class: 'muted line', 'data-min': 'm' }, '');
   const apply = bindLock(tag(button('Apply', () => fire(), { variant: 'primary' }), 'sim.disturb', 'disturb.add'), gate, 'sim.disturb');
   const endAll = () => { status.set(''); cmd.run(send, 'sim', 'undisturb', {}, (r) => status.set(r.message, 'bad')); };
-  const stop = tag(button('End loads', () => endAll(), { title: 'end every load and take the weight off (always on)',
-    attrs: { 'aria-label': 'End loads', 'data-c': 'also' } }), 'sim.undisturb', 'disturb.off');
   const list = el('ol', { class: 'dist-events', 'data-min': 'm' });
   const saidText = el('span', { class: 'said-text note' }, 'nothing applied yet');
   const copy = button('copy as command', () => copyLast(), { title: 'copy the last load as a command (for scripts and agents)' });
@@ -85,7 +83,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   let dock = null; // the window's element, once the desk has made it
   const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
     sized: () => { if (dock) dock.style.width = dockPx(dock); },
-    head: [stop], end: [mini],
+    head: [], end: [mini], // End loads is the console's (Phase 6: one control of sim.undisturb)
     body: [said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
       el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ fields, where'), fieldsBox, where),
       status.root, list, el('div', { 'data-min': 'l', class: 'dist-charts' })] });

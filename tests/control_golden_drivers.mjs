@@ -46,6 +46,7 @@ const { visionCal } = await import('../web/control/calibrate/vision.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { makeFeed } = await import('../web/control/chart/timechart.js');
 const { disturbCard } = await import('../web/control/disturb/card.js');
+const { makeConsole } = await import('../web/control/console.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 const { attachWeight } = await import('../web/control/disturb/gweight.js');
 const { makePins } = await import('../web/control/disturb/pins.js');
@@ -261,9 +262,14 @@ export const drivers = {
   'disturb.apply-wind': () => applyCard('wind'),
   'disturb.off': () => {
     const { link, wire } = line();
-    const d = desk();
-    disturbCard(d, link.send).configure({ kinds: {}, limits: {}, massMax: 1, dock: { presets: {} } }, null);
-    click(d.last, 'End loads');
+    const card = disturbCard(desk(), link.send);
+    card.configure({ kinds: {}, limits: {}, massMax: 1, dock: { presets: {} } }, null);
+    // End loads is the console's (its one control of sim.undisturb): the console's press runs the card's stop
+    const bar = makeConsole({ onGhost() {}, onRate() {}, onEndLoads: () => card.stopAll(), feed: { span: () => 1, setSpan() {}, onSpan() {} },
+      onReset() {}, show: [], pause: document.createElement('button') });
+    bar.configure({ kMax: 4, disturb: {} }, 'sim');
+    bar.loads(true);
+    click(bar.root, 'End loads');
     return wire();
   },
   'disturb.add': () => {
