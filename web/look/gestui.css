@@ -67,8 +67,10 @@ body.phone .gui-a-dock { flex-direction: column; }
 /* the line: the live reading, the last result or a refusal. A popover (ghud.js) in the top layer, fixed
    bottom centre above every window; its UA popover box (inset, margin, border) is reset here */
 .gest-line { position: fixed; inset: auto auto 12px 50%; margin: 0; border: 0; transform: translateX(-50%); max-width: calc(100vw - 32px);
-  display: grid; gap: 4px; padding: 6px 10px; border-radius: var(--radius-panel); background: var(--panel); color: var(--panel-ink);
+  gap: 4px; padding: 6px 10px; border-radius: var(--radius-panel); background: var(--panel); color: var(--panel-ink);
   font: var(--text-data)/1.3 var(--font-mono); box-shadow: var(--panel-shadow); }
+/* the grid only while shown: a closed popover keeps the UA's display: none (a display here beats it, and the empty box is hit-testable) */
+.gest-line:popover-open { display: grid; }
 .gest-line[data-tone="ok"] { color: var(--green); }
 .gest-line[data-tone="bad"] { color: var(--red); }
 .gest-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
