@@ -31,7 +31,7 @@ def _platform(lock: threading.Lock, log: list):
         hold_locked=hold_locked,
         hold_after=lambda end, why, keep: log.append(("hold_after",)),
         hold=lambda **k: (lock.acquire(), lock.release(), log.append(("hold", k))),  # (the real hold waits for the runner's lock)
-        _guarded=lambda fn, name: fn,
+        end=SimpleNamespace(guarded=lambda fn, name: fn),
     )
     live.stops = stops_for(live)
     live.stops.tokens = 1  # the Stop's own token (admitted by RealLive.command, given back by its run)

@@ -91,7 +91,7 @@ def test_a_dead_server_raises_in_what_waits():
         async with emu_server() as (c, hub, live):
             cl = await off_loop(hc.Client, client_url(c))
             try:
-                live._die("the test says so")
+                live.end.die("the test says so")
                 with pytest.raises(RuntimeError, match="host is gone"):
                     await off_loop(cl.wait, "never", 10.0)
             finally:

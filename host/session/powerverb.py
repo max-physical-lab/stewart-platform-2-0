@@ -60,7 +60,7 @@ def _platform_stop(live, leg) -> None:
         else:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:
-                threading.Thread(target=live._guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True,
+                threading.Thread(target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True,
                                  name="platform-stop-hold").start()
             except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
                 live.stops.give_token()
@@ -96,7 +96,7 @@ def power(live, msg: dict) -> None:
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
                 live.stops.take_token()  # the thread's own: pending until the state is applied (it gives it back)
                 try:
-                    threading.Thread(target=live._guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
+                    threading.Thread(target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
                                      name="crank-stop-state").start()
                 except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
                     live.stops.give_token()

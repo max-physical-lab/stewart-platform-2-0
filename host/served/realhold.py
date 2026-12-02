@@ -47,7 +47,7 @@ def after(live, end, why: str | None, keep_label: bool) -> None:
         overrun = loop["overruns"] / max(1, loop["ticks"])
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-        realmodes.start_finisher(live, live._guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
+        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
                                                      "trial-finish"))
     if rec is not None:
         realrecord.save_soon(live, rec, "done" if done else why or "stopped")

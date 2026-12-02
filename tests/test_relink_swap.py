@@ -157,7 +157,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
             super().__init__(live_, spec, first)
             self.start = lambda: started.append(self)  # (recorded, not run: a try that ran now would race the shutdown)
             made.append(self)
-            t = threading.Thread(target=live._shutdown, name="shutdown-under-test", daemon=True)
+            t = threading.Thread(target=live.end.shutdown, name="shutdown-under-test", daemon=True)
             t.start()  # (not joined here: the demote holds the swap lock this needs)
             shutdowns.append(t)
 
@@ -174,7 +174,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
 
 def test_a_demote_after_the_shutdown_makes_no_relink(monkeypatch):
     live = make_live()
-    live._shutdown()  # closed
+    live.end.shutdown()  # closed
     made: list = []
     real_relink = relink_mod.Relink
     monkeypatch.setattr(relink_mod, "Relink", lambda *a, **k: made.append(a) or real_relink(*a, **k))
@@ -223,7 +223,7 @@ def test_a_shutdown_whose_close_raises_still_lets_the_port_go(caplog):
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
-    live._shutdown()
+    live.end.shutdown()
     assert any("closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
     assert log == ["closed"] and live.serial_token is None
     assert port_is_unmarked()

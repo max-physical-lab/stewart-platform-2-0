@@ -14,7 +14,7 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
 
-Every thread is guarded: one that dies of anything unforeseen ends the session (`_die`: a fatal error to the pages, the others stopped,
+Every thread is guarded: one that dies of anything unforeseen ends the session (`end.die`: a fatal error to the pages, the others stopped,
 the drives told stop at once): a safety thread gone silently is the one failure this class must not have. The session never parks: the
 G474 faults a host silent for 250 ms (host/served/realsession.py), so `RealGate` stays open whoever watches. A host that dies (host/served/realrun.py)
 ends the session the same way; under `host.server` the process then exits 75 for launchd to restart (see FATAL_EXIT).
@@ -68,7 +68,7 @@ class _CommandEpoch(threading.local):
 _LOG = logging.getLogger("host.served.reallive")
 
 
-class RealLive(SessionEnd):
+class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
@@ -103,12 +103,13 @@ class RealLive(SessionEnd):
         self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
         self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
         self._closing, self._closed = threading.Lock(), False
+        self.end = SessionEnd(self)  # the session's end (realend.py): its thread guard, fatal end and shutdown
         self.stops = StopAdmission(
             TrimFreeze(self),
             run=lambda msg: self.run_command(None, msg),
             answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
-            start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start(),
-            cancel=self._cancel_jobs,
+            start=lambda fn: threading.Thread(target=self.end.guarded(fn, "stop"), name="real-stop", daemon=True).start(),
+            cancel=self.end.cancel_jobs,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
@@ -117,13 +118,13 @@ class RealLive(SessionEnd):
         self.stops.bind(session)  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
-        self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
+        self.pending_stop: list[str] = []  # the companions still running at the shutdown (end.shutdown): the port claim is kept while they run
         self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
-        self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
+        self.thread = threading.Thread(target=self.end.guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [
-            threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
-            threading.Thread(target=self._guarded(self._watch, "watchdog"), name="real-watch", daemon=True),
+            threading.Thread(target=self.end.guarded(self._commands, "command"), name="real-commands", daemon=True),
+            threading.Thread(target=self.end.guarded(self._watch, "watchdog"), name="real-watch", daemon=True),
         ]
 
     # ---- hwc.serve.app.Session ----
@@ -255,7 +256,7 @@ class RealLive(SessionEnd):
         for t in (self.thread, *self._others):
             if t.is_alive() and t is not threading.current_thread():
                 t.join(3.0)
-        self._shutdown()
+        self.end.shutdown()
 
     # ---- the Stop admission (host/served/stopadmission.py) as the verbs and the pages see it ----
     def _stop_fallback(self, kind, msg, page, e: Exception) -> bool:
@@ -271,7 +272,7 @@ class RealLive(SessionEnd):
 
     def shutdown(self) -> None:
         """The session's shutdown (the same one a fatal end runs on its own thread): closes the machine's companions and drives."""
-        self._shutdown()
+        self.end.shutdown()
 
     @property
     def finish_threads(self) -> tuple[threading.Thread, ...]:
@@ -296,7 +297,7 @@ class RealLive(SessionEnd):
     @property
     def watchdog_body(self):
         """The watchdog thread's body with its thread guard (what `start` runs on the watchdog thread)."""
-        return self._guarded(self._watch, "watchdog")
+        return self.end.guarded(self._watch, "watchdog")
 
     def admitted_epoch(self) -> int:
         return self.stops.admitted_epoch(self._cmd.epoch)  # (this thread's command, or the current)
@@ -358,7 +359,7 @@ class RealLive(SessionEnd):
             if self._stop.wait(max(0.0, nxt - time.monotonic())):
                 return
             if (why := self.session.runner.failed) is not None:  # the host died (its drives were told stop)
-                self._die(f"the host died: {why}")
+                self.end.die(f"the host died: {why}")
                 return
             if not self.gate.watched:
                 continue
@@ -371,7 +372,7 @@ class RealLive(SessionEnd):
                 if fails == 1:
                     self._out({"type": "error", "message": f"frame: {type(e).__name__}: {e}"})
                 if fails >= FRAME_FAILS:
-                    self._die(f"frames fail: {type(e).__name__}: {e}")
+                    self.end.die(f"frames fail: {type(e).__name__}: {e}")
                     return
             now = time.monotonic()
             if now - period > nxt:  # more than a period late: that slot is dropped, not made up with a burst

@@ -22,7 +22,7 @@ def _live(lock: threading.Lock, running: bool, out: list, freed: threading.Event
         return running
 
     crank = SimpleNamespace(lock=lock, settle_trim=lambda: False, script_stop=script_stop, settle_refusal=lambda: None)
-    live = live_stub(crank=crank, _out=out.append, _guarded=lambda fn, name: fn)
+    live = live_stub(crank=crank, _out=out.append, end=SimpleNamespace(guarded=lambda fn, name: fn))
     live.stops = stops_for(live)
     return live, calls
 

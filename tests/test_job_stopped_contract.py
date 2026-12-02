@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import pytest
+from types import SimpleNamespace
 from jsonschema import Draft202012Validator
 
 from host.calrun import caljobs
@@ -26,9 +27,8 @@ def sent(report, monkeypatch) -> list[dict]:
     """What the session sends for one Stop's cancel report (`report`: what caljobs.cancel_report returns)."""
     monkeypatch.setattr(caljobs, "cancel_report", lambda: report)
     out: list[dict] = []
-    end = realend.SessionEnd.__new__(realend.SessionEnd)  # the cancel reads no state of the session: only _out
-    end._out = out.append
-    end._cancel_jobs()
+    owner = SimpleNamespace(_out=out.append)  # the cancel reads no state of the session: only _out
+    realend.SessionEnd(owner).cancel_jobs()
     return out
 
 

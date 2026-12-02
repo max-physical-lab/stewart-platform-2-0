@@ -101,6 +101,58 @@ def test_no_new_mixin_classes() -> None:
     assert not moved, f"allow-listed mixin moved (was, now): fix KNOWN_MIXINS: {moved}"
 
 
+def _own_names(cls: ast.ClassDef) -> set[str]:
+    """What a class defines itself: its methods, its class-level names, and the attributes its __init__ sets. A TYPE_CHECKING declaration is
+    not a definition: it reads as one to the type checker, not at run time."""
+    own = set()
+    for node in cls.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            own.add(node.name)
+            if node.name == "__init__":
+                own |= {
+                    t.attr
+                    for n in ast.walk(node)
+                    if isinstance(n, (ast.Assign, ast.AnnAssign))
+                    for t in _targets(n)
+                    if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"
+                }
+        elif isinstance(node, ast.Assign):
+            own |= {t.id for t in node.targets if isinstance(t, ast.Name)}
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            own.add(node.target.id)
+    return own
+
+
+def _targets(n: ast.AST) -> list[ast.AST]:
+    return list(n.targets) if isinstance(n, ast.Assign) else [n.target]
+
+
+def _self_reads(cls: ast.ClassDef) -> set[str]:
+    return {n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and isinstance(n.ctx, ast.Load)}
+
+
+def test_no_first_party_base_reads_what_its_subclass_owns() -> None:
+    """Round 19 #220: a first-party base whose methods read `self.<attr>` that it does not define is a mixin in disguise (the subclass owns
+    the field): the session's end was one (realend.SessionEnd read RealLive's fields). Such a base is a collaborator object the owner holds
+    (`self.end = SessionEnd(self)`), or the attribute moves onto the base. The allow-list is empty; a name here needs a reason."""
+    trees = {f: ast.parse((ROOT / f).read_text(encoding="utf-8"), filename=f) for f in tracked(".py") if f.startswith("host/")}
+    classes = {n.name: n for t in trees.values() for n in ast.walk(t) if isinstance(n, ast.ClassDef)}
+    bad: dict[str, list[str]] = {}
+    for name, cls in classes.items():
+        for base in map(_base_name, cls.bases):
+            if base in classes and base not in KNOWN_SUBCLASS_READERS:
+                base_cls = classes[base]
+                if any(isinstance(n, ast.FunctionDef) and n.name == "__init__" for n in base_cls.body):
+                    continue  # a base that initializes its own state is a base, not a mixin
+                missing = sorted((_self_reads(base_cls) - _own_names(base_cls)) - {"__class__"})
+                if missing:
+                    bad.setdefault(f"{base} (base of {name})", missing)
+    assert not bad, f"first-party bases reading attributes their subclass owns (make a collaborator the owner holds): {bad}"
+
+
+KNOWN_SUBCLASS_READERS: dict[str, str] = {}
+
+
 # Agent page: every operation goes through window.twin or the URL, so it has no input at all.
 AGENT_PAGE = ("web/index.html", "web/main.js")
 MARKUP = ("OrbitControls", "<button", "<input", "<select", "<textarea")

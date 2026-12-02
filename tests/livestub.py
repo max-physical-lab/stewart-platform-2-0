@@ -2,6 +2,7 @@
 `admitted_epoch` (the Stop count the command was admitted under: 0, no Stop in the test) and `check_stop` (a Stop since that count:
 none here). A test passes its own fields beside them; a test that needs a Stop builds its own check_stop."""
 
+from functools import partial
 from types import SimpleNamespace
 import threading
 from typing import Any, cast
@@ -28,6 +29,9 @@ def power_live(crank: Any, body: dict | None = None, **fields: Any) -> Any:
     for k, v in fields.items():
         setattr(live, k, v)
     return live
+
+
+END_METHODS = {"_guarded": "guarded", "_die": "die", "_shutdown": "shutdown", "_cancel_jobs": "cancel_jobs"}
 
 
 class CommandEpoch(threading.local):
@@ -64,8 +68,14 @@ def double_live(emit: Any, body: dict | None = None, stop: Any = None, cmd: Any 
 
     spec = cast(Any, SimpleNamespace(kind=kind))
 
+    # the session's end is a collaborator (host/served/realend.py): an override named for its method lands on that object, bound to the live
+    end_overrides = {k: v for k, v in (body or {}).items() if k in END_METHODS}
+    class_body = {k: v for k, v in (body or {}).items() if k not in END_METHODS}
+
     def __init__(self: Any) -> None:
         RealLive.__init__(self, session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)
+        for k, fn in end_overrides.items():
+            setattr(self.end, END_METHODS[k], partial(fn, self))
         if stop is not None:
             self._stop = stop
         if cmd is not None:
@@ -73,5 +83,5 @@ def double_live(emit: Any, body: dict | None = None, stop: Any = None, cmd: Any 
         if others is not None:
             self._others = others  # (the loops the constructor made: none, for a test that starts nothing)
 
-    double: Any = type("LiveDouble", (RealLive,), {**(body or {}), "__init__": __init__})
+    double: Any = type("LiveDouble", (RealLive,), {**class_body, "__init__": __init__})
     return double()

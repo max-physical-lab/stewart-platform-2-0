@@ -54,7 +54,7 @@ def stop_script(live, page, msg: dict) -> None:
         return
     live.stops.take_token()  # the thread's own: pending until the stop is applied (it gives it back)
     try:
-        threading.Thread(target=live._guarded(lambda: _stop_script_later(live), "crank-stop-script"), daemon=True,
+        threading.Thread(target=live.end.guarded(lambda: _stop_script_later(live), "crank-stop-script"), daemon=True,
                          name="crank-stop-script").start()
     except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
         live.stops.give_token()
