@@ -211,3 +211,34 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
     sent = run(h, 800, Hold(h.setpoint.copy()))
     assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop's hold"
 
+
+
+def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):
+    """Round 7 P2 (the review's probe): start_trial thawed the trim before its fallible steps (the ready gate); a raise after the thaw
+    left the machine held with the trim free (2.79 deg in 800 Held ticks). The thaw is the last step, and a failure re-freezes."""
+    from host.served import reallive
+
+    h, _ = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True
+    live = _live(h)
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+    with pytest.raises(RuntimeError):
+        reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
+    assert h.trim_frozen is True, "a start that failed before its install thawed the trim"
+    reallive.RealLive.hold(cast(Any, live))
+    sent = run(h, 800, Hold(h.setpoint.copy()))
+    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a failed start"
+
+
+def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
+    """Round 7 P2, the success path: the trial's Balance is installed, the trim follows it again (the last step of start_trial)."""
+    from host.served import reallive
+
+    h, _ = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True
+    plant = SimpleNamespace(home=np.zeros(6), m=SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.1, 0.1, 0.01])))
+    live = _live(h, ready=lambda: (plant,))
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="S1", tier="t", scale=1.0)
+    reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
+    assert live.trial is not None, "the trial did not start"
+    assert h.trim_frozen is False, "a started trial did not thaw the trim"

@@ -403,15 +403,21 @@ class RealLive(StopGate):
         with s.runner.lock:
             self.check_stop(epoch)
             h = s.host
-            h.trim_frozen = False  # the trial's Balance is installed by the caller under this lock: the trim follows it again
-            tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
-            plant = s.ready()[0]
-            self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
-            self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
-            if rec is not None:
-                rec.attach(h, s.machine, s.runner)
-            self.recording = rec
-            self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+            try:
+                tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
+                plant = s.ready()[0]
+                self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))
+                self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
+                if rec is not None:
+                    rec.attach(h, s.machine, s.runner)
+                self.recording = rec
+                self.hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+                # the trial's Balance is installed by the caller under this lock: the trim follows it again. The last step: after every
+                # fallible one above, so a start that fails leaves the freeze (round 7 P2: a raise after an early thaw held a free trim)
+                h.trim_frozen = False
+            except BaseException:
+                h.trim_frozen = True
+                raise
 
     def hold(self, why: str | None = None, keep_label: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
