@@ -1,0 +1,29 @@
+# Code map config (read by max-physical-lab/codemap). Zones in flow order; each zone's paths are tiles.
+# `exclude` removes paths from a zone (host/ minus host/emu; host/emu lives in the machine zone).
+extensions = [".py", ".js", ".mjs", ".c", ".h", ".sh", ".css", ".html"]
+
+[[zone]]
+id = "build"
+caption = "1 · BUILD  建置（離線）"
+paths = ["twin", "space", "source", "control", "mech", "kin"]
+
+[[zone]]
+id = "host"
+caption = "2 · HOST  主機"
+paths = ["host"]
+exclude = ["host/emu"]
+
+[[zone]]
+id = "cli"
+caption = "3 · CLIENTS  頁面與腳本"
+paths = ["web", "vision", "ident", "evals", "bench"]
+
+[[zone]]
+id = "mach"
+caption = "4 · THE MACHINE  機器"
+paths = ["host/emu", "firmware", "plant", "hw"]
+
+[[zone]]
+id = "around"
+caption = "5 · AROUND IT  周邊"
+paths = ["tests", "tools", "deploy", "core", "design", "typings"]
