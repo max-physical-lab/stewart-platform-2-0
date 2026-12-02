@@ -1,4 +1,4 @@
-// Size: 238 lines, over the 150 target (kept whole, with evidence): makeDesk is one closure that owns the state the desk writes: the windows,
+// Size: 242 lines, over the 150 target (kept whole, with evidence): makeDesk is one closure that owns the state the desk writes: the windows,
 // the saved layout, z, and the relayout queue (queued, missed, resizing, unclear). arrange, add, step and the observers write that queue and z,
 // so they cannot leave the closure without passing the state as mutable getters and setters. The planners moved out (web/control/win/arrange.js) and the
 // saved layout's persistence (web/control/win/saved.js): both are stateless and take this closure's values through a ctx.
