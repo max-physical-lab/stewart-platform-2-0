@@ -36,6 +36,14 @@ test('move: legs, a theta in the rig range, a speed share in (0,1] (the row boun
   assert.throws(() => moveMsg([0], 40, 0, LIM), RangeError);
 });
 
+test('move: the rig range is inclusive: exactly lo and hi are sent, and a theta just outside either end is refused', () => {
+  const [lo, hi] = LIM.thetaDeg;
+  assert.equal(moveMsg([3], lo, 0.5, LIM).target, lo);
+  assert.equal(moveMsg([3], hi, 0.5, LIM).target, hi);
+  assert.throws(() => moveMsg([3], lo - 0.1, 0.5, LIM), RangeError);
+  assert.throws(() => moveMsg([3], hi + 0.1, 0.5, LIM), RangeError);
+});
+
 test('start: arrive and roundtrip carry `to`; traj carries traj and dt; a gate is kept only when positive', () => {
   assert.deepEqual(startMsg({ mode: 'arrive', to: 30, peak: 7 }), { type: 'script', name: 'arrive', peak: 7, to: 30 });
   const t = startMsg({ mode: 'traj', traj: [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]], dt: 0.01, peak: 60, gate: 3 });
