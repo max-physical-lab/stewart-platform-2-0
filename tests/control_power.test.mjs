@@ -12,7 +12,10 @@ const { ARM_MS, powerCard } = await import('../web/control/power.js');
 const { createGate } = await import('../web/control/gate/gate.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight, STOP_UNANSWERED } = await import('../web/control/proto/inflight.js');
+// the cue names its kind (stopcue.js): the E-stop's, the Script Stop's
+const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const { rowOf } = await import('../web/control/verbmsg.js');
+const { stopCues } = await import('../web/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 // the wire's ask sequence (proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it
 const withoutAsk = ({ ask: _ask, ...m }) => m;
@@ -25,6 +28,7 @@ const HELLO = { powerWords: { already_on: 'the drives are on', moving: 'the plat
   verbs: [{ type: 'power', action: 'reboot' }] };
 
 function card() {
+  stopCues.reset(); // each test starts with no unanswered Stop (the store is the page's one)
   let t = 0;
   const sent = [], asks = []; // sent: the messages without their ask (asks: each ask's sequence, proto/cmd.js)
   const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); asks.push(m.ask); }, { clock: () => t, later: () => 0 });
@@ -150,7 +154,7 @@ test('silent-dead socket: the E-stop is sent (the send says true), nothing answe
   assert.equal(sent.length, 2, 'a re-press after 250 ms is sent');
   assert.ok(![c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
   await sleep(2100);
-  assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === 'sent — no answer from the host'), 'the cue shows after the ask wait');
+  assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === CUE('E-stop')), 'the cue shows after the ask wait');
   assert.ok(!locked(stop), 'the E-stop stays pressable (no busy label)');
 });
 
@@ -158,12 +162,13 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const sent = [];
-  const card = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
-  card.configure({});
-  card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
+  const { c: cueArea } = card(); // the Power window says the cue (stopcue.js)
+  const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
+  sc.configure({});
+  sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
   await sleep(2100);
-  assert.ok(card.root.querySelectorAll("*").some((n) => n.textContent === 'sent — no answer from the host'), 'the Stop is said unanswered');
+  assert.ok(cueArea.root.querySelectorAll("*").some((n) => n.textContent === CUE('Script Stop')), 'the Stop is said unanswered (in the Power window)');
 });
 
 // a clock the test moves by hand (the store's waits): a timer fires when the clock passes its time
@@ -203,8 +208,8 @@ test('E-stop: nothing answers within the ask wait: the cue is said in its own as
     c.frame(P('on'), ON);
     byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue is in an role=alert node');
-    const polite = [c.root, ...c.root.querySelectorAll("*")].filter((n) => n.nodeType !== 3 && n.getAttribute?.('role') !== 'alert' && n.textContent === STOP_UNANSWERED);
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the cue is in an role=alert node');
+    const polite = [c.root, ...c.root.querySelectorAll("*")].filter((n) => n.nodeType !== 3 && n.getAttribute?.('role') !== 'alert' && n.textContent === CUE('E-stop'));
     assert.deepEqual(polite, [], 'the polite status line never carries it');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
@@ -225,7 +230,7 @@ test('E-stop: a frame received before the press confirms nothing (its stamp is n
     inflight.frame(pre);
     assert.equal(inflight.get('power.stop').state, 'asking', 'a pre-press frame does not confirm the press');
     fk.advance(2500);
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the dead socket: the cue');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the dead socket: the cue');
   } finally { restore(); }
 });
 
@@ -233,6 +238,7 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
+    const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sent = [];
     const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, gate);
@@ -246,7 +252,7 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
     assert.equal(alertText(sc.root), '', 'a confirmed Stop is not said unanswered');
     stop().dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the dead socket: the cue, in the assertive node');
+    assert.equal(alertText(cueArea.root), CUE('Script Stop'), 'the dead socket: the cue, in the assertive node');
   } finally { restore(); }
 });
 
@@ -254,6 +260,7 @@ test('Stop during planning: a frame still showing the cancelled certification ke
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
+    const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
@@ -277,6 +284,7 @@ test('Stop during planning that never clears: the cue shows at the planning wait
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
+    const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
@@ -289,7 +297,7 @@ test('Stop during planning that never clears: the cue shows at the planning wait
     fk.advance(120000 - 2600 - 1);
     assert.equal(alertText(sc.root), '', 'one ms short of the planning wait from the press: no cue');
     fk.advance(2);
-    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the planning wait from the press: the cue');
+    assert.equal(alertText(cueArea.root), CUE('Script Stop'), 'the planning wait from the press: the cue');
   } finally { restore(); }
 });
 
@@ -314,12 +322,13 @@ test('Stop on the script card: the dead-socket cue clears when a frame shows the
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
+    const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
     sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'nothing answered: the cue');
+    assert.equal(alertText(cueArea.root), CUE('Script Stop'), 'nothing answered: the cue');
     const gone = { host: { script: null, certifying: null } };
     inflight.arrive(gone); inflight.frame(gone); sc.frame(gone);
     assert.equal(inflight.get('stopScript').state, 'shown', 'the frame shows the script gone: the wait ends as shown');
@@ -334,9 +343,9 @@ test('reconnect during an unanswered E-stop keeps the cue (clear is a timeout fo
     c.frame(P('on'), ON);
     byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue, before the reconnect');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the cue, before the reconnect');
     inflight.clear(); // a hello: the new session's answers never come for the old asks
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue persists across the reconnect: the stop is still unconfirmed');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the cue persists across the reconnect: the stop is still unconfirmed');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
     assert.equal(alertText(c.root), '', 'a stopped frame after the reconnect clears it');
@@ -351,12 +360,12 @@ test('E-stop: timeout, then a re-press: the cue stays (still unconfirmed); a fra
     c.frame(P('on'), ON);
     byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue after the ask wait');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the cue after the ask wait');
     fk.advance(300); // past stopRepeat: a deliberate re-press is sent again
     byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
     assert.equal(sent.length, 2, 'the re-press is sent');
     assert.equal(inflight.get('power.stop').state, 'asking', 'the re-press asks again');
-    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the re-press does not clear the cue: the stop is still unconfirmed');
+    assert.equal(alertText(c.root), CUE('E-stop'), 'the re-press does not clear the cue: the stop is still unconfirmed');
     const f = frameOf('stopped');
     inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
     assert.equal(alertText(c.root), '', 'a shown stop clears the cue');
@@ -367,17 +376,18 @@ test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue 
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
+    const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sc = scriptCard(() => true, gate);
     sc.configure({});
     const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
     stop().dispatchEvent(new Event('click'));
     fk.advance(2500);
-    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the cue after the wait');
+    assert.equal(alertText(cueArea.root), CUE('Script Stop'), 'the cue after the wait');
     fk.advance(300);
     stop().dispatchEvent(new Event('click'));
     assert.equal(inflight.get('stopScript').state, 'asking', 'the re-press asks again');
-    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the re-press does not clear the cue');
+    assert.equal(alertText(cueArea.root), CUE('Script Stop'), 'the re-press does not clear the cue');
     const f = { host: { script: null, certifying: null } };
     inflight.arrive(f); inflight.frame(f); sc.frame(f);
     assert.equal(alertText(sc.root), '', 'a shown Stop clears it');
@@ -408,4 +418,35 @@ test('M5: a legs rebuild keeps a listed leg\'s button (node, busy wait, focus); 
     assert.ok(l2.isConnected === false, 'a gone leg\'s node is removed');
     assert.ok(legOf(4) === l4, 'leg 4 still the same node');
   } finally { c.root.remove(); }
+});
+
+// Round 3: every unanswered Stop is said in one place, the Power window's cue area, from one store keyed by the stop kind (stopcue.js).
+// A Script-mode Stop cue survives a mode switch (the script card hides; no card owns the cue) and a shown answer clears it.
+test('stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a mode switch and a confirmed answer clears it', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c: pw } = card();
+    pw.frame(P('on'), ON);
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sc = scriptCard(() => true, gate);
+    sc.configure({});
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    assert.equal(alertText(pw.root), CUE('Script Stop'), 'the Script Stop unanswered is said in the Power window');
+    sc.root.hidden = true; // a mode switch hides the script card
+    assert.equal(alertText(pw.root), CUE('Script Stop'), 'the cue survives the mode switch');
+    const f = { host: { script: null, certifying: null } };
+    inflight.arrive(f); inflight.frame(f); // the host shows the script gone: the Stop is answered
+    assert.equal(alertText(pw.root), '', 'a confirmed answer clears the cue');
+    byLabel(pw.root, 'E-stop').dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    sc.root.hidden = false;
+    sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    assert.equal(alertText(pw.root), `${CUE('E-stop')} · ${CUE('Script Stop')}`, 'two kinds unanswered: both in the one cue area, by kind');
+    const stopped = frameOf('stopped');
+    inflight.arrive(stopped); inflight.frame(stopped);
+    assert.equal(alertText(pw.root), '', 'a stopped frame with no script running confirms both Stops: the one area is empty');
+  } finally { restore(); }
 });

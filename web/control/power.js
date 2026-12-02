@@ -13,7 +13,8 @@ import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
-import { askKey, endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
+import { askKey, endWord, inflight } from './proto/inflight.js';
+import { stopCues } from './stopcue.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -48,8 +49,12 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = inlineNote(); // the last command's words: a refusal (the gate's reason has its own line: lockLine)
   const lockLine = reasonLine(); // the card's one reason line (form 5)
-  // the E-stop unanswered: its own assertive node (role=alert), not the polite status line (hwc note() is not live without { live: true })
-  const stopCue = notice({ level: 'assertive', className: 'note warn' }); // the E-stop unanswered: an assertive notice, held (sticky) until a shown answer
+  // the cue area: every unanswered Stop (stopcue.js: E-stop, Script Stop, …) is said here, in this card, whatever mode the page is in;
+  // its own assertive node (role=alert), not the polite status line; held (sticky) until its answer
+  const stopCue = notice({ level: 'assertive', className: 'note warn' });
+  const showCues = (texts) => { if (texts.length) stopCue.show(texts.join(' · '), { sticky: true }); else stopCue.clear(); };
+  stopCues.on(showCues);
+  showCues(stopCues.list());
   // a refusal of an action (the link down: cmd.run's NOT_CONNECTED included) is the status line's alert (role=alert)
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message, 'bad')); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
@@ -121,11 +126,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
 
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
   inflight.on((key, c) => {
-    if (key.startsWith('power.')) paint();
-    // the E-stop's cue: set when the ask wait lapsed with no frame showing the stop (a silent dead socket; never a busy label). It clears only
-    // when a shown answer arrives (a frame that shows it stopped, late or not). A re-press (asking) or a refusal does NOT clear it: the stop is still unconfirmed
-    if (key === 'power.stop' && c?.state === 'timeout') stopCue.show(STOP_UNANSWERED, { sticky: true });
-    else if (key === 'power.stop' && c?.state === 'shown') stopCue.clear();
+    if (key.startsWith('power.')) paint(); // (the unanswered Stop cues are the stop store's: stopcue.js, said in the cue area below)
   });
 
   return {
