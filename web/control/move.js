@@ -21,7 +21,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
-  const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its live progress
+  const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its progress (visual: its words change per frame)
   const reason = reasonLine(); // the card's one reason line: why Go waits (the gate's)
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
     inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });

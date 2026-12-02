@@ -2,8 +2,9 @@
 // message's timer: tests/control_notice_ast.test.mjs holds that. A card, the console, the Now panel and the desk speak through these.
 //   1 note      inlineNote(lines): a card's line of its last command's words. set(text, tone): a result, not announced.
 //               refuse(text, tone): a refusal or an emergency cue: role=alert until the next set() or clear().
-//   2 progress  progress(): a host job's bar and its words (the kit's progressRow, role=status). The words are a milestone: they carry no
-//               percent (the bar shows it), so they change once per stage, not per frame.
+//   2 progress  progress({ live }): a host job's bar and its words (the kit's progressRow). Not live by default: a job's words change per
+//               frame (a percent, the seconds), and a live region would read each one. live: true only where the words are milestones (a stage,
+//               no percent: the bar carries it).
 //   3 state     busy / busyAnnounce: a control's busy label and its start and its end, through the kit's one announcer (hwc busy_announce.js);
 //               stateWord(node, text): a readout's state word (a Now word, a badge), plain text.
 //   4 notice    notice({ level, ms }): a transient message. level polite (role=status) or assertive (role=alert). ms: it clears after that
@@ -66,11 +67,12 @@ export function inlineNote(lines = 1) {
 }
 
 /**
- * Form 2: a host job's progress row (the kit's progressRow, live: role=status). show({ value, max, text }) | show(null) (hidden). The
- * text is a milestone: pass the stage's words, not the percent (the bar is the percent).
+ * Form 2: a host job's progress row (the kit's progressRow). show({ value, max, text }) | show(null) (hidden). Not live unless { live: true }:
+ * live (role=status) is for a row whose words are milestones (a stage, no percent). A row that changes per frame is not announced.
+ * @param {{ live?: boolean }} [opts]
  */
-export function progress() {
-  return progressRow({ live: true });
+export function progress({ live = false } = {}) {
+  return progressRow({ live });
 }
 
 /**

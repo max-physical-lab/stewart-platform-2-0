@@ -1,5 +1,5 @@
-// Every refusal and every progress row on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's
-// refused line is role=alert while it shows the words, its progress row is role=status, and the Now alarm is role=alert. The guard
+// Every refusal on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's refused line is role=alert
+// while it shows the words, and the Now alarm is role=alert. A progress row is not live by default (its words change per frame). The guard
 // (tests/control_notice_ast.test.mjs) keeps the roles in notice/; this file checks the nodes that carry them.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
@@ -36,7 +36,7 @@ test('a Move card: a refused Go is a live alert line; its progress row is a live
   const [line] = [p.notes[1]];
   assert.equal(line.textContent, 'the target is unreachable');
   assert.equal(line.getAttribute('role'), 'alert');
-  assert.equal(p.notes[0].getAttribute('role'), 'status', 'the job row is a live region (its words are a stage)');
+  assert.equal(p.notes[0].getAttribute('role'), null, 'the job row is not live: its words change per frame (the bar and the percent are visual)');
 });
 
 test('a Power card: a refused command (not sent, the link is down) is a live alert line', () => {

@@ -99,9 +99,10 @@ test('the reason line: one line, set to the gate’s reason, nothing when it may
   assert.equal(r.text(), '');
 });
 
-test('a progress row is a live region; its words are a stage (the bar carries the percent)', () => {
+test('a progress row is not live by default (its words change per frame); live: true makes it role=status for milestones', () => {
   const p = progress();
-  assert.equal(p.root.getAttribute('role'), 'status');
+  assert.equal(p.root.getAttribute('role'), null, 'a per-frame row is not announced');
+  assert.equal(progress({ live: true }).root.getAttribute('role'), 'status', 'a milestone row is');
   p.show({ value: 0.5, max: 1, text: 'planning…' });
   assert.equal(p.root.textContent.includes('planning…'), true);
   p.show(null);
