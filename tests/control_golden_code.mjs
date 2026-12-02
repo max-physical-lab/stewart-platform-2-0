@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { parse } from 'acorn';
 
 export const CONTROL = new URL('../web/control/', import.meta.url);
-const OPTS = { ecmaVersion: 'latest', sourceType: 'module', locations: true };
+export const OPTS = { ecmaVersion: 'latest', sourceType: 'module', locations: true };
 
 // the source with every comment blanked to spaces (line breaks kept). acorn's onComment reads `//` anywhere (`x;//y` too)
 export function codeOf(src) {

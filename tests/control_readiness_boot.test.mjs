@@ -11,6 +11,7 @@ import { readinessRouter } from '../web/control/earlyready.js';
 import { adoptHello, lockModes, newer } from '../web/control/modebar.js';
 import { createGate } from '../web/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
+import { OPTS } from './control_golden_code.mjs';
 
 const OFF = 'the machine is off: Enable it first';
 const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } } };
@@ -84,45 +85,66 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
   assert.equal(newer(stale, helloOff.readiness).rev, 9, 'the hazard: newer would keep rev 9, so the hello must adopt');
 });
 
-// ---- the page wiring, by AST (acorn, as control_cmd_ast.test.mjs): a comment, a string, an unused function or an `if (false)` is not a
-// call. Each pin names the handler it reads: start.js's `start` (the makeLink options' onHello / onReadiness, and the statements that
-// follow the build) and main.js's `build` (the bus.add('modes') hello). A statement counts only as a DIRECT statement of that handler's body.
-function astOf(rel) { return parse(src(rel), { ecmaVersion: 'latest', sourceType: 'module' }); }
+// ---- the page wiring, by AST (acorn, parsed with the golden table's OPTS). A pin is a DIRECT statement of the named function's body.
+// Not counted: a comment, a string, a function never called, an `if (false)`, a statement after a return/throw/break/continue of the
+// same block, a second makeLink (the wiring must be the one `link` declaration's). Accepted forms: a call written on the name
+// (`readiness.hello()`, `readiness?.hello()`, `ui.hello(hello)`); the makeLink options as an object literal; onHello and onReadiness
+// as functions. An alias (`const r = readiness; r.hello()`) is not followed: write the call on its name.
+const RUNS_OUT = new Set(['ReturnStatement', 'ThrowStatement', 'BreakStatement', 'ContinueStatement']);
+const parseText = (text) => parse(text, OPTS);
 const fnNamed = (ast, name) => ast.body.find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name)
   ?? ast.body.flatMap((n) => (n.type === 'ExportNamedDeclaration' && n.declaration ? [n.declaration] : []))
     .find((n) => n.type === 'FunctionDeclaration' && n.id?.name === name);
-// dotted callee text of a call: `readiness.hello`, `ui.hello`, `bus.add`; null for anything else
-const callee = (call) => {
-  const dotted = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? `${dotted(c.object)}.${c.name ?? c.property.name}` : null);
-  return call?.type === 'CallExpression' ? dotted(call.callee) : null;
+// the dotted callee text of a call (`readiness.hello`, `ui.hello`, `bus.add`), through an optional chain; null for anything else
+const callee = (node) => {
+  const call = node?.type === 'ChainExpression' ? node.expression : node;
+  if (call?.type !== 'CallExpression') return null;
+  const dotted = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed ? dottedOf(c) : null);
+  const dottedOf = (c) => { const o = dotted(c.object); return o && `${o}.${c.property.name}`; };
+  return dotted(call.callee);
 };
 const stmtCall = (s) => (s?.type === 'ExpressionStatement' ? callee(s.expression) : null);
-const propOf = (obj, key) => obj.properties.find((p) => p.type === 'Property' && (p.key.name ?? p.key.value) === key)?.value;
-const direct = (body) => body.body; // a function's top-level statements: nothing nested in an if, a loop or another function
+const propOf = (obj, key) => obj?.properties?.find((p) => p.type === 'Property' && (p.key.name ?? p.key.value) === key)?.value;
+// the statements of a block that run: those before its first return, throw, break or continue
+const direct = (block) => {
+  const i = block.body.findIndex((s) => RUNS_OUT.has(s.type));
+  return i < 0 ? block.body : block.body.slice(0, i);
+};
+// every call of `name` anywhere under node (a dead branch included: a second makeLink is a second wiring, whatever it is in)
+function callsNamed(node, name, found = []) {
+  if (node.type === 'CallExpression' && callee(node) === name) found.push(node);
+  for (const v of Object.values(node)) {
+    for (const c of Array.isArray(v) ? v : [v]) if (c && typeof c.type === 'string') callsNamed(c, name, found);
+  }
+  return found;
+}
 
-// the wiring facts of start.js's text (each false unless the statement is a direct one of the named handler)
+// the wiring facts of start.js's text
 function startWiring(text) {
-  const start = fnNamed(parse(text, { ecmaVersion: 'latest', sourceType: 'module' }), 'start');
+  const start = fnNamed(parseText(text), 'start');
   const body = start ? direct(start.body) : [];
-  const link = body.find((s) => s.type === 'VariableDeclaration' && callee(s.declarations[0].init) === 'makeLink');
-  const opts = link?.declarations[0].init.arguments[0];
-  const onHello = opts && propOf(opts, 'onHello');
-  const onReadiness = opts && propOf(opts, 'onReadiness');
+  const makes = start ? callsNamed(start, 'makeLink') : [];
+  const decl = body.find((s) => s.type === 'VariableDeclaration' && s.declarations.some((d) => d.id.name === 'link'));
+  const init = decl?.declarations.find((d) => d.id.name === 'link').init;
+  const opts = makes.length === 1 && init === makes[0] ? init.arguments[0] : null; // the one makeLink, and it is `link`'s
+  const onHello = propOf(opts, 'onHello');
+  const onReadiness = propOf(opts, 'onReadiness');
+  const helloRuns = onHello?.type === 'ArrowFunctionExpression' && onHello.body.type === 'BlockStatement' ? direct(onHello.body) : [];
   const i = body.findIndex((s) => stmtCall(s) === 'ui.hello');
   return {
-    hello: !!onHello && onHello.body?.type === 'BlockStatement' && direct(onHello.body).some((s) => stmtCall(s) === 'readiness.hello'),
-    push: !!onReadiness && onReadiness.type === 'ArrowFunctionExpression' && callee(onReadiness.body) === 'readiness.push',
+    hello: helloRuns.some((s) => stmtCall(s) === 'readiness.hello'),
+    push: onReadiness?.type === 'ArrowFunctionExpression' && callee(onReadiness.body) === 'readiness.push',
     built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
   };
 }
-// the modes hello of main.js's build(): the adoption is a direct statement of the handler
+// the modes hello of main.js's build(): the adoption is a direct, running statement of the handler
 function mainWiring(text) {
-  const build = fnNamed(parse(text, { ecmaVersion: 'latest', sourceType: 'module' }), 'build');
+  const build = fnNamed(parseText(text), 'build');
   const add = build && direct(build.body).find((s) => stmtCall(s) === 'bus.add' && s.expression.arguments[0]?.value === 'modes');
-  const hello = add && propOf(add.expression.arguments[1], 'hello');
-  const handler = hello?.elements?.[1];
-  return !!handler && direct(handler.body).some((s) => s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression'
-    && s.expression.left.name === 'ready' && callee(s.expression.right) === 'adoptHello');
+  const handler = propOf(add?.expression.arguments[1], 'hello')?.elements?.[1];
+  return handler?.type === 'ArrowFunctionExpression' && handler.body.type === 'BlockStatement' && direct(handler.body).some((s) => (
+    s.type === 'ExpressionStatement' && s.expression.type === 'AssignmentExpression' && s.expression.left.name === 'ready'
+    && callee(s.expression.right) === 'adoptHello'));
 }
 
 test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, readiness.built(ui) follows ui.hello(hello)', () => {
@@ -130,12 +152,12 @@ test('wiring (start.js): onHello calls readiness.hello(), onReadiness pushes, re
   assert.deepEqual(w, { hello: true, push: true, built: true });
 });
 
-test('wiring (main.js): the modes hello adopts the document (adoptHello), as a direct statement of its handler', () => {
+test('wiring (main.js): the modes hello adopts the document (adoptHello), as a running statement of its handler', () => {
   assert.ok(mainWiring(src('../web/control/main.js')));
   assert.doesNotMatch(src('../web/control/main.js'), /ready = newer\(ready, m\.readiness\)/, 'a hello is never merged with newer');
 });
 
-// the traps: each reads as a wiring to a text search and is not one. Every one must come back false from the AST check.
+// the traps: each reads as a wiring to a text search and is not one. Every one must come back with a missing wiring from the AST check.
 const TRAPS = {
   'commented out': "export async function start(build) { const link = makeLink({ onHello: (h) => { // readiness.hello();\n }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); /* readiness.built(ui); */ }",
   'in an if (false)': "export async function start(build) { const link = makeLink({ onHello: (h) => { if (false) { readiness.hello(); } }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); if (false) { readiness.built(ui); } }",
@@ -144,6 +166,7 @@ const TRAPS = {
   'in a template copy': "export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); const t = `ui.hello(hello);\nreadiness.built(ui);`; }",
   'in an unused object': "const unusedObj = { onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }; export async function start(build) { const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); }",
   'lazy span to an unused function': "export async function start(build) { const link = makeLink({ onHello: (h) => { function f() { readiness.hello(); } }, onReadiness: (r) => {} }); ui.hello(hello); }",
+  'after a return in the same block': "export async function start(build) { const link = makeLink({ onHello: (h) => { return; readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); ui.hello(hello); readiness.built(ui); }",
 };
 for (const [name, text] of Object.entries(TRAPS)) {
   test(`the pins reject a trap: ${name}`, () => {
@@ -151,3 +174,7 @@ for (const [name, text] of Object.entries(TRAPS)) {
     assert.ok(!w.hello || !w.push || !w.built, `the trap reads as a full wiring: ${JSON.stringify(w)}`);
   });
 }
+test('a second makeLink (a dummy first, the real one unwired) is no wiring at all', () => {
+  const text = "export async function start(build) { const dummy = makeLink({ onHello: (h) => { readiness.hello(); }, onReadiness: (r) => readiness.push(r) }); const link = makeLink({ onHello: (h) => {}, onReadiness: (r) => {} }); ui.hello(hello); readiness.built(ui); }";
+  assert.deepEqual(startWiring(text), { hello: false, push: false, built: true });
+});
