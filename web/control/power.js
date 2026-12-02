@@ -7,7 +7,7 @@
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
-import { inlineNote, liveNode, reasonLine, stateWord } from './notice/index.js';
+import { inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
@@ -48,7 +48,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const status = inlineNote(); // the last command's words: a refusal (the gate's reason has its own line: lockLine)
   const lockLine = reasonLine(); // the card's one reason line (form 5)
   // the E-stop unanswered: its own assertive node (role=alert), not the polite status line (hwc note() is not live without { live: true })
-  const stopCue = liveNode(el('p', { class: 'note warn' }), 'assertive'); // (notice/: the one place a role is set)
+  const stopCue = notice({ level: 'assertive', className: 'note warn' }); // the E-stop unanswered: an assertive notice, held (sticky) until a shown answer
   // a refusal of an action (the link down: cmd.run's NOT_CONNECTED included) is the status line's alert (role=alert)
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message, 'bad')); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
@@ -66,7 +66,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
-    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, stopCue, status.root] });
+    head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landRow, lockLine.root, stopCue.root, status.root] });
   let last = '', why = null, held = null, p0 = null, can = null, wordsOf = {}, legs = false;
   const arm = arming(clock);
   const twice = (what, go) => { // the first press arms, a second within ARM_MS sends
@@ -121,9 +121,10 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   // the host's answer (or its refusal, or the lapse) ends a press's busy: the store says so, and the card repaints
   inflight.on((key, c) => {
     if (key.startsWith('power.')) paint();
-    // the E-stop's cue: shown only when the ask wait lapsed with no frame showing the stop (a silent dead socket; never a busy label). A frame
-    // that shows it stopped after the lapse ends the timeout (inflight.frame: shown), so the cue clears. A new press or a refusal does NOT clear it: the stop is still unconfirmed
-    if (key === 'power.stop') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : '';
+    // the E-stop's cue: set when the ask wait lapsed with no frame showing the stop (a silent dead socket; never a busy label). It clears only
+    // when a shown answer arrives (a frame that shows it stopped, late or not). A re-press (asking) or a refusal does NOT clear it: the stop is still unconfirmed
+    if (key === 'power.stop' && c?.state === 'timeout') stopCue.show(STOP_UNANSWERED, { sticky: true });
+    else if (key === 'power.stop' && c?.state === 'shown') stopCue.clear();
   });
 
   return {

@@ -89,9 +89,7 @@ const ALLOW_TEXT = {
     { fn: 'busyOr', why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
     { fn: 'paint', why: 'the landing confirm button\'s label: a control label' },
     { fn: 'paint', why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
-    { fn: 'powerCard', why: 'the E-stop unanswered cue: the text of the assertive liveNode (the cue\'s own node, role set by liveNode)' },
   ],
-  'scriptcard.js': [{ fn: 'scriptCard', why: 'the Stop unanswered cue: the text of the assertive liveNode (the cue\'s own node, role set by liveNode)' }],
   'viewcube.js': [{ fn: 'viewCube', why: 'a view cube face\'s label: a fixed label' }],
   'win/desk.js': [{ fn: 'setSize', why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
 };

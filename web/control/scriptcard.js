@@ -3,7 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { bindReason, inlineNote, liveNode, reasonLine, stateWord } from './notice/index.js';
+import { bindReason, inlineNote, notice, reasonLine, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -20,7 +20,7 @@ export function scriptCard(send, gate = openGate()) {
   const describe = inlineNote(), status = inlineNote();
   const reason = reasonLine(); // the card's one reason line: Run's gate reason (a refusal of the loop is status's)
   bindReason(reason, gate, ['script']);
-  const stopCue = liveNode(el('p', { class: 'note warn' }), 'assertive'); // the Stop unanswered (assertive; status stays polite)
+  const stopCue = notice({ level: 'assertive', className: 'note warn' }); // the Stop unanswered: an assertive notice, held until a shown answer (status stays polite)
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
@@ -54,12 +54,12 @@ export function scriptCard(send, gate = openGate()) {
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
   // a Stop unanswered past the ask wait: said in its own assertive node (no busy label); a frame that shows the script gone ends the timeout (inflight)
-  // and clears it only then: a new press or a refusal does NOT clear it (the stop is still unconfirmed)
-  inflight.on((key, c) => { if (key === 'stopScript') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : ''; });
+  // and clears it only then (shown): a new press or a refusal does NOT clear it (the stop is still unconfirmed)
+  inflight.on((key, c) => { if (key !== 'stopScript') return; if (c?.state === 'timeout') stopCue.show(STOP_UNANSWERED, { sticky: true }); else if (c?.state === 'shown') stopCue.clear(); });
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, stopCue, status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, stopCue.root, status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {

@@ -340,3 +340,44 @@ test('reconnect during an unanswered E-stop keeps the cue (clear is a timeout fo
     assert.equal(alertText(c.root), '', 'a stopped frame after the reconnect clears it');
   } finally { restore(); }
 });
+
+// B1: the cue survives a re-press. It says the stop is unconfirmed; a re-press (asking again) does not clear it, only a shown answer does
+test('E-stop: timeout, then a re-press: the cue stays (still unconfirmed); a frame that shows the stop clears it', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const { c, sent } = card();
+    c.frame(P('on'), ON);
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the cue after the ask wait');
+    fk.advance(300); // past stopRepeat: a deliberate re-press is sent again
+    byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
+    assert.equal(sent.length, 2, 'the re-press is sent');
+    assert.equal(inflight.get('power.stop').state, 'asking', 'the re-press asks again');
+    assert.equal(alertText(c.root), STOP_UNANSWERED, 'the re-press does not clear the cue: the stop is still unconfirmed');
+    const f = frameOf('stopped');
+    inflight.arrive(f); inflight.frame(f); c.frame(P('stopped'), ON);
+    assert.equal(alertText(c.root), '', 'a shown stop clears the cue');
+  } finally { restore(); }
+});
+
+test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue stays; a shown Stop clears it', async () => {
+  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
+    const sc = scriptCard(() => true, gate);
+    sc.configure({});
+    const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
+    stop().dispatchEvent(new Event('click'));
+    fk.advance(2500);
+    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the cue after the wait');
+    fk.advance(300);
+    stop().dispatchEvent(new Event('click'));
+    assert.equal(inflight.get('stopScript').state, 'asking', 'the re-press asks again');
+    assert.equal(alertText(sc.root), STOP_UNANSWERED, 'the re-press does not clear the cue');
+    const f = { host: { script: null, certifying: null } };
+    inflight.arrive(f); inflight.frame(f); sc.frame(f);
+    assert.equal(alertText(sc.root), '', 'a shown Stop clears it');
+  } finally { restore(); }
+});
