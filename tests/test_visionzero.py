@@ -29,11 +29,14 @@ class Fake:
     def step(self, step, k, n):
         self.steps.append(step)
 
+    def stopping(self):
+        return False  # (no stop came: the job writes)
+
 
 def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch):
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
-    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, lt: calls.append((legs, truth, rev, kf)) or
+    monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, lt, origin=None: calls.append((legs, truth, rev, kf)) or
                         {"rev": 8, "turns": {4: 1}})
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))])
     r = visionzero.calibrate(vc)
