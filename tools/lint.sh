@@ -16,7 +16,7 @@
 #   knip                    no unused export under web/, tests/, tools/ (knip.json; #139): an export nothing imports is dead code
 #   strict typing           tools/strict_gate.py: every path listed in pyproject [tool.basedpyright] strict stays strict-clean on every run,
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
-#   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 lines (baseline shrinks only; #162)
+#   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -66,7 +66,7 @@ else
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step strict uv run python -I tools/strict_gate.py $pyfiles
 fi
-# function size and complexity: no new or grown function over CC 16 or 50 lines (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
+# function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant) (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
 step complexity uv run python -I tools/complexity_gate.py
 
 if [ -n "$all" ]; then
