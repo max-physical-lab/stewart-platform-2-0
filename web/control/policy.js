@@ -46,7 +46,10 @@ export const policy = Object.freeze({
   hub: Object.freeze({ poll: 3000 }),
   // the start-up loader's redraw poll, and the stall cue (no progress for this long while a stage is active)
   loader: Object.freeze({ poll: 500 }),
-  startup: Object.freeze({ stall: 15000 }),
+  // a cold load of felix's page from oscar (2026-10-19, docs/process 272): the stages' durations in ms, the weights of the total (startup.js STAGES):
+  // the page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request compresses ~1 s), the host's cold build
+  // 3.0 s (after a deploy or restart; a reload finds it built: 0.04 s); the rest as measured
+  startup: Object.freeze({ stall: 15000, stage: Object.freeze({ code: 450, download: 2800, parse: 50, scene: 130, host: 3000, ui: 60, frame: 100 }) }),
   // the calibration panel's poll of the vision reads; the reads while the host is busy (its progress) at their faster pace; the revoke of a
   // download's object URL (0: after the download started); the live measure's gap in s (Live measures every ~1 s; rows further apart are separate)
   calibrate: Object.freeze({ poll: 1500, fast: 250, revoke: 0, liveGapS: 5, minSpanS: 60 }),

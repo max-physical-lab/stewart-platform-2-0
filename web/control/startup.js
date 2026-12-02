@@ -15,19 +15,16 @@
 import { policy } from './policy.js';
 import { num } from 'hwc/ui/format.js';
 
-// [id, label, weight: ms], a cold load of felix's page from oscar (2026-10-19, docs/process 272): the
-// page's code 0.45 s (cold CDN 2.2 s), the files 2.8 s (15.8 MB gzipped, the first request
-// compresses ~1 s), the host's cold build 3.0 s (after a deploy or restart; a reload finds it built:
-// 0.04 s); the rest as measured
+// [id, label, weight: ms]: the durations measured on felix are policy.startup.stage (policy.js holds the measurement)
 /** @type {[string, string, number][]} */
 const STAGES = [
-  ['code', 'page code', 450],
-  ['download', 'model + rig', 2800],
-  ['parse', 'parse model', 50],
-  ['scene', 'build scene', 130],
-  ['host', 'live session', 3000],
-  ['ui', 'build panels', 60],
-  ['frame', 'first frame', 100],
+  ['code', 'page code', policy.startup.stage.code],
+  ['download', 'model + rig', policy.startup.stage.download],
+  ['parse', 'parse model', policy.startup.stage.parse],
+  ['scene', 'build scene', policy.startup.stage.scene],
+  ['host', 'live session', policy.startup.stage.host],
+  ['ui', 'build panels', policy.startup.stage.ui],
+  ['frame', 'first frame', policy.startup.stage.frame],
 ];
 
 export function makeStartup({ stages = STAGES, now = () => performance.now(), stallMs = policy.startup.stall } = {}) {
