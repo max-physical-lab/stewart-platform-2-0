@@ -63,3 +63,23 @@ test('Pose control shows one template a mode', () => {
   assert.match(pc.window.root.textContent, /no manual control/);
   assert.match(pc.window.root.textContent, /camera is none/);
 });
+
+// R1: a mode pill locked by readiness says why on Pose control (rank 4, the lowest lane): the first pill in the host's order that is locked.
+// Table: five modes x every combination of locks (2^5). A locked pill always has words on the window; none locked, no words.
+test('a readiness-locked mode pill has its words on Pose control (rank 4): the first in the host\'s order, for all 5 modes x 32 lock combinations', () => {
+  const names = ['hold', 'stream', 'move', 'script', 'balance'];
+  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...o.body); return { root }; } };
+  for (let mask = 0; mask < 1 << names.length; mask++) {
+    const sw = modeSwitch({ modes: [], onMode: () => {} });
+    const pose = { root: document.createElement('section'), end: [] };
+    const script = { root: document.createElement('section'), mini: document.createElement('span') };
+    const slot = reasonSlot();
+    const pc = poseControl(desk, { sw, pose, script, slot });
+    pc.hello(names.map((n) => ({ name: n, summary: n })));
+    const modes = {};
+    names.forEach((n, i) => { modes[n] = (mask >> i) & 1 ? { ok: false, missing: [{ why: `w-${n}` }] } : { ok: true, missing: [] }; });
+    pc.readiness({ modes });
+    const first = names.find((_, i) => (mask >> i) & 1);
+    assert.equal(slot.root.textContent, first ? `w-${first}` : '', `lock combination ${mask.toString(2).padStart(5, '0')}`);
+  }
+});

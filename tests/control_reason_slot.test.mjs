@@ -122,7 +122,10 @@ test('Auto lane: its words are cleared on select(), so a stale Auto reason does 
   assert.equal(slot.root.textContent, 'no fit', 'the Auto mode says its missing words');
   pc.select('stream');
   pc.select('hover');
-  assert.equal(slot.root.textContent, '', 'select() cleared the Auto words: the old reason does not come back');
+  // the pill is still locked by readiness: its words show on the lowest lane (rank 4), the Auto lane's stale words do not come back
+  assert.equal(slot.root.textContent, 'no fit', 'the locked pill says it (rank 4)');
+  pc.readiness({ modes: { hover: { ok: true, missing: [] } } });
+  assert.equal(slot.root.textContent, '', 'unlocked: no stale Auto words, no pill words');
 });
 
 test('reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in', () => {

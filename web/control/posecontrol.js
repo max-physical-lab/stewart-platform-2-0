@@ -13,14 +13,18 @@ const TEMPLATE = { idle: 'hold', stream: 'joystick', move: 'joystick', script: '
 
 // desk: the library's; sw: modeSwitch (modeswitch.js); pose: posePanel; script: scriptCard
 // slot: the Target window's one reason line (notice/index.js reasonSlot; main.js hands each card its lane). Priority, top to bottom: the
-// joystick's (pose, rank 0), Go's (move, rank 1), the script menu's (script, rank 2), the Auto mode's (auto, rank 3). The top-most lock's
-// words show; the others keep their disabled state and titles only.
+// joystick's (pose, rank 0), Go's (move, rank 1), the script menu's (script, rank 2), the Auto mode's (auto, rank 3), the mode pills'
+// readiness (modes, rank 4: the first pill in the host's order that readiness locks, on show while any pill is). The top-most lock's
+// words show; the others keep their disabled state and titles only. A locked pill always has words on this window.
 export function poseControl(desk, { sw, pose, script, slot }) {
   const hold = el('p', { class: 'hint tmpl-hold' }, 'Hold: the host holds the platform where it is. Pick Streaming or Position to move it.');
   // the Auto mode's missing words: the window's reason slot (rank 3), on show only in an Auto mode (no template of its own)
   let mode = null, summary = {};
   const autoOn = () => mode != null && (TEMPLATE[mode] ?? 'auto') === 'auto';
   const autoReason = slot.lane(3, { visible: autoOn });
+  // the mode pills locked by readiness (rank 4, the lowest lane): the first in the host's order, its words; on show while any pill is locked
+  let order = [], lockedMode = null;
+  const modesReason = slot.lane(4, { visible: () => lockedMode != null });
   const autoWhat = el('p', { class: 'hint' }, '');
   const auto = el('section', { class: 'tmpl-auto' }, autoWhat);
   const status = inlineNote(1); // the Target window's one status line (its refusals keep their own lines: move, script, pose)
@@ -31,7 +35,7 @@ export function poseControl(desk, { sw, pose, script, slot }) {
     window: w,
     status,
     /** hello.modes: each mode's summary (the Auto template's words) */
-    hello(modes) { summary = Object.fromEntries((modes ?? []).map((m) => [m.name, m.summary])); },
+    hello(modes) { summary = Object.fromEntries((modes ?? []).map((m) => [m.name, m.summary])); order = (modes ?? []).map((m) => m.name); },
     /** the mode now: its template shown, the others hidden (the joystick's Go and lines are move.js's: main.js) */
     select(m) {
       mode = m;
@@ -45,6 +49,8 @@ export function poseControl(desk, { sw, pose, script, slot }) {
     },
     /** readiness (hello.readiness / {type: readiness}): an Auto mode's missing words, under it */
     readiness(ready) {
+      lockedMode = order.find((m) => !gate(ready, m).ok) ?? null;
+      modesReason(lockedMode == null ? null : gate(ready, lockedMode).why);
       if (mode == null || (TEMPLATE[mode] ?? 'auto') !== 'auto') return;
       autoReason(gate(ready, mode).why ?? null);
     },
