@@ -51,6 +51,7 @@ test('the real pins: the check passes for a call in main.js and refuses a commen
 test('a candidate: a sender, a literal type key, JSON text that spells the key, cmd.run; a bare JSON.parse is not', () => {
   const lines = (src) => [...candidateLinesOf(codeOf(src))];
   assert.deepEqual(lines(`JSON.parse('{"type":"sim"}');`), [1], 'JSON text that spells the key builds a message');
+  assert.deepEqual(lines('JSON.parse(`{"type":"${k}"}`);'), [1], 'a template that spells the key builds a message');
   assert.deepEqual(lines(`Object.fromEntries([['type', 'sim']]);`), [1], 'a literal type key in fromEntries');
   assert.deepEqual(lines(`cmd.run(send, 'move', null, {}, () => {});`), [1], 'a cmd.run call is a candidate');
   assert.deepEqual(lines('JSON.parse(x);'), [], 'a JSON.parse of a value we cannot read is not a candidate');
