@@ -371,7 +371,7 @@ def _literal_sub_second_limit(node: ast.AST) -> bool:
     for c in ast.walk(node):
         if isinstance(c, ast.Compare):
             operands = [c.left, *c.comparators]
-            for op, lhs, rhs in zip(c.ops, operands, operands[1:], strict=True):
+            for op, lhs, rhs in zip(c.ops, operands, operands[1:], strict=False):  # one pair per operator (operands has one more)
                 if isinstance(op, (ast.Lt, ast.LtE)) and _reads_wall_clock(lhs) and isinstance(rhs, ast.Constant) \
                         and isinstance(rhs.value, float) and 0 < rhs.value < 1:
                     return True
