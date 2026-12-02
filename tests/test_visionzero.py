@@ -16,9 +16,10 @@ def _row(e, read=(10.0, -10.0, 10.0, -10.0, 10.0, -10.0), ok=True, trusted=True)
 
 
 class Fake:
-    def __init__(self, rows):
+    def __init__(self, rows, calib_path):
         self.rows, self.steps, self.recorded = list(rows), [], []
-        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7)))
+        # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
+        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None))
 
     def one(self):
         return self.rows.pop(0)
@@ -33,12 +34,12 @@ class Fake:
         return False  # (no stop came: the job writes)
 
 
-def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch):
+def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, tmp_path):
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
     monkeypatch.setattr(visionzero.calwrites, "_zero", lambda s, legs, truth, rev, kf, src, lt, origin=None: calls.append((legs, truth, rev, kf)) or
                         {"rev": 8, "turns": {4: 1}})
-    vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))])
+    vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)
     (legs, truth, rev, kf), = calls
     assert legs == [4, 5] and rev == 7 and not kf  # (|e| ≥ LIMIT only; the rev the job started from; the full truth, not a whole turn)
@@ -47,12 +48,13 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch):
     assert vc.steps[:2] == ["still 1 of 2", "still 2 of 2"] and "apply" in vc.steps and "verify" in vc.steps
 
 
-def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch):
+def test_disagreeing_stills_or_none_trusted_apply_nothing(monkeypatch, tmp_path):
     monkeypatch.setattr(visionzero.calwrites, "_zero", lambda *a: pytest.fail("nothing may be applied"))
-    r = visionzero.calibrate(Fake([_row((0, 0, 0, 0, -21.7, 0)), _row((0, 0, 0, 0, -20.0, 0))]))
+    calib = tmp_path / "calib.json"
+    r = visionzero.calibrate(Fake([_row((0, 0, 0, 0, -21.7, 0)), _row((0, 0, 0, 0, -20.0, 0))], calib))
     assert not r["ok"] and "disagree" in r["msg"]
     bad = _row((0,) * 6, ok=False)
-    r = visionzero.calibrate(Fake([bad] * trusted.TRIES))
+    r = visionzero.calibrate(Fake([bad] * trusted.TRIES, calib))
     assert not r["ok"] and "no trusted still" in r["msg"]
-    r = visionzero.calibrate(Fake([_row((0.1,) * 6), _row((0.1,) * 6)]))
+    r = visionzero.calibrate(Fake([_row((0.1,) * 6), _row((0.1,) * 6)], calib))
     assert r["ok"] and r["legs"] == [] and str(LIMIT) in r["msg"]
