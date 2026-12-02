@@ -9,6 +9,7 @@ import { LEGS } from '../common.js';
 import { UNKNOWN, button, el, int, numberField, signed, table, tag } from '../ui.js';
 import { rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
+import { inlineNote } from '../notice/index.js';
 
 const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
@@ -26,12 +27,13 @@ export const heading = (text, ...right) => el('div', { class: 'cal-h' }, el('h3'
 
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined), gate?: import('../gate/gate.js').Gate }} o */
 export function legsCard({ send, rev, gate = openGate() }) {
-  const say = el('p', { class: 'cal-note' }, '');
+  const say = inlineNote(1); // the card's note (form 1): a refusal is alert
+  say.root.classList.add('cal-note');
   // the rows are the hello's (read when used: this card is built before the hello arrives); a message is built from its row and sent; a
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
   const out = (type, action, values) => {
-    say.textContent = '';
-    cmd.run(send, type, action, values, (r) => { say.textContent = r.message; });
+    say.clear();
+    cmd.run(send, type, action, values, (r) => { say.set(r.message, 'bad'); });
   };
   // a typed value is kept as typed (snap false) and an out-of-range one reaches the host's refusal (overflow): out() says it
   const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: CURRENT_BOX.min, max: CURRENT_BOX.max, step: 50, value: CURRENT_BOX.value, snap: false, overflow: true,
@@ -83,7 +85,7 @@ export function legsCard({ send, rev, gate = openGate() }) {
     el('div', { class: 'cal-bar' }, zero,
       el('label', { class: 'cal-inline', title: 'the drives\' run current (calrun.current: drives off)' }, el('span', {}, 'Run current'),
         el('span', { class: 'cal-unit' }, ma.root, el('span', {}, 'mA')), cur)),
-    say);
+    say.root);
   return {
     root,
     /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma */

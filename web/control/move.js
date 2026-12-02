@@ -11,9 +11,9 @@
 // says only how it ended or why Go waits.
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
-import { button, el, lockNode, tag } from './ui.js';
+import { busyAnnounce, button, el, lockNode, tag } from './ui.js';
 import { inlineNote, progress, reasonLine } from './notice/index.js';
-import { inflight } from './proto/inflight.js';
+import { endWord, inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
@@ -32,6 +32,10 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   speed.retitle('speed: the share of the fastest move the drives allow');
   const goTitle = 'Go: plan the move from the machine\'s setpoint and run it';
   const goBtn = tag(button('Go', go, { variant: 'primary', title: goTitle }), 'move', 'move.go');
+  // Go's start and end are announced on its button (the kit's busyAnnounce: the start, then the end with its outcome, once each)
+  let goBusy = false;
+  const busyStart = () => { goBusy = true; busyAnnounce(goBtn, 'planning…', 'Go'); };
+  const busyEnd = (outcome = /** @type {'done' | 'refused' | 'timed out'} */ (endWord('move'))) => { if (!goBusy) return; goBusy = false; busyAnnounce(goBtn, null, 'Go', outcome); };
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {
@@ -44,7 +48,9 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
     pendingGo = false;
     if (!running()) { status.set('not connected to the host', 'bad'); return; }
     status.set('');
+    busyStart();
     send(getTarget(), speed.get() / 100); // the send begins the wait (inflight.js: planned or refused ends it)
+    if (!inflight.asking('move')) busyEnd(); // refused at once: the link ended the wait before the send returned
     if (inflight.asking('move')) planning(null); // not painted over a refusal the link gave at once (that ended the wait and cleared the row)
   }
 
@@ -96,10 +102,11 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
         status.set(mine ? 'arrived' : '', mine ? 'ok' : '');
         line = null;
         plan = null; // arrived: a later move is another page's
+        busyEnd();
       }
     },
-    failed: (msg) => { pendingGo = awaiting = false; line = null; inflight.resolve('move', 'refused'); job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
+    failed: (msg) => { pendingGo = awaiting = false; line = null; inflight.resolve('move', 'refused'); busyEnd(); job.show(null); status.set(msg, 'bad'); }, // this page's Go, refused
     // a mode change: no Go waits, no move is shown
-    cancel: () => { pendingGo = awaiting = false; plan = line = null; inflight.drop('move'); job.show(null); status.set(''); info.set(''); },
+    cancel: () => { pendingGo = awaiting = false; plan = line = null; inflight.drop('move'); busyEnd('refused'); job.show(null); status.set(''); info.set(''); },
   };
 }

@@ -26,7 +26,7 @@ function card(rows) {
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   panel.hello({ moveLimits: LIM });
   const button = (label) => all.find((n) => n.textContent === label);
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   return { button, say, sent, runs, restore: () => { cmd.run = run; setVerbs(ROWS); } };
 }
 

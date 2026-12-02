@@ -43,8 +43,10 @@ function levelRole(level) {
 export function inlineNote(lines = 1) {
   const n = note(lines);
   let held = false; // an emergency cue (refuse with a warn tone) holds against generic lines
+  let shown = ''; // the text the line shows (text(): a caller clears only its own words)
   const paint = (text, tone, role) => {
     setRole(n.root, role);
+    shown = text;
     n.set(text, tone);
   };
   return {
@@ -63,6 +65,7 @@ export function inlineNote(lines = 1) {
       paint(text, tone, 'alert');
     },
     clear() { held = false; paint('', '', null); },
+    text: () => shown,
   };
 }
 

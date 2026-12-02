@@ -4,6 +4,7 @@
 // machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it
 // (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
+import { stateWord } from './notice/index.js';
 import { ESC, onEscape } from './pointer.js';
 import { el, toggle } from './ui.js';
 import { store } from 'hwc/ui/dom.js';
@@ -101,7 +102,7 @@ export function libraryMenu(td) {
     r.t.set(it.on);
     r.t.root.classList.toggle('na', !it.want);
     r.wait.hidden = it.want; // the wait's pill is there only while the window waits
-    r.wait.textContent = it.want ? '' : `waits: ${it.why ?? 'its mode'}`;
+    stateWord(r.wait, it.want ? '' : `waits: ${it.why ?? 'its mode'}`);
     r.t.retitle(!it.want ? `waits for ${it.why ?? 'its mode'}: it shows then${it.on ? '' : ', if it is on the desk'}`
       : it.on ? 'take it off the desk' : 'put it on the desk');
   };

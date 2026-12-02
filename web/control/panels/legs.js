@@ -8,6 +8,7 @@ import { button, el, num, numberField, show, table } from '../ui.js';
 import { LEGS } from '../common.js';
 import { legRows, moveCmd, pauseCmd, runText, startCmd } from '../bench/legs.js';
 import { cmd } from '../proto/cmd.js';
+import { inlineNote } from '../notice/index.js';
 
 // the peak box's floor: its min, and the validator's. The box needs min below max, so a peak limit must be above the floor (a limit at it would throw)
 const PEAK_MIN = 0.1;
@@ -23,7 +24,8 @@ const limitsProblem = (lim) => {
 
 /** @param {any} desk the playground's desk (win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function legsPanel(desk, send, gate = openGate()) {
-  const say = el('p', { class: 'line' }, '');
+  const say = inlineNote(1); // the bench's line (form 1): a refusal is alert, a limit or note is not
+  say.root.classList.add('line');
   // one row per leg, no head (the row head is the leg); each cell is set from the frame. Unstyled before the kit's table: now the ui table look.
   // The column labels are the kit's contract (a column needs one) and are not drawn here: head false leaves no thead, and the kit sets no
   // headers on the cells, so they are not the cells' accessible names. The cells read by their position: theta, command, error.
@@ -38,17 +40,17 @@ export function legsPanel(desk, send, gate = openGate()) {
   const run = el('p', { class: 'legs-run' }, 'no run');
 
   // a command of this bench: the bench's own checks throw (say why); the page's (the row, the bounds) refuse onto this line (cmd.run)
-  const refuse = (r) => { say.textContent = r.message; };
+  const refuse = (r) => { say.set(r.message, 'bad'); };
   function attempt(spec) {
     let sent;
     try {
       const [type, action, values] = spec();
       sent = cmd.run(send, type, action, values, refuse);
     } catch (e) {
-      say.textContent = String(e.message ?? e);
+      say.set(String(e.message ?? e), 'bad');
       return;
     }
-    if (sent) say.textContent = '';
+    if (sent) say.clear();
   }
 
   const controls = el('div', { class: 'legs-controls' },
@@ -57,7 +59,7 @@ export function legsPanel(desk, send, gate = openGate()) {
     bindLock(button('move all', () => attempt(() => moveCmd('all', to.get(), Math.min(1, peak.get() / (lim?.peakMaxDegS ?? NaN)), lim))), gate, 'move'),
     bindLock(button('pause', () => attempt(() => pauseCmd(false))), gate, 'script.pause'),
     bindLock(button('resume', () => attempt(() => pauseCmd(true))), gate, 'script.resume'));
-  const root = el('div', { class: 'legs-bench' }, grid.root, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say);
+  const root = el('div', { class: 'legs-bench' }, grid.root, el('label', {}, 'to ', to.input, ' deg, peak ', peak.input, ' deg/s'), controls, run, say.root);
   const card = desk.add({ id: 'legs', kind: 'card', title: 'Legs (crank-level)', sizes: ['m'], widths: { m: 300 }, body: [root] });
   let has = false; // the frames carry legs (the crank-level rig): the card wants to show. Through card.show, so its × and Components
   card.show(false); // still decide (it set root.hidden itself every frame: the × did nothing, user 11-30)
@@ -71,9 +73,9 @@ export function legsPanel(desk, send, gate = openGate()) {
       if (!next) { lim = null; return; }
       // checked before the boxes take them: a bad limit is not used (the bounds and lim stay), and the status line says why
       const why = limitsProblem(next);
-      if (why) { limitMsg = `the rig’s move limits are not used: ${why}`; say.textContent = limitMsg; return; }
+      if (why) { limitMsg = `the rig’s move limits are not used: ${why}`; say.set(limitMsg, 'warn'); return; }
       lim = next;
-      if (limitMsg !== null && say.textContent === limitMsg) say.textContent = '';
+      if (limitMsg !== null && say.text() === limitMsg) say.clear(); // only the limit's own words are cleared: a later line stays
       limitMsg = null;
       to.bounds(lim.thetaDeg[0], lim.thetaDeg[1]);
       peak.bounds(undefined, lim.peakMaxDegS);
@@ -88,7 +90,7 @@ export function legsPanel(desk, send, gate = openGate()) {
         grid.set(r.leg, 'err', num(r.err, 2)); // an error that rounds to zero is 0.00, not -0.00
       });
       run.textContent = runText(legs.run);
-      if (legs.note) say.textContent = legs.note;
+      if (legs.note) say.set(legs.note);
     },
   };
 }

@@ -2,6 +2,7 @@
 // the fit of recorded boards (calrun.fit: step over recording names) and the lens record (calrun.lens.record: a name and seconds; no
 // machine moves). The host runs one job at a time and says so (its refusal). The fit's steps and the record's seconds are the host's
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
+import { stateWord } from '../notice/index.js';
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { button, el, select, tag, textField } from '../ui.js';
@@ -46,8 +47,8 @@ export function jobCard({ send, gate = openGate() }) {
     /** cal.job's data: null (none yet) or {jid, state, stage, fraction, log} */
     update(j) {
       steps();
-      line.textContent = j ? `job ${j.jid} · ${j.state}${j.stage ? ` · ${j.stage}` : ''}${j.fraction == null ? '' : ` · ${Math.round(100 * j.fraction)}%`}`
-        : 'no calibration job';
+      stateWord(line, j ? `job ${j.jid} · ${j.state}${j.stage ? ` · ${j.stage}` : ''}${j.fraction == null ? '' : ` · ${Math.round(100 * j.fraction)}%`}`
+        : 'no calibration job');
     },
   };
 }

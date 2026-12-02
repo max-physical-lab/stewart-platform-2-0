@@ -53,7 +53,7 @@ test('the legs bench: a degenerate or inverted hello limit does not throw; the b
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
   const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   const before = [to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')];
   assert.deepEqual(before, ['-60', '60', '20']);
@@ -73,7 +73,7 @@ test('the legs bench: a peak limit at the box floor is used; the floor is the pe
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, () => {});
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   assert.equal(peak.getAttribute('min'), '0.1', 'the box floor');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 0.1 } });
   assert.match(say.textContent, /peakMaxDegS 0\.1 is not above 0\.1/, 'at the floor: refused (the box needs min below max)');
@@ -95,7 +95,7 @@ test('the legs bench: thetaDeg low == high is refused; the bounds and the move l
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
   const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   const moveAll = all.find((n) => n.textContent === 'move all');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   const before = [to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')];
@@ -116,7 +116,7 @@ test('the legs bench: hello without moveLimits clears the move limit (move says 
   const panel = legsPanel({ add: (s) => { spec = s; return { root: {}, show() {} }; } }, (m) => sent.push(m));
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   const moveAll = all.find((n) => n.textContent === 'move all');
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   panel.hello({});
@@ -136,7 +136,7 @@ test('the legs bench: a valid hello after an invalid one clears the validator me
   const all = [spec.body[0], ...spec.body[0].querySelectorAll("*")];
   const to = all.find((n) => n.getAttribute?.('aria-label') === 'to');
   const peak = all.find((n) => n.getAttribute?.('aria-label') === 'peak');
-  const say = all.find((n) => n.className === 'line');
+  const say = all.find((n) => n.classList?.contains('line'));
   panel.hello({ moveLimits: { thetaDeg: [-60, 60], peakMaxDegS: 20 } });
   panel.hello({ moveLimits: { thetaDeg: [60, -60], peakMaxDegS: 20 } });
   assert.match(say.textContent, /thetaDeg/, 'invalid: the reason is shown');
@@ -145,7 +145,7 @@ test('the legs bench: a valid hello after an invalid one clears the validator me
   assert.deepEqual([to.getAttribute('min'), to.getAttribute('max'), peak.getAttribute('max')], ['-30', '30', '15'], 'valid: the bounds are adopted');
   panel.hello({ moveLimits: { thetaDeg: [-30, 30], peakMaxDegS: 0.05 } });
   assert.match(say.textContent, /peakMaxDegS/);
-  say.textContent = 'leg 3 stalled';
+  panel.frame({ state: 'idle', theta: [], cmd: [], note: 'leg 3 stalled' }); // the frame's own note (the page's path: the line's set)
   panel.hello({ moveLimits: { thetaDeg: [-40, 40], peakMaxDegS: 15 } });
   assert.equal(say.textContent, 'leg 3 stalled', 'valid: a status the frame wrote is not wiped');
   assert.deepEqual([to.getAttribute('min'), to.getAttribute('max')], ['-40', '40']);
