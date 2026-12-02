@@ -23,7 +23,7 @@ SCANNED = [
     "host/session/streamverb.py",
 ]
 # calls that change machine state or the calibration file
-PRIMITIVES = {"rezero", "store_write", "restore", "save_zero", "_commit_zero", "set_calib", "origin", "_zero", "zero_apply", "current", "trim", "update"}
+PRIMITIVES = {"rezero", "store_write", "restore", "save_zero", "_commit_zero", "set_calib", "origin", "_zero", "zero_from_truth", "zero_apply", "current", "trim", "update"}
 # names a guarded function references: the admission helper and the Stop checks it makes
 GUARDS = {"admission_guard", "check", "trim_check", "guard", "_guarded", "_voided", "check_stop"}
 
