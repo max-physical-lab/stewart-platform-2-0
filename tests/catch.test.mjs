@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { arcPoints, makeAim } from '../web/control/catch/aim.js';
-import { clampDisc } from '../web/control/catch/pitcher.js';
+import { clampDisc } from '../web/control/catch/pad.js';
 import { catchStatus } from '../web/control/catch/status.js';
 import { rotationOf } from 'hwc/shared/kin/math.js';
 import { dropHeight, judgeOf, makeTracker, onPlate } from '../web/control/catch/track.js';

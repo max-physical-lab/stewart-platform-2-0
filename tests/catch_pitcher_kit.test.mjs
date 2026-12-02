@@ -81,7 +81,7 @@ test('the launch rows of the host\'s table are kit sliders: they build, read the
   assert.ok(ranges().length > 0 && ranges().every((s) => s.disabled), 'no world: the sliders are locked (natively disabled, as an input is)');
 });
 
-const { row } = await import('../web/control/catch/pitcher.js');
+const { row } = await import('../web/control/catch/range.js');
 // every node the card builds (the window's head, body and their descendants)
 const every = (spec) => [...spec.end, ...spec.body].flatMap((n) => [n, ...n.querySelectorAll("*")]);
 

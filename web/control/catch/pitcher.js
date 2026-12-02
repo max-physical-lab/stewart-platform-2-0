@@ -13,60 +13,19 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
-import { setVar } from '../style.js';
+// One card, one closure: the shot, the world and the gate are written by every control here, so the card stays whole (its pad, the
+// physical sliders and the distance words are the modules catch/pad.js and catch/range.js: neither holds a shot or the world).
 import { policy } from '../policy.js';
-import { num, round, show } from 'hwc/ui/format.js';
-import { svg } from 'hwc/ui/dom.js';
-import { slider as kitSlider } from 'hwc/ui/controls.js';
-import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
+import { num, show } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
 import { inlineNote, reasonLine, stateWord } from '../notice/index.js';
-import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
+import { BY, command, presets, randomShot } from './throwspec.js';
 import { makeCard } from '../window/card.js';
+import { pitchPad } from './pad.js';
+import { row } from './range.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
 const listed = (list, v) => (v != null && list.includes(v) ? v : null);
-
-// Keep (x, y) within R: the axis being moved gives way.
-export function clampDisc(xy, R, moved) {
-  const other = 1 - moved;
-  if (Math.hypot(...xy) <= R) return xy;
-  const out = [...xy];
-  out[moved] = Math.sign(xy[moved]) * Math.sqrt(Math.max(0, R * R - xy[other] ** 2));
-  return out;
-}
-
-// a distance in mm as words: the dash when it is not finite (checked first: the metres branch would print "– m"); whole mm below 1000
-// (Math.round: an exact tie goes toward +infinity, so −2.5 is −2 mm, kept as it is), metres above with 2 decimals (1 from 10 m)
-export const fmt = (mm) => {
-  if (!Number.isFinite(mm)) return num(mm);
-  return mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`;
-};
-
-// A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is
-// the host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it. The kit's
-// slider reads the range's scale and text at each span() and set(): the scale is the range's (log or linear), the text is
-// the value in the range's unit with its decimals, and the value is rounded to those decimals here (the kit's precision is
-// fixed at construction, and a range's decimals come with the host's launch table).
-export function row(label, onInput) {
-  let r = null, cur = 0;
-  const scale = () => (r == null
-    ? { to: (x) => x / 1000, from: (p) => p * 1000 }
-    : r.log
-      ? { to: (x) => toLog(x, r.lo, r.hi, r.zero), from: (p) => fromLog(p, r.lo, r.hi, r.zero) }
-      : { to: (x) => (x - r.lo) / (r.hi - r.lo), from: (p) => r.lo + (r.hi - r.lo) * p });
-  const text = (x) => (r == null ? num(x) : r.unit === 'mm' ? fmt(x) : `${num(x, r.fix ?? 0)} ${r.unit}`);
-  const k = kitSlider({ label, min: 0, max: 1000, value: 0, scale, readout: 'output', format: text, overflow: true,
-    onInput: (x) => { if (!r) return; cur = round(x, r.fix ?? 0); onInput(cur); } });
-  const api = {
-    root: k.root,
-    range(x) { r = x ?? null; k.root.hidden = !r; if (r) { k.span(r.lo, r.hi); k.set(cur); } return api; },
-    set(x) { cur = x; k.set(x); },
-    get: () => cur,
-    lock: k.lock,
-  };
-  return api;
-}
 
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
@@ -83,16 +42,8 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   tag(kind.root, 'sim.kind', 'pitcher.kind');
   let shot = { ...presets(null).drop1[1] }, envelope = null, world = null, timer = 0;
 
-  // ---- the pad: the plate from above, x right, y up (SVG y down); the hand on the rim ----
-  const P = plate * 1.3, bR = plate * 0.08;
-  const pad = tag(svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the throw' }), 'sim.preview', 'pitcher.preview');
-  const env = svg('circle', { class: 'env', r: 0 }), envText = svg('text', { class: 'env-t', 'text-anchor': 'middle' });
-  stateWord(envText, 'Balance verified');
-  const way = svg('line', { class: 'way' }), hand = svg('circle', { class: 'handle', r: bR * 0.8 });
-  const ball = svg('circle', { class: 'ball', r: bR });
-  pad.append(svg('circle', { class: 'rim', r: plate * 1.2 }), svg('circle', { class: 'plate', r: plate }),
-    svg('line', { class: 'cross', x1: -plate, x2: plate }), svg('line', { class: 'cross', y1: -plate, y2: plate }),
-    env, envText, way, hand, ball);
+  // the aim pad (catch/pad.js): the card's shot goes to it; its aim and side come back as the shot's own
+  const aimPad = pitchPad(plate, { onAim: (xy) => set({ ...shot, aim: xy }), onAzimuth: (deg) => set({ ...shot, azimuth: deg }) });
 
   const preset = select('', [['', 'preset…'], ...Object.entries(presets(null)).map(([k, [t]]) => /** @type {[string, string]} */ ([k, t]))], '', (k) => {
     if (!k || !world?.launch) return; // (the presets' heights are the host's, from its launch table)
@@ -130,7 +81,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const { win: w, failed: failMsg } = makeCard(desk, { status, id: 'pitcher', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
     body: [el('div', { class: 'cells pick' }, preset.root, pool.root, die),
-      el('div', { 'data-min': 'm', class: 'pitch-rows' }, pad, height.root, distance.root, launch),
+      el('div', { 'data-min': 'm', class: 'pitch-rows' }, aimPad.root, height.root, distance.root, launch),
       el('div', { 'data-only': 'l', class: 'pitch-rows' }, spin.root), el('div', { class: 'line' }, badge), readout,
       el('div', { class: 'cells four' }, throwBtn,
         flickBtn, pushBtn, placeBtn), reason.root, status.root] });
@@ -142,12 +93,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     return b === 'time' ? 0.8 : 0;
   }
   function draw() {
-    const [x, y] = shot.aim, a = shot.azimuth * RAD_PER_DEG, side = shot.by !== 'rest' && shot.distance > 0;
-    ball.setAttribute('cx', x); ball.setAttribute('cy', String(-y));
-    const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
-    hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
-    way.setAttribute('x1', String(x)); way.setAttribute('y1', String(-y)); way.setAttribute('x2', String(hx)); way.setAttribute('y2', String(hy));
-    hand.toggleAttribute('hidden', !side); way.toggleAttribute('hidden', !side);
+    aimPad.draw(shot);
     height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
     by.set(shot.by); arc.set(shot.arc);
     for (const [b, r] of Object.entries(rows)) { r.root.hidden = b !== shot.by || shot.value === 'terminal'; if (b === shot.by && shot.value !== 'terminal') r.set(shot.value); }
@@ -161,6 +107,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     kind.set(k);
     put(mini, k ?? '');
   }
+  // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
   function ask() { // the host's preview of this shot, at most every policy.pitcher.preview
     if (!world || timer) return;
     timer = policy.after(() => { timer = 0; sim('preview', command(shot)); }, policy.pitcher.preview);
@@ -172,21 +119,6 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     } else if (world?.launch) set(randomShot(pool.get() === 'verified' ? 'drops1' : pool.get(), plate, world.launch));
   }
   function go() { status.set(''); sim('throw', command(shot)); onThrow(); }
-
-  // drag the ball (where it lands) or the hand (the side it comes from); a pointer outrunning the pad keeps it
-  let grab = null;
-  const at = (e) => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(pad.getScreenCTM().inverse()); return [p.x, -p.y]; };
-  ball.addEventListener('pointerdown', (e) => { grab = 'ball'; pad.setPointerCapture(e.pointerId); });
-  hand.addEventListener('pointerdown', (e) => { grab = 'hand'; pad.setPointerCapture(e.pointerId); });
-  pad.addEventListener('pointermove', (e) => {
-    if (!grab) return;
-    const p = at(e);
-    if (grab === 'ball') set({ ...shot, aim: clampDisc(p, plate * 1.2, 0).map(Math.round) });
-    else set({ ...shot, azimuth: Math.round(Math.atan2(p[1], p[0]) * DEG_PER_RAD + 360) % 360 });
-  });
-  const release = () => { grab = null; };
-  pad.addEventListener('pointerup', release);
-  pad.addEventListener('pointercancel', release);
 
   return {
     win: w,
@@ -208,8 +140,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
         put(mini, chosen ?? '');
         shownKind = chosen;
       } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
-      env.setAttribute('r', envelope?.r_mm ?? 0);
-      envText.setAttribute('y', String(-(envelope?.r_mm ?? 0) - P * 0.04));
+      aimPad.envelope(envelope?.r_mm ?? 0);
       paint();
       draw();
       if (world) ask(); else onPreview(null);
