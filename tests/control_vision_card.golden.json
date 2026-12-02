@@ -1,0 +1,1038 @@
+{
+ "afterLive": {
+  "tag": "section",
+  "attrs": {
+   "class": "cal-vision"
+  },
+  "disabled": null,
+  "kids": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "cal-row"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "seg sm liveswitch",
+       "role": "group",
+       "data-verb": "cal.vision.live",
+       "data-widget": "cal-vision-live",
+       "aria-label": "Live or Off"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "on",
+         "type": "button",
+         "title": "measure back to back: the timeline"
+        },
+        "disabled": false,
+        "kids": [
+         "Live"
+        ]
+       },
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "",
+         "type": "button",
+         "title": "measure on a press"
+        },
+        "disabled": false,
+        "kids": [
+         "Off"
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn sm cal-follow",
+       "data-verb": "calrun.vision.follow",
+       "data-widget": "cal-vision-follow",
+       "type": "button",
+       "title": "Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)"
+      },
+      "disabled": false,
+      "kids": [
+       "Follow"
+      ]
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "gap"
+      },
+      "disabled": null,
+      "kids": []
+     },
+     {
+      "tag": "b",
+      "attrs": {
+       "class": "cal-note"
+      },
+      "disabled": null,
+      "kids": [
+       "Download"
+      ]
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "cal-row"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "btn sm",
+         "type": "button",
+         "title": "every row this page has seen"
+        },
+        "disabled": false,
+        "kids": [
+         "JSON"
+        ]
+       },
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "btn sm",
+         "type": "button",
+         "title": "every row this page has seen"
+        },
+        "disabled": false,
+        "kids": [
+         "CSV"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-board",
+     "data-tone": "bad"
+    },
+    "disabled": null,
+    "kids": [
+     "Board not detected: the camera sees no corner of it"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-note",
+     "data-tone": "ok"
+    },
+    "disabled": null,
+    "kids": [
+     "Follow on · 2 corrections from 5 trusted rows · last: 8:01:41 AM · L1 +0.50° L2 −0.70°"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-note",
+     "data-tone": "ok"
+    },
+    "disabled": null,
+    "kids": [
+     "τ 12.3 ± 1.1 ms · from 5 rows"
+    ]
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "cal-row"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn primary",
+       "data-verb": "cal.vision.measure",
+       "data-widget": "cal-vision-measure",
+       "type": "button"
+      },
+      "disabled": false,
+      "kids": [
+       "Measure"
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn sm",
+       "data-verb": "cal.vision.tau",
+       "data-widget": "cal-vision-tau",
+       "type": "button",
+       "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press"
+      },
+      "disabled": false,
+      "kids": [
+       "Measure τ"
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn primary",
+       "hidden": "",
+       "data-verb": "calrun.vision.apply",
+       "data-widget": "cal-vision-apply",
+       "type": "button",
+       "title": "re-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)"
+      },
+      "disabled": false,
+      "kids": [
+       "Calibrate"
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "progress-row",
+     "hidden": ""
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "progress",
+      "attrs": {},
+      "disabled": null,
+      "kids": []
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "note"
+      },
+      "disabled": null,
+      "kids": []
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1 cal-note",
+     "hidden": ""
+    },
+    "disabled": null,
+    "kids": []
+   },
+   {
+    "tag": "section",
+    "attrs": {
+     "class": "cal-vision-live cal-charts"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "chart"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "canvas",
+        "attrs": {},
+        "disabled": null,
+        "kids": []
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "chart"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "canvas",
+        "attrs": {},
+        "disabled": null,
+        "kids": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1 warn",
+     "title": "last row: board not detected"
+    },
+    "disabled": null,
+    "kids": [
+     "last row: board not detected"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1"
+    },
+    "disabled": null,
+    "kids": []
+   },
+   {
+    "tag": "section",
+    "attrs": {
+     "class": "cal-vision-off",
+     "hidden": ""
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "table",
+      "attrs": {
+       "class": "cal-legtable"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "thead",
+        "attrs": {},
+        "disabled": null,
+        "kids": [
+         {
+          "tag": "tr",
+          "attrs": {},
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "th",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg"
+            ]
+           },
+           {
+            "tag": "th",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "true − read °"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "tbody",
+        "attrs": {},
+        "disabled": null,
+        "kids": [
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 0"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 1"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 2"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 3"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 4"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 5"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "–"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "p",
+      "attrs": {
+       "class": "cal-note"
+      },
+      "disabled": null,
+      "kids": [
+       "8:01:42 AM · rms –"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "afterOff": {
+  "tag": "section",
+  "attrs": {
+   "class": "cal-vision"
+  },
+  "disabled": null,
+  "kids": [
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "cal-row"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "seg sm liveswitch",
+       "role": "group",
+       "data-verb": "cal.vision.live",
+       "data-widget": "cal-vision-live",
+       "aria-label": "Live or Off"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "",
+         "type": "button",
+         "title": "measure back to back: the timeline"
+        },
+        "disabled": false,
+        "kids": [
+         "Live"
+        ]
+       },
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "on",
+         "type": "button",
+         "title": "measure on a press"
+        },
+        "disabled": false,
+        "kids": [
+         "Off"
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn sm cal-follow",
+       "data-verb": "calrun.vision.follow",
+       "data-widget": "cal-vision-follow",
+       "type": "button",
+       "title": "Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)"
+      },
+      "disabled": false,
+      "kids": [
+       "Follow"
+      ]
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "gap"
+      },
+      "disabled": null,
+      "kids": []
+     },
+     {
+      "tag": "b",
+      "attrs": {
+       "class": "cal-note"
+      },
+      "disabled": null,
+      "kids": [
+       "Download"
+      ]
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "cal-row"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "btn sm",
+         "type": "button",
+         "title": "every row this page has seen"
+        },
+        "disabled": false,
+        "kids": [
+         "JSON"
+        ]
+       },
+       {
+        "tag": "button",
+        "attrs": {
+         "class": "btn sm",
+         "type": "button",
+         "title": "every row this page has seen"
+        },
+        "disabled": false,
+        "kids": [
+         "CSV"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-board",
+     "data-tone": "warn"
+    },
+    "disabled": null,
+    "kids": [
+     "board seen · 24 corners · rms 1.10 px · not trusted (> 2 px) · measuring…"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-note",
+     "hidden": "",
+     "data-tone": "ok"
+    },
+    "disabled": null,
+    "kids": [
+     "Follow on · 2 corrections from 5 trusted rows · last: 8:01:41 AM · L1 +0.50° L2 −0.70°"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "cal-note",
+     "data-tone": "ok"
+    },
+    "disabled": null,
+    "kids": [
+     "τ 12.3 ± 1.1 ms · from 5 rows"
+    ]
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "cal-row"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn primary",
+       "data-verb": "cal.vision.measure",
+       "data-widget": "cal-vision-measure",
+       "type": "button",
+       "title": "a measurement is running"
+      },
+      "disabled": false,
+      "kids": [
+       "Measure"
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn sm",
+       "hidden": "",
+       "data-verb": "cal.vision.tau",
+       "data-widget": "cal-vision-tau",
+       "type": "button",
+       "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press"
+      },
+      "disabled": false,
+      "kids": [
+       "Measure τ"
+      ]
+     },
+     {
+      "tag": "button",
+      "attrs": {
+       "class": "btn primary",
+       "data-verb": "calrun.vision.apply",
+       "data-widget": "cal-vision-apply",
+       "type": "button",
+       "title": "a measurement is running"
+      },
+      "disabled": false,
+      "kids": [
+       "Calibrate"
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "div",
+    "attrs": {
+     "class": "progress-row"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "progress",
+      "attrs": {},
+      "disabled": null,
+      "kids": []
+     },
+     {
+      "tag": "span",
+      "attrs": {
+       "class": "note"
+      },
+      "disabled": null,
+      "kids": [
+       "calibrating · zero · 1/3"
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1 warn",
+     "title": "8:01:44 AM · not calibrated: the legs are not in reach"
+    },
+    "disabled": null,
+    "kids": [
+     "8:01:44 AM · not calibrated: the legs are not in reach"
+    ]
+   },
+   {
+    "tag": "section",
+    "attrs": {
+     "class": "cal-vision-live cal-charts",
+     "hidden": ""
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "chart"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "canvas",
+        "attrs": {},
+        "disabled": null,
+        "kids": []
+       }
+      ]
+     },
+     {
+      "tag": "div",
+      "attrs": {
+       "class": "chart"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "canvas",
+        "attrs": {},
+        "disabled": null,
+        "kids": []
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1 warn",
+     "hidden": "",
+     "title": "last row: board not detected"
+    },
+    "disabled": null,
+    "kids": [
+     "last row: board not detected"
+    ]
+   },
+   {
+    "tag": "p",
+    "attrs": {
+     "class": "note keep1"
+    },
+    "disabled": null,
+    "kids": []
+   },
+   {
+    "tag": "section",
+    "attrs": {
+     "class": "cal-vision-off"
+    },
+    "disabled": null,
+    "kids": [
+     {
+      "tag": "table",
+      "attrs": {
+       "class": "cal-legtable"
+      },
+      "disabled": null,
+      "kids": [
+       {
+        "tag": "thead",
+        "attrs": {},
+        "disabled": null,
+        "kids": [
+         {
+          "tag": "tr",
+          "attrs": {},
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "th",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg"
+            ]
+           },
+           {
+            "tag": "th",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "true − read °"
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "tbody",
+        "attrs": {},
+        "disabled": null,
+        "kids": [
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": "hot"
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 0"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.600"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 1"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.000"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 2"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.000"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 3"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.000"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 4"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.000"
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "tr",
+          "attrs": {
+           "class": ""
+          },
+          "disabled": null,
+          "kids": [
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "leg 5"
+            ]
+           },
+           {
+            "tag": "td",
+            "attrs": {},
+            "disabled": null,
+            "kids": [
+             "0.000"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "tag": "p",
+      "attrs": {
+       "class": "cal-note"
+      },
+      "disabled": null,
+      "kids": [
+       "8:01:43 AM · rms 0.020°"
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "sent": [
+  {
+   "type": "cal",
+   "action": "vision",
+   "since": 103,
+   "ask": 1
+  }
+ ]
+}
