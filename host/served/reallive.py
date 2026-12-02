@@ -231,6 +231,14 @@ class RealLive:
         self._shutdown()
 
     # ---- the Stop admission (host/served/stopadmission.py) as the verbs and the pages see it ----
+    def _stop_fallback(self, kind, msg, page, e: Exception) -> bool:
+        """A Stop whose admission or queueing raised (round 10 B6): its page is told, and the Stop still goes to the machine: its run gives
+        the token back, and a run that raises is refused to the page by the queue. A Stop never disappears."""
+        self._out(realcmd.refused(msg, f"{type(e).__name__}: {e}", page))
+        self.stops.submit_stop(kind, page, msg)
+        self._wake.set()
+        return True
+
     def admitted_epoch(self) -> int: return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
 
     def command(self, msg, page=None) -> bool:
@@ -242,12 +250,24 @@ class RealLive:
             return bool(verdict)
         key, kind = id(msg), self.policy.key(msg)
         is_stop = kind in verbs.stop_now_keys()
-        if (why := self.stops.admit(key, kind, is_stop, msg, self.policy.drives)) is not None:  # (stopadmission: the admission under its lock)
+        try:
+            why = self.stops.admit(key, kind, is_stop, msg, self.policy.drives)  # (stopadmission: the admission under its lock)
+        except Exception as e:  # a Stop's freeze or Follow close raised: admit has bumped the count and taken the token (its finally)
+            if not is_stop:
+                raise
+            return self._stop_fallback(kind, msg, page, e)
+        if why is not None:
             self._out(realcmd.refused(msg, why, page))
             return False
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
-        dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
+        try:
+            dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
+        except Exception as e:
+            if not is_stop:
+                raise
+            self._stopped_here.discard(key)
+            return self._stop_fallback(kind, msg, page, e)
         for _, m, _ in dropped:
             self.stops.drop_admitted(id(m))
         for p, m, why in dropped:

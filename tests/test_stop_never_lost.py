@@ -1,0 +1,101 @@
+"""Round 10 B6: a Stop is never lost. Whatever raises after the Stop is admitted (its freeze and Follow close, the inbox, the queue's
+thread, the machine's stop), the Stop still reaches the machine (its run), its token is given back, and the page is told (an error or
+refusal frame). A Stop that disappears would leave a moving machine with the drives refused for ever (a pending token)."""
+
+from __future__ import annotations
+
+import threading
+import time
+from types import SimpleNamespace
+from typing import Any
+
+
+from host.served import realcmd, reallive
+from tests.livestub import real_live
+
+STOP = {"type": "power", "action": "stop"}
+
+
+def _served(monkeypatch):
+    monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
+    monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
+    frames: list[dict] = []
+    live: Any = real_live(None, lambda msg: None)
+    live.policy = SimpleNamespace(key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset())
+    live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
+    live._wake, live._out = threading.Event(), frames.append
+    live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False), machine=None)
+    live.vision = SimpleNamespace(set_follow=lambda on, *a: None)
+    sent: list[dict] = []
+    live._run = lambda page, msg, epoch=None: (sent.append(msg), None)[1]  # the Stop's run: its G474 stop (realcmd.run)
+    return live, frames, sent
+
+
+def _told(frames: list[dict]) -> bool:
+    return any(f.get("type") in ("error", "refused") for f in frames)
+
+
+def _settle(live) -> None:
+    """The Stop's run is on the queue's thread: wait until the queue is idle (its run has returned or been answered)."""
+    end = time.monotonic() + 3.0
+    while live.stops.queue._busy and time.monotonic() < end:
+        time.sleep(0.005)
+
+
+def _assert_never_lost(live, frames, sent, told: bool = True):
+    assert sent == [STOP], "the Stop never reached the machine (its G474 stop was not sent)"
+    assert live.stops.tokens == 0, "the Stop's token leaked: drives are refused for ever"
+    assert _told(frames) is told, "the page was told (or not) about its Stop's failure"
+
+
+def test_a_stop_whose_freeze_raises_still_stops_and_is_reported(monkeypatch):
+    live, frames, sent = _served(monkeypatch)
+
+    def boom(on, *a):
+        raise OSError("vision closed")
+
+    live.vision = SimpleNamespace(set_follow=boom)
+    assert live.command(STOP, page=1) is True
+    _settle(live)
+    _assert_never_lost(live, frames, sent)
+    assert live.stops.epoch == 1, "the admission did not bump the Stop count"
+
+
+def test_a_stop_whose_inbox_put_raises_still_stops_and_is_reported(monkeypatch):
+    live, frames, sent = _served(monkeypatch)
+
+    def boom(page, msg):
+        raise RuntimeError("inbox broke")
+
+    live.inbox = SimpleNamespace(put=boom, empty=lambda: True)
+    assert live.command(STOP, page=1) is True
+    _settle(live)
+    _assert_never_lost(live, frames, sent)
+
+
+def test_a_stop_whose_thread_cannot_start_still_stops(monkeypatch):
+    live, frames, sent = _served(monkeypatch)
+
+    def no_thread(fn):
+        raise RuntimeError("can't start new thread")
+
+    live.stops.queue._start = no_thread
+    assert live.command(STOP, page=1) is True
+    _settle(live)
+    _assert_never_lost(live, frames, sent, told=False)  # the Stop ran inline: nothing failed for its page
+
+
+def test_a_stop_whose_machine_stop_raises_tells_its_page_and_gives_its_token_back(monkeypatch):
+    live, frames, _ = _served(monkeypatch)
+    sent: list[dict] = []
+
+    def machine_boom(page, msg, epoch=None):
+        sent.append(msg)
+        raise RuntimeError("no pipe")
+
+    live._run = machine_boom
+    assert live.command(STOP, page=1) is True
+    _settle(live)
+    assert sent == [STOP], "the Stop's machine stop was not attempted"
+    assert live.stops.tokens == 0, "the token leaked"
+    assert any(f.get("to") == 1 or f.get("type") == "refused" for f in frames), "the page was not told"
