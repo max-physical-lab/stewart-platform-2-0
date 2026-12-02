@@ -58,7 +58,8 @@ test('the desk floor is the layout\'s min: a window with a min is never fitted b
     assert.equal(wins.target.size(), 'm', 'target (min m) keeps its min');
     assert.equal(wins.power.size(), 'm', 'power (min m) keeps its min');
     assert.equal(wins.disturb.size(), 'm', 'disturb (min m) keeps its min');
-    assert.equal(wins.legs.size(), 's', 'legs (no min) steps down to its first size once the shrink list is spent');
+    // the column is still too tall with the shrink list spent: the last listed unsaved window is minimised to its title (arrange.js fit), the others clear
+    assert.equal(wins.legs.size(), 'c', 'legs (no min) is minimised once the shrink list is spent and the column is still too tall');
   } finally { done(); }
 });
 

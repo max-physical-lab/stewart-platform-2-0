@@ -142,6 +142,7 @@ try {
     add('components', document.querySelector('.lib-fab'));
     add('switcher', document.querySelector('.hubs'));
     add('console', document.querySelector('nav.console'));
+    for (const s of document.querySelectorAll('section.win')) if (s.dataset.size !== 'c') add(s.id, s);
     return out;
   });
   const cover = [];

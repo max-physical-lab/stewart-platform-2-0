@@ -137,7 +137,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     if (resize) sizeShown(list);
     if (strip()) for (const t of tiles()) if (t.size === 'c') { const b = box(t.root); t.cw = b.w; t.ch = b.h; }
     const v = view(), top = v.top, c = cur();
-    fit(ctx, top); // only shrinks, so a layout that changed height settles (no loop)
+    fit(ctx, top, resize); // only shrinks (and minimises on a resize, arrange.js), so a layout that changed height settles (no loop)
     const at = fitBottomRowLast(c, top, lay(ctx, top), resize);
     squeezeScroll(at);
     placeShown(list, at);

@@ -43,11 +43,22 @@ export function lay(ctx, top) {
 
 // the plan does not fit the view (a column too tall, two windows over each other): unsaved windows step down, one size at a time,
 // until it fits or none can
-export function fit(ctx, top) {
+// minimise: only a laid-out-again view (resize: the page's ready, a resize, a window shown) minimises; a grow the desk cannot clear stays
+// refused (desk.js step), it does not minimise others to make room
+export function fit(ctx, top, minimise = false) {
   for (let n = 0; n < 40 && clashes([...boxesOf(ctx, lay(ctx, top)), ...ctx.fixed()], ctx.view()); n++) {
     const w = shrinkable(ctx);
-    if (!w) return;
+    if (!w) break;
     ctx.setSize(w, w.sizes[w.sizes.indexOf(w.size) - 1]);
+  }
+  // still over each other at the smallest sizes (a column too tall for a short view): the unsaved windows the plan lists last are
+  // minimised to their title ('c'), one at a time until clear; ⤢ on the title brings one back, and step() says when there is no room
+  if (!minimise) return;
+  const c = ctx.cur();
+  for (const id of [...c.left, ...c.right, ...c.bottom].reverse()) {
+    if (!clashes([...boxesOf(ctx, lay(ctx, top)), ...ctx.fixed()], ctx.view())) return;
+    const w = ctx.wins.get(id);
+    if (w && !w.root.hidden && !ctx.saved()?.[id] && w.size !== 'c') ctx.setSize(w, 'c');
   }
 }
 
