@@ -365,3 +365,136 @@ def test_a_persistent_failure_tells_the_pages_once_after_a_streak(monkeypatch):
         live.ready.push(live, out.append)
     errors = [m for m in out if m["type"] == "error"]
     assert len(errors) == 1 and "readiness" in errors[0]["message"], out
+
+
+class _Stderr:
+    """A stderr whose write raises `exc` (a full disk, a closed pipe, a stream that breaks in any way)."""
+
+    def __init__(self, exc: BaseException) -> None:
+        self.exc = exc
+
+    def write(self, _s: str) -> int:
+        raise self.exc
+
+    def flush(self) -> None:
+        raise self.exc
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("stream broke"), RecursionError("too deep"), OSError(28, "full")])
+def test_any_stderr_failure_never_escapes_the_push(exc, monkeypatch):
+    """BLOCK 1: the print may raise any Exception; push returns, and the frame loop lives."""
+    monkeypatch.setattr(sys, "stderr", _Stderr(exc))
+
+    def boom(_live, _revs):
+        raise RuntimeError("the document broke")
+
+    monkeypatch.setattr(modegate, "report", boom)
+    live = _live(_session("on"))
+    live.ready.push(live, [].append)  # must not raise
+
+
+class _Hostile(Exception):
+    """An exception whose text cannot be made: __str__ and __repr__ both raise."""
+
+    def __str__(self) -> str:
+        raise RuntimeError("no text")
+
+    def __repr__(self) -> str:
+        raise RuntimeError("no repr")
+
+
+@pytest.mark.parametrize("where", ["report", "out"])
+def test_a_hostile_exception_never_escapes_the_push(where, monkeypatch):
+    """BLOCK 2: an exception whose text cannot be made (raising __str__, __repr__) is a failure like any other: push returns."""
+    live = _live(_session("on"))
+    if where == "report":
+        def boom(_live, _revs):
+            raise _Hostile()
+
+        monkeypatch.setattr(modegate, "report", boom)
+        live.ready.push(live, [].append)
+    else:
+        def emit(_m: dict) -> None:
+            raise _Hostile()
+
+        live.ready.push(live, emit)
+
+
+def test_a_hostile_exception_in_the_frame_loop_does_not_kill_the_session(monkeypatch):
+    monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})
+
+    def boom(_live, _revs):
+        raise _Hostile()
+
+    monkeypatch.setattr(modegate, "report", boom)
+    out: list[dict] = []
+    live: Any = object.__new__(reallive.RealLive)
+    live._stop, live._out, live.late_frames, live.ready = threading.Event(), out.append, 0, readypush.ReadyPush()
+    live.gate = SimpleNamespace(watched=True)
+    live.session = _session("on")
+    live.spec, live.rig_kind, live.stage_max = SimpleNamespace(kind="real"), "platform", "S1"
+    live._die = lambda why: out.append({"type": "fatal", "why": why})
+    thread = threading.Thread(target=live._frames, daemon=True)
+    thread.start()
+    try:
+        deadline = time.monotonic() + 5
+        while sum(m["type"] == "frame" for m in out) < 10 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert thread.is_alive()
+    finally:
+        live._stop.set()
+        thread.join(5)
+    assert not any(m["type"] == "fatal" for m in out)
+
+
+def test_the_streak_notice_is_retried_until_the_emit_takes_it(monkeypatch):
+    """NIT: the notice is marked told only once the emit took it: an emit that fails at the streak's mark is tried again."""
+    def boom(_live, _revs):
+        raise RuntimeError("the document broke")
+
+    monkeypatch.setattr(modegate, "report", boom)
+    state = {"emit_ok": False}
+    out: list[dict] = []
+
+    def emit(m: dict) -> None:
+        if m["type"] == "error" and not state["emit_ok"]:
+            raise RuntimeError("emit broke")
+        out.append(m)
+
+    live = _live(_session("on"))
+    for _ in range(readypush.READY_FAILS + 2):
+        live.ready.push(live, emit)  # the notice's emit fails at the mark
+    assert not out
+    state["emit_ok"] = True
+    live.ready.push(live, emit)  # the next failure in the streak sends it
+    errors = [m for m in out if m["type"] == "error"]
+    assert len(errors) == 1
+    live.ready.push(live, emit)
+    assert len([m for m in out if m["type"] == "error"]) == 1  # once per streak
+
+
+def test_the_notice_keeps_its_suffix_under_the_cap(monkeypatch):
+    """NIT: a long failure text is cut before the suffix, so the suffix is kept and the whole text is capped."""
+    def boom(_live, _revs):
+        raise RuntimeError("x" * 500)
+
+    monkeypatch.setattr(modegate, "report", boom)
+    out: list[dict] = []
+    live = _live(_session("on"))
+    for _ in range(readypush.READY_FAILS):
+        live.ready.push(live, out.append)
+    text = [m for m in out if m["type"] == "error"][0]["message"]
+    assert len(text) <= readypush.MSG_MAX and text.endswith("Balance may show its last state)")
+
+
+@pytest.mark.parametrize("exc", [RuntimeError("x"), RecursionError("x"), OSError(28, "full")])
+def test_say_drops_any_stderr_failure(exc, monkeypatch):
+    monkeypatch.setattr(sys, "stderr", _Stderr(exc))
+    readypush._say("readiness: x")  # BLOCK 1 direct: must not raise
+
+
+def test_a_hostile_exception_is_named_by_type(monkeypatch, capsys):
+    live = _live(_session("on"))
+    monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(_Hostile()))
+    live.ready.push(live, [].append)  # BLOCK 2 effect: printed, not dropped
+    assert "readiness: _Hostile: (no text)" in capsys.readouterr().err
