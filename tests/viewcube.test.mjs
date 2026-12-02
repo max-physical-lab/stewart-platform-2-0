@@ -117,3 +117,21 @@ test('the Home button is labelled Home view', async () => {
   assert.ok(home, 'the Home button');
   assert.equal(home.getAttribute('aria-label'), 'Home view');
 });
+
+// dispose takes back what viewCube added: its change listener on the camera (a removed listener is no longer called) and its group
+test('dispose removes the camera listener and the mounted group', async () => {
+  const { viewCube } = await import('../web/control/viewcube.js');
+  const { install } = await import('./dom.mjs');
+  install();
+  const parent = document.createElement('div');
+  const listeners = new Set();
+  const controls = { addEventListener: (t, fn) => listeners.add(fn), removeEventListener: (t, fn) => listeners.delete(fn) };
+  const v = { camera: { updateMatrixWorld() {}, matrixWorldInverse: { elements: new Array(16).fill(0) } } };
+  const orbit = { home() {}, controls, stop() {}, now: () => ({ az: 0, el: 0 }), look() {}, aim: () => ({ az: 0, el: 0 }), turning: () => false };
+  const { dispose } = viewCube(v, orbit, parent);
+  assert.equal(listeners.size, 1, 'mounted: one change listener');
+  assert.equal(parent.querySelectorAll('.viewcube').length, 1, 'mounted: one group');
+  dispose();
+  assert.equal(listeners.size, 0, 'disposed: no change listener left');
+  assert.equal(parent.querySelectorAll('.viewcube').length, 0, 'disposed: the group is gone');
+});

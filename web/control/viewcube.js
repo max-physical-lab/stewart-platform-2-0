@@ -57,5 +57,6 @@ export function viewCube(v, orbit, parent = document.body) {
   orbit.controls.addEventListener('change', sync);
   sync();
   wireCube(cube, root, orbit);
-  return { root, sync };
+  // dispose: the camera listener and the mounted group go; the cube is the group’s, so nothing else outlives it
+  return { root, sync, dispose() { orbit.controls.removeEventListener('change', sync); root.remove(); } };
 }
