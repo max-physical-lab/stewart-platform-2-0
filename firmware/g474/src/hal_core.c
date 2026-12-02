@@ -5,11 +5,10 @@
 #include <stdio.h>
 
 #include "app_priv.h"
+#include "fw_cfg.h" /* FW_CAN_RATE */
 #include "fw_log.h"
 #include "hal_can.h"
 #include "hal_port.h"
-
-#define CAN_BITRATE 500000.0
 
 static uint32_t stray;
 
@@ -109,7 +108,7 @@ void hal_tick_event(void) {
 static double frame_end(uint64_t ref, double ref_d, uint16_t ts16, uint16_t id, uint8_t dlc, const uint8_t *d) {
     unsigned nb = fw_can_bits(id, dlc, d);
     if (nb >= 256U) nb = 255U; /* (no frame is that long) */
-    uint64_t end = hal_ts_to_ticks(ts16, ref) + (uint64_t)nb * (BOARD_TICK_HZ / (uint32_t)CAN_BITRATE); /* the bit time is a whole number of ticks (2 us = 20): integers, one conversion */
+    uint64_t end = hal_ts_to_ticks(ts16, ref) + (uint64_t)nb * (BOARD_TICK_HZ / (uint32_t)FW_CAN_RATE); /* the bit time is a whole number of ticks (2 us = 20): integers, one conversion */
     int64_t ahead = (int64_t)(end - ref); /* signed: negative for a frame that ended before ref (the counts differ by far less than 2^63) */
     return (ref_d + (double)ahead) * (1.0 / (double)BOARD_TICK_HZ);
 }

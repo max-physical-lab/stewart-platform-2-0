@@ -15,7 +15,7 @@ import numpy as np
 
 from hw.drive import Drive
 from hw.servo import MACHINE_VDC, load, with_vdc
-from host.link.wiremsg import N
+from host.link.wiremsg import N, RATIO
 
 from .drivelink import DriveLink
 from .record import Record
@@ -28,7 +28,7 @@ class CrudePlant:
         p, fixed = load()
         self.servo_p = with_vdc(p, fixed, MACHINE_VDC)
         self.dt = self.servo_p["dt"]
-        self.n, self.ratio, self.s = N, 16.0, 0
+        self.n, self.ratio, self.s = N, RATIO, 0
         self.q0 = np.zeros(N)
         self.m = SimpleNamespace(opt=SimpleNamespace(timestep=self.dt))
         self.drives = [DriveLink(i, log, Drive(self.servo_p, None, float(abs0[i]), clocks[i])) for i in range(N)]

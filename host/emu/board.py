@@ -17,6 +17,7 @@ import numpy as np
 
 from hw.drive import REPLY_LATE
 from host.link import wire
+from host.link.wiremsg import RATIO
 from host.link.calmodel import IDENTITY, TURN, Calib
 from host.machine.machine import machine_clocks
 
@@ -34,12 +35,12 @@ STREAM = 1.25e-3  # s: the host's 800 Hz
 
 def zero_error(abs0: np.ndarray) -> np.ndarray:
     """The encoders' zero error per leg, crank rad: q = crank + err, within half a turn (docs/bringup.md §2)."""
-    return (abs0 / 16 + TURN / 2) % TURN - TURN / 2
+    return (abs0 / RATIO + TURN / 2) % TURN - TURN / 2
 
 
 def homing_turns(abs0: np.ndarray, land: np.ndarray) -> np.ndarray:
     """The homing turn counts that put each leg's q at its encoder angle `land` (crank rad): the single-turn encoder's fraction, as the firmware has it."""
-    frac = ((16 * land + abs0) % (2 * math.pi)) / 16
+    frac = ((RATIO * land + abs0) % (2 * math.pi)) / RATIO
     return np.round((land + zero_error(abs0) - frac) / TURN).astype(int)
 
 

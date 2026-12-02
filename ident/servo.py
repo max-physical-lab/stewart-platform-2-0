@@ -27,9 +27,10 @@ from host.rules.excite import T_MULTI
 from host.cal.calibrate import HOME
 from .cascade import simulate
 from hw.params import drive
+from hw.servo import RPM_MAX
 
 SKIP = 0.5  # s of the stream not fitted (the fade-in)
-RPM_CAP = 2500.0  # the F5 speed field the host sends (hw/servo.py RPM_MAX)
+RPM_CAP = RPM_MAX  # the motor-speed cap the fit reads (hw/servo.py RPM_MAX: one owner)
 
 
 @dataclass

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from host.link import wire
-from host.link.wiremsg import N
+from host.link.wiremsg import N, RATIO
 from host.base.rate import FIRMWARE_HZ
 
 from . import lib
@@ -137,7 +137,7 @@ def decode(stream: bytes, cap: int = 4096) -> Decoded:
 class AppC:
     """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
 
-    def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=3,
+    def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3,
                  tim=(1 / FIRMWARE_HZ, 0.0), isr_margin=1e-4, hardened=False, fifo=0, lib=None):
         """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
         lib: another build of the core (a mutant), bound with `bind`."""

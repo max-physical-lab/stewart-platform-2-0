@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from host.link.wiremsg import N
+from host.link.wiremsg import N, RATIO
 from host.base.rate import FIRMWARE_HZ
 FW = paths.FW_G474
 EXT = "dylib" if sys.platform == "darwin" else "so"
@@ -175,7 +175,7 @@ class FwC:
 
     fifo = 0  # no bounded TX FIFO (host/emu/applib.py AppC has one): unbounded, no TX completion reported
 
-    def __init__(self, now: float, ratio=16.0, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0),
+    def __init__(self, now: float, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0),
                  isr_margin=1e-4, hardened=False, sign=(1.0,) * N, f5n=0):
         c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign, f5n])
         self.h = L.sl_fw_new(c, now)

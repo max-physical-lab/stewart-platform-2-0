@@ -3,15 +3,17 @@
 A host module that keeps its own value must equal the header's; the firmware's refusals must quote the header's numbers, since
 they are built from the macros (C preprocessing, so the test reads what the compiler sees)."""
 
+import json
 import re
 import shutil
 import subprocess
 
 import pytest
 
+from core import paths
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
-from host.link import linkio
+from host.link import linkio, wiremsg
 from host.link.fwcfg import CFG, CORE, const
 from hw import can, drive
 
@@ -66,3 +68,18 @@ def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
     subprocess.run([cc, "-ffp-contract=off", "-I", str(CORE), str(src), "-o", str(exe)], check=True, capture_output=True)
     got = float(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
     assert got == drive.REPLY_PROC
+
+
+def test_the_can_rate_is_the_models_and_the_firmware_types_it_once():
+    """hw/can.py CAN_BIT_RATE owns the bit rate; the header's FW_CAN_RATE is its C copy and the driver and the port read that one
+    (no 500000 literal left in firmware/g474/src: a second spelling would drift on its own)."""
+    assert const("CAN_RATE") == can.CAN_BIT_RATE
+    for f in sorted((CORE.parent / "src").glob("*.c")):
+        assert not re.search(r"\b500000(?:\.0)?[uUlL]*\b", f.read_text()), f"{f.name} types the CAN bit rate as a literal: use FW_CAN_RATE"
+
+
+def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
+    """The gearbox ratio has one owner, the rig (rig.json gearbox.ratio, built by twin/gearbox.py): the header's FW_RATIO (the core's
+    copy, which the port cannot read at run time) and the host's RATIO are pinned to it, and every other copy in host/ reads the host's."""
+    rig = json.loads(paths.rig_json().read_text())
+    assert const("RATIO") == rig["gearbox"]["ratio"] == wiremsg.RATIO

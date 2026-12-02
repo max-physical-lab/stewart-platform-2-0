@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "fw_bittime.h"
+#include "fw_cfg.h" /* FW_CAN_RATE: the one bit rate of the port and the core */
 #include "fw_canbits.h"
 #include "hal_can.h"
 #include "fw_wire.h"
@@ -112,7 +113,7 @@ void hal_can_init(void) {
     fw_bittime bt;
     fw_can_bits_init(); /* the stuffing and CRC tables, before any frame: the first one would build them inside an interrupt */
     /* the kernel clock is the HSE (hal_clock.c); the chooser follows the board's crystal */
-    if (!fw_bittime_choose(HSE_VALUE, 500000U, 0.8, &bt)) fail();
+    if (!fw_bittime_choose(HSE_VALUE, (uint32_t)FW_CAN_RATE, 0.8, &bt)) fail();
     __HAL_RCC_FDCAN_CLK_ENABLE();
     for (int k = 0; k < CAN_N; k++) init_bus(k, &bt);
 }
