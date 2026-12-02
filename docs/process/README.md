@@ -449,3 +449,13 @@
 | 464 | ![](smoke-20261203-d50e93dd/pitcher-disturb-800-dark.jpg) | 同 463，dark。 |
 | 465 | ![](smoke-20261203-d50e93dd/phone-390-light.jpg) | 手機 390×844 light：三個切換完整顯示，console 在切換下方，不再截斷「drives off ·」。 |
 | 466 | ![](smoke-20261203-d50e93dd/phone-390-dark.jpg) | 同 465，dark。 |
+| 467 | ![](hub-b5d9-20261203/desk-1440-light.jpg) | SIM 主機 b5d9a96c（:8730，felix）桌面 1440×900 light：兩頁載入後皆 live，無首幀錯誤；首頁無載入遮罩。 |
+| 468 | ![](hub-b5d9-20261203/desk-1440-dark.jpg) | 同 467，dark。 |
+| 469 | ![](hub-b5d9-20261203/desk-800-light.jpg) | 800×600 light：SIM·emu／REAL／BOTH 切換的標籤換行成兩到三行，頂列比其他欄高（見 #224）。 |
+| 470 | ![](hub-b5d9-20261203/desk-800-dark.jpg) | 同 469，dark。 |
+| 471 | ![](hub-b5d9-20261203/pitcher-disturb-800-light.jpg) | Pitcher＋Disturb 800×600 light：Pitcher 完整可見（#182 已修）；Pitcher 的 preset 列右緣截斷（見 #224）。Disturb 最小化為標題列，是否為缺陷未定。 |
+| 472 | ![](hub-b5d9-20261203/pitcher-disturb-800-dark.jpg) | 同 471，dark。 |
+| 473 | ![](hub-b5d9-20261203/phone-390-light.jpg) | 手機 390×844 light：頂列無重疊（#181 已修）。 |
+| 474 | ![](hub-b5d9-20261203/phone-390-dark.jpg) | 同 473，dark。 |
+| 475 | ![](hub-b5d9-20261203/calibrate-record-running.jpg) | 校正卡：lens 錄製中（job lens-p10probe · recording · 5%），Stop job 按鈕可見（#194）。 |
+| 476 | ![](hub-b5d9-20261203/calibrate-stopped.jpg) | 同 475，按 Stop job 後：卡列為「stopped · recording · 5%」，階段字仍殘留 recording（見 #225）；未見獨立的 job_stopped 結果行。 |
