@@ -166,3 +166,42 @@ def test_move_refuses_a_started_job(tmp_path):
         assert r.returncode == 1 and out["ok"] is False and "running" in out["why"], out
     finally:
         p.kill()
+
+
+def test_move_reports_a_refused_resubmission_instead_of_moved(tmp_path, monkeypatch):
+    """move withdraws the queued request, then resubmits on the other Mac. A refusal there (run.sh exits before the job began) used to come back
+    as moved_to with ok. Now the refusal is the answer: ok false, the reason, and the words to resubmit. This Mac is a fake: a repo whose
+    run.sh says `place: felix` on the dry run and refuses the real one (exit 69)."""
+    sys.path.insert(0, str(ROOT / "tools"))  # (labctl's modules sit beside it, not in a package)
+    from labctl_hosts import MacHost
+    from labctl_ctl import move
+
+    lane_dir = tmp_path / "lane"
+    (lane_dir / "queue").mkdir(parents=True)
+    monkeypatch.setenv("SP2_LANE_DIR", str(lane_dir))
+    repo = tmp_path / "repo"
+    (repo / "tools").mkdir(parents=True)
+    (repo / "tools" / "run.sh").write_text('case " $* " in *" --dry "*) echo "place: felix — forced"; exit 0;; esac\n'
+                                           'echo "run: felix refused" >&2; exit 69\n')
+    (lane_dir / "queue" / "5-999999-1").write_text(f"{repo}\n4\n1\necho\nhi\n")
+    job = {"kind": "lane", "state": "queued", "pid": 999999, "ticket": "5-999999-1"}
+    res = move(MacHost("oscar", None), job, "felix")
+    assert res["ok"] is False, res
+    assert "refused" in res["why"] and "run.sh" in res["why"], res
+
+
+def test_rerun_runs_felix_run_in_this_checkout_not_in_the_callers_directory(tmp_path, monkeypatch):
+    """felix-run.sh --rerun reads the job's commit from the git repo it runs in; labctl rerun from a folder that is no checkout (the org
+    session's) used to fail after printing 'rerunning'. The call now runs in ROOT. Recorded, not run: subprocess.call is captured."""
+    import types
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import labctl
+
+    seen = {}
+    monkeypatch.setattr(labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None),
+                                                           {"kind": "run", "state": "lost", "rerunnable": True, "id": ident}))
+    monkeypatch.setattr(labctl.subprocess, "call", lambda argv, cwd=None, env=None: seen.update(cwd=cwd, argv=argv) or 0)
+    monkeypatch.chdir(tmp_path)  # not a git checkout
+    assert labctl.cmd_rerun(types.SimpleNamespace(id="job-1")) == 0
+    assert seen["cwd"] == ROOT

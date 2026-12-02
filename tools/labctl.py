@@ -107,7 +107,8 @@ def cmd_rerun(a) -> int:
     if job["kind"] != "run" or not job.get("rerunnable"):
         print(json.dumps({"ok": False, "why": f"{job['kind']} {job['state']}: only a lost detached run reruns (labctl jobs shows it)"}), file=sys.stderr)
         return 1
-    return subprocess.call(["sh", str(ROOT / "tools" / "felix-run.sh"), "--rerun", a.id], env={**os.environ, "SP2_REMOTE": h.name})
+    # cwd = this checkout: felix-run.sh reads the commit from the git repo it runs in (the caller's cwd may be no checkout at all)
+    return subprocess.call(["sh", str(ROOT / "tools" / "felix-run.sh"), "--rerun", a.id], cwd=ROOT, env={**os.environ, "SP2_REMOTE": h.name})
 
 
 def cmd_run(a) -> int:

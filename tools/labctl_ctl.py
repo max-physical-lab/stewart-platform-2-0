@@ -12,6 +12,7 @@ from labctl_hosts import MacHost, ancestors, descendants, felix_job, lane, parse
 LANE_DIR = "${SP2_LANE_DIR:-/tmp/sp2-lane-gb}"
 # The admit lock: lane.sh's one critical section for the queue's tickets (its admission, and the renames and withdrawals here). The same
 # flock(2) as lane.sh admit_lock (perl on fd 7); held until the script that takes it exits. Expects $d = the lane dir.
+START_WINDOW_S = 30  # how long move waits for the other Mac's run.sh to refuse the resubmission (a refusal comes back at once, before any queue wait)
 ADMIT_LOCK_SH = ('exec 7>"$d/admit.lock" && perl -e \'open F, "<&=7"; use Fcntl ":flock"; alarm 5; exit(flock(F, LOCK_EX) ? 0 : 1)\' '
                  '|| { echo "admit lock busy" >&2; exit 3; }')
 
@@ -123,7 +124,20 @@ def move(h: MacHost, job: dict, to: str) -> dict:
     w = withdraw(h, job)
     if not w["ok"]:
         return w
-    log =f"${{TMPDIR:-/tmp}}/labctl-move-{job['pid']}.log"
-    rc, out, err = h.sh(f"cd {shlex.quote(cwd)} && (SP2_PLACE={to} exec sh tools/run.sh {args}) </dev/null >{log} 2>&1 & echo $!")
-    return {"ok": rc == 0, "moved_to": to, "pid": out.strip(), "log": log, "started_at": int(time.time()),
-            "why": err.strip()[-200:] if rc else ""}
+    # The resubmission runs in the background (a queued forced run waits for room there); its exit status is written to a file, so a refusal
+    # (run.sh exits before the job began: SP2_PLACE forced, the other Mac refused it) is seen inside the start window instead of as a success.
+    # The window is the only wall clock here: a job still running (or queued there) after it is accepted, and its log is the rest of the story.
+    log = f"${{TMPDIR:-/tmp}}/labctl-move-{job['pid']}.log"
+    rcf = log + ".rc"
+    rc, out, err = h.sh(
+        f"rm -f {rcf}; cd {shlex.quote(cwd)} && ( (SP2_PLACE={to} sh tools/run.sh {args}) </dev/null >{log} 2>&1; echo $? >{rcf}.tmp; mv {rcf}.tmp {rcf} ) "
+        f"</dev/null >/dev/null 2>&1 & echo $!; i=0; while [ ! -s {rcf} ] && [ $i -lt {START_WINDOW_S * 2} ]; do sleep 0.5; i=$((i+1)); done; "
+        f"cat {rcf} 2>/dev/null")
+    code = out.strip().splitlines()[-1] if out.strip() else ""
+    pid = out.strip().splitlines()[0] if out.strip() else ""
+    if rc != 0:
+        return {"ok": False, "why": f"could not resubmit on {to} (ssh failed: {err.strip()[-200:]}); the request is withdrawn: labctl run {to} {args}"}
+    if code.isdigit() and int(code) != 0:
+        return {"ok": False, "moved_to": None, "why": f"{to} refused the resubmission (exit {code}, log {log}): the request is withdrawn; "
+                                                      f"resubmit with: sh tools/run.sh {args}"}
+    return {"ok": True, "moved_to": to, "pid": pid, "log": log, "started_at": int(time.time())}
