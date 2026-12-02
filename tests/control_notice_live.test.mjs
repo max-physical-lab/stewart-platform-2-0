@@ -62,7 +62,7 @@ test('a Power card: a command the link refuses (send answers false) is a live al
   const c = powerCard(desk, () => false); // the link is down: cmd.run reports NOT_CONNECTED to the card's own callback
   const enable = every(c.root).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Enable');
   assert.ok(enable, 'the Enable button is on the card');
-  enable.dispatch('click');
+  enable.click();
   const [line] = holders(c.root, cmd.NOT_CONNECTED);
   assert.ok(line, 'the refusal words are on the card');
   assert.equal(line.getAttribute('role'), 'alert');
