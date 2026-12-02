@@ -25,7 +25,8 @@ def _power(action: str, **kw) -> Verb:
 
 
 def _sim(action: str, **kw) -> Verb:
-    kw.setdefault("args", args("params?:params"))
+    kw.setdefault("args", args("params?:params"))  # the CLI's k=v (cli.py: msg.update)
+    kw.setdefault("open_args", True)  # the page's fields are the world's (host/world/disturb.py, pitch.py): passed as given
     kw.setdefault("cli", f"sim {action} [k=v …]")
     kw.setdefault("kinds", SIMULATED)
     return Verb("sim", action, route_by_action=True, **kw)
@@ -68,7 +69,7 @@ _ROWS: tuple[Verb, ...] = (
     Verb("script", "resume", drives=True, rigs=BOTH, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
     Verb("stopScript", None, lease="free", paused_ok=True, widget="script.stop", cli="stop-script", summary="end the running script"),
-    Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose params?:params"), widget=None,
+    Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose box?:vec"), widget=None,
          cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----
     # (on the emulated machine too: pause and timescale act on its shared link clock (host/emu/emutime.py); the hand's ball actions and the

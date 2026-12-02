@@ -13,14 +13,17 @@ from host.contract import verbs
 from host.served import realcmd
 from host.session.policy import REAL_POLICY, admit_common
 
+# the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: uv run python -m tests.test_handler_registry)
 ROOT = Path(__file__).resolve().parents[1]
-# the rows of the crank-level hello that the page's JS tests build messages from (tests/verb_rows.json: regenerate with
-# `uv run python -m tests.test_handler_registry`)
-PINNED = {("move", None), ("calrun", "trim"), ("calrun", "current"), ("calrun", "zero.apply"), ("calrun", "fit"), ("calrun", "lens.record"),
-          ("calrun", "restore"), ("calrun", "vision.apply"), ("calrun", "vision.follow"), ("cal", "status"), ("cal", "history"), ("cal", "diff"),
-          ("cal", "job"), ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure"), ("cal", "vision.tau")}
-# the platform rig's rows the page builds messages from (the rig-less ones are on both rigs: the crank-level pin is PINNED)
-PINNED_PLATFORM = {("mode", None)}
+
+
+def page_rows() -> dict:
+    """The page's rows, one per (type, action): the real machine's (crank-level and platform rigs) and the emulator's (its platform rig)."""
+    out: dict = {}
+    for kind, rig in (("real", "crank-level"), ("real", "platform"), ("emu", "platform")):
+        for r in verbs.hello_verbs(kind, rig):
+            out.setdefault((r["type"], r["action"]), r)
+    return out
 
 
 class Live:
@@ -70,9 +73,7 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     assert by[("calrun", "current")]["bounds"] == {"ma": [100.0, 3000.0]}
     assert "bounds" not in by[("claim", None)]
     pinned = json.loads((ROOT / "tests" / "verb_rows.json").read_text())
-    by_platform = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
-    assert {(r["type"], r["action"]) for r in pinned} == PINNED | PINNED_PLATFORM
-    assert {(r["type"], r["action"]): r for r in pinned} == {**{k: by[k] for k in PINNED}, **{k: by_platform[k] for k in PINNED_PLATFORM}}
+    assert {(r["type"], r["action"]): r for r in pinned} == page_rows()
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
@@ -136,6 +137,4 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
 
 
 if __name__ == "__main__":
-    rows = [r for r in verbs.hello_verbs("real", "crank-level") if (r["type"], r["action"]) in PINNED]
-    rows += [r for r in verbs.hello_verbs("real", "platform") if (r["type"], r["action"]) in PINNED_PLATFORM]
-    (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(rows, indent=2) + "\n")
+    (ROOT / "tests" / "verb_rows.json").write_text(json.dumps(list(page_rows().values()), indent=2) + "\n")

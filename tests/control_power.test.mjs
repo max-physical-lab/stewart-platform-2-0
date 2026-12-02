@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 const { ARM_MS, powerCard } = await import('../web/control/power.js');

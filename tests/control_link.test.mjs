@@ -3,6 +3,9 @@
 // no message has come for a while, unless the session is paused (no frames).
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import { cmd } from '../web/control/proto/cmd.js';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows();
 
 let t = 0;
 const sockets = [];
@@ -122,11 +125,11 @@ test('the host\'s messages reach their handlers (hidden tab: as they come); send
       onRefused: (m) => got.push(['refused', m.message ?? m.type]), onError: push('error'), onWarming: push('warming'),
       onThrow: (t) => got.push(['throw', t]), onPreview: (t) => got.push(['preview', t]), now: () => t });
     const a = sockets.at(-1);
-    link.sim('pause', { on: true });
+    cmd.run(link.send, 'sim', 'pause', { on: true });
     assert.match(got.at(-1)[1], /not connected to the host/); // down: not sent
     a.open();
     a.send = (s) => sent.push(JSON.parse(s));
-    link.sim('pause', { on: true });
+    cmd.run(link.send, 'sim', 'pause', { on: true });
     link.send({ type: 'mode', mode: 'idle' });
     assert.deepEqual(sent, [{ type: 'sim', action: 'pause', on: true }, { type: 'mode', mode: 'idle' }]);
     for (const m of [{ type: 'warming' }, { type: 'hello' }, { type: 'frame', sim: {} }, { type: 'planned' }, { type: 'ranges' },

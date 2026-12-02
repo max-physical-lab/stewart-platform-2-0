@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { arrowLength, command, mark, resultLine, sized, sizeRange, verdict } from '../web/control/disturb/model.js';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows(); // the page's rows: its commands are built from them
 
 // the host's limits (host/world/recipes.py LIMITS: per shape, then target) and its mass top (MASS_MAX)
 const LIMITS = { tap: { force: 20, torque: 2, base: 2 }, push: { force: 300, torque: 30, base: 50 } };

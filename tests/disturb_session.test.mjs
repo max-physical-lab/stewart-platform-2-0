@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
 import { analyse } from '../web/control/disturb/gloop.js';
 import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg } from '../web/control/disturb/gtarget.js';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows(); // the page's rows: its commands are built from them
 
 const CAP = { force: 60, torque: 3, base: 8 };
 const wiggle = (f, n = 100) => Array.from({ length: n }, (_, i) => {

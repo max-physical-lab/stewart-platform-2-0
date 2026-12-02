@@ -189,8 +189,8 @@
    "pose": {
     "type": "pose"
    },
-   "params": {
-    "type": "params"
+   "box": {
+    "type": "vec"
    }
   }
  },

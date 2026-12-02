@@ -36,7 +36,8 @@ import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
-import { sendVerb, setVerbs } from './verbmsg.js';
+import { setVerbs } from './verbmsg.js';
+import { cmd } from './proto/cmd.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
@@ -79,7 +80,7 @@ function build(app, link, first) {
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send);
   let pose = null, inspect = null;
-  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); link.send({ type: 'move', target, speed }); },
+  const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (e) => now.alert(String(e.message ?? e))); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
   pose = posePanel({
     home: first.home, extent: first.space,
@@ -88,7 +89,7 @@ function build(app, link, first) {
     stream: (p) => stream(p), onDecided: () => move.decision(), // target.js decides when (Stream, the page leading); false: not sent (paused)
     onSettle: () => { if (slider(mode)) inspect.onSettle(); }, // a decision that lands after the mode left: no check
     onAsk: (p, box) => { // band.js; paused: asked on Resume
-      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else link.send({ type: 'ranges', pose: p, box }); }
+      if (slider(mode) && link.up() && has(h, 'ranges')) { if (pause.paused()) wanted.mark(); else cmd.run(link.send, 'ranges', null, { pose: p, box }); }
     },
     tail: move.tail, after: move.notes,
   });
@@ -108,7 +109,8 @@ function build(app, link, first) {
   const poseCtl = poseControl(desk, { sw, pose, script });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
-  const catcher = makeCatch(app, { sim: link.sim, desk, feed });
+  const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (e) => now.alert(String(e.message ?? e))); // the simulated world's
+  const catcher = makeCatch(app, { sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send }); // the Calibration windows and reads (calibrate/panel.js)
@@ -130,7 +132,7 @@ function build(app, link, first) {
       if (sent) dropped.arm();
     } });
 
-  const pause = pauseControl((on) => link.sim('pause', { on }), { busy: () => router.busy(), up: () => link.up() }); // the session's: every page shows it
+  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up() }); // the session's: every page shows it
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
     const g = gateOf();
@@ -146,7 +148,7 @@ function build(app, link, first) {
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
     if (pause.paused()) return false;
-    dropped.cancel(); lead.sent(); adopt.sent(); link.send({ type: 'stream', target: p });
+    dropped.cancel(); lead.sent(); adopt.sent(); cmd.run(link.send, 'stream', null, { target: p });
     return true;
   };
   // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): it is at pose 0
@@ -168,7 +170,7 @@ function build(app, link, first) {
     move.cancel();
     script.cancel();
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
-    if (send) sendVerb(link.send, 'mode', null, { mode: m }, (e) => now.alert(String(e.message ?? e)));
+    if (send) cmd.run(link.send, 'mode', null, { mode: m }, (e) => now.alert(String(e.message ?? e)));
     if (slider(m)) {
       pose.hint(targetHint(m, whyNot(gateOf())));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked
@@ -183,7 +185,7 @@ function build(app, link, first) {
 
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button,
     onGhost: (on) => ghost.visible(on && powered),
-    onRate: (k) => link.sim('timescale', { k }), // the session's: every page shows it (frames)
+    onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view

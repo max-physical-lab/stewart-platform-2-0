@@ -1,7 +1,7 @@
-// The one builder of the host's command messages (a verb's row in hello.verbs). A message is built from its row: the
-// args the row declares, each checked against the bounds the row publishes (hello.verbs[].bounds) and filled from its defaults
-// (hello.verbs[].defaults). The page keeps no copy of the host's ranges, so a change to host/contract/verbtable.py reaches every card.
-// Pure: no DOM. `setVerbs` takes the hello's rows (main.js, on every hello); the builders take the row they are given (tests pass one).
+// The one builder of the host's command messages (a verb's row in hello.verbs): a message is built from its row: the args the row declares,
+// each checked against the bounds the row publishes (hello.verbs[].bounds) and filled from its defaults (hello.verbs[].defaults, and the
+// valueDefaults of one enum value: the Balance trial's seconds). The page keeps no copy of the host's ranges: a change to
+// host/contract/verbtable.py reaches every card. Pure: no DOM. Sent only through proto/cmd.js (cmd.run).
 
 let rows = [];
 /** hello.verbs: the rows on this machine (the page reads them at every hello). */
@@ -45,17 +45,8 @@ export function verbMsg(row, values = {}) {
     }
     msg[key] = v;
   }
+  // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, pitch.py)
+  if (row.open) for (const [k, v] of Object.entries(values)) if (v !== undefined && !(k in msg) && k !== 'type' && k !== 'action') msg[k] = v;
   return msg;
 }
 
-/**
- * Sends the message of (type, action) built from its row and `values` (verbMsg). A row not on this machine, or a value its bounds refuse,
- * is not sent: `onError` gets the RangeError (a card says it there); with none, the error is thrown (the caller's own handler sees it).
- */
-export function sendVerb(send, type, action, values = {}, onError = null) {
-  try { send(verbMsg(rowOf(type, action), values)); return true; } catch (e) {
-    if (!onError) throw e;
-    onError(e);
-    return false;
-  }
-}

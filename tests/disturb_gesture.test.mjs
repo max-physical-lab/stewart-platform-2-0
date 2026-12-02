@@ -10,6 +10,8 @@ import { analyse } from '../web/control/disturb/gloop.js';
 import { TARGETS, TWIST_RAD, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf, weightMsg }
   from '../web/control/disturb/gtarget.js';
 import { wheeled } from '../web/control/disturb/gweight.js';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows(); // the page's rows: its commands are built from them
 
 test('a drag’s magnitude: its length over the plate’s radius on the screen, held to the cap', () => {
   assert.equal(magnitude(30, 60), 0.5);

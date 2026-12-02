@@ -5,7 +5,8 @@
 // verbMsg from the host's verb row (its bounds and defaults, never copied here); a refusal comes back as the host's words (refusals.js).
 import { LEGS } from '../common.js';
 import { UNKNOWN, button, el, int, numberField, signed, table, tag } from '../ui.js';
-import { rowOf, sendVerb } from '../verbmsg.js';
+import { rowOf } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 
 const TRIM = 0.1; // deg a press (calrun.trim)
 const at = (a, i) => (Array.isArray(a) ? a[i] : a);
@@ -24,7 +25,7 @@ export function legsCard({ send, rev }) {
   // value the row's bounds refuse is said here, not sent (the host would refuse it too)
   const out = (type, action, values) => {
     say.textContent = '';
-    sendVerb(send, type, action, values, (e) => { say.textContent = String(e.message ?? e); });
+    cmd.run(send, type, action, values, (e) => { say.textContent = String(e.message ?? e); });
   };
   // a typed value is kept as typed (snap false) and an out-of-range one reaches the host's refusal (overflow): out() says it
   const ma = numberField({ label: { text: 'run current, mA', hidden: true }, min: 100, max: 3000, step: 50, value: 1000, snap: false, overflow: true,
@@ -49,7 +50,7 @@ export function legsCard({ send, rev }) {
     'calrun.current', 'cal-current');
   const zero = tag(button('Zero all legs', () => out('calrun', 'zero.apply', { source: 'manual', legs: 'all', expect_rev: rev() }),
     { variant: 'primary', size: 'sm', title: 'zero every leg where it stands (the file\'s rev you see)' }), 'calrun.zero.apply', 'cal-zero-apply-manual');
-  const status = tag(button('Reload', () => sendVerb(send, 'cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
+  const status = tag(button('Reload', () => cmd.run(send, 'cal', 'status'), { variant: 'quiet', size: 'sm', title: 'read the calibration file now' }),
     'cal.status', 'cal-header');
   // one row per leg (the kit's table; the cal-legtable look is kept on top of it); the trim cell holds the − and + pair
   const grid = table({ label: 'Legs', rowHeadLabel: 'leg', className: 'cal-legtable', rows: LEGS, rowHead: (i) => String(i),

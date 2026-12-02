@@ -7,8 +7,8 @@
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, button, el, lockNode, note, retitle, tag } from './ui.js';
-import { sendVerb } from './verbmsg.js';
 import { has } from './status.js';
+import { cmd } from './proto/cmd.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -42,18 +42,18 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
   const status = note();
-  const cmd = (action, extra = {}) => { status.set(''); send({ type: 'power', action, ...extra }); };
-  const enable = tag(button('Enable', () => cmd('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
-  const clear = tag(button('Clear', () => cmd('clear')), 'power.clear', 'power.clear');
-  const release = tag(button('Release', () => twice('release', () => cmd('release')),
+  const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (e) => status.set(String(e.message ?? e))); };
+  const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
+  const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
+  const release = tag(button('Release', () => twice('release', () => act('release')),
     { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
-  const stop = tag(button('E-stop', () => cmd('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
+  const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
     'power.stop', 'power.stop');
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
   // page draws it (no leg a whole turn off); the host takes its reads as the truth (calrun.zero.apply source landing: nothing moves)
   const landBtn = button('Confirm landing', () => twice('land', () => { status.set(''); landRow.hidden = true;
-    sendVerb(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }), { variant: 'primary' });
+    cmd.run(send, 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, (e) => status.set(String(e.message ?? e))); }), { variant: 'primary' });
   const landRow = el('div', { class: 'landing', hidden: '' }, el('p', { class: 'hint' },
     'The host has no record of where the cranks last were. Look at the machine: if every leg is where the page draws it, confirm.'), landBtn);
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
@@ -88,7 +88,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     reboot.hidden = !legs || !r || typeof r !== 'object';
     if (!reboot.hidden) {
       reboot.replaceChildren(...r.legs.map((i) => {
-        const b = button(`Reboot L${i}`, () => cmd('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` });
+        const b = button(`Reboot L${i}`, () => act('reboot', { leg: i }), { title: `boot leg ${i}'s drive again (its crank angle unknown, its drive off)` });
         lockNode(b, why || null);
         return b;
       }));

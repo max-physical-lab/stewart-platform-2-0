@@ -4,7 +4,8 @@
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
 import { button, el, select, tag, textField } from '../ui.js';
 import { heading } from './legs.js';
-import { rowOf, sendVerb } from '../verbmsg.js';
+import { rowOf } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 
 // the Fit button's tag follows the step: each widget is a literal tag() call, so tests/control_tags.mjs checks it against the row's enum
 const FIT_TAG = {
@@ -19,9 +20,9 @@ export function jobCard({ send }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
   const step = select({ text: 'fit step', hidden: true }, [], null, (v) => FIT_TAG[v]?.(fit), { attrs: { class: 'cal-field' } });
   const recs = textField({ label: { text: 'recordings', hidden: true }, placeholder: 'recordings, comma-separated', attrs: { class: 'cal-field grow' } });
-  const fit = FIT_TAG.lens(button('Fit', () => sendVerb(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }), { size: 'sm', title: 'fit the recorded boards with this step' }));
+  const fit = FIT_TAG.lens(button('Fit', () => cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }), { size: 'sm', title: 'fit the recorded boards with this step' }));
   const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
-  const rec = tag(button('Record lens', () => sendVerb(send, 'calrun', 'lens.record', { name: name.get() }), { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record');
+  const rec = tag(button('Record lens', () => cmd.run(send, 'calrun', 'lens.record', { name: name.get() }), { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record');
   const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
     el('div', { class: 'cal-row' }, name.root, rec));
   // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);

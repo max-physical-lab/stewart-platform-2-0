@@ -55,7 +55,6 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   }
   return {
     send,
-    sim: (action, extra = {}) => send({ type: 'sim', action, ...extra }),
     up: line.up,
   };
 }

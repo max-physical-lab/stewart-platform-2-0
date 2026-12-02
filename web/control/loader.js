@@ -31,7 +31,7 @@ function pageCode() { // the page and every file fetched so far: what the page's
 }
 const seen = new PerformanceObserver(() => { startup.note('code', pageCode()); draw(); });
 startup.begin('code', pageCode(), 0); // since the page was asked for
-seen.observe({ type: 'resource' });
+seen.observe({ entryTypes: ['resource'] });
 
 export function draw() {
   if (!queued) { queued = true; requestAnimationFrame(render); }

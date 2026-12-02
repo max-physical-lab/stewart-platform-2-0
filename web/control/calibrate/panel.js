@@ -7,7 +7,7 @@
 // through reply(m) (link.js).
 import { has } from '../status.js';
 import { el, seg } from '../ui.js';
-import { sendVerb } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
 import { legsCard } from './legs.js';
@@ -31,7 +31,7 @@ export function calibratePanel(desk, { send }) {
   desk.add({ id: 'calibrate', kind: 'card', title: 'Calibrate', sizes: ['m', 'l'], widths: { m: 340, l: 520 }, body: [modes.root, manual, vision.root] });
 
   // a read before the hello's rows is not sent (there is no row to build it from yet; the hello's poll follows)
-  const read = (action, values) => sendVerb(send, 'cal', action, values, () => {});
+  const read = (action, values) => cmd.run(send, 'cal', action, values, () => {});
   const reads = () => {
     if (mode === 'vision') vision.read();
     else { read('status'); read('job'); }

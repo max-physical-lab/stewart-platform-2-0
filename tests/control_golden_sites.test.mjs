@@ -11,8 +11,7 @@ import { codeFile, controlFiles, hits } from './control_golden_code.mjs';
 const EXCLUDED = [
   { file: 'disturb/gtarget.js', needle: 'const head = (T, profile)', why: 'a helper: the builders that spread it are the sites (start, tap, hold, loop, noise)' },
   { file: 'disturb/gmodel.js', needle: 'export const copyText', why: 'the clipboard text of the last hit (Copy): never sent to the host' },
-  { file: 'loader.js', needle: "seen.observe({ type: 'resource' })", why: 'a PerformanceObserver option, not a host message' },
-  { file: 'verbmsg.js', needle: 'export function verbMsg(', why: 'the generic builder: every viaVerbMsg row goes through it (through sendVerb)' },
+  { file: 'verbmsg.js', needle: 'export function verbMsg(', why: 'the generic builder: every row goes through it (proto/cmd.js run)' },
   { file: 'verbmsg.js', needle: 'const msg = { type: row.type', why: 'the literal inside verbMsg (the generic builder above)' },
   { file: 'bench/legs.js', needle: 'export function trimMsg(', dead: 'trimMsg', why: 'no production caller (tests/control_bench.test.mjs only): reported, not deleted' },
   { file: 'bench/legs.js', needle: 'export function currentMsg(', dead: 'currentMsg', why: 'no production caller (tests/control_bench.test.mjs only): reported, not deleted' },

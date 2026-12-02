@@ -25,7 +25,8 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watchdog and the cards' timers: no real clock
 
 const { makeLink } = await import('../web/control/link.js');
-const { sendVerb, setVerbs } = await import('../web/control/verbmsg.js');
+const { setVerbs } = await import('../web/control/verbmsg.js');
+const { cmd } = await import('../web/control/proto/cmd.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
@@ -104,7 +105,7 @@ function legsDriver(act) {
   return wire();
 }
 
-// ---- calibrate (calibrate/*.js): every read and write is a sendVerb ----
+// ---- calibrate (calibrate/*.js): every read and write is a cmd.run ----
 const calibrateDriver = (make, act) => { const { link, wire } = line(); act(make(link.send)); return wire(); };
 
 // ---- disturb (disturb/*.js): the hands on the 3D view, the weight, the ✕ chips and the card ----
@@ -163,7 +164,7 @@ const LAUNCH = { range: {}, height: null, distance: null, spin: null, aimFractio
 function pitcher(world, act) {
   const { link, wire } = line();
   const d = desk();
-  const card = pitcherCard(d, (action, extra) => link.sim(action, extra), 60, {});
+  const card = pitcherCard(d, (action, extra) => cmd.run(link.send, 'sim', action, extra), 60, {});
   card.configure(world);
   act(d.last, (ms) => mock.timers.tick(ms));
   return wire();
@@ -286,20 +287,20 @@ export const drivers = {
   // main.js is one closure (the 3D app): these replay its call; main.js must still contain the pinned call (the table's `pin`)
   stream: () => { const { link, wire } = line(); link.send({ type: 'stream', target: POSE }); return wire(); },
   ranges: () => { const { link, wire } = line(); link.send({ type: 'ranges', pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]] }); return wire(); },
-  mode: () => { const { link, wire } = line(); sendVerb(link.send, 'mode', null, { mode: 'stream' }); return wire(); },
-  'mode.balance': () => { const { link, wire } = line(); sendVerb(link.send, 'mode', null, { mode: 'balance' }); return wire(); },
-  'sim.timescale': () => { const { link, wire } = line(); link.sim('timescale', { k: 2 }); return wire(); },
+  mode: () => { const { link, wire } = line(); cmd.run(link.send, 'mode', null, { mode: 'stream' }); return wire(); },
+  'mode.balance': () => { const { link, wire } = line(); cmd.run(link.send, 'mode', null, { mode: 'balance' }); return wire(); },
+  'sim.timescale': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'timescale', { k: 2 }); return wire(); },
 
   'sim.pause': () => {
     const { link, wire } = line();
-    const p = pauseControl((on) => link.sim('pause', { on }), { up: link.up });
+    const p = pauseControl((on) => cmd.run(link.send, 'sim', 'pause', { on }), { up: link.up });
     p.hello({ sim: {} });
     p.button.dispatch('click');
     return wire();
   },
   'sim.resume': () => {
     const { link, wire } = line();
-    const p = pauseControl((on) => link.sim('pause', { on }), { up: link.up });
+    const p = pauseControl((on) => cmd.run(link.send, 'sim', 'pause', { on }), { up: link.up });
     p.hello({ sim: {} });
     p.button.dispatch('click'); // the pause: asked
     p.frame({ paused: true, sim: { paused: true } }); // the host says paused: the badge's Resume is the press

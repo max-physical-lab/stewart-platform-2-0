@@ -2,7 +2,7 @@
 // rev changed (cal.diff: the keys' old and new values, the row is its control: cal-history), and Restore (calrun.restore: the file as it
 // was at a rev, as a new rev; off only). Restore is two presses, the way the Release is; the host says what it refuses.
 import { button, el, tag } from '../ui.js';
-import { sendVerb } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 import { heading } from './legs.js';
 
 // `at` is the rev's UTC stamp (host/cal/calhist.py): shown in the page's own time, month-day hour:minute
@@ -16,7 +16,7 @@ const when = (at) => {
 /** @param {{ send: (m: object) => void, rev: () => (number | undefined) }} o */
 export function historyCard({ send, rev }) {
   const list = el('ul', { class: 'cal-hist' }), words = el('pre', { class: 'cal-diff', hidden: '' });
-  const refresh = tag(button('Reload', () => sendVerb(send, 'cal', 'history', { limit: 50 }), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
+  const refresh = tag(button('Reload', () => cmd.run(send, 'cal', 'history', { limit: 50 }), { variant: 'quiet', size: 'sm', title: 'read the file\'s revs now' }),
     'cal.history', 'cal-history');
   const root = el('section', { class: 'cal-history-card' }, heading('History', refresh), list, words);
   let armed = null; // the rev a Restore waits to confirm: its second press sends it
@@ -32,7 +32,7 @@ export function historyCard({ send, rev }) {
           picked?.removeAttribute('aria-current'); // the picked row's state (calibrate.css paints li[aria-current])
           picked = li;
           li.setAttribute('aria-current', 'true');
-          sendVerb(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev });
+          cmd.run(send, 'cal', 'diff', { a: r.rev - 1, b: r.rev });
         }, { variant: 'quiet', size: 'sm', title: `what rev ${r.rev} changed`, attrs: { class: 'cal-rev' } }), 'cal.diff', 'cal-history');
         const restore = tag(button('Restore', () => {
           if (armed !== r.rev) {
@@ -42,7 +42,7 @@ export function historyCard({ send, rev }) {
           }
           armed = null;
           restore.textContent = 'Restore'; restore.classList.remove('danger');
-          sendVerb(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (e) => { words.textContent = String(e.message ?? e); words.hidden = false; });
+          cmd.run(send, 'calrun', 'restore', { rev: r.rev, expect_rev: rev() }, (e) => { words.textContent = String(e.message ?? e); words.hidden = false; });
         }, { variant: 'quiet', size: 'sm', title: `the file as it was at rev ${r.rev}, as a new rev (drives off)` }), 'calrun.restore', 'cal-restore');
         const meta = [when(r.at), r.actor, `${n} key${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
         li.append(diff, el('div', { class: 'cal-what' }, el('span', { class: 'why', title: r.reason ?? '' }, r.reason ?? '—'), el('span', { class: 'meta' }, meta)), restore);

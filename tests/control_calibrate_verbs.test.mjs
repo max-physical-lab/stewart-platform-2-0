@@ -8,7 +8,8 @@ import { install } from './fake_dom.mjs';
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
 globalThis.requestAnimationFrame ??= () => 0;
-const { setVerbs, rowOf, verbMsg, sendVerb } = await import('../web/control/verbmsg.js');
+const { setVerbs, rowOf, verbMsg } = await import('../web/control/verbmsg.js');
+const { cmd } = await import('../web/control/proto/cmd.js');
 const ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
 setVerbs(ROWS);
 const { legsCard } = await import('../web/control/calibrate/legs.js');
@@ -136,10 +137,10 @@ test('the power card’s landing confirm (two presses) sends the zero apply the 
   assert.deepEqual(sent[0], want('calrun', 'zero.apply', { source: 'landing', legs: 'all' }));
 });
 
-test('sendVerb: a row not on the machine is reported, not sent', () => {
+test('cmd.run: a row not on the machine is reported, not sent', () => {
   const sent = [];
   let said = '';
-  assert.equal(sendVerb((m) => sent.push(m), 'calrun', 'nothing', {}, (e) => { said = e.message; }), false);
+  assert.equal(cmd.run((m) => sent.push(m), 'calrun', 'nothing', {}, (e) => { said = e.message; }), false);
   assert.equal(sent.length, 0);
   assert.match(said, /not on this machine/);
 });

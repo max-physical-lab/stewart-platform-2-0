@@ -24,7 +24,7 @@ EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
-ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj")
+ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec")
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 
@@ -82,6 +82,7 @@ class Verb:
     cli_why: str = ""
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
     value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
+    open_args: bool = False  # the message's fields beyond its declared args are the world's (a sim kind's recipe, host/world/recipes.py): the page passes them as given
     summary: str = ""
 
     @property
@@ -214,6 +215,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
              **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
              **({"valueDefaults": _value_defaults(v)} if v.value_defaults else {}),
+            **({"open": True} if v.open_args else {}),
             **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
             for v in on(kind) if rig in v.rigs]
 

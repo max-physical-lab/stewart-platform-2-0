@@ -3,6 +3,9 @@
 // the throw itself), and what the page sends goes out on a line that is up, is refused to the sender when not.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
+import { cmd } from '../web/control/proto/cmd.js';
+import { useVerbRows } from './control_rows.mjs';
+useVerbRows();
 
 const sockets = [];
 class FakeSocket {
@@ -51,17 +54,17 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     const { link, sock, got } = dial();
     assert.equal(link.up(), false);
     link.send({ type: 'mode', mode: 'move' }); // dialled, not open yet
-    assert.deepEqual(got, [['refused', { re: 'mode', message: 'not connected to the host: not sent' }]]);
+    assert.deepEqual(got, [['refused', { re: 'mode', widget: 'bar.modes', message: 'not connected to the host: not sent' }]]);
     sock.open();
     assert.equal(link.up(), true);
     link.send({ type: 'mode', mode: 'move' });
-    link.sim('disturb', { kind: 'tap' });
+    cmd.run(link.send, 'sim', 'disturb', { kind: 'tap' });
     assert.deepEqual(sock.sent, [{ type: 'mode', mode: 'move' }, { type: 'sim', action: 'disturb', kind: 'tap' }]);
     sock.onclose(); // the host went away
     assert.equal(link.up(), false);
     link.send({ type: 'stream', target: [0, 0, 0, 0, 0, 0] });
     assert.equal(sock.sent.length, 2);
-    assert.deepEqual(got.at(-1), ['refused', { re: 'stream', message: 'not connected to the host: not sent' }]);
+    assert.deepEqual(got.at(-1), ['refused', { re: 'stream', widget: 'target.sliders', message: 'not connected to the host: not sent' }]);
   } finally {
     mock.timers.reset();
   }
@@ -80,9 +83,9 @@ test('a command refused while down routes to its own card (action and widget fro
   ]);
   try {
     const { link, sock, got } = dial();
-    link.sim('pause', { on: true });
-    link.sim('timescale', { k: 2 });
-    link.sim('disturb', { kind: 'tap' });
+    cmd.run(link.send, 'sim', 'pause', { on: true });
+    cmd.run(link.send, 'sim', 'timescale', { k: 2 });
+    cmd.run(link.send, 'sim', 'disturb', { kind: 'tap' });
     link.send({ type: 'script', name: 'sway' });
     const refused = got.map((g) => g[1]);
     assert.deepEqual(refused.map((r) => [r.re, r.action, r.widget]), [

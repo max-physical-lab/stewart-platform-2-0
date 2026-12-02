@@ -17,7 +17,7 @@ import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, progressRow, put, tag, toggle } from '../ui.js';
-import { sendVerb } from '../verbmsg.js';
+import { cmd } from '../proto/cmd.js';
 
 const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 const FAST_MS = 250; // the reads while the host is busy (its progress), instead of the window's poll
@@ -37,15 +37,15 @@ export function visionCal({ send }) {
 
   const board = el('p', { class: 'cal-board', role: 'status' }, '–');
   const sw = liveSwitch({ titles: { live: 'measure back to back: the timeline', off: 'measure on a press' },
-    onChange: (on) => sendVerb(send, 'cal', 'vision.live', { on }) });
+    onChange: (on) => cmd.run(send, 'cal', 'vision.live', { on }) });
   tag(sw.root, 'cal.vision.live', 'cal-vision-live');
   let following = false; // the host's: the button shows it on each reply (paintFollow); a press only asks for the change
   const follow = toggle({ label: 'Follow', size: 'sm', attrs: { class: 'cal-follow' },
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
-    onChange: (on) => { follow.set(following); sendVerb(send, 'calrun', 'vision.follow', { on }); } });
+    onChange: (on) => { follow.set(following); cmd.run(send, 'calrun', 'vision.follow', { on }); } });
   tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow');
   const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
-  const measure = tag(button('Measure', () => sendVerb(send, 'cal', 'vision.measure'), { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
+  const measure = tag(button('Measure', () => cmd.run(send, 'cal', 'vision.measure'), { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
@@ -59,10 +59,10 @@ export function visionCal({ send }) {
     button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)), { size: 'sm', title: 'every row this page has seen' }),
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = tag(button('Calibrate', () => sendVerb(send, 'calrun', 'vision.apply'), { variant: 'primary', attrs: { hidden: '' },
+  const calib = tag(button('Calibrate', () => cmd.run(send, 'calrun', 'vision.apply'), { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
-  const tauBtn = tag(button('Measure τ', () => sendVerb(send, 'cal', 'vision.tau'), { size: 'sm',
+  const tauBtn = tag(button('Measure τ', () => cmd.run(send, 'cal', 'vision.tau'), { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
   const busy = progressRow();
@@ -119,7 +119,7 @@ export function visionCal({ send }) {
     put(followLine, `Follow ${following ? 'on' : 'off'} · ${f.counts.applied} corrections from ${f.counts.used} trusted rows · last: ${last}`);
     followLine.dataset.tone = following ? 'ok' : '';
   };
-  const read = () => sendVerb(send, 'cal', 'vision', since == null ? {} : { since }, () => {}); // (no row before the hello: not sent)
+  const read = () => cmd.run(send, 'cal', 'vision', since == null ? {} : { since }, () => {}); // (no row before the hello: not sent)
   return {
     root,
     /** poll: the rows after the last one seen */
