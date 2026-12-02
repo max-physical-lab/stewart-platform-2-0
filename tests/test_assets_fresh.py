@@ -171,3 +171,14 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
             with pytest.raises(RuntimeError, match="collision.npz is unreadable .*: run `npm run assets`"):
                 signature.assets_signature(tmp_path)
     assert refused, "no flipped byte of the member broke its decode: the case is not exercised"
+
+
+def test_the_delivery_stamp_hashes_the_drive_and_the_emulator_bus_wiring():
+    """The runtime gate reads only timing()'s stamp: the drive's model (hw/drive.py) and the emulator's bus wiring (host/emu world, lib,
+    applib) must be hashed in it, else an edit there leaves a measurement that was made on the old model marked fresh."""
+    from host.machine.timing import timing
+
+    t = timing()
+    assert set(t["drive_code"]) == {"hw/drive.py"}
+    assert set(t["bus_code"]) == {"host/emu/world.py", "host/emu/lib.py", "host/emu/applib.py"}
+

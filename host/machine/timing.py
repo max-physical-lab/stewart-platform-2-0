@@ -30,6 +30,11 @@ WINDOW = 200  # plant steps (20 ms)
 FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.json", materials.PATH)  # the plant's
 # (generated: bit for bit; materials.json, the last, written by hand: its data, not its note)
 FIRMWARE = tuple(sorted((paths.FW_G474 / "core").glob("*.[ch]")))  # the G474's code, every line of it but its comments: its delivery
+EMU = paths.ROOT / "host" / "emu"
+# the drive's model and the emulator's bus wiring: the runtime gate (assetsfresh.delivery_check) reads only this stamp, so an edit to
+# either makes delivery.json stale (world.py delivers and marks the frames; lib.py and applib.py bind the core they run on)
+DRIVE_CODE = (Path(drive.__file__),)
+BUS_CODE = (EMU / "world.py", EMU / "lib.py", EMU / "applib.py")
 
 
 def timing() -> dict:
@@ -38,7 +43,8 @@ def timing() -> dict:
     return {"rate": RATE_INT, "rest": REST, "firmware": provenance.digests(FIRMWARE), "latency": list(usb.LATENCY),
             "tick_jitter": usb.TICK_JITTER, "fw_tick": FW_TICK, "xtal": XTAL, "drive_tick": DRIVE_TICK, "drift": DRIFT,
             "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES], provenance.digests([Path(can.__file__)])], "can_jitter": list(drive.REPLY_LATE),
-            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
+            "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE], "drive_code": provenance.digests(DRIVE_CODE),
+            "bus_code": provenance.digests(BUS_CODE),
             "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
             "servo": {k: p[k] for k in sorted(p)}, "vdc": MACHINE_VDC,
             "files": provenance.digests(FILES[:-1], raw=True) | provenance.digests(FILES[-1:]),

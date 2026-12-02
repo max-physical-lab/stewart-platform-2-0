@@ -10,7 +10,9 @@ import math
 import numpy as np
 import pytest
 
+from plant import kernel as K
 from plant.bank import DriveBank
+from hw import servo as servo_ref
 from hw.drive import Drive
 from tests import test_drive
 from tests.built import servo
@@ -137,3 +139,23 @@ def _bench():
 def test_drive_bench_cases_on_a_bank(case, args, monkeypatch):
     monkeypatch.setattr(test_drive, "Drive", _bank_drive)
     case(**args)
+
+
+@pytest.mark.parametrize("table", [True, False])
+def test_the_ceiling_mirror_is_the_reference_bit_for_bit(table):
+    """plant/kernel.py ceiling (the numba mirror) and hw/servo.py ceiling (the reference), on their own: both branches (accelerating,
+    braking), the dq table's interior and its nodes, its end (held), and the form with no table, over a grid of commands and speeds.
+    The step-by-step test above reaches these only through a whole drive; a mirror that drifts here is found here, first."""
+    P, fixed = servo_ref.load()
+    p = servo_ref.with_vdc(P, fixed, servo_ref.MACHINE_VDC) if table else P  # (the plant's servo: with_vdc gives it the dq tables)
+    assert ("dq" in p) == table
+    packed = K.pack(p)
+    if table:
+        dw, acc, brk = p["dq"]
+        omegas = [dw * x for x in np.linspace(0.0, len(acc) + 1.5, 301)] + [dw * k for k in range(len(acc) + 1)]
+    else:
+        omegas = list(np.linspace(0.0, servo_ref.DQ_RPM * servo_ref.RPM, 301))  # 0 to the dq table's top speed
+    for omega in list(omegas) + [-w for w in omegas] + [0.0]:
+        for a in (-p["amax"], -1e-3, 0.0, 1e-3, p["amax"]):
+            assert K.ceiling(packed, a, omega) == servo_ref.ceiling(p, a, omega), (a, omega)
+
