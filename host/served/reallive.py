@@ -407,6 +407,7 @@ class RealLive:
                     raise ValueError("not run: the machine moved while it was certified")
             if recording is not None:
                 recording.attach(h, self.session.machine, self.session.runner)
+            h.trim_frozen = False  # a NEW drive is installed: the trim follows its target again (a Stop before this froze it: _stop_everything_trim)
             h.mode, self.started_by, self.recording = mode, page, recording
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
@@ -420,6 +421,7 @@ class RealLive:
         with s.runner.lock:
             self.check_stop(epoch)
             h = s.host
+            h.trim_frozen = False  # the trial's Balance is installed by the caller under this lock: the trim follows it again
             tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
             plant = s.ready()[0]
             self.trial, self.meter = tr, Meter(tr, plant.home, realmodes.plate_radius_mm(plant))

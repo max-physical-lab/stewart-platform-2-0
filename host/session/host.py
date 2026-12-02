@@ -148,7 +148,7 @@ class Host:
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
         self._trim_t: float | None = None  # the last tick's time: the ramp steps by the time that passed, not by ticks
-        self.trim_frozen = False  # a Stop froze the trim where it is (reallive: a held machine does not move with the zero); cleared by the next drive
+        self.trim_frozen = False  # a Stop froze the trim where it is (reallive: a held machine does not move with the zero); cleared by a new drive's install (reallive.drive, start_trial)
         self.trim_dropped = 0  # ticks whose trimmed angles closed on no pose near the setpoint (sent untrimmed)
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
@@ -257,9 +257,7 @@ class Host:
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
         want = self._target = self._trim_target()
-        if not isinstance(self.mode, Hold):
-            self.trim_frozen = False  # a drive started: the trim follows its target again
-        elif self.trim_frozen:  # a Stop held the machine: the trim stays where it is (no ramp, no frame taken), until a drive starts
+        if self.trim_frozen:  # a Stop froze the trim: it stays where it is (no ramp, no frame taken) until a NEW drive is installed
             self._trim_v = None
             return
         if self.trim is None and want is None:

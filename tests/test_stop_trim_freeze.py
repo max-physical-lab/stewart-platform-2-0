@@ -2,6 +2,7 @@
 machine, a trim increment a Stop voided is refused before the zero changes, and Follow's estimate is dropped once Follow is off."""
 
 import json
+import pytest
 import threading
 from types import SimpleNamespace
 from typing import Any, cast
@@ -99,3 +100,78 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     sent = run(h, 800, hold)
     moved = np.degrees(np.abs(sent[-1] - sent[0]).max())
     assert moved < 1e-6, f"a held machine moved {moved:.3f} deg after a Stop"
+
+
+def run(host, n, mode) -> list:
+    """Ticks `host` in `mode` for n ticks, returning the sent angles (the same helper as test_host_trim, local so this file stands alone)."""
+    from tests.test_host_trim import run as _run
+
+    return _run(host, n, mode)
+
+
+def _drive_host(rig_json, cal0: float):
+    """A host with a calibrated zero error to ramp toward, and its trim at zero (taken, not yet moved)."""
+    from host.session.host import Follow
+
+    h = Host(rig_json)
+    h.cal = np.array([cal0, 0, 0, 0, 0, 0], float)
+    h.trim = np.zeros(6)
+    return h, Follow(lambda t: np.zeros(6))
+
+
+def test_a_stop_during_a_drive_holds_the_trim_through_the_drive_window_and_the_hold_after_it(rig_json):
+    """Round 6 block 1: the Stop's freeze is set at admission, before the G474 reply; the drive still ticks until Hold, and the trim must
+    not move during those ticks (the old release on the first non-Hold tick moved it 2.79 deg). Then Hold for 800 ticks: no motion."""
+    from host.session.host import Hold
+
+    h, drive = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True  # the Stop's admission (reallive._stop_everything_trim)
+    sent = run(h, 20, drive)  # still driving until the reply
+    assert h.trim is not None and np.array_equal(h.trim, np.zeros(6)), "the trim moved in the drive window after a Stop"
+    sent += run(h, 800, Hold(h.setpoint.copy()))
+    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop"
+
+
+def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
+    """The freeze is cleared by the install of a new drive (reallive.drive, under the runner's lock), not by the mode alone."""
+    from types import SimpleNamespace
+    import threading
+
+    from host.served import reallive
+
+    h, drive = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True
+    run(h, 20, drive)
+    assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
+    stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=h), check_stop=lambda e: None,
+                           started_by=None, recording=None)
+    reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
+    run(h, 200, drive)
+    assert h.trim is not None and np.abs(h.trim).max() > 0, "a new drive did not move the trim: the freeze outlived its Stop"
+
+
+def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
+    """Round 6: rezero's _settle_for_zero is a power action (the brake a Stop also sends), not a drive. It runs before a zero is taken and
+    only leaves the machine off or stopped; a machine that stays on is refused before any zero is written. Its Stop-side effects (Follow
+    closed, trim frozen) are the Stop admission's, which a zero taken on an off or stopped machine does not need: documented, pinned here."""
+    from types import SimpleNamespace
+
+    from host.calrun import rezero
+
+    states = ["on", "stopped"]
+    calls: list = []
+    def status():
+        return SimpleNamespace(state=states[0])
+
+    def power(a):
+        calls.append(a)
+        states.pop(0)
+
+    m = SimpleNamespace(status=status, power=power)
+    session = SimpleNamespace(machine=m, clock=SimpleNamespace(sleep=lambda s: None))
+    rezero._settle_for_zero(session)
+    assert calls == ["stop"]
+
+    stuck = SimpleNamespace(status=lambda: SimpleNamespace(state="on"), power=lambda a: None)
+    with pytest.raises(ValueError, match="not while on"):
+        rezero._settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
