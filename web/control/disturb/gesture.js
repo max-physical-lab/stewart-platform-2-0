@@ -6,21 +6,22 @@
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
-// Kept whole on purpose (Phase 9): one press is one state machine. Its closure state (press, lit, frame, timer, beat, queued, lastSent,
-// refusals) is read and written by every handler here, so a split would share that state across modules. The kind-to-command mapping
-// (what a kind sends, its words, what its release does) is pure and lives in gcommand.js.
+// What is here: the press state machine (claim, move, up, cancel; the hover and the lit target; Escape). Its stream pacing is
+// gpacer.js (makePacer), the level a drag makes is glevel.js (handLevel, pure), and the kind-to-command mapping (what a kind sends,
+// its words, what its release does) is gcommand.js.
 import { policy } from '../policy.js';
 import { DIRS, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
   sendBuilt, streamMsg } from './gmodel.js';
+import { makePacer } from './gpacer.js';
+import { handLevel } from './glevel.js';
 import { LABEL, clickDirOf, dirWordOf, headOf, liveSay, releaseOf, streamsIn } from './gcommand.js';
 import { analyse } from './gloop.js';
-import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg, twistOf } from './gtarget.js';
+import { TARGETS, holdMsg, loopMsg, noiseMsg, startMsg, tapMsg } from './gtarget.js';
 import { ESC, onEscape } from '../pointer.js';
 import { num } from 'hwc/ui/format.js';
 
 export { liveSay }; // the live line’s words (gcommand.js): the tests and the HUD take them from here
 
-const TAU = 2 * Math.PI;
 const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the table
 
 // v: viewer; loads: draw.js (plateNormal); hud: ghud.js; picker: gpick.js; router: pointer.js;
@@ -30,9 +31,10 @@ const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the
 export function attachGesture(v, loads, hud, picker, router, ctx) {
   const ui = (s) => ctx.ui?.(s);
   const S = () => ctx.state();
-  let press = null, lit = null, frame = 0, timer = 0, beat = 0, queued = null, lastSent = 0, refusals = 0;
+  let press = null, lit = null, frame = 0, refusals = 0;
   // a refused send (a value the row refuses, or the link is down) is the card's refusal, not a throw out of the press; refusals counts them
   const hand = (make) => sendBuilt(make, ctx.send, (msg) => { refusals++; ctx.failed(msg); });
+  const pacer = makePacer(hand);
   const capOf = (T, which) => capPct(ctx.caps()[which][T.cap], S().pct); // the host's cap for the target, scaled
 
   function unhover() { // only when something is lit: the router leaves on every press and every move off a target
@@ -41,21 +43,9 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     hud.hover(null);
     if (!press) ui(null);
   }
-  function flush() { // the newest vector, if one waits
-    timer = 0;
-    if (queued) { hand(() => streamMsg(queued)); queued = null; lastSent = performance.now(); }
-  }
-  function stream(vec) { // at most one a policy.gesture.send, the last one always; repeated while the hand rests (the host lets a
-    press.last = queued = vec; // stream go after TTL of silence: the page that stopped, not the one that holds still)
-    const wait = policy.gesture.send - (performance.now() - lastSent);
-    if (wait <= 0) flush();
-    else if (!timer) timer = policy.after(flush, wait);
-  }
+  function stream(vec) { press.last = vec; pacer.push(vec); } // the stream's vector: the press keeps it (a Hold, a beat), the pacer sends it
   function stopStream() { // the host's stream ends (the hand has let go, or the level is held / looped instead)
-    policy.clear(timer);
-    policy.clear(beat);
-    timer = beat = 0;
-    queued = null;
+    pacer.stop();
     if (press?.streaming) { press.streaming = false; hand(endMsg); }
   }
   function charging() { // the hit's ring, one animation frame at a time while the button is down on the spot
@@ -78,7 +68,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   }
   function endPress(send) {
     const p = press;
-    if (p?.streaming && send && queued) hand(() => streamMsg(queued));
+    if (p?.streaming && send && pacer.pending()) hand(() => streamMsg(pacer.pending()));
     stopStream();
     press = null;
     clear();
@@ -110,21 +100,8 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     press = null;
     clear();
   }
-  // the level the hand makes now: {vec, level, frac, dir} | null
-  function level(p, e) {
-    const cap = capOf(p.T, 'stream');
-    if (p.T.kind === 'torque') {
-      const q = picker.plateXY(e);
-      if (!q) return null;
-      const th = Math.atan2(q.xy[1], q.xy[0]);
-      p.sweep += (th - p.theta) - TAU * Math.round((th - p.theta) / TAU);
-      p.theta = th;
-      return twistOf(p.sweep, cap);
-    }
-    const Q = picker.flat(e, p.hit.P.z), dx = Q ? Q.x - p.hit.P.x : 0, dy = Q ? Q.y - p.hit.P.y : 0, h = Math.hypot(dx, dy);
-    const sx = e.clientX - p.x, sy = e.clientY - p.y, sl = Math.hypot(sx, sy) || 1; // the screen's drag (Lift: up is z)
-    return levelOf(p.T, { h: h > 1e-9 ? [dx / h, dy / h] : null, s: [sx / sl, -sy / sl] }, sl, p.R, cap, S().lift);
-  }
+  // the level the hand makes now: {vec, level, frac, dir} | null (glevel.js)
+  const level = (p, e) => handLevel(p, e, { picker, cap: capOf(p.T, 'stream'), lift: S().lift });
   // past the threshold: a push (a stream), or a wind's drag, which the release sends. A refused start ends the press here (the card
   // hears it from the hand's refusal too): no level is streamed and no beat is set for a press the host never began
   function startDrag(p, e) {
@@ -136,7 +113,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (!streamsIn(S().kind)) return true;
     if (!hand(() => startMsg(p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
     p.streaming = true;
-    beat = policy.every(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, policy.gesture.beat);
+    pacer.beat(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); });
     return true;
   }
   function drag(p, e) {
