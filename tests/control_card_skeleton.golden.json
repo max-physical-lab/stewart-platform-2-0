@@ -1,0 +1,2698 @@
+{
+ "disturb": {
+  "add": {
+   "id": "disturb",
+   "kind": "card",
+   "title": "Disturb",
+   "sizes": [
+    "m"
+   ],
+   "widths": {
+    "m": 300
+   },
+   "head": [],
+   "body": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "gest-said"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "span",
+       "attrs": {
+        "class": "said-text note"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "nothing applied yet"
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {},
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "row"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "label",
+         "attrs": {},
+         "disabled": null,
+         "title": "%",
+         "kids": [
+          "Cap"
+         ]
+        },
+        {
+         "tag": "input",
+         "attrs": {
+          "type": "range"
+         },
+         "disabled": false,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "input",
+         "attrs": {
+          "aria-label": "Cap value",
+          "type": "number"
+         },
+         "disabled": false,
+         "title": "%",
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "span",
+       "attrs": {
+        "class": "muted"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "cells two"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn primary",
+        "data-verb": "sim.disturb",
+        "data-widget": "disturb.add",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": null,
+       "kids": [
+        "Apply"
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "nothing applied yet",
+       "kids": [
+        "copy as command"
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "details",
+     "attrs": {
+      "class": "dist-adv",
+      "data-min": "m"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "summary",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "Advanced ▸ fields, where"
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "data-min": "m"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "muted line",
+        "data-min": "m"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      }
+     ]
+    },
+    {
+     "tag": "p",
+     "attrs": {
+      "class": "note keep1 bad",
+      "role": "alert"
+     },
+     "disabled": null,
+     "title": "a refused load",
+     "kids": [
+      "a refused load"
+     ]
+    },
+    {
+     "tag": "ol",
+     "attrs": {
+      "class": "dist-events",
+      "data-min": "m"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": []
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "dist-charts",
+      "data-min": "l"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": []
+    }
+   ],
+   "end": [
+    {
+     "tag": "span",
+     "attrs": {
+      "class": "mini",
+      "data-c": "only"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": []
+    }
+   ]
+  },
+  "status": "a refused load"
+ },
+ "pitcher": {
+  "add": {
+   "id": "pitcher",
+   "kind": "card",
+   "title": "Pitcher",
+   "sizes": [
+    "s",
+    "m",
+    "l"
+   ],
+   "widths": {
+    "s": 250,
+    "m": 286,
+    "l": 340
+   },
+   "head": [],
+   "body": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "cells pick"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "label",
+       "attrs": {
+        "class": "field"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "span",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "select",
+         "attrs": {},
+         "disabled": false,
+         "title": null,
+         "kids": [
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "preset…"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "drop 0.1 m"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "drop 1 m"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "drop 5 m"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "drop 20 m"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "terminal speed"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "lob"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "flat throw"
+           ]
+          },
+          {
+           "tag": "option",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            "smash"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "label",
+       "attrs": {
+        "class": "field"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "span",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "select",
+         "attrs": {},
+         "disabled": false,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn",
+        "data-verb": "sim.drop",
+        "data-widget": "pitcher.drop",
+        "aria-label": "Roll a random throw",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "a random throw within the envelope",
+       "kids": [
+        "🎲"
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "pitch-rows",
+      "data-min": "m"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "svg",
+       "attrs": {
+        "class": "pad",
+        "role": "img",
+        "data-verb": "sim.preview",
+        "data-widget": "pitcher.preview",
+        "aria-label": "aim the throw"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "circle",
+         "attrs": {
+          "class": "rim"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "circle",
+         "attrs": {
+          "class": "plate"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "line",
+         "attrs": {
+          "class": "cross"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "line",
+         "attrs": {
+          "class": "cross"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "circle",
+         "attrs": {
+          "class": "env"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "text",
+         "attrs": {
+          "class": "env-t"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "Balance verified"
+         ]
+        },
+        {
+         "tag": "line",
+         "attrs": {
+          "class": "way",
+          "hidden": ""
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "circle",
+         "attrs": {
+          "class": "handle",
+          "hidden": ""
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "circle",
+         "attrs": {
+          "class": "ball"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "row",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "label",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "height"
+         ]
+        },
+        {
+         "tag": "input",
+         "attrs": {
+          "type": "range"
+         },
+         "disabled": false,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "output",
+         "attrs": {
+          "class": "line",
+          "aria-label": "height value",
+          "aria-live": "off"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "1000"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "row",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "label",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "distance"
+         ]
+        },
+        {
+         "tag": "input",
+         "attrs": {
+          "type": "range"
+         },
+         "disabled": false,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "output",
+         "attrs": {
+          "class": "line",
+          "aria-label": "distance value",
+          "aria-live": "off"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "0"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "launch"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "label",
+         "attrs": {
+          "class": "field"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "span",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": []
+          },
+          {
+           "tag": "select",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "from rest"
+             ]
+            },
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "speed"
+             ]
+            },
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "elevation"
+             ]
+            },
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "time"
+             ]
+            },
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "apex"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "label",
+         "attrs": {
+          "class": "field",
+          "hidden": ""
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "span",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": []
+          },
+          {
+           "tag": "select",
+           "attrs": {},
+           "disabled": false,
+           "title": null,
+           "kids": [
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "flat arc"
+             ]
+            },
+            {
+             "tag": "option",
+             "attrs": {},
+             "disabled": false,
+             "title": null,
+             "kids": [
+              "lob arc"
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "pitch-rows",
+      "data-only": "l"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "row",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "label",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "spin"
+         ]
+        },
+        {
+         "tag": "input",
+         "attrs": {
+          "type": "range"
+         },
+         "disabled": false,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "output",
+         "attrs": {
+          "class": "line",
+          "aria-label": "spin value",
+          "aria-live": "off"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "0"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "line"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "span",
+       "attrs": {
+        "class": "badge"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "readout four"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "span",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "release ",
+        {
+         "tag": "b",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "–"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "span",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "flight ",
+        {
+         "tag": "b",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "–"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "span",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "impact ",
+        {
+         "tag": "b",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "–"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "span",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "b",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "–"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "cells four"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn primary",
+        "data-verb": "sim.throw",
+        "data-widget": "pitcher.throw",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "throw the ball along the aim",
+       "kids": [
+        "Throw"
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn",
+        "data-verb": "sim.flick",
+        "data-widget": "pitcher.flick",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "kick the ball sideways (900 mm/s)",
+       "kids": [
+        "Flick"
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn",
+        "data-verb": "sim.push",
+        "data-widget": "pitcher.push",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "a steady push on the ball for 0.3 s",
+       "kids": [
+        "Push"
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "btn",
+        "data-verb": "sim.place",
+        "data-widget": "pitcher.place",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "set a ball down at the center",
+       "kids": [
+        "Place"
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "p",
+     "attrs": {
+      "class": "note keep1"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": []
+    },
+    {
+     "tag": "p",
+     "attrs": {
+      "class": "note keep1 bad",
+      "role": "alert"
+     },
+     "disabled": null,
+     "title": "refused: a throw",
+     "kids": [
+      "refused: a throw"
+     ]
+    }
+   ],
+   "end": [
+    {
+     "tag": "span",
+     "attrs": {
+      "class": "mini",
+      "data-c": "only"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      "ball"
+     ]
+    },
+    {
+     "tag": "label",
+     "attrs": {
+      "class": "field",
+      "data-verb": "sim.kind",
+      "data-widget": "pitcher.kind"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "span",
+       "attrs": {},
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "select",
+       "attrs": {},
+       "disabled": false,
+       "title": null,
+       "kids": [
+        {
+         "tag": "option",
+         "attrs": {},
+         "disabled": false,
+         "title": null,
+         "kids": [
+          "ball"
+         ]
+        },
+        {
+         "tag": "option",
+         "attrs": {},
+         "disabled": false,
+         "title": null,
+         "kids": [
+          "ping-pong"
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "button",
+     "attrs": {
+      "class": "btn x",
+      "data-verb": "sim.remove",
+      "data-widget": "pitcher.remove",
+      "aria-label": "Take the ball away",
+      "type": "button"
+     },
+     "disabled": false,
+     "title": "take the ball away",
+     "kids": [
+      "×"
+     ]
+    }
+   ]
+  },
+  "status": "refused: a throw"
+ },
+ "calibrate": {
+  "add": {
+   "id": "calibrate",
+   "kind": "card",
+   "title": "Calibrate",
+   "sizes": [
+    "m",
+    "l"
+   ],
+   "widths": {
+    "m": 340,
+    "l": 520
+   },
+   "head": [],
+   "body": [
+    {
+     "tag": "div",
+     "attrs": {
+      "class": "seg sm cal-modes",
+      "role": "group",
+      "aria-label": "Calibrate mode"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "on",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "the calibration file: zero, turns, current, trims, its history",
+       "kids": [
+        "Manual"
+       ]
+      },
+      {
+       "tag": "button",
+       "attrs": {
+        "class": "",
+        "type": "button"
+       },
+       "disabled": false,
+       "title": "this machine has no camera (the simulation)",
+       "kids": [
+        "Vision"
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "section",
+     "attrs": {
+      "class": "cal-manual"
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "note keep1 bad",
+        "role": "alert"
+       },
+       "disabled": null,
+       "title": "a refused read",
+       "kids": [
+        "a refused read"
+       ]
+      },
+      {
+       "tag": "section",
+       "attrs": {
+        "class": "cal-legs"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-h"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "h3",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            "Legs"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn quiet sm",
+            "data-verb": "cal.status",
+            "data-widget": "cal-header",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "read the calibration file now",
+           "kids": [
+            "Reload"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-scroll"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "table",
+           "attrs": {
+            "class": "ui-table cal-legtable",
+            "aria-label": "Legs"
+           },
+           "disabled": null,
+           "title": null,
+           "kids": [
+            {
+             "tag": "thead",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "leg"
+                 ]
+                },
+                {
+                 "tag": "th",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": "the drive (CAN id) on this leg",
+                 "kids": [
+                  "map"
+                 ]
+                },
+                {
+                 "tag": "th",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": "the encoder zero error, crank deg",
+                 "kids": [
+                  "zero °"
+                 ]
+                },
+                {
+                 "tag": "th",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": "whole motor turns of the homing",
+                 "kids": [
+                  "turns"
+                 ]
+                },
+                {
+                 "tag": "th",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": "the drive's run current",
+                 "kids": [
+                  "mA"
+                 ]
+                },
+                {
+                 "tag": "th",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": "move the leg by the step, in any state (an increment: presses add up)",
+                 "kids": [
+                  "trim ±0.1°"
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tbody",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "0"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-0-",
+                      "aria-label": "leg 0 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 0: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-0+",
+                      "aria-label": "leg 0 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 0: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "1"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-1-",
+                      "aria-label": "leg 1 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 1: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-1+",
+                      "aria-label": "leg 1 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 1: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "2"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-2-",
+                      "aria-label": "leg 2 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 2: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-2+",
+                      "aria-label": "leg 2 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 2: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "3"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-3-",
+                      "aria-label": "leg 3 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 3: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-3+",
+                      "aria-label": "leg 3 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 3: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "4"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-4-",
+                      "aria-label": "leg 4 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 4: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-4+",
+                      "aria-label": "leg 4 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 4: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "tag": "tr",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                {
+                 "tag": "th",
+                 "attrs": {},
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  "5"
+                 ]
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "n"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": []
+                },
+                {
+                 "tag": "td",
+                 "attrs": {
+                  "class": "trim"
+                 },
+                 "disabled": null,
+                 "title": null,
+                 "kids": [
+                  {
+                   "tag": "span",
+                   "attrs": {
+                    "class": "cal-trim"
+                   },
+                   "disabled": null,
+                   "title": null,
+                   "kids": [
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-5-",
+                      "aria-label": "leg 5 trim −0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 5: −0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "−"
+                     ]
+                    },
+                    {
+                     "tag": "button",
+                     "attrs": {
+                      "class": "btn sm",
+                      "data-verb": "calrun.trim",
+                      "data-widget": "cal-trim-5+",
+                      "aria-label": "leg 5 trim +0.1°",
+                      "type": "button"
+                     },
+                     "disabled": false,
+                     "title": "leg 5: +0.1° (any state: the leg moves by it)",
+                     "kids": [
+                      "+"
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-bar"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn primary sm",
+            "data-verb": "calrun.zero.apply",
+            "data-widget": "cal-zero-apply-manual",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "zero every leg where it stands (the file's rev you see)",
+           "kids": [
+            "Zero all legs"
+           ]
+          },
+          {
+           "tag": "label",
+           "attrs": {
+            "class": "cal-inline"
+           },
+           "disabled": null,
+           "title": "the drives' run current (calrun.current: drives off)",
+           "kids": [
+            {
+             "tag": "span",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              "Run current"
+             ]
+            },
+            {
+             "tag": "span",
+             "attrs": {
+              "class": "cal-unit"
+             },
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "input",
+               "attrs": {
+                "class": "cal-field num",
+                "aria-label": "run current, mA",
+                "type": "number"
+               },
+               "disabled": false,
+               "title": null,
+               "kids": []
+              },
+              {
+               "tag": "span",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "mA"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "button",
+             "attrs": {
+              "class": "btn sm",
+              "data-verb": "calrun.current",
+              "data-widget": "cal-current",
+              "type": "button"
+             },
+             "disabled": false,
+             "title": "the drives' run current (drives off)",
+             "kids": [
+              "Set"
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "p",
+         "attrs": {
+          "class": "note keep1 cal-note"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "section",
+       "attrs": {
+        "class": "cal-history-card"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-h"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "h3",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            "History"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn quiet sm",
+            "data-verb": "cal.history",
+            "data-widget": "cal-history",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "read the file's revs now",
+           "kids": [
+            "Reload"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "ul",
+         "attrs": {
+          "class": "cal-hist"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "p",
+         "attrs": {
+          "class": "note keep1 cal-diff",
+          "hidden": ""
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "section",
+       "attrs": {
+        "class": "cal-job"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-h"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "h3",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            "Fit"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "p",
+         "attrs": {
+          "class": "cal-note"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "no calibration job"
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-row"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "select",
+           "attrs": {
+            "class": "cal-field",
+            "aria-label": "fit step"
+           },
+           "disabled": false,
+           "title": null,
+           "kids": []
+          },
+          {
+           "tag": "input",
+           "attrs": {
+            "class": "cal-field grow",
+            "aria-label": "recordings",
+            "type": "text"
+           },
+           "disabled": false,
+           "title": null,
+           "kids": []
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "data-verb": "calrun.fit",
+            "data-widget": "cal-fit-lens",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "fit the recorded boards with this step",
+           "kids": [
+            "Fit"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-row"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "input",
+           "attrs": {
+            "class": "cal-field grow",
+            "aria-label": "lens name",
+            "type": "text"
+           },
+           "disabled": false,
+           "title": null,
+           "kids": []
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "data-verb": "calrun.lens.record",
+            "data-widget": "cal-lens-record",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "record the lens under this name; no machine moves",
+           "kids": [
+            "Record lens"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "p",
+         "attrs": {
+          "class": "note keep1"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "tag": "section",
+     "attrs": {
+      "class": "cal-vision",
+      "hidden": ""
+     },
+     "disabled": null,
+     "title": null,
+     "kids": [
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "cal-row"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "seg sm liveswitch",
+          "role": "group",
+          "data-verb": "cal.vision.live",
+          "data-widget": "cal-vision-live",
+          "aria-label": "Live or Off"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "measure back to back: the timeline",
+           "kids": [
+            "Live"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "on",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "measure on a press",
+           "kids": [
+            "Off"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "button",
+         "attrs": {
+          "class": "btn sm cal-follow",
+          "data-verb": "calrun.vision.follow",
+          "data-widget": "cal-vision-follow",
+          "type": "button"
+         },
+         "disabled": false,
+         "title": "Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)",
+         "kids": [
+          "Follow"
+         ]
+        },
+        {
+         "tag": "span",
+         "attrs": {
+          "class": "gap"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "b",
+         "attrs": {
+          "class": "cal-note"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "Download"
+         ]
+        },
+        {
+         "tag": "span",
+         "attrs": {
+          "class": "cal-row"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "every row this page has seen",
+           "kids": [
+            "JSON"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "every row this page has seen",
+           "kids": [
+            "CSV"
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "cal-board"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "–"
+       ]
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "cal-note",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "cal-note"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        "τ –"
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "cal-row"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "button",
+         "attrs": {
+          "class": "btn primary",
+          "data-verb": "cal.vision.measure",
+          "data-widget": "cal-vision-measure",
+          "type": "button"
+         },
+         "disabled": false,
+         "title": null,
+         "kids": [
+          "Measure"
+         ]
+        },
+        {
+         "tag": "button",
+         "attrs": {
+          "class": "btn sm",
+          "data-verb": "cal.vision.tau",
+          "data-widget": "cal-vision-tau",
+          "type": "button"
+         },
+         "disabled": false,
+         "title": "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press",
+         "kids": [
+          "Measure τ"
+         ]
+        },
+        {
+         "tag": "button",
+         "attrs": {
+          "class": "btn primary",
+          "hidden": "",
+          "data-verb": "calrun.vision.apply",
+          "data-widget": "cal-vision-apply",
+          "type": "button"
+         },
+         "disabled": false,
+         "title": "re-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)",
+         "kids": [
+          "Calibrate"
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "div",
+       "attrs": {
+        "class": "progress-row",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "progress",
+         "attrs": {},
+         "disabled": null,
+         "title": null,
+         "kids": []
+        },
+        {
+         "tag": "span",
+         "attrs": {
+          "class": "note"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "note keep1 cal-note",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "section",
+       "attrs": {
+        "class": "cal-vision-live cal-charts",
+        "hidden": ""
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "chart"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "canvas",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": []
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "chart"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "canvas",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": []
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "note keep1 cal-note"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "p",
+       "attrs": {
+        "class": "note keep1"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": []
+      },
+      {
+       "tag": "section",
+       "attrs": {
+        "class": "cal-vision-off"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "table",
+         "attrs": {
+          "class": "cal-legtable"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "thead",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "th",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg"
+               ]
+              },
+              {
+               "tag": "th",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "true − read °"
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "tag": "tbody",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 0"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 1"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 2"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 3"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 4"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            },
+            {
+             "tag": "tr",
+             "attrs": {},
+             "disabled": null,
+             "title": null,
+             "kids": [
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "leg 5"
+               ]
+              },
+              {
+               "tag": "td",
+               "attrs": {},
+               "disabled": null,
+               "title": null,
+               "kids": [
+                "–"
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "p",
+         "attrs": {
+          "class": "cal-note"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          "no measurement yet"
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   "end": []
+  },
+  "status": "a refused read"
+ }
+}
