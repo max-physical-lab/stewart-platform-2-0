@@ -111,10 +111,11 @@ def start(live, page, msg: dict) -> None:
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
     # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
     # the Watch exists before the worker is made, so a Stop from here on is seen
-    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
-    live.planning = watch
-    rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
-    try:  # (the Watch stays the frames' `certifying` and a Stop's cancel target until the install below is done: realscripts.stop)
+    try:  # (the Watch stays the frames' `certifying` and a Stop's cancel target until the install below is done: realscripts.stop; made
+        # inside the try, so a failure before the install (the ready gate) never leaves it as the session's planning)
+        watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
+        live.planning = watch
+        rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
         try:
             walks = watch.worker = certify.worker(s.ready()[0].signature)
             way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))

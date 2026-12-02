@@ -81,11 +81,14 @@ class VisionTrim:
         if not legs:
             return
         at, fix = time.time(), legs
+        epoch = self.live.admitted_epoch()  # (a Stop admitted after this estimate began voids its increments: caltrim.trim checks under the lock)
         with self._lock:  # rows from now on are measured against these increments
+            if not self.on:  # (a Stop turned Follow off: its estimate is dropped)
+                return
             self.since = self.clock()
             self._rows = []
         for i in fix:
-            caltrim.trim(self.live, i, -float(med[i]), origin=self.origin())
+            caltrim.trim(self.live, i, -float(med[i]), origin=self.origin(), check=lambda: self.live.check_stop(epoch))
         self.counts["applied"] += 1
         self.events.append({"at": at, "legs": fix, "deg": [round(-float(med[i]), 3) for i in fix]})
 

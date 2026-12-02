@@ -2,8 +2,9 @@
 on, a move, Stream, Balance, Auto; a correction is a repair, so it never waits for the machine and never refuses for its state).
 
 The increment goes into the host's calibrated zero error at once (`host.cal`, crank rad, under the tick's lock); the host ramps its trim
-there on its own ticks at host/rules/level.py RAMP (host/session/host.py _retrim: in every mode, taken at once when nothing is driven), so the leg moves
-by it smoothly under whatever the mode sends. Increments compose: each is added to what is there, so presses, a vision loop's corrections
+there on its own ticks at host/rules/level.py RAMP (host/session/host.py _retrim: in every mode it is taken, except after a Stop: a Stop
+freezes the trim where it is until a drive starts, and a trim a Stop has voided is refused here), so the leg moves by it smoothly under
+whatever the mode sends. A Stop holds everything, so no increment moves a held machine. Increments compose: each is added to what is there, so presses, a vision loop's corrections
 and a press during one of them all add up (a lost step is only one increment less: the next one goes on from where the leg is).
 
 The file follows on a thread of its own: each write takes the running zero as it is when it runs (`host.cal`, the session's: every zero
@@ -31,14 +32,17 @@ _worker: threading.Thread | None = None
 _start = threading.Lock()
 
 
-def trim(live, leg: int, deg: float, origin: dict | None = None) -> str:
+def trim(live, leg: int, deg: float, origin: dict | None = None, check=None) -> str:
     """Leg `leg` moves by `deg` crank degrees: its zero by −deg (the host sends q − zero), now in memory, then in the file. `origin`
-    (origin_of) is who asked for it: the page's trim, or the vision follow's loop."""
+    (origin_of) is who asked for it: the page's trim, or the vision follow's loop. `check` (under the runner's lock, before the zero is
+    changed) refuses an increment a Stop has voided (the caller's admitted epoch: calwrites, visiontrim)."""
     if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
     s = live.session
     dz = -np.radians(deg)
     with s.runner.lock:
+        if check is not None:
+            check()  # (a Stop since the caller was admitted: the zero stays as it is)
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
         s.host.cal = cal

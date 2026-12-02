@@ -236,3 +236,56 @@ def test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound(monkeypatch):
     assert latency < 2 * REPLY_TIMEOUT + 0.3, latency
     _drain(live, timeout=10)
     assert sorted(m["to"] for m in said if m.get("re") == "power") == list(range(1, 101)), "every flood page answered"
+
+
+class _HookLock:
+    """Wraps the queue's lock: the first release that finds the batch over (no call waiting, busy cleared: the thread is returning)
+    runs `hook` right after the lock is let go, the moment a submit can slip in before that thread ends."""
+
+    def __init__(self, owner: StopQueue, hook):
+        self.inner, self.owner, self.hook = threading.Lock(), owner, hook
+
+    def __enter__(self):
+        self.inner.acquire()
+        return self
+
+    def __exit__(self, *_):
+        self.inner.release()
+        if self.hook is not None and not self.owner._busy and not self.owner._waiting:
+            hook, self.hook = self.hook, None
+            hook()
+
+
+def test_a_submit_racing_a_returning_loop_never_runs_a_second_loop_beside_the_first():
+    """Deterministic interleaving: a submit lands right after the loop decided to return. The batch must stay one thread at a time:
+    peak concurrent runs == 1 (the old finally re-spawned a loop there, and the two ran at once)."""
+    active, peak, mu = [0], [0], threading.Lock()
+    gate = threading.Event()
+
+    def run(msg):
+        with mu:
+            active[0] += 1
+            peak[0] = max(peak[0], active[0])
+        if msg["k"] == "A":
+            gate.wait(2.0)  # A holds its thread until the test has looked
+        with mu:
+            active[0] -= 1
+        return None
+
+    spawned: list[threading.Thread] = []
+
+    def start(fn):
+        t = threading.Thread(target=fn, daemon=True)
+        spawned.append(t)
+        t.start()
+
+    q: Any = StopQueue(run, lambda p, m, w: None, start)
+    q._lock = _HookLock(q, lambda: (q.submit("A", None, {"k": "A"}), q.submit("B", None, {"k": "B"})))
+    q.submit("P", None, {"k": "P"})
+    time.sleep(0.4)  # A is running (blocked); B must wait behind it, not run beside it
+    observed = peak[0]
+    gate.set()
+    for t in spawned:
+        t.join(2.0)
+    assert observed == 1, f"two StopQueue loops ran calls at once (peak {observed})"
+    assert peak[0] == 1

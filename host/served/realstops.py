@@ -50,29 +50,34 @@ class StopQueue:
 
     def _loop(self) -> None:
         """Runs the waiting calls in order on this thread, until none waits. A call whose run raises is refused to its pages (the same as a
-        refusal: a bug is not a reason to drop the Stop). If anything escapes all the same, the calls still waiting run on a thread of their own,
-        so `_busy` never stays set with nothing running."""
+        refusal: a bug is not a reason to drop the Stop). Only an escape out of the drain restarts: the calls still waiting then run on a
+        thread of their own, and `_busy` stays set for it. A normal return never restarts (a submit that lands after it starts its own
+        loop), so two loops never run calls at once."""
         try:
-            while True:
-                with self._lock:
-                    if not self._waiting:
-                        self._busy = False
-                        return
-                    call = self._running = self._waiting.pop(0)
-                try:
-                    why = self._run(call.msg)
-                except Exception as e:  # noqa: BLE001 a bug in the run is that call's refusal (its pages are answered below)
-                    why = f"{type(e).__name__}: {e}"
-                with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
-                    pages, self._running = call.pages, None
-                if why is not None:
-                    for page in pages:
-                        if page is not None:
-                            self._answer(page, call.msg, why)
-        finally:
+            self._drain()
+        except BaseException:  # noqa: BLE001 the batch must not stay busy with nothing running: the restart below owns it
             with self._lock:
                 self._running = None
-                if self._waiting:  # an error escaped: the rest runs on a thread of its own
-                    self._start(self._loop)
-                else:
+                more = bool(self._waiting)
+                if not more:
                     self._busy = False
+            if more:
+                self._start(self._loop)
+
+    def _drain(self) -> None:
+        while True:
+            with self._lock:
+                if not self._waiting:
+                    self._busy = False
+                    return
+                call = self._running = self._waiting.pop(0)
+            try:
+                why = self._run(call.msg)
+            except Exception as e:  # noqa: BLE001 a bug in the run is that call's refusal (its pages are answered below)
+                why = f"{type(e).__name__}: {e}"
+            with self._lock:  # (a page that sends the same kind now starts a new waiting call, answered by that one)
+                pages, self._running = call.pages, None
+            if why is not None:
+                for page in pages:
+                    if page is not None:
+                        self._answer(page, call.msg, why)

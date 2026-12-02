@@ -241,6 +241,7 @@ class RealLive:
             with self._stops:  # admission: a command is under the Stops admitted before it, so a Stop after it voids it (admitted_epoch)
                 if is_stop:
                     self._stop_epoch += 1
+                    self._stop_everything_trim()
                 self._admitted[key] = self._stop_epoch
             if is_stop:
                 self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
@@ -257,6 +258,14 @@ class RealLive:
                 self._stop_queue.submit(kind, page, msg)
             self._wake.set()
         return bool(verdict)
+
+    def _stop_everything_trim(self) -> None:
+        """A Stop closes Vision Follow and freezes the host's trim where it is (host.py _retrim): a Stop holds everything. Cleared by a drive."""
+        vision, session = getattr(self, "vision", None), getattr(self, "session", None)  # (a test stub may have neither)
+        if vision is not None:
+            vision.set_follow(False)
+        if session is not None:
+            session.host.trim_frozen = True
 
     def admitted_epoch(self) -> int:
         """The Stop count a command was admitted under (`command`): what a start checks its certification against (`drive`), so a Stop that

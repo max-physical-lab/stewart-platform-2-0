@@ -211,7 +211,8 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     if live.crank is None and action == "trim":
         from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
 
-        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org)
+        epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
+        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.check_stop(epoch))
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank

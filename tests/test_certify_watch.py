@@ -370,3 +370,29 @@ def test_a_new_call_does_not_take_the_percent_back(monkeypatch):
     assert w.state()["percent"] == 99, "a word is never 100: that is the call's finish"
     w.finish(gen2)
     assert w.state()["percent"] == 100
+
+
+def test_a_balance_start_that_fails_before_its_try_leaves_no_planning_watch(monkeypatch):
+    """ready() raising after the Watch is made must not leave it as the session's planning (a stale Watch made Stop report success with
+    nothing driving): the Watch lives inside the try whose finally clears it."""
+    frames: list = []
+    worker = FakeWorker({})
+    live, _ref = _live(monkeypatch, frames, worker)
+    s = live.session
+    s.runner.sensor_fault = None
+    s.require_on = lambda: None
+
+    def boom():
+        raise RuntimeError("ready gate broke")
+
+    s.ready = boom
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
+    monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
+    monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
+    import host.session.modectx as modectx
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
+    s.runner.lock = threading.Lock()
+    with pytest.raises(RuntimeError):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.planning is None, "a failed start left a stale planning Watch behind"
