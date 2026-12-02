@@ -153,6 +153,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
       paint();
     },
+    status, // the window's one status line (window/defineWindow.js)
     failed: (msg) => { status.set(msg, 'bad'); if (/no last_q/.test(msg)) { landRow.hidden = false; paint(); } },
   };
 }

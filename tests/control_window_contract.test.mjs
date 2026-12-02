@@ -39,11 +39,32 @@ test('a binding that misses a member, or has an extra one, does not define (the 
   assert.throws(() => defineWindow('nosuch', { gate() {}, refused() {} }), /not in the registry/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: () => {} }), /hello is \[stage, fn\] or null/);
   const { defineWindow: bindFresh } = makeBinder(); // the page's binder bound power already (once per page)
-  const w = bindFresh('power', { gate() {}, refused() {} });
+  const seen = []; // the sink the window was handed: the conformance spy
+  const sink = { set: (t, k) => seen.push(['set', t, k]), clear: () => seen.push(['clear']) };
+  const w = bindFresh('power', { gate() {}, refused() {}, status: sink });
   assert.equal(w.cancel, null);
-  assert.equal(typeof w.status.set, 'function');
-  w.status.set('kept', 'bad'); // the default slot keeps its words (statusSlot)
-  assert.equal(w.status.text(), 'kept');
+  assert.equal(w.status, sink, 'the window holds the sink it was given (no default slot)');
+  w.status.set('kept', 'bad');
+  w.status.clear();
+  assert.deepEqual(seen, [['set', 'kept', 'bad'], ['clear']], 'the sink is the one that is used');
+});
+
+test('conformance: every registry window binds with its own status sink, and a status set through the window reaches that sink (spy)', () => {
+  const IDS = WINDOW_IDS;
+  const spies = new Map(IDS.map((id) => [id, { calls: [], set(t, k) { this.calls.push(['set', t, k]); }, clear() { this.calls.push(['clear']); } }]));
+  const handlers = Object.fromEntries(IDS.map((id) => [id, { gate() {}, refused() {}, status: spies.get(id) }]));
+  const { defineWindow: fresh } = makeBinder(); // a fresh page's binder: the module's own already bound some windows
+  const bound = new Map(IDS.map((id) => [id, fresh(id, handlers[id])]));
+  for (const id of IDS) {
+    assert.equal(bound.get(id).status, spies.get(id), `${id}: its status is its own sink`);
+    bound.get(id).status.set(`${id} says`, 'bad');
+    assert.deepEqual(spies.get(id).calls, [['set', `${id} says`, 'bad']], `${id}: the sink heard the set`);
+  }
+});
+
+test('a window with no status sink does not define (no default slot: every window supplies its line)', () => {
+  const { defineWindow: d } = makeBinder();
+  assert.throws(() => d('calibrate', { gate() {}, refused() {} }), /its sink \(a notice line\) is required/);
 });
 
 test('the status slot: set(text, kind) keeps the words and the kind, clear() empties it, the sink hears each change', () => {
@@ -204,12 +225,12 @@ test('a window in a group the menu does not have throws (it would be on no menu)
 });
 
 test('a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error', () => {
-  assert.throws(() => defineWindow('power', { gate() {}, refused() {} }), /bound twice/);
+  assert.throws(() => defineWindow('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } }), /bound twice/);
   const { defineWindow: d } = makeBinder();
   assert.throws(() => d('power', undefined), /handlers is an object of the contract's members/);
   assert.throws(() => d('power', null), /handlers is an object/);
-  d('power', { gate() {}, refused() {} });
-  assert.throws(() => d('power', { gate() {}, refused() {} }), /bound twice/);
+  d('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } });
+  assert.throws(() => d('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } }), /bound twice/);
 });
 
 test('the owner index is a pure builder: a key two windows own throws (exact, prefix, and exact against prefix)', () => {

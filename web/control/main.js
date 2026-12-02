@@ -186,11 +186,11 @@ function build(app, link, first) {
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
-    console: { gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
-    pitcher: { gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
-    target: { gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
-    disturb: { gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { gate: () => {}, refused: (t) => shadow.refused(t) },
-    calibrate: { gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { gate: () => {}, refused: (t) => now.alert(t) }])),
+    console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
+    pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
+    target: { status: poseCtl.status, gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
+    disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
+    calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => now.alert(t) }])),
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: () => mode });
   const reload = reloadPrompt();

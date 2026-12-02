@@ -52,6 +52,7 @@ export function shadowTwin(app, desk, { send, feed, build = makeGhost, win = com
     },
     /** the feed's fields of a frame: the shadow's rms and the command lag's (degrees; null where unknown) */
     sample: (f) => cmp.sample(f),
+    status: cmp.status, // the window's one status line (window/defineWindow.js): the Compare window's
     /** a refused shadow command: the Compare window says it (its own line) */
     refused: (msg) => cmp.refused(msg),
   };

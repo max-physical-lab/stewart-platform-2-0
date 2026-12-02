@@ -5,7 +5,7 @@
 //   Position   move: the same six-axis template, then speed and Go (move.js); script: the menu template (scriptcard.js)
 //   Auto       balance: no manual control; what the control model needs and whether it may run (the host's readiness words)
 // The groups and the modes are the host's (hello.modes, host/contract/modereg.py): one table on every kind (MIL, SIL, HIL).
-import { reasonLine, stateWord } from './notice/index.js';
+import { inlineNote, reasonLine, stateWord } from './notice/index.js';
 import { gate } from './modebar.js';
 import { el } from './ui.js';
 
@@ -17,12 +17,14 @@ export function poseControl(desk, { sw, pose, script }) {
   const autoWhat = el('p', { class: 'hint' }, ''), autoWhy = reasonLine(); // the card's one reason line (form 5): the Auto mode's missing words
   autoWhy.root.classList.add('hint');
   const auto = el('section', { class: 'tmpl-auto' }, autoWhat, autoWhy.root);
+  const status = inlineNote(1); // the Target window's one status line (its refusals keep their own lines: move, script, pose)
   const slots = { hold, joystick: pose.root, menu: script.root, auto };
   const w = desk.add({ id: 'target', kind: 'card', title: 'Pose control', sizes: ['s', 'm'], widths: { s: 260, m: 300 },
-    end: [...pose.end, script.mini], body: [sw.root, hold, pose.root, script.root, auto] });
+    end: [...pose.end, script.mini], body: [sw.root, status.root, hold, pose.root, script.root, auto] });
   let mode = null, summary = {};
   return {
     window: w,
+    status,
     /** hello.modes: each mode's summary (the Auto template's words) */
     hello(modes) { summary = Object.fromEntries((modes ?? []).map((m) => [m.name, m.summary])); },
     /** the mode now: its template shown, the others hidden (the joystick's Go and lines are move.js's: main.js) */

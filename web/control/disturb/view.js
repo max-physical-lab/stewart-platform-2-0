@@ -65,6 +65,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, gate, onL
   });
 
   return {
+    status: card.status, // the window's one status line (window/defineWindow.js): the card's
     hello(m) {
       loads.hello(m.sim?.plateTop, m.sim?.disturb?.limits);
       card.configure(m.sim?.disturb ?? null, feed);

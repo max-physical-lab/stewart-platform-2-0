@@ -66,8 +66,8 @@ export function makeBinder(windows = WINDOWS) {
       if (s != null && !(Array.isArray(s) && s.length === 2 && Number.isFinite(s[0]) && fn(s[1]))) throw new Error(`defineWindow "${id}": ${k} is [stage, fn] or null`);
     }
     if (handlers.cancel != null && !fn(handlers.cancel)) throw new Error(`defineWindow "${id}": cancel is a function or null`);
-    const status = handlers.status ?? statusSlot();
-    if (!fn(status.set) || !fn(status.clear)) throw new Error(`defineWindow "${id}": status is {set, clear}`);
+    const status = handlers.status; // required: the window's one status line (notice/ inlineNote); no default sink
+    if (!status || !fn(status.set) || !fn(status.clear)) throw new Error(`defineWindow "${id}": status is {set, clear}: its sink (a notice line) is required`);
     if (bound.has(id)) throw new Error(`defineWindow "${id}": bound twice (a window is bound once per page)`);
     bound.add(id);
     return Object.freeze({ id, owns: windows[id].owns, hello: handlers.hello ?? null, frame: handlers.frame ?? null, gate: handlers.gate,

@@ -22,6 +22,7 @@ export const placed = [];
 const handlers = Object.fromEntries(Object.keys(WINDOWS).map((id) => [id, {
   gate: () => {},
   refused: (text, action, type) => { placed.push({ id, text, action, type }); },
+  status: { set: (text, kind) => { placed.push({ id, text, action: null, type: kind }); }, clear: () => {} }, // the window's one status line (the sink the page gives each window)
 }]));
 const windows = bindAll(handlers);
 const page = makeRefusals({ windows, fallback: (text) => placed.push({ id: 'now', text }), mode: () => 'idle' });

@@ -81,7 +81,7 @@ test('registry property: a widget under an owned prefix routes to the prefix\'s 
 });
 
 const MEMBERS = ['hello', 'frame', 'gate', 'refused', 'cancel', 'status'];
-const full = () => ({ hello: null, frame: null, gate: () => {}, refused: () => {}, cancel: null, status: undefined });
+const full = () => ({ hello: null, frame: null, gate: () => {}, refused: () => {}, cancel: null, status: { set() {}, clear() {} } });
 test('registry property: a binding missing one required member (gate or refused) throws; one with all members defines', () => {
   for (const id of WINDOW_IDS) {
     assert.doesNotThrow(() => defineWindow(id, full()), `${id} with every member`);

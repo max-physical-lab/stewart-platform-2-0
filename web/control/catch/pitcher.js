@@ -230,6 +230,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       badge.className = `badge ${t.verified ? 'good' : 'warn'}`;
       onPreview(t);
     },
+    status, // the window's one status line (window/defineWindow.js)
     failed: (msg, action) => { status.set(msg, 'bad'); if (action === 'preview') onPreview(null); }, // a refused preview: no arc
   };
 }

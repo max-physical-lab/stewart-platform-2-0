@@ -59,6 +59,7 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
   return {
     /** the hello: shown where the host has a shadow */
     configure(on) { win.show(on); },
+    status: say, // the window's one status line (window/defineWindow.js)
     /** a refused shadow command: the words on this window */
     refused,
     /** a frame: the chip, the numbers, the legs, the note */
