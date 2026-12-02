@@ -37,3 +37,15 @@ def test_a_platform_zero_admitted_after_a_stop_writes(monkeypatch):
     live.admitted_epoch = lambda: live.stops.epoch  # admitted after the Stop
     calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
     assert len(wrote) == 1
+
+
+def test_the_platform_zero_check_and_its_write_both_run_under_the_runner_lock(monkeypatch):
+    """#200: the Stop check and the write are one step under the runner's lock (the check moved outside it would pass the other tests)."""
+    seen: list = []
+    live = _platform(admitted=0)
+    lock = live.session.runner.lock
+    check = live.stops.check
+    live.stops.check = lambda epoch: seen.append(("check", lock._is_owned())) or check(epoch)
+    monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", lock._is_owned())) or {"turns": [0] * 6, "rev": 2})
+    calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
+    assert seen == [("check", True), ("write", True)], f"the check or the write ran outside the runner's lock: {seen}"
