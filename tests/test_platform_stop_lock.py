@@ -1,51 +1,68 @@
 """Round 10 B1: a platform power Stop does not wait for the runner's lock before the machine is told. The G474 stop goes first (drive_power
 takes no lock for a Stop: powerrules never refuses one), then the trailing hold runs under the runner's lock with a bounded wait (STOP_WAIT_S);
-a busy lock hands the hold to a thread and the Stop's token is held until the hold is applied."""
+a busy lock hands the hold to a thread and the Stop's token is held until the hold is applied.
+Structure, not timing: the test holds and releases the lock, so each claim is an ordering of events."""
 
 from __future__ import annotations
 
 import threading
-import time
 from types import SimpleNamespace
 
 from host.session import powerverb
 from tests.livestub import live_stub, stops_for
 
+WAIT = 10.0  # s: a bound on an event that must come (a hang fails here); never a pause a passing test waits out
+HELD = 2.0  # s: a join that a held lock must outlast: the handed-off hold is still alive after it
 
-def _platform(lock: threading.Lock, log: list, t0: float):
+
+def _platform(lock: threading.Lock, log: list):
     def drive_power(action, leg=None):
-        log.append(("machine", action, round(time.monotonic() - t0, 3)))
+        log.append(("machine", action))
 
     def hold_locked(why, stopped):
-        log.append(("hold_locked", stopped, round(time.monotonic() - t0, 3)))
+        log.append(("hold_locked", stopped))
         return None
 
     session = SimpleNamespace(drive_power=drive_power, runner=SimpleNamespace(lock=lock), machine=None)
-    live = live_stub(rig_kind="platform", crank=None, session=session, hold_locked=hold_locked,
-                     hold_after=lambda end, why, keep: log.append(("hold_after",)), hold=lambda **k: (lock.acquire(), lock.release(), log.append(("hold", k))),  # (the real hold waits for the runner's lock)
-                     _guarded=lambda fn, name: fn)
+    live = live_stub(
+        rig_kind="platform",
+        crank=None,
+        session=session,
+        hold_locked=hold_locked,
+        hold_after=lambda end, why, keep: log.append(("hold_after",)),
+        hold=lambda **k: (lock.acquire(), lock.release(), log.append(("hold", k))),  # (the real hold waits for the runner's lock)
+        _guarded=lambda fn, name: fn,
+    )
     live.stops = stops_for(live)
     live.stops.tokens = 1  # the Stop's own token (admitted by RealLive.command, given back by its run)
     return live
 
 
+def _stop_on_its_own_thread(live) -> threading.Thread:
+    """The power verb, run on a thread of its own: a verb that waited for the lock would stay alive, and this join would say so."""
+    verb = threading.Thread(target=powerverb.power, args=(live, {"type": "power", "action": "stop"}), daemon=True)
+    verb.start()
+    verb.join(WAIT)
+    assert not verb.is_alive(), "the Stop's verb is still waiting for the runner's lock"
+    return verb
+
+
 def test_the_machine_is_told_before_the_runner_lock_is_waited_for():
     lock = threading.Lock()
-    lock.acquire()  # a drive's install (or a zero) holds the runner's lock for 2 s
+    lock.acquire()  # a drive's install (or a zero) holds the runner's lock
     log: list = []
-    t0 = time.monotonic()
-    live = _platform(lock, log, t0)
-    done = threading.Timer(2.0, lock.release)
-    done.start()
-    powerverb.power(live, {"type": "power", "action": "stop"})
-    returned = round(time.monotonic() - t0, 3)
-    assert log[0] == ("machine", "stop", log[0][2]) and log[0][2] < 0.05, f"the G474 stop went late: {log}"
-    assert returned < 0.5, f"the Stop's verb waited {returned} s for the runner's lock"
+    live = _platform(lock, log)
+    before = set(threading.enumerate())
+    _stop_on_its_own_thread(live)  # the verb returns with the lock still held
+    assert log == [("machine", "stop")], f"the G474 stop went late, or the hold ran under the held lock: {log}"
+    new = [t for t in threading.enumerate() if t not in before]
+    assert len(new) == 1, f"expected one hand-off thread, found {new}"
     assert live.stops.tokens == 2, "the hand-off thread's token is not held while the hold waits for the lock"
-    done.join()
-    end = time.monotonic() + 3
-    while live.stops.tokens != 1 and time.monotonic() < end:
-        time.sleep(0.01)
+    new[0].join(HELD)
+    assert new[0].is_alive(), "the hold ran while the runner's lock was still held"
+    lock.release()
+    new[0].join(WAIT)
+    assert not new[0].is_alive()
     assert ("hold", {"stopped": True}) in log, f"the Stop's hold did not run once the lock freed: {log}"
     assert live.stops.tokens == 1, "the hand-off token was not given back once the hold was applied"
 
@@ -53,7 +70,7 @@ def test_the_machine_is_told_before_the_runner_lock_is_waited_for():
 def test_with_the_lock_free_the_hold_runs_at_once_under_it():
     lock = threading.Lock()
     log: list = []
-    live = _platform(lock, log, time.monotonic())
+    live = _platform(lock, log)
     powerverb.power(live, {"type": "power", "action": "stop"})
     assert [e[0] for e in log] == ["machine", "hold_locked", "hold_after"], log
     assert log[1][1] is True, "the trailing hold is the Stop's (it freezes the trim)"
