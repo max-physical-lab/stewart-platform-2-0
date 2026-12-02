@@ -1,3 +1,4 @@
+// Size: 164 lines, over the 150 target (kept whole): makeLoads is one closure over the scene's load objects (the arrows, the couple arcs and the tap rings), each drawn from the host's sim.disturb frame; a split would pass that scene state across modules.
 // The world's loads in the 3D scene, as the host's frames say (sim.disturb: host/world/disturb.py): an arrow at each acting
 // force's point, its length by the force it applies now (each event's own `now`; arrowLength: sqrt to the host's limit
 // for its shape and target, hello.sim.disturb.limits), its head on the plate, turned with the load's sign; an arc about

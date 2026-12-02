@@ -1,3 +1,4 @@
+// Size: 160 lines, over the 150 target (kept whole): visionCal is one closure over the card's controls, its rows and its feed; the reply wiring (update) reads and writes all of them (busy, follow, the since), so a split would pass that state across modules.
 // The Calibrate window's Vision mode (user 11-30; host/camera/visioncal.py): how far each leg's reading is from where the camera sees the plate.
 //   board     whether the camera sees the calibration board now: corners and trust, or why not ("board not detected" in red)
 //   Live|Off  the host's (cal.vision.live): Live measures back to back and the timeline draws each leg's true − read (°) and the still's

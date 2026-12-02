@@ -1,3 +1,4 @@
+// Size: 240 lines, over the 150 target, kept whole (Phase 10 checked): one press state machine. Its shared state is press (the
 // The hands on the machine (the Disturb tool; the view's state, view.js): a press on the plate, its rim (or anywhere
 // with Alt), the ball or the table (gpick.js, gtarget.js) is one gesture, its target by the position and its kind by the
 // dock (Hit | Hold | Sine | Wind). A click is an impulse, linear in how long it is held (the ring fills to the cap); a
@@ -6,7 +7,6 @@
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (web/control/drag.js) never gets it.
-// Size: 228 lines, over the 150 target, kept whole (Phase 10 checked): one press state machine. Its shared state is press (the
 // one press: target, samples, streaming, loop, sweep), lit (the target the hover lights) and frame (the charge ring's animation
 // frame); claim, move, up, cancel, hover, the HUD wiring and Escape all read or write that state in the same step. Moved out, each
 // with its own state or none: the stream pacing (gpacer.js: timer, beat, queued, lastSent), the drag level (glevel.js: pure), the

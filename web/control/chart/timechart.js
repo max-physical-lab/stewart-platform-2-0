@@ -1,3 +1,4 @@
+// Size: 158 lines, over the 150 target (kept whole): timeChart is one painter over the canvas, the feed and the spec (axes, gutters, bands, dots); its helpers share the same geometry constants, so a split would pass them across modules.
 // Every time chart on the control page is one of these: a canvas in a dark
 // panel that says what it plots (spec) and nothing about how. They share one
 // feed — the history (one sample per host frame), its clock (the newest

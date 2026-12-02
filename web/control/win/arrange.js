@@ -1,4 +1,4 @@
-// Size: 68 lines, under the 150 target: the layout's planners (web/control/win/desk.js calls them): the plan's boxes (lay, boxesOf), the
+// Size: 79 lines, under the 150 target: the layout's planners (web/control/win/desk.js calls them): the plan's boxes (lay, boxesOf), the
 // window stepped down to fit (shrinkable, fit), the overlap clearing (resolve) and the strip's tiles (placeTiles). None holds state: each
 // takes a ctx from desk.js {wins, shown(), cur(), view(), tiles(), saved(), fixed(), setSize(w, s), place(w, x, y), save()} and reads the
 // desk's value through it. arrange itself (the relayout queue, the missed pass) stays in desk.js: it writes that state.

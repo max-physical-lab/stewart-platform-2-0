@@ -1,4 +1,4 @@
-/* Size: 140 lines, under the 150 target: the console card's rows and states (the View menu is viewmenu.css, the phone layout console-phone.css). */
+/* Size: 142 lines, under the 150 target: the console card's rows and states (the View menu is viewmenu.css, the phone layout console-phone.css). */
 /* The console (control/console.js): one card, fixed at the top right, the same width whatever it shows; every row keeps
    its room (a lock, a refusal, a load never moves a control). The machine's color (SIM sky, EMU amber, REAL red) is its
    badge and its left edge (kinds.css .sys: --kind). A phone: across the top, compact; ⋯ opens the rest. */

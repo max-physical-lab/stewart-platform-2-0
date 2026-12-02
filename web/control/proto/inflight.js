@@ -1,4 +1,4 @@
-// Size: 193 lines, over the 150 target: makeInflight is one store (the records, the arrival stamp, the ask sequence, the last run), read together
+// Size: 201 lines, over the 150 target: makeInflight is one store (the records, the arrival stamp, the ask sequence, the last run), read together
 // by begin, frame, reply and the lapse; its confirmation table is confirm.js.
 // The one in-flight state of the page's commands (Phase 3a). cmd.run marks a command `asking` when it sends it; the host's frame or reply
 // shows it, the host refuses it, or its wait lapses (policy.inflight): `asking → shown | refused | timeout`. A command is keyed by its verb
