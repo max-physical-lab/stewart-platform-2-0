@@ -63,7 +63,7 @@ follow() {  # follow <id> <offset>: prints the log from byte <offset>; each pass
     [ -f "$d/rc" ] && fin=1
     alive "$(pgid_of "$1")" && up=1
     sz=$(wc -c <"$d/log" | tr -d ' ')
-    [ "$sz" -le "$off" ] || { tail -c +$((off + 1)) "$d/log"; off=$sz; }
+    [ "$sz" -le "$off" ] || { tail -c +$((off + 1)) "$d/log" | head -c $((sz - off)); off=$sz; }  # exactly the bytes counted: a write since wc is the next pass's
     [ "$fin" = 1 ] && exit 0
     [ "$up" = 1 ] || exit 0  # gone without an rc: lost; the client reads the state
     sleep 1

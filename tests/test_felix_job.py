@@ -60,12 +60,14 @@ class Out:
 
     def __init__(self, p: subprocess.Popen) -> None:
         self.buf = bytearray()
+        self.eof = False
         assert p.stdout is not None
         threading.Thread(target=self._pump, args=(p.stdout.fileno(),), daemon=True).start()
 
     def _pump(self, fd: int) -> None:
         while chunk := os.read(fd, 4096):
             self.buf += chunk
+        self.eof = True
 
 
 def until(pred, t: float = 60.0) -> None:
@@ -138,3 +140,14 @@ def test_the_record_is_valid_json_for_a_command_with_quotes_and_backslashes(tmp_
     (rec,) = s.records()
     meta = json.loads((rec / "meta.json").read_text())
     assert meta["cmd"] == cmd
+
+
+def test_a_fast_writer_is_followed_without_repeats(tmp_path):
+    """follow prints exactly the bytes it measured: a job writing while the pass runs must not repeat a chunk (2026-12-02 real run)."""
+    s = Sandbox(tmp_path)
+    n = 20000
+    p, out = start_client(s, f"i=1; while [ $i -le {n} ]; do echo tick $i; i=$((i+1)); done")
+    assert p.wait(120) == 0
+    until(lambda: out.eof)
+    ticks = [x for x in bytes(out.buf).splitlines() if x.startswith(b"tick ")]
+    assert ticks == [f"tick {i}".encode() for i in range(1, n + 1)]
