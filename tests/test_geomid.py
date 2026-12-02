@@ -132,7 +132,7 @@ def test_load_reads_the_rows_and_whether_the_record_ended(tmp_path):
     d.mkdir()
     (d / "stills.jsonl").write_text(json.dumps({"header": {"rev": 3}}) + "\n" + json.dumps({"k": 0, "tag": "train"}) + "\n")
     heads, rows, ended = GF.load([d])
-    assert heads == [{"rev": 3}] and rows == [{"k": 0, "tag": "train", "rec": "r1"}] and not ended
+    assert heads == [{"rev": 3}] and rows == [{"k": 0, "tag": "train", "rec": "r1", "rev": 3}] and not ended
     (d / "link.json").write_text("{}")
     assert GF.load([d])[2]
 
