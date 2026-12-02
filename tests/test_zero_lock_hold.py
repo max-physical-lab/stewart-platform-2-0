@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import os
+from dataclasses import replace
 import threading
 import time
 from pathlib import Path
@@ -77,6 +78,8 @@ def emu(tmp_path, monkeypatch):
     try:
         assert s.wait(("off", "stopped"), 30), s.status()
         s.clock.sleep(2.0)
+        # the emulator takes its calibration from the emulator (no rev): the store file this session writes is the one the test seeded
+        s.calib = replace(s.calib, rev=CalStore(Path(os.environ["SP2_CALIBRATION"])).read()["rev"])
         yield s
     finally:
         caltrim.flush()
@@ -112,7 +115,9 @@ def _platform_zero(s, live):
 
 
 def _vision_apply(s, live):
-    return visionzero.calibrate(_FakeVC(live, 2.0), epoch=None)
+    out = visionzero.calibrate(_FakeVC(live, 2.0), epoch=None)
+    assert "re-zeroed legs [0]" in out["msg"], out
+    return out
 
 
 def _platform_trim(s, live):
@@ -210,9 +215,9 @@ def _hook(monkeypatch, name: str, action) -> None:
 
 def _phase(monkeypatch, phase: str, action) -> None:
     if phase == "stage":
-        _hook(monkeypatch, "_still", action)  # the first still of the staged phase
+        _hook(monkeypatch, "still", action)  # the first still of the staged phase
     elif phase == "publish":
-        _hook(monkeypatch, "_read_after", action)  # after the machine's ORIGIN, before the commit and the publish
+        _hook(monkeypatch, "read_after", action)  # after the machine's ORIGIN, before the commit and the publish
 
 
 @pytest.mark.parametrize("phase", PHASES)
@@ -245,7 +250,7 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     def stop() -> None:
         live.stops.admit(id(msg), "stop", True, msg, frozenset())
 
-    _hook(monkeypatch, "_still", stop)  # the Stop comes during the first still: nothing has been journaled or moved
+    _hook(monkeypatch, "still", stop)  # the Stop comes during the first still: nothing has been journaled or moved
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
     assert _cal_path().read_bytes() == before, "a discarded re-zero wrote the store"
@@ -261,7 +266,7 @@ def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu
     def stop() -> None:
         live.stops.admit(id(msg), "stop", True, msg, frozenset())
 
-    _hook(monkeypatch, "_read_after", stop)  # after ORIGIN (journaled, relabelled), before the publish
+    _hook(monkeypatch, "read_after", stop)  # after ORIGIN (journaled, relabelled), before the publish
     with pytest.raises(ValueError):
         calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
     doc = CalStore(_cal_path()).read()
