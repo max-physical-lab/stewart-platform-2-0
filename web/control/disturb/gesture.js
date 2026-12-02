@@ -6,13 +6,17 @@
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
 // the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
-// What is here: the press state machine (claim, move, up, cancel; the hover and the lit target; Escape). Its stream pacing is
-// gpacer.js (makePacer), the level a drag makes is glevel.js (handLevel, pure), and the kind-to-command mapping (what a kind sends,
-// its words, what its release does) is gcommand.js.
+// Size: 228 lines, over the 150 target, kept whole (Phase 10 checked): one press state machine. Its shared state is press (the
+// one press: target, samples, streaming, loop, sweep), lit (the target the hover lights) and frame (the charge ring's animation
+// frame); claim, move, up, cancel, hover, the HUD wiring and Escape all read or write that state in the same step. Moved out, each
+// with its own state or none: the stream pacing (gpacer.js: timer, beat, queued, lastSent), the drag level (glevel.js: pure), the
+// sends and their refusal count (ghand.js), the kind-to-command mapping (gcommand.js: pure). The rest cannot move without new shared
+// state: charging, clear and the release write press and the HUD in one step.
 import { policy } from '../policy.js';
 import { DIRS, capPct, charge, endMsg, escapeStep, impulseOf, moveThreshold, ring,
-  sendBuilt, streamMsg } from './gmodel.js';
+  streamMsg } from './gmodel.js';
 import { makePacer } from './gpacer.js';
+import { makeHand } from './ghand.js';
 import { handLevel } from './glevel.js';
 import { LABEL, clickDirOf, dirWordOf, headOf, liveSay, releaseOf, streamsIn } from './gcommand.js';
 import { analyse } from './gloop.js';
@@ -31,9 +35,8 @@ const BALL_ARROW = 30; // mm: the length of the ghost arrow over the ball or the
 export function attachGesture(v, loads, hud, picker, router, ctx) {
   const ui = (s) => ctx.ui?.(s);
   const S = () => ctx.state();
-  let press = null, lit = null, frame = 0, refusals = 0;
-  // a refused send (a value the row refuses, or the link is down) is the card's refusal, not a throw out of the press; refusals counts them
-  const hand = (make) => sendBuilt(make, ctx.send, (msg) => { refusals++; ctx.failed(msg); });
+  let press = null, lit = null, frame = 0;
+  const { hand, refused } = makeHand(ctx); // every send; a refusal is counted there (ghand.js)
   const pacer = makePacer(hand);
   const capOf = (T, which) => capPct(ctx.caps()[which][T.cap], S().pct); // the host's cap for the target, scaled
 
@@ -150,8 +153,8 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
   // the release: the level held, the gust sent, or the click's impulse. Its line is cleared after its sends, unless one of them was
   // refused: a refusal says its own line (failed → view.js result) and must stay there
   function gesturesEnd(e) {
-    const p = press, s = S(), n = refusals;
-    const settle = () => { if (refusals === n) hud.clearSay(); };
+    const p = press, s = S(), n = refused();
+    const settle = () => { if (refused() === n) hud.clearSay(); };
     const a = releaseOf({ kind: s.kind, shift: e.shiftKey, pushing: p.pushing, looped: !!p.loop });
     if (a === 'loop') { commitLoop(); return; }
     if (a === 'tap') { // a click: its impulse (a cap of 0 % sends nothing)
@@ -161,7 +164,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
       if (J > 0) hand(() => tapMsg(p.T, p.hit.xy, J, clickDir(p)));
       return;
     }
-    if (a === 'sine') { endPress(true); if (refusals === n) hud.result('No wiggle detected', 'bad'); return; }
+    if (a === 'sine') { endPress(true); if (refused() === n) hud.result('No wiggle detected', 'bad'); return; }
     if (a === 'gust') { // a gust: the level's size, along the level's direction
       const L = level(p, e);
       endPress(false);
