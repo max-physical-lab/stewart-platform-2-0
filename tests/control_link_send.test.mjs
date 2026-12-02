@@ -6,6 +6,7 @@ import test, { mock } from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 import { setVerbs } from '../web/control/verbmsg.js';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows();
 
 const sockets = [];
@@ -60,7 +61,7 @@ test('send goes out on a line that is up; down, it is refused to the page that s
     assert.equal(link.up(), true);
     link.send({ type: 'mode', mode: 'move' });
     cmd.run(link.send, 'sim', 'disturb', { kind: 'tap' });
-    assert.deepEqual(sock.sent, [{ type: 'mode', mode: 'move' }, { type: 'sim', action: 'disturb', kind: 'tap' }]);
+    assert.deepEqual(sock.sent.map(noAsk), [{ type: 'mode', mode: 'move' }, { type: 'sim', action: 'disturb', kind: 'tap' }]);
     sock.onclose(); // the host went away
     assert.equal(link.up(), false);
     link.send({ type: 'stream', target: [0, 0, 0, 0, 0, 0] });

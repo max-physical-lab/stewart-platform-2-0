@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -140,7 +141,7 @@ test('Enable waits with its reason while gated; Release stays (the host takes it
   assert.equal(locked(byLabel(c.root, 'Release')), false);
   byLabel(c.root, 'Release').dispatchEvent(new Event('click'));
   byLabel(c.root, 'Confirm release').dispatchEvent(new Event('click')); // two presses (power.js ARM_MS)
-  assert.deepEqual(sent, [{ type: 'power', action: 'release' }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'power', action: 'release' }]);
   c.gate(null);
   assert.equal(locked(byLabel(c.root, 'Enable')), false);
   assert.notEqual(byLabel(c.root, 'Enable').title, WHY.paused);

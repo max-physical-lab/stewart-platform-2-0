@@ -2,10 +2,12 @@
   {
     "msg": {
       "action": "enable",
+      "ask": 1,
       "type": "power"
     },
     "refusal": {
       "action": "enable",
+      "ask": 1,
       "message": "enable: the drives are not zeroed",
       "re": "power",
       "to": "page-1",
@@ -16,10 +18,12 @@
   {
     "msg": {
       "action": "release",
+      "ask": 2,
       "type": "power"
     },
     "refusal": {
       "action": "release",
+      "ask": 2,
       "message": "release: the drives are moving",
       "re": "power",
       "to": "page-1",
@@ -30,11 +34,13 @@
   {
     "msg": {
       "action": "reboot",
+      "ask": 3,
       "leg": 2,
       "type": "power"
     },
     "refusal": {
       "action": "reboot",
+      "ask": 3,
       "leg": 2,
       "message": "reboot: leg 2's drive is on",
       "re": "power",
@@ -46,11 +52,13 @@
   {
     "msg": {
       "action": "reboot",
+      "ask": 4,
       "leg": 1,
       "type": "power"
     },
     "refusal": {
       "action": "reboot",
+      "ask": 4,
       "leg": 1,
       "message": "dropped: a Release came after it",
       "re": "power",
@@ -61,12 +69,32 @@
   },
   {
     "msg": {
+      "action": "reboot",
+      "ask": 9,
+      "leg": 4,
+      "type": "power"
+    },
+    "refusal": {
+      "action": "reboot",
+      "ask": 9,
+      "leg": 4,
+      "message": "reboot: leg 4's drive is on",
+      "re": "power",
+      "to": "page-1",
+      "type": "refused",
+      "widget": "power.reboot"
+    }
+  },
+  {
+    "msg": {
       "action": "take",
+      "ask": 5,
       "type": "claim",
       "who": "bench"
     },
     "refusal": {
       "action": "take",
+      "ask": 5,
       "message": "another page holds the lease",
       "re": "claim",
       "to": "page-1",
@@ -76,10 +104,12 @@
   },
   {
     "msg": {
+      "ask": 6,
       "type": "claim",
       "who": "bench"
     },
     "refusal": {
+      "ask": 6,
       "message": "refused",
       "re": "claim",
       "to": "page-1",
@@ -89,10 +119,12 @@
   },
   {
     "msg": {
+      "ask": 7,
       "mode": "move",
       "type": "mode"
     },
     "refusal": {
+      "ask": 7,
       "message": "not while the machine is held",
       "re": "mode",
       "to": "page-1",
@@ -102,6 +134,7 @@
   },
   {
     "msg": {
+      "ask": 8,
       "target": [
         0,
         0,
@@ -113,6 +146,7 @@
       "type": "stream"
     },
     "refusal": {
+      "ask": 8,
       "message": "not in a stream mode",
       "re": "stream",
       "to": "page-1",

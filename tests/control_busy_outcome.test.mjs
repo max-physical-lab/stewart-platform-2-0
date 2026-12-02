@@ -43,7 +43,7 @@ test('endWord: done for a shown command, refused, timed out; the most recent of 
   inflight.resolve('script', 'shown');
   assert.equal(endWord('script'), 'done');
   inflight.begin('script', { name: 'a' });
-  inflight.refuse('script', null);
+  inflight.refuse('script', null, {}, inflight.get('script').ask);
   assert.equal(endWord('script'), 'refused');
   inflight.begin('script', { name: 'a' });
   inflight.resolve('script', 'timeout');
@@ -107,7 +107,7 @@ for (const outcome of OUTCOMES) {
     assert.equal(busy(run), true);
     await said('Run: planning…');
     if (outcome === 'shown') { confirmed({ host: { script: { name: 'sway', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
-    if (outcome === 'refused') inflight.refuse('script', null);
+    if (outcome === 'refused') inflight.refuse('script', null, {}, inflight.get('script').ask);
     if (outcome === 'timeout') inflight.resolve('script', 'timeout');
     await said(`Run ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);
     assert.equal(busy(run), false);
@@ -170,7 +170,7 @@ test('Take control of a lapsed lease (its key is claim, not claim.take): the end
   take.dispatchEvent(new Event('click'));
   assert.equal(busy(take), true, 'the one press of a lapsed lease asks (claim)');
   await said('Take control: taking…');
-  inflight.refuse('claim', null);
+  inflight.refuse('claim', null, {}, inflight.get('claim').ask);
   await said('Take control refused');
 });
 

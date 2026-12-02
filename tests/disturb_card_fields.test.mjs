@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -31,12 +32,12 @@ test('Apply sends the preset as the card shows it, and an edit sends only the fi
   const nodes = cfg.body.flatMap((n) => [n, ...n.querySelectorAll("*")]);
   const apply = nodes.find((n) => n.tagName === 'BUTTON' && n.textContent === 'Apply');
   apply.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'sim', action: 'disturb', kind: 'push', size: 10 }, 'no field edit: no field is sent (size is the cap)');
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'sim', action: 'disturb', kind: 'push', size: 10 }, 'no field edit: no field is sent (size is the cap)');
   const hold = nodes.find((n) => n.getAttribute?.('aria-label') === 'hold value');
   hold.value = '4';
   hold.dispatchEvent(new Event('input'));
   apply.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'sim', action: 'disturb', kind: 'push', size: 10, hold: 4 });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'sim', action: 'disturb', kind: 'push', size: 10, hold: 4 });
 });
 
 // Copy on the Disturb card is a kit button: locked until the host reports a load (its reason is the title). End loads is not

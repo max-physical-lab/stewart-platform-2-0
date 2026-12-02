@@ -51,9 +51,12 @@ const rebootRow = (prefix) => {
   return structuredClone(c.reboot);
 };
 
+// the wire's ask (proto/cmd.js) is not what these assert: the messages are compared without it
+const noAsk = ({ ask: _ask, ...m }) => m;
+
 test('power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
   c.frame(P('off'), ALLOW);
   const en = byVerb(c.root, 'power.enable');
@@ -73,7 +76,7 @@ test('power.enable: busy on the press frame; a second press is not sent; the fra
 
 test('power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
   c.frame(P('off'), ALLOW);
   const en = byVerb(c.root, 'power.enable');
@@ -93,7 +96,7 @@ test('power.enable: a host refusal ends the busy and the card says why; a lapse 
 test('power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off', () => {
   const sent = [];
   let t = 0;
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => t, later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => t, later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'release' }] });
   c.frame(P('on'), ALLOW);
   const rel = byVerb(c.root, 'power.release');
@@ -115,7 +118,7 @@ test('power.release: two presses (the first arms, no busy); the second is busy a
 
 test('power.reboot: the leg asked is busy until the frame shows it booted (no longer among the legs a reboot takes), else the host\x27s give-up (its TIMEOUT, then the page margin)', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
   c.frame(P('off'), { ...ALLOW, reboot: { legs: [2, 3] } });
   const r2 = byText(c.root, 'Reboot L2');
@@ -139,7 +142,7 @@ test('power.reboot: the leg asked is busy until the frame shows it booted (no lo
 test('power.reboot: the last leg to boot confirms: the host then writes its row as the string nothing_to_reboot, not an object', () => {
   // a single-leg reboot is the common case: when its leg boots no leg is left to take, and the host's row is that refusal's code
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
   c.frame(P('off'), { ...ALLOW, reboot: rebootRow('leg 2 disabled, angle unknown') });
   const r2 = byText(c.root, 'Reboot L2');
@@ -155,7 +158,7 @@ test('power.reboot: the last leg to boot confirms: the host then writes its row 
 test('claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it', () => {
   const sent = [];
   let t = 0;
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0 });
+  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -176,7 +179,7 @@ test('claim.take: two presses within ARM_MS send; busy on the sending press; the
 test('claim.take: another playground tab holding the lease does not end this page\'s busy; this page holding it (hello.you) does', () => {
   const sent = [];
   let t = 0;
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0 });
+  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -196,7 +199,7 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
   let t = 0;
   const laters = [];
   const later = (fn, ms) => laters.push({ fn, ms }); // the label's one-shot revert (no standing timer for it)
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0, later });
+  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0, later });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -218,7 +221,7 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
 
 test('Run: press is busy on the same frame with planning…; a second press is not sent; Stop stays pressable while it certifies', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(noAsk(m)));
   c.configure({ sway: 'sways', fast: 'fast' });
   const run = byVerb(c.root, 'script'), stop = byVerb(c.root, 'stopScript');
   click(run);
@@ -262,7 +265,7 @@ test('Run: the running script ends the busy (certified and started); a refusal e
   assert.equal(busy(run), false, 'running: idle');
   assert.equal(run.textContent, 'Run');
   click(run);
-  inflight.refuse('script', null);
+  inflight.refuse('script', null, {}, inflight.get('script').ask);
   c.failed('script refused: the way is not certified');
   assert.equal(busy(run), false);
   assert.match(c.root.textContent, /the way is not certified/, 'refused: the words on the script card');
@@ -270,7 +273,7 @@ test('Run: the running script ends the busy (certified and started); a refusal e
 
 test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
   const sent = [];
-  const p = movePanel({ running: () => true, go: (target, speed) => cmd.run((m) => sent.push(m), 'move', null, { target, speed }),
+  const p = movePanel({ running: () => true, go: (target, speed) => cmd.run((m) => sent.push(noAsk(m)), 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
   p.verdict('clear');
@@ -298,9 +301,9 @@ test('Run: the way home shows as going home (the host holds elapsed at 0 until t
 
 test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press', () => {
   const sent = [];
-  const sc = scriptCard((m) => sent.push(m));
+  const sc = scriptCard((m) => sent.push(noAsk(m)));
   sc.configure({ sway: 'sways' });
-  const pc = powerCard(desk, (m) => sent.push(m), { clock: () => CLK.now(), later: () => 0 });
+  const pc = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   pc.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'stop' }] });
   pc.frame(P('on'), ALLOW);
   const stop = byVerb(sc.root, 'stopScript'), run = byVerb(sc.root, 'script'), estop = byVerb(pc.root, 'power.stop');
@@ -319,7 +322,7 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
   CLK.advance(policy.inflight.stopRepeat);
   click(stop);
   assert.equal(stops(), 3, 'Stop is sent while Run asks');
-  inflight.refuse('stopScript', null); // the host refused it: the next press is sent at once
+  inflight.refuse('stopScript', null, {}, inflight.get('stopScript').ask); // the host refused it: the next press is sent at once
   click(stop);
   assert.equal(stops(), 4, 'a refused Stop does not collapse the next press');
   assert.equal(busy(run), true, 'Run still asks: Stop did not end it');
@@ -327,7 +330,7 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
 
 test('Run: a second press the store holds back keeps the certification the frames showed (cleared only by a Run that is sent)', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(noAsk(m)));
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);
@@ -344,7 +347,7 @@ test('Run: a second press the store holds back keeps the certification the frame
 
 test('Run: a new Run\x27s press shows planning, not the last Run\x27s certification percent (a certification belongs to the Run that asked)', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(noAsk(m)));
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);

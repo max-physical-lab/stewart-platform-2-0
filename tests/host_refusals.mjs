@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { makeRefusals } from '../web/control/refusals.js';
 import { bindAll } from '../web/control/window/defineWindow.js';
 import { WINDOWS } from '../web/control/window/registry.js';
+import { askKey, inflight } from '../web/control/proto/inflight.js';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/refusals.json', import.meta.url), 'utf8'));
 
@@ -27,9 +28,11 @@ const handlers = Object.fromEntries(Object.keys(WINDOWS).map((id) => [id, {
 const windows = bindAll(handlers);
 const page = makeRefusals({ windows, fallback: (text) => placed.push({ id: 'now', text }), mode: () => 'idle' });
 
-/** The host refuses the command, and the page routes the refusal (its ask ends with the host's keys). */
-export function refuseByHost(msg) {
-  const r = hostRefusal(msg);
+/** The host refuses the command, and the page routes the refusal (its ask ends with the host's keys). The host echoes the ask the page
+ *  sent (its sequence, the store's entry for the command); `over` replaces fields of the refusal (a test's stale or missing `ask`). */
+export function refuseByHost(msg, over = {}) {
+  const asked = inflight.get(askKey(msg.type, msg.action ?? null, msg))?.ask;
+  const r = { ...hostRefusal(msg), ...(asked === undefined ? {} : { ask: asked }), ...over };
   page.refused(r);
   return r;
 }

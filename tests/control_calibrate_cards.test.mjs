@@ -6,6 +6,7 @@ import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { install } from './dom.mjs';
 import './control_rows.mjs'; // a fresh in-flight store per test
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
@@ -30,9 +31,9 @@ test('the legs card sends the zero, current and trim verbs in the host shape', (
   byWidget(card.root, 'cal-trim-2-').dispatchEvent(new Event('click'));
   byWidget(card.root, 'cal-trim-0+').dispatchEvent(new Event('click'));
   assert.equal(byVerb(card.root, 'calrun.signoff').length, 0, 'no sign-off');
-  assert.deepEqual(sent[0], { type: 'calrun', action: 'zero.apply', source: 'manual', legs: 'all', expect_rev: 7 });
-  assert.deepEqual(sent[1], { type: 'calrun', action: 'trim', leg: 2, deg: -0.1 });
-  assert.deepEqual(sent[2], { type: 'calrun', action: 'trim', leg: 0, deg: 0.1 });
+  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'zero.apply', source: 'manual', legs: 'all', expect_rev: 7 });
+  assert.deepEqual(noAsk(sent[1]), { type: 'calrun', action: 'trim', leg: 2, deg: -0.1 });
+  assert.deepEqual(noAsk(sent[2]), { type: 'calrun', action: 'trim', leg: 0, deg: 0.1 });
 });
 
 test('the legs card shows the host’s per-leg values, and a dash where the host has none', () => {
@@ -56,7 +57,7 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   const diffs = byVerb(card.root, 'cal.diff');
   assert.equal(diffs.length, 2);
   diffs[0].dispatchEvent(new Event('click')); // rev 7: the newest first
-  assert.deepEqual(sent[0], { type: 'cal', action: 'diff', a: 6, b: 7 });
+  assert.deepEqual(noAsk(sent[0]), { type: 'cal', action: 'diff', a: 6, b: 7 });
   // the picked row is marked by aria-current (the kit's state for a row), never a class .on; a second pick moves the mark
   const rows = [card.root, ...card.root.querySelectorAll("*")].filter((n) => n.tagName === 'LI');
   assert.equal(rows[0].getAttribute('aria-current'), 'true', 'rev 7 is marked');
@@ -68,7 +69,7 @@ test('the history card reads the revs newest first, diffs a rev against the one 
   restore.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 1, 'the first press only arms it');
   restore.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[1], { type: 'calrun', action: 'restore', rev: 7, expect_rev: 7 });
+  assert.deepEqual(noAsk(sent[1]), { type: 'calrun', action: 'restore', rev: 7, expect_rev: 7 });
 });
 
 test('a second pick moves the row mark: the old row loses aria-current, the new one has it', () => {
@@ -146,15 +147,15 @@ test('Vision shows when the board is not detected, the per-leg table Off, the ti
   assert.equal(off.hidden, false);
   assert.equal(live.hidden, true);
   [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.measure').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision.measure' });
   const sw = [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.live');
   sw.children[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.live', on: true });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision.live', on: true });
   v.update({ live: true, busy: true, last: row({ at: 101 }), rows: [row({ at: 101 })], trust_px: 2 });
   assert.equal(off.hidden, true);
   assert.equal(live.hidden, false);
   v.read();
-  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision', since: 101 }, 'the rows after the last one seen');
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision', since: 101 }, 'the rows after the last one seen');
 });
 
 test('Vision says τ (measured, or not, and why a try failed) and each Live row\'s speed, σ and trust; Measure τ asks the host', () => {
@@ -163,7 +164,7 @@ test('Vision says τ (measured, or not, and why a try failed) and each Live row\
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: null } });
   assert.match(v.root.textContent, /τ not measured/);
   [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'cal.vision.tau').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.tau' });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision.tau' });
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, tau: { s: 0, sd_s: null, lag: { ok: false, why: 'constant velocity' } } });
   assert.match(v.root.textContent, /last try: constant velocity/);
   const moving = row({ at: 102, sigma_deg: 0.4, speed_deg_s: 12, tau_known: true, trusted: false });
@@ -177,13 +178,13 @@ test('Vision Follow asks the host to trim from Live (calrun.vision.follow) and s
   const v = visionCal({ send: (m) => sent.push(m) });
   const btn = [...v.root.querySelectorAll("*")].find((n) => n.getAttribute?.('data-verb') === 'calrun.vision.follow');
   btn.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'vision.follow', on: true });
   const follow = { on: true, counts: { applied: 2, used: 12 }, events: [{ at: 100, legs: [2, 4], deg: [3.97, -0.31] }] };
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow });
   assert.equal(btn.getAttribute('aria-pressed'), 'true');
   assert.match(v.root.textContent, /Follow on · 2 corrections from 12 trusted rows · last: .* L2 \+3\.97° L4 −0\.31°/);
   btn.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'vision.follow', on: false });
 });
 
 test('the Fit button\'s widget follows the fit step', () => {
@@ -209,7 +210,7 @@ test('the run current is a number box that keeps what is typed: 1025 is sent as 
   ma.value = '1025';
   ma.dispatchEvent(new Event('change'));
   set.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1025 });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'current', ma: 1025 });
   ma.value = '3500';
   ma.dispatchEvent(new Event('change'));
   const before = sent.length;
@@ -232,7 +233,7 @@ test('a running measurement locks Measure and Calibrate with a reason (kit lock,
   v.update({ live: false, busy: false, last: null, rows: [], trust_px: 2, progress: null });
   assert.equal(measure.getAttribute('aria-disabled'), null, 'unlocked when the host is idle');
   measure.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'cal', action: 'vision.measure' });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'cal', action: 'vision.measure' });
 });
 
 // the bare kit controls (a hidden label): the root is the input or select itself, with the caller's class and aria-label, and it sits
@@ -290,7 +291,7 @@ test('an emptied run-current box refills on change (the kit paints the value in 
   ma.dispatchEvent(new Event('blur'));
   assert.equal(sent.filter((m) => m.action === 'current').length, 0, 'blur: not sent');
   set.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 1000 }, 'Set after the refill sends the refilled value');
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'current', ma: 1000 }, 'Set after the refill sends the refilled value');
   assert.equal(sent.filter((m) => m.action === 'current').length, 1, 'one current message in all');
 });
 
@@ -307,7 +308,7 @@ test('a blank box, then a retyped 500: Set sends 500', () => {
   ma.dispatchEvent(new Event('input'));
   ma.dispatchEvent(new Event('change'));
   set.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'current', ma: 500 });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'current', ma: 500 });
 });
 
 // the kit's toggle flips aria-pressed on the press; the card puts the host's state back at once: until the host's reply says otherwise the
@@ -319,12 +320,12 @@ test('Vision Follow: a press shows the host state still (the kit flip is reverte
   assert.equal(btn.getAttribute('aria-pressed'), 'false');
   btn.dispatchEvent(new Event('click'));
   assert.equal(btn.getAttribute('aria-pressed'), 'false', 'press with the host off: still off');
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: true });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'vision.follow', on: true });
   v.update({ live: true, busy: false, last: null, rows: [], trust_px: 2, follow: { on: true, counts: { applied: 0, used: 0 }, events: [] } });
   assert.equal(btn.getAttribute('aria-pressed'), 'true');
   btn.dispatchEvent(new Event('click'));
   assert.equal(btn.getAttribute('aria-pressed'), 'true', 'press with the host on: still on');
-  assert.deepEqual(sent.at(-1), { type: 'calrun', action: 'vision.follow', on: false });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'calrun', action: 'vision.follow', on: false });
 });
 
 // the fit step list is the row's enum: a new list of the SAME length (other steps) replaces the options and the Fit tag follows the

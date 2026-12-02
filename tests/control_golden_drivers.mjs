@@ -394,14 +394,14 @@ export const drivers = {
 
   'move.go': () => {
     const { link, wire } = line();
-    const m = movePanel({ running: link.up, go: (target, speed) => link.send({ type: 'move', target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
+    const m = movePanel({ running: link.up, go: (target, speed) => cmd.run(link.send, 'move', null, { target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
     m.verdict('clear');
     m.tail[1].dispatchEvent(new Event('click'));
     return wire();
   },
 
   // main.js is one closure (the 3D app): these replay its call; main.js must still contain the pinned call (the table's `pin`)
-  stream: () => { const { link, wire } = line(); link.send({ type: 'stream', target: POSE }); return wire(); },
+  stream: () => { const { link, wire } = line(); cmd.run(link.send, 'stream', null, { target: POSE }); return wire(); },
   ranges: () => { const { link, wire } = line(); askRanges({ ...RANGES_ASK, isPaused: false, wanted: paused(), send: link.send }); return wire(); },
   'ranges.paused': () => { const { link, wire } = line(); askRanges({ ...RANGES_ASK, isPaused: true, wanted: paused(), send: link.send }); return wire(); },
   mode: () => { const { link, wire } = line(); cmd.run(link.send, 'mode', null, { mode: 'stream' }); return wire(); },

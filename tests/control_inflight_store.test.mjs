@@ -104,7 +104,7 @@ test('link.js stamps each frame on arrival (before playout holds it), so the sto
 test('a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row', () => {
   let p = null;
   p = movePanel({ running: () => true,
-    go: (target, speed) => cmd.run(() => { inflight.refuse('move'); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
+    go: (target, speed) => cmd.run((m) => { inflight.refuse('move', null, {}, m.ask); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
   p.verdict('clear');

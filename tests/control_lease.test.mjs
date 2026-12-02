@@ -5,6 +5,7 @@ import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -36,21 +37,21 @@ test('Take control: two presses within ARM_MS hand it over; one press claims a l
   l.frame(F(7, 4));
   assert.equal(take.hidden, false);
   take.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, []);
+  assert.deepEqual(sent.map(noAsk), []);
   assert.equal(take.textContent, 'Confirm take');
   t += ARM_MS + 1;
   take.dispatchEvent(new Event('click')); // too late: armed anew
-  assert.deepEqual(sent, []);
+  assert.deepEqual(sent.map(noAsk), []);
   t += 100;
   take.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [{ type: 'claim', action: 'take', who: WHO }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'claim', action: 'take', who: WHO }]);
   l.frame(F(7, 0));
   const before = sent.length;
   take.dispatchEvent(new Event('click')); // the take still waits (no frame showed us holding): busy, its press is swallowed
   assert.equal(sent.length, before, 'a press while the take waits does not re-send');
   inflight.clear(); // the take's wait lapses here (no frame or reply came)
   take.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), { type: 'claim', who: WHO });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'claim', who: WHO });
   l.frame(F(3));
   assert.equal(take.hidden, true, 'mine: nothing to take');
 });
@@ -65,7 +66,7 @@ test('the renewal: a claim each leaseRenewS while this page drives and is visibl
   l.frame(F(7));
   assert.equal(sent.length, 0);
   l.frame(F(3));
-  assert.deepEqual(sent, [{ type: 'claim', who: WHO }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'claim', who: WHO }]);
   t += 500; ticks[0]();
   assert.equal(sent.length, 1, 'not before leaseRenewS');
   t += 600; ticks[0]();

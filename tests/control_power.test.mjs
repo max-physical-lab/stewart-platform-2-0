@@ -14,6 +14,8 @@ const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight, STOP_UNANSWERED } = await import('../web/control/proto/inflight.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
+// the wire's ask sequence (proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it
+const withoutAsk = ({ ask: _ask, ...m }) => m;
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 // a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
@@ -24,10 +26,10 @@ const HELLO = { powerWords: { already_on: 'the drives are on', moving: 'the plat
 
 function card() {
   let t = 0;
-  const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => t, later: () => 0 });
+  const sent = [], asks = []; // sent: the messages without their ask (asks: each ask's sequence, proto/cmd.js)
+  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); asks.push(m.ask); }, { clock: () => t, later: () => 0 });
   c.hello(HELLO);
-  return { c, sent, tick: (ms) => { t += ms; } };
+  return { c, sent, asks, tick: (ms) => { t += ms; } };
 }
 
 test('what may run is the host\'s: a code disables its button and titles it with the host\'s words', () => {
@@ -67,7 +69,7 @@ test('no Force… on the card: a release has no pose guard to force', () => {
 test('E-stop with the link down: pressable, the refusal is shown where it is pressed, nothing is queued (DV8)', () => {
   const sent = [];
   const down = createGate(() => ({ up: false, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
-  const c = powerCard(desk, (m) => { sent.push(m); return false; }, { clock: () => 0, later: () => 0, gate: down });
+  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return false; }, { clock: () => 0, later: () => 0, gate: down });
   c.hello(HELLO);
   c.frame(P('off'), ON);
   const stop = byLabel(c.root, 'E-stop');
@@ -109,15 +111,15 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   byLabel(c.root, 'Enable').dispatchEvent(new Event('click'));
   byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
   byLabel(c.root, 'Release').dispatchEvent(new Event('click')); tick(100); byLabel(c.root, 'Confirm release').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, want((m) => m.type === 'power'));
+  assert.deepEqual(sent.map(withoutAsk), want((m) => m.type === 'power'));
   const { makeLease } = await import('../web/control/lease.js');
   const claims = [];
-  const l = makeLease({ send: (m) => claims.push(m), visible: () => true, every: () => 0 });
+  const l = makeLease({ send: (m) => claims.push(withoutAsk(m)), visible: () => true, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   l.frame({ lease: { holder: 3, who: 'playground', ttl: 5 } });
-  assert.deepEqual(claims, want((m) => m.type === 'claim'));
+  assert.deepEqual(claims.map(withoutAsk), want((m) => m.type === 'claim'));
   const { scriptCard } = await import('../web/control/scriptcard.js');
-  const s = [], sc = scriptCard((m) => s.push(m));
+  const s = [], sc = scriptCard((m) => s.push(withoutAsk(m)));
   sc.configure({ sway: 'sways' });
   byLabel(sc.root, 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(s, want((m) => m.type === 'stopScript'));
@@ -137,7 +139,7 @@ test('a lock is never an empty reason: a host word that is empty gives the fixed
 test('silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again', async () => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const sent = [];
-  const c = powerCard(desk, (m) => { sent.push(m); return true; }, { clock: () => 0, later: () => 0 });
+  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return true; }, { clock: () => 0, later: () => 0 });
   c.hello(HELLO);
   c.frame(P('on'), ON);
   const stop = byLabel(c.root, 'E-stop');
@@ -156,7 +158,7 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const sent = [];
-  const card = scriptCard((m) => { sent.push(m); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
+  const card = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
   card.configure({});
   card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
@@ -233,7 +235,7 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
   try {
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sent = [];
-    const sc = scriptCard((m) => { sent.push(m); return true; }, gate);
+    const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, gate);
     sc.configure({});
     const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
     stop().dispatchEvent(new Event('click'));
@@ -295,7 +297,7 @@ test('Confirm landing on an on machine stays locked: the card repaints without u
   const facts = { up: true, paused: false, lead: null, readiness: null, state: 'on' };
   const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0, gate });
+  const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
   c.hello(HELLO);
   c.failed('no last_q: the host has no reference'); // shows the landing row
   c.frame(P('on'), ON);
@@ -380,4 +382,30 @@ test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue 
     inflight.arrive(f); inflight.frame(f); sc.frame(f);
     assert.equal(alertText(sc.root), '', 'a shown Stop clears it');
   } finally { restore(); }
+});
+
+// M5: the legs list rebuilds (a leg joins or leaves) keep each listed leg's own button: its node, its busy wait and its focus. The
+// rebuild moves nodes only where their order changed; a gone leg's node is removed; a new leg is made in leg order.
+test('M5: a legs rebuild keeps a listed leg\'s button (node, busy wait, focus); a gone leg leaves; a new leg is made in leg order', () => {
+  const { c, sent } = card();
+  document.body.append(c.root);
+  try {
+    c.frame(P('fault'), { ...ON, reboot: { legs: [2, 4] } });
+    const legOf = (i) => [...c.root.querySelectorAll('button')].find((b) => b.title.startsWith(`boot leg ${i}'s`)); // by its title: a busy button shows its wait, not its label
+    const l2 = legOf(2), l4 = legOf(4);
+    l2.dispatchEvent(new Event('click'));
+    assert.deepEqual(sent.at(-1), { type: 'power', action: 'reboot', leg: 2 }, 'the press sends leg 2');
+    assert.equal(l2.textContent, 'rebooting…', 'leg 2 asks: its button shows the wait');
+    l4.focus();
+    c.frame(P('fault'), { ...ON, reboot: { legs: [2, 4, 5] } }); // a leg joins
+    assert.ok(legOf(2) === l2, 'leg 2 keeps its node'); // identity, not deepEqual: a DOM diff prints forever
+    assert.ok(legOf(4) === l4, 'leg 4 keeps its node');
+    assert.equal(l2.textContent, 'rebooting…', 'leg 2 keeps its busy wait across the rebuild');
+    assert.ok(document.activeElement === l4, 'leg 4 keeps its focus across the rebuild');
+    const order = [...c.root.querySelectorAll('button')].map((b) => /^boot leg (\d+)'s/.exec(b.title)?.[1]).filter((x) => x !== undefined);
+    assert.deepEqual(order, ['2', '4', '5'], 'leg order; the new leg is made');
+    c.frame(P('fault'), { ...ON, reboot: { legs: [4, 5] } }); // leg 2 leaves
+    assert.ok(l2.isConnected === false, 'a gone leg\'s node is removed');
+    assert.ok(legOf(4) === l4, 'leg 4 still the same node');
+  } finally { c.root.remove(); }
 });

@@ -16,14 +16,15 @@ PAGE = "page-1"
 
 # (command as the page sends it, the host's words for its refusal)
 CASES = [
-    ({"type": "power", "action": "enable"}, "enable: the drives are not zeroed"),
-    ({"type": "power", "action": "release"}, "release: the drives are moving"),
-    ({"type": "power", "action": "reboot", "leg": 2}, "reboot: leg 2's drive is on"),
-    ({"type": "power", "action": "reboot", "leg": 1}, "dropped: a Release came after it"),
-    ({"type": "claim", "action": "take", "who": "bench"}, "claim: another page holds the lease"),
-    ({"type": "claim", "who": "bench"}, "claim: refused"),
-    ({"type": "mode", "mode": "move"}, "mode: not while the machine is held"),
-    ({"type": "stream", "target": [0, 0, 0, 0, 0, 0]}, "stream: not in a stream mode"),
+    ({"type": "power", "action": "enable", "ask": 1}, "enable: the drives are not zeroed"),
+    ({"type": "power", "action": "release", "ask": 2}, "release: the drives are moving"),
+    ({"type": "power", "action": "reboot", "leg": 2, "ask": 3}, "reboot: leg 2's drive is on"),
+    ({"type": "power", "action": "reboot", "leg": 1, "ask": 4}, "dropped: a Release came after it"),
+    ({"type": "power", "action": "reboot", "leg": 4, "ask": 9}, "reboot: leg 4's drive is on"),
+    ({"type": "claim", "action": "take", "who": "bench", "ask": 5}, "claim: another page holds the lease"),
+    ({"type": "claim", "who": "bench", "ask": 6}, "claim: refused"),
+    ({"type": "mode", "mode": "move", "ask": 7}, "mode: not while the machine is held"),
+    ({"type": "stream", "target": [0, 0, 0, 0, 0, 0], "ask": 8}, "stream: not in a stream mode"),
 ]
 
 

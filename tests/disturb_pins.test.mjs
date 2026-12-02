@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -35,5 +36,5 @@ test('pressing the chip sends the undisturb of its load', () => {
   const { p, host } = pins(sent);
   p.frame({ events: [{ live: true, kind: 'weight', id: 7, t0: 1, say: 'a weight', label: 'weight' }] }, null);
   host.querySelectorAll('button')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [{ type: 'sim', action: 'undisturb', id: 7 }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'sim', action: 'undisturb', id: 7 }]);
 });

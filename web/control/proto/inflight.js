@@ -111,8 +111,9 @@ const realClock = {
 /** A store of in-flight commands on `clock` ({now(), after(ms, fn) → cancel}). */
 export function makeInflight(clock = realClock) {
   let clk = clock;
-  const map = new Map(); // key -> {state, values, t0, stop, seen, pre}
+  const map = new Map(); // key -> {state, values, ask, t0, stop, seen, pre}
   let arrived = 0; // the stamp of the last frame received (arrive)
+  let ownAsk = 0; // the sequence of an ask the store makes itself (a begin with no ask: a test, or a caller that sends nothing)
   let lastScript = null; // the last frame's run ({name, elapsed, T}) or null: a press records it as its pre (a run already live)
   const stamps = new WeakMap(); // frame -> its stamp: kept off the frame, so a recorded or copied frame carries nothing of the page's
   const subs = new Set();
@@ -132,18 +133,18 @@ export function makeInflight(clock = realClock) {
     e.stop?.();
     e.stop = clk.after(Math.max(0, policy.inflight.planning - (clk.now() - e.t0)), () => { if (map.get(key) === e) end(key, 'timeout'); });
   };
-  const get = (key) => { const e = map.get(key); return e ? { key, state: e.state, values: e.values, t0: e.t0 } : null; };
+  const get = (key) => { const e = map.get(key); return e ? { key, state: e.state, values: e.values, t0: e.t0, ask: e.ask } : null; };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
   const api = {
     /** Marks the command asking (cmd.run, before its send). false: it already asks with these values and does not rearm: not sent again. */
-    begin(key, values = {}) {
+    begin(key, values = {}, ask = ++ownAsk) { // a caller that sends the command passes its ask's sequence (cmd.run); else the store's own
       const cur = map.get(key);
       if (cur?.state === 'asking' && !confirmOf(key).rearm && same(cur.values, values)) return false;
       // a Stop or E-stop: its previous press still unanswered and younger than stopRepeat is the same press (a burst); nothing else gates it
       if (cur?.state === 'asking' && confirmOf(key).stop && clk.now() - cur.t0 < policy.inflight.stopRepeat) return false;
       cur?.stop?.();
-      const e = { state: 'asking', values, t0: clk.now(), stop: null, seen: arrived, ran: false, pre: lastScript };
+      const e = { state: 'asking', values, ask, t0: clk.now(), stop: null, seen: arrived, ran: false, pre: lastScript };
       const ms = policy.inflight[confirmOf(key).timeout];
       e.stop = clk.after(ms, () => { if (map.get(key) === e) end(key, 'timeout'); });
       map.set(key, e);
@@ -174,10 +175,15 @@ export function makeInflight(clock = realClock) {
     },
     /** The host's reply to the command (a `by: 'reply'` command): shown. */
     reply(key) { if (confirmOf(key).by === 'reply') end(key, 'shown'); },
-    /** The host refused the command: refused (a refusal of a command not asking is nothing to end). */
-    /** The host refused the command: refused. Its refusal names the ask (hwc's and the host's routing keys: the action, a reboot's leg;
-     *  host/contract/verbs.py refusal), so it ends exactly that ask. A refusal that names no ask ends nothing (the wait lapses). */
-    refuse(type, action = null, values = {}) { return end(askKey(type, action, values), 'refused'); },
+    /** The host refused the command: refused. Its refusal names the ask (the routing keys: the action, a reboot's leg; and `ask`, the
+     *  sequence cmd.run stamped, echoed by host/contract/verbs.py refusal), so it ends exactly that ask. A refusal with no ask, or with
+     *  the seq of an older ask of the same key, ends nothing (the wait lapses). */
+    refuse(type, action = null, values = {}, ask = null) {
+      const key = askKey(type, action, values);
+      const e = map.get(key);
+      if (!Number.isInteger(ask) || ask < 1 || e?.ask !== ask) return false; // an older ask's refusal (or one with no ask) ends nothing
+      return end(key, 'refused');
+    },
     /** Ends the wait with an outcome (tests, and the page's own ends): shown | refused | timeout. */
     resolve(key, outcome) { return end(key, outcome); },
     /** The page stops waiting for the command with no outcome (a mode change, a new session, a send that threw). */

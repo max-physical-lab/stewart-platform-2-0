@@ -40,7 +40,7 @@ test('a host refusal ends exactly its leg\'s ask, whichever leg was asked first:
   const s = makeInflight(fakeClock());
   s.begin('power.reboot.1', { leg: 1 });
   s.begin('power.reboot.2', { leg: 2 });
-  s.refuse('power', hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).action, { leg: hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).leg });
+  s.refuse('power', hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).action, { leg: hostRefusal({ type: 'power', action: 'reboot', leg: 2 }).leg }, s.get('power.reboot.2').ask);
   assert.equal(s.get('power.reboot.2').state, 'refused');
   assert.equal(s.get('power.reboot.1').state, 'asking', 'the older leg is not blamed: it still asks');
 });
@@ -78,7 +78,7 @@ test('a refusal of a same-name Run still wins: the wait ends refused and the new
   const s = makeInflight(clk);
   s.frame({ host: { script: { name: 'sway', elapsed: 30, T: 60 } } });
   s.begin('script', { name: 'sway' });
-  s.refuse('script');
+  s.refuse('script', null, {}, s.get('script').ask);
   clk.advance(200);
   s.frame({ host: { script: { name: 'sway', elapsed: 0.2, T: 60 } } });
   assert.equal(s.get('script').state, 'refused');

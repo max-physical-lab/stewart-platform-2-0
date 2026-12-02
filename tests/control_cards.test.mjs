@@ -7,6 +7,7 @@ import { useVerbRows, confirmed } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { inflight } from '../web/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 beforeEach(() => inflight.clear()); // each test is a fresh page
 
@@ -25,14 +26,14 @@ test('Run while another page\'s script is still going: that script is not this o
   c.configure({ sway: 'sways', fast: 'fast' });
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   button(c.root, 'Run').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [{ type: 'script', name: 'sway' }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'script', name: 'sway' }]);
   c.frame(frame(running('fast', 1))); // the other page's, until the host takes this one over
   c.frame(frame(running('fast', 1.02)));
   c.frame(frame(running('sway', 0.2))); // this one is running
   c.frame(frame(running('sway', 5.2))); // ended, the rest elapsed: looped
   assert.equal(sent.length, 1);
   c.frame(frame(running('sway', 5.6)));
-  assert.deepEqual(sent.at(-1), { type: 'script', name: 'sway' });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'script', name: 'sway' });
   assert.equal(sent.length, 2);
 });
 
@@ -60,7 +61,7 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
   c.frame(POWER('enabling'));
   assert.equal(said(c.root).textContent, '');
   button(c.root, 'E-stop').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent, [{ type: 'power', action: 'stop' }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'power', action: 'stop' }]);
 });
 
 test('a refusal on the Power card is not overwritten when the gate\'s reason changes: the lock has its own line', () => {

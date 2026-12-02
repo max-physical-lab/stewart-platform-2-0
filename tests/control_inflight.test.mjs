@@ -88,7 +88,7 @@ test('asking â†’ refused when the host refuses the command (refuse(type, action)
     const [type, action] = split(key);
     const ask = askKey(type, action, CASE[key].values); // the key the page asks under (a reboot's leg included)
     s.begin(ask, CASE[key].values);
-    assert.equal(s.refuse(type, action, CASE[key].values), true, `${key}: the refusal ends it`);
+    assert.equal(s.refuse(type, action, CASE[key].values, s.get(ask).ask), true, `${key}: the refusal ends it`);
     assert.equal(s.get(ask).state, 'refused', key);
     assert.equal(s.askedValues(ask), null, `${key}: a refused command shows nothing of its own`);
   }
@@ -122,7 +122,7 @@ test('subscribers hear each change of a command (begin, shown, refused, timeout,
   const clk = fakeClock(), s = makeInflight(clk), heard = [];
   const off = s.on((key, e) => heard.push([key, e?.state ?? null]));
   s.begin('mode', { mode: 'move' }); s.frame({ host: { mode: 'move' } });
-  s.begin('mode', { mode: 'idle' }); s.refuse('mode');
+  s.begin('mode', { mode: 'idle' }); s.refuse('mode', null, {}, s.get('mode').ask);
   s.begin('sim.pause', { on: true }); clk.advance(policy.inflight.ask);
   s.begin('move', {}); s.drop('move');
   off();
@@ -154,9 +154,10 @@ test('the host\'s refusal ends the wait where its words are shown (refusals.js â
   const { makeRefusals } = await import('../web/control/refusals.js');
   const r = makeRefusals({ windows: new Map(), fallback() {}, mode: () => 'idle' }); // no window: the Now panel
   inflight.clear();
-  cmd.run(() => {}, 'sim', 'pause', { on: true });
+  let sent = null;
+  cmd.run((m) => { sent = m; }, 'sim', 'pause', { on: true });
   assert.equal(inflight.get('sim.pause').state, 'asking');
-  r.refused({ re: 'sim', action: 'pause', message: 'the simulation is paused: Resume first' });
+  r.refused({ re: 'sim', action: 'pause', ask: sent.ask, message: 'the simulation is paused: Resume first' }); // the host echoes the ask
   assert.equal(inflight.get('sim.pause').state, 'refused');
 });
 
@@ -213,7 +214,7 @@ test('a refusal ends a Stop wait, so the next press sends at once (no collapse b
   const clk = fakeClock(), s = makeInflight(clk);
   assert.equal(s.begin('stopScript', {}), true);
   clk.advance(10);
-  assert.equal(s.refuse('stopScript'), true);
+  assert.equal(s.refuse('stopScript', null, {}, s.get('stopScript').ask), true);
   assert.equal(s.begin('stopScript', {}), true, 'refused: the next press is sent');
   clk.advance(5);
   s.reply('power.stop'); // not asking: a reply ends nothing

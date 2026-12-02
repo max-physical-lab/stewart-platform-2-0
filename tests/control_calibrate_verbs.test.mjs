@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { install } from './dom.mjs';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }; // (the vision timeline's charts size themselves with one)
@@ -39,8 +40,8 @@ test('the job card builds the fit from the row: its steps are the row’s enum (
   const recs = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute('aria-label') === 'recordings');
   recs.value = 'a,b';
   byVerb(card.root, 'calrun.fit')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[0], want('calrun', 'fit', { step: 'geom', recs: 'a,b' }));
-  assert.deepEqual(sent[0], { type: 'calrun', action: 'fit', step: 'geom', recs: 'a,b' });
+  assert.deepEqual(noAsk(sent[0]), want('calrun', 'fit', { step: 'geom', recs: 'a,b' }));
+  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'fit', step: 'geom', recs: 'a,b' });
 });
 
 test('the lens record sends the row’s default seconds (120; bounds 1..600 published) and the name it is given', () => {
@@ -52,29 +53,29 @@ test('the lens record sends the row’s default seconds (120; bounds 1..600 publ
   const name = [card.root, ...card.root.querySelectorAll("*")].find((n) => n.getAttribute('aria-label') === 'lens name');
   name.value = 'lens-a';
   byVerb(card.root, 'calrun.lens.record')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[0], want('calrun', 'lens.record', { name: 'lens-a' }));
-  assert.deepEqual(sent[0], { type: 'calrun', action: 'lens.record', name: 'lens-a', seconds: 120 });
+  assert.deepEqual(noAsk(sent[0]), want('calrun', 'lens.record', { name: 'lens-a' }));
+  assert.deepEqual(noAsk(sent[0]), { type: 'calrun', action: 'lens.record', name: 'lens-a', seconds: 120 });
 });
 
 test('the legs card’s status read is the row’s message', () => {
   const sent = [];
   const card = legsCard({ send: (m) => sent.push(m), rev: () => 7 });
   byWidget(card.root, 'cal-header').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[0], want('cal', 'status'));
+  assert.deepEqual(noAsk(sent[0]), want('cal', 'status'));
 });
 
 test('the history card’s reads, diff and restore are the rows’ messages', () => {
   const sent = [];
   const card = historyCard({ send: (m) => sent.push(m), rev: () => 7 });
   byWidget(card.root, 'cal-history').dispatchEvent(new Event('click')); // Reload
-  assert.deepEqual(sent[0], want('cal', 'history', { limit: 50 }));
+  assert.deepEqual(noAsk(sent[0]), want('cal', 'history', { limit: 50 }));
   card.set([{ rev: 6, reason: 'zero', keys: ['zero'] }, { rev: 7, reason: 'trim', keys: ['trim_pending'] }]);
   byVerb(card.root, 'cal.diff')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[1], want('cal', 'diff', { a: 6, b: 7 }));
+  assert.deepEqual(noAsk(sent[1]), want('cal', 'diff', { a: 6, b: 7 }));
   const restore = byVerb(card.root, 'calrun.restore')[0];
   restore.dispatchEvent(new Event('click'));
   restore.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[2], want('calrun', 'restore', { rev: 7, expect_rev: 7 }));
+  assert.deepEqual(noAsk(sent[2]), want('calrun', 'restore', { rev: 7, expect_rev: 7 }));
 });
 
 test('a restore with no revision yet is not sent: the card says why', () => {
@@ -92,22 +93,22 @@ test('the vision card’s messages are the rows’: Live, Follow, Measure, Calib
   const sent = [];
   const v = visionCal({ send: (m) => sent.push(m) });
   byVerb(v.root, 'cal.vision.measure')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), want('cal', 'vision.measure'));
+  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision.measure'));
   byVerb(v.root, 'calrun.vision.follow')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), want('calrun', 'vision.follow', { on: true }));
+  assert.deepEqual(noAsk(sent.at(-1)), want('calrun', 'vision.follow', { on: true }));
   byVerb(v.root, 'cal.vision.tau')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), want('cal', 'vision.tau'));
+  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision.tau'));
   byVerb(v.root, 'calrun.vision.apply')[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), want('calrun', 'vision.apply'));
+  assert.deepEqual(noAsk(sent.at(-1)), want('calrun', 'vision.apply'));
   v.read();
-  assert.deepEqual(sent.at(-1), want('cal', 'vision'));
+  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision'));
   // the switch is Off here (the host's state, from the first update): pressing its Live side asks the host for Live
   v.update({ live: false, busy: false, last: null, rows: [], trust_px: 2 });
   byVerb(v.root, 'cal.vision.live')[0].children[0].dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.at(-1), want('cal', 'vision.live', { on: true }));
+  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision.live', { on: true }));
   v.update({ live: true, busy: false, last: null, rows: [{ at: 101, ok: false, why: 'x', corners: 0 }], trust_px: 2 });
   v.read();
-  assert.deepEqual(sent.at(-1), want('cal', 'vision', { since: 101 }));
+  assert.deepEqual(noAsk(sent.at(-1)), want('cal', 'vision', { since: 101 }));
 });
 
 test('the panel’s polls are the rows’ messages, and a poll before the hello sends nothing', () => {
@@ -120,7 +121,7 @@ test('the panel’s polls are the rows’ messages, and a poll before the hello 
     assert.equal(sent.length, 0, 'no row before the hello: nothing is sent');
     setVerbs(ROWS);
     panel.hello({ verbs: ROWS });
-    assert.deepEqual(sent.slice(0, 3), [want('cal', 'status'), want('cal', 'job'), want('cal', 'history', { limit: 50 })]);
+    assert.deepEqual(sent.slice(0, 3).map(noAsk), [want('cal', 'status'), want('cal', 'job'), want('cal', 'history', { limit: 50 })]);
     panel.active(false);
   } finally { setVerbs(ROWS); }
 });
@@ -134,7 +135,7 @@ test('the power card’s landing confirm (two presses) sends the zero apply the 
   land.dispatchEvent(new Event('click'));
   assert.equal(sent.length, 0, 'the first press only arms it');
   land.dispatchEvent(new Event('click'));
-  assert.deepEqual(sent[0], want('calrun', 'zero.apply', { source: 'landing', legs: 'all' }));
+  assert.deepEqual(noAsk(sent[0]), want('calrun', 'zero.apply', { source: 'landing', legs: 'all' }));
 });
 
 test('cmd.run: a row not on the machine is reported, not sent', () => {

@@ -870,7 +870,7 @@
       }
     },
     "refusal": {
-      "description": "{type: refused} the host's answer to a command it refuses (host/contract/verbs.py refusal, built by hwc's refusal plus the routing keys): `re` the command's type, `action` its action when it has one (the page ends that ask by type.action), `leg` a reboot's leg (the page ends that leg's ask: power.reboot.<leg>), `widget` the verb row's widget, `code` a stable code when the host gave one. Generated fixtures: tests/fixtures/refusals.json.",
+      "description": "{type: refused} the host's answer to a command it refuses (host/contract/verbs.py refusal, built by hwc's refusal plus the routing keys): `re` the command's type, `action` its action when it has one (the page ends that ask by type.action), `leg` a reboot's leg (the page ends that leg's ask: power.reboot.<leg>), `widget` the verb row's widget, `ask` the sequence the page stamped on the command (echoed, so a late refusal ends only its own ask), `code` a stable code when the host gave one. Generated fixtures: tests/fixtures/refusals.json.",
       "type": "object",
       "required": [
         "type",
@@ -897,6 +897,11 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 5
+        },
+        "ask": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "the sequence cmd.run stamped on the command (additive): a refusal ends only the ask it names"
         },
         "widget": {
           "type": "string"

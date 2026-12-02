@@ -15,7 +15,7 @@ import importlib
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, TypeGuard
 
 from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
@@ -179,6 +179,10 @@ def check(v: Verb | None, msg: dict) -> None:
                 raise ValueError(f"{v.name}: {a.name} {a.lo:g}..{a.hi:g}, not {x!r}")
 
 
+def _is_int(x: object) -> TypeGuard[int]:
+    return isinstance(x, int) and not isinstance(x, bool)
+
+
 def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
     """A refused command's answer to its page, the one shape on every machine (hwc's, with the verb row's `widget` and, when the host
     gave one, a stable `code` — "no_device", "not_on_kind": the message then without it). The message loses the command's own prefix
@@ -194,10 +198,16 @@ def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
     out = _hwc_refusal(msg, text, to, policy_for(kind))
     # the routing keys the page ends its ask by, on every verb that has them: the command's action (hwc names it only for the types of
     # its policy, so claim.take and the power verbs had none), and a reboot's leg (echoed, so each leg's ask ends on its own: no guessing)
-    if own[1] is not None:
+    # echoed only as the schema states them (page.schema.json refusal): a malformed value is left out, never echoed back (the page ends
+    # nothing on it); `ask` is the sequence the page stamped on the command (cmd.run), so a late refusal ends only the ask it answers
+    if isinstance(own[1], str):
         out = {**out, "action": own[1]}
-    if own == ("power", "reboot") and "leg" in msg:
-        out = {**out, "leg": msg["leg"]}
+    leg = msg.get("leg") if isinstance(msg, dict) else None
+    if own == ("power", "reboot") and _is_int(leg) and 0 <= leg <= 5:
+        out = {**out, "leg": leg}
+    ask = msg.get("ask") if isinstance(msg, dict) else None
+    if _is_int(ask) and ask >= 1:
+        out = {**out, "ask": ask}
     return {**out, **({"code": code} if code else {}), **({"widget": v.widget} if v is not None and v.widget else {})}
 
 

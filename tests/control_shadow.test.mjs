@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -101,7 +102,7 @@ test('Both (?view=both): the twin is the shadow, never faded, and a hello with t
   const twin = shadowTwin({}, {}, { send: (m) => sent.push(m), feed: {}, build: f.build, win: f.win, twin: { ghost: f.ghost } });
   twin.hello({ shadow: { on: false } });
   assert.equal(f.builds.length, 0, 'the Both view brings its own machine');
-  assert.deepEqual(sent, [{ type: 'shadow', action: 'on' }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'shadow', action: 'on' }]);
   twin.hello({ shadow: { on: true } });
   assert.equal(sent.length, 1, 'on already: nothing sent');
   f.log.length = 0;
