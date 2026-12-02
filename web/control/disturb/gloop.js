@@ -33,5 +33,6 @@ export function analyse(samples, cap) {
   });
   if (cross.length < MIN_CROSSINGS) return null;
   const f = (cross.length - 1) / 2 / ((cross[cross.length - 1] - cross[0]) / 1000);
+  if (!Number.isFinite(f)) return null; // the crossings share one instant (equal timestamps): no period to read
   return { f, amp: Math.min(span / 2, cap), axis: u };
 }

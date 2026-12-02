@@ -130,3 +130,9 @@ test('holdMsg sends the level in three significant figures (sig), so a small lev
   assert.equal(holdMsg(TARGETS.plate, [0, 0], [0.0004, 0]).size, 0.0004);
   assert.equal(holdMsg(TARGETS.plate, [0, 0], [0.01234, 0]).size, 0.0123);
 });
+
+test('a wiggle whose crossings share one timestamp is no frequency (null, not Infinity Hz)', () => {
+  // 400 ms of rest, then the level crosses its mean four times in the same instant (samples sharing t): the span is 0
+  const same = [{ t: 0, v: [0, 0, 0] }, ...Array.from({ length: 8 }, (_, i) => ({ t: 500, v: [i % 2 ? 30 : -30, 0, 0] }))];
+  assert.equal(analyse(same, 60), null);
+});
