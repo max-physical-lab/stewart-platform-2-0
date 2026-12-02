@@ -31,7 +31,7 @@ export const VIEW = {
 // view while paused. Keys: P toggles the pause; Space resumes while paused (not while a control has the focus).
 // Keys act where the button does: a sim present (hello) and the link up (up()). A machine with no simulation has
 // no pause to send (host/session/policy.py would act on it without a button to show it).
-export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true) } = {}) {
+export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => false), up = /** @type {() => boolean} */ (() => true), changed = () => {} } = {}) {
   let paused = false, shown = null, t = null;
   const askedOn = () => inflight.askedValues('sim.pause')?.on ?? null; // what this page asked and the host has not shown yet
   const ico = el('i', { class: 'ico', 'aria-hidden': 'true' }), lbl = el('span', { class: 'lbl' }, 'Pause');
@@ -74,6 +74,7 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     badge.hidden = !v.badge;
     lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
     document.body.classList.toggle('sim-paused', v.badge);
+    changed(); // the page's gate reads paused from here (main.js: its lock; the Disturb card follows it)
   }
   inflight.on((key) => { if (key === 'sim.pause') paint(); }); // a refusal or the lapse of the press: shown the host's
   return {

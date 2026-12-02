@@ -216,6 +216,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
     `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
     return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
+             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now,  # the page's gate (web/control/gate/gate.js): the host's state refusals
              "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
              **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
              **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),

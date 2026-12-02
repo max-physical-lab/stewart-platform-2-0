@@ -20,10 +20,10 @@ const PAUSED = 'Resume to disturb';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (the ✕ chips follow it);
 // router: pointer.js, which gives each press to one owner by the tool picked
-export function makeDisturb(app, { send, desk, feed, controls, router, onLoads = (..._a) => {} }) {
+export function makeDisturb(app, { send, desk, feed, controls, router, gate, onLoads = (..._a) => {} }) {
   const state = { kind: 'hit', lift: false, pct: 100, dir: 0, twist: 1 };
-  const paused = () => document.body.classList.contains('sim-paused'); // pause.js: the badge is up while paused or resuming
-  let caps = null, hostDock = null, ball = null, lastUi = null, isPaused = paused(), shownDone = null, dock = null; // hostDock: hello.sim.disturb.dock
+  const paused = () => gate.facts().paused; // the page's gate: paused, or asked to pause or resume (pause.js)
+  let caps = null, hostDock = null, ball = null, lastUi = null, isPaused = false, shownDone = null, dock = null; // hostDock: hello.sim.disturb.dock (isPaused: the gate's, from its first change)
   const radius = app.rig.platform.radius, here = () => ball;
   const loads = makeLoads(app.v, app.rig);
   const card = disturbCard(desk, send, { onSet: (p) => set(p), onSay: (t, tone) => hud.result(t, tone) });
@@ -54,8 +54,8 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
     dock?.sync(lastUi, state);
     if (isPaused) hud.result(PAUSED, 'bad');
   }
-  // paused: the hands and the kind row are off and the dock says so (pause.js puts the class on the body)
-  const observer = new MutationObserver(() => {
+  // paused: the hands and the kind row are off and the dock says so (the gate's subscription: main.js lock() after each change)
+  gate.on(() => {
     const now = paused();
     if (now === isPaused) return;
     isPaused = now;
@@ -63,7 +63,6 @@ export function makeDisturb(app, { send, desk, feed, controls, router, onLoads =
     if (!now) hud.clearSay();
     refresh();
   });
-  observer.observe(document.body, { attributes: true, attributeFilter: ['class'] });
 
   return {
     hello(m) {

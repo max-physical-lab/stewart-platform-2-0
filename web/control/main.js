@@ -30,13 +30,14 @@ import { fail } from './loader.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
 import { lockModes, modeList, newer } from './modebar.js';
+import { createGate } from './gate/gate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
-import { setVerbs } from './verbmsg.js';
+import { rowOf, setVerbs } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { modeNames, PLAN } from './plan.js';
 import { byLeg } from './frameq.js';
@@ -58,7 +59,7 @@ import { start } from './start.js';
 import { adopter, askRanges, leader, machine, paused } from './sync.js';
 import { inflight } from './proto/inflight.js';
 import { certifyingOf } from './proto/certifying.js';
-import { gateFrom, has, targetHint, whyNot } from './status.js';
+import { has, targetHint } from './status.js';
 import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
@@ -97,12 +98,13 @@ function build(app, link, first) {
   });
   const camera = orbit(app.v);
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
-  // the page's one gate (status.js): what it may send the host now; every control reads it
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
-  const gateOf = () => gateFrom({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead });
+  // the one gate (gate/gate.js; facts read at each ask, lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
+  const gate = createGate(() => ({ up: link.up(), paused: pause.paused(), off, lead: lease.view().lead, readiness: ready, row: rowOf }));
+  const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
-  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && gateOf().ok,
-    why: () => (slider(mode) ? whyNot(gateOf()) : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
+  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
+    why: () => (slider(mode) ? sendWhy() : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => move.escape()); // Escape: a pending Go is dropped, never sent
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
@@ -113,7 +115,7 @@ function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, gate, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
   const shadow = shadowTwin(app, desk, { send: link.send, feed, twin }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => first.verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
@@ -122,7 +124,7 @@ function build(app, link, first) {
   const { timeline, drives, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   const dropped = settler(); // Stream: after a drop, the target becomes where the host's walk along the wall ended
-  attachDrag(app, camera, router, { active: () => slider(mode) && gateOf().ok, streaming: () => mode === 'stream', pose: () => pose.pose(),
+  attachDrag(app, camera, router, { active: () => slider(mode) && !sendWhy(), streaming: () => mode === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
     onDrag: (p) => { pose.follow(p, mode === 'stream' && stream(p)); },
@@ -134,17 +136,16 @@ function build(app, link, first) {
       if (sent) dropped.arm();
     } });
 
-  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up() }); // the session's: every page shows it
+  const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => lock() }); // the session's: every page shows it
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
   const lock = () => {
-    const g = gateOf();
-    lockModes(sw, ready, whyNot(g)); bar.lock(whyNot(g)); poseCtl.readiness(ready);
-    catcher.card.lock(whyNot(g, { off: false }));
-    power.gate(whyNot(g, { off: false }), whyNot(g, { off: false, paused: false }));
-    pose.lock(mode === 'stream' ? whyNot(g) : null); // Stream's sliders and Rest send; Move's draft stays editable
-    move.gate(whyNot(g));
-    if (slider(mode)) pose.hint(targetHint(mode, whyNot(g))); // the Target's line: only where its sliders are the target
-    router.sync();
+    lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready);
+    catcher.card.lock(gate.why('sim.drop')); // the Pitcher's world runs without the drives: its row is no drive
+    power.gate(gate.why('power.enable'), gate.why('power.release')); // Release is taken paused
+    pose.lock(mode === 'stream' ? gate.why('stream') : null); // Stream's sliders and Rest send; Move's draft stays editable
+    move.gate(gate.why('move'));
+    if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); // the Target's line: only where its sliders are the target
+    router.sync(); gate.changed();
   };
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
@@ -173,7 +174,7 @@ function build(app, link, first) {
     if (!slider(m)) inspect.clear(); // no target of the user's to check: the heat map goes
     if (send) cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)); // the send begins its wait (inflight.js)
     if (slider(m)) {
-      pose.hint(targetHint(m, whyNot(gateOf())));
+      pose.hint(targetHint(m, sendWhy(m)));
       pose.redraw(); // the target on the ghost and the sliders, its walls asked
       pose.streaming(m === 'stream');
       adopt.enter(m); // the host's target, from its first frame in m: nothing sent

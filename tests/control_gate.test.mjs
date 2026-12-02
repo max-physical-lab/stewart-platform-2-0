@@ -1,6 +1,7 @@
-// The page's gate (web/control/status.js: gateFrom, whyNot), the refusals' one table (refusals.js: route, makeRefusals),
+// The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' one table (refusals.js: route, makeRefusals),
 // and the controls the gate locks on a fake DOM (power.js, move.js): one reason per control, Escape drops a pending Go,
 // a refused pause or rate says so in the top bar and never lands on the Pitcher card, the out-of-reach format.
+// (The gate's row-by-row table against the host's policy: control_gate_table.test.mjs.)
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './fake_dom.mjs';
@@ -8,13 +9,17 @@ import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-const { LEASED, PAUSED_DRAFT, WHY, gateFrom, has, outOfReach, status, targetHint, whyNot } = await import('../web/control/status.js');
+const { createGate, LEASED, WHY } = await import('../web/control/gate/gate.js');
+const { PAUSED_DRAFT, has, outOfReach, status, targetHint } = await import('../web/control/status.js');
+const { rowOf } = await import('../web/control/verbmsg.js');
 const { noteOf } = await import('../web/control/target.js');
 const { pauseControl } = await import('../web/control/pause.js');
 const { makeRefusals, route } = await import('../web/control/refusals.js');
 const { powerCard } = await import('../web/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
 
+// the gate over a set of facts: why(key) asks the verb row (stream, move, sim.drop, stopScript, power.release …) as the page does
+const gateOf = (f) => createGate(() => ({ up: true, paused: false, off: false, lead: null, readiness: null, row: rowOf, ...f }));
 const up = { up: true, paused: false, off: false, lead: null };
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const POWER = (state, o = {}) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, clearable: false, ...o });
@@ -22,24 +27,17 @@ const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.t
 // a lock is aria-disabled (the kit's button stays focusable); the reason sits outside the button, so textContent is the label
 const locked = (b) => b.getAttribute('aria-disabled') === 'true';
 
-test('the gate: ok when linked, running, powered and nobody else drives; one reason each, the link first', () => {
-  assert.equal(gateFrom(up).ok, true);
-  assert.equal(whyNot(gateFrom(up)), null);
-  const paused = gateFrom({ ...up, paused: true });
-  assert.equal(paused.ok, false);
-  assert.equal(whyNot(paused), WHY.paused);
-  assert.equal(whyNot(paused, { paused: false }), null, 'Release: taken while paused');
-  const off = gateFrom({ ...up, off: true });
-  assert.equal(whyNot(off), WHY.off);
-  assert.equal(whyNot(off, { off: false }), null, 'the Pitcher: its world runs without the drives');
-  const led = gateFrom({ ...up, lead: '#7 agent' });
-  assert.equal(led.ok, false);
-  assert.equal(whyNot(led), LEASED('#7 agent'));
-  assert.equal(whyNot(led), 'Another page drives (#7 agent): Take control');
-  assert.equal(whyNot(led, { free: true }), null, 'a free verb (E-stop, a script\'s Stop) is every page\'s');
-  const down = gateFrom({ ...up, up: false, paused: true });
-  assert.equal(down.ok, false);
-  assert.equal(whyNot(down), WHY.down, 'no link is the first reason');
+test('the gate: a move is open when linked, running, powered and nobody else drives; one reason each, the link first', () => {
+  assert.equal(gateOf(up).why('move'), null);
+  assert.equal(gateOf({ ...up, paused: true }).why('move'), WHY.paused);
+  assert.equal(gateOf({ ...up, paused: true }).why('power.release'), null, 'Release: taken while paused');
+  assert.equal(gateOf({ ...up, off: true }).why('move'), WHY.off);
+  assert.equal(gateOf({ ...up, off: true }).why('sim.drop'), null, 'the Pitcher: its world runs without the drives');
+  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), LEASED('#7 agent'));
+  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('move'), 'Another page drives (#7 agent): Take control');
+  assert.equal(gateOf({ ...up, lead: '#7 agent' }).why('stopScript'), null, 'a free verb (a script\'s Stop) is every page\'s');
+  assert.equal(gateOf({ ...up, up: false, paused: true }).why('move'), WHY.down, 'no link is the first reason');
+  assert.equal(gateOf({ ...up, up: false, paused: true }).why('stopScript'), WHY.down, 'and a stop waits for nothing else');
 });
 
 test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => {

@@ -1,22 +1,23 @@
-// The page's Balance lock follows the host's readiness as it changes (web/control/modebar.js lockModes, status.js whyNot): a document
+// The page's Balance lock follows the host's readiness as it changes (web/control/modebar.js lockModes, gate/gate.js): a document
 // hello carried with the power off is replaced by the pushed one once the power is on; an older document never wins.
 // The host pushes a changed document (tests/test_readiness_push.py); this pins the page's side of that: the newer one is taken, at once.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lockModes, newer } from '../web/control/modebar.js';
-import { gateFrom, whyNot } from '../web/control/status.js';
+import { createGate } from '../web/control/gate/gate.js';
+import { rowOf } from '../web/control/verbmsg.js';
 
 const OFF = 'the machine is off: Enable it first';
 const helloReady = { rev: 1, modes: { balance: { ok: false, missing: [{ code: 'power', why: OFF }] } } };
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
 
-// the pill's lock reason for `balance` after a page state; the bar keeps the last reason function lockModes gave it
-function paint(ready, gate) {
+// the pill's lock reason for `balance` after a page state (the page's gate: the facts, and the readiness read fresh); the bar keeps the last reason function lockModes gave it
+function paint(ready, facts) {
   let reason = null;
-  lockModes({ lock: (fn) => { reason = fn; } }, ready, whyNot(gate));
+  lockModes({ lock: (fn) => { reason = fn; } }, createGate(() => ({ ...facts, readiness: ready, row: rowOf })).why);
   return reason('balance');
 }
-const link = (off) => gateFrom({ up: true, paused: false, off, lead: null });
+const link = (off) => ({ up: true, paused: false, off, lead: null });
 
 test('hello with the power off locks Balance with the host\'s words (the page\'s own gate is open)', () => {
   assert.equal(paint(helloReady, link(false)), OFF);

@@ -15,9 +15,9 @@ export function gate(readiness, name) {
   return { ok: !!m.ok, missing, why: m.ok ? null : missing.map((x) => x.why).join('; ') || 'not ready' };
 }
 
-// the bar's pills locked: why (the page's gate: no link, paused, another page drives) first, else each mode's readiness
-export function lockModes(bar, readiness, why) {
-  bar.lock((name) => why ?? gate(readiness, name).why);
+// the bar's pills locked: each mode's reason from the page's one gate (gate/gate.js), which reads its readiness last
+export function lockModes(bar, why) {
+  bar.lock((name) => why(`mode:${name}`)); // gate/gate.js: the mode's row (lease, power, pause, link), then its readiness
 }
 
 // the newer of two readiness documents (a message may come before or after a hello's)

@@ -6,6 +6,9 @@
     "urgent": false,
     "widget": "lease.chip",
     "cli": "claim [--who S]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {
       "who?": "str"
     },
@@ -18,6 +21,9 @@
     "urgent": false,
     "widget": "lease.take",
     "cli": null,
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "who?": "str"
     },
@@ -33,6 +39,9 @@
     "urgent": false,
     "widget": null,
     "cli": "readiness [MODE]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {
       "mode?": "enum"
     },
@@ -54,6 +63,9 @@
     "urgent": false,
     "widget": "power.enable",
     "cli": "power enable",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the drives on, holding where they stand"
   },
@@ -64,6 +76,9 @@
     "urgent": true,
     "widget": "power.release",
     "cli": "power release",
+    "drives": true,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {},
     "summary": "the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction)"
   },
@@ -74,6 +89,9 @@
     "urgent": true,
     "widget": "power.stop",
     "cli": "power stop",
+    "drives": true,
+    "pausedOk": true,
+    "stopNow": true,
     "args": {},
     "summary": "brake and hold (every page's, never refused here)"
   },
@@ -84,6 +102,9 @@
     "urgent": false,
     "widget": "power.clear",
     "cli": "power clear",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "clear stall trips"
   },
@@ -94,6 +115,9 @@
     "urgent": false,
     "widget": null,
     "cli": "power recover",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the way out of a fault that needs no one at the machine (host/safety/recover.py)"
   },
@@ -104,6 +128,9 @@
     "urgent": false,
     "widget": "power.reboot",
     "cli": "power reboot LEG",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "leg": "leg"
     },
@@ -116,6 +143,9 @@
     "urgent": false,
     "widget": null,
     "cli": "ladder",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {},
     "summary": "the ladder's evidence on this machine: each stage's done scale, allowance and passed"
   },
@@ -126,6 +156,9 @@
     "urgent": false,
     "widget": "target.sliders",
     "cli": null,
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "target": "pose|deg6|num"
     },
@@ -138,6 +171,9 @@
     "urgent": false,
     "widget": "move.go",
     "cli": "move --target x,y,z,r,p,w [--legs L] [--speed S] [--dry]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "target": "pose|deg6|num",
       "legs?": "legs",
@@ -159,6 +195,9 @@
     "urgent": false,
     "widget": "script.run",
     "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "name?": "str",
       "traj?": "traj",
@@ -180,6 +219,9 @@
     "urgent": false,
     "widget": null,
     "cli": "script pause",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "pause the run (holds where it stands; the one script clock on both rigs)"
   },
@@ -190,6 +232,9 @@
     "urgent": false,
     "widget": null,
     "cli": "script resume",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "resume the run (the one script clock on both rigs)"
   },
@@ -200,6 +245,9 @@
     "urgent": false,
     "widget": null,
     "cli": "fw log [--wait S]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "wait?": "num"
     },
@@ -212,6 +260,9 @@
     "urgent": false,
     "widget": "cal-header",
     "cli": "cal status",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the calibration file: rev, zero, turns, trims"
   },
@@ -222,6 +273,9 @@
     "urgent": false,
     "widget": "cal-history",
     "cli": "cal history [--limit N]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "limit?": "int"
     },
@@ -234,6 +288,9 @@
     "urgent": false,
     "widget": "cal-history",
     "cli": "cal diff A B",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "a": "int",
       "b": "int"
@@ -247,6 +304,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal job",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the current calibration job: its state and progress"
   },
@@ -257,6 +317,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal next [--all]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "all?": "bool"
     },
@@ -269,6 +332,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal vision [--since T]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "since?": "num"
     },
@@ -281,6 +347,9 @@
     "urgent": false,
     "widget": "cal-vision-live",
     "cli": "cal vision-live --on|--no-on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "on": "bool"
     },
@@ -293,6 +362,9 @@
     "urgent": false,
     "widget": "cal-vision-measure",
     "cli": "cal vision-measure",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "one vision measurement now (its row comes in cal.vision)"
   },
@@ -303,6 +375,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal vision-still [--frames N]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "frames?": "int"
     },
@@ -315,6 +390,9 @@
     "urgent": false,
     "widget": "cal-vision-tau",
     "cli": "cal vision-tau",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the camera's time offset \u03c4 from the motion Live streamed (host/camera/visiondelay.py): Live on and the cranks moving with an accelerating motion; a measured \u03c4 is used by the rows from then on (cal.vision's tau: s, sd_s, lag)"
   },
@@ -325,6 +403,9 @@
     "urgent": false,
     "widget": "cal-vision-apply",
     "cli": "cal vision-apply",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, nothing moves); progress in cal.vision"
   },
@@ -335,6 +416,9 @@
     "urgent": false,
     "widget": "cal-vision-follow",
     "cli": "cal vision-follow --on|--no-on",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "on": "bool"
     },
@@ -347,6 +431,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal job-stop",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped"
   },
@@ -357,6 +444,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal step-run STEP NAME",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "step": "enum",
       "name": "slug"
@@ -375,6 +465,9 @@
     "urgent": false,
     "widget": "cal-fit-<step>",
     "cli": "cal fit STEP RECS",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "step": "enum",
       "recs": "str"
@@ -396,6 +489,9 @@
     "urgent": false,
     "widget": "cal-lens-record",
     "cli": "cal lens-record NAME [--seconds S]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "name": "slug",
       "seconds?": "int"
@@ -418,6 +514,9 @@
     "urgent": false,
     "widget": "cal-restore",
     "cli": "cal restore REV --expect-rev N",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "rev": "int",
       "expect_rev": "int"
@@ -431,6 +530,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal board-record NAME [--scale K]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "name": "slug",
       "scale?": "num"
@@ -444,6 +546,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal record STEP [--scale S] [--collect]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "step": "str",
       "scale?": "num",
@@ -458,6 +563,9 @@
     "urgent": false,
     "widget": "cal-trim-<leg>\u00b1",
     "cli": "cal trim LEG DEG",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "leg": "leg",
       "deg": "num"
@@ -481,6 +589,9 @@
     "urgent": false,
     "widget": "cal-current",
     "cli": "cal current MA",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "ma": "ma6"
     },
@@ -502,6 +613,9 @@
     "urgent": false,
     "widget": "cal-zero-apply-<source>",
     "cli": "cal zero --source S --legs L [--truth-deg a,b,c,d,e,f] [--expect-rev N] [--keep-fraction]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "source": "enum",
       "legs": "legs",
@@ -525,6 +639,9 @@
     "urgent": false,
     "widget": null,
     "cli": "cal skip-watch --on|--no-on [--apply]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "on": "bool",
       "apply?": "bool"
@@ -538,6 +655,9 @@
     "urgent": false,
     "widget": "bar.modes",
     "cli": "mode NAME [--secs S] [--scale S] [--record NAME] [--base K]",
+    "drives": true,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "mode": "enum",
       "secs?": "num",
@@ -570,6 +690,9 @@
     "urgent": false,
     "widget": "script.stop",
     "cli": "stop-script",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": true,
     "args": {},
     "summary": "end the running script"
   },
@@ -580,6 +703,9 @@
     "urgent": false,
     "widget": null,
     "cli": null,
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "pose": "pose",
       "box?": "vec"
@@ -593,6 +719,9 @@
     "urgent": false,
     "widget": null,
     "cli": "shadow on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the shadow beside this machine: on (tap and child)"
   },
@@ -603,6 +732,9 @@
     "urgent": false,
     "widget": null,
     "cli": "shadow off",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {},
     "summary": "the shadow off: the tap comes off, the child idles"
   },
@@ -613,6 +745,9 @@
     "urgent": false,
     "widget": "bar.pause",
     "cli": "sim pause --on|--no-on",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "on": "bool"
     },
@@ -626,6 +761,9 @@
     "urgent": false,
     "widget": "bar.rate",
     "cli": "sim timescale --k K",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {
       "k": "num"
     },
@@ -639,6 +777,9 @@
     "urgent": false,
     "widget": "pitcher.preview",
     "cli": "sim preview [k=v \u2026]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -652,6 +793,9 @@
     "urgent": false,
     "widget": "disturb.off",
     "cli": "sim undisturb [k=v \u2026]",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -665,6 +809,9 @@
     "urgent": false,
     "widget": "pitcher.place",
     "cli": "sim place [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -678,6 +825,9 @@
     "urgent": false,
     "widget": "pitcher.drop",
     "cli": "sim drop [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -691,6 +841,9 @@
     "urgent": false,
     "widget": "pitcher.throw",
     "cli": "sim throw [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -704,6 +857,9 @@
     "urgent": false,
     "widget": "pitcher.flick",
     "cli": "sim flick [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -717,6 +873,9 @@
     "urgent": false,
     "widget": "pitcher.push",
     "cli": "sim push [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -730,6 +889,9 @@
     "urgent": false,
     "widget": "pitcher.remove",
     "cli": "sim remove [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -743,6 +905,9 @@
     "urgent": false,
     "widget": null,
     "cli": "sim reset",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -756,6 +921,9 @@
     "urgent": false,
     "widget": "pitcher.kind",
     "cli": "sim kind NAME",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "kind": "str"
     },
@@ -769,6 +937,9 @@
     "urgent": false,
     "widget": "disturb.add",
     "cli": "sim disturb [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },
@@ -782,6 +953,9 @@
     "urgent": false,
     "widget": "disturb.stream",
     "cli": "sim stream [k=v \u2026]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
     "args": {
       "params?": "params"
     },

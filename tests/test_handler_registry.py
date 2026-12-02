@@ -65,6 +65,16 @@ def test_bounds_are_declared_once_and_checked_by_the_row():
     assert [a.default for a in cur.args if a.name == "ma"] == [1000.0]
 
 
+def test_hello_publishes_the_gate_policy_the_page_derives_its_locks_from():
+    """The page's gate (web/control/gate/gate.js) reads each row's policy from hello.verbs: drives, pausedOk, stopNow (lease is already published)."""
+    by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
+    assert by[("stopScript", None)]["stopNow"] is True and by[("stopScript", None)]["pausedOk"] is True
+    assert by[("power", "stop")]["drives"] is True and by[("power", "stop")]["lease"] == "free"
+    sim = {(r["type"], r["action"]): r for r in verbs.hello_verbs("emu", "platform")}  # the simulated world (sim.*) is the emulator's kind
+    assert sim[("sim", "disturb")]["pausedOk"] is False and sim[("sim", "timescale")]["pausedOk"] is True
+    assert by[("claim", None)]["drives"] is False
+
+
 def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
     rows = verbs.hello_verbs("real", "crank-level")
     by = {(r["type"], r["action"]): r for r in rows}

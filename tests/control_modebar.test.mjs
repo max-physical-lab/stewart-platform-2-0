@@ -38,13 +38,15 @@ test('gate: ok, or the missing words joined; a mode the document lacks may not r
 test('a mode not ready is disabled with the host\'s words; the gate\'s reason comes first; ready ones keep their own title', () => {
   const b = bar();
   const [idle, move, balance] = pills(b);
-  lockModes(b, READY, null);
+  // lockModes takes the page's gate: why('mode:NAME') is the mode's reason (the gate's row reasons first, then the readiness)
+  const byReadiness = (readiness, row = null) => (key) => row ?? gate(readiness, key.slice('mode:'.length)).why;
+  lockModes(b, byReadiness(READY));
   assert.deepEqual([locked(idle), locked(move), locked(balance)], [false, false, true]);
   assert.equal(balance.title, 'not on the real machine yet; no camera');
   assert.equal(move.title, 'manual: set a target, then Go');
-  lockModes(b, READY, 'Paused: Resume first');
+  lockModes(b, byReadiness(READY, 'Paused: Resume first'));
   assert.ok([idle, move, balance].every((p) => locked(p) && p.title === 'Paused: Resume first'));
-  lockModes(b, { ...READY, modes: { ...READY.modes, balance: { ok: true, missing: [] } } }, null);
+  lockModes(b, byReadiness({ ...READY, modes: { ...READY.modes, balance: { ok: true, missing: [] } } }));
   assert.equal(locked(balance), false);
 });
 
