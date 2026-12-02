@@ -1,23 +1,14 @@
-// What the camera under the cover (rig.json `camera`, twin/camera.py) sees,
-// redrawn whenever the model moves: the picture of the user's pages' camera
-// windows (the replay page's floating one, replay/eyecam.js; the control page's
-// Camera panel, panels/camera.js). A pinhole at the lens's FOV (rig.json fov_v_deg) on the 4:3
-// sensor; the acrylic's refraction is not rendered (rig.json
-// camera.home_plate_top has its effect). Only the machine itself is in the
-// shot, and what it would see on it (a ball: userData.inShot): no ghost,
-// heat map, pedestal or pick glow; over it, the host's detection (mark).
-//
-// One WebGL context: the view is rendered into the corner of the main canvas
-// just before the main view (viewer.addPass), copied out with drawImage while
-// the drawing buffer is still valid, then the main view clears over it. The
-// pass may be the draw that refreshes the shadow map, without what it hides:
-// fine while nothing outside the model casts a shadow (ghost, heat: none).
+// What the camera under the cover (rig.json `camera`, twin/camera.py) sees, redrawn when the model moves: the picture of the
+// replay page's eyecam (replay/eyecam.js) and the control page's Camera panel (panels/camera.js). The pinhole and the shot
+// throttle are pure (eyeproj.js); the acrylic's refraction is not rendered. Only the machine and what it would see on it (a
+// ball: userData.inShot) are shot; over it, the host's detection (mark).
+// One WebGL context: rendered into the corner of the main canvas before the main view (viewer.addPass), copied out with
+// drawImage while the drawing buffer is valid; the main view then clears over it.
 import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { el } from './ui.js';
 import { token } from 'hwc/shared/tokens.js';
-
- // a moving model is shot at most this often: every other frame at 60 Hz
+import { holdDraws, ndcOf, pixelDir } from './eyeproj.js'; // the pinhole and the shot throttle (pure)
 
 // -> {canvas, show(on) (drawn only while shown), fit() (after its box changed), mark(px), spec (rig.json camera)}
 export function eyeView(app) {
@@ -81,7 +72,7 @@ export function eyeView(app) {
     const version = v.stage.version(), now = performance.now(), since = now - last;
     if (!dirty) {
       if (!stale && version === shot) return;
-      const hold = since < policy.eyeview.shot ? policy.eyeview.shot - since : renderer.shadowMap.needsUpdate && since < 2 * policy.eyeview.shot ? 1 : 0;
+      const hold = holdDraws(since, policy.eyeview.shot, renderer.shadowMap.needsUpdate);
       if (hold) { v.later(hold); return; }
     }
     dirty = false;
@@ -121,16 +112,9 @@ export function eyeView(app) {
     }
   });
 
-  // The host's detection (Balance mode): the pixel of the last frame it got,
-  // on the real lens (rig.json fov_v_deg) and through the acrylic, drawn
-  // along its ray and projected by the view's camera; the
-  // picture is a pinhole without refraction, so the two differ by the slabs'
-  // shift (< ~1 mm on the plate). seen: [u, v] px | null (not seen) |
-  // undefined (no overlay).
+  // The host's detection (Balance mode): the pixel of its last frame, on the real lens, drawn along its ray and projected
+  // by the view (a pinhole: the two differ by the slabs' shift, < ~1 mm). seen: [u, v] px | null | undefined (no overlay).
   let seen;
-  const f = rh / 2 / Math.tan((cam.fov_v_deg * Math.PI) / 360); // the lens, px
-  const right = new THREE.Vector3(...cam.right), up = new THREE.Vector3(...cam.up);
-  const ray = new THREE.Vector3();
   function drawMark() {
     if (seen === undefined) return;
     const s = canvas.width / 320; // sizes as at the default width
@@ -138,9 +122,8 @@ export function eyeView(app) {
     ctx.fillStyle = ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5 * s;
     if (seen === null) { ctx.fillText('ball not seen', 8 * s, 16 * s); return; }
-    ray.set(...cam.dir).addScaledVector(right, (seen[0] - rw / 2) / f).addScaledVector(up, -(seen[1] - rh / 2) / f);
-    const p = ray.add(eye.position).project(eye); // NDC
-    const x = ((p.x + 1) / 2) * canvas.width, y = ((1 - p.y) / 2) * canvas.height, r = 9 * s;
+    const [nx, ny] = ndcOf(pixelDir(cam, seen).map((c, i) => c + cam.position[i]), cam);
+    const x = ((nx + 1) / 2) * canvas.width, y = ((1 - ny) / 2) * canvas.height, r = 9 * s;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, 2 * Math.PI);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
