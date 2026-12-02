@@ -37,7 +37,7 @@ seen.observe({ entryTypes: ['resource'] });
 export function draw() {
   if (!frame.queued) { frame.queued = true; requestAnimationFrame(render); }
 }
-const poll = setInterval(render, policy.loader.poll);
+const poll = policy.every(render, policy.loader.poll);
 
 function render() {
   frame.queued = false;
@@ -55,7 +55,7 @@ function render() {
     r.detail.textContent = s.detail;
     r.time.textContent = s.ms === null ? '' : `${num(s.ms / 1000, 2)} s`;
   }
-  if (v.error) clearInterval(poll); // it stays: the page went no further
+  if (v.error) policy.clear(poll); // it stays: the page went no further
 }
 
 // the page's own code has run: its files are all in
@@ -71,7 +71,7 @@ export function fail(id, message) {
 }
 
 export function finish() {
-  clearInterval(poll);
+  policy.clear(poll);
   seen.disconnect();
   const v = startup.view();
   console.info(`startup (ms): ${JSON.stringify(Object.fromEntries(v.stages.map((s) => [s.id, Math.round(s.ms ?? 0)])))}`);

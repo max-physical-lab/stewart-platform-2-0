@@ -159,6 +159,8 @@ export function hitsOf(src) {
     }
     if (n.type === 'Identifier' && TIMERS.has(n.name)) at(n, 'timer', n.name, { fn: f }); // every reference: a call or a default parameter (later = setTimeout)
     if (n.type === 'MemberExpression' && !n.computed && TIMERS.has(n.property.name)) at(n, 'timer', n.property.name, { fn: f });
+    // policy.after / policy.every are the page's timers now (one hit per former raw call site)
+    if (n.type === 'MemberExpression' && !n.computed && n.object.type === 'Identifier' && n.object.name === 'policy' && ['after', 'every'].includes(n.property.name)) at(n, 'timer', 'policy.' + n.property.name, { fn: f });
     kids(n, (c) => visit(c, f));
   };
   visit(ast, '<module>');

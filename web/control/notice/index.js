@@ -12,6 +12,7 @@
 //   5 reason    reasonSlot(): the one persistent line per window that says why a control waits (the gate's reason), its cards ranked by lane.
 //               reasonLine(): the same line for a window with one card that holds a gate (Catch, Disturb). None is shown when the controls may run.
 // The timings are policy.notice (policy.js), passed by each caller. The live regions are the nodes' own role attribute, set here only (setRole).
+import { policy } from '../policy.js';
 import { arming, busyAnnounce, busy, isBusy, el, note, progressRow, put } from '../ui.js';
 import { isAbsent } from '../gate/gate.js';
 
@@ -102,7 +103,7 @@ export function notice({ level = 'polite', ms = 0, className = 'notice', shownCl
     show(text, o = {}) {
       const lvl = o.level ?? level;
       const hold = o.sticky ? 0 : (o.ms ?? ms);
-      clearTimeout(timer);
+      policy.clear(timer);
       cancel = o.onEnd ?? (() => {});
       setRole(root, levelRole(lvl));
       put(root, text);
@@ -110,7 +111,7 @@ export function notice({ level = 'polite', ms = 0, className = 'notice', shownCl
       shownOn(text !== '');
       timer = 0;
       if (hold > 0 && text !== '') {
-        timer = setTimeout(() => {
+        timer = policy.after(() => {
           timer = 0;
           const done = cancel; // clear() drops the caller's onEnd: it is run once, after the message is gone
           if (keepText) shownOn(false); else api.clear();
@@ -120,7 +121,7 @@ export function notice({ level = 'polite', ms = 0, className = 'notice', shownCl
     },
     /** clears the message now (its onEnd is not run: the caller clears it on purpose) */
     clear() {
-      clearTimeout(timer);
+      policy.clear(timer);
       timer = 0;
       cancel = () => {};
       put(root, '');

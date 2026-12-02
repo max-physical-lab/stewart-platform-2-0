@@ -51,7 +51,7 @@ import { SURE, same, question, noteOf } from './verdict.js';
 // the ghost shows changes; onNote(text) when the latest input's note changes;
 // onDecided() after any change once the latest input is decided (sure, or answered).
 export function makeTarget({ start, place, onTarget = (..._a) => {}, onStream = (..._a) => false, onShow = (..._a) => {}, onNote = (..._a) => {},
-  onDecided = (..._a) => {}, now = () => performance.now(), later = setTimeout,
+  onDecided = (..._a) => {}, now = () => performance.now(), later = policy.after,
   deadline = () => AbortSignal.timeout(policy.verdict.timeout) }) {
   let n = 0;
   let good = [...start], at = 0, vGood = null; // the target, its input's number, its verdict

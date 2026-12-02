@@ -31,6 +31,10 @@ const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 
 // each timer site outside notice/: its file, the enclosing function and the purpose (one entry per site; a timer's message, if any, is notice's)
 const ALLOW_TIMERS = {
+  'policy.js': [
+    { fn: 'after', why: 'the page\'s one timeout wrapper (the only raw setTimeout): every caller passes a policy delay, not a message' },
+    { fn: 'every', why: 'the page\'s one interval wrapper (the only raw setInterval): every caller passes a policy delay, not a message' },
+  ],
   'calibrate/panel.js': [{ fn: 'poll', why: 'the calibration poll (POLL_MS): a read interval, not a message' }],
   'calibrate/vision.js': [
     { fn: 'save', why: 'the revoke of a saved frame\'s blob URL (memory, 0 ms): not a message' },

@@ -1,6 +1,14 @@
 // The page's timing policy: the one table of the page's time constants. A wait the page starts (a timer, a poll, a hold, a settle, a
 // window of data) takes its length from here; a new wait is a new entry with the reason it is that long. Units: ms unless the name says s.
 // tests/control_timing_ast.test.mjs fails a literal delay or a timing constant anywhere else in web/control.
+// The page's timers. policy.js is the only module that calls the timer globals (tests/control_timing_ast.test.mjs bans them elsewhere), so every
+// wait the page starts is a policy call: policy.after(fn, ms) runs fn once; policy.every(fn, ms) runs it at a period; both return a handle, and
+// policy.clear(handle) cancels either. The length is a policy entry (or a value computed from one, such as a remaining wait).
+// unref: in Node (the tests) a timer never holds the process open; in a browser it is absent, so this is a no-op there.
+function after(fn, ms) { const id = setTimeout(fn, ms); /** @type {any} */ (id)?.unref?.(); return id; }
+function every(fn, ms) { const id = setInterval(fn, ms); /** @type {any} */ (id)?.unref?.(); return id; }
+function clear(id) { if (id == null || id === 0) return; clearTimeout(id); clearInterval(id); }
+
 export const policy = Object.freeze({
   inflight: Object.freeze({
     // a command the host's next frame shows (a mode, the pause, the timescale, a Run's frame) — past this it lapsed and the page shows the host's again
@@ -53,4 +61,6 @@ export const policy = Object.freeze({
   // the chart: an auto scale stays bigger than needed for hold s before it shrinks; the playout's arrival window s and its delay cap s
   chart: Object.freeze({ holdS: 1 }),
   playout: Object.freeze({ windowS: 3, maxDelayS: 0.25 }),
+  // the timer calls: the one place the page's waits are started and cancelled
+  after, every, clear,
 });

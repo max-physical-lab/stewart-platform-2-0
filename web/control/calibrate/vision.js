@@ -62,7 +62,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
     a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), policy.calibrate.revoke);
+    policy.after(() => URL.revokeObjectURL(a.href), policy.calibrate.revoke);
   };
   const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
   const csv = () => ['at,ok,why,' + LEGS.map((i) => `leg${i}_deg`).join(',') + ',rms_deg,rms_px,corners,trusted']
@@ -174,8 +174,8 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       if (res) {
         outcome.set(`${new Date(res.at * 1000).toLocaleTimeString()} · ${res.ok ? 'calibrated' : 'not calibrated'}: ${res.msg}`, res.ok ? 'ok' : 'warn');
       }
-      clearTimeout(fast);
-      if (d.busy) fast = setTimeout(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
+      policy.clear(fast);
+      if (d.busy) fast = policy.after(read, policy.calibrate.fast); // (the progress, at its pace: the window's poll is slower)
       paintBoard(d.last, d.busy);
       paintLast(d.last);
       paintTau(d.tau);

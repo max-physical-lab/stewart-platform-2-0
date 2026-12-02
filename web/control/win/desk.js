@@ -186,7 +186,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const later = (resize = false) => {
     resizing ||= resize;
     // a task, not an animation frame: a background tab draws no frames, and its layout must still follow
-    queued ||= setTimeout(() => {
+    queued ||= policy.after(() => {
       const r = resizing;
       resizing = false;
       // the windows as the DOM now measures them: a clash left (heights that settled after the plan was made) lays out again, a few times
@@ -296,7 +296,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       dragger.dispose();
       window.removeEventListener('resize', onResize);
       phone.removeEventListener('change', stack);
-      clearTimeout(queued);
+      policy.clear(queued);
       for (const n of [root, gv, gh, toast.root]) n.remove();
     },
   };

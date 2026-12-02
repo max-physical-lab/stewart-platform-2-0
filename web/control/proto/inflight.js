@@ -105,7 +105,7 @@ export function endWord(...keys) {
 
 const realClock = {
   now: () => performance.now(),
-  after: (ms, fn) => { const id = setTimeout(fn, ms); /** @type {any} */ (id)?.unref?.(); return () => clearTimeout(id); }, // unref: a lapse never holds a test process open
+  after: (ms, fn) => { const id = policy.after(fn, ms); return () => policy.clear(id); }, // unref: a lapse never holds a test process open
 };
 
 /** A store of in-flight commands on `clock` ({now(), after(ms, fn) → cancel}). */

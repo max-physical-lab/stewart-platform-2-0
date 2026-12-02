@@ -163,7 +163,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   }
   function ask() { // the host's preview of this shot, at most every policy.pitcher.preview
     if (!world || timer) return;
-    timer = setTimeout(() => { timer = 0; sim('preview', command(shot)); }, policy.pitcher.preview);
+    timer = policy.after(() => { timer = 0; sim('preview', command(shot)); }, policy.pitcher.preview);
   }
   function roll() {
     status.set('');

@@ -41,7 +41,7 @@ export function powerView(p) {
 // The Power window (the desk's, a card; it never collapses past its commands: small, the state, a dot per drive and the
 // three commands, each whole on one row; medium, a cell per drive and the sentence). send(msg): to the host (link.js);
 // clock(): ms, later(fn, ms): setTimeout (the two presses).
-export function powerCard(desk, send, { clock = () => performance.now(), later = (fn, ms) => setTimeout(fn, ms), gate = openGate() } = {}) {
+export function powerCard(desk, send, { clock = () => performance.now(), later = policy.after, gate = openGate() } = {}) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });

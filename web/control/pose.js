@@ -95,7 +95,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   // each slider's band, stale unless the other five axes are where it was computed (walls.pose)
   const mark = () => sliders.forEach((s, j) => s.stale(!walls || pose.some((x, i) => i !== j && Math.abs(x - walls.pose[i]) > 1e-9)));
   const track = (i) => AXES.map((a, k) => home[k] + ends(k)[i]);
-  const ask = () => { clearTimeout(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
+  const ask = () => { policy.clear(adopting); asked = [...good]; askedHosts = hosts; onAsk([...good], [track(0), track(1)]); };
   const sliders = AXES.map(([name, unit], k) => {
     const s = slider({ label: name, unit, min: ends(k)[0], max: ends(k)[1], step: unit === 'mm' ? 0.5 : 0.25,
       onInput: (x) => { pose[k] = home[k] + x; apply(); mark(); },
@@ -129,8 +129,8 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
     if (p.every((x, k) => Math.abs(x - pose[k]) < 1e-9)) return;
     place(p);
     apply(true);
-    clearTimeout(adopting); // its walls once it rests (another page's drag moves it every frame)
-    adopting = setTimeout(() => owe('ask'), policy.pose.adopt);
+    policy.clear(adopting); // its walls once it rests (another page's drag moves it every frame)
+    adopting = policy.after(() => owe('ask'), policy.pose.adopt);
   }
   place(pose); // the sliders read 0: home
   readout();

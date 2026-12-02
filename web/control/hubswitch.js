@@ -19,7 +19,7 @@ export function hubView(h) {
 }
 
 /** get(): the /api/hubs document (fetch by default) -> {root} */
-export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json()), every = setInterval,
+export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json()), every = policy.every,
   view = new URLSearchParams(globalThis.location?.search ?? '').get('view') } = {}) {
   const root = el('nav', { class: 'hubs sys', 'aria-label': 'switch machine', hidden: '' });
   const segs = new Map(); // name -> {a, label, state}

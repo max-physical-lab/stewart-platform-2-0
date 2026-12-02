@@ -20,7 +20,8 @@ import test from 'node:test';
 import { parse } from 'acorn';
 
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
-const TIMERS = new Set(['setTimeout', 'setInterval']);
+// the timer globals: only policy.js may name them (its after / every / clear are the page's timer calls)
+const TIMERS = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval']);
 const GLOBALS = new Set(['window', 'globalThis', 'self']);
 const UPPER_WORDS = new Set(['MS', 'DELAY', 'POLL', 'HOLD', 'STALL', 'LATE', 'GAP', 'SHOT', 'SEND', 'BEAT', 'WINDOW', 'ADOPT', 'PREVIEW', 'FAST',
   'HOVER', 'TOAST', 'SAY', 'ALARM', 'ARM', 'TIMEOUT', 'WAIT']);
@@ -67,14 +68,15 @@ export function timingHits(src) {
       const c = n.callee;
       const timerCall = (c.type === 'Identifier' && TIMERS.has(c.name)) || (c.type === 'MemberExpression' && TIMERS.has(propName(c) ?? ''));
       const injected = c.type === 'Identifier' && (c.name === 'later' || c.name === 'every');
-      const afterCall = c.type === 'MemberExpression' && propName(c) === 'after' && n.arguments.length === 2;
+      const policyCall = c.type === 'MemberExpression' && c.object.type === 'Identifier' && c.object.name === 'policy' && ['after', 'every'].includes(propName(c));
+      const afterCall = c.type === 'MemberExpression' && c.object.name !== 'policy' && propName(c) === 'after' && n.arguments.length === 2;
       if (c.type === 'MemberExpression' && c.computed && c.object.type === 'Identifier' && GLOBALS.has(c.object.name) && c.property.type !== 'Literal') at(n, 'computed-callee', `${c.object.name}[…](…)`);
-      if (timerCall || injected || afterCall) {
+      if (timerCall || injected || afterCall || policyCall) {
         const delay = afterCall ? n.arguments[0] : n.arguments[1];
         if (delay && writesNumber(delay)) at(n, 'delay-literal', 'a delay written as a number');
       }
     }
-    if (n.type === 'Identifier' && TIMERS.has(n.name) && !isCallee && !(parent?.type === 'AssignmentPattern' && key === 'right')
+    if (n.type === 'Identifier' && TIMERS.has(n.name) && !isCallee
       && !(parent?.type === 'MemberExpression' && key === 'property')) at(n, 'raw-reference', n.name);
     if (n.type === 'MemberExpression' && TIMERS.has(propName(n) ?? '')) {
       if (GLOBALS.has(n.object.name ?? '') || !isCallee) at(n, 'raw-reference', `.${propName(n)}`);
@@ -128,6 +130,14 @@ const MUTANTS = [
   ['function f({ stallMs = 15000 } = {}) { return stallMs; }', 'timing-const'],
   ['const cfg = { holdMs: 350 };', 'timing-const'],
   ['window.setTimeout(paint, 5);', 'raw-reference'],
+  ['policy.after(paint, 300);', 'delay-literal'],
+  ['policy.every(poll, 2 * 500);', 'delay-literal'],
+  ['const c = clearInterval; c(t);', 'raw-reference'],
+  ['window.clearTimeout(t);', 'raw-reference'],
+  ['function make(later = setTimeout) { return later; }', 'raw-reference'],
+  ['const { clearTimeout: ct } = globalThis; ct(t);', 'raw-reference'],
+  ['const k = "clearInterval"; globalThis[k](t);', 'computed-callee'],
+  ['self["setTimeout"](paint, 5);', 'delay-literal'],
   ['globalThis.setInterval(poll, ms);', 'raw-reference'],
   ["window['setTimeout'](paint, 5);", 'delay-literal'],
   ['window[k](paint, ms);', 'computed-callee'],
@@ -143,8 +153,10 @@ const LOOKALIKES = [
   ['later(paint, policy.notice.arm);', null],
   ['setTimeout(flush, wait);', null],
   ['clk.after(Math.max(0, policy.inflight.planning - (clk.now() - t0)), end);', null],
+  ['policy.after(paint, policy.inflight.ask); policy.clear(handle);', null],
+  ['const handle = policy.every(poll, wait);', null],
   ['const wait = sentAt + policy.target.gap - now();', null],
-  ['function make(later = setTimeout) { return later; }', null],
+
   ['function f(ms = 0) { return ms; }', null],
   ['const gapSize = 8; const ITEMS = 5; const ANSWER = 42;', null],
   ['const scale = 1000 * (m.leaseRenewS ?? 1);', null],

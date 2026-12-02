@@ -56,11 +56,11 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     else { read('status'); read('job'); }
   };
   const poll = () => {
-    clearInterval(timer);
+    policy.clear(timer);
     if (!on) return;
     reads();
     if (shown() === 'manual') read('history', { limit: 50 });
-    timer = setInterval(reads, policy.calibrate.poll);
+    timer = policy.every(reads, policy.calibrate.poll);
   };
   const paint = () => {
     modes.set(shown());

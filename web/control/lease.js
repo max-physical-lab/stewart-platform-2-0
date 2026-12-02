@@ -28,7 +28,7 @@ export const takeMsg = (v) => (v.canClaim ? cmd.build('claim', null, { who: WHO 
 
 // send(msg), up(): the link's; visible(): whether the page is seen (document.visibilityState); clock(): ms; every: setInterval.
 export function makeLease({ send, up = () => true, visible = () => document.visibilityState === 'visible', clock = () => performance.now(),
-  every = (fn, ms) => setInterval(fn, ms), later = (fn, ms) => setTimeout(fn, ms), refused = null }) { // refused(r): a renewal the page cannot build (refusals.js routes it)
+  every = policy.every, later = policy.after, refused = null }) { // refused(r): a renewal the page cannot build (refusals.js routes it)
   const word = el('span', { class: 'lword', 'data-verb': 'claim', 'data-widget': 'lease.chip', title: 'who drives the machine' }, '–');
   const take = tag(button('Take control', () => {
     const m = takeMsg(view);
@@ -65,7 +65,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     view: () => view,
     hello(m) {
       you = m.you ?? null; renewMs = 1000 * (m.leaseRenewS ?? 1); view = leaseView(null, you); paint();
-      clearInterval(timer);
+      policy.clear(timer);
       // a paused session sends no frames: the renewals go on without them (each renewal checks its own gap). The tick is a quarter of the
       // interval, so a renewal due between two ticks is at most a quarter late (a tick at the interval could land just before the due time
       // and wait a whole interval more)

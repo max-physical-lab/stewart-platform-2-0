@@ -50,11 +50,11 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     press.last = queued = vec; // stream go after TTL of silence: the page that stopped, not the one that holds still)
     const wait = policy.gesture.send - (performance.now() - lastSent);
     if (wait <= 0) flush();
-    else if (!timer) timer = setTimeout(flush, wait);
+    else if (!timer) timer = policy.after(flush, wait);
   }
   function stopStream() { // the host's stream ends (the hand has let go, or the level is held / looped instead)
-    clearTimeout(timer);
-    clearInterval(beat);
+    policy.clear(timer);
+    policy.clear(beat);
     timer = beat = 0;
     queued = null;
     if (press?.streaming) { press.streaming = false; hand(endMsg); }
@@ -137,7 +137,7 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     if (S().kind === 'wind') return true;
     if (!hand(() => startMsg(p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
     p.streaming = true;
-    beat = setInterval(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, policy.gesture.beat);
+    beat = policy.every(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, policy.gesture.beat);
     return true;
   }
   function drag(p, e) {

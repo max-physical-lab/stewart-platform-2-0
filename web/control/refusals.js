@@ -16,7 +16,7 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
   let modeRefused = -Infinity; // when the host last refused a mode (its first stream target is refused after it)
   let lateStream = null, lateTimer = 0; // a stream refusal, judged by the frame after it (or policy.refusals.late on)
   const judge = () => {
-    clearTimeout(lateTimer);
+    policy.clear(lateTimer);
     const r = lateStream;
     lateStream = null;
     if (r && mode() === 'stream' && performance.now() - modeRefused >= 1000) report(r);
@@ -33,8 +33,8 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
       inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask); // the ask it names ends (proto/inflight.js), whichever place shows the words
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
-      clearTimeout(lateTimer);
-      lateTimer = setTimeout(judge, policy.refusals.late);
+      policy.clear(lateTimer);
+      lateTimer = policy.after(judge, policy.refusals.late);
     },
     frame() { if (lateStream) judge(); }, // the mode is this frame's now
     forget() { lateStream = null; }, // a new session (hello): a stream refused before it is not its business
