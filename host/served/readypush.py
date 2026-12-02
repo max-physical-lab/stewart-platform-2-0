@@ -14,7 +14,8 @@ Threading: push is called only from the frame thread (one call per frame, host/s
 streak fields need no lock. A second caller would break that, and the revisions (modegate.Revisions) are the locked part.
 
 A failure is printed once per distinct shape: the text with its numbers taken out, so "motor 1 stalled" and "motor 2 stalled" are the
-same shape and print once (the first one's numbers are the ones shown). The printed text is capped at MSG_MAX. After READY_FAILS
+same shape and print once (the first one's numbers are the ones shown). At most SHAPES_MAX shapes are printed for a live, so a text
+that varies in its letters cannot grow the stderr without bound: the later ones are counted only. The printed text is capped at MSG_MAX. After READY_FAILS
 failures in a row the pages get one `error` message (the Balance lock may be stale): it is sent once per streak, and retried in the
 streak until an emit takes it. The `error` frame has no schema entry: like the frame loop's own `error` (host/served/reallive.py
 _frames), the page shows its `message` and nothing else reads it."""
@@ -32,11 +33,14 @@ READY_FAILS = 10  # consecutive failures before the pages are told (once per str
 MSG_MAX = 200  # a printed or sent failure's length cap (characters)
 SUFFIX = " (the readiness is not updated; Balance may show its last state)"  # kept whole: the cut is before it
 _NUMBERS = re.compile(r"[-+]?\d[\d.e+-]*")  # what varies from call to call in a failure's text (values, indices)
+SHAPES_MAX = 16  # the distinct failure shapes printed for one live: beyond it a failure is counted, not printed
 
 
 def _say(msg: str) -> None:
     """The failure's print. A stderr that cannot take it (full, closed, broken in any way) is no reason to stop the frames: dropped."""
     try:
+        if sys.stderr is None:  # print(file=None) would go to stdout: no stream, no print
+            return
         print(msg, file=sys.stderr, flush=True)
     except Exception:  # noqa: BLE001 any failure of the stream, RecursionError included
         pass
@@ -62,7 +66,7 @@ class ReadyPush:
     def __init__(self) -> None:
         self.revs = modegate.Revisions()
         self.sent: int | None = None  # the revision last emitted (frame thread only: see the module docstring)
-        self.err: str | None = None  # the shape of the last failure printed (its numbers taken out); None after a success
+        self.shapes: set[str] = set()  # the failure shapes printed for this live (at most SHAPES_MAX)
         self.fails = 0  # consecutive failures
         self.told = False  # the pages have the streak's notice (set only once its emit took it)
 
@@ -78,7 +82,7 @@ class ReadyPush:
             if doc["rev"] != self.sent:
                 out({"type": "readiness", **doc})
                 self.sent = doc["rev"]  # only once the emit took it: a failed emit is sent again
-            self.fails, self.err, self.told = 0, None, False
+            self.fails, self.told = 0, False
         except Exception as e:  # noqa: BLE001 the readiness is the pages' view, not the machine's: told, and the frame goes on
             self._failed(e, out)
 
@@ -89,17 +93,20 @@ class ReadyPush:
         self._told(full, out)
 
     def _last_resort(self, e: Exception, out: Callable[[dict], None]) -> None:
-        """The failure path itself raised (a bug in _failed). Same accounting, with nothing here that can raise. A failure _failed
-        had already counted before it raised is counted again: a bug path, and it only ever makes the streak end sooner."""
-        self.fails += 1
-        full = _text(e)[: MSG_MAX * 8]
-        self._print(full)
-        self._told(full, out)
+        """The failure path itself raised (a bug in _failed): the same accounting. A failure _failed had already counted before it
+        raised is counted again: a bug path, and it only ever makes the streak end sooner. Its own fallback cannot raise."""
+        try:
+            self.fails += 1
+            full = _text(e)[: MSG_MAX * 8]
+            self._print(full)
+            self._told(full, out)
+        except Exception:  # noqa: BLE001 the last of the last: a fixed line, and the frames go on
+            _say("readiness: (no text)")
 
     def _print(self, full: str) -> None:
         shape = _NUMBERS.sub("#", full)[:MSG_MAX]
-        if shape != self.err:
-            self.err = shape
+        if shape not in self.shapes and len(self.shapes) < SHAPES_MAX:
+            self.shapes.add(shape)
             _say(full[:MSG_MAX])
 
     def _told(self, full: str, out: Callable[[dict], None]) -> None:

@@ -2,6 +2,8 @@
 
 Companion of tests/test_readiness_push.py (the document and its revisions); the stand-ins are tests/readiness_fixtures.py."""
 
+import random
+import string
 import sys
 import threading
 import time
@@ -63,8 +65,8 @@ def test_the_frame_loop_survives_a_stderr_that_cannot_be_written(monkeypatch):
     assert kinds.count("frame") >= 10, kinds
 
 
-def test_fail_succeed_fail_prints_twice(monkeypatch, capsys):
-    """A failure is printed once while it persists; a success in between ends the streak, so the same failure again is printed again."""
+def test_fail_succeed_fail_prints_once_per_shape_per_live(monkeypatch, capsys):
+    """A shape is printed once for the live's life: a success in between ends the streak, but not the print (bounded stderr)."""
     state = {"boom": True}
     live = _live(_session("on"))
 
@@ -80,7 +82,7 @@ def test_fail_succeed_fail_prints_twice(monkeypatch, capsys):
     live.ready.push(live, [].append)  # success
     state["boom"] = True
     live.ready.push(live, [].append)  # A after a success: printed again
-    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 2
+    assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 1
 
 
 def test_a_varying_message_prints_once_and_is_capped(monkeypatch, capsys):
@@ -300,4 +302,45 @@ def test_a_text_that_cannot_be_formatted_is_still_printed_and_told(exc, line, mo
         live.ready.push(live, out.append)
     assert line in capsys.readouterr().err
     assert live.ready.fails == readypush.READY_FAILS and out[-1]["type"] == "error" and out[-1]["message"].startswith(line)
+
+
+@pytest.mark.parametrize("texts", ["letters", "alternating"])
+def test_stderr_is_bounded_whatever_the_text_does(texts, monkeypatch, capsys):
+    """BLOCK 1: 2000 frames whose letters vary, or two messages alternating: at most SHAPES_MAX lines (alternating: one per message)."""
+    rng = random.Random(0)
+    calls = iter(range(10**6))
+
+    def report(_live, _revs):
+        k = next(calls)
+        msg = "".join(rng.choice(string.ascii_lowercase) for _ in range(12)) if texts == "letters" else ("alpha" if k % 2 else "beta")
+        raise RuntimeError(msg)
+
+    live = _live(_session("on"))
+    monkeypatch.setattr(modegate, "report", report)
+    out: list[dict] = []
+    for _ in range(2000):
+        live.ready.push(live, out.append)
+    lines = capsys.readouterr().err.splitlines()
+    assert len(lines) <= readypush.SHAPES_MAX, len(lines)
+    if texts == "alternating":
+        assert len(lines) == 2
+    assert live.ready.fails == 2000
+    assert len([m for m in out if m["type"] == "error"]) == 1, "told once per streak"
+
+
+def test_no_stderr_means_no_print_not_a_print_to_stdout(monkeypatch, capsys):
+    """Final: with sys.stderr None the failure is not printed (print(file=None) would go to stdout)."""
+    monkeypatch.setattr(sys, "stderr", None)
+    readypush._say("readiness: x")
+    assert capsys.readouterr().out == ""
+
+
+def test_the_last_resort_fallback_cannot_raise_and_the_frames_go_on(monkeypatch, capsys):
+    """Final: a failure path broken twice (_failed and _print raising) still returns, with the fixed line on stderr."""
+    live = _live(_session("on"))
+    monkeypatch.setattr(modegate, "report", lambda _l, _r: (_ for _ in ()).throw(RuntimeError("x")))
+    monkeypatch.setattr(readypush.ReadyPush, "_failed", lambda *_a: (_ for _ in ()).throw(AttributeError("bug")))
+    monkeypatch.setattr(readypush.ReadyPush, "_print", lambda *_a: (_ for _ in ()).throw(AttributeError("bug2")))
+    live.ready.push(live, [].append)  # must not raise
+    assert "readiness: (no text)" in capsys.readouterr().err
 
