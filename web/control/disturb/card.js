@@ -3,6 +3,7 @@
 // and what the host measured of each load. Below: the charts. End loads is the console's (console.js), not the card's.
 // The kind (Hit | Hold | Sine | Wind) and the cap are the view's (view.js): the card shows them and reports the cap.
 // The window's width is the dock's (guia.js).
+import { setVar } from '../style.js';
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { timeChart } from '../chart/timechart.js';
@@ -35,7 +36,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   const said = el('div', { class: 'gest-said' }, saidText, copy);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const chart = (unit, series) => { const c = el('canvas'); timeChart(c, feed, { unit, range: { floor: 0.5 }, ticks: (lo, hi) => [0, hi], series });
-    return el('div', { class: 'chart', style: 'height: 64px' }, c); };
+    return setVar(el('div', { class: 'chart' }, c), '--chart-h', '64px'); };
   let feed = null; // set by configure (the charts read it)
   let presets = {}; // the dock's kind → its preset: hello.sim.disturb.dock.presets (host/world/recipes.py DOCK)
 
@@ -82,13 +83,13 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   // one size: the dock's width is the open state's (dockPx), set again whenever the desk sets the size
   let dock = null; // the window's element, once the desk has made it
   const w = desk.add({ id: 'disturb', kind: 'card', title: 'Disturb', sizes: ['m'], widths: { m: 300 },
-    sized: () => { if (dock) dock.style.width = dockPx(dock); },
+    sized: () => { if (dock) setVar(dock, '--win-w', dockPx(dock)); },
     head: [], end: [mini], // End loads is the console's (Phase 6: one control of sim.undisturb)
     body: [said, sizeBox, el('div', { class: 'cells two' }, apply, copy),
       el('details', { class: 'dist-adv', 'data-min': 'm' }, el('summary', {}, 'Advanced ▸ fields, where'), fieldsBox, where),
       status.root, list, el('div', { 'data-min': 'l', class: 'dist-charts' })] });
   dock = w.root;
-  dock.style.width = dockPx(dock);
+  setVar(dock, '--win-w', dockPx(dock));
 
   return {
     win: w,

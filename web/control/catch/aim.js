@@ -36,7 +36,7 @@ export function makeAim(app) {
   root.add(ball, ring, path);
   v.scene.add(root);
   const paint = () => {
-    const c = token('--amber') || '#f1b35b';
+    const c = token('--amber');
     for (const m of [mat, ringMat, dashed, solid]) m.color.set(c);
   };
   paint();

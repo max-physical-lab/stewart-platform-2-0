@@ -6,6 +6,7 @@
 // timing; no total: the module graph is not known ahead). Drawn once per
 // animation frame, and every policy.loader.poll (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
+import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { el } from 'hwc/ui/dom.js'; // the kit's plumbing only (dom.js, format.js; never ui.js): this file draws before the page's own code loads
 import { num } from 'hwc/ui/format.js';
@@ -41,7 +42,7 @@ const poll = setInterval(render, policy.loader.poll);
 function render() {
   queued = false;
   const v = startup.view();
-  fill.style.width = `${num(100 * v.total, 1)}%`;
+  setVar(fill, '--ld-w', `${num(100 * v.total, 1)}%`);
   root.setAttribute('aria-valuenow', String(Math.round(100 * v.total)));
   root.dataset.state = v.error ? 'failed' : v.stalled ? 'stalled' : 'loading';
   const c = v.current;

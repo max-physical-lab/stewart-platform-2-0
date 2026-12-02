@@ -34,7 +34,7 @@ export function makeHeat(app) {
 
   // signed mm -> [color (linear), alpha], from the tokens
   function ramp(clear, fade) {
-    const stops = heatStops(clear, fade).map(([d, name]) => [d, new THREE.Color(token(name) || '#f00')]);
+    const stops = heatStops(clear, fade).map(([d, name]) => [d, new THREE.Color(token(name))]);
     const c = new THREE.Color();
     return (d) => {
       if (d <= stops[0][0]) return [stops[0][1], ALPHA];
@@ -106,7 +106,7 @@ export function makeHeat(app) {
     if (!rep.ok) return { parts: 0, facets: 0, ms: 0 };
     if (!Number.isFinite(rep.heat.fade) || rep.heat.fade <= 0) throw new Error('the host\'s heat has no fade distance');
     if (!Number.isFinite(rep.heat.clear)) throw new Error('the host\'s heat has no clearance stop');
-    const line = new THREE.LineBasicMaterial({ color: token('--heat-line') || '#fff', depthTest: false, transparent: true });
+    const line = new THREE.LineBasicMaterial({ color: token('--heat-line'), depthTest: false, transparent: true });
     for (const c of rep.contacts) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(c.segs, 3));

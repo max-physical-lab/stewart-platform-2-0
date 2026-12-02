@@ -63,7 +63,6 @@ const DYNAMIC_ALLOW = {
     'msg[k]': 'the one builder: an open row\'s field; type and action are skipped above, so the row\'s type is not overwritten',
   },
   'win/desk.js': { 'next[w.id]': 'a window\'s layout by its id in a local table; never a message' },
-  'win/drag.js': { 'g.style[side]': 'a DOM style property by side name (top or left); never a message' },
   'win/geometry.js': { 'out[b.id]': 'a window\'s layout by its id in a local table; never a message' },
   'win/strip.js': { 'at[t.id]': 'a tab\'s position by its id in a local table; never a message' },
 };

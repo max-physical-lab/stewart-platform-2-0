@@ -4,6 +4,7 @@
 // machine has no Pitcher or Disturb, a platform rig no Legs). A window shows when it is on the desk AND its panel wants it
 // (Collision in Streaming or Move…): the menu marks one that waits, with what it waits for (show(v, why)), in amber. What is on the desk is remembered in this browser.
 // Wraps the desk (win/desk.js) panels get, so no panel changes.
+import { setVar } from './style.js';
 import { stateWord } from './notice/index.js';
 import { ESC, onEscape } from './pointer.js';
 import { el, toggle } from './ui.js';
@@ -129,7 +130,7 @@ export function libraryMenu(td) {
     for (const x of [fab, phone]) x.set(v && x === t);
     if (!v) return;
     const r = t.root.getBoundingClientRect();
-    pop.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`; pop.style.top = `${r.bottom + 8}px`;
+    setVar(pop, '--lib-x', `${Math.max(8, Math.min(r.left, window.innerWidth - 328))}px`); setVar(pop, '--lib-y', `${r.bottom + 8}px`);
     paint();
   };
   document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !fab.root.contains(/** @type {Node} */ (e.target)) && !phone.root.contains(/** @type {Node} */ (e.target))) open(from, false); });

@@ -10,14 +10,15 @@
 // its command (lag): mm, and the largest angle off (deg); small, the numbers;
 // larger, the mm over time (one unit per chart: the angles stay in numbers)
 // and each leg's crank lag (panels/legbars.js).
+import { setVar } from '../style.js';
 import { LEGS } from '../common.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars } from './legbars.js';
 import { UNKNOWN, el, meter, num, put } from '../ui.js';
 
 const LAG_SCALE = 5; // deg: a crank lag bar's full width (clipped past it; the number says)
-const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
-const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart', 'data-min': 'm', style: `height:${height}px` }, c) }; };
+const key = (color, text) => setVar(el('span', { class: 'key' }, el('i'), text), '--key-ink', `var(${color})`);
+const chartBox = (height) => { const c = el('canvas'); return { canvas: c, box: setVar(el('div', { class: 'chart', 'data-min': 'm' }, c), '--chart-h', `${height}px`) }; };
 
 // feed: the charts' (samples {t, loadMax %, wMax %}); limits: hello's {rpmMax, torqueShare} (configure: every hello's)
 export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
@@ -48,10 +49,10 @@ export function drivesPanel(desk, feed, { rpmMax, torqueShare }) {
         const f = loads ? loads[i] : NaN, known = Number.isFinite(f);
         meters[i].set(known ? f : NaN, known ? `${num(100 * f, 0)} %` : UNKNOWN, loads && f > torqueShare ? 'bad' : '');
       });
-      if (!loads) { put(mini, '–'); mini.style.color = ''; return; }
+      if (!loads) { put(mini, '–'); mini.classList.remove('over'); return; }
       const peak = Math.max(...loads), who = loads.indexOf(peak);
       put(mini, `${num(100 * peak, 0)} % L${who}`);
-      mini.style.color = peak > torqueShare ? 'var(--red)' : '';
+      mini.classList.toggle('over', peak > torqueShare);
     },
   };
 }
@@ -61,7 +62,7 @@ export function trackingPanel(desk, feed) {
   timeChart(chart.canvas, feed, { unit: 'mm', range: { floor: 0.05 }, ticks: (lo, hi) => [0, hi], series: [
     { get: (b) => b.dist, color: '--amber', label: (b) => num(b.dist, 2) },
     { get: (b) => b.lag, color: '--sky', label: (b) => num(b.lag, 3) }] });
-  const to = el('b', { class: 'big', style: 'color: var(--amber)' }, '–'), lag = el('b', { class: 'big', style: 'color: var(--sky)' }, '–');
+  const to = el('b', { class: 'big amber' }, '–'), lag = el('b', { class: 'big sky' }, '–');
   const toDeg = el('span', { class: 'deg' }, ''), lagDeg = el('span', { class: 'deg' }, '');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   const legRows = el('div', { class: 'meters' }), bars = legBars(legRows);

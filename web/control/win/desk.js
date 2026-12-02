@@ -5,6 +5,7 @@
 // any two that overlap. A window the user moved or sized is theirs: kept by its nearest corner (its anchor), remembered in this
 // browser; the others move aside for it. The fixed cards (band()) are obstacles; each column starts under the ones over its edge.
 // A narrow view (win/strip.js): the instruments are tiles in a strip along the bottom edge, and the columns end above it.
+import { setVar } from '../style.js';
 import { button, el, retitle } from '../ui.js';
 import { store } from 'hwc/ui/dom.js';
 import { G, M, anchorOf, defaults, fromAnchor, keep, stepped } from './geometry.js';
@@ -65,7 +66,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   function setSize(w, s) {
     w.size = s;
     w.root.dataset.size = s;
-    w.root.style.width = s === 'c' ? '' : `${w.widths[s]}px`; // collapsed: as wide as its title (CSS)
+    setVar(w.root, '--win-w', s === 'c' ? '' : `${w.widths[s]}px`); // collapsed: as wide as its title (CSS)
     w.sized?.(s);
     const big = s === w.sizes[w.sizes.length - 1]; // two sizes a person picks: the smallest open one and the largest (the desk may fold to 'c')
     w.grow.hidden = w.sizes.length <= 2;
@@ -76,13 +77,13 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   function place(w, x, y) {
     const b = box(w.root);
     [x, y] = keep(x, y, b.w, b.h, view());
-    w.root.style.left = `${x}px`;
-    w.root.style.top = `${y}px`;
+    setVar(w.root, '--win-x', `${x}px`);
+    setVar(w.root, '--win-y', `${y}px`);
     w.anchor = anchorOf({ x, y, w: b.w, h: b.h }, view());
   }
   const reanchor = (w) => { const b = box(w.root); place(w, ...fromAnchor(w.anchor, b.w, b.h, view())); };
   // a strip tile: where the strip puts it (direct: keep() bounds the columns, not the strip below them)
-  const putTile = (w, x, y) => { w.root.style.left = `${x}px`; w.root.style.top = `${y}px`; };
+  const putTile = (w, x, y) => { setVar(w.root, '--win-x', `${x}px`); setVar(w.root, '--win-y', `${y}px`); };
 
   // the plan's default layout of the shown windows at their current sizes (a fill window's width the layout set)
   // (a shown window the plan does not list joins an edge column too: a card the left, a panel the right; nothing floats mid-view)
@@ -167,13 +168,13 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     for (const id of squeezeIds()) { // a window whose body scrolls, given less than its height by its column (geometry.js stack)
       const w = wins.get(id), h = at[id]?.h, sq = !!h && !saved?.[id];
       if (!w) continue;
-      w.root.style.maxHeight = sq ? `${h}px` : ''; w.body.style.minHeight = sq ? '0' : ''; w.body.style.overflowY = sq ? 'auto' : '';
+      setVar(w.root, '--win-max-h', sq ? `${h}px` : ''); setVar(w.body, '--body-min-h', sq ? '0' : ''); setVar(w.body, '--body-oy', sq ? 'auto' : '');
     }
     for (const w of list) {
       const a = saved?.[w.id]?.a;
       if (a) { w.anchor = a; reanchor(w); continue; }
       const p = at[w.id] ?? { x: 120, y: 120 };
-      if (p.w && !saved?.[w.id]) w.root.style.width = `${p.w}px`; // the plan fits the bottom row's last to its room
+      if (p.w && !saved?.[w.id]) setVar(w.root, '--win-w', `${p.w}px`); // the plan fits the bottom row's last to its room
       place(w, p.x, p.y);
     }
     if (strip()) placeTiles(v);
@@ -230,7 +231,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
 
   // a window raised over the others; the plan's safety windows over every other one (nothing covers their controls)
-  const lift = (w) => { z = z >= 900 ? 1 : z + 1; w.root.style.zIndex = (layoutOf(w.id)?.safety ? 1000 : 0) + z; };
+  const lift = (w) => { z = z >= 900 ? 1 : z + 1; setVar(w.root, '--win-z', (layoutOf(w.id)?.safety ? 1000 : 0) + z); };
 
   // A window: id, kind ('card' control | 'panel' observe), title (text; null:
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
@@ -257,7 +258,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     r.addEventListener('pointerup', dragger.drop);
     r.addEventListener('pointercancel', dragger.drop);
     r.addEventListener('pointerdown', () => lift(w), true);
-    if (layoutOf(id)?.safety) r.style.zIndex = String(1000);
+    if (layoutOf(id)?.safety) setVar(r, '--win-z', 1000);
     setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner (a strip tile: the strip does)

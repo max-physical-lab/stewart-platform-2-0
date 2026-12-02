@@ -15,8 +15,8 @@ const num = (v) => parseFloat(v) || 0;
 // a `.win` section is as tall as its size and as wide as its inline width; any other node measures nothing
 proto.getBoundingClientRect = function () {
   const isWin = this.classList?.contains('win');
-  const x = num(this.style?.left), y = num(this.style?.top);
-  const w = isWin ? num(this.style.width) || 300 : 0;
+  const x = num(this.style?.getPropertyValue('--win-x')), y = num(this.style?.getPropertyValue('--win-y'));
+  const w = isWin ? num(this.style.getPropertyValue('--win-w')) || 300 : 0;
   const h = isWin ? HEIGHT[this.dataset?.size] ?? 300 : 0;
   return { left: x, top: y, right: x + w, bottom: y + h, width: w, height: h, x, y };
 };
@@ -66,18 +66,18 @@ test('a squeezed window (disturb, squeeze 160) gets a max height and a scrolling
   // power (m) then disturb (m) in a column of 800 px: disturb gets the 378 px left, above its 160 px squeeze
   const { wins, done } = deskWith(['power', 'disturb']);
   try {
-    assert.ok(wins.disturb.root.style.maxHeight.endsWith('px'), `disturb max height: "${wins.disturb.root.style.maxHeight}"`);
-    assert.equal(wins.disturb.body.style.overflowY, 'auto', 'its body scrolls');
-    assert.equal(wins.power.root.style.maxHeight, '', 'power has no squeeze');
-    assert.equal(wins.power.body.style.overflowY, '', 'power\'s body does not scroll');
+    assert.ok(wins.disturb.root.style.getPropertyValue('--win-max-h').endsWith('px'), `disturb max height: "${wins.disturb.root.style.getPropertyValue('--win-max-h')}"`);
+    assert.equal(wins.disturb.body.style.getPropertyValue('--body-oy'), 'auto', 'its body scrolls');
+    assert.equal(wins.power.root.style.getPropertyValue('--win-max-h'), '', 'power has no squeeze');
+    assert.equal(wins.power.body.style.getPropertyValue('--body-oy'), '', 'power\'s body does not scroll');
   } finally { done(); }
 });
 
 test('the safety window (power) is above every other window: its z-index is the safety band, the others are below it', () => {
   const { wins, done } = deskWith(['power', 'target', 'collision']);
   try {
-    assert.equal(wins.power.root.style.zIndex, '1000');
-    assert.ok(Number(wins.target.root.style.zIndex) < 1000, `target z ${wins.target.root.style.zIndex}`);
+    assert.equal(wins.power.root.style.getPropertyValue('--win-z'), '1000');
+    assert.ok(Number(wins.target.root.style.getPropertyValue('--win-z')) < 1000, `target z ${wins.target.root.style.getPropertyValue('--win-z')}`);
   } finally { done(); }
 });
 
@@ -86,10 +86,10 @@ test('the narrow view: the instruments are tiles collapsed in the strip (below t
   try {
     for (const t of ['drives', 'tracking', 'time']) {
       assert.equal(wins[t].size(), 'c', `${t} is a tile: collapsed`);
-      assert.notEqual(wins[t].root.style.top, '', `${t} is placed in the strip`);
+      assert.notEqual(wins[t].root.style.getPropertyValue('--win-y'), '', `${t} is placed in the strip`);
     }
-    const colBottom = Math.max(num(wins.power.root.style.top) + HEIGHT[wins.power.root.dataset.size], num(wins.target.root.style.top) + HEIGHT[wins.target.root.dataset.size]);
-    assert.ok(num(wins.drives.root.style.top) >= colBottom - 1, 'the strip is under the columns');
+    const colBottom = Math.max(num(wins.power.root.style.getPropertyValue('--win-y')) + HEIGHT[wins.power.root.dataset.size], num(wins.target.root.style.getPropertyValue('--win-y')) + HEIGHT[wins.target.root.dataset.size]);
+    assert.ok(num(wins.drives.root.style.getPropertyValue('--win-y')) >= colBottom - 1, 'the strip is under the columns');
   } finally { done(); }
 });
 
@@ -132,13 +132,13 @@ test('the safety window stays above the others after they are lifted (the z of a
   const press = (w) => w.root.dispatchEvent(new Event('pointerdown'));
   try {
     press(wins.power); press(wins.target); press(wins.collision);
-    const z = (w) => Number(w.root.style.zIndex);
+    const z = (w) => Number(w.root.style.getPropertyValue('--win-z'));
     assert.ok(z(wins.power) >= 1000, `power ${z(wins.power)}`);
     assert.ok(z(wins.power) > z(wins.target) && z(wins.power) > z(wins.collision), 'power is above every lifted window');
   } finally { done(); }
 });
 
-const rect = (w) => ['left', 'top', 'width', 'height'].map((k) => w.root.style[k]).join(',');
+const rect = (w) => ['--win-x', '--win-y', '--win-w', '--win-h'].map((k) => w.root.style.getPropertyValue(k)).join(',');
 const grow = (w) => w.root.querySelector('.grow').click();
 const alarms = () => document.body.textContent.match(/no room: [a-z]+/g) ?? [];
 test('a strip tile grows where there is room: its size is set, the column window keeps its rectangle, and the tile sits below it in the strip', () => {
@@ -149,7 +149,7 @@ test('a strip tile grows where there is room: its size is set, the column window
     grow(wins.drives);
     assert.equal(wins.drives.size(), 'l', 'the grow sets the largest size');
     assert.equal(rect(wins.power), before, 'the column window keeps its rectangle');
-    assert.ok(num(wins.drives.root.style.top) > num(wins.power.root.style.top) + HEIGHT.m, 'the tile is under the column, in the strip');
+    assert.ok(num(wins.drives.root.style.getPropertyValue('--win-y')) > num(wins.power.root.style.getPropertyValue('--win-y')) + HEIGHT.m, 'the tile is under the column, in the strip');
     assert.deepEqual(alarms(), [], 'no alarm');
   } finally { window.innerHeight = 800; done(); }
 });

@@ -1,6 +1,7 @@
 // The weight icon: drag it from the Disturb dock onto the plate and let go — a weight stands there. Its mass is set by
 // the wheel while dragging or by the ± buttons (touch too), and the last one set is kept for the session. A command
 // (`kind: mass`: host/world/primitive.py); the page only turns a drop into a place. The weight stays until its ✕ (pins.js).
+import { setVar } from '../style.js';
 import { ESC, onEscape } from '../pointer.js';
 import { button, el, lockNode, put } from '../ui.js';
 import { weightMsg } from './gtarget.js';
@@ -34,8 +35,8 @@ export function attachWeight(icon, picker, radius, hud, ctx) {
     const on = spot(e);
     ghost.children[0].textContent = '⚖';
     ghost.children[1].textContent = `${drag.kg} kg`;
-    ghost.style.left = `${e.clientX + 16}px`;
-    ghost.style.top = `${e.clientY + 16}px`;
+    setVar(ghost, '--tip-x', `${e.clientX + 16}px`);
+    setVar(ghost, '--tip-y', `${e.clientY + 16}px`);
     ghost.hidden = false;
     hud.hover(on ? 'plate' : null);
   }

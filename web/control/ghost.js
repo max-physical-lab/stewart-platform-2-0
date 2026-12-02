@@ -51,7 +51,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
     const odd = ids.find((id) => home.get(id) !== home.get(ids[0]));
     if (odd !== undefined) throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
-  const material = new THREE.MeshStandardMaterial({ color: token(tok) || '#9ccdf2', roughness: 0.4, metalness: 0,
+  const material = new THREE.MeshStandardMaterial({ color: token(tok), roughness: 0.4, metalness: 0,
     ...(solid ? {} : { transparent: true, opacity, depthWrite: false }) });
   const root = new THREE.Group(), legs = new THREE.Group(); // legs: crank … fork, the host's joints
   root.name = name;
@@ -69,7 +69,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', opacity = OPACITY
     (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
   }
   (parent ?? v.scene).add(root);
-  v.stage.watchTheme(() => { material.color.set(token(tok) || '#9ccdf2'); v.render(); });
+  v.stage.watchTheme(() => { material.color.set(token(tok)); v.render(); });
 
   const put = (m, { R, t }) => {
     m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);

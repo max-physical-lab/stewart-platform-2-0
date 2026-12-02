@@ -4,6 +4,7 @@
 // of the cap while charging); then copy the last load as a command, and "more" (the card). End loads is in the card's
 // head (card.js), so it shows with the dock closed. In Move the dock is inert and says so; paused, the hands are off and
 // it says Resume to disturb (the tools stay on).
+import { setVar } from '../style.js';
 import { GESTURES, SURFACE, activeOf, icon } from './gicons.js';
 import { DIRS, KINDS, axisWord } from './gmodel.js';
 import { button, el, lockNode, num, put, seg, svgFrom, tag, toggle } from '../ui.js';
@@ -78,14 +79,14 @@ export function mountDock(ctx) {
     attrs: { class: 'g-tool', 'aria-label': 'More' }, onChange: () => {
       const open = ctx.win.root.classList.toggle('open');
       more.set(open);
-      ctx.win.root.style.width = dockPx(ctx.win.root); // the card's width when open, the content's when closed
+      setVar(ctx.win.root, '--win-w', dockPx(ctx.win.root)); // the card's width when open, the content's when closed
     } });
   tools.append(more.root);
   root.append(tools);
 
   const weight = ctx.weight(grid.button('weight'), tiles);
   ctx.win.root.classList.add('gui-a');
-  ctx.win.root.style.width = dockPx(ctx.win.root);
+  setVar(ctx.win.root, '--win-w', dockPx(ctx.win.root));
   ctx.win.root.querySelector('.body').prepend(root);
 
   let paused = false, toolNow = 'disturb';

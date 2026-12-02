@@ -1,0 +1,36 @@
+/* The page's dynamic values (control/style.js setVar). Each custom property is set by one call site; an unset one leaves the stylesheet's own
+   value, because every fallback below is that value (or, for an inherited property, no fallback: unset is inherit). Loaded last, so these
+   rules win the same-specificity ties with the kit's and panes.css. Add a property here when a call site sets a new one. */
+.win { left: var(--win-x, auto); top: var(--win-y, auto); width: var(--win-w, auto); z-index: var(--win-z, auto); order: var(--win-order, 0); }
+@media (min-width: 641px) and (min-height: 521px) { .win { --win-max-h-default: calc(100% - 24px); } }
+.win { max-height: var(--win-max-h, var(--win-max-h-default, none)); }
+.win .body { min-height: var(--body-min-h, auto); overflow-y: var(--body-oy, visible); }
+.sys.pick { left: var(--pick-x, auto); top: var(--pick-y, auto); }
+.libpop { left: var(--lib-x, auto); top: var(--lib-y, auto); }
+.viewpop { right: var(--view-r, auto); top: var(--view-y, auto); }
+.gest-tip { left: var(--tip-x, auto); top: var(--tip-y, auto); }
+.gest-pins > .gest-pin { left: var(--pin-x, auto); top: var(--pin-y, auto); }
+.guide.v { left: var(--guide-x, auto); }
+.guide.h { top: var(--guide-y, auto); }
+.guide.shown { display: block; }
+.ld-bar i { width: var(--ld-w, 0); }
+.meter .fill { width: var(--bar-w, auto); }
+.gest-meter .fill { width: var(--bar-w, 0); }
+.key { color: var(--key-ink, var(--panel-muted)); }
+.win .big.amber { color: var(--amber); }
+.win .big.sky { color: var(--sky); }
+.win .mini.over { color: var(--red); }
+.shadow-tag { color: var(--panel-ink); white-space: nowrap; width: max-content; }
+.chart { height: var(--chart-h, auto); }
+.vpose, .vcranks { height: var(--stack-h, auto); }
+.dot { background: var(--dot-ink, transparent); }
+.now .ring .word { font-size: var(--word-size, var(--text-data)); }
+.eyeview { aspect-ratio: var(--aspect, auto); }
+.ramp { background: var(--ramp, transparent); }
+.heat-legend.off { visibility: hidden; }
+.heat-legend .ticks span { left: var(--tick-x, auto); }
+.gauge-band { top: var(--band-top, auto); bottom: var(--band-bottom, auto); }
+.gauge-tgt { top: var(--tgt-top, auto); }
+.gauge-now { top: var(--now-top, auto); }
+.viewcube .cube { transform: var(--cube-t, none); }
+.viewcube .face { transform: var(--face-t, none); }

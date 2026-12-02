@@ -7,6 +7,7 @@
 // limit bands holds: chart/timeaxis.js crankSense) against the motion space's
 // crank limits (motion_space.json crank, shaded past them). Sizes: s, the
 // values now; h, the charts at half width; m, full width; l, taller.
+import { setVar } from '../style.js';
 import { LEGS } from '../common.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { crankSense } from '../chart/timeaxis.js';
@@ -56,7 +57,7 @@ export function timelinePanel(desk, feed) {
     el('span', { class: 'key' }, el('i'), 'actual'));
 
   const sized = (s) => {
-    vpose.style.height = vcranks.style.height = `${H[s] ?? 0}px`;
+    setVar(vpose, '--stack-h', `${H[s] ?? 0}px`); setVar(vcranks, '--stack-h', `${H[s] ?? 0}px`);
     feed.redraw();
   };
   desk.add({ id: 'time', kind: 'panel', title: 'Pose · Cranks', nameWhenOpen: false, sizes: ['s', 'h', 'm', 'l'],
@@ -72,7 +73,7 @@ export function timelinePanel(desk, feed) {
   }
   function labels() {
     cells.forEach((c, k) => {
-      c.dot.style.background = `var(${view === 'pose' ? axis(k) : `--leg${k}`})`;
+      setVar(c.dot, '--dot-ink', `var(${view === 'pose' ? axis(k) : `--leg${k}`})`);
       c.name.lastChild.textContent = view === 'pose' ? AXES[k] : `L${k}`;
     });
   }

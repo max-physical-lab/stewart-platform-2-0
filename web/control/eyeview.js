@@ -12,6 +12,7 @@
 // the drawing buffer is still valid, then the main view clears over it. The
 // pass may be the draw that refreshes the shadow map, without what it hides:
 // fine while nothing outside the model casts a shadow (ghost, heat: none).
+import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { el } from './ui.js';
 import { token } from 'hwc/shared/tokens.js';
@@ -29,7 +30,7 @@ export function eyeView(app) {
   eye.lookAt(...cam.position.map((p, i) => p + cam.dir[i]));
   eye.updateMatrixWorld();
 
-  const canvas = el('canvas', { style: `aspect-ratio: ${rw} / ${rh}` });
+  const canvas = setVar(el('canvas', { class: 'eyeview' }), '--aspect', `${rw} / ${rh}`);
   const ctx = canvas.getContext('2d', { alpha: false });
 
   // dirty: draw at the next main draw (shown, resized, theme); stale: the

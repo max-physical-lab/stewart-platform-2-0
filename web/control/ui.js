@@ -6,6 +6,7 @@
 // command, a refusal ends it, or the policy wait lapses (a Run: planning, 120 s; a power press: 2 s). So a second Run with other values while the first asks is not
 // sent. Intended: one Run asks at a time, and the first Run's answer is the one the page shows. The swallow is bounded by that wait.
 // A reboot leg's busy is its own (each leg asks on its own key). busy text wins over an owner's edit of the control's text (hwc busy.js contract).
+import { setVar } from './style.js';
 import { slider as kitSlider } from 'hwc/ui/index.js';
 import { background, clamp } from './band.js';
 
@@ -56,8 +57,8 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
     limit: (x) => clamp(x, old ? null : wall) });
   if (step != null) { k.range.setAttribute('step', String(step)); k.num?.setAttribute('step', String(step)); }
   const paintBand = () => (lo === hi
-    ? k.range.style.removeProperty('--band-bg')
-    : k.range.style.setProperty('--band-bg', background(wall, lo, hi, soft)));
+    ? setVar(k.range, '--band-bg', null)
+    : setVar(k.range, '--band-bg', background(wall, lo, hi, soft)));
   return { ...k,
     band(b, s = 0) {
       wall = b;
@@ -66,7 +67,7 @@ export function slider({ label, unit, min, max, step, value = 0, onInput, onChan
       k.range.classList.toggle('banded', !!b);
       k.range.classList.remove('stale');
       if (b) paintBand();
-      else k.range.style.removeProperty('--band-bg');
+      else setVar(k.range, '--band-bg', null);
     },
     // span no longer clamps the value into the new ends: overflow keeps it (the thumb sits at the nearer end); pose.js re-places the value right after
     span(a, b) {

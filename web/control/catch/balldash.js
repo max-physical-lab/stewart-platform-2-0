@@ -5,11 +5,12 @@
 // the tilt and where the ball is; medium: and its distance from the center
 // over time (the charts' feed: samples' ballR, estR) and the numbers.
 // Collapsed: how far off center the ball is.
+import { setVar } from '../style.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
 import { el, put } from '../ui.js';
 
-const key = (color, text) => el('span', { class: 'key', style: `color: var(${color})` }, el('i'), text);
+const key = (color, text) => setVar(el('span', { class: 'key' }, el('i'), text), '--key-ink', `var(${color})`);
 
 export function makeBallDash(desk, feed) {
   const canvas = el('canvas');
@@ -17,16 +18,16 @@ export function makeBallDash(desk, feed) {
     { get: (b) => b.ballR, color: '--sky', label: (b) => num(b.ballR, 1) },
     { get: (b) => b.estR, color: '--amber', label: (b) => num(b.estR, 1) }] });
   const cells = [0, 1].map(() => [0, 1, 2, 3].map(() => el('td', {}, '–')));
-  const table = el('table', { class: 'grid', style: '--label: 5ch', 'data-min': 'm' },
+  const table = setVar(el('table', { class: 'grid', 'data-min': 'm' },
     el('tr', {}, el('th', {}, ''), ...['x', 'y', 'r mm', 'v mm/s'].map((c) => el('th', {}, c))),
-    ...[['ball', 'cool'], ['host', 'hot']].map(([label, cls], i) => el('tr', { class: cls }, el('td', {}, label), ...cells[i])));
+    ...[['ball', 'cool'], ['host', 'hot']].map(([label, cls], i) => el('tr', { class: cls }, el('td', {}, label), ...cells[i]))), '--label', '5ch');
   const fill = el('div', { class: 'fill' }), val = el('span', { class: 'val' }, '–');
   const tilt = el('div', { class: 'meter tilt' }, el('span', { class: 'muted' }, 'tilt'), el('div', { class: 'track' }, fill), val);
   const gap = el('div', { class: 'muted line' }, '');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '–');
   const w = desk.add({ id: 'ball', kind: 'panel', title: 'Ball', sizes: ['s', 'm'], widths: { s: 250, m: 286 },
     end: [mini, el('span', { class: 'keys', 'data-min': 'm' }, key('--sky', 'ball'), key('--amber', 'host'))],
-    body: [el('div', { class: 'chart', 'data-min': 'm', style: 'height: 76px' }, canvas), table, tilt, gap] });
+    body: [setVar(el('div', { class: 'chart', 'data-min': 'm' }, canvas), '--chart-h', '76px'), table, tilt, gap] });
   w.show(false, 'Balance');
   let width = '', tone = '';
 
@@ -34,7 +35,7 @@ export function makeBallDash(desk, feed) {
     show: (on) => w.show(on, 'Balance'), // Balance mode shown or left (catch/view.js)
     reset() {
       for (const row of cells) for (const c of row) c.textContent = '–';
-      fill.style.width = width = '0%';
+      setVar(fill, '--bar-w', '0%'); width = '0%';
       val.textContent = '–';
       gap.textContent = mini.textContent = '';
     },
@@ -47,7 +48,7 @@ export function makeBallDash(desk, feed) {
       rows.forEach((v, i) => cells[i].forEach((c, k) => put(c, num(v ? v[k] : null, k === 3 ? 0 : 1))));
       const deg = Math.hypot(host.rules.setpoint[3], host.rules.setpoint[4]); // small angles: the plate's tilt
       const ww = tiltMax ? `${num(Math.min(100, (100 * deg) / tiltMax), 1)}%` : '0%';
-      if (ww !== width) fill.style.width = width = ww;
+      if (ww !== width) { setVar(fill, '--bar-w', ww); width = ww; }
       const cls = `fill${tiltMax && deg >= tiltMax - 0.05 ? ' alarm' : ''}`;
       if (cls !== tone) fill.className = tone = cls;
       put(val, tiltMax ? `${num(deg, 1)}° / ${num(tiltMax, 1)}°` : `${num(deg, 1)}°`);

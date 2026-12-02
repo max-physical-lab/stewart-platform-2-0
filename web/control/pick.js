@@ -6,6 +6,7 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
+import { setVar } from './style.js';
 import { token } from 'hwc/shared/tokens.js';
 import { ESC, onEscape } from './pointer.js';
 import { pointRay, visible } from './ray.js';
@@ -29,7 +30,7 @@ export function attachPick(app, router, { show, shown }) {
   function glow(mesh) {
     if (picked) Object.assign(picked.mesh.material, { emissiveIntensity: picked.intensity }).emissive.copy(picked.emissive);
     picked = mesh && { mesh, emissive: mesh.material.emissive.clone(), intensity: mesh.material.emissiveIntensity };
-    if (mesh) { mesh.material.emissive.set(token('--accent') || '#c80'); mesh.material.emissiveIntensity = GLOW; }
+    if (mesh) { mesh.material.emissive.set(token('--accent')); mesh.material.emissiveIntensity = GLOW; }
     v.render();
   }
 
@@ -53,8 +54,8 @@ export function attachPick(app, router, { show, shown }) {
     card.hidden = false;
     // beside the pointer, kept inside the window
     const w = card.offsetWidth, h = card.offsetHeight;
-    card.style.left = `${Math.min(x + 12, window.innerWidth - w - 8)}px`;
-    card.style.top = `${Math.min(y + 12, window.innerHeight - h - 8)}px`;
+    setVar(card, '--pick-x', `${Math.min(x + 12, window.innerWidth - w - 8)}px`);
+    setVar(card, '--pick-y', `${Math.min(y + 12, window.innerHeight - h - 8)}px`);
   }
 
   function toggle() {

@@ -3,6 +3,7 @@
 // the anchor's age, coverage and lag, what the shadow does not model, a 10 s chart of the shadow's residual and the command lag, and
 // Shadow on/off (the `shadow` verb, free). Shown only where the host has a shadow (configure); a sim page never builds it.
 // Angles arrive in radians (metrics.py) and are shown in degrees.
+import { setVar } from '../style.js';
 import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
@@ -43,7 +44,7 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
   const refused = (msg) => say.set(msg, 'bad');
   let next = 'off'; // the toggle's verb (shadow on | off): the frame's; its gate reason is the verb's (both are lease-free, not paused-ok rows)
   const btn = bindLock(button('shadow off', () => cmd.run(send, 'shadow', next, {}, (r) => refused(r.message)),
-    { attrs: { style: 'color: var(--panel-ink); white-space: nowrap; width: max-content' } }), gate, () => `shadow.${next}`);
+    { attrs: { class: 'shadow-tag' } }), gate, () => `shadow.${next}`);
   const canvas = el('canvas');
   timeChart(canvas, feed, { unit: '°', range: { floor: 0.2 }, ticks: (lo, hi) => [lo, hi], series: [
     { get: (b) => b.shadowRms, color: '--amber', label: (b) => num(b.shadowRms, 3) },
@@ -53,7 +54,7 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
       el('div', { class: 'meters' }, el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'rms'), rms),
         el('div', { class: 'meter' }, el('span', { class: 'muted' }, 'delay'), delay)),
       el('div', { 'data-min': 'm' }, el('div', { class: 'muted' }, 'residual per leg (deg)'), legBox, extra,
-        el('div', { class: 'row' }, btn, say.root), el('div', { class: 'chart', 'data-min': 'm', style: 'height:72px' }, canvas)),
+        el('div', { class: 'row' }, btn, say.root), setVar(el('div', { class: 'chart', 'data-min': 'm' }, canvas), '--chart-h', '72px')),
     ] });
   win.show(false);
   return {

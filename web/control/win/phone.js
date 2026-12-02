@@ -8,6 +8,7 @@
 // on the right, the view left of it. Where the sheet was and which half it
 // showed are remembered in this browser (a convenience: it works without).
 // Not a phone: nothing here applies, the desk is as it was.
+import { setVar } from '../style.js';
 import { phoneGroups, PLAN } from '../plan.js';
 import { ESC, onEscape } from '../pointer.js';
 import { store } from 'hwc/ui/dom.js';
@@ -54,7 +55,7 @@ export function phoneShell({ desk, bar, onCover }) {
     for (const w of desk.querySelectorAll(':scope > .win')) {
       const i = GROUPS[name].indexOf(w.id.slice(4));
       w.classList.toggle('away', i < 0);
-      w.style.order = i;
+      setVar(w, '--win-order', i);
     }
     desk.scrollTop = 0;
     keep();
@@ -65,7 +66,7 @@ export function phoneShell({ desk, bar, onCover }) {
   // ---- the sheet's height: a detent, or where a drag of its head has it ----
   const ds = () => detents(window.innerHeight);
   let h = ds()[at], drag = null;
-  const put = (x) => { h = x; desk.style.setProperty('--sheet', `${x}px`); onCover(); };
+  const put = (x) => { h = x; setVar(desk, '--sheet', `${x}px`); onCover(); };
   head.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !mq.matches || window.innerWidth > window.innerHeight) return; // on its side: a column
     if (/** @type {Element} */ (e.target).closest('.segbar')) return; // a tap on Control | Monitor (a capture would take its click)
@@ -98,7 +99,7 @@ export function phoneShell({ desk, bar, onCover }) {
       head.remove();
       open(false);
       more.root.remove();
-      for (const w of desk.querySelectorAll(':scope > .win')) { w.classList.remove('away'); w.style.order = ''; }
+      for (const w of desk.querySelectorAll(':scope > .win')) { w.classList.remove('away'); setVar(w, '--win-order', ''); }
       onCover();
       return;
     }

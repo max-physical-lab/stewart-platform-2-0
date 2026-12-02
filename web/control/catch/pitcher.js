@@ -13,6 +13,7 @@
 // Balance is verified for is labelled so (hello.sim.drop), never refused.
 // Small: the presets and the buttons; medium: the pad and the throw's
 // sliders; large: spin and the numbers.
+import { setVar } from '../style.js';
 import { policy } from '../policy.js';
 import { num, round, show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
@@ -146,7 +147,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     const hx = plate * 1.2 * Math.cos(a), hy = -plate * 1.2 * Math.sin(a);
     hand.setAttribute('cx', String(hx)); hand.setAttribute('cy', String(hy));
     way.setAttribute('x1', String(x)); way.setAttribute('y1', String(-y)); way.setAttribute('x2', String(hx)); way.setAttribute('y2', String(hy));
-    hand.style.display = way.style.display = side ? '' : 'none';
+    hand.toggleAttribute('hidden', !side); way.toggleAttribute('hidden', !side);
     height.set(shot.height); distance.set(shot.by === 'rest' ? 0 : shot.distance); spin.set(shot.spin);
     by.set(shot.by); arc.set(shot.arc);
     for (const [b, r] of Object.entries(rows)) { r.root.hidden = b !== shot.by || shot.value === 'terminal'; if (b === shot.by && shot.value !== 'terminal') r.set(shot.value); }

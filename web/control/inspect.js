@@ -8,6 +8,7 @@
 // undisturbed. Each finding in the list turns the camera to it. A pending or
 // shown result is dropped when the target moves. Show: one subsystem alone
 // (the others hidden or ghosted), or a part picked on the model (pick.js).
+import { setVar } from './style.js';
 import { GHOST } from '../shared/inspect.js';
 import { makeHeat } from './heat.js';
 import { liveSwitch } from './liveswitch.js';
@@ -39,12 +40,12 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   // the legend is drawn from the heat map's own scale (the answer's, with the host's clearance stop): the two cannot disagree;
   // hidden until an answer comes, it keeps its place (the card's height stays)
   const ramp = el('div', { class: 'ramp' }), ticks = el('div', { class: 'ticks' });
-  const legend = el('div', { class: 'heat-legend', style: 'visibility: hidden' }, ramp, ticks);
+  const legend = el('div', { class: 'heat-legend' }, ramp, ticks);
   const paintLegend = ({ gradient, ticks: marks }) => {
-    ramp.style.background = gradient;
-    ticks.replaceChildren(...marks.map(([t, x]) => el('span', { style: `left:${num(x, 1)}%` }, t)));
+    setVar(ramp, '--ramp', gradient);
+    ticks.replaceChildren(...marks.map(([t, x]) => setVar(el('span', {}, t), '--tick-x', `${num(x, 1)}%`)));
   };
-  const showLegend = (on) => { legend.style.visibility = on ? '' : 'hidden'; };
+  const showLegend = (on) => { legend.classList.toggle('off', !on); };
   async function check() {
     const my = ++gen, pose = getPose();
     result.set('checking…');

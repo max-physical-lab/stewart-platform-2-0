@@ -2,6 +2,7 @@
 // and gets a small ✕ chip at the spot it acts, named in the shared words: pressing it ends that load (`undisturb` with
 // its id). Chips are DOM over the canvas, moved when a frame or the camera does; nothing runs while there are none.
 
+import { setVar } from '../style.js';
 import { button, el } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
 
@@ -21,8 +22,8 @@ export function makePins(v, loads, send, controls, onRefused) {
       here.copy(c.at).project(v.camera);
       const out = here.z > 1 || Math.abs(here.x) > 1.1 || Math.abs(here.y) > 1.1;
       c.el.hidden = out;
-      c.el.style.left = `${r.left - host.left + (here.x + 1) / 2 * r.width}px`;
-      c.el.style.top = `${r.top - host.top + (1 - here.y) / 2 * r.height - 18}px`;
+      setVar(c.el, '--pin-x', `${r.left - host.left + (here.x + 1) / 2 * r.width}px`);
+      setVar(c.el, '--pin-y', `${r.top - host.top + (1 - here.y) / 2 * r.height - 18}px`);
     }
   }
   controls?.addEventListener('change', onChange);

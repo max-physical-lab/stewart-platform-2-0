@@ -13,6 +13,7 @@
 // view, the keyboard's next view — is exported and tested
 // (tests/viewcube.test.mjs); nothing touches the DOM until viewCube() is
 // called.
+import { setVar } from './style.js';
 import { DEG_PER_RAD } from '../shared/units.js';
 import { svg } from 'hwc/ui/dom.js';
 import { button, el, num, round } from './ui.js';
@@ -99,10 +100,10 @@ export function viewCube(v, orbit, parent = document.body) {
   // each face turned, then set out along its normal by half the edge (look/viewcube.css
   // --cube: smaller on a phone)
   const out = 'translateZ(calc(var(--cube) / 2))';
-  const cube = el('div', { class: 'cube' }, ...FACES.map((f) => el('div',
-    { class: 'face', style: `transform: ${css(faceMatrix(f, 0))} ${out}` }, el('span', {}, LABEL[f[0]]),
+  const cube = el('div', { class: 'cube' }, ...FACES.map((f) => setVar(el('div',
+    { class: 'face' }, el('span', {}, LABEL[f[0]]),
     ...[0, 1, 2].flatMap((j) => [0, 1, 2].map((i) => el('div', { class: 'cell', title: cellName(f, i, j),
-      'data-face': f[0], 'data-i': i, 'data-j': j }))))));
+      'data-face': f[0], 'data-i': i, 'data-j': j })))), '--face-t', `${css(faceMatrix(f, 0))} ${out}`)));
   const triad = svg('svg', { class: 'triad', viewBox: '-14 -14 28 28', 'aria-hidden': 'true' });
   const axes = ['x', 'y', 'z'].map((a) => {
     const line = svg('line', { x1: 0, y1: 0 }), text = svg('text'), g = svg('g', { class: a });
@@ -124,7 +125,7 @@ export function viewCube(v, orbit, parent = document.body) {
     const t = css(m);
     if (t === last) return;
     last = t;
-    cube.style.transform = t;
+    setVar(cube, '--cube-t', t);
     // the triad: each world axis as the camera sees it (CSS coordinates)
     axes.forEach(([line, text], k) => {
       const x = m[k * 4] * AXIS, y = m[k * 4 + 1] * AXIS;

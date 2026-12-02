@@ -5,6 +5,7 @@
 // otherwise); under it how far the machine is from its target. Larger: the
 // host's sentence, the simulation's speed and clock. An alarm (an error, a
 // refused command) shows in every size for a while (sticky: until the next).
+import { setVar } from '../style.js';
 import { stateOf } from '../status.js';
 import { svg } from 'hwc/ui/dom.js';
 import { el, num, put, round } from '../ui.js';
@@ -35,11 +36,11 @@ export function nowPanel(desk) {
   // s: {status {text, say, detail, tone}, progress {f, label} | null, dist mm | null, deg (the largest angle off), t s}
   function update(s) {
     const st = stateOf(s.status);
-    if (st !== state) { state = st; w.root.style.setProperty('--state', `var(${COLOR[st]})`); }
+    if (st !== state) { state = st; setVar(w.root, '--state', `var(${COLOR[st]})`); }
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring
       stateWord(word, text);
-      word.style.fontSize = `${round(Math.min(11, 64 / (0.62 * text.length)), 1)}px`;
+      setVar(word, '--word-size', `${round(Math.min(11, 64 / (0.62 * text.length)), 1)}px`);
     }
     put(big, text);
     put(mini, s.status.text);

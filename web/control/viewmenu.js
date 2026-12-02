@@ -2,6 +2,7 @@
 // Show (inspect.js's part controls), Dark, the charts' window (chart/timeaxis.js), Reset layout, and the help (mouse,
 // keys, Disturb). One popover under its button, right-aligned with it; a press outside or Escape shuts it. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
+import { setVar } from './style.js';
 import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
@@ -52,7 +53,7 @@ export function viewMenu({ show, feed, onReset }) {
     disclose.set(on);
     if (!on) return;
     const r = disclose.root.getBoundingClientRect();
-    pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`; pop.style.top = `${r.bottom + 8}px`;
+    setVar(pop, '--view-r', `${Math.max(8, window.innerWidth - r.right)}px`); setVar(pop, '--view-y', `${r.bottom + 8}px`);
   };
   document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(/** @type {Node} */ (e.target)) && !disclose.root.contains(/** @type {Node} */ (e.target))) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);

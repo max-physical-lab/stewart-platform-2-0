@@ -20,7 +20,7 @@ export function makeTrail(v) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setDrawRange(0, 0);
   const mat = new THREE.LineBasicMaterial({ transparent: true, opacity: 0.8 });
-  const paint = () => mat.color.set(token('--sky') || '#7cc3ee');
+  const paint = () => mat.color.set(token('--sky'));
   paint();
   v.stage.watchTheme(() => { paint(); v.render(); });
   const line = new THREE.Line(geo, mat);

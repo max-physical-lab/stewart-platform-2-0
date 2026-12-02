@@ -1,13 +1,14 @@
 // The desk's drag (win/desk.js): a window moves by its grip or its head's blank room; Shift snaps it (geometry.js snap) to the
 // view's edges and the other windows, pressed or let go mid-drag too. A drop saves the window as the user's (desk: save), then
 // resolves what it now covers (desk: rearrange). The guides (gv, gh) are the desk's.
+import { setVar } from '../style.js';
 import { snap } from './geometry.js';
 
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
 
 export function dragging({ gv, gh, shown, obstacles, view, place, save, rearrange, can, hint }) {
   let drag = null;
-  const guide = (g, at, side) => { g.style.display = at == null ? 'none' : 'block'; if (at != null) g.style[side] = `${at}px`; };
+  const guide = (g, at, side) => { g.classList.toggle('shown', at != null); if (at != null) { if (side === 'left') setVar(g, '--guide-x', `${at}px`); else setVar(g, '--guide-y', `${at}px`); } };
   function move() {
     const { w, dx, dy, cx, cy, shift } = drag;
     let x = cx - dx, y = cy - dy;

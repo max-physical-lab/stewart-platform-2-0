@@ -4,6 +4,7 @@
 // (ghud's line: the live reading, the last result, a refusal). Geometry is built once and then only moved
 // or drawn shorter; a twist's arc is rebuilt only when its sweep moves half a degree. Nothing animates by itself but the
 // ripples. The plate's pose comes from draw.js; the colours are the tokens (TARGETS), never literals.
+import { setVar } from '../style.js';
 import { token } from 'hwc/shared/tokens.js';
 import { RAD_PER_DEG } from '../../shared/units.js';
 import { el } from '../ui.js';
@@ -83,7 +84,7 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
     line.dataset.tone = TONES.includes(tone) ? tone : '';
     words.set(text, tone === 'ok' || tone === 'bad' ? tone : '');
     meter.hidden = frac === undefined;
-    if (frac !== undefined) fill.style.width = `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`;
+    if (frac !== undefined) setVar(fill, '--bar-w', `${Math.round(100 * Math.min(1, Math.max(0, frac)))}%`);
   }
 
   const api = {

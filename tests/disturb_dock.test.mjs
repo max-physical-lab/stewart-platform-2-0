@@ -26,7 +26,7 @@ const { DIRS } = await import('../web/control/disturb/gmodel.js');
 // a dock on a fake window: the router's tool callback is kept so a test can move the tool and the pause
 function dock(ctx = {}) {
   const body = document.createElement('div');
-  const win = { root: { classList: { add() {}, toggle: () => false, contains: () => false }, style: {}, querySelector: () => body } };
+  const win = { root: { classList: { add() {}, toggle: () => false, contains: () => false }, style: { setProperty() {}, removeProperty() {} }, querySelector: () => body } };
   const router = { busy: () => false, onTool(fn) { this.fn = fn; } };
   const d = mountDock({ win, router, hover() {}, copy() {}, stop() {}, copyable: true, state: () => ({}), set() {},
     weight: () => ({ cancel() {}, dispose() {}, lock() {} }), ...ctx });

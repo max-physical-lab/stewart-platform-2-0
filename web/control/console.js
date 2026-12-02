@@ -11,6 +11,7 @@
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
+import { setVar } from './style.js';
 import { bindLock, relock } from './gate/bind.js';
 import { isAbsent, openGate } from './gate/gate.js';
 import { LO, ceiling, cut, rateText, settle } from './timescale.js';
@@ -96,7 +97,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   // console when it runs across the top (a phone), else the page's own top
   const bottom = () => {
     const r = root.getBoundingClientRect();
-    document.documentElement.style.setProperty('--bar-bottom', `${r.left < window.innerWidth / 3 ? r.bottom : 0}px`);
+    setVar(document.documentElement, '--bar-bottom', `${r.left < window.innerWidth / 3 ? r.bottom : 0}px`);
   };
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(bottom).observe(root);
 
@@ -155,7 +156,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     frame(k, rtMax) {
       if (!kMax) return;
       top = ceiling(kMax, rtMax);
-      rate.style.setProperty('--cut', `${num(cut(top, logMax), 1)}%`);
+      setVar(rate, '--cut', `${num(cut(top, logMax), 1)}%`);
       put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
       if (held) return;
       const want = Math.min(logMax, Math.log2(inflight.askedValues('sim.timescale')?.k ?? k));

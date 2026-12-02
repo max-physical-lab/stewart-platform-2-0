@@ -17,6 +17,7 @@
 // along its axis with them fixed): otherwise it is stale, dimmed and not
 // clamped to (the host's walk stops at the wall) until the new ones come.
 // What the target does to the machine is the mode's business (main.js).
+import { setVar } from './style.js';
 import { policy } from './policy.js';
 import { SOFT, current } from './band.js';
 import { makeTarget } from './target.js';
@@ -29,7 +30,7 @@ import { inlineNote, reasonSlot, stateWord } from './notice/index.js';
 
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
  // an adopted target asks for its walls once it has rested this long
-const dot = (k) => el('i', { class: 'dot', style: `background: var(--pose-${AXES[k][0]}-ink)` });
+const dot = (k) => setVar(el('i', { class: 'dot' }), '--dot-ink', `var(--pose-${AXES[k][0]}-ink)`);
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
 // the tracks' ends (absolute; shown from home, rounded inward to 0.01);
