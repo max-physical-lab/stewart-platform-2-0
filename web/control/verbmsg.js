@@ -48,7 +48,13 @@ export function verbMsg(row, values = {}) {
     msg[key] = v;
   }
   // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, pitch.py)
-  if (row.open) for (const [k, v] of Object.entries(values)) if (v !== undefined && !(k in msg) && k !== 'type' && k !== 'action') msg[k] = v;
+  // a null here is refused, not sent: the host reads each field as given (host/world/recipes.py resolve: a null overrides the preset, and
+  // its check refuses it), so an absent field is left out and a null one says so on the page
+  if (row.open) for (const [k, v] of Object.entries(values)) {
+    if (v === undefined || k in msg || k === 'type' || k === 'action') continue;
+    if (v === null) throw new RangeError(`${name0}: ${k} is null (leave the field out, or give it a value)`);
+    msg[k] = v;
+  }
   return msg;
 }
 
