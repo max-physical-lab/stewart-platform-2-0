@@ -18,7 +18,8 @@ from dataclasses import dataclass
 FIX = re.compile(r"\bFixes #\d+\b", re.IGNORECASE)
 NO_TEST = re.compile(r"^No-test:[ \t]*(\S.*)$", re.MULTILINE)
 TEST_NAME = re.compile(r"(^|/)test_[^/]*\.py$|\.test\.(mjs|cjs|js)$")
-EXEMPT = ("tests/", "docs/")
+EXEMPT = ("tests/", "docs/", ".github/")  # CI definitions are checked by running them, not by a pytest
+NOT_CODE = (".md", ".lock", "package-lock.json", ".jpg", ".png")  # prose, lockfiles (a dependency bump is audited by deps.yml) and images
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ def is_test(path: str) -> bool:
 
 
 def is_production(path: str) -> bool:
-    return not (path.startswith(EXEMPT) or path.endswith(".md"))
+    return not (path.startswith(EXEMPT) or path.endswith(NOT_CODE))
 
 
 def violation(c: Commit) -> str | None:

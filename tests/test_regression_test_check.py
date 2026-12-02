@@ -93,3 +93,10 @@ def test_an_empty_range_passes(repo, capsys):
         assert rtc.main([head, head]) == 0
     finally:
         os.chdir(cwd)
+
+
+def test_ci_definitions_lockfiles_and_prose_are_not_production_code():
+    for path in (".github/workflows/lint.yml", "uv.lock", "package-lock.json", "README.md", "docs/process/01-a.jpg"):
+        assert not rtc.is_production(path), path
+    for path in ("host/server.py", "tools/lane.sh", "web/control/main.js", "pyproject.toml"):
+        assert rtc.is_production(path), path
