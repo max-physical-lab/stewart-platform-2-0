@@ -103,6 +103,10 @@ def test_a_running_script_frame_matches_the_schema(session):
     lease.take(7, {"type": "claim"})
     since = len(out)
     assert live.command({"type": "power", "action": "enable"}, 7) is True  # a script runs on enabled drives
+    stall = Stall()
+    while live.session.machine.status().state != "on":  # the live machine starts cold: Enable is answered before the drives are on
+        stall.tick(len(out), "the drives did not come on")
+        time.sleep(0.05)
     assert live.command({"type": "script", "name": "wave"}, 7) is True
     checked, running, idx = 0, False, since
     stall = Stall()
