@@ -8,7 +8,7 @@
 // the ask it names (web/control/proto/inflight.js refuse), so a late refusal of an older ask ends nothing.
 import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
 import { inflight } from './inflight.js';
-import { askKey } from './confirm.js';
+import { askKey, confirmOf, keyOf } from './confirm.js';
 
 const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (web/control/page.js, once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */
@@ -49,6 +49,8 @@ function quietReason(how) {
  */
 // the ask's sequence (`ask` on the wire, a positive int): the host echoes it in a refusal, so a late refusal of an older ask ends nothing
 const askSeq = { n: 0 };
+/** A Stop (E-stop, Script Stop): its outcome is said by its sticky cue alone, never by a card line (one assertive announcement per outcome). */
+export const isStop = (type, action = null) => confirmOf(keyOf(type, action)).stop === true;
 
 function run(send, type, action = null, values = {}, how = null) {
   const quiet = quietReason(how);
@@ -71,7 +73,7 @@ function run(send, type, action = null, values = {}, how = null) {
   if (sent) return true;
   // a send answered false (the link is down): nothing is asking; the refusal goes where a build's does; a Stop's cue says why it was not sent
   inflight.drop(askKey(type, action, values), 'link down');
-  reporter?.(refusalOf(type, action, NOT_CONNECTED));
+  if (!isStop(type, action)) reporter?.(refusalOf(type, action, NOT_CONNECTED)); // a Stop's words are its sticky cue (stopcue.js): said once
   return false;
 }
 

@@ -16,6 +16,7 @@ const { inflight } = await import('../web/control/proto/inflight.js');
 const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
 // the cue names its kind (stopcue.js): the E-stop's, the Script Stop's
 const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
+const CUE_NOT_SENT = 'E-stop not sent: link down';
 const { rowOf } = await import('../web/control/verbmsg.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
@@ -82,7 +83,8 @@ test('E-stop with the link down: pressable, the refusal is shown where it is pre
   assert.ok(!locked(stop) && !stop.disabled, 'never disabled, whatever the link');
   stop.dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'power', action: 'stop' }], 'the press reaches the send, which refuses it (no link)');
-  assert.ok(c.root.querySelectorAll("*").some((n) => n.textContent === cmd.NOT_CONNECTED), 'the refusal is shown on the card');
+  assert.ok(c.root.querySelectorAll("*").some((n) => n.textContent === CUE_NOT_SENT), 'the cue says it on the card, once (the sticky cue is the announcement)');
+  assert.equal(c.root.querySelectorAll("*").filter((n) => n.textContent === cmd.NOT_CONNECTED).length, 0, 'no card line repeats the link-down refusal');
   assert.equal(inflight.asking('power.stop'), false, 'nothing is left asking: nothing queued');
 });
 

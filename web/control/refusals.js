@@ -1,6 +1,8 @@
 import { cmd } from './proto/cmd.js';
 import { policy } from './policy.js';
 import { inflight } from './proto/inflight.js';
+import { confirmOf, keyOf } from './proto/confirm.js';
+const isStop = (re, action) => confirmOf(keyOf(re, action)).stop === true; // a Stop (E-stop, Script Stop): its refusal is its cue
 import { route } from './window/defineWindow.js';
 export { route };
 // The host's refusals of this page's commands, put where the operator who sent one sees them: the window that owns the command
@@ -30,6 +32,7 @@ export function makeRefusals({ windows, fallback, mode, shown = (/** @type {stri
     // one of this page's commands, by its type; a stream's is judged on the next frame (frame)
     refused(r) {
       inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? '')); // the ask it names ends (proto/inflight.js), whichever place shows the words; a Stop's cue gets the reason
+      if (isStop(r.re, r.action ?? null)) return; // a Stop's refusal is its sticky cue (stopcue.js), not a line: said once
       if (r.re !== 'stream') { report(r); return; }
       lateStream = r;
       policy.clear(lateTimer);

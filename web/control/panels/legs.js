@@ -66,6 +66,8 @@ export function legsPanel(desk, send, gate = openGate()) {
 
   return {
     card,
+    /** the host refused a pause or resume of this bench (owned: the registry routes script.pause / script.resume here): its line says it */
+    refused: (text) => { say.set(text, 'bad'); },
     /** hello.moveLimits (host/session/hostframe.py): the inputs' bounds, and what the move is checked against */
     hello(m) {
       const next = m.moveLimits ?? null;

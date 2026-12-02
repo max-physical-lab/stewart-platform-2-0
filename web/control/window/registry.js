@@ -16,14 +16,14 @@
 const SOURCE = {
   power: { owns: ['power', 'power.'],
     library: { group: 'Control', rank: 0, default: true }, layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } }, // the page's one E-stop: never off the desk
-  target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'script.', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script
+  target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script (its widgets script.run / script.stop route by their type)
     library: { group: 'Control', rank: 1, default: true }, layout: { column: 'left', size: 'm', min: 'm', narrow: { min: 's' } } },
   collision: { owns: [], library: { group: 'Calibration', rank: 1, default: true }, layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
   pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (web/control/catch/view.js: its own actions)
     library: { group: 'Control', rank: 2, default: true }, layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
   disturb: { owns: ['sim.disturb', 'sim.undisturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb keeps its kind row and End loads
-  legs: { owns: [], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // its commands answer on their own callback (web/control/panels/legs.js)
+  legs: { owns: ['script.pause', 'script.resume'], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // pause and resume are its own (exact keys); Run and move-all share their types with Pose control and Move (web/control/panels/legs.js)
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
   ball: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },

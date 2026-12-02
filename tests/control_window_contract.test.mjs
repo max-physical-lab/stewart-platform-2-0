@@ -1,3 +1,4 @@
+import { confirmOf, keyOf } from '../web/control/proto/confirm.js';
 // The window contract (Phase 4, web/control/window/): every window in the registry is bound on the page with the contract's members, the
 // owners of the refusals are the registry's (route), and a refusal reaches the window that owns it (the page's own build(), spied).
 // The members a window must have: gate and refused (defineWindow throws without them); the status slot {set, clear}.
@@ -112,6 +113,7 @@ const sinkOf = (owner, row, m) => {
     case 'disturb': return [call('disturbs', 'failed', m)];
     case 'compare': return [call('shadow', 'refused', m)];
     case 'calibrate': return [call('calib', 'refused', m)];
+    case 'legs': return [call('legs', 'refused', m)]; // pause and resume: the legs card's own line
     default: throw new Error(`no sink for owner ${owner}`);
   }
 };
@@ -119,7 +121,7 @@ const sinkOf = (owner, row, m) => {
 test('every verb row\'s refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)', () => {
   const log = [];
   const SPIES = [['bar', 'say'], ['pause', 'failed'], ['now', 'alert'], ['move', 'failed'], ['script', 'failed'], ['pose', 'failed'],
-    ['catcher', 'failed'], ['shadow', 'refused'], ['calib', 'refused'], ['power', 'failed'], ['disturbs', 'failed']];
+    ['catcher', 'failed'], ['shadow', 'refused'], ['calib', 'refused'], ['legs', 'refused'], ['power', 'failed'], ['disturbs', 'failed']];
   const undo = SPIES.map(([obj, method]) => {
     const o = win[obj], orig = o[method];
     o[method] = (...a) => { log.push(`${obj}.${method}(${a.map((x) => JSON.stringify(x)).join(', ')})`); };
@@ -135,6 +137,8 @@ test('every verb row\'s refusal reaches its owner: the exact owner, and the exac
       // directly and checks the owner and its sink; the route (owner) is still asserted above for every row, stream included
       if (row.type === 'stream') W.get(owner).refused(m, row.action ?? null, row.type);
       else win.refusals.refused({ re: row.type, action: row.action ?? null, widget: row.widget ?? null, message: m });
+      // a Stop's refusal is its sticky cue (stopcue.js), not a line: no owner's sink is called for it
+      if (confirmOf(keyOf(row.type, row.action ?? null)).stop === true) { assert.deepEqual(log.splice(0), [], `${row.type}: a Stop refusal is its cue, said once`); checked += 1; continue; }
       // a refusal of a window that is not shown is said on Now too (refusals.js), after the owner's sink
       const seenOnNow = owner !== null && row.type !== 'stream' && !win.desk.tabs.isShown(owner) ? [`now.alert(${JSON.stringify(m)})`] : [];
       assert.deepEqual(log.splice(0), [...sinkOf(owner, row, m), ...seenOnNow], `${row.type}.${row.action ?? ''} [${row.widget ?? ''}] owned by ${owner}`);

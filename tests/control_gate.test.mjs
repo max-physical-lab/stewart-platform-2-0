@@ -66,7 +66,8 @@ test('refusals: one route per type, and per sim action; a pause or a rate never 
   // a verb row's widget prefix routes first (the host answers the widget with the refusal); the type's table is the fallback
   assert.equal(route('power', 'reboot', 'power.reboot'), 'power');
   assert.equal(route('claim', undefined, 'lease.chip'), 'console');
-  assert.equal(route('script', 'pause', 'script.run'), 'target');
+  assert.equal(route('script', null, 'script.run'), 'target'); // a Run's widget: its type's owner
+  assert.equal(route('script', 'pause', null), 'legs'); // a pause is the legs card's own (exact key)
   assert.equal(route('nowhere', undefined, 'move.go'), 'target');
   assert.equal(route('mode', undefined, 'bar.modes'), 'console');
   assert.equal(route('nowhere', undefined, 'cal-history'), 'calibrate'); // a widget prefix with no dot (the Calibrate controls)
