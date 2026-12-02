@@ -4,7 +4,7 @@
 // a kit control with such an attribute migrates). Each entry says what
 // the node is instead of a kit control. A new exception is a reviewed change to this file, with its reason.
 export const ALLOW = {
-  "web/control/notice/index.js": [
+  "web/control/notice/notice.js": [
     { kind: "title write", text: "node.title = text",
       why: "a transient message's node (the console status line, the Now alarm, the desk toast): a text node, not a kit control; its title is the full message, which the line may cut (the kit's note writes its own title the same way)" },
   ],

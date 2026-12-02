@@ -80,7 +80,7 @@ test('a stop with no row on the page is still never locked; a non-stop with no r
 test('the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent', () => {
   const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
   assert.match(src('../web/control/console.js'), /why = isAbsent\(w\) \? null : w/, 'the status line takes no absent reason as a lock');
-  assert.match(src('../web/control/notice/index.js'), /isAbsent\(/, 'a notice line skips an absent reason');
+  assert.match(src('../web/control/notice/reason.js'), /isAbsent\(/, 'a notice line skips an absent reason');
   assert.match(src('../web/control/gate/bind.js'), /isAbsent\(/, 'a bound control is hidden where its row is not on the rig');
   assert.match(src('../web/control/page.js'), /modes: has\(first, 'mode'\) \? modeList\(first\) : \[\]/, 'no mode pills on a rig without the mode row');
 });
