@@ -1,5 +1,7 @@
 """The real (or emulated) machine's hello and frame on the pages' wire (hwc/1; host/session/hostframe.py builds the envelope).
 
+The readiness document rides hello; its changes are pushed once a frame by host/served/readypush.py (a broadcast: no `to`).
+
 The same `host` block as the simulated session's (host/session/hostframe.py), without what only a simulation has: no `sim`, no ball, no
 camera. Hello and the frame envelope come from hostframe (hello_of, envelope): one builder for both sessions. The pages draw `q` at
 `base.pose`; the host solves `q` (host/session/hostframe.py Drawn) at the pose the encoders say. What the real machine adds: `host.link` (the link's

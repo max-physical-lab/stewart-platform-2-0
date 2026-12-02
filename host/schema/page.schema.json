@@ -775,6 +775,72 @@
           "type": "boolean"
         }
       }
+    },
+    "readiness_msg": {
+      "description": "{type: readiness} pushed when the host's readiness content changes (host/served/readypush.py), and the reply to a readiness request (with `to`). The document is hello.readiness's, plus the message type.",
+      "type": "object",
+      "required": [
+        "type",
+        "rev",
+        "kind",
+        "rig",
+        "modes"
+      ],
+      "properties": {
+        "type": {
+          "const": "readiness"
+        },
+        "rev": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rig": {
+          "type": "string"
+        },
+        "modes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "ok",
+              "stage",
+              "tier",
+              "scale",
+              "tiltCapDeg",
+              "missing"
+            ],
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "why",
+                    "hint"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "why": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

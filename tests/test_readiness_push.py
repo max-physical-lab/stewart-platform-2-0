@@ -6,15 +6,21 @@ text carries the camera's pose and its age, which change every frame: the docume
 the same words; the frame's host.lost carries the numbers). Every fixture is a real snapshot over a session stand-in, so the
 rules, not a patched document, decide."""
 
+import json
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from jsonschema import Draft202012Validator
 
 from host.served import readypush, reallive, realframe
 from host.session import modegate
+
+ROOT = Path(__file__).resolve().parents[1]
+SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text())
 
 
 
@@ -188,3 +194,15 @@ def test_a_document_that_cannot_be_made_is_printed_once_and_never_blocks(monkeyp
         live.ready.push(live, out.append)
     assert out == []
     assert capsys.readouterr().err.count("readiness: RuntimeError: the document broke") == 1
+
+
+def test_the_pushed_document_matches_the_page_schema():
+    """Finding 8: the pushed message is part of the page's contract (page.schema.json readiness_msg), as the hello's document is."""
+    live = _live(_session("on"))
+    pushed: list[dict] = []
+    live.ready.push(live, pushed.append)
+    msg = pushed[0]
+    assert msg["type"] == "readiness"
+    v = Draft202012Validator({"$defs": SCHEMA["$defs"], "$ref": "#/$defs/readiness_msg"})
+    assert [e.message for e in v.iter_errors(msg)] == []
+    assert json.loads(json.dumps(msg)) == msg  # plain JSON on the wire
