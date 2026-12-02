@@ -10,6 +10,7 @@ from that tape by host/served/tape_export.py, the one builder of hwc.run/1 docum
 
 from __future__ import annotations
 
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
@@ -24,7 +25,7 @@ from host.tapes.tape import json_safe
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
-EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a 10 min session logs a few hundred: a runaway logger cannot fill the memory)
+EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
 TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line (a channel of its own in the tape's ticks), not an event
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
@@ -43,7 +44,7 @@ def stamp_name(machine: str, script: str) -> str:
 
 
 class ServedRecording:
-    """The tap on the served machine's host while a script runs (attach and detach under the tick's lock: host/served/realrun.py)."""
+    """The tap on the served machine's host while a script, a trial or a session recording runs (attach and detach under the tick's lock: host/served/realrun.py)."""
 
     def __init__(self, name: str, label: str, meta: dict):
         if not paths.RECORD_NAME.match(name) or name in RESERVED:
@@ -57,28 +58,33 @@ class ServedRecording:
         self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
         self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
         self._runner, self._mark, self._log = None, None, None
+        self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
+
+    def ticks(self) -> int:
+        return len(self._tap.tick)
 
     def _tee(self, ev: dict) -> None:
-        """One event-log line, kept (the log's observer: it runs on whichever thread logged, so it only appends)."""
+        """One event-log line, kept (the log's observer)."""
         if ev["kind"] in TEE_SKIP:
             return
-        if len(self.events) >= EVENTS_MAX:
-            self.events_dropped += 1
-        else:
-            self.events.append(ev)
+        with self._tee_lock:
+            if len(self.events) >= EVENTS_MAX:
+                self.events_dropped += 1
+            else:
+                self.events.append(ev)
 
     def attach(self, host, machine, runner=None, log=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
         kept too (a session recording: the modes, moves and power changes between the ticks)."""
+        msg = machine.msg
+        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
+                      "calibration_sha": tape.calibration_identity()["calibration_sha"]}  # the calibration the run starts with (as the legs' arm); read first: nothing is tapped if it fails
         self._host = host
         self.t0 = host.t
         if log is not None:
             self._log, log.observer = log, self._tee
         self._tap.attach(host, machine)
-        msg = machine.msg
-        self.meta |= {"fw": None if msg is None else int(msg.fw), "cfg": None if msg is None else int(msg.cfg),
-                      "calibration_sha": tape.calibration_identity()["calibration_sha"]}  # the calibration the run starts with (as the legs' arm)
         if runner is not None:
             self._runner, self._mark = runner, runner.mark()
             runner.sent_log = self.sent

@@ -1,5 +1,5 @@
 """A recorded run as one bundle: its tape (`<tapes>/<name>.tape.jsonl.gz`, the record), its replay document (`<runs>/<name>.json`, derived from the tape:
-host/served/tape_export.py) and its manifest (`<tapes>/<name>.manifest.json`, a few hundred bytes: what the run is, so a list never opens a tape).
+host/served/tape_export.py) and its manifest (a small JSON beside the tape, named `<name>.manifest` plus the JSON suffix, a few hundred bytes: what the run is, so a list never opens a tape).
 
 `write_manifest` is called by tape_export.export (every tape that becomes a document gets one, whoever exported it); `listing` is the runs' catalogue
 (a run recorded before the manifest is listed from what its files say, `legacy`); `trash` moves a bundle out of the runs (`<state>/trash/<stamp>-<name>/`:
@@ -69,7 +69,7 @@ def _entry(doc: Path) -> dict:
 
 
 def listing() -> list[dict]:
-    """Every run of the runs folder, newest first (the replay page's own list is its index.json: this one says more)."""
+    """Every run of the runs folder, newest first (the replay page's own list is hwc's index of the folder: this one says more)."""
     d = paths.runs_dir()
     docs = [f for f in d.glob("*.json") if f.name != "index.json"] if d.is_dir() else []
     return sorted((_entry(f) for f in docs), key=lambda e: e["at"], reverse=True)

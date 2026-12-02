@@ -147,6 +147,7 @@ class RealLive:
         for c in done:
             c.request_stop()  # halt first: a try that has not adopted never will (its halt check and adoption run under `swap`)
         with self.swap:  # the whole swap, the check, the new try and its start: one step against shutdown, which sets `_closed` under this lock
+            realsessionrec.stop(self, "closed")  # (a recording under way is written with what it has: its worker is the old session's)
             old, self.session = self.session, Session.absent(why)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
@@ -326,6 +327,7 @@ class RealLive:
             self.pending_stop = self._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
             with self.swap:
                 try:
+                    realsessionrec.stop(self, "closed")  # (best effort: the process may end before its worker has written)
                     self.session.close(stop=True)
                 except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
                     print(f"shutdown: closing the session failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)

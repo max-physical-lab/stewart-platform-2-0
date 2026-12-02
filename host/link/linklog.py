@@ -212,7 +212,10 @@ class EventLog:
             try:
                 seen(ev)
             except Exception as e:  # noqa: BLE001 the safety path logs: an observer's failure is never the logger's
-                print(f"host.link: the event log's observer failed: {e!r}", file=sys.stderr, flush=True)
+                try:
+                    print(f"host.link: the event log's observer failed: {e!r}", file=sys.stderr, flush=True)
+                except OSError:  # (a closed stderr says nothing: the failure is still not the logger's)
+                    pass
         return ev
 
     def pin_raw(self, name: str) -> list[str]:

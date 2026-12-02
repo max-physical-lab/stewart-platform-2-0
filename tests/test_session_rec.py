@@ -2,6 +2,9 @@
 event log's lines) and its hwc.run/1 document; the second tap refused; the length limit measured."""
 
 
+import sys
+from typing import Any, cast
+
 import numpy as np
 import pytest
 from hwc import run as hwcrun
@@ -17,13 +20,30 @@ from tests.test_real_scripts import realrecord_rig
 
 
 def test_the_length_limit_is_what_the_memory_holds():
-    """MAX_S x the tick rate x the bytes a tick keeps stays under 150 MB (measured on the tap's own row)."""
-    from host.served.realrun import HOST_HZ
+    """MAX_S x the host rate x the bytes a tick costs the tap stays under 150 MB: the bytes measured on the tap's own rows (a Recorder driven
+    through its wrappers, and the runner's sent-log tuple), with the event log's lines at their cap added."""
+    import tracemalloc
+    from types import SimpleNamespace
 
-    row = (0.0, np.zeros(6), np.zeros(6), np.zeros(6), 0.0, np.zeros(6))  # what Recorder.tick appends a tick
-    nbytes = sum(a.nbytes + a.__sizeof__() if isinstance(a, np.ndarray) else 24 for a in row) + 8 * len(row) + 56  # arrays, floats, the tuple
-    sent = 24 + 8 + 56 + np.zeros(6).nbytes + 112  # the sent log's (t, angles) tuple
-    assert realsessionrec.MAX_S * HOST_HZ * (nbytes + sent) < 150e6
+    from host.served.realrun import HOST_HZ
+    from host.served.realrecord import EVENTS_MAX
+    from host.tapes.runlog import Recorder
+
+    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
+    Recorder().attach(host, cast(Any, SimpleNamespace()))
+    n, sent = 5000, []
+    status = SimpleNamespace(t=np.zeros(6), q=np.zeros(6))
+    tracemalloc.start()
+    before = tracemalloc.get_traced_memory()[0]
+    for i in range(n):
+        host.tick(i * 1e-3, status)
+        sent.append((i * 1e-3, np.zeros(6)))
+    per_tick = (tracemalloc.get_traced_memory()[0] - before) / n
+    ev = {"t": 1.0, "kind": "move", "target": [0.0] * 6, "legs": None}
+    event = sum(sys.getsizeof(x) for x in (ev, *ev.values())) + sys.getsizeof(ev["target"])
+    tracemalloc.stop()
+    assert realsessionrec.MAX_S * HOST_HZ * per_tick + EVENTS_MAX * event < 150e6, per_tick
+    assert realsessionrec.MAX_S * 1.5 * HOST_HZ * per_tick + EVENTS_MAX * event >= 150e6  # (and no tighter: the limit is the budget's, not a guess)
 
 
 def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(tmp_path, monkeypatch):

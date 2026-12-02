@@ -69,7 +69,7 @@ _ROWS: tuple[Verb, ...] = (
          summary="pause the run (holds where it stands; the one script clock on both rigs)"),
     Verb("script", "resume", drives=True, power="on", rigs=BOTH, cli="script resume",
          summary="resume the run (the one script clock on both rigs)"),
-    Verb("rec", "start", lease="free", args=args("name?:slug label?:str"), cli="rec start [--name N] [--label L]", cli_why="",
+    Verb("rec", "start", lease="free", args=args("name?:slug label?:str"), cli="rec start [--name N] [--label L]",
          summary="record the session from now, whatever the machine does (every tick, the camera's frames, the event log) as a tape and a replay document, until rec stop (at most 2 min)"),
     Verb("rec", "stop", lease="free", paused_ok=True, cli="rec stop", summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)"),
     Verb("runs", "list", rigs=BOTH, lease="free", paused_ok=True, cli="runs list", summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes), told to this page: {type: runs, runs}"),

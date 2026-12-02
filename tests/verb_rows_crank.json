@@ -269,6 +269,38 @@
     "summary": "resume the run (the one script clock on both rigs)"
   },
   {
+    "type": "runs",
+    "action": "list",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "runs list",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {},
+    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes), told to this page: {type: runs, runs}"
+  },
+  {
+    "type": "runs",
+    "action": "delete",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "runs delete NAME",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "name": "slug"
+    },
+    "summary": "move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page"
+  },
+  {
     "type": "stopScript",
     "action": null,
     "lease": "free",

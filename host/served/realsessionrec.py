@@ -3,8 +3,9 @@ Stream, a script, a Balance trial, nothing), and keeps the session's event log b
 tap; its files are the one tape and the one hwc.run/1 export, kind `session`).
 
 A script's or a trial's own `record` is the same tap for one run; the two never run at once (host/served/realmodes.py refuse_second_tap): the
-session's tape holds the run. A session recording ends at `stop` or at the length limit `MAX_S` (`ended: "limit"`); its files are made in the certify worker as a script's are
-(realrecord.save_soon). Like a script's, a recording the machine's session ends under (a restart, a relink) is not written: the tap is memory."""
+session's tape holds the run. A session recording ends at `stop`, at the length limit `MAX_S` (`ended: "limit"`) or when the machine's session ends under it (the device goes: `ended:
+"closed"`, written with what it has; at a server's shutdown that is best effort: the process may end before the worker has written). Its files are made in
+the certify worker as a script's are (realrecord.save_soon)."""
 
 from __future__ import annotations
 
@@ -24,18 +25,16 @@ def state(live, now: float) -> dict | None:
 
 def verb(live, page, msg: dict) -> None:
     """The `rec` verb's handler: start (name?, label?) or stop. Refused (ValueError) with the reason."""
-    action = msg.get("action")
-    if action == "start":
+    if msg.get("action") == "start":
         start(live, msg.get("name"), msg.get("label"))
-    elif action == "stop":
-        if not stop(live, "stopped"):
-            raise ValueError("rec stop: no session recording is on")
-    else:
-        raise ValueError(f"rec {action!r}: start or stop")
+    elif not stop(live, "stopped"):  # (the verb table has these two rows)
+        raise ValueError("rec stop: no session recording is on")
 
 
 def start(live, name: str | None, label: str | None) -> None:
     s = live.session
+    if live.absent:
+        raise ValueError("rec start: no device is plugged in: there is nothing to record")
     name = name or realrecord.stamp_name(str(live.spec), "session")
     label = label or f"{live.spec} machine: session"
     rec = realrecord.ServedRecording(name, label, {"kind": "session", "machine": str(live.spec)})
@@ -51,7 +50,8 @@ def start(live, name: str | None, label: str | None) -> None:
 
 def stop(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
-    when they are written (`recorded`, host/served/realrecord.py save_soon)."""
+    when they are written (`recorded`, host/served/realrecord.py save_soon). Fewer than two ticks (a machine whose loop did not run) is no
+    recording: told as an error, nothing written."""
     s = live.session
     with s.runner.lock:
         rec, live.session_rec = live.session_rec, None
@@ -59,7 +59,10 @@ def stop(live, ended: str) -> bool:
             return False
         s.log.add("rec_stop", name=rec.name, ended=ended)
         rec.detach()
-    realrecord.save_soon(live, rec, ended)
+    if rec.ticks() < 2:
+        live._out({"type": "error", "message": f"record {rec.name}: fewer than two ticks were recorded (the machine's loop was not running): nothing written"})
+    else:
+        realrecord.save_soon(live, rec, ended)
     return True
 
 
