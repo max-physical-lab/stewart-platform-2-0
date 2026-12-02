@@ -54,21 +54,21 @@ def _no_file() -> Refused:
 def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=None, admission=None) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
-    The checks, the store write and the memory update are one step under eng.lock (calstore's lock is taken inside it, waited on up to
-    LOCK_WAIT_S): a refusal comes before the file changes, and no other writer can change the zero between the check and the save.
-    `admission` (the served session's admission lock, `live._stops`) is held inside eng.lock: a Stop's admission waits for this section and
-    never interleaves the check. Lock order: engine, then admission. A Stop's admission takes the admission lock only, never the engine's
-    (round 10 BLOCK), so the order cannot invert."""
+    Under eng.lock: the checks, then the store write, then the memory update. `check` (a Stop admitted since the command voids it) runs
+    under the admission lock (`live._stops`) before the write and again after it, and the memory update is made under that same section as
+    the second check (round 10 B3). The write itself holds only the engine's lock: a Stop's admission waits for a check, never for the disk.
+    A Stop that came during the write rolls the file's zero back and refuses the trim, so nothing moves. Lock order: engine, then admission."""
     s = eng.s
-    with eng.lock, (admission if admission is not None else contextlib.nullcontext()):
+    adm = admission if admission is not None else contextlib.nullcontext()
+    with eng.lock:
         if eng.m.status().state != "on" or eng.c_deg is None:
             raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
         if s.calib.rev is None:
             raise _no_file()
         if eng.run_live():
             raise Refused("a run is under way")
-        if check is not None:  # a trim moves the leg (a ramp): a Stop admitted after the command voids it, before anything is written (live.check_stop)
-            check()
+        with adm:
+            _check_stop(check)  # a trim moves the leg (a ramp): a Stop admitted after the command voids it, before anything is written (live.check_stop)
         if eng.ramp_deg and not eng.ramp_deg.get("trim"):
             raise Refused("a move is under way")
         if not (0 <= leg < 6 and np.isfinite(deg) and deg != 0):
@@ -78,23 +78,52 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
         z[leg] -= dq
         held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
         theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
+        prev_zero = eng.zero_deg.copy()
         try:
             new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom,
                              origin or origin_of("trim", verb="calrun.trim"))
         except Conflict as e:
             raise _conflict(e) from e
-        s.calib = eng.m.calib = new
-        s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
-        eng.zero_deg = z
-        target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
-        target[leg] += dq
-        eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg,
-                        "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
-                        "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True,
-                        "theta_deg": theta0}
-        eng.task = f"trim id{leg + 1} {deg:+g}"
-        eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
+        with adm:  # the second check and the memory update in one section: a Stop admitted during the write is seen here
+            try:
+                _check_stop(check)
+            except Refused:
+                rolled = _roll_back(eng, new, prev_zero, origin)  # the file is back where it was (a new rev: the session adopts it)
+                s.calib = eng.m.calib = rolled  # the memory never moved; its rev must follow the file's, or the next write conflicts
+                raise
+            s.calib = eng.m.calib = new
+            s.host.cal = new.zero_error if np.abs(new.zero_error).max() > 0 else None
+            eng.zero_deg = z
+            target = (eng.ramp_deg["c0_deg"] + eng.ramp_deg["dq_deg"]) if eng.ramp_deg else eng.c_deg.copy()
+            target[leg] += dq
+            eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg,
+                            "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
+                            "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True,
+                            "theta_deg": theta0}
+            eng.task = f"trim id{leg + 1} {deg:+g}"
+            eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
+
+
+def _check_stop(check) -> None:
+    """The Stop check of a trim (`check`: live.check_stop's closure). A Stop's refusal is a Refused (the page's refusal)."""
+    if check is None:
+        return
+    try:
+        check()
+    except ValueError as e:
+        raise Refused(str(e)) from e
+
+
+def _roll_back(eng: Engine, written, prev_zero, origin) -> calmodel.Calib:
+    """The file's zero is written back to `prev_zero` after a Stop voided a trim during its write: the rollback is a store write of its own (the
+    rev moved twice), so the session adopts the rolled-back calibration. Returns it."""
+    s = eng.s
+    try:
+        return _save_zero(written, tuple(float(x) for x in np.radians(prev_zero)), "trim rolled back: a Stop came during its write", s.geom,
+                          origin or origin_of("trim", verb="calrun.trim"))
+    except Conflict as e:
+        raise _conflict(e) from e
 
 
 def current(eng: Engine, ma: list[float], origin: dict | None = None) -> str:

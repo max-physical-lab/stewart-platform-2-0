@@ -74,7 +74,8 @@ def _drain() -> None:
         try:
             _save(s, reason, origin)
         except Exception as e:  # noqa: BLE001 a write that failed for good is said in the log; the host's trim stays (it is the machine's)
-            s.log.add("trim_not_saved", reason=reason, error=repr(e))
+            if s.log is not None:  # (a session without a log is a test's stub: the failure still ends this job, never the thread)
+                s.log.add("trim_not_saved", reason=reason, error=repr(e))
         finally:
             _jobs.task_done()
 

@@ -46,8 +46,8 @@ def session(cal):
 
 
 def live_of(s):
-    """A served live: the session and the admission lock a Stop takes (RealLive._stops)."""
-    return SimpleNamespace(session=s, _stops=threading.Lock())
+    """A served live: the session and the admission lock a Stop takes (RealLive.stops.lock)."""
+    return SimpleNamespace(session=s, stops=SimpleNamespace(lock=threading.Lock()))
 
 
 def test_increments_add_up_in_memory_and_in_the_file_whatever_came_between(cal_file):
