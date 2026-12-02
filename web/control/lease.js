@@ -4,7 +4,7 @@
 // Another page holds it: its commands are refused here (status.js LEASED); "Take control" hands it over now (claim.take:
 // a person's), in two presses within ARM_MS; once its holder stopped sending (frame lease.ttl 0) one press claims it.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
-import { ARM_MS, arming, busy, button, el, num, tag } from './ui.js';
+import { ARM_MS, arming, busyAnnounce, button, el, num, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
 
@@ -47,8 +47,8 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
     const m = takeMsg(view), confirming = m?.action === 'take' && arm.live('take');
     take.hidden = !m;
     // a take asks (or a claim of a lapsed lease, while this page does not hold it yet): busy; else the label (not locked)
-    if (inflight.asking('claim.take') || (inflight.asking('claim') && !view.mine)) busy(take, 'taking…');
-    else { busy(take, null); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
+    if (inflight.asking('claim.take') || (inflight.asking('claim') && !view.mine)) busyAnnounce(take, 'taking…', 'Take control');
+    else { busyAnnounce(take, null, 'Take control'); take.textContent = confirming ? 'Confirm take' : 'Take control'; }
   };
   inflight.on((key) => { if (key === 'claim.take' || key === 'claim') paint(); }); // the press, the frame that shows it, a refusal, a lapse
   // a claim each renewal while this page drives and is seen (the hub's lease lapses LEASE s after its last command)

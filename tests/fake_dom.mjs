@@ -116,7 +116,8 @@ class Node {
   querySelector(tag) { for (const n of this.all()) if (n.tagName === tag.toUpperCase()) return n; return null; }
   querySelectorAll(tag) { return [...this.all()].filter((n) => n.tagName === tag.toUpperCase()); }
 }
-const text = (t) => Object.assign(new Node('#text'), { _text: t });
+const text = (t) => { const n = new Node('#text'); n._text = t; // a text node has nodeValue (a browser property busy.js reads)
+  Object.defineProperty(n, 'nodeValue', { get() { return this._text; }, set(v) { this._text = String(v); } }); return n; };
 
 // a number attribute as a browser reads it: the default when absent or not a number
 const num = (a, d) => (a == null || !Number.isFinite(+a) ? d : +a);

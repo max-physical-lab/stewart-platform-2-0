@@ -1,6 +1,10 @@
 // The control page's own builders: the tag helper (the data-verb / data-widget parity hook), the settled and shut transitions,
 // and the band slider (the Target sliders' walls, band.js). Every other builder is hwc's ui kit (hwc/ui/index.js), re-exported
 // here so the panels keep importing them from this file.
+// Busy (hwc busy.js): a command that asks (inflight) paints its control busy through busyAnnounce(node, text, name), which also says the
+// start and the end once each on the page's status region. A busy control swallows its clicks until its ask resolves: a frame shows the
+// command, a refusal ends it, or the policy wait lapses (a Run: planning, 120 s; a power press: 2 s). So a second Run with other values while the first asks is not
+// sent. Intended: one Run asks at a time, and the first Run's answer is the one the page shows. The swallow is bounded by that wait.
 import { slider as kitSlider } from 'hwc/ui/index.js';
 import { background, clamp } from './band.js';
 

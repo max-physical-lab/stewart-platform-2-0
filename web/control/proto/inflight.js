@@ -10,6 +10,9 @@
 // (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
 // The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim stream and undisturb messages through its own
 // builder (disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
+// A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
+// values (a second Run with another script) is not sent while the first asks: intended, one ask at a time; the wait is bounded by the
+// policy timeout (a Run: planning, 120 s; a power press: ask, 2 s). The start and the end are announced once each (ui.js), not per update.
 import { policy } from '../policy.js';
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.

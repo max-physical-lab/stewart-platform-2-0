@@ -6,7 +6,7 @@
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
-import { ARM_MS, arming, busy, button, el, lockNode, note, retitle, tag } from './ui.js';
+import { ARM_MS, arming, busyAnnounce, button, el, lockNode, note, retitle, tag } from './ui.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
@@ -69,7 +69,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   };
   const live = (what) => arm.live(what);
   // the node says busyText while its command asks (inflight), else its label
-  const busyOr = (node, key, busyText, label) => { if (inflight.asking(key)) busy(node, busyText); else { busy(node, null); node.textContent = label; } };
+  const busyOr = (node, key, busyText, label, name) => { if (inflight.asking(key)) busyAnnounce(node, busyText, name); else { busyAnnounce(node, null, name); node.textContent = label; } };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
 
@@ -81,12 +81,12 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const enBlock = no('enable') !== null || !!why;
     lockNode(enable, enBlock ? (why || sayNo(no('enable')) || NO_REASON) : null);
     enable.classList.toggle('primary', !enBlock);
-    busyOr(enable, 'power.enable', 'enabling…', 'Enable');
+    busyOr(enable, 'power.enable', 'enabling…', 'Enable', 'Enable');
     retitle(clear, `clear a stall trip (0x3D): the drive re-enables in ${show(words.clearWait, 1)} s`);
     lockNode(clear, why || null);
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
-    busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release');
+    busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
     lockNode(landBtn, why || null);
     landBtn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     const r = can?.reboot;
@@ -100,7 +100,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       }
       const asked = inflight.askedValues('power.reboot')?.leg;
       for (const [i, b] of legBtns) {
-        if (asked === i) busy(b, 'rebooting…'); else { busy(b, null); b.textContent = `Reboot L${i}`; }
+        if (asked === i) busyAnnounce(b, 'rebooting…', `Reboot L${i}`); else { busyAnnounce(b, null, `Reboot L${i}`); b.textContent = `Reboot L${i}`; }
         lockNode(b, why || null);
       }
     }
