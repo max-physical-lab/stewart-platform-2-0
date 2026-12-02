@@ -11,8 +11,11 @@ from tests.livestub import live_stub, stops_for
 
 
 def platform_live(calls):
-    session = SimpleNamespace(drive_power=lambda action, leg=None: calls.append(("session", action, leg)), machine=SimpleNamespace(zeros_unverified=None))
-    return live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
+    session = SimpleNamespace(drive_power=lambda action, leg=None: calls.append(("session", action, leg)), machine=SimpleNamespace(zeros_unverified=None),
+                              runner=SimpleNamespace(lock=threading.RLock()))
+    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
+    live.stops = stops_for(live)
+    return live
 
 
 def crank_live(calls):

@@ -115,8 +115,26 @@ def power(live, msg: dict) -> None:
     if action == "stop":
         _platform_stop(live, leg)
         return
+    epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: a Stop that came since refuses an energizing verb, #228)
     try:
-        live.session.drive_power(action, leg=leg)
+        if action in ENERGIZING:
+            _energize_locked(live, action, leg, epoch)
+        else:
+            live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
             live.hold()
+
+
+# The platform verbs that energize or re-energize a drive: each must check its admitted Stop count inside the runner's lock, the lock a Stop's
+# hold takes, and send to the G474 in the same section (#228). `release` and `stop` de-energize and are never refused.
+ENERGIZING = ("enable", "reboot", "clear")
+
+
+def _energize_locked(live, action: str, leg, epoch: int) -> None:
+    """The shared helper of every energizing platform verb: the Stop check and the G474 send in one critical section under the runner's lock
+    (R). A Stop admitted after `epoch` is seen here, whether or not its state was applied: its admission bumped the count before its G474
+    stop went out, so an Enable behind it is refused without a send. The Stop's hold waits for R, so the order is the Stop's, not the wait's."""
+    with live.session.runner.lock:
+        live.stops.check(epoch)
+        live.session.drive_power(action, leg=leg)
