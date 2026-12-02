@@ -73,7 +73,7 @@ go_to() {  # go_to <here|$peer> <why>: the job on the named Mac (the lane here, 
 room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>_fit, _score, _gb (empty when the line is not one)
   local _ f s g
   read -r _ f s _ g _ <<<"$2"
-  case $f in 0 | 1 | 2) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
+  case $f in 0 | 1 | 2 | 3) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac  # 3: the Mac's process list is unreadable (score 99)
 }
 snapshot() {  # the working tree (tracked and untracked, not ignored) as a commit on HEAD, kept under refs/sp2/snap/$$ (the exit trap deletes it)
   local idx tree sha
@@ -140,8 +140,20 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   rm -f "$started"
   exit $rc
 }
+peerword() {  # peerword <fit>: why the other Mac cannot take the job now, for a refusal (the fit of its room line; empty: no answer)
+  case $1 in
+    2) echo "can never run it" ;;
+    3) echo "has an unreadable process list" ;;
+    "") echo "is not answering" ;;
+    *) echo "is full" ;;
+  esac
+}
 shortof() {  # shortof <fit> <score>: the phrase for a Mac that is not free now
-  if [ "$1" = 2 ]; then echo "can never run it ($2 GB short even empty)"; else echo "full ($2 GB short)"; fi
+  case $1 in
+    2) echo "can never run it ($2 GB short even empty)" ;;
+    3) echo "process list unreadable (ps failed), so it is ranked last" ;;
+    *) echo "full ($2 GB short)" ;;
+  esac
 }
 
 CMD=("$@")
@@ -180,7 +192,7 @@ if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: her
   room r "$(remote_room)"
   case $r_fit in
     0 | 1) ;;
-    *) refuse "$why_busy, and $peer $([ -n "$r_fit" ] && echo "can never run it" || echo "is not answering")" ;;
+    *) refuse "$why_busy, and $peer $(peerword "$r_fit")" ;;
   esac
   if [ "$r_fit" = 1 ]; then go_remote "$peer fits now (its copy is fresh; $busy_peer)"; fi
   go_remote "$peer $(shortof "$r_fit" "$r_score"); queued there (its copy is fresh; $busy_peer)"

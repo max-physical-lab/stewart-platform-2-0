@@ -45,6 +45,7 @@ REGISTRY: dict[str, str] = {
     "SP2_LANE_MEMHINT_S": "seconds a memory wait lasts before the hint is printed (default 300) (tools/lane.sh)",
     "SP2_LANE_NEVER_S": "seconds a request that does not fit an empty lane waits before it is refused, exit 76 (default 60)",
     "SP2_LANE_PRIO": "priority factor of a lane waiter's queue key (default 1) (tools/lane.sh)",
+    "SP2_LANE_PS_WAIT_S": "seconds a lane waiter waits while the process list cannot be read (ps failed) before it exits 75, busy (default 60) (tools/lane.sh)",
     "SP2_LANE_RAMP_PCT": "percent of a job's declared slots charged while it ramps up (default 50) (tools/lane-mem.sh)",
     "SP2_LANE_RAMP_S": "seconds a new lane job is charged its ramp (default 60) (tools/lane-mem.sh)",
     "SP2_LANE_RESERVE": "GB kept for the system and the sessions when the lane is sized (default 4) (tools/plat.sh)",

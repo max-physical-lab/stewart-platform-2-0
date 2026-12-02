@@ -9,6 +9,7 @@ Streams: when our fd 1 and fd 2 are one open file (the caller ran `2>&1`, or bot
 pipe, so the log and the caller see its write order exactly. When the caller keeps them apart, each stream has its own pipe and pump: each
 stream's own order is exact, but the order between the two streams (in the log and on the caller's side) is decided by the pumps' scheduling.
 A log write that fails (a full disk) does not stop the job: the output is still drained and passed on, and the stage ends failed with `log_error`.
+A log is complete only when both of the job's streams reached EOF: a pipe a detached descendant (setsid) keeps open past the group's death fails the stage the same way, and nothing later is written to that log.
 
 Stall: a stage whose log has not grown AND whose tree used no CPU for `--stall` minutes (default 30) is hung, not busy (a silent stage
 burning CPU is `silent, busy`; a SIGSTOPped one, the lane's memory watchdog, is `PAUSED`): its group is killed, rc 124, the pipeline stops.
@@ -40,6 +41,7 @@ OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
+PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is dead; a pump still reading after it is held open by a detached process
 
 from core.proc import group_alive, kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
@@ -130,7 +132,8 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
     t0 = time.time()
     s.update(state="running", started=_now(), bytes=0, cpu_s=0.0, silent_s=0.0)
     interrupted: list[int] = []
-    log_errors: list[str] = []  # (the log's write and close errors: the job is still drained, and the stage fails)
+    log_errors: list[str] = []  # (the log's write, close and pipe errors: the job is still drained, and the stage fails)
+    _std_fds_valid()
     fh = open(log, "wb")
     try:
         merged = _same_open_file(1, 2)  # the caller ran 2>&1 (or both are one terminal): one pipe keeps the job's own order
@@ -178,7 +181,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                     _kill(proc)
                     proc.wait()
                     for pump in pumps:
-                        pump.join(5)
+                        pump.join(PUMP_JOIN_S)
                     say(f"[{st.data['name']}] STALLED: {s['cmd']} wrote nothing and used no CPU for {silent:.0f}s: killed")
                     rc = STALLED_RC
                     break
@@ -186,8 +189,7 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
             for sg, h in old.items():
                 signal.signal(sg, h)
             kill_group(proc.pid, proc)  # (this runner never leaves its stage's group behind: nor a grandchild it started)
-        for pump in pumps:
-            pump.join(5)
+        _drain(pumps, lock, log_errors)
     finally:
         try:
             fh.close()
@@ -206,6 +208,31 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
 def say(msg: str) -> None:
     """Heartbeat and summaries: stderr, so the job's own output on stdout stays exactly the job's."""
     print(msg, file=sys.stderr, flush=True)
+
+
+def _std_fds_valid() -> None:
+    """Fds 0-2 valid before the log is opened: a closed one is pointed at /dev/null. Otherwise the log, the lowest free fd, becomes fd 1 or 2,
+    and each chunk reaches it twice (through the pump, and again through the stream itself)."""
+    dev = None
+    for n in (0, 1, 2):
+        try:
+            os.fstat(n)
+        except OSError:
+            dev = os.open(os.devnull, os.O_RDWR) if dev is None else dev
+            os.dup2(dev, n)
+    if dev is not None and dev > 2:
+        os.close(dev)
+
+
+def _drain(pumps: list, lock: threading.Lock, log_errors: list[str]) -> None:
+    """After the stage's group is dead, wait for its pumps. One still reading after PUMP_JOIN_S is held open by a detached process (a setsid'd
+    descendant kept the pipe): the log cannot take the rest of that stream, so the log is marked incomplete (the stage fails) and no later chunk is
+    written to it. The stream is still read and passed on, so the job never blocks."""
+    for pump in pumps:
+        pump.join(PUMP_JOIN_S)
+    if any(pump.is_alive() for pump in pumps):
+        with lock:  # (the pumps check log_errors under this lock before each write: nothing reaches the log after this)
+            log_errors.append("output pipe still held open by a detached process: the log has no output after this point")
 
 
 def _same_open_file(a: int, b: int) -> bool:

@@ -134,3 +134,35 @@ def test_the_machine_is_told_by_its_tailscale_address(tmp_path):
         (tmp_path / "bin" / "ifconfig").chmod(0o755)
         e = env(tmp_path) | {"PATH": f"{tmp_path}/bin:{os.environ['PATH']}"}
         assert subprocess.run(["sh", "-c", f". {PLAT}; plat_machine"], env=e, capture_output=True, text=True).stdout.strip() == name
+
+
+def test_an_unreadable_process_list_is_fit_3_score_99_and_run_sh_reads_and_names_it(tmp_path):
+    """Finding 1: with ps failing (a registered job makes the process list needed), the room line keeps its 12 fields and fit 3, score 99;
+    tools/run.sh's own room() and shortof() (taken from the file) read it as unknown, named and ranked last, never as 1 GB short."""
+    from tests.test_lane_mem_watchdog import start
+    from tests.test_lane_psfail import ps_shim
+
+    path, fail = ps_shim(tmp_path)
+    e = lane_env(tmp_path, 8, SP2_PLAT_AVAIL_GB="100", SP2_LANE_GB="0.5", PATH=path)
+    holder = start(tmp_path, "a", e)
+    fail.touch()
+    try:
+        raw = subprocess.run(["sh", str(LANE), "--room", "-m", "0.5", "2"], env=e, capture_output=True, text=True, timeout=30).stdout
+        fields = raw.split()
+        assert fields[0] == "room" and len(fields) == 12, raw
+        assert fields[1] == "3" and fields[2] == "99.0", raw
+        run_sh = (ROOT / "tools" / "run.sh").read_text().splitlines()
+        funcs = []
+        for name in ("room", "shortof"):  # the two functions as the file has them (run.sh itself is not sourceable: it places the job)
+            start_i = next(i for i, line in enumerate(run_sh) if line.startswith(f"{name}() {{"))
+            end_i = run_sh.index("}", start_i + 1)  # (a function's closing brace is its own line)
+            funcs.append("\n".join(run_sh[start_i:end_i + 1]))
+        script = "\n".join(funcs) + '\nroom l "$RAW"; echo "$l_fit|$l_score|$l_gb"; shortof "$l_fit" "$l_score"\n'
+        out = subprocess.run(["bash", "-c", script], env=os.environ | {"RAW": raw}, capture_output=True, text=True, timeout=30).stdout
+        fit_score_gb, phrase = out.strip().splitlines()[0], out.strip().splitlines()[-1]
+        assert fit_score_gb.split("|")[:2] == ["3", "99.0"], out
+        assert "process list unreadable" in phrase and "full (" not in phrase, out
+    finally:
+        fail.unlink()
+        (tmp_path / "go").touch()
+        holder.wait(15)

@@ -4,6 +4,7 @@ import errno
 import importlib.util
 import json
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -221,3 +222,42 @@ def test_a_group_whose_leader_is_not_the_recorded_process_is_left_alone(tmp_path
     finally:
         sleeper.kill()
         sleeper.wait()
+
+
+_CHILD_HEAD = ("import importlib.util, json, sys\n"
+               "from pathlib import Path\n"
+               f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
+               "m = importlib.util.module_from_spec(spec)\n"
+               "sys.modules['stages'] = m\n"
+               "spec.loader.exec_module(m)\n")
+
+
+def test_a_job_whose_stderr_was_closed_at_start_writes_each_line_to_its_log_once(tmp_path):
+    """Finding 4: the log is opened on an fd of 3 or more, so a closed fd 2 cannot become the log (each chunk would be written twice)."""
+    cmd = "echo out1; echo err1 >&2; echo out2; echo err2 >&2"
+    child = (_CHILD_HEAD + f"out = Path({str(tmp_path)!r})\n"
+             f"st = m.Status('t', [{cmd!r}], out)\n"
+             "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n")
+    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
+                       preexec_fn=lambda: os.close(2))
+    assert r.returncode == 0, r.stdout + r.stderr
+    log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()
+    assert sorted(log.splitlines()) == ["err1", "err2", "out1", "out2"], log
+
+
+def test_a_pipe_held_by_a_detached_process_fails_the_stage_and_the_log_says_it_is_incomplete(tmp_path):
+    """Finding 5: a setsid'd child keeps the job's stdout after the group is dead; its late output is not in the log, and the stage says so."""
+    late = shlex.join([sys.executable, "-c", "import os, time; os.setsid(); time.sleep(3); print('late', flush=True)"])
+    cmd = f"{late} & sleep 1; echo first"  # (the child is detached (setsid) before the job's group is killed at the job's end)
+    child = (_CHILD_HEAD + f"m.PUMP_JOIN_S = 0.5\n"
+             f"out = Path({str(tmp_path)!r})\n"
+             f"st = m.Status('t', [{cmd!r}], out)\n"
+             "rc = m.run_stage(st, st.data['stages'][0], out, 30, 1800)\n"
+             "Path(out, 'result.json').write_text(json.dumps({'rc': rc, 'log_error': st.data['stages'][0].get('log_error')}))\n")
+    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    result = json.loads((tmp_path / "result.json").read_text())
+    assert result["rc"] == stages.LOG_RC, result
+    assert "output pipe still held open by a detached process" in result["log_error"], result
+    log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()
+    assert log == "first\n", log  # nothing claimed complete: the late line never reaches the log

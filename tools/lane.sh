@@ -153,7 +153,7 @@ t0=$(date +%s)
 me="$dir/queue/$((${SP2_LANE_PRIO:-1} * 10000000000 + t0))-$$-$n"
 trap 'rm -f "$me"; job_del' EXIT
 trap 'exit 130' INT TERM
-said= said_mem= never0= nv_said= ps_said=
+said= said_mem= never0= nv_said= ps_said= ps0=
 adm_since= adm_said=0  # A contended admit lock says so (who holds it), after SP2_LANE_CONTENDED_S (60) s, then every SP2_LANE_CONTENDED_EVERY_S (300) s
 admit_contended() {  # the silent retries were the blind spot: the holders are named here, as tools/felix-state.sh names them
   now=$(date +%s)
@@ -170,8 +170,19 @@ while :; do
     adm_since=
     scan
     never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)
-    if [ "$acct_ok" = 0 ]; then  # the running jobs cannot be counted (ps failed): no admission, retried every round
-      [ -n "$ps_said" ] || { echo "lane: waiting: the process list cannot be read (ps failed), so the running jobs cannot be counted" >&2; ps_said=1; }
+    [ "$acct_ok" = 0 ] || ps0=  # (a failed read's wait is counted from its first failure: SP2_LANE_PS_WAIT_S)
+    if [ "$acct_ok" = 0 ]; then  # the running jobs cannot be counted (ps failed): no admission, retried every round, but not for ever
+      _now=$(date +%s); [ -n "$ps0" ] || ps0=$_now
+      _pids=$(registered_pids)
+      if [ $((_now - ps0)) -ge "${SP2_LANE_PS_WAIT_S:-60}" ]; then
+        admit_unlock
+        echo "lane: refused (exit 75, busy): the process list has been unreadable (ps failed) for $((_now - ps0)) s, so the lane's running jobs (pids: ${_pids:-none}) cannot be counted and nothing is admitted blind (SP2_LANE_PS_WAIT_S)" >&2
+        exit 75
+      fi
+      if [ -z "$ps_said" ] || [ $((_now - ps_said)) -ge 60 ]; then  # said once, then again every minute
+        echo "lane: waiting: the process list cannot be read (ps failed), so the running jobs cannot be counted (pids: ${_pids:-none}); refused (exit 75) in $((ps0 + ${SP2_LANE_PS_WAIT_S:-60} - _now)) s unless ps reads again" >&2
+        ps_said=$_now
+      fi
     elif [ "$spare" -ge $((n + $(ahead))) ]; then
       if memok; then fit=1
       elif [ -z "$said_mem" ]; then
