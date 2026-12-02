@@ -58,7 +58,7 @@ export const SNAPSHOT = {
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'off', 'powerState'];
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'refused', 'error', 'down', 'lock'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {

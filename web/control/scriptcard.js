@@ -69,6 +69,8 @@ export function scriptCard(send, gate = openGate()) {
       if (inflight.asking('script')) { cert = certifyingOf(f, ['script', 'record']); paintRun(); return; } // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
       if (!s || s.name !== mine) { mine = null; return; } // not running, or another page's run
       if (mine && loop.get() && inflight.get('script')?.state === 'shown' && s.elapsed >= s.T + LOOP_REST) {
+        const why = gate.why('script'); // the loop waits for what Run waits for (the power, the pause, another page's lease): it stops here, said
+        if (why) { mine = null; status.set(why, 'bad'); return; }
         cmd.run(send, 'script', null, { name: s.name }, (r) => failed(r.message));
       }
     },

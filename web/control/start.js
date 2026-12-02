@@ -21,7 +21,7 @@ export async function start(build) {
   const tell = (f) => (...a) => { f(...a); draw(); };
   startup.begin('host', 'connecting');
   const link = makeLink({
-    onOpen: tell(() => startup.wait('host', 'waiting for the session')),
+    onOpen: tell(() => { startup.wait('host', 'waiting for the session'); ui?.lock(); }), // the link is back: the gate's locks follow (a Stop is locked while down)
     onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),
     onHello: (h) => {
       hello = h;

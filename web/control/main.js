@@ -86,7 +86,7 @@ function build(app, link, first) {
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => lock() }); // the session's: every page shows it
   const sendWhy = (m = mode) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send), legs = legsPanel(desk, link.send, gate);
+  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate);
   let pose = null, inspect = null;
   const move = movePanel({ running: link.up, go: (target, speed) => { lead.sent(); adopt.sent(); cmd.run(link.send, 'move', null, { target, speed }, (r) => refusals.refused(r)); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
@@ -275,7 +275,7 @@ function build(app, link, first) {
 
   return {
     hello: (m) => bus.hello(m), // every (re)connect: the session may be new, or another page's
-    frame: (f) => bus.frame(f),
+    frame: (f) => bus.frame(f), lock, // (lock: the link is back, start.js)
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc

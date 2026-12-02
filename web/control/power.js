@@ -2,13 +2,16 @@
 // the firmware's state, each drive's, the fault; firmware/g474/core) and its commands — Enable, Clear (stall trips), Release,
 // E-stop (F7, braked and holding) and, on a machine, Reboot a leg. Which ones may run now is the host's (frame.power_can,
 // host/safety/powerrules.py: null = may, else a code whose words are hello.powerWords[code]); the page decides none of it.
-// E-stop is never disabled (DV8). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
+// E-stop is locked only while the link is down (review 12-02, amends DV8: a press that cannot reach the host is refused where it is shown,
+// the gate says so first; no machine state locks it). Release takes two presses within ARM_MS (no pose guard: 2.0's gearbox holds a released plate by its
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, note, retitle, tag } from './ui.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
+import { bindLock } from './gate/bind.js';
+import { openGate } from './gate/gate.js';
 import { inflight } from './proto/inflight.js';
 
 export { ARM_MS };
@@ -37,7 +40,7 @@ export function powerView(p) {
 // The Power window (the desk's, a card; it never collapses past its commands: small, the state, a dot per drive and the
 // three commands, each whole on one row; medium, a cell per drive and the sentence). send(msg): to the host (link.js);
 // clock(): ms, later(fn, ms): setTimeout (the two presses).
-export function powerCard(desk, send, { clock = () => performance.now(), later = (fn, ms) => setTimeout(fn, ms) } = {}) {
+export function powerCard(desk, send, { clock = () => performance.now(), later = (fn, ms) => setTimeout(fn, ms), gate = openGate() } = {}) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
@@ -48,8 +51,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
   const release = tag(button('Release', () => { if (!inflight.asking('power.release')) twice('release', () => act('release')); }, // a press while it asks is no press (no arming)
     { title: 'disable the drives at rest: the gearbox holds the plate (or it sinks a little)' }), 'power.release', 'power.release');
-  const stop = tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
-    'power.stop', 'power.stop');
+  const stop = bindLock(tag(button('E-stop', () => act('stop'), { variant: 'danger', title: 'brake and hold: every drive brakes to rest (F7) and holds' }),
+    'power.stop', 'power.stop'), gate, 'power.stop'); // locked while the link is down (gate.js: a stop is the link's alone)
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   let legKey = '', legBtns = new Map(); // the reboot buttons, kept while the legs stay the same: the one pressed is the one that shows busy
   // Enable held for want of a reference (host/safety/lastpose.py: no last_q): the operator looks at the machine and confirms it stands where the
@@ -112,7 +115,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   return {
     root: w.root,
     // why: what holds Enable, Clear and Reboot (no link, paused, another page drives); held: what holds Release (it is
-    // taken paused: no link, another page drives). E-stop: nothing.
+    // taken paused: no link, another page drives). E-stop: bound to the gate (its link, above).
     gate(w_, held_ = null) {
       if (why && !w_) status.set('');
       why = w_ ?? null; held = held_;

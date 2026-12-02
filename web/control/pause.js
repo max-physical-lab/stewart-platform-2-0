@@ -73,7 +73,6 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
     pauseT.set(v.on);
     badge.hidden = !v.badge;
     lockNode(resume, s === 'resuming' || null); // true while Resume is on its way: the reason-free lock
-    document.body.classList.toggle('sim-paused', v.badge);
     changed(); // the page's gate reads paused from here (main.js: its lock; the Disturb card follows it)
   }
   inflight.on((key) => { if (key === 'sim.pause') paint(); }); // a refusal or the lapse of the press: shown the host's
@@ -86,6 +85,8 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
       paint();
     },
     failed() { paint(); },
-    paused: () => shown !== 'running', // pausing too: a target sent now would be refused
+    // the states the simulation is held in (pausing too: a target sent now would be refused; resuming: the host has not shown the Resume yet);
+    // before the hello (shown null) it is not paused. The gate reads this (main.js facts): a pausing or resuming page locks what a pause refuses
+    paused: () => shown === 'paused' || shown === 'pausing' || shown === 'resuming',
   };
 }

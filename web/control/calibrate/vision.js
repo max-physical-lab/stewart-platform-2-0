@@ -70,10 +70,9 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     button('JSON', () => save(`vision-${stamp()}.json`, 'application/json', JSON.stringify(rows, null, 1)), { size: 'sm', title: 'every row this page has seen' }),
     button('CSV', () => save(`vision-${stamp()}.csv`, 'text/csv', csv()), { size: 'sm', title: 'every row this page has seen' }));
 
-  const calib = tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
-    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply');
+  const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
+    title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply');
   const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
-  bindLock(calib, gate, 'calrun.vision.apply'); // the Calibrate button (the follow switch is a toggle: not bound here)
   const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
   const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
