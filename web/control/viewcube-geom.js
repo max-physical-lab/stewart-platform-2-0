@@ -3,8 +3,9 @@
 // no DOM, no camera. The world is Z-up and the faces match the old presets: TOP +Z, FRONT −Y (az −90), RIGHT +X (az 0),
 // BACK +Y, LEFT −X, BOTTOM −Z. tests/viewcube.test.mjs pins these functions.
 
+import { DEG_PER_RAD } from '../shared/units.js';
+
 export const EL_MAX = 89.9; // deg: OrbitControls' pole, as the old top view
-const DEG_PER_RAD = 180 / Math.PI;
 const add = (a, b, k = 1) => a.map((x, i) => x + k * b[i]);
 const unit = (d) => { const r = Math.hypot(...d); return d.map((x) => x / r); };
 
