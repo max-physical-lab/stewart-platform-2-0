@@ -76,28 +76,38 @@ def _drain() -> None:
 
 
 def save_snapshot(s, reason: str, origin: dict) -> None:
-    """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. The snapshot and the write are ONE critical section under
-    the runner's lock (round 18 #210): an operator's zero or trim, which takes the same lock, is either in the snapshot or after the write,
-    never lost between the two (a stale snapshot written over it). R -> CAL is the designed order (the store's lock is taken inside)."""
-    with s.runner.lock:
-        cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
+    """The running zero (host.cal) as the file's; beyond MAX_ZERO into trim_pending. Optimistic publish (round 19 #217): the snapshot copy
+    under the runner's lock is O(1); the store write (which may wait for the file lock, ~10 s) runs OUTSIDE the lock, so the tick never waits
+    on it. The publish is then checked under the lock: if an operator's zero changed host.cal meanwhile (its write and its change are one
+    section under the lock), the snapshot is stale and is written again with the newer zero. Bounded: RETRIES attempts, then the error says so."""
+    for _ in range(RETRIES):
+        with s.runner.lock:
+            cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
         if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
             raise ValueError("no running zero: the host dropped its calibration")
         path, geom = _calib.default_path(), s.geom
         put = _calib.trim_put(cal, calhist.now())
-        for k in range(RETRIES):
-            try:
-                doc = CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
-                break
-            except Conflict as e:
-                if e.kind != "locked" or k == RETRIES - 1:
-                    raise
-                time.sleep(RETRY_S)
-        # memory's file view at the new rev: the running zero (the host's own trim is not touched: it holds this and maybe later presses)
-        s.calib = _calib.adopt(s.calib, doc, cal)
-        m = s.machine
-        if m is not None and hasattr(m, "calib"):
-            m.calib = s.calib
+        doc = _update_with_retry(path, geom, put, reason, origin)
+        with s.runner.lock:  # compare-and-publish: the zero the file now holds is still the running one
+            if s.host.cal is not None and [float(z) for z in s.host.cal] == cal:
+                s.calib = _calib.adopt(s.calib, doc, cal)
+                m = s.machine
+                if m is not None and hasattr(m, "calib"):
+                    m.calib = s.calib
+                return
+    raise Conflict("the running zero kept changing during the save: not published", kind="busy")
+
+
+def _update_with_retry(path, geom, put, reason: str, origin: dict) -> dict:
+    """The store write, retried while its file lock is busy. Called WITHOUT the runner's lock."""
+    for k in range(RETRIES):
+        try:
+            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
+        except Conflict as e:
+            if e.kind != "locked" or k == RETRIES - 1:
+                raise
+            time.sleep(RETRY_S)
+    raise AssertionError("unreachable")
 
 
 def flush(timeout: float = 10.0) -> None:

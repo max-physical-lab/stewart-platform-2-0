@@ -65,7 +65,7 @@ _PARTIAL_OK = ("bringup:", "cal:restore", "adopt", "boardcal:", "skipwatch:", "i
 class Conflict(RuntimeError):
     """kind: "rev" (another writer changed what this one guards), "locked" (the lock stayed taken), "foreign" (the file was rewritten by a
     program that does not know the store), "journal" (a pending operation is in the way, or is not the one named), "held" (a hub holds the
-    serial port and this process is not the hub nor its job: the calibration the hub has in memory would go stale)."""
+    serial port and this process is not the hub nor its job: the calibration the hub has in memory would go stale), "busy" (a publish kept racing the running zero)."""
 
     def __init__(self, msg: str, kind: str, have_rev: int | None = None, want_rev: int | None = None, keys: Iterable[str] = (), by: str | None = None):
         super().__init__(msg)
