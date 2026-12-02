@@ -1,0 +1,610 @@
+{
+ "proc": "felix",
+ "commit": "0d8ada52",
+ "cpu_count": 8,
+ "python": "3.13.14",
+ "signature": "4dcc3a00",
+ "reps": [
+  {
+   "path": "run:excite",
+   "phase": "cold",
+   "rep": 0,
+   "total": 18.595960874925368,
+   "s1": 14.837248375057243,
+   "s2": 3.7085465419804677,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.47607421875,
+   "load1": 8.11279296875
+  },
+  {
+   "path": "run:excite",
+   "phase": "cold",
+   "rep": 1,
+   "total": 16.163780500064604,
+   "s1": 16.061695375014096,
+   "s2": 0.09817512496374547,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.11279296875,
+   "load1": 8.01953125
+  },
+  {
+   "path": "run:excite",
+   "phase": "cold",
+   "rep": 2,
+   "total": 14.738146959105507,
+   "s1": 14.679632542072795,
+   "s2": 0.055317291989922523,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.01953125,
+   "load1": 8.1806640625
+  },
+  {
+   "path": "run:excite",
+   "phase": "cold",
+   "rep": 3,
+   "total": 14.919709875015542,
+   "s1": 14.829727625008672,
+   "s2": 0.08685087505728006,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.1806640625,
+   "load1": 7.7646484375
+  },
+  {
+   "path": "run:excite",
+   "phase": "cold",
+   "rep": 4,
+   "total": 15.367128167068586,
+   "s1": 15.31422520801425,
+   "s2": 0.04986429202836007,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.0234375,
+   "load1": 8.6689453125
+  },
+  {
+   "path": "run:excite",
+   "phase": "warm",
+   "rep": 0,
+   "total": 6.738375374930911,
+   "s1": 6.733690041932277,
+   "s2": 0.00464500009547919,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.6689453125,
+   "load1": 8.775390625
+  },
+  {
+   "path": "run:excite",
+   "phase": "warm",
+   "rep": 1,
+   "total": 6.535323334042914,
+   "s1": 6.530445499927737,
+   "s2": 0.004859709064476192,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.775390625,
+   "load1": 8.712890625
+  },
+  {
+   "path": "run:excite",
+   "phase": "warm",
+   "rep": 2,
+   "total": 6.390359375043772,
+   "s1": 6.386186792049557,
+   "s2": 0.0041562499245628715,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.712890625,
+   "load1": 9.205078125
+  },
+  {
+   "path": "run:excite",
+   "phase": "warm",
+   "rep": 3,
+   "total": 6.324446709011681,
+   "s1": 6.319602124975063,
+   "s2": 0.004826541058719158,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.205078125,
+   "load1": 9.1083984375
+  },
+  {
+   "path": "run:excite",
+   "phase": "warm",
+   "rep": 4,
+   "total": 6.38398074998986,
+   "s1": 6.379760291893035,
+   "s2": 0.004202500102110207,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.1083984375,
+   "load1": 9.01953125
+  },
+  {
+   "path": "run:wave",
+   "phase": "cold",
+   "rep": 0,
+   "total": 28.322162416996434,
+   "s1": 28.26163329195697,
+   "s2": 0.05481670796871185,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.01953125,
+   "load1": 11.00830078125
+  },
+  {
+   "path": "run:wave",
+   "phase": "cold",
+   "rep": 1,
+   "total": 25.821814500028268,
+   "s1": 25.767476000008173,
+   "s2": 0.05129545903764665,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 11.00830078125,
+   "load1": 10.28125
+  },
+  {
+   "path": "run:wave",
+   "phase": "cold",
+   "rep": 2,
+   "total": 25.093868165975437,
+   "s1": 25.05412466695998,
+   "s2": 0.037449916009791195,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.28125,
+   "load1": 9.0888671875
+  },
+  {
+   "path": "run:wave",
+   "phase": "cold",
+   "rep": 3,
+   "total": 27.76989891694393,
+   "s1": 27.714098416035995,
+   "s2": 0.0533775839721784,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.0888671875,
+   "load1": 10.9013671875
+  },
+  {
+   "path": "run:wave",
+   "phase": "cold",
+   "rep": 4,
+   "total": 26.5855210829759,
+   "s1": 26.52343058306724,
+   "s2": 0.05917695793323219,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.9013671875,
+   "load1": 10.70703125
+  },
+  {
+   "path": "run:wave",
+   "phase": "warm",
+   "rep": 0,
+   "total": 17.62146583304275,
+   "s1": 17.616230000043288,
+   "s2": 0.005168208968825638,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.70703125,
+   "load1": 10.8720703125
+  },
+  {
+   "path": "run:wave",
+   "phase": "warm",
+   "rep": 1,
+   "total": 17.206961999996565,
+   "s1": 17.200837207958102,
+   "s2": 0.006102333078160882,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.8720703125,
+   "load1": 10.67822265625
+  },
+  {
+   "path": "run:wave",
+   "phase": "warm",
+   "rep": 2,
+   "total": 17.56814237497747,
+   "s1": 17.54992162506096,
+   "s2": 0.018133374978788197,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.67822265625,
+   "load1": 10.98876953125
+  },
+  {
+   "path": "run:wave",
+   "phase": "warm",
+   "rep": 3,
+   "total": 20.27503008407075,
+   "s1": 20.265340209007263,
+   "s2": 0.009519874933175743,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.98876953125,
+   "load1": 11.748046875
+  },
+  {
+   "path": "run:wave",
+   "phase": "warm",
+   "rep": 4,
+   "total": 18.338627707911655,
+   "s1": 18.333510749973357,
+   "s2": 0.004949207999743521,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 11.748046875,
+   "load1": 11.0576171875
+  },
+  {
+   "path": "run:brown",
+   "phase": "cold",
+   "rep": 0,
+   "total": 21.773794624954462,
+   "s1": 21.71613650000654,
+   "s2": 0.054765667067840695,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 11.0576171875,
+   "load1": 9.701171875
+  },
+  {
+   "path": "run:brown",
+   "phase": "cold",
+   "rep": 1,
+   "total": 23.361271958914585,
+   "s1": 23.307482165982947,
+   "s2": 0.05113249993883073,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.701171875,
+   "load1": 9.1865234375
+  },
+  {
+   "path": "run:brown",
+   "phase": "cold",
+   "rep": 2,
+   "total": 23.557821667054668,
+   "s1": 23.495321040973067,
+   "s2": 0.05975966702681035,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.1865234375,
+   "load1": 9.48095703125
+  },
+  {
+   "path": "run:brown",
+   "phase": "cold",
+   "rep": 3,
+   "total": 23.241123208077624,
+   "s1": 23.180518207955174,
+   "s2": 0.057635792065411806,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.48095703125,
+   "load1": 10.0771484375
+  },
+  {
+   "path": "run:brown",
+   "phase": "cold",
+   "rep": 4,
+   "total": 22.64739116607234,
+   "s1": 22.586375124985352,
+   "s2": 0.05820745893288404,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.0771484375,
+   "load1": 10.16357421875
+  },
+  {
+   "path": "run:brown",
+   "phase": "warm",
+   "rep": 0,
+   "total": 13.23712708405219,
+   "s1": 13.231037834077142,
+   "s2": 0.0060547079192474484,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.16357421875,
+   "load1": 9.39501953125
+  },
+  {
+   "path": "run:brown",
+   "phase": "warm",
+   "rep": 1,
+   "total": 13.309018458006904,
+   "s1": 13.303497125045396,
+   "s2": 0.005499791936017573,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.39501953125,
+   "load1": 9.22705078125
+  },
+  {
+   "path": "run:brown",
+   "phase": "warm",
+   "rep": 2,
+   "total": 13.147217083023861,
+   "s1": 13.14251170901116,
+   "s2": 0.004683749983087182,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.22705078125,
+   "load1": 8.80419921875
+  },
+  {
+   "path": "run:brown",
+   "phase": "warm",
+   "rep": 3,
+   "total": 13.351664958056062,
+   "s1": 13.347804583027028,
+   "s2": 0.0038385000079870224,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.80419921875,
+   "load1": 8.32421875
+  },
+  {
+   "path": "run:brown",
+   "phase": "warm",
+   "rep": 4,
+   "total": 14.016564292018302,
+   "s1": 14.012169292080216,
+   "s2": 0.004372374969534576,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.32421875,
+   "load1": 9.39404296875
+  },
+  {
+   "path": "run:chirp",
+   "phase": "cold",
+   "rep": 0,
+   "total": 13.929507708060555,
+   "s1": 13.869879292091355,
+   "s2": 0.056421916000545025,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.39404296875,
+   "load1": 9.41748046875
+  },
+  {
+   "path": "run:chirp",
+   "phase": "cold",
+   "rep": 1,
+   "total": 13.33962454192806,
+   "s1": 13.282213291036896,
+   "s2": 0.05473637499380857,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.41748046875,
+   "load1": 9.580078125
+  },
+  {
+   "path": "run:chirp",
+   "phase": "cold",
+   "rep": 2,
+   "total": 13.394615084049292,
+   "s1": 13.338154542027041,
+   "s2": 0.053876957972534,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.29296875,
+   "load1": 8.93359375
+  },
+  {
+   "path": "run:chirp",
+   "phase": "cold",
+   "rep": 3,
+   "total": 13.403892666101456,
+   "s1": 13.346842749975622,
+   "s2": 0.05418216693215072,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.93359375,
+   "load1": 8.3017578125
+  },
+  {
+   "path": "run:chirp",
+   "phase": "cold",
+   "rep": 4,
+   "total": 13.652333249920048,
+   "s1": 13.590153750032187,
+   "s2": 0.059298207983374596,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 8.3017578125,
+   "load1": 9.2666015625
+  },
+  {
+   "path": "run:chirp",
+   "phase": "warm",
+   "rep": 0,
+   "total": 4.5267436660360545,
+   "s1": 4.520227207918651,
+   "s2": 0.006480959011241794,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.2666015625,
+   "load1": 9.1650390625
+  },
+  {
+   "path": "run:chirp",
+   "phase": "warm",
+   "rep": 1,
+   "total": 4.633717832970433,
+   "s1": 4.627402208046988,
+   "s2": 0.006282042013481259,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.1650390625,
+   "load1": 9.4716796875
+  },
+  {
+   "path": "run:chirp",
+   "phase": "warm",
+   "rep": 2,
+   "total": 4.655688541010022,
+   "s1": 4.6441409579711035,
+   "s2": 0.01146604202222079,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.4716796875,
+   "load1": 9.4716796875
+  },
+  {
+   "path": "run:chirp",
+   "phase": "warm",
+   "rep": 3,
+   "total": 4.820326666929759,
+   "s1": 4.810613041976467,
+   "s2": 0.00950508308596909,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 9.4716796875,
+   "load1": 10.234375
+  },
+  {
+   "path": "run:chirp",
+   "phase": "warm",
+   "rep": 4,
+   "total": 5.112852917052805,
+   "s1": 5.105927957920358,
+   "s2": 0.006708333035930991,
+   "err": null,
+   "calls": [
+    "script_check",
+    "plan_home"
+   ],
+   "load0": 10.234375,
+   "load1": 11.81689453125
+  }
+ ],
+ "wall_s": 615.6661265420262
+}

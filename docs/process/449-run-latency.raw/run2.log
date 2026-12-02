@@ -1,0 +1,32 @@
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+go:move cold 0 8.99 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+go:move cold 1 8.89 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+go:move cold 2 9.3 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+go:move cold 3 10.43 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+go:move cold 4 10.11 ['plan_home']
+go:move warm 0 0.01 ['plan_home']
+go:move warm 1 0.01 ['plan_home']
+go:move warm 2 0.01 ['plan_home']
+go:move warm 3 0.01 ['plan_home']
+go:move warm 4 0.01 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+plan_home cold 0 9.17 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+plan_home cold 1 9.04 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+plan_home cold 2 8.85 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+plan_home cold 3 8.71 ['plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+plan_home cold 4 8.78 ['plan_home']
+plan_home warm 0 0.0 ['plan_home']
+plan_home warm 1 0.0 ['plan_home']
+plan_home warm 2 0.0 ['plan_home']
+plan_home warm 3 0.0 ['plan_home']
+plan_home warm 4 0.0 ['plan_home']
+done 95.5

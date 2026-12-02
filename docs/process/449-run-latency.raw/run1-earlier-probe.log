@@ -1,0 +1,84 @@
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:excite cold 0 19.75 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:excite cold 1 14.86 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:excite cold 2 14.96 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:excite cold 3 14.66 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:excite cold 4 14.6 ['script_check', 'plan_home']
+run:excite warm 0 5.99 ['script_check', 'plan_home']
+run:excite warm 1 5.99 ['script_check', 'plan_home']
+run:excite warm 2 6.01 ['script_check', 'plan_home']
+run:excite warm 3 6.14 ['script_check', 'plan_home']
+run:excite warm 4 6.18 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:wave cold 0 26.92 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:wave cold 1 30.51 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:wave cold 2 25.81 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:wave cold 3 26.15 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:wave cold 4 27.73 ['script_check', 'plan_home']
+run:wave warm 0 18.0 ['script_check', 'plan_home']
+run:wave warm 1 18.62 ['script_check', 'plan_home']
+run:wave warm 2 17.79 ['script_check', 'plan_home']
+run:wave warm 3 17.76 ['script_check', 'plan_home']
+run:wave warm 4 17.5 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:brown cold 0 22.31 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:brown cold 1 22.82 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:brown cold 2 22.06 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:brown cold 3 21.87 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:brown cold 4 22.52 ['script_check', 'plan_home']
+run:brown warm 0 15.52 ['script_check', 'plan_home']
+run:brown warm 1 15.32 ['script_check', 'plan_home']
+run:brown warm 2 14.66 ['script_check', 'plan_home']
+run:brown warm 3 13.7 ['script_check', 'plan_home']
+run:brown warm 4 13.59 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:chirp cold 0 14.0 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:chirp cold 1 15.03 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:chirp cold 2 14.33 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:chirp cold 3 13.83 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+run:chirp cold 4 14.01 ['script_check', 'plan_home']
+run:chirp warm 0 4.9 ['script_check', 'plan_home']
+run:chirp warm 1 4.7 ['script_check', 'plan_home']
+run:chirp warm 2 4.69 ['script_check', 'plan_home']
+run:chirp warm 3 4.8 ['script_check', 'plan_home']
+run:chirp warm 4 4.51 ['script_check', 'plan_home']
+signature 4dcc3a00 home [0.0, 0.0, 32.5, 0.0, 0.0, 0.0] scripts ['excite', 'wave', 'brown', 'chirp'] speed 0.6
+Traceback (most recent call last):
+  File "/Users/chenliangyu/p0c2/probe.py", line 138, in <module>
+    main()
+    ~~~~^^
+  File "/Users/chenliangyu/p0c2/probe.py", line 126, in main
+    emit(rep("go:move", phase, i, go_fn))
+         ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chenliangyu/p0c2/probe.py", line 76, in rep
+    s1, s2 = fn()
+             ~~^^
+  File "/Users/chenliangyu/p0c2/probe.py", line 98, in go_fn
+    realmove._ask(w, "plan_home", HOME, TARGET, HOST_HZ, SPEED, watch=watch)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/chenliangyu/p0c2/wt/host/served/realscripts.py", line 104, in _ask
+    return f.result(LIMIT)
+           ~~~~~~~~^^^^^^^
+  File "/Users/chenliangyu/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/concurrent/futures/_base.py", line 460, in result
+    return self.__get_result()
+           ~~~~~~~~~~~~~~~~~^^
+  File "/Users/chenliangyu/.local/share/uv/python/cpython-3.13.14-macos-aarch64-none/lib/python3.13/concurrent/futures/_base.py", line 402, in __get_result
+    raise self._exception
+RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`

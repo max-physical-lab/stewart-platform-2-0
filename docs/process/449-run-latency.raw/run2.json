@@ -1,0 +1,290 @@
+{
+ "proc": "felix",
+ "commit": "0d8ada52",
+ "cpu_count": 8,
+ "python": "3.13.14",
+ "signature": "4dcc3a00",
+ "reps": [
+  {
+   "path": "go:move",
+   "phase": "cold",
+   "rep": 0,
+   "total": 8.990603958023712,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.88916015625,
+   "load1": 9.45751953125
+  },
+  {
+   "path": "go:move",
+   "phase": "cold",
+   "rep": 1,
+   "total": 8.886903875041753,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.45751953125,
+   "load1": 9.40576171875
+  },
+  {
+   "path": "go:move",
+   "phase": "cold",
+   "rep": 2,
+   "total": 9.298143125022762,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.40576171875,
+   "load1": 9.18896484375
+  },
+  {
+   "path": "go:move",
+   "phase": "cold",
+   "rep": 3,
+   "total": 10.430868708062917,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.18896484375,
+   "load1": 9.6689453125
+  },
+  {
+   "path": "go:move",
+   "phase": "cold",
+   "rep": 4,
+   "total": 10.11415899998974,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.6689453125,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "go:move",
+   "phase": "warm",
+   "rep": 0,
+   "total": 0.009134416934102774,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "go:move",
+   "phase": "warm",
+   "rep": 1,
+   "total": 0.011615750030614436,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "go:move",
+   "phase": "warm",
+   "rep": 2,
+   "total": 0.009013124974444509,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "go:move",
+   "phase": "warm",
+   "rep": 3,
+   "total": 0.008524417062290013,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "go:move",
+   "phase": "warm",
+   "rep": 4,
+   "total": 0.008156750001944602,
+   "s1": null,
+   "s2": null,
+   "err": "RuntimeError: RuntimeError: no assets/delivery.json: run `uv run python -m host.session.delivery`",
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 10.2958984375
+  },
+  {
+   "path": "plan_home",
+   "phase": "cold",
+   "rep": 0,
+   "total": 9.174619083991274,
+   "s1": 9.170795416925102,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 10.2958984375,
+   "load1": 9.955078125
+  },
+  {
+   "path": "plan_home",
+   "phase": "cold",
+   "rep": 1,
+   "total": 9.040109041030519,
+   "s1": 9.037528042099439,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.955078125,
+   "load1": 9.88134765625
+  },
+  {
+   "path": "plan_home",
+   "phase": "cold",
+   "rep": 2,
+   "total": 8.84565441601444,
+   "s1": 8.842426375020295,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.88134765625,
+   "load1": 9.58544921875
+  },
+  {
+   "path": "plan_home",
+   "phase": "cold",
+   "rep": 3,
+   "total": 8.71302779193502,
+   "s1": 8.709923833957873,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.58544921875,
+   "load1": 9.2978515625
+  },
+  {
+   "path": "plan_home",
+   "phase": "cold",
+   "rep": 4,
+   "total": 8.784371542045847,
+   "s1": 8.781524666002952,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 9.11376953125,
+   "load1": 8.7041015625
+  },
+  {
+   "path": "plan_home",
+   "phase": "warm",
+   "rep": 0,
+   "total": 0.0035240420838817954,
+   "s1": 0.0035031669540330768,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 8.7041015625,
+   "load1": 8.7041015625
+  },
+  {
+   "path": "plan_home",
+   "phase": "warm",
+   "rep": 1,
+   "total": 0.0033060830319300294,
+   "s1": 0.0033047919860109687,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 8.7041015625,
+   "load1": 8.7041015625
+  },
+  {
+   "path": "plan_home",
+   "phase": "warm",
+   "rep": 2,
+   "total": 0.0040791669161990285,
+   "s1": 0.004077749908901751,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 8.7041015625,
+   "load1": 8.7041015625
+  },
+  {
+   "path": "plan_home",
+   "phase": "warm",
+   "rep": 3,
+   "total": 0.0030824170680716634,
+   "s1": 0.0030807500006631017,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 8.7041015625,
+   "load1": 8.7041015625
+  },
+  {
+   "path": "plan_home",
+   "phase": "warm",
+   "rep": 4,
+   "total": 0.0033957079285755754,
+   "s1": 0.0033945420291274786,
+   "s2": null,
+   "err": null,
+   "calls": [
+    "plan_home"
+   ],
+   "load0": 8.7041015625,
+   "load1": 8.7041015625
+  }
+ ],
+ "wall_s": 95.48509041697253
+}
