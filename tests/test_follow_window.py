@@ -149,7 +149,7 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
     ledger matches the zeros), and only the legs not applied are voided."""
     calls: list[int] = []
 
-    def fake_trim(live, leg, deg, origin=None, check=None):
+    def fake_trim(live, leg, deg, origin=None, epoch=None):
         calls.append(leg)
         if len(calls) == 2:  # a Stop lands before the second leg's check (caltrim.trim's own check raises)
             raise ValueError("not run: a Stop came since")
@@ -165,3 +165,13 @@ def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(mon
     assert vt.counts["applied"] == 1, "the leg applied before the Stop is not in the ledger"
     assert [e["legs"] for e in vt.events] == [[0]], "the events do not match the zeros that moved"
     assert vt.counts["voided"] == 1, "only the leg not applied is voided"
+
+
+def test_the_fake_trim_takes_the_real_trims_arguments():
+    """Test-double ratchet (#205): a fake trim must accept every argument the caller passes to the real caltrim.trim (visiontrim passes epoch=)."""
+    import inspect
+
+    from host.camera import visiontrim
+
+    sig = inspect.signature(visiontrim.caltrim.trim)
+    sig.bind(None, 0, 1.0, origin=None, epoch=None)  # raises TypeError when the real signature drops one of them

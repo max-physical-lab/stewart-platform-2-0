@@ -217,14 +217,14 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(monkeypa
     assert port_is_unmarked()
 
 
-def test_a_shutdown_whose_close_raises_still_lets_the_port_go(capsys):
+def test_a_shutdown_whose_close_raises_still_lets_the_port_go(caplog):
     """The shutdown says a failed close (stderr) and does not raise: the port's release follows it (host/served/reallive.py `_shutdown`)."""
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live._shutdown()
-    assert "closing the session failed: RuntimeError: close failed" in capsys.readouterr().err
+    assert any("closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
     assert log == ["closed"] and live.serial_token is None
     assert port_is_unmarked()
 
@@ -373,7 +373,7 @@ def test_a_session_opened_before_a_stop_shares_the_cell_the_stop_froze():
     assert live.stops.freeze.value is True, "a session's freeze is not the machine's"
 
 
-def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go(monkeypatch, capsys):
+def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_go(monkeypatch, caplog):
     """The recording's end is best effort (as in the shutdown): a finish that raises is said, and the demote still swaps the session, closes
     the old one and lets the port go. Before, finish ran outside the close's try, so the raise left the session and its port claim in place."""
     from host.served import realsessionrec
@@ -387,7 +387,7 @@ def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_g
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     monkeypatch.setattr(realsessionrec, "finish", boom)
     live.demote("the cable is pulled")
-    assert "recording" in capsys.readouterr().err
+    assert any("recording" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
     assert log == ["closed"] and live.absent and live.serial_token is None
     assert port_is_unmarked()
 
