@@ -255,36 +255,66 @@ bool fw_acquiring_by_partner(const fw_t *f, int j) {
     return f->leg[j].drive == DV_ON && !isfinite(f->leg[j].slot_t) && partner;
 }
 
-/* the reads due on this F5 timer tick: its drives' slots */
-void fw_slots(fw_t *f) {
-    if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
+/* the drives whose slot the F5 timer's tick asks for (every n-th tick, or a retry the hardened link owes) */
+static unsigned timer_due(const fw_t *f) {
     unsigned due = 0;
     for (int i = 0; i < FW_N; i++)
         if (f->tim_k % f->every == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
-    if (f->boot_sent && f->booted_mask != (1u << FW_N) - 1) { /* a drive with no origin reads nothing worth reporting */
-        for (int i = 0; i < FW_N; i++)
-            if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && (f->state == FW_BOOTING || f->reboot_mask >> i & 1))
-                fw_boot_retry(f, i); /* its slot asks again one given up on */
-        due &= f->booted_mask;
-    }
+    return due;
+}
+
+/* a drive with no origin reads nothing worth reporting: while a boot is short, its slot asks the boot again (if it is due)
+ * and only the booted drives' reads go on */
+static unsigned boot_filter(fw_t *f, unsigned due) {
+    if (!f->boot_sent || f->booted_mask == (1u << FW_N) - 1) return due;
+    for (int i = 0; i < FW_N; i++)
+        if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && (f->state == FW_BOOTING || f->reboot_mask >> i & 1))
+            fw_boot_retry(f, i); /* its slot asks again one given up on */
+    return due & f->booted_mask;
+}
+
+/* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
+static bool read_starved(const fw_t *f, int i) {
+    const fw_leg *l = &f->leg[i];
+    return f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX;
+}
+
+/* a starved drive that is on: count which of its reads it lacked (old_n) */
+static void count_starved(fw_t *f, int i) {
+    fw_leg *w = &f->leg[i];
+    w->old_n[fw_locked(f, i) ? 0 : fw_acquiring_by_partner(f, i) ? 1 : 2]++;
+    if (!isnan(w->asked)) w->old_n[3]++;
+    if (f->now < w->quiet) w->old_n[4]++;
+    if (f->now < w->reply_due) w->old_n[5]++;
+}
+
+/* a drive on its own tick (locked, or its partner's gaps carry it, unless starved) is not asked on the timer's slot */
+static unsigned partner_filter(fw_t *f, unsigned due) {
     for (int i = 0; i < FW_N; i++) {
+        bool starved = read_starved(f, i);
         const fw_leg *l = &f->leg[i];
-        bool starved = f->cfg.hardened && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX; /* the bound on a position read's age: a drive its partner's gaps do not reach reads on the timer's slot */
-        if (starved && f->state == FW_ON && l->drive == DV_ON) {
-            fw_leg *w = &f->leg[i];
-            w->old_n[fw_locked(f, i) ? 0 : fw_acquiring_by_partner(f, i) ? 1 : 2]++;
-            if (!isnan(l->asked)) w->old_n[3]++;
-            if (f->now < l->quiet) w->old_n[4]++;
-            if (f->now < l->reply_due) w->old_n[5]++;
-        }
+        if (starved && f->state == FW_ON && l->drive == DV_ON) count_starved(f, i);
         if (fw_locked(f, i) || (fw_acquiring_by_partner(f, i) && !starved)) due &= ~(1u << i); /* on its own tick: in its gaps */
     }
+    return due;
+}
+
+/* a read is late while the drive is on: its position read is older than the bound */
+static bool read_late(const fw_t *f, int i) {
+    const fw_leg *l = &f->leg[i];
+    return f->state == FW_ON && l->drive == DV_ON && isfinite(l->t_read) && f->now - l->t_read > FW_READ_MAX;
+}
+
+/* the reads due on this F5 timer tick: its drives' slots */
+void fw_slots(fw_t *f) {
+    if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
+    unsigned due = partner_filter(f, boot_filter(f, timer_due(f)));
     int64_t a0[FW_N];
     for (int i = 0; i < FW_N; i++) {
         a0[i] = f->leg[i].asks;
-        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX) f->leg[i].old_n[6]++;
+        if ((due >> i & 1) && read_late(f, i)) f->leg[i].old_n[6]++;
     }
     if (due) fw_read(f, due, -1);
     for (int i = 0; i < FW_N; i++)
-        if ((due >> i & 1) && f->state == FW_ON && f->leg[i].drive == DV_ON && isfinite(f->leg[i].t_read) && f->now - f->leg[i].t_read > FW_READ_MAX && f->leg[i].asks > a0[i]) f->leg[i].old_n[7]++;
+        if ((due >> i & 1) && read_late(f, i) && f->leg[i].asks > a0[i]) f->leg[i].old_n[7]++;
 }

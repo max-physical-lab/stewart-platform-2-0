@@ -1,0 +1,17 @@
+# lizard whitelist (issue #164): functions over CCN 15 or 50 lines in firmware/g474/core and src, as of
+# 2026-12-03. Format: `file:fn1,fn2` (lizard_core/warning_filter.py). It may only shrink: a fixed function
+# is deleted from here; a new function over the limit fails the gate in tools/lint.sh. Test code is not
+# gated yet (tracked in #164).
+firmware/g474/core/fw_admit.c:fw_usb
+firmware/g474/core/fw_boot.c:fw_boot_done
+firmware/g474/core/fw_config.c:fw_origin,fw_config
+firmware/g474/core/fw_reads.c:fw_read
+firmware/g474/core/fw_run.c:fw_run
+firmware/g474/core/fw_send.c:fw_sends
+firmware/g474/core/fw_slots.c:uniform_read,slot,fw_dispatch
+firmware/g474/core/fw_steps.c:cleared
+firmware/g474/core/fw_wire.c:parse
+firmware/g474/src/hal_core.c:hal_tick_event
+firmware/g474/src/hal_stall.c:systick_c
+firmware/g474/src/hal_trace.c:hal_trace
+firmware/g474/src/main.c:main

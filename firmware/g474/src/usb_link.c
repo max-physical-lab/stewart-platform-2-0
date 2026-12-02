@@ -41,63 +41,96 @@ void dfu_if_asked(void) {
     ((void (*)(void))rom[1])();
 }
 
-static void dfu_watch(const uint8_t *p, size_t n) {
-    static size_t at;
-    static fw_word log_w = {"LOG!\n", sizeof "LOG!\n" - 1, 0};
 #ifdef HAL_TRACE
+static void watch_trace(uint8_t c) {
     static size_t trc;
+    trc = c == (uint8_t)TRC_WORD[trc] ? trc + 1 : (c == (uint8_t)TRC_WORD[0] ? 1 : 0);
+    if (trc == sizeof TRC_WORD - 1) {
+        trc = 0;
+        hal_trace_dump_start();
+    }
+}
 #endif
+
 #ifdef HAL_PRF
+static void watch_prf(uint8_t c) {
     static size_t prf;
+    prf = c == (uint8_t)PRF_WORD[prf] ? prf + 1 : (c == (uint8_t)PRF_WORD[0] ? 1 : 0);
+    if (prf == sizeof PRF_WORD - 1) {
+        prf = 0;
+        prof_dump();
+    }
+}
 #endif
+
 #ifdef HAL_PROF
+// HNG! spins the interrupt, STV<n>! starves the main loop: the bytes of a drill are read ahead in p, from p[i]
+static void hng_spin(const uint8_t *p, size_t i, size_t n) {
+    if (p[i] == 'H' && i + 3 < n && p[i + 1] == 'N' && p[i + 2] == 'G' && p[i + 3] >= '1' && p[i + 3] <= '9') { /* HNG<n>: the interrupt is busy n * 10 ms, then goes on */
+        uint32_t c0 = DWT->CYCCNT, ms = (uint32_t)(p[i + 3] - 0x30) * 10U;
+        while ((DWT->CYCCNT - c0) < ms * (BOARD_SYSCLK_HZ / 1000U)) { }
+    }
+}
+
+static void stv_starve(const uint8_t *p, size_t i, size_t n) {
+    if (p[i] == 'S' && i + 3 < n && p[i + 1] == 'T' && p[i + 2] == 'V' && p[i + 3] >= '1' && p[i + 3] <= '9') starve_req_ms = (uint32_t)(p[i + 3] - '0') * 100U;
+}
+
+static void watch_prof(const uint8_t *p, size_t i, size_t n) {
     static size_t hng;
+    hng = p[i] == (uint8_t)HNG_WORD[hng] ? hng + 1 : (p[i] == (uint8_t)HNG_WORD[0] ? 1 : 0);
+    if (hng == sizeof HNG_WORD - 1) for (;;) { }
+    hng_spin(p, i, n);
+    stv_starve(p, i, n);
+}
 #endif
+
+// LOG!: the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (firmware/g474/core/fw_diag.c)
+static void log_dump(void) {
+    static char text[FW_DIAG_TEXT_N];
+    fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
+                 .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
+                 .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
+    memcpy(d.prof_n, prof_n, sizeof d.prof_n);
+    memcpy(d.prof_sum, prof_sum, sizeof d.prof_sum);
+    memcpy(d.prof_max, prof_max, sizeof d.prof_max);
+    size_t m = fw_diag_log(&d, g_app.core.leg, FW_N, text, sizeof text);
+    for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
+}
+
+static void watch_log(uint8_t c) {
+    static fw_word log_w = {"LOG!\n", sizeof "LOG!\n" - 1, 0};
+    if (fw_word_feed(&log_w, c)) log_dump();
+}
+
+// DFU!: into the ROM's bootloader, only while the machine is off, faulted or booting (nothing is being moved)
+static void watch_dfu(uint8_t c) {
+    static size_t at;
+    at = c == (uint8_t)DFU_WORD[at] ? at + 1 : (c == (uint8_t)DFU_WORD[0] ? 1 : 0);
+    if (at == sizeof DFU_WORD - 1) {
+        at = 0;
+        if (g_app.core.state == FW_OFF || g_app.core.state == FW_FAULT || g_app.core.state == FW_BOOTING) {
+            __HAL_RCC_PWR_CLK_ENABLE();
+            HAL_PWR_EnableBkUpAccess();
+            TAMP->BKP0R = DFU_MAGIC;
+            NVIC_SystemReset();
+        }
+    }
+}
+
+static void dfu_watch(const uint8_t *p, size_t n) {
     for (size_t i = 0; i < n; i++) {
 #ifdef HAL_TRACE
-        trc = p[i] == (uint8_t)TRC_WORD[trc] ? trc + 1 : (p[i] == (uint8_t)TRC_WORD[0] ? 1 : 0);
-        if (trc == sizeof TRC_WORD - 1) {
-            trc = 0;
-            hal_trace_dump_start();
-        }
+        watch_trace(p[i]);
 #endif
 #ifdef HAL_PRF
-        prf = p[i] == (uint8_t)PRF_WORD[prf] ? prf + 1 : (p[i] == (uint8_t)PRF_WORD[0] ? 1 : 0);
-        if (prf == sizeof PRF_WORD - 1) {
-            prf = 0;
-            prof_dump();
-        }
+        watch_prf(p[i]);
 #endif
 #ifdef HAL_PROF
-        hng = p[i] == (uint8_t)HNG_WORD[hng] ? hng + 1 : (p[i] == (uint8_t)HNG_WORD[0] ? 1 : 0);
-        if (hng == sizeof HNG_WORD - 1) for (;;) { }
-        if (p[i] == 'H' && i + 3 < n && p[i + 1] == 'N' && p[i + 2] == 'G' && p[i + 3] >= '1' && p[i + 3] <= '9') { /* HNG<n>: the interrupt is busy n * 10 ms, then goes on */
-            uint32_t c0 = DWT->CYCCNT, ms = (uint32_t)(p[i + 3] - 0x30) * 10U;
-            while ((DWT->CYCCNT - c0) < ms * (BOARD_SYSCLK_HZ / 1000U)) { }
-        }
-        if (p[i] == 'S' && i + 3 < n && p[i + 1] == 'T' && p[i + 2] == 'V' && p[i + 3] >= '1' && p[i + 3] <= '9') starve_req_ms = (uint32_t)(p[i + 3] - '0') * 100U;
+        watch_prof(p, i, n);
 #endif
-        if (fw_word_feed(&log_w, p[i])) { /* the console's last lines (S, A, X: TEC, errors, given-up requests) as text on the link (firmware/g474/core/fw_diag.c) */
-            static char text[FW_DIAG_TEXT_N];
-            fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
-                         .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
-                         .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
-            memcpy(d.prof_n, prof_n, sizeof d.prof_n);
-            memcpy(d.prof_sum, prof_sum, sizeof d.prof_sum);
-            memcpy(d.prof_max, prof_max, sizeof d.prof_max);
-            size_t m = fw_diag_log(&d, g_app.core.leg, FW_N, text, sizeof text);
-            for (size_t o = 0; o < m; o += 128) hal_usb_write(NULL, (const uint8_t *)text + o, m - o < 128 ? m - o : 128, false);
-        }
-        at = p[i] == (uint8_t)DFU_WORD[at] ? at + 1 : (p[i] == (uint8_t)DFU_WORD[0] ? 1 : 0);
-        if (at == sizeof DFU_WORD - 1) {
-            at = 0;
-            if (g_app.core.state == FW_OFF || g_app.core.state == FW_FAULT || g_app.core.state == FW_BOOTING) {
-                __HAL_RCC_PWR_CLK_ENABLE();
-                HAL_PWR_EnableBkUpAccess();
-                TAMP->BKP0R = DFU_MAGIC;
-                NVIC_SystemReset();
-            }
-        }
+        watch_log(p[i]);
+        watch_dfu(p[i]);
     }
 }
 

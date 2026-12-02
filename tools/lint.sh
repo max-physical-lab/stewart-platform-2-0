@@ -44,6 +44,8 @@ step depcruise npx --no-install depcruise --config .dependency-cruiser.control.c
 step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
 # web/ function-size gate (#163, a ratchet: complexity 15 and 50 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
 step eslint npx --no-install eslint web
+# firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
+step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright

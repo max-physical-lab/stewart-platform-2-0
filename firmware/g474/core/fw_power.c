@@ -60,88 +60,123 @@ static bool release_confirmed(fw_t *f, double now) {
     return false;
 }
 
+/* Which state each command is taken from (the wire's action table, controller-g474 §6). */
+static bool enable_from(fw_state s) { return s == FW_OFF || s == FW_STOPPED; }
+static bool release_from(fw_state s) { return s == FW_ON || s == FW_STOPPED || s == FW_FAULT; }
+static bool stop_from(const fw_t *f, fw_state s) {
+    return s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING || (s == FW_BOOTING && f->adopted_mask);
+}
+static bool clear_from(fw_state s) { return s == FW_FAULT || s == FW_OFF; }
+
+/* from off: F3 1 to each drive first (it clears the lag a disabled drive has gathered and shifts its coordinates by it,
+ * servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
+static void enable_drives(fw_t *f, double now) {
+    for (int i = 0; i < FW_N; i++) {
+        f->leg[i].cmd = f->leg[i].q;
+        fw_send_ctl(f, i, 0xF3, true);
+        f->leg[i].drive = DV_ON;
+        f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
+    }
+    fw_expect(f, FW_ALL_LEGS);
+    f->last_tag = f->last_arr = NAN;
+    f->en_tries = 0;
+    f->state = FW_ENABLING;
+    fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
+}
+
+// Enable from off (the drives are enabled) or from stopped (resume where the platform stands)
+static bool power_enable(fw_t *f, double now, fw_state s, unsigned tripped) {
+    if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
+    if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
+    if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
+    if (s == FW_OFF) {
+        enable_drives(f, now);
+        return true;
+    }
+    if (fw_legs_where(f, 2) != FW_ALL_LEGS) /* stopped after a clear that never ran the others */
+        return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
+    fw_set_target_all(f); /* resume where it stands */
+    fw_admit_reset(f);
+    f->state = FW_ON;
+    f->has_fault = false;
+    f->usb_t = now;
+    f->braked = false;
+    fw_f5_all(f);
+    return true;
+}
+
+// Release: the platform falls to the landing (F5 where each drive stands, then off)
+static bool power_release(fw_t *f, double now, fw_state s) {
+    if (s != FW_FAULT) {
+        if (!at_rest(f, "release")) return false;
+    } else if (f->booted_mask != FW_ALL_LEGS) {
+        snprintf(f->err, sizeof f->err, f->cfg.hardened ? "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine"
+                                                        : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
+        return false;
+    }
+    if (f->qok_mask != FW_ALL_LEGS && !release_confirmed(f, now)) return false;
+    fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4) */
+    fw_f5_all(f);
+    f->state = FW_OFF;
+    f->has_fault = false;
+    f->braked = false;
+    fw_at(f, now + FW_RELEASE_AFTER, TS_RELEASE, 0, NAN);
+    return true;
+}
+
+// Stop: every drive braked to rest (F7) and the host's targets ignored
+static bool power_stop(fw_t *f, fw_state s) {
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive == DV_ON || f->leg[i].adopted) fw_send_ctl(f, i, 0xF7, false); /* queued if its bus cannot take it now: fw_ctl.c */
+    if (s == FW_ON || s == FW_ENABLING) f->state = FW_STOPPED;
+    f->braked = true;
+    return true;
+}
+
+// true when every drive is either tripped or on: the fault is a stall trip the platform can hold through
+static bool drives_running(const fw_t *f) {
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive != DV_TRIPPED && f->leg[i].drive != DV_ON) return false;
+    return true;
+}
+
+// Clear: the tripped drives get 0x3D; the state waits for their re-enable (clear_to: stopped if the others run, else off)
+static bool power_clear(fw_t *f, double now, fw_state s, unsigned tripped) {
+    if (s == FW_FAULT && !f->trip_only) {
+        snprintf(f->err, sizeof f->err, "clear: not only stall trips (%s): Release, then Enable", f->fault);
+        return false;
+    }
+    f->clear_to = s == FW_FAULT && drives_running(f) ? FW_STOPPED : FW_OFF;
+    f->trip_only = true; /* from off: only these trips are left */
+    for (int i = 0; i < FW_N; i++)
+        if (tripped >> i & 1) {
+            fw_send_ctl(f, i, 0x3D, false);
+            f->leg[i].drive = DV_CLEARING;
+            f->leg[i].epoch++; /* a read asked before the 0x3D still says tripped */
+            f->leg[i].quiet = now + FW_CLEAR_QUIET;
+        }
+    f->state = FW_CLEARING;
+    f->relapse = false;
+    fw_at(f, now + FW_CLEAR_WAIT, TS_EXPECT, tripped, NAN); /* past every re-enable (1.28-1.38 s): asked now */
+    fw_at(f, now + FW_CLEAR_WAIT, TS_CLEARED, tripped, NAN);
+    return true;
+}
+
 bool fw_power(fw_t *f, double now, int action) {
     fw_state s = f->state;
     unsigned tripped = fw_legs_where(f, 0);
     f->now = now;
     f->err[0] = 0;
-    if (action == FW_POWER_ENABLE && (s == FW_OFF || s == FW_STOPPED)) {
-        if (!at_rest(f, "enable")) return false; /* (also: every leg's position is a fresh read, the zero and the slew base are taken from it) */
-        if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "enable: legs", FW_ALL_LEGS & ~f->qok_mask, "have no crank angle (qok 0): Release (twice), do not move the platform, reboot the legs");
-        if (tripped) return refuse(f, "enable: legs", tripped, "are tripped (0x3E): Clear first");
-        if (s == FW_OFF) {
-            for (int i = 0; i < FW_N; i++) { /* F3 1 first (it clears the lag a disabled drive has gathered and shifts its coordinates by it, servo42d-model §5); the zero follows in enabled_step, when 0x39 is ~0 */
-                f->leg[i].cmd = f->leg[i].q;
-                fw_send_ctl(f, i, 0xF3, true);
-                f->leg[i].drive = DV_ON;
-                f->leg[i].en_seen = false; /* (its 0x3A = 1 comes with the F3's effect: until then a disabled read is not a lost enable) */
-            }
-            fw_expect(f, FW_ALL_LEGS);
-            f->last_tag = f->last_arr = NAN;
-            f->en_tries = 0;
-            f->state = FW_ENABLING;
-            fw_at(f, now + FW_SETTLE, TS_ENABLED, 0, NAN);
-        } else if (fw_legs_where(f, 2) != FW_ALL_LEGS) { /* stopped after a clear that never ran the others */
-            return refuse(f, "enable: legs", fw_legs_where(f, 1), "are disabled: Release, then Enable");
-        } else {
-            fw_set_target_all(f); /* resume where it stands */
-            fw_admit_reset(f);
-            f->state = FW_ON;
-            f->has_fault = false;
-            f->usb_t = now;
-            f->braked = false;
-            fw_f5_all(f);
-        }
-    } else if (action == FW_POWER_RELEASE && (s == FW_ON || s == FW_STOPPED || s == FW_FAULT)) {
-        if (s != FW_FAULT) {
-            if (!at_rest(f, "release")) return false;
-        } else if (f->booted_mask != FW_ALL_LEGS) {
-            snprintf(f->err, sizeof f->err, f->cfg.hardened ? "release: the boot failed, there are no origins: reboot the failed legs (POWER reboot) or power-cycle the machine"
-                                                            : "release: the boot failed, there are no origins: power-cycle the machine"); /* (the unhardened text is the Python model's) */
-            return false;
-        }
-        if (f->qok_mask != FW_ALL_LEGS && !release_confirmed(f, now)) return false;
-        fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4) */
-        fw_f5_all(f);
-        f->state = FW_OFF;
-        f->has_fault = false;
-        f->braked = false;
-        fw_at(f, now + FW_RELEASE_AFTER, TS_RELEASE, 0, NAN);
-    } else if (action == FW_POWER_STOP && (s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING ||
-                                          (s == FW_BOOTING && f->adopted_mask))) { /* (booting with a drive found running: it is stopped too) */
-        for (int i = 0; i < FW_N; i++)
-            if (f->leg[i].drive == DV_ON || f->leg[i].adopted) fw_send_ctl(f, i, 0xF7, false); /* queued if its bus cannot take it now: fw_ctl.c */
-        if (s == FW_ON || s == FW_ENABLING) f->state = FW_STOPPED;
-        f->braked = true;
-    } else if (action == FW_POWER_CLEAR && tripped && (s == FW_FAULT || s == FW_OFF)) {
-        if (s == FW_FAULT && !f->trip_only) {
-            snprintf(f->err, sizeof f->err, "clear: not only stall trips (%s): Release, then Enable", f->fault);
-            return false;
-        }
-        bool running = true;
-        for (int i = 0; i < FW_N; i++)
-            if (f->leg[i].drive != DV_TRIPPED && f->leg[i].drive != DV_ON) running = false;
-        f->clear_to = s == FW_FAULT && running ? FW_STOPPED : FW_OFF;
-        f->trip_only = true; /* from off: only these trips are left */
-        for (int i = 0; i < FW_N; i++)
-            if (tripped >> i & 1) {
-                fw_send_ctl(f, i, 0x3D, false);
-                f->leg[i].drive = DV_CLEARING;
-                f->leg[i].epoch++; /* a read asked before the 0x3D still says tripped */
-                f->leg[i].quiet = now + FW_CLEAR_QUIET;
-            }
-        f->state = FW_CLEARING;
-        f->relapse = false;
-        fw_at(f, now + FW_CLEAR_WAIT, TS_EXPECT, tripped, NAN); /* past every re-enable (1.28-1.38 s): asked now */
-        fw_at(f, now + FW_CLEAR_WAIT, TS_CLEARED, tripped, NAN);
-    } else if (action == FW_POWER_CLEAR && (s == FW_FAULT || s == FW_OFF)) {
+    if (action == FW_POWER_ENABLE && enable_from(s)) return power_enable(f, now, s, tripped);
+    if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
+    if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);
+    if (action == FW_POWER_CLEAR && tripped && clear_from(s)) return power_clear(f, now, s, tripped);
+    if (action == FW_POWER_CLEAR && clear_from(s)) {
         snprintf(f->err, sizeof f->err, "clear: no drive is tripped: Release, then Enable");
         return false;
-    } else {
-        snprintf(f->err, sizeof f->err, "%s: not while %s", ACTION[action], STATE[s]);
-        return false;
     }
-    return true;
+    snprintf(f->err, sizeof f->err, "%s: not while %s", ACTION[action], STATE[s]);
+    return false;
 }
 
 /* POWER reboot (wire action 5 + a leg): the boot of ONE drive again, for a leg that has no crank angle (found running at
