@@ -250,3 +250,24 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
 
     _admit_and_serve(live, START, 1)
     assert isinstance(live.session.host.mode, Hold), "the script that was installed is held, not left running"
+
+
+def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial():
+    """M9: realmodes checks under the runner lock, then installs the mode, then start_trial checks again under the same lock. The Stop
+    count is bumped outside that lock, so a Stop can land between the two: start_trial must refuse (ValueError) and install no trial,
+    and realmodes' except holds the installed Balance. Pinned here, deterministic: the stale epoch is what the second check sees."""
+    from types import SimpleNamespace
+    import threading
+
+    from host.served import reallive
+
+    stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
+                           _stop_epoch=0, trial=None, meter=None)
+    stub.check_stop = lambda epoch: reallive.RealLive.check_stop(stub, epoch)
+    epoch = 0  # taken by the caller before the build
+    stub._stop_epoch = 1  # a Stop lands between the caller's check and start_trial's
+    import pytest as _pt
+    with _pt.raises(ValueError, match="Stop came"):
+        reallive.RealLive.start_trial(stub, "page", SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="s",
+                                                                    tier="t", scale=1.0), None, "sig", epoch)
+    assert stub.trial is None and stub.meter is None, "a refused trial installed bookkeeping"
