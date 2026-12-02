@@ -434,3 +434,21 @@ def test_a_frozen_trim_is_kept_when_no_pose_closes_on_its_zero(rig_json, monkeyp
     assert jump < 1e-9, f"a frozen trim dropped at a no-pose tick moved the held machine by {jump:.4f} rad"
     assert h.trim is not None, "a frozen trim was cleared"
     assert h.trim_frozen is True
+
+
+def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_was(rig_json):
+    """Round 9 M2: a drive's thaw is its last step (after the recording's attach, the mode's install): a drive that fails before it leaves
+    the freeze as it was, frozen or not, and the machine keeps its Stop's freeze."""
+    h, drive = _drive_host(rig_json, 0.05)
+    h.trim_frozen = True
+    live = _real(h)
+    live.session.machine = None
+
+    class Failing:
+        def attach(self, *a, **k):
+            raise RuntimeError("probe: the recording cannot attach")
+
+    with pytest.raises(RuntimeError):
+        live.drive("page", drive, Failing())
+    assert h.trim_frozen is True, "a drive that failed before its install thawed the trim"
+    assert live.started_by is None and h.mode is not drive, "the failed drive was installed"
