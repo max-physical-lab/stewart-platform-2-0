@@ -2,7 +2,8 @@
 // (host/session/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
-import { busyAnnounce, button, checkbox, el, note, select, tag } from './ui.js';
+import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
+import { inlineNote } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -16,7 +17,7 @@ const LOOP_REST = 0.5; // s held at the end before a loop runs again
 export function scriptCard(send, gate = openGate()) {
   // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
   let scripts = {}, mine = null;
-  const describe = note(), status = note();
+  const describe = inlineNote(), status = inlineNote();
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
@@ -50,7 +51,7 @@ export function scriptCard(send, gate = openGate()) {
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
   // a Stop unanswered past the ask wait: said in the status line (no busy label); the host's frame that shows the script gone clears it
-  inflight.on((key, c) => { if (key === 'stopScript' && c?.state === 'timeout') status.set('sent — no answer from the host', 'warn'); });
+  inflight.on((key, c) => { if (key === 'stopScript' && c?.state === 'timeout') status.refuse('sent — no answer from the host', 'warn'); });
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,

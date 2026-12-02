@@ -7,7 +7,8 @@ import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, lockNode, note, put, slider, tag } from '../ui.js';
+import { button, el, lockNode, put, slider, tag } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
@@ -17,7 +18,7 @@ const vec = (v, d = 0) => (v ? v.map((x) => num(x, d)).join(', ') : '–');
 // desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
 // (Copy's word), shown on the line under the view: the card's body folds away in the dock, where Copy is too
 export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {}, gate = openGate() } = {}) {
-  const status = note();
+  const status = inlineNote();
   let kinds = {}, limits = {}, massMax = 1, name = null, edits = {}, pct = 100, last = null;
   const capSlider = slider({ label: 'Cap', unit: '%', min: 0, max: 100, step: 1, value: pct,
     onInput: (x) => { pct = x; edits = { ...edits, size: undefined }; onSet({ pct }); render(); } });

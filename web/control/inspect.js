@@ -11,7 +11,8 @@
 import { GHOST } from '../shared/inspect.js';
 import { makeHeat } from './heat.js';
 import { liveSwitch } from './liveswitch.js';
-import { button, buttons, checkbox, el, note, num, select } from './ui.js';
+import { button, buttons, checkbox, el, num, select } from './ui.js';
+import { inlineNote } from './notice/index.js';
 
 // 'legs/leg_1/rod/end_plate_a' -> ['L1', 'rod/end_plate_a']
 const split = (name) => { const m = /^legs\/leg_(\d+)\/(.*)$/.exec(name); return m ? [`L${m[1]}`, m[2]] : ['', name]; };
@@ -34,7 +35,7 @@ export function inspectPanel(app, getPose, { onResult = (..._a) => {}, focus = (
   const item = (text, at) => el('li', {}, button(text, () => focus(at), { variant: 'quiet', title: `${text} · look at it` }));
   let pattern = '**', ghost = false, gen = 0; // gen: a deferred check from before clear() is dropped
 
-  const result = note(2), list = el('ul', { class: 'list hits' }); // both keep their height
+  const result = inlineNote(2), list = el('ul', { class: 'list hits' }); // both keep their height
   // the legend is drawn from the heat map's own scale (the answer's, with the host's clearance stop): the two cannot disagree;
   // hidden until an answer comes, it keeps its place (the card's height stays)
   const ramp = el('div', { class: 'ramp' }), ticks = el('div', { class: 'ticks' });

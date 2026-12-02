@@ -6,7 +6,8 @@
 // friction, host/safety/powerrules.py). While the machine is not on, no mode drives it: the mode pills wait.
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
-import { ARM_MS, arming, busyAnnounce, button, el, lockNode, note, retitle, tag } from './ui.js';
+import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
+import { inlineNote, reasonLine } from './notice/index.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
@@ -44,8 +45,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });
   const cells = el('div', { class: 'cells legs6', 'data-min': 'm' });
   const say = el('p', { class: 'hint', 'data-min': 'm' }, '');
-  const status = note(); // the last command's words: a refusal, or the E-stop's cue (sent, no answer); the gate's reason has its own line (lockLine)
-  const lockLine = note();
+  const status = inlineNote(); // the last command's words: a refusal, or the E-stop's cue (sent, no answer); the gate's reason has its own line (lockLine)
+  const lockLine = reasonLine(); // the card's one reason line (form 5)
   const act = (action, extra = {}) => { status.set(''); cmd.run(send, 'power', action, extra, (r) => status.set(r.message)); };
   const enable = tag(button('Enable', () => act('enable'), { title: 'zero each drive where it stands, enable it, hold there' }), 'power.enable', 'power.enable');
   const clear = tag(button('Clear', () => act('clear')), 'power.clear', 'power.clear');
@@ -114,7 +115,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     if (key.startsWith('power.')) paint();
     // the E-stop unanswered past the ask wait: said, in the status line (never a busy label: a Stop is never busy-painted). A dead link
     // sends nothing back; a refused one says so at once (cmd.run); a frame that shows the stop clears it with the state (frame())
-    if (key === 'power.stop' && c?.state === 'timeout') status.set('sent — no answer from the host', 'warn');
+    if (key === 'power.stop' && c?.state === 'timeout') status.refuse('sent — no answer from the host', 'warn');
   });
 
   return {
@@ -123,7 +124,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     // taken paused: no link, another page drives). E-stop is never disabled (DV8).
     gate(w_, held_ = null) {
       why = w_ ?? null; held = held_;
-      lockLine.set(why ?? '', why ? 'warn' : ''); // its own line: a refusal in status is not overwritten
+      lockLine.set(why); // its own line: a refusal in status is not overwritten
       paint();
     },
     hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); paint(); },

@@ -3,6 +3,7 @@
 // later one with another build shows a banner whose Reload reloads the page. No build (outside git)
 // never prompts. Does not reload by itself: the user may be mid-move.
 import { button, el } from './ui.js';
+import { liveNode } from './notice/index.js';
 
 // stale(seen, build) -> true when a host with `build` is not the one `seen` (null: none met yet). Pure.
 export const stale = (seen, build) => seen != null && build != null && build !== seen;
@@ -11,8 +12,8 @@ export const stale = (seen, build) => seen != null && build != null && build !==
 export function reloadPrompt(reload = () => location.reload()) {
   let seen = null;
   const go = button('Reload', () => reload(), { variant: 'primary' });
-  const root = el('div', { class: 'sys paused-badge rebuilt-badge', role: 'alert', hidden: '' },
-    el('b', {}, 'Host rebuilt'), el('span', { class: 'when' }, 'this page may be out of date'), go);
+  const root = liveNode(el('div', { class: 'sys paused-badge rebuilt-badge', hidden: '' },
+    el('b', {}, 'Host rebuilt'), el('span', { class: 'when' }, 'this page may be out of date'), go), 'assertive');
   return {
     root,
     hello(build) {

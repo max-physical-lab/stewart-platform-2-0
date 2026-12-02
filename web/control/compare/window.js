@@ -7,7 +7,8 @@ import { DEG_PER_RAD } from '../../shared/units.js';
 import { timeChart } from '../chart/timechart.js';
 import { legBars, legLag } from '../panels/legbars.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, note, put } from '../ui.js';
+import { button, el, put } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
@@ -38,7 +39,7 @@ export function compareWindow(desk, { send, feed, gate = openGate() }) {
   const legBox = el('div', { class: 'legs' }), legs = legBars(legBox, { label: (i) => `L${i}` });
   const extra = el('div', { class: 'muted' }, '');
   // a refused shadow command (the press, or the hello's auto-on) is said on this window
-  const say = note();
+  const say = inlineNote();
   const refused = (msg) => say.set(msg, 'bad');
   let next = 'off'; // the toggle's verb (shadow on | off): the frame's; its gate reason is the verb's (both are lease-free, not paused-ok rows)
   const btn = bindLock(button('shadow off', () => cmd.run(send, 'shadow', next, {}, (r) => refused(r.message)),

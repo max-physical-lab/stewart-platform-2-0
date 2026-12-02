@@ -8,8 +8,9 @@
 import { stateOf } from '../status.js';
 import { svg } from 'hwc/ui/dom.js';
 import { el, num, put, round } from '../ui.js';
+import { notice } from '../notice/index.js';
+import { policy } from '../policy.js';
 
-const ALARM_MS = 8000;
 const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red' };
 const told = (node, text) => { if (node.textContent !== text) node.textContent = node.title = text; };
 
@@ -24,10 +25,10 @@ export function nowPanel(desk) {
   const dist = el('b', {}, '–');
   const say = el('div', { class: 'say keep3', 'data-min': 'l' }), detail = el('div', { class: 'muted keep1', 'data-min': 'l' });
   const clock = el('div', { class: 'muted line', 'data-min': 'l' });
-  const alarm = el('div', { class: 'alarm keep2' });
+  const alarm = notice({ level: 'assertive', className: 'alarm keep2' }); // the Now alarm: a refusal or an error, role=alert (form 4)
   const ringBox = el('div', { 'data-min': 'm', class: 'ringbox' }, ring);
   const w = desk.add({ id: 'now', kind: 'panel', title: 'Now', sizes: ['s', 'm', 'l'], widths: { s: 176, m: 196, l: 272 },
-    end: [mini], body: [ringBox, big, el('div', { class: 'line' }, el('span', {}, 'to target'), dist), say, detail, clock, alarm] });
+    end: [mini], body: [ringBox, big, el('div', { class: 'line' }, el('span', {}, 'to target'), dist), say, detail, clock, alarm.root] });
   w.root.classList.add('now');
   let state = null;
 
@@ -56,12 +57,12 @@ export function nowPanel(desk) {
     update({ status: { text, tone: '' }, progress: null, dist: null, t: null });
     put(clock, '');
   }
-  let timer = 0, stuck = false;
+  let stuck = false;
+  // a sticky alarm holds until the next one; else it clears after policy.notice.alarm
   function alert(text, sticky = false) {
-    told(alarm, text);
     stuck = sticky;
-    clearTimeout(timer);
-    if (!sticky) timer = setTimeout(() => told(alarm, ''), ALARM_MS);
+    if (text === '') { alarm.clear(); return; }
+    alarm.show(text, { sticky, ms: policy.notice.alarm, onEnd: () => { stuck = false; } });
   }
   reset();
   return { update, reset, alert, sticky: () => stuck };

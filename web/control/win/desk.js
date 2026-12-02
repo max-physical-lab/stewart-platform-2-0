@@ -12,6 +12,8 @@ import { clashes, clear, valid } from './layout.js';
 import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
 import { PHONE } from './phone.js';
+import { notice } from '../notice/index.js';
+import { policy } from '../policy.js';
 // a null value removes the key (the default layout comes back)
 const persist = (k, v) => (v == null ? store.remove(k) : store.set(k, v));
 const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
@@ -25,8 +27,9 @@ const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head'
 // where the layout is remembered.
 export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], band = () => [] }) {
   const root = el('main', { class: 'desk' });
-  const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' }), toast = el('div', { class: 'toast' });
-  document.body.append(root, gv, gh, toast);
+  const gv = el('div', { class: 'guide v' }), gh = el('div', { class: 'guide h' });
+  const toast = notice({ level: 'polite', className: 'toast', shownClass: 'on', keepText: true }); // a desk message (form 4): polite, TOAST long
+  document.body.append(root, gv, gh, toast.root);
   const wins = new Map(); // id -> window
   const observers = []; // every window's ResizeObserver (dispose)
   let saved = valid(store.get(key)); // {id: {a: anchor, s: size}} | null: the plan's
@@ -38,11 +41,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const cur = () => (strip() ? { ...plan, ...plan.narrow } : plan); // the plan as this view lays it out
   const tiles = () => plan.strip.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden);
   const shown = () => [...wins.values()].filter((w) => !w.root.hidden && !(strip() && isTile(w))); // the columns and Now
-  const say = (text) => {
-    toast.textContent = text;
-    toast.classList.add('on');
-    setTimeout(() => toast.classList.remove('on'), 2600);
-  };
+  const say = (text) => toast.show(text, { ms: policy.notice.toast });
   // the view: band() (the console, top right) is fixed, no window laid over it; the right column under it (rtop); a strip view: above the strip
   const view = () => {
     const bs = band().filter(Boolean).map(box).filter((b) => b.h > 0), W = window.innerWidth;
@@ -293,7 +292,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       window.removeEventListener('resize', onResize);
       phone.removeEventListener('change', stack);
       clearTimeout(queued);
-      for (const n of [root, gv, gh, toast]) n.remove();
+      for (const n of [root, gv, gh, toast.root]) n.remove();
     },
   };
 }

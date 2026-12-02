@@ -57,15 +57,17 @@ test('End loads sends its stop, and its room stays while no load acts', () => {
   assert.equal(ends, 1);
 });
 
-test('a refusal says its words in the status line, a lock first, ready when neither', () => {
+test('a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither', () => {
   appended.length = 0;
   const b = bar();
   const status = find(appended[0], (n) => cls(n, 'status'));
   assert.equal(status.textContent, 'ready');
   b.say('the host refused: out of reach');
   assert.equal(status.textContent, 'the host refused: out of reach');
+  assert.equal(status.getAttribute('role'), 'alert', 'a refusal is announced (role=alert)');
   b.lock('Power is off');
-  assert.equal(status.textContent, 'Power is off', 'the lock is said over a refusal');
+  assert.equal(status.textContent, 'the host refused: out of reach', 'the refusal holds over the lock: lock() does not hide what was said (policy.notice.say)');
+  assert.equal(status.getAttribute('role'), 'alert');
 });
 
 test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither', () => {
@@ -188,4 +190,21 @@ test('a new session configures the console: a timescale ask that waits is ended 
   bar().configure({ kMax: 8, disturb: false }, 'sim');
   assert.equal(inflight.asking('sim.timescale'), false, 'the hello ends the old session\'s ask');
   inflight.clear();
+});
+
+test('a refusal says for policy.notice.say, then the lock reason (or ready) shows again', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  try {
+    appended.length = 0;
+    const b = bar();
+    const status = find(appended[0], (n) => cls(n, 'status'));
+    b.say('the host refused: out of reach');
+    b.lock('Power is off');
+    t.mock.timers.tick(3999);
+    assert.equal(status.textContent, 'the host refused: out of reach', 'still said just before its time');
+    t.mock.timers.tick(1);
+    assert.equal(status.textContent, 'Power is off', 'the refusal cleared: the lock reason is the line');
+    b.lock(null);
+    assert.equal(status.textContent, 'ready');
+  } finally { t.mock.timers.reset(); }
 });

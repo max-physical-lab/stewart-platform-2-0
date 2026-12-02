@@ -7,7 +7,8 @@
 // through reply(m) (link.js).
 import { openGate } from '../gate/gate.js';
 import { has } from '../status.js';
-import { el, note, seg } from '../ui.js';
+import { el, seg } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 import { historyCard } from './history.js';
@@ -26,7 +27,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   // the remembered mode shows only where the machine has the camera: the memory survives a page without it (a Vision-less first paint does not overwrite it)
   const shown = () => (hasVision ? mode : 'manual');
   const legs = legsCard({ send, rev, gate }), hist = historyCard({ send, rev, gate }), jobs = jobCard({ send, gate });
-  const said = note(); // the Manual section's status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
+  const said = inlineNote(); // the Manual section's status line: a poll the host's rows refuse says so here, once (not on the Now panel every POLL_MS)
   const manualSink = { say: (msg) => said.set(msg, msg ? 'bad' : undefined) };
   // the refused reads, by action, each with its text: a sink shows the last one still refused on it, so a recovered read leaves the
   // line on the next refused read's text (not blank, not stale); a mode change or a hello forgets them (a read no longer polled)

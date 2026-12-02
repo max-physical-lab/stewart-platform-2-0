@@ -4,6 +4,10 @@
 // a kit control with such an attribute migrates). Each entry says what
 // the node is instead of a kit control. A new exception is a reviewed change to this file, with its reason.
 export const ALLOW = {
+  "web/control/notice/index.js": [
+    { kind: "title write", text: "node.title = text",
+      why: "a transient message's node (the console status line, the Now alarm, the desk toast): a text node, not a kit control; its title is the full message, which the line may cut (the kit's note writes its own title the same way)" },
+  ],
   "web/control/bench/gauge.js": [
     { kind: "title write", text: "box.title = `the motion space's z: ${num(lo_, 1)} … ${num(hi_, 1)} mm`",
       why: "the Z gauge's box: a div (the only callers are tests/control_bench.test.mjs, which pass el(); no production page mounts makeGauge, so the gauge is unused code); its title is the motion space's z range, read by hover" },
@@ -21,8 +25,6 @@ export const ALLOW = {
       why: "the TIME track's double-click sets 1× (or, when this computer cannot run 1×, its fastest: Math.min(0, logMax)); the kit slider has no reset control. The keyboard path is slow, stated plainly: the range's arrow keys step 0.01 log2 per press and Home goes to the range minimum, not to 1×, so a key reaches 1× only by many presses. A visible 1× button was not added: the tag rule allows one control per verb and widget (sim.timescale, bar.rate, the slider's), so a button would break it" },
     { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)'",
       why: "the TIME row's div: a text node, not a kit control; its title explains the time ratio and the hatched past-max range" },
-    { kind: "title write", text: "status.title = t",
-      why: "the status line: a text node, not a kit control; its title is the status text, which the line may cut" },
   ],
   "web/control/hubswitch.js": [
     { kind: "title write", text: "s.a.title = !h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine`\n        : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`",
@@ -69,10 +71,6 @@ export const ALLOW = {
       why: "pointer/keyboard cube widget: its 3x3 cells are pointer targets (click turns to the cell's view, drag orbits) and the kit has no 3D picker; the root's arrow keys and Home are its keyboard path" },
   ],
   "web/control/win/desk.js": [
-    { kind: "on-class", text: "toast.classList.add('on')",
-      why: "the toast's visible state is hwc's desk.css .toast.on (look, pinned); renaming it needs an hwc change and a pin bump first" },
-    { kind: "on-class", text: "toast.classList.remove('on')",
-      why: "the toast's visible state is hwc's desk.css .toast.on (look, pinned); renaming it needs an hwc change and a pin bump first" },
     { kind: "attr key", text: "title: 'drag to move · hold Shift to snap'",
       why: "pointer drag moves the window and Shift snaps it while dragging; no keyboard alternative: moving a window is a desktop pointer feature (resizing too), and the kit has no drag handle" },
   ],

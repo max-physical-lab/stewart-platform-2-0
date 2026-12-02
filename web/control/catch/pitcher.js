@@ -17,7 +17,8 @@ import { num, round, show } from 'hwc/ui/format.js';
 import { svg } from 'hwc/ui/dom.js';
 import { slider as kitSlider } from 'hwc/ui/controls.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
-import { button, el, lockNode, note, put, retitle, select, tag } from '../ui.js';
+import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
@@ -68,7 +69,7 @@ export function row(label, onInput) {
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
-  const status = note(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+  const status = inlineNote(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
   const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
   const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x', 'aria-label': 'Take the ball away' } }), 'sim.remove', 'pitcher.remove');

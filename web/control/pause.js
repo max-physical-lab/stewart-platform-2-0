@@ -10,6 +10,7 @@
 // what the host last said (paused) and what this page asked and the host
 // has not shown yet (asked: true | false | null; proto/inflight.js askedValues). Pure.
 import { inflight } from './proto/inflight.js';
+import { liveNode } from './notice/index.js';
 import { button, el, lockNode, num, retitle, tag, toggle } from './ui.js';
 
 export function state(paused, asked) {
@@ -48,8 +49,8 @@ export function pauseControl(send, { busy = /** @type {() => boolean} */ (() => 
   const clock = el('span', { class: 'when' }, '');
   const resumeLbl = el('span', {}, 'Resume');
   const resume = button(resumeLbl, () => ask(false), { variant: 'primary' });
-  const badge = el('div', { class: 'sys paused-badge', role: 'status', hidden: '' },
-    el('b', {}, 'Paused'), clock, resume);
+  const badge = liveNode(el('div', { class: 'sys paused-badge', hidden: '' },
+    el('b', {}, 'Paused'), clock, resume), 'polite');
   // the send begins the wait (inflight: a refusal or the lapse repaints below)
   const ask = (on) => { send(on); paint(); };
   // the keys' gate: the button's (a sim, shown) and the link's

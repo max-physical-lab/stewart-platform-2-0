@@ -18,6 +18,8 @@ import { slider } from 'hwc/ui/index.js';
 import { button, el, lockNode, num, put, seg, tag, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 import { inflight } from './proto/inflight.js';
+import { notice } from './notice/index.js';
+import { policy } from './policy.js';
 
 const READY = 'ready';
 const NO_LOAD = 'no load is acting: nothing to end';
@@ -57,20 +59,22 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   const toolBox = el('div', { class: 'tools' }); // Move | Hand: tools(router) fills it
   const world = row('world', 'TOOL', toolBox, endLoads);
 
-  // ---- status: the lock's reason, else what was refused (4 s), else ready ----
-  const status = el('div', { class: 'status', role: 'status' }, READY);
-  let why = null, said = '', sayT = 0;
+  // ---- status: what was refused (say: assertive, policy.notice.say), else the lock's reason, else ready ----
+  // a refusal's words hold for their time whatever the lock says (the lock is shown again when they clear): say is never hidden by lock()
+  const status = notice({ tag: 'div', className: 'status' });
+  let why = null, said = false;
   const paintStatus = () => {
-    const t = why ?? (said || READY);
-    put(status, t);
-    status.title = t;
-    status.dataset.tone = why ? 'lock' : said ? 'said' : 'ready';
+    if (said) return;
+    const t = why ?? READY;
+    status.show(t);
+    status.root.dataset.tone = why ? 'lock' : 'ready';
   };
+  paintStatus(); // the ready line is there from the start
 
   // ---- foot: the status, (a phone's Components), Ghost, View ▾, ⌘K ----
   const ghost = toggle({ label: 'Ghost', pressed: true, shape: 'pill', title: 'show the target pose (translucent)', onChange: (on) => onGhost(on) });
   const view = viewMenu({ show, feed, onReset });
-  const foot = row('foot', null, status, tabs, ghost.root, view.button, palette);
+  const foot = row('foot', null, status.root, tabs, ghost.root, view.button, palette);
 
   const root = el('nav', { class: 'console sys', 'data-kind': 'sim', 'aria-label': 'machine console' },
     machine?.head, row('driver', null, lease), machine?.link, time, world, foot);
@@ -86,10 +90,9 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   /** @type {ReturnType<typeof seg> | null} */
   let toolSeg = null; // Move | Hand (tools)
   const say = (text) => {
-    said = text;
-    paintStatus();
-    clearTimeout(sayT);
-    sayT = setTimeout(() => { said = ''; paintStatus(); }, 4000);
+    said = true;
+    status.show(text, { level: 'assertive', ms: policy.notice.say, onEnd: () => { said = false; paintStatus(); } });
+    status.root.dataset.tone = 'said';
   };
   return {
     root,

@@ -18,7 +18,8 @@ import { LEGS } from '../common.js';
 import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
-import { button, el, lockNode, note, progressRow, put, tag, toggle } from '../ui.js';
+import { button, el, lockNode, put, tag, toggle } from '../ui.js';
+import { inlineNote, liveNode, progress } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 
@@ -38,10 +39,10 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
   timeChart(px.canvas, feed, { unit: 'px', range: { floor: 1 }, gap: GAP, dots: true, get bands() { return [[trustPx, 1e9]]; },
     series: [{ get: (s) => s.px, color: '--panel-ink', label: (s) => `rms ${num(s.px, 2)}` }] });
 
-  const board = el('p', { class: 'cal-board', role: 'status' }, '–');
+  const board = liveNode(el('p', { class: 'cal-board' }, '–'), 'polite');
   // a refused press is said on this card's own line; each press clears its own refusal only. The poll's refusal (onRefuse: the panel's
   // reads, say) stays on the line until a reply to it: a press does not blank it
-  const said = note();
+  const said = inlineNote();
   let pressMsg = '', pollMsg = '';
   const showSaid = () => { const m = pressMsg || pollMsg; said.set(m, m ? 'bad' : undefined); };
   const pressRefuse = (r) => { pressMsg = r.message; showSaid(); };
@@ -55,7 +56,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
     title: 'Live, and each leg the camera sees off trimmed back as it moves (increments, in any state)',
     onChange: (on) => { follow.set(following); pressClear(); cmd.run(send, 'calrun', 'vision.follow', { on }, pressRefuse); } });
   bindLock(tag(follow.root, 'calrun.vision.follow', 'cal-vision-follow'), gate, 'calrun.vision.follow');
-  const followLine = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
+  const followLine = liveNode(el('p', { class: 'cal-note', hidden: '' }, ''), 'polite');
   const measure = bindLock(tag(button('Measure', () => { pressClear(); cmd.run(send, 'cal', 'vision.measure', {}, pressRefuse); }, { variant: 'primary' }), 'cal.vision.measure', 'cal-vision-measure'), gate, 'cal.vision.measure');
   const save = (name, type, text) => {
     const a = el('a', { href: URL.createObjectURL(new Blob([text], { type })), download: name });
@@ -72,12 +73,12 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
 
   const calib = bindLock(tag(button('Calibrate', () => { pressClear(); cmd.run(send, 'calrun', 'vision.apply', {}, pressRefuse); }, { variant: 'primary', attrs: { hidden: '' },
     title: 're-zero the legs the camera sees off to where it sees them, then measure again (nothing moves; off or stopped)' }), 'calrun.vision.apply', 'cal-vision-apply'), gate, 'calrun.vision.apply');
-  const tauLine = el('p', { class: 'cal-note', role: 'status' }, 'τ –');
+  const tauLine = liveNode(el('p', { class: 'cal-note' }, 'τ –'), 'polite');
   const tauBtn = bindLock(tag(button('Measure τ', () => { pressClear(); cmd.run(send, 'cal', 'vision.tau', {}, pressRefuse); }, { size: 'sm',
     title: "the camera's time offset from the motion Live saw: move the cranks (an accelerating motion) while Live is on, then press" }), 'cal.vision.tau', 'cal-vision-tau'), gate, 'cal.vision.tau');
-  const rowNote = el('p', { class: 'cal-note', role: 'status' }, '');
-  const busy = progressRow();
-  const outcome = el('p', { class: 'cal-note', role: 'status', hidden: '' }, '');
+  const rowNote = liveNode(el('p', { class: 'cal-note' }, ''), 'polite');
+  const busy = progress();
+  const outcome = liveNode(el('p', { class: 'cal-note', hidden: '' }, ''), 'polite');
   const cells = LEGS.map((i) => ({ e: el('td', {}, '–'), tr: null, i }));
   const table = el('table', { class: 'cal-legtable' }, el('thead', {}, el('tr', {}, el('th', {}, 'leg'), el('th', {}, 'true − read °'))),
     el('tbody', {}, ...cells.map((c) => (c.tr = el('tr', {}, el('td', {}, `leg ${c.i}`), c.e)))));

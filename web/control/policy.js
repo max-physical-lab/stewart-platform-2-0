@@ -15,4 +15,7 @@ export const policy = Object.freeze({
     // host's TIMEOUT plus 2 s for the link: the give-up arrives before the page lapses. Shorter, a second press sends a second reboot while the first still boots.
     reboot: 27000,
   }),
+  // the notice timings (notice/index.js): how long a transient message holds. A refusal's words say for SAY, a Now alarm for ALARM (a sticky one's
+  // until the next), the desk's toast for TOAST. Each is the length the operator needs to read one line.
+  notice: Object.freeze({ say: 4000, alarm: 8000, toast: 2600 }),
 });

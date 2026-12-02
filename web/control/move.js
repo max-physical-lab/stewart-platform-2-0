@@ -11,7 +11,8 @@
 // says only how it ended or why Go waits.
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
-import { button, el, lockNode, note, progressRow, tag } from './ui.js';
+import { button, el, lockNode, tag } from './ui.js';
+import { inlineNote, progress } from './notice/index.js';
 import { inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
@@ -20,7 +21,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
-  const status = note(1), info = note(1), job = progressRow(); // how Go ended (or why not), its plan, its live progress
+  const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its live progress
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
     inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });

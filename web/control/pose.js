@@ -22,7 +22,8 @@ import { makeTarget } from './target.js';
 import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
-import { button, el, lockNode, note, put, retitle, slider } from './ui.js';
+import { button, el, lockNode, put, retitle, slider } from './ui.js';
+import { inlineNote } from './notice/index.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
 // space's certified extremes (hello.space, motion_space.json extents), from home.
@@ -55,7 +56,7 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   let hosts = false; // the target is the host's (adopted: where it holds, maybe a rest Enable kept), not the user's
   let owed = { settle: false, ask: false }; // what waits for the latest pose's verdict (the target it settles on)
   let walls = null; // the last ranges reply taken: {pose (the target asked), lo, hi} (wall.js)
-  const reachNote = note(1);
+  const reachNote = inlineNote(1);
   if (unset) reachNote.set(NO_REACH, 'bad');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   const vals = el('div', { class: 'vals', 'data-only': 's' });

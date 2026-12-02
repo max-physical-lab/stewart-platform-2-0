@@ -4,7 +4,8 @@
 // (hello.verbs: the row's choices, bounds and default), read when the card updates: the card is built before the hello arrives.
 import { bindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
-import { button, el, note, select, tag, textField } from '../ui.js';
+import { button, el, select, tag, textField } from '../ui.js';
+import { inlineNote } from '../notice/index.js';
 import { heading } from './legs.js';
 import { rowOf } from '../verbmsg.js';
 import { cmd } from '../proto/cmd.js';
@@ -21,7 +22,7 @@ const FIT_TAG = {
 export function jobCard({ send, gate = openGate() }) {
   const line = el('p', { class: 'cal-note' }, 'no calibration job');
   // a refused press is said on this card's own line (the job line is repainted by each poll, so it is not used for that)
-  const said = note(), refuse = (r) => said.set(r.message, 'bad');
+  const said = inlineNote(), refuse = (r) => said.set(r.message, 'bad');
   const step = select({ text: 'fit step', hidden: true }, [], null, (v) => FIT_TAG[v]?.(fit), { attrs: { class: 'cal-field' } });
   const recs = textField({ label: { text: 'recordings', hidden: true }, placeholder: 'recordings, comma-separated', attrs: { class: 'cal-field grow' } });
   const fit = bindLock(FIT_TAG.lens(button('Fit', () => { said.set(''); cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse); }, { size: 'sm', title: 'fit the recorded boards with this step' })), gate, 'calrun.fit');
