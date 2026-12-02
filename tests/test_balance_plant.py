@@ -113,10 +113,6 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
     assert p.tilt_cap is None
 
 
-NEEDS_ASSETS = pytest.mark.skipif(not (ASSETS / "stewart.xml").exists(), reason="built assets absent: run npm run assets")
-
-
-@NEEDS_ASSETS
 def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
     """npm run space: python -m space space rewrites motion_space JSON without home.balance,
     then control/envelope.py builds plants to certify the caps."""
@@ -145,7 +141,6 @@ def _assets(tmp_path, signature):
     return tmp_path / "stewart.xml"
 
 
-@NEEDS_ASSETS
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):
     """motion_space JSON and the model agree with each other (space/constrain.py wrote one from the other)
     but not with the rig, catalog and joint tables they were computed for: SEARCH, CLEAR or ERR moved on."""

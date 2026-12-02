@@ -49,7 +49,7 @@ addopts = "-p tests.goldens -m 'not slow'"  # the default tier; npm test (the wh
 timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate; slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",
-    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.float_env.key()>/, tests/goldens.py): a platform with no records at all skips with the reason; a platform with records fails on a golden it lacks. Applied by the plugin to every test that requests the `golden` fixture (e.g. test_g474c_dsp.py)",
+    "golden: compares against a digest or number recorded per platform (tests/goldens/<source.float_env.key()>/, tests/goldens.py): a platform without a golden fails with 'record it', never skips. Applied by the plugin to every test that requests the `golden` fixture (e.g. test_g474c_dsp.py)",
     "timing: RTF or wall-time measurement: only oscar's clock counts (tools/rtf.sh); never moved to the other Mac (tools/lane-pin.sh). A test that asserts a speed (a latency claim: a wall bound of a few multiples of a named latency or budget) carries this marker. The wall bounds in unmarked tests are hang or detach guards (a multiple of a named budget, up to 500x), never speed claims",
 ]
 
