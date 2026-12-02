@@ -33,21 +33,26 @@ def test_run_writer_lines_are_byte_identical_to_the_old_format(tmp_path):
 
 def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch):
     monkeypatch.setattr(tape, "QUEUE", 4)
-    gate = threading.Event()
+    held, gate = threading.Event(), threading.Event()
+    expired = []  # set when the guard below runs out: the producer had waited on a stalled writer
     real_emit = tape.RunWriter._emit
 
     def stalled(self, kind, fields, **kw):  # a disk that does not answer until released (the close's `final` passes through)
-        gate.wait(30)  # (a deadlock guard only: the producer never waits on this)
+        held.set()
+        if not gate.wait(30):  # (a deadlock guard only: a producer that waits on the writer shows up in `expired`)
+            expired.append(True)
         real_emit(self, kind, fields, **kw)
 
     monkeypatch.setattr(tape.RunWriter, "_emit", stalled)
     w = tape.RunWriter(str(tmp_path / "run.jsonl"))
-    for i in range(50):  # the tick queues 50 lines against a queue of 4 and a stalled writer
+    w.line("tick", i=0)
+    assert held.wait(30)  # the writer has taken line 0 and is stalled in the disk: from here until `gate` is set
+    for i in range(1, 50):  # the tick queues 49 more against a queue of 4 and the stalled writer
         w.line("tick", i=i)
-    # the loop returned while the disk was still stalled: the tick never waited on the writer
-    assert not gate.is_set()
-    # the writer holds at most one line (taken before it stalled) and the queue 4: 45 or 46 are dropped, never fewer
-    assert w.dropped >= 45
+    # asserted while the writer is still stalled: the loop returned, the writer had not moved, and no producer waited on it
+    assert held.is_set() and not gate.is_set() and not expired
+    # the writer holds line 0 and the queue 4 (lines 1-4): lines 5-49, 45 of them, are dropped and counted
+    assert w.dropped == 45
     dropped_before_close = w.dropped
     gate.set()
     w.close("end", phase="aborted", why="test")
