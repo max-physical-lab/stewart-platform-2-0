@@ -13,6 +13,13 @@ export function haveRows() { return rows.length > 0; }
 
 const finite = (x) => typeof x === 'number' && Number.isFinite(x);
 
+// JSON.stringify writes NaN and ±Infinity as null: a non-finite number anywhere in a value is refused, not sent (an open row: nested too)
+function refuseNonFinite(v, where) {
+  if (typeof v === 'number') { if (!Number.isFinite(v)) throw new RangeError(`${where} is ${v}, not a finite number`); return; }
+  if (Array.isArray(v)) v.forEach((x) => refuseNonFinite(x, where));
+  else if (v && typeof v === 'object') for (const x of Object.values(v)) refuseNonFinite(x, where);
+}
+
 // a default that holds for one value of an enum arg (hello.verbs valueDefaults: {mode: {balance: {secs: 20}}}): another value sends no such arg
 const valueDefault = (row, values, key) => {
   for (const [enumArg, byValue] of Object.entries(row.valueDefaults ?? {})) {
@@ -23,8 +30,8 @@ const valueDefault = (row, values, key) => {
 };
 
 /**
- * The message of `row` with `values` (by arg name). An arg the row does not declare is not sent; an optional one not given (and no
- * default) is left out; a required one not given is a RangeError. A bounded arg's value (a number, or a list of them) must lie in its
+ * The message of `row` with `values` (by arg name). An arg the row does not declare is not sent. A null is not given: an optional one not
+ * given (and no default, no value default) is left out, a required one is a RangeError (a null default counts the same). A bounded arg's value (a number, or a list of them) must lie in its
  * bounds: RangeError, as the host would refuse it.
  */
 export function verbMsg(row, values = {}) {
@@ -45,6 +52,7 @@ export function verbMsg(row, values = {}) {
         if (!finite(x) || x < b[0] || x > b[1]) throw new RangeError(`${name0}: ${key} ${b[0]}..${b[1]}, not ${x}`);
       }
     }
+    refuseNonFinite(v, `${name0}: ${key}`);
     msg[key] = v;
   }
   // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, pitch.py)
@@ -53,6 +61,7 @@ export function verbMsg(row, values = {}) {
   if (row.open) for (const [k, v] of Object.entries(values)) {
     if (v === undefined || k in msg || k === 'type' || k === 'action') continue;
     if (v === null) throw new RangeError(`${name0}: ${k} is null (leave the field out, or give it a value)`);
+    refuseNonFinite(v, `${name0}: ${k}`);
     msg[k] = v;
   }
   return msg;
