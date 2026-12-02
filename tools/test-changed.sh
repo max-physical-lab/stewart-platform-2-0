@@ -44,6 +44,12 @@ gb=$(for f in $files; do awk -v f="$f" '$1 == f { print $2 }' tools/test-gb.txt;
 # Every pytest goes through tools/run.sh: from oscar (the laptop in use) it runs on felix (heavy work lives there; a light file is a 0.5 GB job).
 lane="sh tools/run.sh -m 0.5 $w"
 [ "$hv" -eq 0 ] && lane="sh tools/run.sh ${gb:+-m $gb} $w"
+# A selection of more than 3 files runs one pytest with -n workers (above): its whole process tree is measured, not a file's. The push
+# selection's tree peaked at 6.94 GB RSS on felix with 2 workers (lane 19299, 2026-12-02, #85; labctl jobs: rss_gb 6.94 against the 2.8 GB
+# declared). Per worker: 6.94 / 2 = 3.47 GB, +15 % margin, rounded up to 4 GB. The lane admits what is declared (-m × workers), so the
+# declaration is at least 4 GB a worker: the lane then holds the room the run really takes. Re-measure (labctl jobs OVER) and change here.
+SELECTION_GB=4
+[ "$n" -le 3 ] || lane="sh tools/run.sh -m $(awk -v a="${gb:-0.5}" -v b="$SELECTION_GB" 'BEGIN { print (a > b ? a : b) }') $w"
 if [ "$n" -gt 3 ]; then
   $lane sh -c 'uv run pytest -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
