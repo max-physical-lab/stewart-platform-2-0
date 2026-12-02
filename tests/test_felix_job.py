@@ -157,7 +157,7 @@ def test_a_fast_writer_is_followed_without_repeats(tmp_path):
 
 
 def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path):
-    """jesc used to turn a newline into a space, so --rerun (jq .cmd of meta.json) ran a different command. The record must decode to the
+    """jesc used to turn a newline into a space, so --rerun (which replays the cmd field of the job's meta record) ran a different command. The record must decode to the
     original bytes: newlines and tabs escaped, and the job's own text unchanged."""
     home = tmp_path / "home"
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
