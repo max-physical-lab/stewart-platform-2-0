@@ -188,3 +188,27 @@ def test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_boun
     hung = gate(W.FIRST_ANSWER_MAX_S + 1)
     said = hung.poll()
     assert hung.conn is None and said and said[0][:2] == ("error", "gate")
+
+
+def test_a_first_silence_past_the_warm_bound_is_said_once_and_the_child_is_waited_for(capsys):
+    """Unproven, a silence past SILENT_MAX_S is said (stderr, once per silence) and the child still waited for: the kill is the
+    first-answer bound's alone (test_a_child_hung_before_its_first_answer_is_killed_at_the_first_answer_bound)."""
+    from collections import deque
+    from host.safety import wallgate as W
+
+    class Proc:
+        def is_alive(self):
+            return True
+
+    class Conn:
+        def poll(self):
+            return False
+
+    g: Any = object.__new__(W.WallGate)  # (a stand-in process and pipe: only _watch runs)
+    g.background, g.proc, g.conn, g.proven, g.warned = True, Proc(), Conn(), False, False
+    g.credit, g.ranges_out, g.outbox, g.inline, g.sent, g.answered, g.gen = True, {}, [], deque(), 1, 0, 0
+    g.silent_max, g.first_max = W.SILENT_MAX_S, W.FIRST_ANSWER_MAX_S
+    g.quiet = time.monotonic() - (W.SILENT_MAX_S + 5)
+    assert g.poll() == [] and g.conn is not None
+    assert g.warned and "has not answered" in capsys.readouterr().err
+    assert g.poll() == [] and capsys.readouterr().err == ""  # said once

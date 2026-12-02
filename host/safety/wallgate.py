@@ -38,6 +38,7 @@ answer (an unread message, a walk or a ranges request unanswered) is hung: kille
 from __future__ import annotations
 
 import multiprocessing as mp
+import sys
 import time
 from collections import deque
 from collections.abc import Callable, Generator
@@ -181,6 +182,8 @@ def _is_walk(m: Reply) -> bool:
 
 
 class WallGate:
+    warned = False  # the silence before the first answer has been said (_watch): once per silence (class default: a stand-in gate has none)
+
     def __init__(self, background: bool, signature: str | None = None) -> None:
         self.background, self.signature, self.gen = background, signature, 0
         self.sent = self.answered = 0  # the stream targets' seq: the last sent, the last answered (this gen)
@@ -231,9 +234,14 @@ class WallGate:
         if not self._owing():
             self.quiet = None
         elif heard or self.quiet is None:
-            self.quiet = now
+            self.quiet, self.warned = now, False
         elif now - self.quiet > bound:
             self._dead(f"did not answer for {now - self.quiet:.1f} s (its bound {bound:.1f} s): killed", kill=True)
+        elif not self.proven and not self.warned and now - self.quiet > self.silent_max:
+            # still inside the first-answer bound: a slow compile is waited for, but a silence past the warm bound is said, not left silent
+            self.warned = True
+            print(f"wallgate: the wall's process has not answered for {now - self.quiet:.1f} s before its first walk (warm bound "
+                  f"{self.silent_max:.1f} s; killed at {bound:.1f} s if it stays silent)", file=sys.stderr, flush=True)
 
     def _send(self, msg: Reply) -> None:
         if not self.background:
