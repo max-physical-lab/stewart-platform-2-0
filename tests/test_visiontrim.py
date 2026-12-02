@@ -81,7 +81,7 @@ def test_rows_exposed_before_an_increment_wait_and_untrusted_rows_are_not_counte
         vt.consume(_row(1.0 + k * 0.01, [1.0, 0, 0, 0, 0, 0]))
     assert calls == [(0, pytest.approx(-1.0))]
     clock[0] = 2.0  # (the increment's instant: what came before it is measured against the old zero)
-    vt._estimate(np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)))  # (one more, at clock 2.0)
+    vt._estimate(np.tile([1.0, 0, 0, 0, 0, 0], (VT.N, 1)), 0)  # (one more, at clock 2.0; the stop count it was batched under)
     n = len(calls)
     for _ in range(VT.N):
         vt.consume(_row(2.0 + VT.SETTLE / 2, [1.0, 0, 0, 0, 0, 0]))  # inside SETTLE: not counted

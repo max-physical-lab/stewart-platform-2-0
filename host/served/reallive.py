@@ -47,6 +47,7 @@ from host.session.host import Hold
 from ..safety import certify
 from ..safety.trialmeter import Meter, Trial
 from host.calrun import calrecord
+from host.served.realstopgate import StopGate
 
 if TYPE_CHECKING:
     from .realwall import RealWall
@@ -58,7 +59,7 @@ RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration stor
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
-class RealLive:
+class RealLive(StopGate):
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -239,9 +240,9 @@ class RealLive:
             key, kind = id(msg), self.policy.key(msg)
             is_stop = kind in verbs.stop_now_keys()
             with self._stops:  # admission: a command is under the Stops admitted before it, so a Stop after it voids it (admitted_epoch)
-                if is_stop:
-                    self._stop_epoch += 1
+                if is_stop:  # the Follow close and the freeze FIRST, then the epoch: a camera batch that sees the new epoch sees Follow closed too
                     self._stop_everything_trim()
+                    self._stop_epoch += 1
                 self._admitted[key] = self._stop_epoch
             if is_stop:
                 self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
@@ -258,21 +259,6 @@ class RealLive:
                 self._stop_queue.submit(kind, page, msg)
             self._wake.set()
         return bool(verdict)
-
-    def _stop_everything_trim(self) -> None:
-        """A Stop closes Vision Follow and freezes the host's trim where it is (host.py _retrim): a Stop holds everything. Cleared by a drive."""
-        vision, session = getattr(self, "vision", None), getattr(self, "session", None)  # (a test stub may have neither)
-        if vision is not None:
-            vision.set_follow(False)
-        if session is not None:
-            session.host.trim_frozen = True
-
-    def admitted_epoch(self) -> int:
-        """The Stop count a command was admitted under (`command`): what a start checks its certification against (`drive`), so a Stop that
-        came after the command was admitted voids it, even one that landed before the start took its snapshot. On a thread that runs no command
-        (a direct call): the current count."""
-        epoch = getattr(self._cmd, "epoch", None)
-        return self._stop_epoch if epoch is None else epoch
 
     # ---- the session's end ----
     def _guarded(self, fn, name: str):
@@ -385,11 +371,6 @@ class RealLive:
                     self._stop_queue.submit(self.policy.key(stop), None, stop)
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
-    def check_stop(self, epoch: int | None) -> None:
-        """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
-        followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""
-        if epoch is not None and epoch != self._stop_epoch:
-            raise ValueError("not run: a Stop came while it was certified")
 
     def drive(self, page, mode, recording: realrecord.ServedRecording | None = None, since=None, epoch: int | None = None) -> None:
         """A mode the page `page` started (a script): the host's from now, under that page's lease; `recording` taps the host from the same tick.

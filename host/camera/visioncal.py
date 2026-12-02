@@ -111,11 +111,12 @@ class VisionCal:
             self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
         self.on = bool(on)
 
-    def set_follow(self, on: bool) -> None:
-        """Follow: Live on, and each estimate of its trusted rows trims the legs it sees off (host/camera/visiontrim.py); off: Live stays as it is."""
+    def set_follow(self, on: bool, who: str | None = None, client: str | None = None) -> None:
+        """Follow: Live on, and each estimate of its trusted rows trims the legs it sees off (host/camera/visiontrim.py); off: Live stays as it is.
+        `who`/`client`: the page that asked (every increment records it)."""
         if on:
             self.set_live(True)
-        self.follow.set_on(on)
+        self.follow.set_on(on, who, client)
 
     def _camera_pose(self, pose, t_mono: float) -> None:
         """A judged still's plate pose (mm, deg) into the served host's camera pose (host/sense/campose.py), at the link's time of the

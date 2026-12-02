@@ -74,7 +74,7 @@ def test_a_follow_estimate_is_dropped_once_follow_is_off(monkeypatch):
     vt = visiontrim.VisionTrim(_Live())
     vt.on = False  # Stop closed Follow
     e = np.tile(np.array([3.0, 0, 0, 0, 0, 0]), (40, 1)) + np.random.default_rng(0).normal(0, 0.01, (40, 6))
-    vt._estimate(e)
+    vt._estimate(e, 0)
     assert calls == [], "an estimate ran with Follow off"
 
 

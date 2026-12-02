@@ -43,6 +43,7 @@ class VisionTrim:
         self.counts = {"rows": 0, "used": 0, "estimates": 0, "applied": 0}
         self.issuer: tuple = (None, None)  # (who, client) of the page that turned the follow on (set_on)
         self._rows: list[np.ndarray] = []
+        self._batch_epoch = 0  # the Stop count when the batch's first row was accepted (consume)
         self._lock = threading.Lock()
 
     def set_on(self, on: bool, who: str | None = None, client: str | None = None) -> None:
@@ -66,13 +67,16 @@ class VisionTrim:
             if t is None or not (row.get("ok") and row.get("trusted")) or t < self.since + SETTLE:
                 return
             self.counts["used"] += 1
+            if not self._rows:  # the batch's epoch: the Stop count when its first row was accepted (a Stop since voids the whole batch)
+                self._batch_epoch = self.live.admitted_epoch()
             self._rows.append(np.asarray(row["e_deg"], float))
             if len(self._rows) < N:
                 return
             e, self._rows = np.array(self._rows), []
-        self._estimate(e)
+            epoch = self._batch_epoch
+        self._estimate(e, epoch)
 
-    def _estimate(self, e: np.ndarray) -> None:
+    def _estimate(self, e: np.ndarray, epoch: int) -> None:
         self.counts["estimates"] += 1
         med = np.median(e, axis=0)
         spread = 1.4826 * np.median(np.abs(e - med), axis=0)
@@ -81,7 +85,6 @@ class VisionTrim:
         if not legs:
             return
         at, fix = time.time(), legs
-        epoch = self.live.admitted_epoch()  # (a Stop admitted after this estimate began voids its increments: caltrim.trim checks under the lock)
         with self._lock:  # rows from now on are measured against these increments
             if not self.on:  # (a Stop turned Follow off: its estimate is dropped)
                 return
