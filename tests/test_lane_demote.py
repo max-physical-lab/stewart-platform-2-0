@@ -197,11 +197,12 @@ def test_off_legs_leave_the_jobs_alone(tmp_path):
 
 
 def test_the_watchdog_never_stops_holds_or_signals_a_job_and_reads_no_python_or_address(tmp_path):
-    """Its code: no STOP, no hard kill, no python, no jq, no machine address (the address comes from deploy/endpoints.json)."""
+    """Its code: no STOP, no hard kill, no python, no machine address (the address comes from deploy/endpoints.json). jq is allowed: it reads
+    the hub's status JSON (the header says why), and it is the one JSON reader the deploy scripts use."""
     code = [line for line in WATCH.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
     text = "\n".join(code)
     assert "STOP" not in text and "kill -9" not in text and "kill -TERM" not in text and "kill -INT" not in text
-    assert "python" not in text and "jq" not in text and "100.118" not in WATCH.read_text()
+    assert "python" not in text and "100.118" not in WATCH.read_text()
     assert "felix" in ENDPOINTS.read_text()
 
 

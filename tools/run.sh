@@ -184,7 +184,7 @@ case $ap in
   71) busy_peer="it could not be moved into place here (see the assets line above)" ;;
   73) refuse "$peer's copy was not judged (the lock, its marker, SP2_ASSETS_PULL_WAIT_S or the copy's transfer failed: see the assets line above), and the job is not run on this checkout's stale products" 73 ;;
   74) refuse "the checkout's assets lock is still held by another pull after its wait; $peer's copy was not judged, and the job is not run on this checkout's stale products" 74 ;;
-  *) go_local "assets stale here; $peer's copy was not taken" ;;
+  *) go_local "assets stale here, no fresh copy on $peer to take" ;;
 esac
 if [ -n "$busy_peer" ]; then  # the job goes to the other Mac or is refused: here it would run on the stale products while the swap waits for the job here
   why_busy="assets stale here, $peer's copy is fresh but $busy_peer"
