@@ -39,7 +39,7 @@ export const SNAPSHOT = {
   'power': ['status:object', 'failed:function', 'frame:function', 'gate:function', 'hello:function', 'root:object'],
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
-  'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
+  'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
   'script': ['cancel:function', 'configure:function', 'failed:function', 'frame:function', 'mini:object', 'root:object'],
   'shadow': ['status:object', 'frame:function', 'hello:function', 'refused:function', 'sample:function'],
   'sw': ['lock:function', 'retitle:function', 'root:object', 'show:function'],

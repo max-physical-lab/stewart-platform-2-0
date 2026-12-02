@@ -41,9 +41,9 @@ const ALLOW_TIMERS = {
     { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (FAST_MS): a read, the progress is redrawn by the row' },
   ],
   'catch/pitcher.js': [{ fn: 'ask', why: 'the aim preview\'s debounce (PREVIEW_MS): a command timer, not a message' }],
-  'disturb/gesture.js': [
-    { fn: 'stream', why: 'the gesture\'s hold beat (BEAT_MS): a command at a pace, not a message' },
-    { fn: 'startDrag', why: 'the gesture\'s batch flush (wait): commands at a pace, not messages' },
+  'disturb/gpacer.js': [
+    { fn: 'push', why: 'the stream\'s send gap (policy.gesture.send): a command at a pace, not a message' },
+    { fn: 'beat', why: 'the stream\'s hold beat (policy.gesture.beat): a command at a pace, not a message' },
   ],
   'hubswitch.js': [{ fn: 'hubSwitch', why: 'the hub poll (every: setInterval, a default parameter): a read, not a message' }],
   'lease.js': [
