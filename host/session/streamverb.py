@@ -35,13 +35,12 @@ def _platform(live, page, msg: dict) -> None:
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
     epoch = live.admitted_epoch()  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
-    with s.runner.lock:
+    with s.runner.lock:  # (the retarget under the runner's lock too: lock order runner -> wall, as realwall._follow takes it)
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
             live.check_stop(epoch)
-    if running:
-        wall.stream(target)
-        return
+            wall.stream(target)
+            return
     s.require_on()
     s.ready()
     with s.runner.lock:
