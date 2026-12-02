@@ -14,12 +14,18 @@
 # hands over to that checkout's copy of itself, so this keeps felix's lane current.
 # Build products: web/assets and cad/out are this checkout's. When their asset signature is felix
 # main's (space/signature.py; same bytes of rig/catalog/joint_limits and the same code constants) the
-# run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship tars this checkout's
-# instead: for a job that rewrites them — `npm run assets` — a link would write into felix main's);
+# run worktree links to felix main's two directories (SP2_FELIX_ASSETS=ship instead tars this checkout's
+# for a job that rewrites them — `npm run assets` — a link would write into felix main's);
 # otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py:
 # built from its current inputs, motion space and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
 # checkout's uv.lock (tools/felix-venv.sh); node_modules: felix main's.
-# Cancelled (INT/TERM), the run's whole process group on felix is killed and its worktree removed.
+# DETACHED (2026-12-02): the job starts on felix in its own session (tools/felix-job.sh: record ~/sp2-state/runs/<id>/), so a client that
+# goes away (laptop sleep, network blip, closed terminal, kill -9) does not kill it. The client follows its log from a local mirror
+# (<git dir>/sp2-runs/<id>.log, which is also where a reattach starts) until its rc is written, reconnecting with backoff (2 s doubling to
+# 60 s; SP2_ATTACH_GIVEUP_S, default 21600, then exit 75 with the reattach command). Cancelled (INT/TERM): the job's group on felix is killed
+# (its rc is 128+signal), its worktree goes. HUP and a lost connection leave the job running.
+#   sh tools/felix-run.sh --attach <id> [--from-start]  the rest of a job's output (from any client), its outputs copied back, exit with its rc
+#   sh tools/felix-run.sh --jobs                        every job on felix and oscar: id, state, age, sha, cmd, last log line
 # Whole script in main(): the shell reads a function whole, so editing this file while a run waits
 # does not shift the bytes it reads next. Locked on felix for the run's life (tools/felix-lib.sh
 # felix_hold) so tools/felix-gc.sh never sweeps a run that is still going; a cleanup that fails says
@@ -29,6 +35,10 @@
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 main() {
+  case ${1:-} in
+    --jobs) [ $# -eq 1 ] || usage_; tool=felix-run; . "$(dirname "$0")/felix-lib.sh"; jobs_list; exit 0 ;;
+    --attach) [ $# -ge 2 ] || usage_; tool=felix-run; attach_main "$@"; exit 0 ;;
+  esac
   gb= ins=
   while :; do
     case ${1:-} in
@@ -54,12 +64,16 @@ main() {
   id=$ref-$$
   run=$run_marker$id
   back=$top/design/out/$target_name/$short
-  pid=  # set before the traps: an interrupt before the background ssh starts has nothing to kill
+  helper=$(dirname "$0")/felix-job.sh
+  mirror=$(git rev-parse --absolute-git-dir)/sp2-runs/$id.log
+  launched=0  # set once the job is on felix: from then a client that exits (or is hung up on) leaves the job running
 
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
   heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
-  trap 'heartbeat_stop; felix_cleanup' EXIT
-  trap '[ -z "$pid" ] || kill $pid 2>/dev/null || :; exit 130' INT TERM
+  trap 'heartbeat_stop; [ "$launched" = 1 ] || felix_cleanup' EXIT
+  trap 'cancel_run 2' INT
+  trap 'cancel_run 15' TERM
+  trap on_hup HUP
 
   # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
   # a person's checkout that never moves: felix main sat at the plan's base for a day and lane.sh's hand-over ran its old tools),
@@ -101,27 +115,133 @@ main() {
   }
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
 
-  # In the background and waited for: a TERM runs the cleanup now, not once the run ends. A plain sh -c, no
-  # exec: its command line holds $run, which is how the cleanup finds the group (the job's own need not).
-  status=0
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
-  job="cd \"\$1\" && shift && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh \"\$@\"; r=\$?; exit \$r"
+  job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
+  mkdir -p "$(dirname "$mirror")"
   [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
-  ssh_ "$target" "sh -c $(q "$job") felix-run $(q "$run") tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")" </dev/null &
-  pid=$!
-  wait $pid || status=$?
-  if [ $# -gt 0 ]; then
-    mkdir -p "$back"
-    paths=; for f in "$@"; do paths="$paths $(q "$f")"; done
-    if ssh_ "$target" "cd $run && tar -cf -$paths" | tar -C "$back" -xf -; then
-      echo "felix-run: copied$paths to $back"
-    else
-      echo "felix-run: copying$paths back failed" >&2
-      [ "$status" -ne 0 ] || status=1
+  rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$@" >/dev/null || { echo "felix-run: the job did not start on $target_name" >&2; exit 1; }
+  launched=1
+  finish "$@"
+}
+# rjob <verb> [arg …]: tools/felix-job.sh on $target, sent over ssh on stdin (the client's copy runs, whatever commit the job is).
+rjob() {
+  _args=
+  for _a in "$@"; do _args="$_args $(q "$_a")"; done
+  ssh_ "$target" "sh -s --$_args" <"$helper"
+}
+size_of() { wc -c <"$1" | tr -d ' '; }
+# pump: one ssh session from the mirror's size on: the job's new output goes to stdout and to the mirror (tee: what was shown is in the mirror).
+# In the background and waited for: a trapped signal runs its handler at once (a foreground pump would hold it until the job's end).
+pump() { ( rjob follow "$id" "$(size_of "$mirror")" | tee -a "$mirror" ) & _pump=$!; wait "$_pump"; }
+# kill_tree <pid>: the process and all its descendants (the pump's subshells and ssh).
+kill_tree() { for _c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$_c"; done; kill "$1" 2>/dev/null || :; }
+# on_hup: the terminal went away. The job is untouched (no cancel); the client says how to come back.
+on_hup() {
+  trap - HUP
+  heartbeat_stop
+  [ -z "${_pump:-}" ] || kill_tree "$_pump"
+  [ "$launched" != 1 ] || echo "felix-run: hung up; the job keeps running on $target_name. Reattach: sh tools/felix-run.sh --attach $id" >&2
+  exit 129
+}
+# attach_wait: the job's output until it is over. A lost connection is retried, 2 s doubling to 60 s; a connection that moved the output on
+# starts a new episode (the give-up clock restarts). Gives up after SP2_ATTACH_GIVEUP_S (21600) s of no progress: exit 75.
+attach_wait() {
+  : >>"$mirror"
+  _d=2 _t0= _gu=${SP2_ATTACH_GIVEUP_S:-21600}
+  while :; do
+    _before=$(size_of "$mirror")
+    if pump; then return 0; fi
+    if [ "$(size_of "$mirror")" -gt "$_before" ]; then _t0=; _d=2; fi
+    if [ -z "$_t0" ]; then _t0=$(date +%s); echo "felix-run: lost connection to $target_name, reattaching (job keeps running)" >&2; fi
+    if [ $(( $(date +%s) - _t0 )) -ge "$_gu" ]; then
+      echo "felix-run: no connection to $target_name for $_gu s; the job keeps running there. Reattach: sh tools/felix-run.sh --attach $id" >&2
+      exit 75
     fi
+    sleep "$_d"
+    _d=$((_d * 2)); [ "$_d" -le 60 ] || _d=60
+  done
+}
+# finish [path …]: the job's output to its end, its named paths copied back (kept on felix if that fails), the record collected, the
+# worktree gone; exits with the job's rc. Called by a run that launched the job and by --attach.
+finish() {
+  attach_wait
+  st=$(rjob status "$id")
+  while case $st in running*) true ;; *) false ;; esac; do  # follow ended before the job did: go on following
+    sleep 1; attach_wait; st=$(rjob status "$id")
+  done
+  case $st in
+    "done "*) status=${st#done }; status=${status%% *}; coll=${st##* } ;;
+    *) status=1; coll=0; echo "felix-run: the job on $target_name has no rc: $st" >&2 ;;
+  esac
+  if [ $# -gt 0 ] && [ "$coll" = 0 ]; then
+    collect "$@" || {
+      echo "felix-run: copying back failed; the outputs stay on $target_name: sh tools/felix-run.sh --attach $id" >&2
+      [ "$status" -ne 0 ] || status=1
+      exit $status
+    }
   fi
+  rjob collected "$id" || echo "felix-run: could not mark $id collected on $target_name (felix-gc keeps an unmarked record 3 days)" >&2
+  felix_cleanup
+  rm -f "$mirror"
   echo "$target_name: $cmd at $short: exit $status"
   exit $status
+}
+collect() {  # collect <path …>: the named paths of the run worktree, under $back (never in place)
+  mkdir -p "$back"
+  paths=; for f in "$@"; do paths="$paths $(q "$f")"; done
+  if ssh_ "$target" "cd $(q "$run") && tar -cf -$paths" | tar -C "$back" -xf -; then
+    echo "felix-run: copied$paths to $back"
+  else
+    echo "felix-run: copying$paths back failed" >&2
+    return 1
+  fi
+}
+# cancel_run <signal>: the client was cancelled: the job's group on felix is killed (its rc 128+signal), its worktree goes.
+cancel_run() {
+  trap - INT TERM HUP
+  [ -z "${_pump:-}" ] || kill_tree "$_pump"  # the pump: a cancel must not wait for the job's end
+  heartbeat_stop
+  if [ "$launched" = 1 ]; then
+    rjob cancel "$id" "$1" >/dev/null 2>&1 || echo "$tool: cancel on $target_name failed (felix down?); tools/felix-gc.sh sweeps it" >&2
+  fi
+  felix_cleanup
+  exit $((128 + $1))
+}
+# --attach <id> [--from-start]: finds the job on felix or oscar and finishes it from the record (the mirror says where to start).
+attach_main() {
+  id=$2 from=${3:-}
+  case $id in '' | *[!A-Za-z0-9._-]*) usage_ ;; esac
+  . "$(dirname "$0")/felix-lib.sh"
+  helper=$(dirname "$0")/felix-job.sh
+  found=
+  for m in felix oscar; do
+    case $m in felix) target=$felix ;; oscar) target=$oscar ;; esac
+    target_name=$m
+    if ssh_ "$target" "test -d ~/sp2-state/runs/$id" 2>/dev/null; then found=1; break; fi
+  done
+  [ -n "$found" ] || { echo "felix-run: no job $id on felix or oscar (sh tools/felix-run.sh --jobs)" >&2; exit 66; }
+  meta=$(mktemp "${TMPDIR:-/tmp}/felix-run-meta.XXXXXX")
+  rjob meta "$id" >"$meta"
+  ref=$(jq -r .sha "$meta") short=$(jq -r .short "$meta") run=$(jq -r .run "$meta") cmd=$(jq -r .cmd "$meta")
+  back=$(git rev-parse --show-toplevel)/design/out/$target_name/$short
+  mirror=$(git rev-parse --absolute-git-dir)/sp2-runs/$id.log
+  [ "$from" != --from-start ] || rm -f "$mirror"
+  mkdir -p "$(dirname "$mirror")"
+  launched=1  # the job is there: a give-up leaves it running
+  set --
+  while IFS= read -r p; do [ -z "$p" ] || set -- "$@" "$p"; done <<EOF
+$(jq -r '.outs[]' "$meta")
+EOF
+  rm -f "$meta"
+  finish "$@"
+}
+# jobs_list: tools/felix-job.sh list on felix and on oscar (oscar may be asleep: then it says so).
+jobs_list() {
+  for m in felix oscar; do
+    case $m in felix) h=$felix ;; oscar) h=$oscar ;; esac
+    echo "== $m"
+    ssh_ "$h" "sh -s -- list" <"$(dirname "$0")/felix-job.sh" || echo "  (not answering)"
+  done
 }
 # heartbeat_start / heartbeat_stop: every SP2_FELIX_HEARTBEAT_S (600) s while the run is alive, felix's queue and locks (tools/felix-state.sh) to
 # stderr, one dated line first: a run that waits names what it waits on. A heartbeat that does not reach felix says so.
@@ -142,7 +262,8 @@ heartbeat_start() {
 heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop: an orphan would hold the caller's pipe open for up to the period
   [ -z "${hb_pid:-}" ] || { pkill -P "$hb_pid" 2>/dev/null; kill "$hb_pid" 2>/dev/null; } || :
 }
-usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
+usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2
+  echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --jobs" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
 assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }

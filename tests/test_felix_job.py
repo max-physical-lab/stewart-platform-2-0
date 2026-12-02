@@ -1,0 +1,130 @@
+"""tools/felix-run.sh detached jobs (2026-12-02): a job on felix outlives its client. The "felix" here is this Mac under a fake HOME: a fake
+ssh runs each remote command locally (the last argument, under HOME), the run worktree is a clone of this checkout, the venv is a stub.
+What it proves: a client killed mid-job (SIGKILL of its process group) leaves the job running to its rc; `--attach` then prints the rest of
+the output exactly once and exits with the job's rc; SIGTERM to the client kills the job's group and its rc says so; a live job is
+never swept by felix-gc."""
+
+import os
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+from tests.lane_harness import env as lane_env, reaped  # noqa: F401 — autouse: lanes torn down at the end
+
+ROOT = Path(__file__).resolve().parent.parent
+FELIX_RUN = ROOT / "tools" / "felix-run.sh"
+FELIX_GC = ROOT / "tools" / "felix-gc.sh"
+SSH_STUB = """#!/bin/sh
+# fake ssh: the last argument is the remote command; it runs here, under this HOME (the test's fake felix)
+for last; do :; done
+[ ! -e "$FAKE_SSH_DOWN" ] || exit 255
+case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV"; echo "$FAKE_VENV"; exit 0 ;; esac
+cd "$HOME" || exit 1  # a remote shell starts in the home directory
+exec sh -c "$last"
+"""
+TICKS = 'i=1; while [ $i -le {n} ]; do echo tick $i; sleep 0.2; i=$((i+1)); done'
+
+
+class Sandbox:
+    def __init__(self, tmp: Path) -> None:
+        self.home = tmp / "home"
+        self.repo = self.home / "project" / "max-physical-lab" / "stewart-platform-2-0"
+        self.client = tmp / "client"
+        self.bin = tmp / "bin"
+        self.repo.parent.mkdir(parents=True)
+        self.bin.mkdir()
+        (tmp / "tmp").mkdir()
+        for dest in (self.repo, self.client):
+            subprocess.run(["git", "clone", "-q", "--local", str(ROOT), str(dest)], check=True)
+        (self.bin / "ssh").write_text(SSH_STUB)
+        (self.bin / "ssh").chmod(0o755)
+        (tmp / "avail").write_text("12.0\n")
+        self.env = lane_env(tmp, "8", SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_FELIX_HEARTBEAT_S="100000",
+                            SP2_ATTACH_GIVEUP_S="20", TMPDIR=str(tmp / "tmp"), HOME=str(self.home),
+                            PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_VENV=str(tmp / "venv"),
+                            FAKE_SSH_DOWN=str(tmp / "ssh-down"))
+
+    def records(self) -> list[Path]:
+        return sorted((self.home / "sp2-state" / "runs").glob("*"))
+
+    def mirror(self) -> Path | None:
+        found = sorted((self.client / ".git" / "sp2-runs").glob("*.log"))
+        return found[0] if found else None
+
+
+class Out:
+    """The client's stdout, read on a thread: the bytes it showed so far."""
+
+    def __init__(self, p: subprocess.Popen) -> None:
+        self.buf = bytearray()
+        assert p.stdout is not None
+        threading.Thread(target=self._pump, args=(p.stdout.fileno(),), daemon=True).start()
+
+    def _pump(self, fd: int) -> None:
+        while chunk := os.read(fd, 4096):
+            self.buf += chunk
+
+
+def until(pred, t: float = 60.0) -> None:
+    end = time.time() + t
+    while not pred():
+        assert time.time() < end, "timed out"
+        time.sleep(0.1)
+
+
+def start_client(s: Sandbox, cmd: str) -> tuple[subprocess.Popen, Out]:
+    p = subprocess.Popen(["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    return p, Out(p)
+
+
+def mirror_has(s: Sandbox, text: bytes) -> bool:
+    m = s.mirror()
+    return m is not None and text in m.read_bytes()
+
+
+def meta_run(rec: Path) -> Path:
+    line = next(x for x in (rec / "meta.json").read_text().splitlines() if x.startswith(' "run":'))
+    return Path(line.split('"')[3])
+
+
+def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
+    s = Sandbox(tmp_path)
+    p, out = start_client(s, TICKS.format(n=30))
+    # the client has shown what the mirror holds (the kill then leaves the two views the same bytes)
+    until(lambda: mirror_has(s, b"tick 5\n") and len(out.buf) == (s.mirror() or Path()).stat().st_size)
+    os.killpg(p.pid, signal.SIGKILL)  # the laptop goes away: the client and its ssh children, nothing else
+    p.wait()
+    (rec,) = s.records()
+    until(lambda: (rec / "rc").exists(), 60)
+    assert (rec / "rc").read_text().strip() == "0"
+    log = (rec / "log").read_bytes()
+    assert log.count(b"tick 30\n") == 1
+    gc = subprocess.run(["sh", str(FELIX_GC), "-n"], cwd=s.client, env=s.env, capture_output=True, text=True)
+    assert "busy (job running or outputs not collected)" in gc.stdout, gc.stdout + gc.stderr  # finished, not collected: kept
+    jobs = subprocess.run(["sh", str(FELIX_RUN), "--jobs"], cwd=s.client, env=s.env, capture_output=True, text=True)
+    assert f"{rec.name}  done 0  " in jobs.stdout, jobs.stdout
+    a = subprocess.run(["sh", str(FELIX_RUN), "--attach", rec.name], cwd=s.client, env=s.env, capture_output=True)
+    assert a.returncode == 0, a.stderr
+    summary = a.stdout.rstrip(b"\n").rsplit(b"\n", 1)[-1]
+    assert summary.endswith(b"exit 0"), summary
+    body = a.stdout[: len(a.stdout) - len(summary) - 1]
+    assert bytes(out.buf) + body == log  # the client's view and the attach's view, joined: the whole log, once
+    assert (rec / "collected").exists() and not meta_run(rec).exists()
+
+
+def test_sigterm_to_the_client_kills_the_job_group_and_its_worktree(tmp_path):
+    s = Sandbox(tmp_path)
+    p, _out = start_client(s, TICKS.format(n=300))
+    until(lambda: mirror_has(s, b"tick 3\n"))
+    p.send_signal(signal.SIGTERM)
+    assert p.wait(60) == 143, (p.stderr.read() if p.stderr else "")
+    (rec,) = s.records()
+    assert (rec / "rc").read_text().strip() == "143"
+    assert (rec / "collected").exists()
+    assert not meta_run(rec).exists()
+    size = (rec / "log").stat().st_size
+    time.sleep(1.0)
+    assert (rec / "log").stat().st_size == size  # nothing of the job still runs

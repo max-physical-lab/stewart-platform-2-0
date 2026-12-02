@@ -26,11 +26,23 @@ say() { if [ "$dry" = 1 ]; then echo "would: $*"; else echo "$*"; fi; }
 do_() { [ "$dry" = 1 ] || "$@"; }
 held() { lockf -ksn -t 0 "$1" true; [ $? -eq 75 ]; }  # 75: EX_TEMPFAIL, the lock is held (69: no such file)
 live() { held "/tmp/sp2-lock-$2" || pgrep -f "$1(/| |\$)" >/dev/null; }
+# job_busy <id>: the job of a run is going, or it ended (or was lost) and its outputs are not collected yet and its record is under 3 days old
+# (tools/felix-job.sh: a record with no rc and no live group is lost; a collected or cancelled one is done with).
+job_busy() {
+  rec=$HOME/sp2-state/runs/$1
+  [ -d "$rec" ] && [ ! -f "$rec/collected" ] || return 1
+  if [ ! -f "$rec/rc" ]; then
+    pg=$(cat "$rec/pgid" 2>/dev/null | tr -d ' \n')
+    if [ -n "$pg" ] && kill -0 -- "-$pg" 2>/dev/null; then return 0; fi
+  fi
+  [ -n "$(find "$rec/meta.json" -mmin -4320 2>/dev/null)" ]
+}
 gone=
 for d in "$marker"*; do
   [ -d "$d" ] || continue
   id=${d#"$marker"}
   if live "$d" "$id"; then echo "busy: $d"; continue; fi
+  if job_busy "$id"; then echo "busy (job running or outputs not collected): $d"; continue; fi
   say "remove worktree $d"
   do_ git worktree remove --force "$d" 2>/dev/null || do_ rm -rf "$d"
   gone="$gone $d"
@@ -40,12 +52,19 @@ git for-each-ref --format='%(refname)' refs/runs | while read -r r; do
   id=${r#refs/runs/}; id=${id%%/*}
   busy=0
   held "/tmp/sp2-lock-$id" && busy=1
+  job_busy "$id" && busy=1
   for d in "$marker$id"; do
     [ ! -e "$d" ] || case " $gone " in (*" $d "*) ;; (*) busy=1 ;; esac  # a dry run left it
   done
   [ $busy -eq 0 ] || continue
   say "delete $r"
   do_ git update-ref -d "$r"
+done
+# Job records past 14 days, and not busy: the record is history (tools/felix-job.sh list).
+for rec in $(find -H "$HOME/sp2-state/runs" -mindepth 1 -maxdepth 1 -type d -mmin +20160 2>/dev/null); do
+  job_busy "${rec##*/}" && continue
+  say "trim record $rec"
+  do_ rm -rf "$rec"
 done
 # A lock file nobody holds, and not just made (lockf creates it before it locks).
 for l in $(find -H /tmp -maxdepth 1 -name 'sp2-lock-*' -mmin +10); do

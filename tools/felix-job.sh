@@ -1,0 +1,121 @@
+#!/bin/sh
+# sh tools/felix-job.sh <verb> …: the felix-side half of tools/felix-run.sh, run over ssh with this file on stdin
+# (`ssh … "sh -s -- <verb> …" < tools/felix-job.sh`: the client's copy always runs, whatever commit the job is). Verbs:
+#   start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]  launch the job detached; prints "started <id> pgid <pid>"
+#   follow <id> <offset>  the log from byte <offset> on, until the job is over (rc written, or gone without one)
+#   status <id>           "running - <c>" | "done <rc> <c>" | "lost - <c>"; c=1 once collected (outputs fetched, or cancelled)
+#   cancel <id> <signal>  kill the job's group; rc = 128+signal unless it had ended; marked collected
+#   collected <id>        the outputs are fetched (or nothing is wanted): the record is done
+#   meta <id>             the record's meta.json
+#   list                  one line per record: id, state, age, sha, cmd, last log line
+# A record is ~/sp2-state/runs/<id>/: meta.json (at start), log (the job's stdout and stderr), pgid (its session: setsid makes
+# the job's wrapper the group leader, so the group id is the pid perl ran), rc (the exit status, written atomically when the job
+# ends), collected (marker). The job starts under perl's POSIX::setsid (macOS has no setsid(1)) with stdin from /dev/null and
+# all output into log: the ssh that started it holds nothing of it, so its death or a SIGHUP does not reach the job.
+set -u
+STATE=$HOME/sp2-state/runs
+rec() { echo "$STATE/$1"; }
+jesc() { printf '%s' "$1" | tr '\n\t' '  ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+alive() { [ -n "$1" ] && kill -0 -- "-$1" 2>/dev/null; }
+pgid_of() { cat "$(rec "$1")/pgid" 2>/dev/null | tr -d ' \n'; }
+
+# state <id>: running | done <rc> | lost. The rc is checked again after the group looks dead: the wrapper writes it just before it exits.
+state() {
+  d=$(rec "$1")
+  if [ -f "$d/rc" ]; then echo "done $(cat "$d/rc")"; return 0; fi
+  if alive "$(pgid_of "$1")"; then echo running; return 0; fi
+  if [ -f "$d/rc" ]; then echo "done $(cat "$d/rc")"; else echo lost; fi
+}
+
+start() {  # start <id> <run> <sha> <short> <n> <gb> <cmd> <jobline> [path …]
+  id=$1 run=$2 sha=$3 short=$4 n=$5 gb=$6 cmd=$7 job=$8
+  shift 8
+  d=$(rec "$id")
+  mkdir -p "$d" || exit 1
+  {
+    echo '{'
+    echo " \"id\": \"$(jesc "$id")\","
+    echo " \"sha\": \"$(jesc "$sha")\","
+    echo " \"short\": \"$(jesc "$short")\","
+    echo " \"cmd\": \"$(jesc "$cmd")\","
+    echo " \"n\": $n,"
+    echo " \"gb\": \"$(jesc "$gb")\","
+    echo " \"run\": \"$(jesc "$run")\","
+    echo " \"started\": $(date +%s),"
+    printf ' "outs": ['
+    sep=
+    for p in "$@"; do printf '%s"%s"' "$sep" "$(jesc "$p")"; sep=,; done
+    echo ']'
+    echo '}'
+  } >"$d/meta.tmp" && mv "$d/meta.tmp" "$d/meta.json" || exit 1
+  : >"$d/log"
+  wrap='exec </dev/null >>"$1/log" 2>&1; sh -c "$2"; r=$?; echo $r >"$1/rc.tmp" && mv "$1/rc.tmp" "$1/rc"'
+  perl -MPOSIX -e 'POSIX::setsid() or die "setsid: $!\n"; exec @ARGV' sh -c "$wrap" felix-job "$d" "$job" </dev/null >/dev/null 2>&1 &
+  echo $! >"$d/pgid"
+  echo "started $id pgid $!"
+}
+
+follow() {  # follow <id> <offset>: prints the log from byte <offset>; each pass reads the log only after it has looked at the job
+  d=$(rec "$1") off=$2
+  [ -f "$d/log" ] || { echo "felix-job: no job $1 here" >&2; exit 4; }
+  while :; do
+    fin=0 up=0
+    [ -f "$d/rc" ] && fin=1
+    alive "$(pgid_of "$1")" && up=1
+    sz=$(wc -c <"$d/log" | tr -d ' ')
+    [ "$sz" -le "$off" ] || { tail -c +$((off + 1)) "$d/log"; off=$sz; }
+    [ "$fin" = 1 ] && exit 0
+    [ "$up" = 1 ] || exit 0  # gone without an rc: lost; the client reads the state
+    sleep 1
+  done
+}
+
+status() {  # status <id>
+  s=$(state "$1")
+  c=0
+  [ -f "$(rec "$1")/collected" ] && c=1
+  case $s in
+    done\ *) echo "done ${s#done } $c" ;;
+    *) echo "$s - $c" ;;
+  esac
+}
+
+cancel() {  # cancel <id> <signal>
+  d=$(rec "$1")
+  [ -d "$d" ] || exit 0
+  pg=$(pgid_of "$1")
+  if alive "$pg"; then
+    kill -- "-$pg" 2>/dev/null
+    i=0
+    while alive "$pg" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+    alive "$pg" && kill -9 -- "-$pg" 2>/dev/null
+  fi
+  [ -f "$d/rc" ] || { echo $((128 + $2)) >"$d/rc.tmp" && mv "$d/rc.tmp" "$d/rc"; }
+  : >"$d/collected"
+}
+
+list() {
+  [ -d "$STATE" ] || return 0
+  for d in "$STATE"/*/; do
+    [ -d "$d" ] || continue
+    id=$(basename "$d")
+    c=
+    [ -f "$d/collected" ] && c=", collected"
+    started=$(sed -n 's/^ "started": \([0-9]*\),$/\1/p' "$d/meta.json" 2>/dev/null)
+    sha=$(sed -n 's/^ "short": "\(.*\)",$/\1/p' "$d/meta.json" 2>/dev/null)
+    cmd=$(sed -n 's/^ "cmd": "\(.*\)",$/\1/p' "$d/meta.json" 2>/dev/null)
+    last=$(tail -n 1 "$d/log" 2>/dev/null | cut -c 1-80)
+    printf '%s  %s%s  %ss ago  %s  %s  | %s\n' "$id" "$(state "$id")" "$c" "$(($(date +%s) - ${started:-0}))" "$sha" "$cmd" "$last"
+  done
+}
+
+case ${1:-} in
+  start) shift; start "$@" ;;
+  follow) shift; follow "$@" ;;
+  status) shift; status "$@" ;;
+  cancel) shift; cancel "$@" ;;
+  collected) shift; [ -d "$(rec "$1")" ] && : >"$(rec "$1")/collected" ;;
+  meta) cat "$(rec "$2")/meta.json" ;;
+  list) list ;;
+  *) echo "felix-job.sh: no verb '${1:-}' (start follow status cancel collected meta list)" >&2; exit 2 ;;
+esac
