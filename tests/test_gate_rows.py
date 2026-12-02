@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from host.calrun import calwrites, caltrim
+from host.cranklevel import rigengine
 from host.contract import verbs
 from host.served import realsession
 
@@ -55,6 +56,8 @@ def _classify(accepted: set[str]) -> str:
         return "off"
     if accepted == {"off", "stopped"}:
         return "off-or-stopped"
+    if accepted == {"on", "stopped"}:
+        return "on-or-stopped"
     raise AssertionError(f"no row field names the accepted states {sorted(accepted)}")
 
 
@@ -129,26 +132,58 @@ def _probe_idle(monkeypatch):
     return fn
 
 
-# (type, action, rig or None): the probe; None: the platform rig's row (every rig's is the same)
+def _probe_crank_stream(monkeypatch):
+    # the crank rig's stream (rigengine.stream_target): no state check; the drives off hold no pose (c_deg None), a stopped one keeps it
+    def fn(state):
+        eng = SimpleNamespace(c_deg=None if state == "off" else np.zeros(6), zero_deg=np.zeros(6), ramp_deg=None, run_live=lambda: False)
+        monkeypatch.setattr(rigengine, "to_crank", lambda *_a, **_k: (_ for _ in ()).throw(Reached()))
+        rigengine.Engine.stream_target(cast(Any, eng), np.zeros(6))
+    return fn
+
+
+def _probe_crank_run(monkeypatch):
+    # the crank rig's run (rigengine.start_run): on or stopped (a stopped one enables itself); then the run is made
+    def fn(state):
+        def make_run(*_a):
+            raise Reached()
+        monkeypatch.setattr(rigengine, "parse_start", lambda *_a: SimpleNamespace(peak=1.0))
+        monkeypatch.setattr(rigengine, "size_run", lambda *_a: 1.0)
+        eng = SimpleNamespace(m=SimpleNamespace(status=lambda: SimpleNamespace(state=state, q=np.zeros(6))), theta=lambda _r: np.zeros(6),
+                              run_live=lambda: False, ramp_deg=None, make_run=make_run, run_seq=0)
+        rigengine.Engine.start_run(cast(Any, eng), {})
+    return fn
+
+
+# (type, action, rig or None): the probe; None: the same probe on every rig. A rig-keyed probe names the rig it reads (platform, crank-level)
 PROBES = {
     ("calrun", "restore", None): _probe_restore,
     ("calrun", "current", None): _probe_current,
     ("calrun", "zero.apply", None): _probe_zero,
+    ("calrun", "vision.apply", None): _probe_zero,  # visionzero's Calibrate: calwrites._zero, both rigs (the row says off-or-stopped)
     ("calrun", "trim", "crank-level"): _probe_crank_trim,
     ("calrun", "trim", "platform"): _probe_platform_trim,
-    ("stream", None, None): _probe_require_on,
+    ("stream", None, "platform"): _probe_require_on,
+    ("stream", None, "crank-level"): _probe_crank_stream,
     ("move", None, None): _probe_require_on,
-    ("script", None, None): _probe_require_on,
+    ("script", None, "platform"): _probe_require_on,
+    ("script", None, "crank-level"): _probe_crank_run,
     ("script", "pause", None): _probe_require_on,
     ("script", "resume", None): _probe_require_on,
 }
+# the states a probe models: the crank engine's fault tick is not probed (what it leaves in c_deg is the tick's own), so the two crank
+# probes name on / off / stopped and the fault is a gap in the test, not a claim
+PROBED_STATES = {("stream", None, "crank-level"): ("on", "off", "stopped"), ("script", None, "crank-level"): ("on", "off", "stopped")}
+# the rows whose state is a condition of one step, not of the row: the row names the states it needs in its summary (the test pins them)
+STEP_LEVEL = {("calrun", "record"): "h5 takes on or off only (host/calrun/calrecord.h5)"}
+# the rows whose live state is a set the row fields cannot name (off, on, stopped: a fault refuses): the summary says so
+NOT_EXPRESSIBLE = {("calrun", "board.record"): "fault refuses"}
 # the mode row is the strictest of its values: a run mode needs on, idle takes any state (realcmd.mode), and the row cannot say per value.
 # The page locks Idle while the machine is not on (as before); the host would take it. A known over-lock, reported for the user to veto.
 MODE_VALUES = {"stream": _probe_run_mode, "move": _probe_run_mode, "script": _probe_run_mode, "idle": _probe_idle}
 # the rows whose field is the host's own and not probed here: the state machine (frame.power_can) and the vision calibration's
 # Calibrate and Follow, which stop an on machine themselves (camera/visionzero.py: "an on machine is stopped first and left stopped")
 def _unprobed(v) -> bool:
-    return v.type == "power" or (v.type, v.action) in {("calrun", "vision.apply"), ("calrun", "vision.follow")}
+    return v.type == "power" or (v.type, v.action) in {("calrun", "vision.follow")}
 
 
 def _row(type_: str, action: str | None, rig: str | None = None) -> verbs.Verb:
@@ -160,7 +195,8 @@ def _row(type_: str, action: str | None, rig: str | None = None) -> verbs.Verb:
 def test_a_probed_row_names_the_states_the_host_accepts(monkeypatch, key):
     type_, action, rig = key
     row = _row(type_, action, rig)
-    accepted = {s for s in STATES if _accepted(PROBES[key](monkeypatch), s)}
+    states = PROBED_STATES.get(key, STATES)
+    accepted = {s for s in states if _accepted(PROBES[key](monkeypatch), s)}
     for r in ((rig,) if rig else ("platform", "crank-level")):
         assert row.power_for(r) == _classify(accepted), (key, r, sorted(accepted))
 
@@ -180,7 +216,8 @@ def test_the_platform_trim_takes_any_state_and_the_crank_trim_needs_on(monkeypat
 
 def test_the_unprobed_rows_are_the_state_machine_or_stop_an_on_machine_themselves():
     unprobed = [v for v in verbs.rows() if _unprobed(v)]
-    assert {v.name for v in unprobed} >= {"power.enable", "power.stop", "calrun.vision.apply", "calrun.vision.follow"}
+    assert {v.name for v in unprobed} >= {"power.enable", "power.stop", "calrun.vision.follow"}
+    assert "calrun.vision.apply" not in {v.name for v in unprobed}, "the Calibrate row is probed (off-or-stopped)"
     for v in unprobed:
         for rig in ("platform", "crank-level"):
             assert v.power_for(rig) == "any", v.name
@@ -193,10 +230,21 @@ def test_every_row_with_a_machine_state_need_is_probed_or_named_as_unprobed():
             assert (v.type, v.action) in named, f"{v.name}: power {v.power} not probed"
 
 
+def test_the_step_level_and_the_inexpressible_rows_say_their_states_in_the_summary():
+    rows = {(v.type, v.action): v for v in verbs.rows()}
+    for key, text in {**STEP_LEVEL, **NOT_EXPRESSIBLE}.items():
+        assert rows[key].power == "any", key
+        assert text.split()[0] in rows[key].summary or text in rows[key].summary, f"{key}: the summary must say {text!r}"
+
+
 def test_hello_publishes_the_state_need_per_rig():
     by = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "crank-level")}
     assert by[("calrun", "trim")]["power"] == "on" and by[("calrun", "zero.apply")]["power"] == "off-or-stopped"
     assert by[("calrun", "current")]["power"] == "off" and by[("power", "enable")]["power"] == "any"
+    assert by[("script", None)]["power"] == "on-or-stopped" and by[("stream", None)]["power"] == "on-or-stopped", "the crank rig's run and stream take a stopped machine"
+    plat0 = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
+    assert plat0[("script", None)]["power"] == "on" and plat0[("stream", None)]["power"] == "on"
+    assert ("calrun", "current") not in {(r["type"], r["action"]) for r in verbs.hello_verbs("real", "platform")}, "the platform refuses current: no row"
     plat = {(r["type"], r["action"]): r for r in verbs.hello_verbs("real", "platform")}
     assert plat[("calrun", "trim")]["power"] == "any"
 
@@ -204,3 +252,21 @@ def test_hello_publishes_the_state_need_per_rig():
 def test_a_bad_state_need_is_refused_at_import():
     with pytest.raises(AssertionError, match="power 'maybe'"):
         verbs.Verb("x", None, power="maybe")
+
+
+def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
+    # the order gate.js mirrors (link, lease, pause, state): realcmd.admit runs admit_common (verb, bounds, device, lease) and only then
+    # emuadmit (the pause). A command another page's lease refuses is said so and never reaches the pause
+    from host.served import emuadmit, realcmd
+    from host.session import leasing
+
+    said, paused_asked = [], []
+    monkeypatch.setattr(leasing, "gui_refusal", lambda *_a: None)
+    monkeypatch.setattr(leasing, "leads", lambda *_a, **_k: False)  # another page holds the lease
+    monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
+    live = SimpleNamespace(spec=SimpleNamespace(kind=verbs.EMU), rig_kind=verbs.CRANK, absent=False, policy=verbs.policy_for(verbs.EMU),
+                           lease=None, _out=said.append)
+    verdict = realcmd.admit(cast(Any, live), {"type": "sim", "action": "timescale", "k": 1.0}, "#2 page")
+    assert verdict is False
+    assert said, "the lease refusal is said to its page"
+    assert paused_asked == [], "a lease refusal never reaches the emulator's pause check"

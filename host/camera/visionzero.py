@@ -7,8 +7,8 @@ Computes what the judge does not: the two-still agreement, the re-zero of the le
                        taken again, up to TRIES times). They must agree: every leg's error within AGREE, and the reads within camnoise.STILL
                        (nothing moved between them). The truth is their mean: q_read + e.
     apply              the legs with |e| ≥ LIMIT (the skip rule's: one still's worst on the baseline recordings, host/cal/skiprule.py), re-zeroed
-                       to that truth (host/calrun/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is stopped first
-                       and left stopped, holding). Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
+                       to that truth (host/calrun/calwrites.py _zero: off or stopped, at the rev it started from; an `on` machine is refused, not stopped:
+                       the row says off-or-stopped, tests/test_gate_rows.py probes it). Nothing moves: the G474 relabels its frame (ORIGIN) and the file takes the new zero/turns.
     verify             one more still: every leg within LIMIT, or the job says which are not.
 
 Enable is not needed (the user's enable → calibrate → release): ORIGIN moves nothing and wants the cranks still, which an `off` machine

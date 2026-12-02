@@ -24,7 +24,7 @@ EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
-POWER_STATES = ("any", "on", "off", "off-or-stopped")  # a row's machine-state need (Verb.power)
+POWER_STATES = ("any", "on", "off", "off-or-stopped", "on-or-stopped")  # a row's machine-state need (Verb.power)
 ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec")
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
@@ -75,7 +75,7 @@ class Verb:
     drives: bool = False  # dropped when an urgent one comes after it (type-level)
     coalesced: bool = False  # only a page's latest waits (type-level)
     paused_ok: bool = False  # taken while the simulation is paused (TAKEN)
-    power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped (the handler's check; the page's gate reads it)
+    power: str = "any"  # the machine state the host needs: any | on | off | off-or-stopped | on-or-stopped (the handler's check; the page's gate reads it)
     crank_power: str | None = None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
