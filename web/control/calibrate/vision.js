@@ -19,7 +19,7 @@ import { timeChart, makeFeed } from '../chart/timechart.js';
 import { liveSwitch } from '../liveswitch.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, tag, toggle } from '../ui.js';
-import { inlineNote, liveNode, progress } from '../notice/index.js';
+import { inlineNote, liveNode, progress, stateWord } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 
@@ -100,7 +100,7 @@ export function visionCal({ send, onRefuse, gate = openGate() }) {
       c.e.textContent = r?.ok ? num(r.e_deg[c.i], 3) : '–';
       c.tr.classList.toggle('hot', !!r?.ok && Math.abs(r.e_deg[c.i]) >= limit); // off by the limit or more: what Calibrate re-zeroes
     });
-    when.textContent = r ? `${new Date(r.at * 1000).toLocaleTimeString()} · rms ${r.ok ? `${num(r.rms_deg, 3)}°` : '–'}` : 'no measurement yet';
+    stateWord(when, r ? `${new Date(r.at * 1000).toLocaleTimeString()} · rms ${r.ok ? `${num(r.rms_deg, 3)}°` : '–'}` : 'no measurement yet');
   };
   const ms = (s) => num(s * 1e3, 1);
   const paintTau = (t) => {

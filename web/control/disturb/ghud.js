@@ -78,7 +78,6 @@ export function makeHud(v, loads, radius, { parts, ball, center }) {
   line.append(words.root, meter);
   document.body.append(line);
   const lineOn = (on) => { if (on !== line.matches(':popover-open')) (on ? line.showPopover() : line.hidePopover()); };
-  const put = (t) => { if (words.textContent !== t) words.textContent = t; };
   function show(text, tone, frac) {
     lineOn(true);
     line.dataset.tone = TONES.includes(tone) ? tone : '';

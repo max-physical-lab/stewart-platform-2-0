@@ -8,7 +8,7 @@ import { button, el, num, numberField, show, table } from '../ui.js';
 import { LEGS } from '../common.js';
 import { legRows, moveCmd, pauseCmd, runText, startCmd } from '../bench/legs.js';
 import { cmd } from '../proto/cmd.js';
-import { inlineNote } from '../notice/index.js';
+import { inlineNote, stateWord } from '../notice/index.js';
 
 // the peak box's floor: its min, and the validator's. The box needs min below max, so a peak limit must be above the floor (a limit at it would throw)
 const PEAK_MIN = 0.1;
@@ -89,7 +89,7 @@ export function legsPanel(desk, send, gate = openGate()) {
         grid.set(r.leg, 'cmd', show(r.cmd, 1));
         grid.set(r.leg, 'err', num(r.err, 2)); // an error that rounds to zero is 0.00, not -0.00
       });
-      run.textContent = runText(legs.run);
+      stateWord(run, runText(legs.run));
       if (legs.note) say.set(legs.note);
     },
   };

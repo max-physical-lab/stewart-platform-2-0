@@ -7,7 +7,7 @@
 import { show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
 import { ARM_MS, arming, busyAnnounce, button, el, lockNode, retitle, tag } from './ui.js';
-import { inlineNote, liveNode, reasonLine } from './notice/index.js';
+import { inlineNote, liveNode, reasonLine, stateWord } from './notice/index.js';
 import { has } from './status.js';
 import { cmd } from './proto/cmd.js';
 import { bindLock } from './gate/bind.js';
@@ -145,9 +145,9 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       last = key;
       status.set(''); // the state moved on: a refusal said why the state would not take the command is no longer the news
       const v = p0 ? powerView(p0) : { text: '–', tone: '', say: '' };
-      word.textContent = v.text;
+      stateWord(word, v.text);
       word.className = `pword ${v.tone}`;
-      word.title = say.textContent = say.title = v.say;
+      word.title = say.title = v.say; stateWord(say, v.say);
       const drives = p0?.drives ?? [];
       cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
       dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));

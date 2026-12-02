@@ -85,6 +85,7 @@ export function hitsOf(src) {
       if (n.left.computed && !['Literal'].includes(n.left.property.type) && n.right.type === 'Literal' && LIVE_ROLES.has(n.right.value)) at(n, 'role', 'computed member = live role');
       if (WRITE_PROPS.has(p) && textOf(n.right).some((t) => /\brole\s*=|aria-live/i.test(t))) at(n, 'role', `${p} with a live attribute`);
     }
+    if (n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && !n.left.computed && n.left.property.name === 'textContent') at(n, 'text-write', 'textContent =', { fn: f });
     if (n.type === 'CallExpression' && n.callee.type === 'MemberExpression') {
       const m = propName(n.callee);
       if (m === 'setAttribute') {

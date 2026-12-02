@@ -45,6 +45,57 @@ const ALLOW_TIMERS = {
   'win/desk.js': [{ fn: 'later', why: 'the layout queue (a frame\'s coalescing timer): not a message' }],
 };
 
+// each textContent write outside notice/ that is not a feedback message (a feedback message is a notice form; these are labels, data cells and
+// readouts the page draws, and the emergency cues that already sit in a liveNode): the file, the enclosing function and the reason, per site
+const ALLOW_TEXT = {
+  'bench/gauge.js': [
+    { fn: 'range', why: 'the gauge\'s numeric end labels (hi, lo): data readouts of the axis range' },
+    { fn: 'range', why: 'the gauge\'s numeric end labels (hi, lo): data readouts of the axis range' },
+  ],
+  'calibrate/history.js': [
+    { fn: 'set', why: 'the Restore button\'s label (Restore / Confirm): a control label, its arming is the kit\'s arming() and the notice timer' },
+    { fn: 'set', why: 'the Restore button\'s label (Confirm, the armed state): a control label' },
+    { fn: 'set', why: 'the Restore button\'s label (back to Restore after the confirm): a control label' },
+  ],
+  'calibrate/vision.js': [{ fn: 'paintLast', why: 'the last row\'s e-deg cell: a data cell of the table' }],
+  'catch/balldash.js': [
+    { fn: 'reset', why: 'the ball dashboard\'s value cells reset to the dash: data cells' },
+    { fn: 'reset', why: 'the ball dashboard\'s value cell reset to the dash: a data cell' },
+    { fn: 'reset', why: 'the ball dashboard\'s gap cell reset to empty: a data cell' },
+    { fn: 'reset', why: 'the ball dashboard\'s mini cell reset to empty: a data cell' },
+  ],
+  'disturb/gweight.js': [
+    { fn: 'show', why: 'the weight ghost\'s glyph: a fixed symbol of the drag' },
+    { fn: 'show', why: 'the weight ghost\'s kg readout: a data readout of the drag' },
+  ],
+  'disturb/pins.js': [{ fn: 'frame', why: 'a pin\'s value cell: a data cell of the host frame' }],
+  'lease.js': [{ fn: 'paint', why: 'the take control button\'s label (Take control / Confirm take): a control label' }],
+  'library.js': [{ fn: 'update', why: 'a window\'s name in the menu: data (the window\'s title)' }],
+  // the loader draws before the page code (it imports the kit\'s plumbing only, never notice/ or ui.js): its own lines, by design
+  'loader.js': [
+    { fn: 'render', why: 'the loader\'s current-step line (before the page code): the loader draws before notice/ exists' },
+    { fn: 'render', why: 'a stage\'s detail (before the page code): the loader draws before notice/ exists' },
+    { fn: 'render', why: 'a stage\'s time (before the page code): the loader draws before notice/ exists' },
+  ],
+  'panels/drives.js': [{ fn: 'configure', why: 'the omega axis label (ω of rpm): a data label' }],
+  'panels/timeline.js': [{ fn: 'labels', why: 'a timeline row\'s label: a data label' }],
+  'pause.js': [{ fn: 'paint', why: 'the pause button\'s label: a control label' }],
+  'pick.js': [
+    { fn: 'open', why: 'a pick row\'s name: data (the entry\'s name)' },
+    { fn: 'open', why: 'a pick row\'s id and volume: data' },
+    { fn: 'sync', why: 'the isolate button\'s label (Isolate / Show all): a control label' },
+  ],
+  'power.js': [
+    { fn: 'busyOr', why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
+    { fn: 'paint', why: 'the landing confirm button\'s label: a control label' },
+    { fn: 'paint', why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },
+    { fn: 'powerCard', why: 'the E-stop unanswered cue: the text of the assertive liveNode (the cue\'s own node, role set by liveNode)' },
+  ],
+  'scriptcard.js': [{ fn: 'scriptCard', why: 'the Stop unanswered cue: the text of the assertive liveNode (the cue\'s own node, role set by liveNode)' }],
+  'viewcube.js': [{ fn: 'viewCube', why: 'a view cube face\'s label: a fixed label' }],
+  'win/desk.js': [{ fn: 'setSize', why: 'a window\'s grow glyph (⤡ / ⤢): a fixed symbol of its button' }],
+};
+
 function files(dir, out = []) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
@@ -55,9 +106,9 @@ function files(dir, out = []) {
 }
 
 // the findings of one module: the hits that are never allowed, and its timer sites against its record (the same multiset of functions)
-export function siteFindings(rel, hits, allowed = []) {
+export function siteFindings(rel, hits, allowed = [], allowedText = []) {
   const out = [];
-  for (const h of hits) if (h.kind !== 'timer') out.push(`${rel}:${h.line} [${h.kind}] ${h.what}`);
+  for (const h of hits) if (h.kind !== 'timer' && h.kind !== 'text-write') out.push(`${rel}:${h.line} [${h.kind}] ${h.what}`);
   const sites = hits.filter((h) => h.kind === 'timer' || h.kind === 'timer-writes');
   for (const h of sites) if (h.kind === 'timer-writes') out.push(`${rel}:${h.line} [timer-writes] ${h.what} (in ${h.fn})`);
   const count = (xs) => xs.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map());
@@ -68,6 +119,13 @@ export function siteFindings(rel, hits, allowed = []) {
     if (g > w) out.push(`${rel} [timer] ${g - w} timer(s) in ${fn} not recorded in ALLOW_TIMERS (a message's timer is notice's; a new timer needs its purpose)`);
     if (g < w) out.push(`${rel} [timer] ALLOW_TIMERS records ${w - g} timer(s) in ${fn} that are gone: remove the entry`);
   }
+  const texts = hits.filter((h) => h.kind === 'text-write');
+  const gotT = count(texts.map((h) => h.fn)), wantT = count(allowedText.map((a) => a.fn));
+  for (const fn of new Set([...gotT.keys(), ...wantT.keys()])) {
+    const g = gotT.get(fn) ?? 0, w = wantT.get(fn) ?? 0;
+    if (g > w) out.push(`${rel} [text] ${g - w} textContent write(s) in ${fn} not recorded in ALLOW_TEXT (a feedback message is a notice form; a label or a data cell records its reason)`);
+    if (g < w) out.push(`${rel} [text] ALLOW_TEXT records ${w - g} write(s) in ${fn} that are gone: remove the entry`);
+  }
   return out;
 }
 
@@ -75,7 +133,7 @@ function findings() {
   const out = [];
   for (const f of files(CONTROL)) {
     const rel = relative(CONTROL, f);
-    out.push(...siteFindings(rel, hitsOf(readFileSync(f, 'utf8')), ALLOW_TIMERS[rel] ?? []));
+    out.push(...siteFindings(rel, hitsOf(readFileSync(f, 'utf8')), ALLOW_TIMERS[rel] ?? [], ALLOW_TEXT[rel] ?? []));
   }
   return out;
 }
@@ -85,8 +143,8 @@ test('the page modules put a message in a live region only through notice/ (role
 });
 
 test('the timer ratchet: each site is recorded with a purpose of 30+ characters; no record is stale; no site is unrecorded', () => {
-  for (const [rel, list] of Object.entries(ALLOW_TIMERS)) for (const { why } of list) assert.ok(why.length >= 30, `${rel}: a purpose of 30+ characters (${why})`);
-  const stale = findings().filter((s) => s.includes('ALLOW_TIMERS records') || s.includes('not recorded'));
+  for (const [rel, list] of Object.entries({ ...ALLOW_TIMERS, ...ALLOW_TEXT })) for (const { why } of list) assert.ok(why.length >= 30, `${rel}: a purpose of 30+ characters (${why})`);
+  const stale = findings().filter((s) => s.includes('records') || s.includes('not recorded'));
   assert.deepEqual(stale, [], 'the timer sites match the record');
 });
 
@@ -98,6 +156,7 @@ const MUTANTS = [
   ["n.role = 'alert';", 'role'],
   ["n.ariaLive = 'polite';", 'aria-live'],
   ["n.setAttribute(v, 'polite');", 'role'],
+  ["n.textContent = 'saved';", 'text-write'],
   ["n.setAttribute('role', x ? 'status' : 'group');", 'role'],
   ["n.innerHTML = '<p role=\"alert\">x</p>';", 'role'],
   ["n.insertAdjacentHTML('beforeend', '<i aria-live=\"polite\"></i>');", 'role'],

@@ -18,7 +18,7 @@ import { svg } from 'hwc/ui/dom.js';
 import { slider as kitSlider } from 'hwc/ui/controls.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
-import { inlineNote, reasonLine } from '../notice/index.js';
+import { inlineNote, reasonLine, stateWord } from '../notice/index.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
@@ -85,7 +85,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
   const P = plate * 1.3, bR = plate * 0.08;
   const pad = tag(svg('svg', { viewBox: `${-P} ${-P} ${2 * P} ${2 * P}`, class: 'pad', role: 'img', 'aria-label': 'aim the throw' }), 'sim.preview', 'pitcher.preview');
   const env = svg('circle', { class: 'env', r: 0 }), envText = svg('text', { class: 'env-t', 'text-anchor': 'middle' });
-  envText.textContent = 'Balance verified';
+  stateWord(envText, 'Balance verified');
   const way = svg('line', { class: 'way' }), hand = svg('circle', { class: 'handle', r: bR * 0.8 });
   const ball = svg('circle', { class: 'ball', r: bR });
   pad.append(svg('circle', { class: 'rim', r: plate * 1.2 }), svg('circle', { class: 'plate', r: plate }),

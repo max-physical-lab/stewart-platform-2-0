@@ -8,11 +8,11 @@
 import { stateOf } from '../status.js';
 import { svg } from 'hwc/ui/dom.js';
 import { el, num, put, round } from '../ui.js';
-import { notice } from '../notice/index.js';
+import { notice, stateWord } from '../notice/index.js';
 import { policy } from '../policy.js';
 
 const COLOR = { moving: '--amber', holding: '--green', stopped: '--sky', off: '--panel-muted', fault: '--red' };
-const told = (node, text) => { if (node.textContent !== text) node.textContent = node.title = text; };
+const told = (node, text) => { stateWord(node, text); node.title = text; };
 
 export function nowPanel(desk) {
   const mini = el('span', { class: 'mini state', 'data-c': 'only' }, '');
@@ -38,7 +38,7 @@ export function nowPanel(desk) {
     if (st !== state) { state = st; w.root.style.setProperty('--state', `var(${COLOR[st]})`); }
     const text = s.status.text.toUpperCase();
     if (word.textContent !== text) { // a long word set smaller: it stays inside the ring
-      word.textContent = text;
+      stateWord(word, text);
       word.style.fontSize = `${round(Math.min(11, 64 / (0.62 * text.length)), 1)}px`;
     }
     put(big, text);

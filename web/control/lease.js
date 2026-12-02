@@ -7,6 +7,7 @@
 import { ARM_MS, arming, busyAnnounce, button, el, num, tag } from './ui.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
+import { stateWord } from './notice/index.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)
@@ -43,7 +44,7 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
   const arm = arming(clock); // a hand-over's two presses (ui.js)
 
   const paint = () => {
-    word.textContent = view.text;
+    stateWord(word, view.text);
     word.className = `lword ${view.tone}`;
     const m = takeMsg(view), confirming = m?.action === 'take' && arm.live('take');
     take.hidden = !m;

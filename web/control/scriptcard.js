@@ -3,7 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { bindReason, inlineNote, liveNode, reasonLine } from './notice/index.js';
+import { bindReason, inlineNote, liveNode, reasonLine, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight, STOP_UNANSWERED } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -72,7 +72,7 @@ export function scriptCard(send, gate = openGate()) {
       const s = f.host.script;
       // going home: the host's elapsed is 0 until the way home ends (scriptrun.py elapsed = progress.prog, advanced after the home)
       const m = s ? `${s.name} ${s.elapsed <= 0 ? 'going home' : s.elapsed < s.T ? 'running' : 'done'}` : String(pick.get() ?? '');
-      if (mini.textContent !== m) mini.textContent = m;
+      stateWord(mini, m);
       if (inflight.asking('script')) { cert = certifyingOf(f, ['script', 'record']); paintRun(); return; } // Run sent, the host has not shown it yet (the frame that shows it confirmed it first)
       if (!s || s.name !== mine) { mine = null; return; } // not running, or another page's run
       if (mine && loop.get() && inflight.get('script')?.state === 'shown' && s.elapsed >= s.T + LOOP_REST) {

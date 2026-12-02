@@ -23,7 +23,7 @@ import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
-import { inlineNote, stateWord } from './notice/index.js';
+import { inlineNote, reasonLine, stateWord } from './notice/index.js';
 
 // The axes; each slider's track spans the machine's reach along it: the motion
 // space's certified extremes (hello.space, motion_space.json extents), from home.
@@ -152,14 +152,16 @@ export function posePanel({ home: start, extent: reach0, host, show = (..._a) =>
   }
 
   const hint = el('span', { class: 'end-hint', 'data-min': 'm' }, '');
+  const reason = reasonLine(); // the card's reason line while its sliders and Rest wait (form 5): the same words as their titles
   const rest = button('Rest', () => set(home), { title: 'Rest: sets the target to the rest pose' }); // the rest pose as the target (in Stream: the machine goes there)
   const root = el('section', { class: 'joystick' }, vals,
     el('div', { class: 'axes', 'data-min': 'm', 'data-verb': 'stream', 'data-widget': 'target.sliders' }, ...sliders.map((s) => s.root)), reachNote.root,
-    el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
+    reason.root, el('div', { class: 'cells lastrow' }, rest, ...tail), ...after);
   // the sliders and Rest are locked while a command would be refused (main.js: why); unlocked: null
   const lock = (why) => {
     for (const s of sliders) s.lock(why || null);
     lockNode(rest, why || null);
+    reason.set(why || null);
   };
   return { root, end: [mini, hint], set, follow, adopt, lock, failed: (msg) => reachNote.set(msg, 'bad'), ask, ranges, redraw, idle: () => target.idle(), pose: () => [...good], decided: () => target.decided(), hint: (text) => stateWord(hint, text),
     streaming: (on) => { target.streaming(on); retitle(rest, on ? 'Rest: moves the machine to its rest pose (Stream: live)' : 'Rest: sets the target to the rest pose'); },

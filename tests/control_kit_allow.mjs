@@ -49,7 +49,7 @@ export const ALLOW = {
       why: "told() writes a text node's title equal to its text: the Now panel's word, say, detail and alarm are text, not kit controls" },
   ],
   "web/control/power.js": [
-    { kind: "title write", text: "word.title = say.textContent = say.title = v.say",
+    { kind: "title write", text: "word.title = say.title = v.say",
       why: "the power word and say line: text nodes, not kit controls; their titles are the card's sentence" },
     { kind: "title write", text: "say.title = v.say",
       why: "the power word and say line: text nodes, not kit controls; their titles are the card's sentence" },

@@ -3,6 +3,7 @@
 // flashed). A verb with no control here shows its summary and its CLI line. The palette never sends a verb: the controls send theirs.
 import { ESC, onEscape } from './pointer.js';
 import { button, el, textField } from './ui.js';
+import { stateWord } from './notice/index.js';
 
 export const verbKey = (v) => (v.action ? `${v.type}.${v.action}` : v.type);
 const leaseWord = (v) => (v.lease === 'free' ? 'free' : v.lease === 'lease' ? 'lease' : v.lease ?? '');
@@ -30,14 +31,14 @@ export function palette({ verbs }) {
       return el('li', { class: on ? 'sel' : '' }, button(label, () => pick(v), { variant: 'quiet',
         attrs: { class: 'pal-row', tabindex: -1, 'aria-current': on ? 'true' : null, 'data-verb': verbKey(v), 'data-widget': v.widget ?? '' } }));
     }));
-    info.textContent = '';
+    stateWord(info, '');
   }
   // the page's control for a verb (every control carries data-verb); none: null
   const controlOf = (key) => document.querySelector(`[data-verb="${key}"]`);
   function pick(v) {
     const c = /** @type {HTMLElement | null} */ (controlOf(verbKey(v)));
     if (c) { close(); c.scrollIntoView({ block: 'center' }); c.focus(); c.classList.add('flash'); return; }
-    info.textContent = `${verbKey(v)}: no control on this page · CLI: ${v.cli ?? '–'}`;
+    stateWord(info, `${verbKey(v)}: no control on this page · CLI: ${v.cli ?? '–'}`);
   }
   // opening remembers the focus (the ⌘K button, or the body); closing gives it back when that node is still on the page
   function open(on) {

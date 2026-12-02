@@ -8,7 +8,7 @@ import { openGate } from '../gate/gate.js';
 import { timeChart } from '../chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, slider, tag } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { inlineNote, stateWord } from '../notice/index.js';
 import { copyText } from './gmodel.js';
 import { FIELDS, command, mark, sized, sizeRange, verdict } from './model.js';
 import { dockPx } from './guia.js';
@@ -54,7 +54,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
   function render() {
     const k = preset(), r = sizeNow();
     capSlider.set(pct);
-    if (!k || !r) { fieldsBox.replaceChildren(); capNote.textContent = ''; where.textContent = ''; return; }
+    if (!k || !r) { fieldsBox.replaceChildren(); stateWord(capNote, ''); stateWord(where, ''); return; }
     put(capNote, `${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`);
     fieldsBox.replaceChildren(...(FIELDS[k.shape] ?? []).map(([key, label, unit, min, max, step]) =>
       slider({ label, unit, min, max, step, value: k[key], onInput: (x) => { edits = { ...edits, [key]: x }; changed(); } }).root));
