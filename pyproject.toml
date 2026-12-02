@@ -58,6 +58,10 @@ default-groups = ["dev", "bench"]
 
 [tool.ruff]
 target-version = "py313"
+# ruff format (the push gate checks the .py files changed since origin/main, never the whole repo: tools/lint.sh). 200 is where
+# the repo's own style stops moving: measured on all 1,025 tracked .py files, 120 changes 7,060 lines, 160 4,553, 200 4,483,
+# 240 4,482. Longer lines are the repo's norm (p99 144, p999 176 columns), so a touched file keeps its layout.
+line-length = 200
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings", "docs/process/449-run-latency.raw"]  # a dated probe run as it ran (raw record, not product code)
 
 [tool.ruff.lint]
