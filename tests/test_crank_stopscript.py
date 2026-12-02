@@ -79,3 +79,38 @@ def test_a_trim_admitted_before_a_stop_writes_nothing_and_moves_nothing(monkeypa
     with pytest.raises(ValueError, match="a Stop came"):
         calwrites.trim(e, 0, 2.0, check=check)
     assert e.ramp_deg is None
+
+
+def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeypatch):
+    """Item 4: a 1.5° trim ramp at its midpoint, then a Stop. The command holds where it is (no further motion over ticks), the zero is
+    the one the machine applied (zero0 − the half that moved: −0.75 on leg 0, not the full −1.5 the trim wrote at once), the reading it
+    holds is unchanged, and the next trim starts from the applied zero."""
+    from host.calrun import calwrites
+
+    saved: list = []
+    monkeypatch.setattr(calwrites, "_save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base)
+    e = _engine([10.0] * 6)
+    e.s = SimpleNamespace(calib=SimpleNamespace(zero_error=np.zeros(6)), geom=None)
+    e.m = SimpleNamespace(calib=None)
+    e.log = lambda *a, **k: None
+    e.settle = calwrites.settle_trim  # (the hub's injection, realbuild)
+    dq = 1.5
+    e.zero_deg = np.array([-dq, 0, 0, 0, 0, 0], float)  # the trim wrote its full zero at once
+    e.c_deg = np.array([10.0 + dq / 2, 10.0, 10.0, 10.0, 10.0, 10.0])  # the command is at the midpoint
+    e.ramp_deg = {"c0_deg": np.full(6, 10.0), "dq_deg": np.array([dq, 0, 0, 0, 0, 0.0]), "T": 1.0, "t0": None, "legs": [0],
+                  "th_deg": None, "trim": True, "theta_deg": np.full(6, 10.0)}  # theta_deg: zero0 (0) + command at the ramp's start (10)
+    live = _live(e)
+    scriptverb.stop_script(live, 2, {"type": "stopScript"})
+    assert e.ramp_deg is None
+    applied = e.zero_deg.copy()
+    assert abs(applied[0] - (-0.75)) < 1e-9, f"the zero is the applied one, not the full trim: {applied[0]}"
+    assert saved and abs(saved[-1][0] - (-0.75)) < 1e-9, "the applied zero is what the store keeps"
+    # the reading after the Stop is the one the ramp held (theta at its start, 10 deg): the write at once had moved it to 9.25 (the
+    # half not yet applied); the settle takes that half back out of the zero, so the reading is the applied one
+    assert np.allclose(e.c_deg + e.zero_deg, np.full(6, 10.0)), "the reading after the Stop is not the applied one"
+    held = e.c_deg.copy()
+    for _ in range(50):  # the ticks after the Stop send the same command: no further motion
+        assert e._command(0.0, np.zeros(6), None) is None
+    assert np.array_equal(e.c_deg, held)
+    # the next trim starts from the applied zero (calwrites.trim reads eng.zero_deg as its base)
+    assert np.allclose(e.zero_deg, applied)

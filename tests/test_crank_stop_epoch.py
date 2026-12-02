@@ -21,6 +21,9 @@ class FakeCrank:
         self.note = ""
         self.calls: list = []
 
+    def settle_trim(self) -> bool:  # (the Engine's Stop writer: no trim ramp here)
+        return False
+
     def start_run(self, args):
         self.calls.append(("run",))
         return "run"

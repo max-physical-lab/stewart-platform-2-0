@@ -17,6 +17,7 @@ def platform_live(mode=None):
 
 def crank_live(calls):
     crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop=lambda why: calls.append(("script_stop", why)) or True)
+    crank.settle_trim = lambda: False  # (the Engine's Stop writer: no trim ramp in these stubs)
     return SimpleNamespace(rig_kind="crank-level", crank=crank, session=None, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
 
 

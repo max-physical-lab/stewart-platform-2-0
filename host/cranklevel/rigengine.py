@@ -42,7 +42,7 @@ from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold 
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
 
-    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None):
+    def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
         `persist_zero(eng, legs, theta_deg)`: the one writer of a whole-turn fold's zero (host/calrun/calwrites.py fold_zero_apply); the
         engine does not write calibration itself, and a fold without one fails safe (host/cranklevel/rigfold.py).
@@ -51,6 +51,7 @@ class Engine:
         self.s, self.m, self.clock = session, session.machine, session.clock
         self.runs_dir, self.link_log, self.machine = runs_dir, link_log, machine
         self.persist_zero = persist_zero
+        self.settle = settle
         self.make_run = make_run
         self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
@@ -164,6 +165,12 @@ class Engine:
             self.stream_rad = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c_deg))
             self.stream_rad.reset(np.radians(self.c_deg))
         self.stream_rad.set(target)
+
+    settle = None  # the trim's Stop writer, injected by the hub (realbuild: calwrites.settle_trim)
+
+    def settle_trim(self) -> bool:
+        """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Whether a trim ramp was under way."""
+        return bool(self.settle(self)) if self.settle is not None else False
 
     def script_stop(self, why: str) -> bool:
         """stopScript on the crank-level rig: whatever drives the legs stops where it is, and the legs hold at the command they have reached

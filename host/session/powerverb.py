@@ -31,6 +31,8 @@ def power(live, msg: dict) -> None:
         raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
     if rig == powerrules.CRANK:  # the crank-level rig: its engine's own enable, release, stop (host/cranklevel/rigverbs.py power)
         with live.crank.lock:
+            if action == "stop":  # the trim's zero settles to what the machine applied, in the Stop's own lock section (calwrites.settle_trim)
+                live.crank.settle_trim()
             rigverbs.crank_power(live.crank, action, leg)
         return
     try:

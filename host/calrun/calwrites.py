@@ -72,6 +72,8 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
         dq = to_crank("crank", np.full(6, float(deg)))[leg] - to_crank("crank", np.zeros(6))[leg]  # the raw change of +deg in theta: even -deg, odd +deg
         z = eng.zero_deg.copy()
         z[leg] -= dq
+        held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
+        theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
         try:
             new = _save_zero(s.calib, tuple(float(x) for x in np.radians(z)), f"trim id{leg + 1} {deg:+g}", s.geom,
                              origin or origin_of("trim", verb="calrun.trim"))
@@ -84,7 +86,8 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=No
         target[leg] += dq
         eng.ramp_deg = {"c0_deg": eng.c_deg.copy(), "dq_deg": target - eng.c_deg,
                         "T": max(0.3, MINJERK_PEAK * float(np.abs(target - eng.c_deg).max()) / TRIM_PEAK),
-                        "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True}
+                        "t0": None, "legs": [j for j in range(6) if abs(target[j] - eng.c_deg[j]) > 1e-9], "th_deg": None, "trim": True,
+                        "theta_deg": theta0}
         eng.task = f"trim id{leg + 1} {deg:+g}"
         eng.log("trim leg", leg, deg, "raw", round(dq, 3), "zero now", round(float(z[leg]), 3))
     return f"id{leg + 1} {deg:+g}°"
@@ -233,3 +236,26 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         rev = msg.get("expect_rev")
         return zero_apply(eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev),
                           msg.get("keep_fraction") is True, source=msg["source"], origin=org)
+
+
+def settle_trim(eng: Engine) -> bool:
+    """A Stop on the crank rig (stopScript, power stop; the caller holds the engine's lock, and the Stop's drop follows in the same section):
+    the zero becomes the one the machine has applied. A trim writes its zero at once and ramps the command; the reading it holds is
+    `theta = zero + command`, so the applied zero is that reading less the command now. Stored and in memory, before the ramp is dropped.
+    Returns whether a trim ramp was under way (the Stop then drove something). A store conflict is logged, the memory zero still settles."""
+    r = eng.ramp_deg
+    if not r or not r.get("trim"):
+        return False
+    applied = np.asarray(r["theta_deg"], float) - eng.c_deg
+    if np.allclose(applied, eng.zero_deg, atol=1e-9):
+        return True
+    s = eng.s
+    try:
+        new = _save_zero(s.calib, tuple(float(x) for x in np.radians(applied)), "stop: trim settled to the applied zero", s.geom,
+                         origin_of("stop", verb="calrun.stop"))
+        s.calib = eng.m.calib = new
+    except Conflict as e:
+        eng.log("stop: the trim's zero was not saved (store conflict); the memory zero settles", e)
+    eng.zero_deg = applied
+    eng.log("stop: trim settled, zero", np.round(applied, 3).tolist())
+    return True

@@ -31,7 +31,8 @@ def stop_script(live, page, msg: dict) -> None:
     """`stopScript` on the crank-level rig: whatever drives the legs (a run, a move, a stream) holds where the machine is; nothing driving is
     refused (Engine.script_stop)."""
     with live.crank.lock:
-        if not live.crank.script_stop("the script was stopped"):
+        drove = live.crank.settle_trim()  # before the drop: the zero the trim applied, under the same lock as the Stop
+        if not live.crank.script_stop("the script was stopped") and not drove:
             raise ValueError("Stop: no script is running")
 
 
