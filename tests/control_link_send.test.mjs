@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
+import { setVerbs } from '../web/control/verbmsg.js';
 useVerbRows();
 
 const sockets = [];
@@ -94,6 +95,39 @@ test('a command refused while down routes to its own card (action and widget fro
     assert.equal(sock.sent.length, 0);
   } finally {
     setVerbs([]);
+    mock.timers.reset();
+  }
+});
+
+// one reporter: a command cmd.run sends is refused once, to the caller's own handler (the card the press came from) or else the page's
+// sink, never also to the link's onRefused; a send made without cmd.run is still reported by the link
+test('an offline press is refused once, on the card it came from; the link does not report it too', () => {
+  setVerbs(VERB_ROWS);
+  try {
+    const { link, got } = dial();
+    const card = [];
+    assert.equal(cmd.run(link.send, 'sim', 'pause', { on: true }, (r) => card.push(r)), false);
+    assert.equal(card.length, 1, 'the card the press came from hears the refusal once');
+    assert.equal(card[0].message, cmd.NOT_CONNECTED);
+    assert.deepEqual(got.filter((g) => g[0] === 'refused'), [], 'the link reports nothing for a command cmd.run sent');
+    link.send({ type: 'mode', mode: 'move' }); // a send made without cmd.run: the link reports it, as before
+    assert.equal(got.filter((g) => g[0] === 'refused').length, 1);
+  } finally {
+    mock.timers.reset();
+  }
+});
+
+test('an offline press with no card handler goes to the page sink once, and the link not at all', () => {
+  setVerbs(VERB_ROWS);
+  const sunk = [];
+  cmd.setRefusalSink((r) => sunk.push(r));
+  try {
+    const { link, got } = dial();
+    cmd.run(link.send, 'sim', 'pause', { on: true });
+    assert.equal(sunk.length, 1, 'the page sink hears it once');
+    assert.deepEqual(got.filter((g) => g[0] === 'refused'), []);
+  } finally {
+    cmd.setRefusalSink(null);
     mock.timers.reset();
   }
 });
