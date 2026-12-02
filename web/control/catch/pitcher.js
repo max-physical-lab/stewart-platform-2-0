@@ -1,3 +1,5 @@
+// Size: 171 lines, over the 150 target (kept whole): one closure: the shot, the world, the gate, the preview timer and the envelope are written by
+// every control here (presets, pad, rows, die, roll, configure); the pad and the sliders are catch/pad.js and catch/range.js, which hold none of it.
 // The Pitcher window (a card on the desk, every mode): the simulated world's
 // hand on the ball — what a person or a launcher does on the real machine:
 // choose the ball (a new plant), throw it from any height, distance and
