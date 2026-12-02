@@ -115,8 +115,10 @@ function atTime(t, fn) { // performance.now is the gesture's clock: pinned to t 
   performance.now = () => t;
   try { return fn(); } finally { performance.now = real; }
 }
-// a hand on the plate of the Disturb tool, its kind as given: the press's claim (router), the hand's moves and release
-function hand(kind, moves, release) {
+// a hand on the plate of the Disturb tool, its kind as given: the press's claim (router), the hand's moves and release. rest: {at, ms}
+// lets the page's timers run for ms just before move `at` (the release is move moves.length): the hand resting, the stream's beat.
+// The ms are literals, not BEAT_MS: a beat-period mutant must change the beats the rest produces.
+function hand(kind, moves, release, rest = null) {
   const { link, wire } = line();
   let claimed = null;
   const router = { add(spec) { claimed = spec; }, tool: () => 'disturb', use() {} };
@@ -128,7 +130,11 @@ function hand(kind, moves, release) {
   attachGesture({}, loads, hud, picker, router, { send: link.send, enabled: () => true, caps: () => CAPS, state: () => state, set() {}, windS: () => 2, ui() {} });
   atTime(1000, () => {
     const h = claimed.claim(ev(0, 0));
-    for (const [t, e] of moves) atTime(t, () => h.move(e));
+    moves.forEach(([t, e], i) => {
+      if (rest?.at === i) mock.timers.tick(rest.ms);
+      atTime(t, () => h.move(e));
+    });
+    if (rest?.at === moves.length) mock.timers.tick(rest.ms);
     atTime(1000 + 25 * (moves.length + 1), () => h.up(release));
   });
   return wire();
@@ -193,9 +199,9 @@ export const drivers = {
   },
   'disturb.tap': () => hand('hit', [], ev(0, 0)),
   'disturb.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0)),
-  'disturb.hold': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0, { shiftKey: true })),
+  'disturb.hold': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0, { shiftKey: true }), { at: 1, ms: 600 }), // three beats of 200 ms
   'disturb.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0)),
-  'disturb.sine': () => hand('sine', Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]), ev(0, 0)),
+  'disturb.sine': () => hand('sine', Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]), ev(0, 0), { at: 10, ms: 400 }),
 
   'pitcher.kind': () => pitcher(WORLD, (root) => {
     const sel = [...root.querySelectorAll('select')].find((s) => s.children.some((o) => o.value === 'pingpong'));
