@@ -26,6 +26,7 @@ mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watch
 
 const { makeLink } = await import('../web/control/link.js');
 const { startMsg, moveMsg } = await import('../web/control/bench/legs.js');
+const { command } = await import('../web/control/catch/throwspec.js');
 const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { makeLease } = await import('../web/control/lease.js');
@@ -248,6 +249,8 @@ export const drivers = {
   'shadow.press-no-frame': () => { const { link, wire } = line(); const d = desk(); compareWindow(d, { send: link.send, feed: makeFeed() }); click(d.last, 'shadow off'); return wire(); },
   'disturb.throttle': () => hand('hit', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
   'disturb.throttle-last': () => hand('hit', [[1010, ev(10, 0)], [1015, ev(20, 0)]], ev(20, 0)),
+  'pitcher.throw-speed-high': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'throw', command({ aim: [0, 0], height: 1000, azimuth: 0, distance: 3000, by: 'speed', value: 9, arc: 'high', spin: 0 })); return wire(); },
+  'pitcher.throw-spin': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'throw', command({ aim: [0, 0], height: 1000, azimuth: 0, distance: 0, by: 'rest', value: 0, arc: 'low', spin: 1 })); return wire(); },
   'disturb.apply-equal': () => applyCard('hit', (r) => setField(r, 'for', 5)),
   'disturb.apply-tap': () => applyCard('hit', (r) => setField(r, 'for', 3)),
   'disturb.apply-sine': () => applyCard('sine'),

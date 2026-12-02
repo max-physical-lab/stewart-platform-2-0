@@ -8,6 +8,9 @@
 // the 3D app: the call is replayed here, and `pin` must appear in main.js code). Rows keyed by `id` are run by
 // control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. cal-vision-measure. They are DOM, not wire, so
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
+// Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
+// socket. Not run: main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
+// bench/legs.js trimMsg and currentMsg are test-only builders (no production caller): excluded in control_golden_sites.test.mjs, reported.
 
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';
 const LEASE = { type: 'claim', who: 'playground' };
@@ -125,5 +128,7 @@ export const GOLDEN = [
   { id: 'disturb.apply-sine', control: "Apply: the sine preset", trigger: "Sine at the cap of 100 %: its kind and size only", messages: [{"type":"sim","action":"disturb","kind":"sine","size":10}], viaVerbMsg: true, site: ["disturb/card.js > send(command(name, kinds[name], edits))", "disturb/model.js > export function command(", "disturb/model.js > return cmd.build('sim', 'disturb', fields)"], driven: 'page' },
   { id: 'disturb.apply-sine-equal', control: "Apply: the sine preset, freq at its default", trigger: "freq set to 2 Hz (its default): left off", messages: [{"type":"sim","action":"disturb","kind":"sine","size":10}], viaVerbMsg: true, site: ["disturb/card.js > send(command(name, kinds[name], edits))", "disturb/model.js > export function command(", "disturb/model.js > return cmd.build('sim', 'disturb', fields)"], driven: 'page' },
   { id: 'disturb.apply-wind', control: "Apply: the wind preset", trigger: "Wind at the cap of 100 %: its kind and size only", messages: [{"type":"sim","action":"disturb","kind":"wind","size":10}], viaVerbMsg: true, site: ["disturb/card.js > send(command(name, kinds[name], edits))", "disturb/model.js > export function command(", "disturb/model.js > return cmd.build('sim', 'disturb', fields)"], driven: 'page' },
+  { id: 'pitcher.throw-speed-high', control: "throw by speed, arc high", trigger: "by speed with value 9 on a high arc: speed is value × 1000 (9000), arc high", messages: [{"type":"sim","action":"throw","aim":[0,0],"height":1000,"azimuth":0,"distance":3000,"speed":9000,"arc":"high"}], viaVerbMsg: true, site: "catch/throwspec.js > export function command(s)", driven: 'page' },
+  { id: 'pitcher.throw-spin', control: "throw with spin", trigger: "spin 1 rev/s at azimuth 0: the spin vector is (0, 2π, 0)", messages: [{"type":"sim","action":"throw","aim":[0,0],"height":1000,"azimuth":0,"distance":0,"spin":[0,6.283185307179586,0]}], viaVerbMsg: true, site: "catch/throwspec.js > export function command(s)", driven: 'page' },
   ...DISTURB_ROWS,
 ];
