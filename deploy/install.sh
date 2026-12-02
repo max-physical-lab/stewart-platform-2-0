@@ -57,7 +57,11 @@ fi
 tmp=$(mktemp "${TMPDIR:-/tmp}/sp2-plist.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 sed -e "s|@HOME@|$HOME|g" -e "s|@SVC@|$svc|g" "$here/launchd/$label.plist.in" > "$tmp" || exit 1
-plutil -lint "$tmp" >/dev/null || { echo "install: the rendered $label plist does not lint" >&2; exit 1; }
+if command -v plutil >/dev/null 2>&1; then  # launchd is macOS only: a host without plutil cannot load the plist anyway, so there is nothing to lint
+  plutil -lint "$tmp" >/dev/null || { echo "install: the rendered $label plist does not lint" >&2; exit 1; }
+else
+  echo "install: no plutil on this host: $label is not linted (launchd is macOS only)" >&2
+fi
 if cmp -s "$tmp" "$dest" && launchctl print "$domain/$label" >/dev/null 2>&1; then
   echo "install: $label is installed and loaded as rendered: nothing to do"
   exit 0

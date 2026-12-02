@@ -130,7 +130,7 @@ else
     for src in "$deploys/$svc" "$deploys/sim" "$deploys/sp2-live"; do
       if [ -e "$src/web/assets/rig.json" ]; then
         say "assets: an APFS clone of $(cd "$src" && pwd -P)"
-        cp -cR "$src/web/assets" "$staging/web/" && { [ ! -d "$src/cad/out" ] || cp -cR "$src/cad/out" "$staging/cad/"; } || exit 1
+        plat_clone "$src/web/assets" "$staging/web/" && { [ ! -d "$src/cad/out" ] || plat_clone "$src/cad/out" "$staging/cad/"; } || exit 1
         assets=cloned
         break
       fi

@@ -7,6 +7,8 @@
 set -u
 lane=${1:-} sha12=${2:-}
 [ -n "$lane" ] && [ -n "$sha12" ] || { echo "usage: sh deploy/harvest-assets.sh <lane dir> <sha12>" >&2; exit 64; }
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/../tools/plat.sh"  # plat_clone: cp -c on macOS, reflinks on Linux
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 deploys=${SP2_DEPLOY_DIR:-$HOME/deploy}
 dest="$deploys/sp2-$sha12"
@@ -19,9 +21,9 @@ for l in "$deploys"/*; do
   fi
 done
 # -H: a lane dir's products may be links to another checkout's (felix-run links the main checkout's): clone the files, never the link
-rm -rf "$dest/web/assets" && cp -cRH "$lane/web/assets" "$dest/web/" || exit 1
+rm -rf "$dest/web/assets" && plat_clone -H "$lane/web/assets" "$dest/web/" || exit 1
 if [ -d "$lane/cad/out" ]; then
-  rm -rf "$dest/cad/out" && cp -cRH "$lane/cad/out" "$dest/cad/" || exit 1
+  rm -rf "$dest/cad/out" && plat_clone -H "$lane/cad/out" "$dest/cad/" || exit 1
 fi
 # the freshness judgement is source/assetsfresh.py's alone (the deploy asks the same). Exit 1 there is a stale product (exit 4 here: rebuild);
 # any other failure is the judge crashing, which is not a reason to rebuild for an hour (exit 1)
