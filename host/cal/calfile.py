@@ -150,8 +150,10 @@ class CalFile:
         # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
         # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
         self.seen: dict[str, int] = {k: int(v.get("rev", 0)) for k, v in self.data.get("host_writes", {}).items() if k in HOST_KEYS}
-        if self.data.get("version") != CALIB_VERSION or "steps" not in self.data:
+        if self.data.get("version") != CALIB_VERSION:
             raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {CALIB_VERSION})")
+        if "steps" not in self.data:  # (the version is this code's: the file is missing its steps, the record of each bring-up step; issue #239)
+            raise ValueError(f"{self.path}: not a bring-up calibration (no 'steps' key: the file has no bring-up steps)")
         if self.data["kind"] != kind:
             raise ValueError(f"{self.path} is a {self.data['kind']} calibration, this is a --{kind} run: one file never mixes them")
 
