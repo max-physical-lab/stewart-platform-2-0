@@ -123,21 +123,24 @@ export function attachGesture(v, loads, hud, picker, router, ctx) {
     const sx = e.clientX - p.x, sy = e.clientY - p.y, sl = Math.hypot(sx, sy) || 1; // the screen's drag (Lift: up is z)
     return levelOf(p.T, { h: h > 1e-9 ? [dx / h, dy / h] : null, s: [sx / sl, -sy / sl] }, sl, p.R, cap, S().lift);
   }
-  function startDrag(p, e) { // past the threshold: a push (a stream), or a wind's drag, which the release sends
+  // past the threshold: a push (a stream), or a wind's drag, which the release sends. A refused start ends the press here (the card
+  // hears it from the hand's refusal too): no level is streamed and no beat is set for a press the host never began
+  function startDrag(p, e) {
     p.pushing = true;
     p.R = picker.radiusPx();
     cancelAnimationFrame(frame);
     frame = 0;
     hud.ring(null);
-    if (S().kind === 'wind') return;
+    if (S().kind === 'wind') return true;
+    if (!hand(() => startMsg(p.T, p.hit.xy))) { if (press === p) endPress(false); return false; }
     p.streaming = true;
-    hand(() => startMsg(p.T, p.hit.xy));
     beat = setInterval(() => { if (p.last && !p.loop) hand(() => streamMsg(p.last)); }, BEAT_MS);
+    return true;
   }
   function drag(p, e) {
     if (!p.pushing) {
       if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < moveThreshold(e.pointerType)) return;
-      startDrag(p, e);
+      if (!startDrag(p, e)) return;
     }
     const s = S(), L = level(p, e), vec = L ? L.vec : [0, 0, 0], frac = L ? L.frac : 0, cap = capOf(p.T, 'stream');
     const Q = p.T.kind === 'torque' ? null : picker.flat(e, p.hit.P.z); // the cursor's projection on the plate's plane
