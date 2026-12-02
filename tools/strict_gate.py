@@ -44,7 +44,9 @@ def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[st
     try:
         proc = subprocess.run(
             ["uv", "run", "basedpyright", "-p", TMP_CONFIG.name, "--outputjson", *targets],
-            cwd=ROOT, capture_output=True, text=True,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
         )
     finally:
         TMP_CONFIG.unlink(missing_ok=True)
@@ -95,8 +97,7 @@ def main(argv: list[str]) -> int:
     pool = tracked_python() if all_files else [f for f in changed if f.endswith(".py") and (ROOT / f).is_file()]
     candidates = sorted({f for f in pool if not covered(f, strict) and not f.startswith(NOT_SOURCE)})
     failed = check_listed(strict, cfg) | check_candidates(candidates, cfg)
-    print(f"strict: {len(strict)} listed paths, {len(candidates)} candidates checked" + (" (failed)" if failed else ""),
-          file=sys.stderr)
+    print(f"strict: {len(strict)} listed paths, {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
     return 1 if failed else 0
 
 

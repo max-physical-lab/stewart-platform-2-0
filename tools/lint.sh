@@ -5,7 +5,6 @@
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
 #   ruff format --check     the .py files changed since origin/main are formatted (line-length: pyproject.toml); the rest of the repo is adopted file by file, never swept (#158)
-#   vulture                 dead code at >= 80 % (pyproject [tool.vulture]; the whitelist tools/vulture_whitelist.py, #161)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
@@ -17,6 +16,7 @@
 #   knip                    no unused export under web/, tests/, tools/ (knip.json; #139): an export nothing imports is dead code
 #   strict typing           tools/strict_gate.py: every path listed in pyproject [tool.basedpyright] strict stays strict-clean on every run,
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
+#   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 lines (baseline shrinks only; #162)
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -59,8 +59,6 @@ if [ -n "$pyfiles" ]; then
 fi
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
-# vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
-step vulture uv run vulture
 # strict typing: the listed paths stay clean and a changed module that passes strict is listed (tools/strict_gate.py, #160)
 if [ -n "$all" ]; then
   step strict uv run python -I tools/strict_gate.py --all
@@ -68,6 +66,8 @@ else
   # shellcheck disable=SC2086 — paths in this repo have no spaces
   step strict uv run python -I tools/strict_gate.py $pyfiles
 fi
+# function size and complexity: no new or grown function over CC 16 or 50 lines (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
+step complexity uv run python -I tools/complexity_gate.py
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright

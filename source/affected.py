@@ -92,8 +92,7 @@ def files() -> frozenset[str]:
 def _strings(tree: ast.AST) -> list[str]:
     """String constants, docstrings and bare string statements left out (prose, not reads)."""
     prose = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
-    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)
-            and id(n) not in prose]
+    return [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in prose]
 
 
 def _text(f: str) -> str | None:
@@ -217,7 +216,51 @@ def versions(base: str, names=DEPFILES) -> tuple[dict[str, str | None], dict[str
     def show(ref: str, f: str) -> str | None:
         r = subprocess.run(["git", "show", f"{ref}:{f}"], cwd=ROOT, capture_output=True, text=True)
         return r.stdout if r.returncode == 0 else None
+
     return ({f: show(old, f) for f in names}, {f: show(new, f) if new else _text(f) for f in names})
+
+
+def _global_reach(base: str, now: set[str], gone: set[str], extra, why: bool) -> tuple[bool, set[str]]:
+    """-> (every test runs, the conftest fixtures the change reaches): a path named as global, or one removed, runs every
+    test; so does a conftest change that is a hook or autouse fixture or module-level code."""
+    if hit := set(extra) & set(GLOBAL) or gone & set(GLOBAL):  # named as a path (the nightly whole suite), or removed
+        if why:
+            print(f"{sorted(hit)}: every test", file=sys.stderr)
+        return True, set()
+    conf = GLOBAL[0]
+    if conf not in now:
+        return False, set()
+    olds, news = versions(base, (conf,))
+    takes = conftest_changed(olds[conf], news[conf])  # type: ignore[assignment]
+    if takes is None:
+        if why:
+            print(f"{conf}: a hook, an autouse fixture or module-level code: every test", file=sys.stderr)
+        return True, set()
+    if why:
+        print(f"{conf}: fixtures {sorted(takes)}", file=sys.stderr)
+    return False, takes
+
+
+def _dep_impact(base: str, touched: set[str], tests: list[str], why: bool) -> tuple[bool, set[str], list[str]]:
+    """-> (every test runs, the files the dependency change adds to `touched`, the smoke tests it adds)."""
+    change = impact(*versions(base))
+    if why:
+        print(f"{sorted(touched & set(DEPFILES))}: {'every test' if change.everything else sorted(change.packages)}{' + smoke' if change.smoke else ''}", file=sys.stderr)
+    if change.everything:
+        return True, set(), []
+    return False, change.touched(files()), [t for t in SMOKE if change.smoke and t in tests]
+
+
+def _near(t: str, touched: set[str], takes: set[str], ix, fx, memo) -> dict[str, int]:
+    """The changed files test `t` is near, with its distance to each (1 for a named glob or a conftest fixture it takes)."""
+    dist = deps(t, ix, fx, memo)
+    near = {f: dist[f] for f in touched if f in dist}
+    tree = ast.parse((ROOT / t).read_text())
+    decl = _declared(tree)
+    near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
+    if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
+        near[GLOBAL[0]] = 1
+    return near
 
 
 def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[str]:
@@ -227,37 +270,17 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     now |= set(extra) | products_changed()
     ix = Index(files() | gone)
     tests = sorted(f for f in files() if re.fullmatch(r"tests/test_[^/]*\.py", f))
-    takes: set[str] = set()  # conftest fixtures a change reaches: their takers are at distance 1
-    if hit := set(extra) & set(GLOBAL) or gone & set(GLOBAL):  # named as a path (the nightly whole suite), or removed
-        if why:
-            print(f"{sorted(hit)}: every test", file=sys.stderr)
+    every, takes = _global_reach(base, now, gone, extra, why)
+    if every:
         return tests
-    if (conf := GLOBAL[0]) in now:
-        olds, news = versions(base, (conf,))
-        if (takes := conftest_changed(olds[conf], news[conf])) is None:  # type: ignore[assignment]
-            if why:
-                print(f"{conf}: a hook, an autouse fixture or module-level code: every test", file=sys.stderr)
-            return tests
-        if why:
-            print(f"{conf}: fixtures {sorted(takes)}", file=sys.stderr)
     touched, fx, memo, out, deeper, smoke = now | gone, fixtures(ix), {}, [], 0, []
     if touched & set(DEPFILES):
-        change = impact(*versions(base))
-        if why:
-            print(f"{sorted(touched & set(DEPFILES))}: {'every test' if change.everything else sorted(change.packages)}"
-                  f"{' + smoke' if change.smoke else ''}", file=sys.stderr)
-        if change.everything:
+        every, added, smoke = _dep_impact(base, touched, tests, why)
+        if every:
             return tests
-        touched |= change.touched(files())
-        smoke = [t for t in SMOKE if change.smoke and t in tests]
+        touched |= added
     for t in tests:
-        dist = deps(t, ix, fx, memo)
-        near = {f: dist[f] for f in touched if f in dist}
-        tree = ast.parse((ROOT / t).read_text())
-        decl = _declared(tree)
-        near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
-        if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
-            near[GLOBAL[0]] = 1
+        near = _near(t, touched, takes, ix, fx, memo)
         if not near:
             continue
         d = min(near.values())
@@ -268,8 +291,7 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
         if why:
             print(f"  {d}  {t}  <- {', '.join(sorted(near, key=near.__getitem__)[:3])}", file=sys.stderr)
     if why:
-        print(f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper",
-              file=sys.stderr)
+        print(f"{len(out)} test files within {depth} of {len(touched)} changed files; {deeper} more deeper", file=sys.stderr)
     return sorted({*out, *smoke})
 
 
@@ -311,8 +333,7 @@ def record(path: Path, junit: Path | None, c_units_failed: bool) -> bool:
             return False
         failed = found
     path.parent.mkdir(parents=True, exist_ok=True)
-    durable.replace_file(path, (json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed),
-                                            "c_units": c_units_failed}, indent=1) + "\n").encode())
+    durable.replace_file(path, (json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed), "c_units": c_units_failed}, indent=1) + "\n").encode())
     return True
 
 
@@ -334,8 +355,7 @@ def heavy(tests: list[str]) -> bool:
     ix = Index(files())
     fx = fixtures(ix)
     for t in tests:
-        seen, todo = set(), [t, *(f for n in _names(ast.parse((ROOT / t).read_text())) for f in fx.get(n, ())
-                                   if f.endswith(".py"))]
+        seen, todo = set(), [t, *(f for n in _names(ast.parse((ROOT / t).read_text())) for f in fx.get(n, ()) if f.endswith(".py"))]
         while todo:
             if (f := todo.pop()) not in seen and (text := _text(f)) is not None:
                 seen.add(f)
@@ -372,8 +392,7 @@ def main(argv: list[str]) -> None:
     if argv[:1] == ["--record"]:
         path, junit, c = argv[1:4]
         if not record(Path(path), Path(junit) if junit else None, int(c) != 0):
-            print(f"source.affected --record: no complete report at {junit!r} (or an unmapped failure): the state stays",
-                  file=sys.stderr)
+            print(f"source.affected --record: no complete report at {junit!r} (or an unmapped failure): the state stays", file=sys.stderr)
             sys.exit(1)
         return
     p = argparse.ArgumentParser(prog="python -m source.affected")
