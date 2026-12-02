@@ -45,11 +45,11 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     live: Any = real_live(None, lambda msg: None)
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
-    live._out, live._stopped_here, live._stop_epoch, live._admitted = said.append, set(), 0, {}
-    live._stops, live._wake, live._stop = threading.Lock(), threading.Event(), threading.Event()
+    live._out, live._stopped_here, live.stops.epoch, live.stops.admitted = said.append, set(), 0, {}
+    live.stops.lock, live._wake, live._stop = threading.Lock(), threading.Event(), threading.Event()
     live._cmd = threading.local()
     live._guarded = lambda fn, name: fn
-    live._stop_queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append(
+    live.stops.queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append(
         {"type": "refused", "to": p, "re": m["type"], "message": why}), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
@@ -59,14 +59,14 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
 def _drain(live, timeout: float = 5.0) -> None:
     """Waits until the stop calls have all run (the stop thread ends when nothing waits)."""
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and live._stop_queue._busy:
+    while time.monotonic() < deadline and live.stops.queue._busy:
         time.sleep(0.005)
 
 
 def test_a_power_stop_behind_a_script_stop_runs_too(monkeypatch):
     live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"})
-    live._stop_queue.submit(("stopScript", None), 1, STOP_SCRIPT)
-    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)
+    live.stops.queue.submit(("stopScript", None), 1, STOP_SCRIPT)
+    live.stops.queue.submit(("power", "stop"), 2, POWER_STOP)
     _drain(live)
     assert [r[1:] for r in ran] == [("stopScript", None), ("power", "stop")], "the E-stop is never the one dropped"
     assert said == [{"type": "refused", "to": 1, "re": "stopScript", "message": "Stop: no script is running"}]
@@ -74,8 +74,8 @@ def test_a_power_stop_behind_a_script_stop_runs_too(monkeypatch):
 
 def test_a_script_stop_behind_a_power_stop_runs_too(monkeypatch):
     live, ran, said = _live(monkeypatch)
-    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)
-    live._stop_queue.submit(("stopScript", None), 1, STOP_SCRIPT)
+    live.stops.queue.submit(("power", "stop"), 2, POWER_STOP)
+    live.stops.queue.submit(("stopScript", None), 1, STOP_SCRIPT)
     _drain(live)
     assert [r[1:] for r in ran] == [("power", "stop"), ("stopScript", None)] and said == []
 
@@ -83,9 +83,9 @@ def test_a_script_stop_behind_a_power_stop_runs_too(monkeypatch):
 def test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one(monkeypatch):
     gate = threading.Event()
     live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, gate=gate)
-    live._stop_queue.submit(("power", "stop"), 1, POWER_STOP)
-    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)  # joins the waiting call
-    live._stop_queue.submit(("power", "stop"), 3, POWER_STOP)
+    live.stops.queue.submit(("power", "stop"), 1, POWER_STOP)
+    live.stops.queue.submit(("power", "stop"), 2, POWER_STOP)  # joins the waiting call
+    live.stops.queue.submit(("power", "stop"), 3, POWER_STOP)
     gate.set()
     _drain(live)
     assert len(ran) == 2, "one running (page 1), one waiting for pages 2 and 3: at most one waiting call per kind"
@@ -162,9 +162,9 @@ def test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts
 
 def test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run(monkeypatch):
     live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"}, silent=0.2)
-    live._stop_queue.submit(("power", "stop"), 1, POWER_STOP)
+    live.stops.queue.submit(("power", "stop"), 1, POWER_STOP)
     time.sleep(0.05)  # the power call is running
-    live._stop_queue.submit(("stopScript", None), 2, STOP_SCRIPT)
+    live.stops.queue.submit(("stopScript", None), 2, STOP_SCRIPT)
     _drain(live)
     assert [r[1:] for r in ran] == [("power", "stop"), ("stopScript", None)]
     assert said == [{"type": "refused", "to": 2, "re": "stopScript", "message": "Stop: no script is running"}]
@@ -189,7 +189,7 @@ def test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once(monkeypatch):
     t = threading.Thread(target=live._commands, daemon=True)
     t.start()
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and not (live.inbox.empty() and not live._stop_queue._busy):
+    while time.monotonic() < deadline and not (live.inbox.empty() and not live.stops.queue._busy):
         time.sleep(0.01)
     live._stop.set()
     live._wake.set()

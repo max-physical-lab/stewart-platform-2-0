@@ -60,12 +60,12 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
 
     threading.Thread(target=page_stop, daemon=True).start()
     deadline = time.monotonic() + 0.2
-    while live._stop_epoch != 1 and time.monotonic() < deadline:
+    while live.stops.epoch != 1 and time.monotonic() < deadline:
         time.sleep(0.005)
     admitted_in = time.monotonic() - t0
-    assert live._stop_epoch == 1, f"the Stop was not admitted within 0.2 s with the engine lock held (admitted_in={admitted_in:.3f})"
+    assert live.stops.epoch == 1, f"the Stop was not admitted within 0.2 s with the engine lock held (admitted_in={admitted_in:.3f})"
     assert live.session.host.trim_frozen is True, "the Stop's freeze was not written while the engine's lock was held"
-    assert live.stop_pending() is True, "the Stop's token was not taken at admission"
+    assert live.stops.pending() is True, "the Stop's token was not taken at admission"
     assert done.wait(0.2), "command() did not return promptly while the engine lock was held"
     deadline = time.monotonic() + 0.2
     while not sent and time.monotonic() < deadline:
@@ -93,33 +93,35 @@ def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_dri
     live = real_live(None, said.append)
     live.policy = verbs.policy_for("real")
     live.vision = None
-    live._stop_queue = StopQueue(run=lambda msg: live._run_stop(msg), answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    live.stops.queue = StopQueue(run=live.stops._run_stop, answer=lambda p, m, why: None, start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     live._run = lambda page, msg, epoch=None: (gate.wait(2.0), None)[1]  # the Stop's state: applied when the test sets the gate
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     assert live.command({"type": "stopScript"}, page=1) is True
-    assert live.stop_pending() is True, "a stopScript took no pending token"
+    assert live.stops.pending() is True, "a stopScript took no pending token"
     assert live.command({"type": "script", "action": "run"}, page=2) is False, "a drive was admitted while the stopScript's state was pending"
     gate.set()
     deadline = time.monotonic() + 2.0
-    while live.stop_pending() and time.monotonic() < deadline:
+    while live.stops.pending() and time.monotonic() < deadline:
         time.sleep(0.01)
-    assert live.stop_pending() is False, "the stopScript's token was not given back once its state was applied"
+    assert live.stops.pending() is False, "the stopScript's token was not given back once its state was applied"
 
 
 def test_a_thaw_is_refused_once_a_stop_came_since_the_start_or_while_a_stop_is_pending():
     """Round 10: the drive's (and start_trial's) thaw is kept only if no Stop was admitted since the epoch the start took and none is pending:
     the freeze a Stop wrote is never cleared by a start that began before that Stop (the thaw is ordered by the admission lock)."""
-    from host.served.realstopgate import StopGate
+    from tests.livestub import stops_for
 
     host = SimpleNamespace(trim_frozen=True)
-    live = SimpleNamespace(session=SimpleNamespace(host=host), _stops=threading.Lock(), _stop_epoch=1, _stop_tokens=0)
-    StopGate.thaw_if_no_stop(cast(Any, live), 0)  # a Stop came after the start's epoch
+    live = SimpleNamespace(session=SimpleNamespace(host=host))
+    live.stops = stops_for(live)
+    live.stops.epoch = 1
+    live.stops.thaw_if_no_stop(0)  # a Stop came after the start's epoch
     assert host.trim_frozen is True, "a start that began before a Stop thawed its freeze"
-    live._stop_tokens = 1
-    StopGate.thaw_if_no_stop(cast(Any, live), 1)  # no Stop since, but one is pending
+    live.stops.tokens = 1
+    live.stops.thaw_if_no_stop(1)  # no Stop since, but one is pending
     assert host.trim_frozen is True, "a start thawed while a Stop was pending"
-    live._stop_tokens = 0
-    StopGate.thaw_if_no_stop(cast(Any, live), 1)
+    live.stops.tokens = 0
+    live.stops.thaw_if_no_stop(1)
     assert host.trim_frozen is False, "a start with no Stop since did not thaw the freeze"
 
 
@@ -127,7 +129,7 @@ def test_a_thaw_is_refused_once_a_stop_came_since_the_start_or_while_a_stop_is_p
 def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch):
     """Round 10: a Stop admitted after start_trial's check and before its thaw (here inside `ready()`, a step before the thaw) keeps the
     freeze: the thaw is skipped (thaw_if_no_stop), and the Stop's trailing hold ends the trial, not a thaw that clears the Stop's freeze."""
-    from typing import Any, cast
+    from typing import Any
 
     import numpy as np
 
@@ -138,7 +140,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
     holder: dict[str, Any] = {}
 
     def ready():  # a step before the thaw: a Stop is admitted here (its freeze and epoch bump; the admission lock is free)
-        holder["live"]._stop_epoch += 1
+        holder["live"].stops.epoch += 1
         h.trim_frozen = True
         return (SimpleNamespace(home=np.zeros(6)),)
 
@@ -156,7 +158,7 @@ def test_a_stop_admitted_while_a_start_is_building_keeps_the_freeze(monkeypatch)
 def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
     """Round 10: the same for drive: a Stop admitted between the drive's check and its thaw (here inside the recording's attach, a step before
     the thaw) keeps the freeze."""
-    from typing import Any, cast
+    from typing import Any
 
     from host.served import reallive
     from tests.test_stop_trim_freeze import _live
@@ -166,7 +168,7 @@ def test_a_stop_admitted_while_a_drive_installs_keeps_the_freeze():
 
     class _Rec:
         def attach(self, host, machine, runner):  # a step before the thaw: a Stop is admitted here
-            holder["live"]._stop_epoch += 1
+            holder["live"].stops.epoch += 1
             host.trim_frozen = True
 
     live = _live(cast(Any, h))

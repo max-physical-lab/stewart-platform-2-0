@@ -40,7 +40,7 @@ def _stop_state(live, leg) -> None:
     except ValueError as e:
         live._out({"type": "error", "message": str(e)})
     finally:
-        live.give_stop_token()
+        live.stops.give_token()
 
 
 def power(live, msg: dict) -> None:
@@ -51,7 +51,7 @@ def power(live, msg: dict) -> None:
             raise ValueError("power recover: this machine is not a crank-level rig")
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the recovery, even when it waited on the lock: check_stop)
         with live.crank.lock:
-            live.check_stop(epoch)
+            live.stops.check(epoch)
             live.crank.note = rigverbs.run(live.crank, "recover", msg)
         return
     leg = msg.get("leg")
@@ -63,12 +63,12 @@ def power(live, msg: dict) -> None:
         if action == "stop":  # (the Stop is pending from its admission: RealLive.command's token, given back when its state is applied)
             live.crank.request_stop("operator (page)")  # the G474 is told before any wait on the engine's lock (request_stop)
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
-                live.take_stop_token()  # the thread's own: pending until the state is applied (it gives it back)
+                live.stops.take_token()  # the thread's own: pending until the state is applied (it gives it back)
                 try:
                     threading.Thread(target=live._guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
                                      name="crank-stop-state").start()
                 except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
-                    live.give_stop_token()
+                    live.stops.give_token()
                     raise
                 return
             try:

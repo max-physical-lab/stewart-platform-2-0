@@ -221,21 +221,21 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         from host.calrun import caltrim  # the platform rig's trim: an increment taken in any state (user 11-30)  # lazy: keeps host.server startup unchanged
 
         epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the increment: checked under the runner's lock)
-        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.check_stop(epoch))
+        return caltrim.trim(live, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.check(epoch))
     if live.crank is None:
         raise ValueError(f"calrun.{action}: this machine is not a crank-level rig")
     eng = live.crank
     if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
         epoch = live.admitted_epoch()
-        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.check_stop(epoch),
-                    admission=getattr(live, "_stops", None))
+        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.check(epoch),
+                    admission=getattr(getattr(live, "stops", None), "lock", None))
     if action == "current":  # likewise (see current)
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.
     # The tick stalls for that write (the known stall: see calwrites.zero_apply)
     epoch = live.admitted_epoch()  # (a Stop admitted after this zero.apply voids it: checked under the lock, before anything is written)
     with eng.lock:
-        live.check_stop(epoch)
+        live.stops.check(epoch)
         if msg.get("source") == "skip":
             if skip is None:
                 raise ValueError("zero.apply source skip: no skip writer on this path")

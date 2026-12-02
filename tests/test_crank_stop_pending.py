@@ -63,7 +63,7 @@ def _live(monkeypatch, eng: _Eng, start=None):
     live.inbox = reallive.Inbox(live.policy)
     live.crank, live.rig_kind = eng, "crank-level"
     live.vision = None
-    live._stop_queue = StopQueue(run=lambda msg: live._run_stop(msg), answer=lambda p, m, why: said.append({"to": p, "why": why}),
+    live.stops.queue = StopQueue(run=live.stops._run_stop, answer=lambda p, m, why: said.append({"to": p, "why": why}),
                                  start=start or (lambda fn: threading.Thread(target=fn, daemon=True).start()))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "run", lambda live_, page, msg: powerverb.power(live_, msg))
@@ -92,10 +92,10 @@ def test_the_pending_stop_refuses_drives_until_its_state_is_applied(monkeypatch)
     assert live.command(drive, page=2) is False, "a drive was accepted while the Stop waited for the G474"
     gate.set()
     for _ in range(500):  # the Stop's call ends (its token given back): drives are admitted again
-        if eng.stops == 1 and not live.stop_pending():
+        if eng.stops == 1 and not live.stops.pending():
             break
         time.sleep(0.01)
-    assert live.stop_pending() is False, "the Stop's admission was never given back"
+    assert live.stops.pending() is False, "the Stop's admission was never given back"
     assert live.command(drive, page=2) is True, "a drive after the applied Stop was refused"
 
 
@@ -113,7 +113,7 @@ def test_two_crank_stops_keep_the_drives_refused_until_both_are_applied(monkeypa
     assert live.command(drive, page=3) is False, "the first Stop's end let a drive in while the second Stop was still pending"
     gates[1].set()
     for _ in range(500):
-        if not live.stop_pending():
+        if not live.stops.pending():
             break
         time.sleep(0.01)
     assert live.command(drive, page=3) is True
@@ -125,8 +125,8 @@ def test_a_joined_stop_gives_its_token_back_at_once(monkeypatch):
     live, _ = _live(monkeypatch, _Eng(), start=lambda fn: None)  # nothing runs: the first Stop waits, the second joins it
     assert live.command(dict(STOP), page=1) is True
     assert live.command(dict(STOP), page=2) is True
-    live._stop_queue._loop()  # the waiting call runs (here, on this thread): one run, one give-back
-    assert live.stop_pending() is False, "a joined Stop's token was never given back"
+    live.stops.queue._loop()  # the waiting call runs (here, on this thread): one run, one give-back
+    assert live.stops.pending() is False, "a joined Stop's token was never given back"
     assert live.command(_drive_msg(), page=3) is True
 
 
@@ -152,12 +152,12 @@ def test_a_busy_lock_stop_is_pending_until_its_thread_applies_it_and_returns_bou
     elapsed = time.monotonic() - t0
     assert sent and sent[0] - t0 < 0.1, "the G474 was not told at once"
     assert elapsed < 0.3 + powerverb.STOP_WAIT_S + 0.3, f"the power Stop returned after {elapsed:.2f} s: not bounded by the reply and the wait"
-    assert live.stop_pending() is True, "a Stop waiting for the lock is not pending until it is applied"
+    assert live.stops.pending() is True, "a Stop waiting for the lock is not pending until it is applied"
     release.set()
     for t in threading.enumerate():
         if t.name == "crank-stop-state":
             t.join(5)
-    assert live.stop_pending() is False, "the waiting Stop's thread did not give its pending state back"
+    assert live.stops.pending() is False, "the waiting Stop's thread did not give its pending state back"
     assert eng.applied == ["stop"], "the waiting Stop was not applied"
 
 
@@ -214,5 +214,5 @@ def test_a_stop_thread_that_does_not_start_gives_its_token_back_and_the_verb_is_
     monkeypatch.setattr(powerverb.threading, "Thread", NoStart)
     with pytest.raises(RuntimeError, match="can't start new thread"):
         powerverb.power(live, dict(STOP))
-    assert live.stop_pending() is False, "a Stop whose thread never started stays pending"
+    assert live.stops.pending() is False, "a Stop whose thread never started stays pending"
     release.set()

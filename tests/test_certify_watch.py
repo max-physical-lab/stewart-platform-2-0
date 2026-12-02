@@ -90,6 +90,8 @@ def _live(monkeypatch, frames, worker):
     live = SimpleNamespace(session=s, completed=0.0, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None,
                            drive=lambda *a, **k: ref.setdefault("driven", []).append(a))
     ref["live"] = live
+    from tests.livestub import stops_for  # lazy: the Stop admission for the stub (RealLive.stops)
+    live.stops = stops_for(live)
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: worker)
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live: None)
     monkeypatch.setattr(realscripts, "ScriptRun", type("ScriptRun", (), {"__init__": lambda self, *a, **k: None}))
@@ -287,16 +289,16 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
     live: Any = real_live(None, lambda msg: None)  # (a stub: the attributes command reads, set here)
     started: list = []
-    live.policy, live._stop_epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
-    live._stops, live._wake = threading.Lock(), threading.Event()
+    live.policy, live.stops.epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
+    live.stops.lock, live._wake = threading.Lock(), threading.Event()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
-    live._admitted, live._cmd = {}, threading.local()
-    live._stop_queue = SimpleNamespace(submit=lambda key, page, msg: started.append(msg["type"]))
+    live.stops.admitted, live._cmd = {}, threading.local()
+    live.stops.queue = SimpleNamespace(submit=lambda key, page, msg: started.append(msg["type"]))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     assert live.command({"type": "stopScript"}, 1) is True
-    assert started == ["stopScript"] and live._stop_epoch == 1
+    assert started == ["stopScript"] and live.stops.epoch == 1
     assert live.command({"type": "script", "name": "excite"}, 1) is True
-    assert started == ["stopScript"] and live._stop_epoch == 1, "a start is queued, not a Stop"
+    assert started == ["stopScript"] and live.stops.epoch == 1, "a start is queued, not a Stop"
 
 
 @pytest.mark.parametrize("err", [ValueError("cancelled before it started"), RuntimeError("worker stopped")])

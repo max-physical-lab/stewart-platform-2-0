@@ -9,7 +9,8 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.served.realstopgate import StopGate
+from host.served.stopadmission import TrimFreeze
+from tests.livestub import stops_for
 
 from core import paths
 from host.camera import visiontrim
@@ -84,7 +85,6 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     """The probe (scratchpad probe_after_stop_test): a settled Hold, a Stop admitted (the real admission hook), then a trim increment
     taken without a check (a Follow increment that got past the epoch). The held machine's sent angles stay put for 800 ticks."""
     from host.cal import calib
-    from host.served import reallive
     from tests.calfixtures import write_cal_file
     from tests.test_host_trim import run
 
@@ -95,7 +95,7 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     live = SimpleNamespace(session=s, vision=None)
     hold = Hold(h.setpoint.copy())
     run(h, 50, hold)  # settled in Hold (what a Stop leaves)
-    reallive.RealLive._stop_everything_trim(cast(Any, live))  # the Stop's admission hook: Follow closed, the trim frozen
+    TrimFreeze(live).close_and_freeze()  # the Stop's admission hook: Follow closed, the trim frozen
     assert h.trim_frozen is True
     caltrim.trim(live, 2, 0.5)  # an increment with no check (past the epoch): the zero moves, the held machine must not
     caltrim.flush()
@@ -127,7 +127,7 @@ def test_a_stop_during_a_drive_holds_the_trim_through_the_drive_window_and_the_h
     from host.session.host import Hold
 
     h, drive = _drive_host(rig_json, 0.05)
-    h.trim_frozen = True  # the Stop's admission (reallive._stop_everything_trim)
+    h.trim_frozen = True  # the Stop's admission (TrimFreeze.close_and_freeze)
     sent = run(h, 20, drive)  # still driving until the reply
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6)), "the trim moved in the drive window after a Stop"
     sent += run(h, 800, Hold(h.setpoint.copy()))
@@ -146,8 +146,8 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
     stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=h), check_stop=lambda e: None,
-                           started_by=None, recording=None, _stop_epoch=0, _stops=threading.Lock(), _stop_tokens=0)
-    stub.thaw_if_no_stop = lambda epoch: StopGate.thaw_if_no_stop(cast(Any, stub), epoch)
+                           started_by=None, recording=None)
+    stub.stops = stops_for(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
     run(h, 200, drive)
     assert h.trim is not None and np.abs(h.trim).max() > 0, "a new drive did not move the trim: the freeze outlived its Stop"
@@ -191,10 +191,10 @@ def _live(h, *, ready=None, epoch: int = 0):
                         host=h, mode="idle", require_on=lambda: None, log=SimpleNamespace(add=lambda *a, **k: None),
                         ready=ready or unready, machine=None)
     live = SimpleNamespace(session=s, started_by=None, recording=None, trial=None, meter=None, trial_mark=None, hold_tap=None,
-                           completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch, _stop_epoch=epoch,
+                           completed=0.0, _out=lambda m: None, check_stop=lambda e: None, admitted_epoch=lambda: epoch,
                            lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
-    live._stops, live._stop_tokens = threading.Lock(), 0  # the admission lock and the pending Stops (realstopgate)
-    live.thaw_if_no_stop = lambda epoch: StopGate.thaw_if_no_stop(cast(Any, live), epoch)
+    live.stops = stops_for(live)
+    live.stops.epoch = epoch
     for name in ("drive", "start_trial", "hold"):
         setattr(live, name, (lambda n: (lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k)))(name))
     return live
@@ -255,10 +255,11 @@ def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_
     seen: dict = {}
     done = threading.Event()
     live = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
-                                                   calib=SimpleNamespace(rev=None)), _stops=threading.Lock())
+                                                   calib=SimpleNamespace(rev=None)))
+    live.stops = stops_for(live)
 
     def stop_admission():
-        with live._stops:
+        with live.stops.lock:
             seen["cal_at_admission"] = live.session.host.cal
         done.set()
 
@@ -290,7 +291,7 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
     live = real_live(session, lambda msg: None)
     live.policy = verbs.policy_for("real")
     live.vision = None
-    live._stop_queue = StopQueue(run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)  # (the Stop's call is not the test's)
+    live.stops.queue = StopQueue(run=lambda msg: None, answer=lambda p, m, why: None, start=lambda fn: None)  # (the Stop's call is not the test's)
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     runner_lock.acquire()  # a drive's install (or a zero) holds the runner's lock
     try:
@@ -298,7 +299,7 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
         t.start()
         t.join(30)  # the runner's lock stays held until finally: a Stop that waited for it would still be alive here
         assert not t.is_alive(), "the Stop's admission waited for the runner's lock"
-        assert host.trim_frozen is True and live._stop_epoch == 1, "the Stop was not admitted and frozen while the runner's lock was held"
+        assert host.trim_frozen is True and live.stops.epoch == 1, "the Stop was not admitted and frozen while the runner's lock was held"
     finally:
         runner_lock.release()
 

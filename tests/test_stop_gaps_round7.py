@@ -31,17 +31,17 @@ def test_a_stop_freezes_and_closes_before_its_epoch_is_bumped(monkeypatch):
     assert policy.key(stop_msg) in verbs.stop_now_keys(), "the probe message is not a Stop"
     seen: list[int] = []
     live: Any = real_live(None, lambda msg: None)
-    live._stop_epoch, live._stops, live._admitted, live._stopped_here = 0, threading.Lock(), {}, set()
+    live.stops.epoch, live.stops.lock, live.stops.admitted, live._stopped_here = 0, threading.Lock(), {}, set()
     live._wake = threading.Event()
     live.policy = policy
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
-    live._stop_queue = SimpleNamespace(submit=lambda *a, **k: True)
+    live.stops.queue = SimpleNamespace(submit=lambda *a, **k: True)
     live._out = lambda m: None
-    live._stop_everything_trim = lambda: seen.append(live._stop_epoch)  # the epoch at the moment the freeze and close run
+    live.stops._trim.close_and_freeze = lambda: seen.append(live.stops.epoch)  # the epoch at the moment the freeze and close run
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
     assert live.command(stop_msg, page=1) is True
     assert seen == [0], "the freeze and close ran after the epoch was bumped (a Follow admitted between would see the new epoch)"
-    assert live._stop_epoch == 1
+    assert live.stops.epoch == 1
 
 
 def _store_ok(monkeypatch) -> None:

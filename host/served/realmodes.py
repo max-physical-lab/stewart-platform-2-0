@@ -126,7 +126,7 @@ def start(live, page, msg: dict) -> None:
             raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
         mode = automodes.build(ctx, p.request.mode, way)
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
-            live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
+            live.stops.check(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
             automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
             s.host.mode = mode
             s.mode = p.request.mode

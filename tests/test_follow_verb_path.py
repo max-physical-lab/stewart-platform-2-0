@@ -48,7 +48,7 @@ def _dispatch(vision: Any, msg: dict, *, crank: Any = None) -> None:
 
     live: Any = real_live(None, lambda msg: None)  # the served machine's own admission methods (admitted_epoch, check_stop, admission_guard)
     live.vision, live.crank, live.session = vision, crank, vision.live.session
-    live._stop_epoch, live._stops, live._cmd = 0, threading.Lock(), threading.local()
+    live.stops.epoch, live.stops.lock, live._cmd = 0, threading.Lock(), threading.local()
     live.lease, live.policy = None, verbs.policy_for("real")
     realcmd.run(live, 1, msg)
 
@@ -86,14 +86,14 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     live.vision, live.crank = None, None
     live.session = SimpleNamespace(runner=SimpleNamespace(lock=_t.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False),
                                    calib=SimpleNamespace(rev=None), geom=None)
-    live._stop_epoch, live._stops, live._cmd = 0, _t.Lock(), _t.local()
+    live.stops.epoch, live.stops.lock, live._cmd = 0, _t.Lock(), _t.local()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     handler = verbs.handler_for(calhandlers.REAL, msg)
     row = verbs.find(msg)
     assert handler is not None and row is not None and row.name == "calrun.trim"
     # the command is admitted at stop count 0 (its _run sets the thread's epoch); a Stop lands before the write takes the lock
     live._cmd.epoch = 0
-    live._stop_epoch = 1
+    live.stops.epoch = 1
     with pytest.raises(ValueError, match="Stop"):
         handler(live, 1, msg)
     assert live.session.host.cal is None, "a trim a Stop voided changed the zero"

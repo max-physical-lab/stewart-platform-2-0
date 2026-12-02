@@ -23,7 +23,7 @@ def script(live, page, msg: dict) -> None:
         raise ValueError("script: record is the platform's; the crank-level rig's runs are filed by the engine (runs_dir)")
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids the run, even when it waited on the lock: check_stop)
     with live.crank.lock:
-        live.check_stop(epoch)
+        live.stops.check(epoch)
         live.crank.note = rigverbs.script(live.crank, msg)
 
 

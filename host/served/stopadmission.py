@@ -1,0 +1,143 @@
+"""The served machine's Stop admission (host/served/reallive.py owns one, `RealLive.stops`): the Stop count, the pending Stop tokens and the
+epochs of the admitted commands, under one lock (`lock`, the admission lock), and a Stop's two effects at admission (the trim's freeze and
+Follow's close), made through the `trim` collaborator the session gives. It reads no other state and takes no other lock: a caller that holds
+the engine's or the runner's lock takes `lock` inside it, never the reverse (a Stop's admission waits for nothing else)."""
+
+from __future__ import annotations
+
+import threading
+from typing import Any, Callable, Protocol
+
+from host.served.realstops import StopQueue
+
+PENDING_WHY = "a Stop is still being applied: the machine is stopping; send it again once it has stopped"
+
+
+class Trim(Protocol):
+    """The trim's side of a Stop: closed and frozen at admission, thawed by a new drive's install, read by Follow's on."""
+
+    def close_and_freeze(self) -> None: ...
+
+    def thaw(self) -> None: ...
+
+    def frozen(self) -> bool: ...
+
+
+class TrimFreeze:
+    """The trim's side of a Stop (stopadmission.Trim): Follow is closed and the host's trim frozen where it is, at a Stop's admission (under the
+    admission lock); a new drive's install thaws the trim. The session's fields are read here, not in the admission."""
+
+    def __init__(self, live):
+        self._live = live
+
+    def close_and_freeze(self) -> None:
+        vision, session = getattr(self._live, "vision", None), getattr(self._live, "session", None)  # (a test stub may have neither)
+        if vision is not None:
+            vision.set_follow(False)
+        if session is not None:
+            session.host.trim_frozen = True
+
+    def thaw(self) -> None:
+        self._live.session.host.trim_frozen = False
+
+    def frozen(self) -> bool:
+        return self._live.session.host.trim_frozen
+
+
+class StopAdmission:
+    """`epoch`: the Stops admitted so far. `tokens`: the Stops admitted and not yet applied (a token per Stop call, given back when its state is
+    applied); a driving command is refused while any is pending. `admitted`: id(msg) -> the epoch a queued command was admitted under."""
+
+    def __init__(self, trim: Trim, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None],
+                 start: Callable[[Callable[[], None]], None]):
+        self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
+        self.epoch = 0
+        self.tokens = 0
+        self.admitted: dict[int, int] = {}
+        self._trim = trim
+        self.queue = StopQueue(run=self._run_stop, answer=answer, start=start)  # the Stops' calls: each run gives its token back
+        self._run = run
+
+    def submit_stop(self, kind: Any, page: Any, msg: dict) -> None:
+        """A Stop's call on the queue. The caller holds the Stop's token; a Stop that joins a waiting call gives its own back at once."""
+        if not self.queue.submit(kind, page, msg):
+            self.give_token()
+
+    def _run_stop(self, msg: dict) -> str | None:
+        """One Stop call's run, then its token given back (applied by then, or handed on to a thread that gives it back)."""
+        try:
+            return self._run(msg)
+        finally:
+            self.give_token()
+
+    def pending(self) -> bool:
+        """A Stop is admitted but its state is not applied yet: a driving command is refused (`admit`)."""
+        return self.tokens > 0
+
+    def take_token(self) -> None:
+        """A pending token for a Stop's state that is handed on (a busy lock's thread, powerverb): given back by `give_token`."""
+        with self.lock:
+            self.tokens += 1
+
+    def give_token(self) -> None:
+        with self.lock:
+            self.tokens -= 1
+
+    def admit(self, key: Any, kind: Any, is_stop: bool, msg: dict, drives: frozenset) -> str | None:
+        """A command's admission: a driving command is refused while a Stop is pending (its token is taken with the Stop's epoch bump, so a drive
+        checked before the Stop cannot be admitted after it: round 9 BLOCK 2). A Stop closes Follow and freezes the trim FIRST, then bumps the
+        epoch and takes its token; the token and the bump happen even when the close raises (round 10 B6: a Stop never disappears). Returns the
+        refusal's words, or None when admitted (`admitted` holds its epoch)."""
+        with self.lock:
+            if not is_stop and self.tokens > 0 and msg.get("type") in drives:
+                return PENDING_WHY
+            if is_stop:
+                try:
+                    self._trim.close_and_freeze()
+                finally:
+                    self.epoch += 1
+                    self.tokens += 1
+            self.admitted[key] = self.epoch
+        return None
+
+    def take_admitted(self, key: int) -> int | None:
+        """The epoch a queued command was admitted under (taken off the table by its run)."""
+        with self.lock:
+            return self.admitted.pop(key, None)
+
+    def drop_admitted(self, key: int) -> None:
+        with self.lock:
+            self.admitted.pop(key, None)
+
+    def admitted_epoch(self, command_epoch: int | None) -> int:
+        """The Stop count a command was admitted under: what a start checks its certification against, so a Stop that came after the command
+        was admitted voids it. None (a thread that runs no command): the current count."""
+        return self.epoch if command_epoch is None else command_epoch
+
+    def check(self, epoch: int | None) -> None:
+        """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
+        followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""
+        if epoch is not None and epoch != self.epoch:
+            raise ValueError("not run: a Stop came while it was certified")
+
+    def admission_guard(self, epoch: int | None, fn):
+        """`fn` under the admission lock with the Stop check: a Stop's admission takes that lock too, so a Follow turned on here is either before
+        the Stop's close (which then closes it) or refused (the Stop came first)."""
+        with self.lock:
+            self.check(epoch)
+            return fn()
+
+    def follow_on(self, set_follow, who, client) -> None:
+        """Vision Follow turned on (calrun.vision.follow, under `admission_guard`): refused while a Stop's freeze holds the trim (round 9
+        decision 4: a Follow on after a Stop waits for a new drive's install to thaw the trim)."""
+        if self._trim.frozen():
+            raise ValueError("calrun.vision.follow: a Stop froze the trim: a new drive must start before Follow can turn on")
+        set_follow(True, who, client)
+
+    def thaw_if_no_stop(self, epoch: int) -> None:
+        """A drive's install (drive, start_trial) thaws the trim only if no Stop was admitted since `epoch` (the Stop count the start checked)
+        and none is pending: the freeze is written under `lock` alone, so this check and the Stop's freeze are ordered by it. The caller holds
+        the runner's lock (order: runner, then `lock`; a Stop never takes the runner's lock)."""
+        with self.lock:
+            if self.tokens == 0 and self.epoch == epoch:
+                self._trim.thaw()

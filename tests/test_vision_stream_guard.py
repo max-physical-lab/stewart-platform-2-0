@@ -16,15 +16,16 @@ from host.camera.visionstream import VisionStream
 
 class _Live:
     def __init__(self) -> None:
-        self._stop_epoch = 0
+        from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
+
+        self.stops = stops_for(self)
         self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
 
     def admitted_epoch(self) -> int:
         return 0
 
     def check_stop(self, epoch) -> None:
-        if epoch is not None and epoch != self._stop_epoch:
-            raise ValueError("not run: a Stop came since")
+        self.stops.check(epoch)
 
 
 def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
@@ -35,7 +36,7 @@ def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     vt = visiontrim.VisionTrim(cast(Any, live))
     vt.on = True
     e = np.tile(np.array([3.0, 0, 0, 0, 0, 0]), (40, 1)) + np.random.default_rng(0).normal(0, 0.01, (40, 6))
-    live._stop_epoch += 1  # a Stop after the batch's admission
+    live.stops.epoch += 1  # a Stop after the batch's admission
     vt._estimate(e, 0)  # must not raise
     assert vt.counts["voided"] == 1, "a voided increment was not counted"
     assert vt.counts["applied"] == 0, "a voided estimate was applied"

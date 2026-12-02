@@ -35,7 +35,6 @@ from host.session import machsel
 from host.contract import verbs
 from core import paths
 from . import readypush, realcmd, realframe, realmodes, realmove, realrecord, realscripts
-from .realstops import StopQueue
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -46,7 +45,7 @@ from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
 from ..safety import certify
 from ..safety.trialmeter import Meter, Trial
-from host.served.realstopgate import StopGate
+from host.served.stopadmission import StopAdmission, TrimFreeze
 
 if TYPE_CHECKING:
     from .realwall import RealWall
@@ -58,7 +57,7 @@ RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration stor
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
-class RealLive(StopGate):
+class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float,
                  scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -91,7 +90,9 @@ class RealLive(StopGate):
         self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
         self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
         self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
-        self._closing, self._closed, self._stops = threading.Lock(), False, threading.Lock()  # _stops: the Stop count and the admission table
+        self._closing, self._closed = threading.Lock(), False
+        self.stops = StopAdmission(TrimFreeze(self), run=lambda msg: self._run(None, msg), answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
+                                   start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start())
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
         # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
         # `pending_release`: claims whose release the store refused (release_claim); retried before each try and at the shutdown. A refusal never
@@ -99,11 +100,7 @@ class RealLive(StopGate):
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
-        self._stop_epoch = 0  # the Stops admitted so far (`command`); a command's epoch is the count it was admitted under (admitted_epoch)
-        self._admitted: dict[int, int] = {}  # id(msg) -> the epoch of a queued command, taken off by `_commands` (under `_stops`)
         self._cmd = threading.local()  # the epoch of the command this thread runs (`_run`)
-        self._stop_queue = StopQueue(run=lambda msg: self._run_stop(msg), answer=lambda p, m, why: self._out(realcmd.refused(m, why, p)),
-                                     start=lambda fn: threading.Thread(target=self._guarded(fn, "stop"), name="real-stop", daemon=True).start())
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [threading.Thread(target=self._guarded(self._commands, "command"), name="real-commands", daemon=True),
@@ -233,6 +230,9 @@ class RealLive(StopGate):
                 t.join(3.0)
         self._shutdown()
 
+    # ---- the Stop admission (host/served/stopadmission.py) as the verbs and the pages see it ----
+    def admitted_epoch(self) -> int: return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
+
     def command(self, msg, page=None) -> bool:
         """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
@@ -242,22 +242,21 @@ class RealLive(StopGate):
             return bool(verdict)
         key, kind = id(msg), self.policy.key(msg)
         is_stop = kind in verbs.stop_now_keys()
-        if (why := self.admit(msg, key, kind, is_stop)) is not None:  # (realstopgate: the admission under the Stops' lock)
+        if (why := self.stops.admit(key, kind, is_stop, msg, self.policy.drives)) is not None:  # (stopadmission: the admission under its lock)
             self._out(realcmd.refused(msg, why, page))
             return False
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
-        with self._stops:
-            for _, m, _ in dropped:
-                self._admitted.pop(id(m), None)
+        for _, m, _ in dropped:
+            self.stops.drop_admitted(id(m))
         for p, m, why in dropped:
             if self.policy.key(m) in verbs.stop_now_keys():  # a Stop is never answered 'dropped': its own call runs and answers it
                 self._stopped_here.discard(id(m))
             else:
                 self._out(realcmd.refused(m, why, p))
         if is_stop:
-            self._submit_stop(kind, page, msg)
+            self.stops.submit_stop(kind, page, msg)
         self._wake.set()
         return True
 
@@ -360,19 +359,18 @@ class RealLive(StopGate):
             self._wake.wait(0.5)
             self._wake.clear()
             while not self.inbox.empty() and not self._stop.is_set():
-                before = self._stop_epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
+                before = self.stops.epoch  # (before the get: a Stop that lands after it is newer than this command, and may be ahead of its write)
                 page, msg = self.inbox.get()
-                with self._stops:
-                    epoch = self._admitted.pop(id(msg), None)
+                epoch = self.stops.take_admitted(id(msg))
                 if id(msg) in self._stopped_here:  # a Stop: run already, on its own thread
                     self._stopped_here.discard(id(msg))
                     continue
                 self._run(page, msg, epoch)
-                if self._stop_epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
+                if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
                     # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
                     stop = {"type": "power", "action": "stop"}
-                    self.take_stop_token()
-                    self._submit_stop(self.policy.key(stop), None, stop)
+                    self.stops.take_token()
+                    self.stops.submit_stop(self.policy.key(stop), None, stop)
 
     # ---- the drive: a mode a page started runs on the host under its lease (the watchdog holds it when that page lets go) ----
 
@@ -383,8 +381,8 @@ class RealLive(StopGate):
         `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
         with self.session.runner.lock:
             h = self.session.host
-            self.check_stop(epoch)
-            seen = self._stop_epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
+            self.stops.check(epoch)
+            seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
                 self.session.require_on()
                 if page is not None and self.lease.holder != page:
@@ -398,7 +396,7 @@ class RealLive(StopGate):
             # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since
             # (docs/pitfalls.md#trim-freeze-rule)
             # (round 10: the Stop's freeze is written under the admission lock alone, so the thaw is ordered by it, not by the runner's lock)
-            self.thaw_if_no_stop(seen)
+            self.stops.thaw_if_no_stop(seen)
 
     def start_trial(self, page, p, rec, sig: str, epoch: int | None = None) -> None:
         """A real trial the page `page` started (host/served/realmodes.py start, after the session's Balance is installed): its clock from now,
@@ -410,9 +408,9 @@ class RealLive(StopGate):
         s = self.session
         req = p.request
         with s.runner.lock:
-            self.check_stop(epoch)
+            self.stops.check(epoch)
             h = s.host
-            seen = self._stop_epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
+            seen = self.stops.epoch  # (the thaw is kept only if no Stop came since: thaw_if_no_stop)
             # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
             tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
             plant = s.ready()[0]
@@ -424,7 +422,7 @@ class RealLive(StopGate):
             self.trial_sig, self.trial_mark, self.started_by = sig, s.runner.mark(), page
             self.recording, self.hold_tap = rec, hold_tap
             # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
-            self.thaw_if_no_stop(seen)
+            self.stops.thaw_if_no_stop(seen)
 
     def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:

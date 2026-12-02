@@ -146,7 +146,6 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     """A re-target of the running stream is a command too: admitted before a Stop, it is refused under the lock (the Stop wins)."""
     import threading
 
-    from host.served import reallive
     from host.session.streammode import Stream
 
     wall_stream: list = []
@@ -155,11 +154,11 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     host = SimpleNamespace(mode=stream_mode, setpoint=None)
     live: Any = real_live(None, lambda msg: None)
     live.wall, live.session = wall, SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.RLock()))
-    live._stop_epoch = 0
+    live.stops.epoch = 0
     live._cmd = threading.local()
     live._cmd.epoch = 0  # the re-target was admitted at epoch 0
-    live._stop_epoch = 1  # a Stop was admitted after it
-    live.check_stop = lambda epoch: reallive.RealLive.check_stop(live, epoch)
+    live.stops.epoch = 1  # a Stop was admitted after it
+    live.check_stop = lambda epoch: live.stops.check(epoch)
     live.admitted_epoch = lambda: live._cmd.epoch
     with pytest.raises(ValueError, match="a Stop came"):
         streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})

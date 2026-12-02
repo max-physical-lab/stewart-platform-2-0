@@ -27,3 +27,11 @@ def power_live(crank: Any, **fields: Any) -> Any:
     for k, v in fields.items():
         setattr(live, k, v)
     return live
+
+
+def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
+    """The served machine's Stop admission (host/served/stopadmission.py) for a stub: its trim is the stub's own (TrimFreeze reads
+    `live.session.host` and `live.vision`); its queue runs `run` (default: nothing) on `start`'s thread (default: none)."""
+    from host.served.stopadmission import StopAdmission, TrimFreeze  # lazy: the served session's import is heavy
+
+    return StopAdmission(TrimFreeze(live), run=run or (lambda msg: None), answer=lambda p, m, why: None, start=start or (lambda fn: None))

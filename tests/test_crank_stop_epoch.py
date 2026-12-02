@@ -45,7 +45,7 @@ class FakeCrank:
 
 def _live(crank):
     live = real_live(None, lambda msg: None)
-    live.crank, live._stop_epoch, live._cmd = crank, 0, threading.local()
+    live.crank, live.stops.epoch, live._cmd = crank, 0, threading.local()
     return live
 
 
@@ -81,7 +81,7 @@ def test_a_start_admitted_before_a_stop_does_not_run_after_it(crank, which):
     t = threading.Thread(target=admitted_start, daemon=True)
     t.start()
     time.sleep(0.1)  # the start is waiting on the lock
-    live._stop_epoch += 1  # the Stop is admitted after the start
+    live.stops.epoch += 1  # the Stop is admitted after the start
     try:
         scriptverb.stop_script(live, 3, {"type": "stopScript"})
     finally:
@@ -95,7 +95,7 @@ def test_a_start_admitted_before_a_stop_does_not_run_after_it(crank, which):
 def test_a_start_admitted_after_a_stop_runs(crank, which):
     call, started = CASES[which]
     live = _live(crank)
-    live._stop_epoch = 1
+    live.stops.epoch = 1
     live._cmd.epoch = 1
     call(live)
     assert started in crank.calls
@@ -104,7 +104,7 @@ def test_a_start_admitted_after_a_stop_runs(crank, which):
 def test_a_dry_move_starts_nothing_and_is_not_refused_by_a_later_stop(crank, monkeypatch):
     live = _live(crank)
     live._cmd.epoch = 0
-    live._stop_epoch = 1
+    live.stops.epoch = 1
     monkeypatch.setattr(crank, "move_plan", lambda legs, th, speed: (None, None, 1.0), raising=False)
     realcmd.move(live, 2, {"type": "move", "target": 0.0, "speed": 0.5, "dry": True})
     assert crank.calls == [] and crank.note.startswith("planned")

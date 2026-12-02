@@ -127,7 +127,7 @@ def move(live, page, msg: dict) -> None:
         epoch = live.admitted_epoch()  # (a dry move starts nothing: the check is for the one that drives, under the lock; check_stop)
         with live.crank.lock:
             if msg.get("dry") is not True:
-                live.check_stop(epoch)
+                live.stops.check(epoch)
             live.crank.note = rigverbs.move(live.crank, msg)
     else:
         realmove.start(live, page, msg)

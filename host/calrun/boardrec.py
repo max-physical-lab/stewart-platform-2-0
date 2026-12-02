@@ -221,7 +221,7 @@ def start(live, msg: dict) -> dict:
     rec = Record(name=name, eng=eng, lock=live.crank.lock, camd=camd_post, th_pose0=th[0],
                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(poses),
                           scale=scale, calib_rev=live.session.calib.rev, rig_sha=provenance.commit(), dir=board_dir_of(name),
-                          check_stop=lambda: live.check_stop(epoch))
+                          check_stop=lambda: live.stops.check(epoch))
     live.board = rec
     rec.start()
     return {"name": name, "poses": len(poses), "blocks": len(rec.blocks)}

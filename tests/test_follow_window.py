@@ -7,35 +7,40 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from host.camera import visioncal, visiontrim
-from tests.livestub import real_live
+from host.served.stopadmission import TrimFreeze
+from tests.livestub import real_live, stops_for
 from host.calrun import calhandlers
-from host.served.reallive import RealLive
-from host.served.realstopgate import StopGate
 
 
 class _Live:
     def __init__(self, epoch: int | None):
-        self.epoch, self.stop_epoch, self.crank = epoch, 0, None
-        self._stops = threading.Lock()  # the admission lock (reallive: _stops)
+        self.epoch, self.crank = epoch, None
+        self.stops = stops_for(self)  # the admission (reallive: RealLive.stops)
         self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False),
                                        calib=SimpleNamespace(rev=None))
         self.vision = _VisionCal(self)
-        self.follow_on = StopGate.follow_on.__get__(self)  # (the real refusal: a Follow on while the trim is frozen)
+
+    @property
+    def stop_epoch(self) -> int:
+        return self.stops.epoch
+
+    @stop_epoch.setter
+    def stop_epoch(self, v: int) -> None:
+        self.stops.epoch = v
 
     def admitted_epoch(self) -> int:  # (the camera thread runs no command: the current count, as reallive.admitted_epoch)
-        return self.stop_epoch if self.epoch is None else self.epoch
+        return self.stops.admitted_epoch(self.epoch)
 
     def check_stop(self, epoch) -> None:
-        if epoch is not None and epoch != self.stop_epoch:
-            raise ValueError("not run: a Stop came since")
+        self.stops.check(epoch)
 
     def admission_guard(self, epoch, fn):
-        return RealLive.admission_guard(cast(Any, self), epoch, fn)
+        return self.stops.admission_guard(epoch, fn)
 
 
 class _VisionCal:
@@ -55,9 +60,9 @@ class _VisionCal:
 def _stop_admission(live: _Live) -> threading.Thread:
     """A Stop's admission on its own thread: its epoch bump and the Follow close, under the admission lock (as command() does)."""
     def admit():
-        with live._stops:
+        with live.stops.lock:
             live.stop_epoch += 1
-            RealLive._stop_everything_trim(cast(Any, SimpleNamespace(vision=live.vision, session=live.session)))
+            TrimFreeze(SimpleNamespace(vision=live.vision, session=live.session)).close_and_freeze()
 
     t = threading.Thread(target=admit, daemon=True)
     t.start()
@@ -127,17 +132,17 @@ def test_a_stop_admitted_through_command_freezes_the_trim_and_closes_follow(monk
     monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
     seen: dict = {}
     live: Any = real_live(None, lambda msg: None)
-    live.policy = SimpleNamespace(key=lambda m: "stop-key")
-    live._admitted, live._stopped_here, live._stop_epoch, live._stops = {}, set(), 0, _t.Lock()
+    live.policy = SimpleNamespace(key=lambda m: "stop-key", drives=frozenset())
+    live.stops.admitted, live._stopped_here, live.stops.epoch, live.stops.lock = {}, set(), 0, _t.Lock()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
-    live._stop_queue = SimpleNamespace(submit=lambda *a: None)
+    live.stops.queue = SimpleNamespace(submit=lambda *a: None)
     live._wake, live._out = _t.Event(), lambda m: None
     live.session = SimpleNamespace(host=SimpleNamespace(trim_frozen=False))
     live.vision = SimpleNamespace(set_follow=lambda on, *a: seen.setdefault("follow", on))
     live.command({"type": "power", "action": "stop"}, page=1)
     assert live.session.host.trim_frozen is True, "a Stop through command() did not freeze the trim"
     assert seen.get("follow") is False, "a Stop through command() did not close Follow"
-    assert live._stop_epoch == 1
+    assert live.stops.epoch == 1
 
 
 def test_a_stop_between_two_legs_keeps_the_leg_already_applied_in_the_ledger(monkeypatch):

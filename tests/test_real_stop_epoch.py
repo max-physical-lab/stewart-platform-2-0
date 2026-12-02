@@ -50,9 +50,9 @@ def _live(monkeypatch, build_hook):
     live.crank, live.planning, live.completed, live.rig_kind = None, None, 0.0, "platform"
     live.started_by, live.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
     live.trial, live.meter, live.trial_mark, live.hold_tap, live.trial_sig = None, None, None, None, "none"
-    live._out, live._stopped_here, live._stops, live._stop_epoch, live._admitted = said.append, set(), threading.Lock(), 0, {}
+    live._out, live._stopped_here, live.stops.lock, live.stops.epoch, live.stops.admitted = said.append, set(), threading.Lock(), 0, {}
     live._cmd, live._stop, live._wake = threading.local(), threading.Event(), threading.Event()
-    live._stop_queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append({"to": p, "why": why}),
+    live.stops.queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append({"to": p, "why": why}),
                                  start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     live._guarded = lambda fn, name: fn
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
@@ -136,10 +136,10 @@ def _balance_fakes(monkeypatch, live):
 
 def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monkeypatch):
     live, _ = _live(monkeypatch, lambda live_: None)
-    live._stop_epoch = 0
-    live._admitted[id(START)] = 0
-    live._stop_epoch = 1  # a Stop admitted after the start
-    live._cmd.epoch = live._admitted[id(START)]
+    live.stops.epoch = 0
+    live.stops.admitted[id(START)] = 0
+    live.stops.epoch = 1  # a Stop admitted after the start
+    live._cmd.epoch = live.stops.admitted[id(START)]
     assert live.admitted_epoch() == 0
     live._cmd.epoch = None
     assert live.admitted_epoch() == 1, "on no command's thread: the current count (a direct call)"
@@ -148,8 +148,8 @@ def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monk
 def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch):
     """The guard itself, with no start in front of it: an epoch taken before a Stop does not pass (check_stop)."""
     live, _ = _live(monkeypatch, lambda live_: None)
-    epoch = live._stop_epoch
-    live._stop_epoch += 1  # a Stop
+    epoch = live.stops.epoch
+    live.stops.epoch += 1  # a Stop
     with pytest.raises(ValueError, match="a Stop came while it was certified"):
         live.drive(1, object(), None, None, epoch)
     assert live.session.host.mode is None
@@ -190,13 +190,13 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
         th.start()
         th.join(0.5)
         assert not th.is_alive(), "a Stop's admission waited for the install's runner lock"
-        assert live._stop_epoch == 1, "the Stop was not admitted during the install"
+        assert live.stops.epoch == 1, "the Stop was not admitted during the install"
 
     monkeypatch.setattr(live, "start_trial", trial_while_a_stop_comes)
     realmodes.start(live, 1, {"type": "mode", "mode": "balance", "secs": 1.0})
     stops[0].join(5)
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and live._stop_queue._busy:
+    while time.monotonic() < deadline and live.stops.queue._busy:
         time.sleep(0.005)
     assert isinstance(live.session.host.mode, Hold), "the Balance is left installed after the Stop"
     assert live.session.host.trim_frozen is True, "the Stop's freeze was thawed by the install that it came during"
@@ -229,7 +229,7 @@ def _stop_and_wait(live):
     """A stopScript admitted by the hub (`command`) and run to its end on the stop thread, as the hub does it."""
     live.command(STOP, 2)
     deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and live._stop_queue._busy:
+    while time.monotonic() < deadline and live.stops.queue._busy:
         time.sleep(0.005)
 
 
@@ -275,10 +275,12 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     from host.served import reallive
 
     stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
-                           _stop_epoch=0, trial=None, meter=None)
-    stub.check_stop = lambda epoch: reallive.RealLive.check_stop(cast(Any, stub), epoch)
+                           trial=None, meter=None)
+    stub.check_stop = lambda epoch: stub.stops.check(epoch)
+    from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
+    stub.stops = stops_for(stub)
     epoch = 0  # taken by the caller before the build
-    stub._stop_epoch = 1  # a Stop lands between the caller's check and start_trial's
+    stub.stops.epoch = 1  # a Stop lands between the caller's check and start_trial's
     import pytest as _pt
     with _pt.raises(ValueError, match="Stop came"):
         reallive.RealLive.start_trial(cast(Any, stub), "page", SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="s",

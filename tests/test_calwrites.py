@@ -291,11 +291,11 @@ def test_a_crank_trim_waits_for_the_admission_lock_as_well_as_the_engines(tmp_pa
     live.check_stop = lambda epoch: None
     live.admitted_epoch = lambda: 0
     done: list = []
-    live._stops.acquire()  # a Stop's admission is under way
+    live.stops.lock.acquire()  # a Stop's admission is under way
     th = threading.Thread(target=lambda: done.append(calwrites.crank_write(live, "trim", {"leg": 0, "deg": 2.0})), daemon=True)
     th.start()
     th.join(0.3)
     assert not done, "the crank trim wrote while a Stop's admission held the admission lock"
-    live._stops.release()
+    live.stops.lock.release()
     th.join(5)
     assert done and "id1" in done[0], "the crank trim did not run once the admission was free"
