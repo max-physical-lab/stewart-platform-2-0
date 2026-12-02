@@ -1,4 +1,4 @@
-// The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' one table (refusals.js: route, makeRefusals),
+// The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' routing to the owning window (window/defineWindow.js route, refusals.js makeRefusals),
 // and the controls the gate locks on a fake DOM (power.js, move.js): one reason per control, Escape drops a pending Go,
 // a refused pause or rate says so in the top bar and never lands on the Pitcher card, the out-of-reach format.
 // (The gate's row-by-row table against the host's policy: control_gate_table.test.mjs.)
@@ -49,40 +49,43 @@ test('has: whether this hub takes a verb (hello.verbs), not a kind flag', () => 
 
 test('refusals: one route per type, and per sim action; a pause or a rate never lands on the Pitcher', () => {
   assert.equal(route('stream'), 'target');
-  assert.equal(route('mode'), 'mode');
-  assert.equal(route('sim', 'pause'), 'pause');
-  assert.equal(route('sim', 'timescale'), 'rate');
-  assert.equal(route('sim', 'throw'), 'pitch');
-  assert.equal(route('sim', 'preview'), 'pitch');
+  assert.equal(route('mode'), 'console');
+  assert.equal(route('sim', 'pause'), 'console');
+  assert.equal(route('sim', 'timescale'), 'console');
+  assert.equal(route('sim', 'throw'), 'pitcher');
+  assert.equal(route('sim', 'preview'), 'pitcher');
   for (const a of ['disturb', 'undisturb', 'stream']) assert.equal(route('sim', a), 'disturb');
-  assert.equal(route('stopScript'), 'script');
+  assert.equal(route('stopScript'), 'target');
+  assert.equal(route('shadow'), 'compare');
+  assert.equal(route('cal', 'status'), 'calibrate');
+  assert.equal(route('calrun', 'zero.apply'), 'calibrate');
+  assert.equal(route('calrun', undefined, 'cal-trim-0±'), 'calibrate');
   assert.equal(route('nowhere'), null);
   // a verb row's widget prefix routes first (the host answers the widget with the refusal); the type's table is the fallback
   assert.equal(route('power', 'reboot', 'power.reboot'), 'power');
-  assert.equal(route('claim', undefined, 'lease.chip'), 'lease');
-  assert.equal(route('script', 'pause', 'script.run'), 'script');
-  assert.equal(route('nowhere', undefined, 'move.go'), 'move');
-  assert.equal(route('mode', undefined, 'bar.modes'), 'mode');
+  assert.equal(route('claim', undefined, 'lease.chip'), 'console');
+  assert.equal(route('script', 'pause', 'script.run'), 'target');
+  assert.equal(route('nowhere', undefined, 'move.go'), 'target');
+  assert.equal(route('mode', undefined, 'bar.modes'), 'console');
+  assert.equal(route('nowhere', undefined, 'cal-history'), 'calibrate'); // a widget prefix with no dot (the Calibrate controls)
 });
 
-test('a refused pause or rate says so in the top bar; the Pitcher hears only its own actions', () => {
+test('a refusal goes to the window that owns it: the top bar for a pause or a rate or a mode, the Pitcher only for its own actions', () => {
   const got = [];
   const rec = (name) => (...a) => got.push([name, ...a]);
-  const r = makeRefusals({ now: { alert: rec('now') }, pose: { failed: rec('pose') }, move: { failed: rec('move') },
-    script: { failed: rec('script') }, catcher: { failed: rec('pitch') },
-    power: { failed: rec('power') }, disturbs: { failed: rec('disturb') },
-    bar: { say: rec('say') }, pause: { failed: rec('pause') }, mode: () => 'move' });
+  const windows = new Map(Object.entries({ console: { refused: rec('console') }, pitcher: { refused: rec('pitcher') }, disturb: { refused: rec('disturb') } }));
+  const r = makeRefusals({ windows, fallback: rec('now'), mode: () => 'move' });
   r.refused({ re: 'sim', action: 'pause', message: 'the simulation is paused: Resume first' });
-  assert.deepEqual(got, [['say', 'the simulation is paused: Resume first'], ['pause']]);
+  assert.deepEqual(got, [['console', 'the simulation is paused: Resume first', 'pause', 'sim']]);
   got.length = 0;
   r.refused({ re: 'sim', action: 'timescale', message: 'past what this computer runs' });
-  assert.deepEqual(got, [['say', 'past what this computer runs']]); // the rate's refusal ends its wait in the store (no place of its own)
+  assert.deepEqual(got, [['console', 'past what this computer runs', 'timescale', 'sim']]);
   got.length = 0;
   r.refused({ re: 'sim', action: 'throw', message: 'no ball' });
-  assert.deepEqual(got, [['pitch', 'no ball', 'throw']]);
+  assert.deepEqual(got, [['pitcher', 'no ball', 'throw', 'sim']]);
   got.length = 0;
   r.refused({ re: 'mode', message: 'the host holds Balance' });
-  assert.deepEqual(got, [['say', 'the host holds Balance'], ['now', 'mode refused: the host holds Balance']]); // the page shows the host's mode again (its frame); the store ends the wait
+  assert.deepEqual(got, [['console', 'the host holds Balance', undefined, 'mode']]); // the console follows the host's mode (its frame) and says it on the Now panel
 });
 
 test('out of reach is one format; the Target says what its sliders do now', () => {

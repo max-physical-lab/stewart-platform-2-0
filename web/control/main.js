@@ -37,6 +37,7 @@ import { movePanel } from './move.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { makeRefusals } from './refusals.js';
+import { bindAll } from './window/defineWindow.js';
 import { rowOf, setVerbs } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
 import { modeNames, PLAN } from './plan.js';
@@ -106,7 +107,7 @@ function build(app, link, first) {
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
     why: () => (slider(mode) ? sendWhy() : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
-  router.onCancel(() => move.escape()); // Escape: a pending Go is dropped, never sent
+  router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
   const script = scriptCard(link.send, gate);
@@ -138,15 +139,7 @@ function build(app, link, first) {
     } });
 
   // the controls wait while the gate says why (each says it: title, chip, line); the router and the hint follow
-  const lock = () => {
-    lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready);
-    catcher.card.lock(gate.why('sim.drop')); // the Pitcher's world runs without the drives: its row is no drive
-    power.gate(gate.why('power.enable'), gate.why('power.release')); // Release is taken paused
-    pose.lock(mode === 'stream' ? gate.why('stream') : null); // Stream's sliders and Rest send; Move's draft stays editable
-    move.gate(gate.why('move'));
-    if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); // the Target's line: only where its sliders are the target
-    router.sync(); gate.changed();
-  };
+  const lock = () => { for (const id of ['console', 'pitcher', 'power', 'target']) W.get(id).gate(); router.sync(); gate.changed(); }; // in this order
   // paused: nothing runs to take a target (the host would refuse it); the latest goes on Resume (frame)
   // -> sent (paused: not; the page still leads, so a resume tells the target: pose.retell)
   const stream = (p) => {
@@ -191,7 +184,14 @@ function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
   bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
-  const refusals = makeRefusals({ now, pose, move, script, catcher, power, disturbs, bar, pause, mode: () => mode });
+  const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
+    console: { gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(ready); }, refused: (t, a, re) => { if (re === 'mode') { bar.say(t); now.alert(`mode refused: ${t}`); } else { bar.say(t); if (a === 'pause') pause.failed(); } } },
+    pitcher: { gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
+    target: { gate: () => { pose.lock(mode === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(mode)) pose.hint(targetHint(mode, sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
+    disturb: { gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { gate: () => {}, refused: (t) => shadow.refused(t) },
+    calibrate: { gate: () => {}, refused: (t) => calib.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { gate: () => {}, refused: (t) => now.alert(t) }])),
+  });
+  const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: () => mode });
   const reload = reloadPrompt();
   document.body.append(pause.badge, reload.root);
   viewCube(app.v, camera); // bottom right

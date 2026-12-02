@@ -152,9 +152,7 @@ test('cmd.run: one press sends once; a second press while it asks is not sent; a
 
 test('the host\'s refusal ends the wait where its words are shown (refusals.js → inflight.refuse)', async () => {
   const { makeRefusals } = await import('../web/control/refusals.js');
-  const stub = () => ({ failed() {}, say() {}, alert() {} });
-  const r = makeRefusals({ now: { alert() {} }, pose: stub(), move: stub(), script: stub(), catcher: stub(), power: stub(),
-    disturbs: stub(), bar: stub(), pause: stub(), mode: () => 'idle' });
+  const r = makeRefusals({ windows: new Map(), fallback() {}, mode: () => 'idle' }); // no window: the Now panel
   inflight.clear();
   cmd.run(() => {}, 'sim', 'pause', { on: true });
   assert.equal(inflight.get('sim.pause').state, 'asking');

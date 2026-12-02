@@ -91,7 +91,7 @@ test('a command refused while down routes to its own card (action and widget fro
     const refused = got.map((g) => g[1]);
     assert.deepEqual(refused.map((r) => [r.re, r.action, r.widget]), [
       ['sim', 'pause', 'bar.pause'], ['sim', 'timescale', 'bar.rate'], ['sim', 'disturb', 'disturb.add'], ['script', undefined, 'script.run']]);
-    assert.deepEqual(refused.map((r) => route(r.re, r.action, r.widget)), ['pause', 'rate', 'disturb', 'script']);
+    assert.deepEqual(refused.map((r) => route(r.re, r.action, r.widget)), ['console', 'console', 'disturb', 'target']);
     assert.equal(sock.sent.length, 0);
   } finally {
     setVerbs([]);

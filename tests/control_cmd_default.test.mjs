@@ -29,7 +29,7 @@ test('a refusal with no onRefused goes to the page sink in the host\'s shape: no
   assert.equal(got.length, 1);
   assert.deepEqual(Object.keys(got[0]).sort(), ['message', 're']); // no widget: the row is missing
   assert.equal(got[0].re, 'stopScript');
-  assert.equal(route(got[0].re, got[0].action, got[0].widget), 'script');
+  assert.equal(route(got[0].re, got[0].action, got[0].widget), 'target');
   cmd.setRefusalSink(null);
 });
 
@@ -72,28 +72,28 @@ test('{quiet} needs its reason written out; an options object without quiet is n
 // The call sites of cmd.run with no onRefused of their own (web/control, Phase 1 review): the command each sends, and the place its
 // refusal shows on (refusals.js route; null is the Now panel). A machine without the row refuses it: the refusal must reach that place.
 const SITES = [
-  ['lease.js:51', 'claim', null, { who: 'x' }, 'lease'],
-  ['scriptcard.js:25 (Run)', 'script', null, { name: 'sway' }, 'script'],
-  ['scriptcard.js:28 (Stop)', 'stopScript', null, {}, 'script'],
-  ['scriptcard.js:52 (loop)', 'script', null, { name: 'sway' }, 'script'],
-  ['compare/window.js:38', 'shadow', 'off', {}, null],
-  ['compare/shadow.js:33', 'shadow', 'on', {}, null],
+  ['lease.js:51', 'claim', null, { who: 'x' }, 'console'],
+  ['scriptcard.js:25 (Run)', 'script', null, { name: 'sway' }, 'target'],
+  ['scriptcard.js:28 (Stop)', 'stopScript', null, {}, 'target'],
+  ['scriptcard.js:52 (loop)', 'script', null, { name: 'sway' }, 'target'],
+  ['compare/window.js:38', 'shadow', 'off', {}, 'compare'],
+  ['compare/shadow.js:33', 'shadow', 'on', {}, 'compare'],
   ['disturb/card.js:27', 'sim', 'undisturb', {}, 'disturb'],
   ['disturb/pins.js:46', 'sim', 'undisturb', { id: 3 }, 'disturb'],
-  ['calibrate/vision.js:40', 'cal', 'vision.live', { on: true }, 'legs'],
-  ['calibrate/vision.js:45', 'calrun', 'vision.follow', { on: true }, 'legs'],
-  ['calibrate/vision.js:48', 'cal', 'vision.measure', {}, 'legs'],
-  ['calibrate/vision.js:62', 'calrun', 'vision.apply', {}, 'legs'],
-  ['calibrate/vision.js:65', 'cal', 'vision.tau', {}, 'legs'],
+  ['calibrate/vision.js:40', 'cal', 'vision.live', { on: true }, 'calibrate'],
+  ['calibrate/vision.js:45', 'calrun', 'vision.follow', { on: true }, 'calibrate'],
+  ['calibrate/vision.js:48', 'cal', 'vision.measure', {}, 'calibrate'],
+  ['calibrate/vision.js:62', 'calrun', 'vision.apply', {}, 'calibrate'],
+  ['calibrate/vision.js:65', 'cal', 'vision.tau', {}, 'calibrate'],
   ['main.js:92 (ranges)', 'ranges', null, { pose: [0, 0, 0, 0, 0, 0], box: null }, 'target'],
   ['main.js:151 (stream)', 'stream', null, { target: [0, 0, 0, 0, 0, 0] }, 'target'],
-  ['calibrate/job.js:23 (fit)', 'calrun', 'fit', { step: 'lens', recs: [] }, 'legs'],
-  ['calibrate/job.js:25 (record)', 'calrun', 'lens.record', { name: 'a' }, 'legs'],
-  ['calibrate/history.js:19', 'cal', 'history', { limit: 50 }, 'legs'],
-  ['calibrate/history.js:35', 'cal', 'diff', { a: 1, b: 2 }, 'legs'],
-  ['calibrate/legs.js:53', 'cal', 'status', {}, 'legs'],
+  ['calibrate/job.js:23 (fit)', 'calrun', 'fit', { step: 'lens', recs: [] }, 'calibrate'],
+  ['calibrate/job.js:25 (record)', 'calrun', 'lens.record', { name: 'a' }, 'calibrate'],
+  ['calibrate/history.js:19', 'cal', 'history', { limit: 50 }, 'calibrate'],
+  ['calibrate/history.js:35', 'cal', 'diff', { a: 1, b: 2 }, 'calibrate'],
+  ['calibrate/legs.js:53', 'cal', 'status', {}, 'calibrate'],
   ['power.js:45', 'power', 'enable', {}, 'power'],
-  ['power.js:56', 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, 'legs'],
+  ['power.js:56', 'calrun', 'zero.apply', { source: 'landing', legs: 'all' }, 'calibrate'],
 ];
 
 for (const [site, type, action, values, place] of SITES) {
@@ -115,9 +115,8 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   setVerbs(without('stopScript'));
   const alerts = [];
   const card = scriptCard(() => assert.fail('must not send'));
-  const refusals = makeRefusals({ now: { alert: (t) => alerts.push(t) }, pose: { failed() {} }, move: { failed() {} }, script: card,
-    catcher: { failed() {} }, power: { failed() {} }, disturbs: { failed() {} }, modeAsked: { clear() {} },
-    bar: { say() {} }, pause: { failed() {} }, mode: () => 'stream' });
+  // the target window owns Stop (window/registry.js): its refused hands a script command to the Script part (main.js)
+  makeRefusals({ windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
   stop.dispatch('click');

@@ -33,9 +33,7 @@ test('a command with no row on this machine is refused with its type, and its ac
 
 test('after makeRefusals, a refused command with no onRefused reaches the page path and shows on the Now panel', () => {
   const alerts = [];
-  const nothing = {};
-  makeRefusals({ now: { alert: (t) => alerts.push(t) }, pose: nothing, move: nothing, script: nothing, catcher: nothing, power: nothing,
-    disturbs: nothing, modeAsked: nothing, bar: nothing, pause: nothing, mode: () => 'stream' });
+  makeRefusals({ windows: new Map(), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   assert.equal(cmd.run(() => assert.fail('must not send'), 'nosuch', 'act', {}), false);
   assert.equal(alerts.length, 1, 'the refusal is shown, not dropped');
   assert.match(alerts[0], /not on this machine/);

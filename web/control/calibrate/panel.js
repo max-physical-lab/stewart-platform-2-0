@@ -85,6 +85,8 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
       paint();
       poll();
     },
+    /** a refused cal or calrun command (window/registry.js: the Calibrate window owns them): the Manual section's line */
+    refused: (msg) => manualSink.say(msg),
     /** the Calibrate window is on the desk (true) or not (false): reads poll only while it is */
     active(v) {
       if (v === on) return;
