@@ -12,6 +12,7 @@ import { clashes, clear, valid } from './layout.js';
 import { dragging } from './drag.js';
 import { STRIP_MAX, stripLayout } from './strip.js';
 import { PHONE } from './phone.js';
+import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../window/registry.js';
 import { notice } from '../notice/index.js';
 import { policy } from '../policy.js';
 // a null value removes the key (the default layout comes back)
@@ -20,8 +21,9 @@ const box = (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y:
 const NO_DRAG = '.lights, button, input, select, textarea, label, a'; // a head's parts that are not its blank room
 
 // plan: {left, right, bottom: [ids] (the default columns and row, in order),
-// fill: the bottom row's id that takes the room left, sizes: {id: size} the
-// default sizes, min, shrink, safety, strip, narrow (win/plan.js); obstacles():
+// fill: the bottom row's id that takes the room left, narrow: the narrow view's
+// columns (win/plan.js). Each window's size, min, shrink, squeeze, safety and strip
+// are its layout (window/registry.js); obstacles():
 // elements to snap to besides the windows (the top bar, the view cube); band():
 // the elements that hang under the top bar (the view's top is under them); key:
 // where the layout is remembered.
@@ -37,9 +39,11 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   const phone = window.matchMedia(PHONE);
   const narrow = window.matchMedia(`(max-width: ${STRIP_MAX - 1}px)`);
   const strip = () => narrow.matches && !phone.matches; // the instrument strip is this view's
-  const isTile = (w) => plan.strip.includes(w.id);
-  const cur = () => (strip() ? { ...plan, ...plan.narrow } : plan); // the plan as this view lays it out
-  const tiles = () => plan.strip.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden);
+  const isTile = (w) => layoutOf(w.id)?.strip != null;
+  // the plan as this view lays it out: its columns (the narrow view's), the shrink list and each window's smallest size there
+  const cur = () => (strip() ? { ...plan, ...plan.narrow, shrink: shrinkIds(true), min: (id) => layoutOf(id)?.narrow?.min }
+    : { ...plan, shrink: shrinkIds(false), min: (id) => layoutOf(id)?.min });
+  const tiles = () => stripIds().map((id) => wins.get(id)).filter((w) => w && !w.root.hidden);
   const shown = () => [...wins.values()].filter((w) => !w.root.hidden && !(strip() && isTile(w))); // the columns and Now
   const say = (text) => toast.show(text, { ms: policy.notice.toast });
   // the view: band() (the console, top right) is fixed, no window laid over it; the right column under it (rtop); a strip view: above the strip
@@ -84,7 +88,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   // (a shown window the plan does not list joins an edge column too: a card the left, a panel the right; nothing floats mid-view)
   function lay(top) {
     const c = cur(), m = (ids) => ids.map((id) => wins.get(id)).filter((w) => w && !w.root.hidden)
-      .map((w) => ({ id: w.id, w: w.id === c.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w, h: tall(w), min: c.squeeze?.[w.id] }));
+      .map((w) => ({ id: w.id, w: w.id === c.fill && w.size !== 'c' ? w.widths[w.size] : box(w.root).w, h: tall(w), min: layoutOf(w.id)?.squeeze }));
     const listed = new Set([...c.left, ...c.right, ...c.bottom]), rest = (k) => shown().filter((w) => !listed.has(w.id) && w.kind === k).map((w) => w.id);
     return defaults(view(), { left: m([...c.left, ...rest('card')]), right: m([...c.right, ...rest('panel')]), bottom: m(c.bottom), fill: c.fill, top });
   }
@@ -100,7 +104,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
 
   // a window's smallest size the desk fits it to: its plan min, else 'c' for the shrink list, else its summary 's'
-  const floor = (w) => Math.max(1, cur().min?.[w.id] ? w.sizes.indexOf(cur().min[w.id]) : 1); // never folded to 'c': two sizes only
+  const floor = (w) => { const m = cur().min(w.id); return Math.max(1, m ? w.sizes.indexOf(m) : 1); }; // never folded to 'c': two sizes only
   // the next window to step down: the shrink list first, then the columns from the bottom up; only the unsaved (the user's sizes stand)
   function shrinkable() {
     const c = cur();
@@ -146,7 +150,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     if (resize) {
       for (const w of list) {
         const s = saved?.[w.id]?.s;
-        setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || plan.sizes[w.id] || w.sizes[w.sizes.length - 1]);
+        setSize(w, s && w.sizes.includes(s) ? s : (saved && w.size) || layoutOf(w.id)?.size || w.sizes[w.sizes.length - 1]);
       }
       if (strip()) for (const t of tiles()) setSize(t, 'c'); // the strip's tiles start collapsed
     }
@@ -160,7 +164,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
       const s = [...f.sizes].reverse().find((k) => k !== 'c' && f.widths[k] <= at[f.id].w);
       if (s) { setSize(f, s); at = lay(top); }
     }
-    for (const id of Object.keys(c.squeeze ?? {})) { // a window whose body scrolls, given less than its height by its column (geometry.js stack)
+    for (const id of squeezeIds()) { // a window whose body scrolls, given less than its height by its column (geometry.js stack)
       const w = wins.get(id), h = at[id]?.h, sq = !!h && !saved?.[id];
       if (!w) continue;
       w.root.style.maxHeight = sq ? `${h}px` : ''; w.body.style.minHeight = sq ? '0' : ''; w.body.style.overflowY = sq ? 'auto' : '';
@@ -226,7 +230,7 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
   }
 
   // a window raised over the others; the plan's safety windows over every other one (nothing covers their controls)
-  const lift = (w) => { z = z >= 900 ? 1 : z + 1; w.root.style.zIndex = (plan.safety.includes(w.id) ? 1000 : 0) + z; };
+  const lift = (w) => { z = z >= 900 ? 1 : z + 1; w.root.style.zIndex = (layoutOf(w.id)?.safety ? 1000 : 0) + z; };
 
   // A window: id, kind ('card' control | 'panel' observe), title (text; null:
   // none), sizes (after c) and widths {size: px}; head: nodes after the name,
@@ -253,8 +257,8 @@ export function makeDesk({ plan, key = 'stewart.layout', obstacles = () => [], b
     r.addEventListener('pointerup', dragger.drop);
     r.addEventListener('pointercancel', dragger.drop);
     r.addEventListener('pointerdown', () => lift(w), true);
-    if (plan.safety.includes(id)) r.style.zIndex = String(1000);
-    setSize(w, plan.sizes[id] ?? w.sizes[w.sizes.length - 1]);
+    if (layoutOf(id)?.safety) r.style.zIndex = String(1000);
+    setSize(w, layoutOf(id)?.size ?? w.sizes[w.sizes.length - 1]);
     root.append(r);
     // a window that changes height: the plan lays out again, a user's window keeps its corner (a strip tile: the strip does)
     const ro = new ResizeObserver(() => {

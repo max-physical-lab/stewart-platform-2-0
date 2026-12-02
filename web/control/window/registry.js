@@ -1,23 +1,52 @@
-// The page's windows, declared once (the contract: window/defineWindow.js). Each entry names a window and the commands a refusal of
-// which it answers (`owns`). A key is a command type ('shadow'), a type and action ('sim.pause'), or a prefix of the verb row's widget
-// (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot'). A refusal's owner: its widget's prefix first, then type.action,
-// then type. A window that owns nothing is refused by the Now panel (the page's fallback: refusals.js).
-// Phase 4 order: the desk's windows in the order the page lists them; the console is the top bar's (not a desk window).
+// The page's windows, declared once (the contract: window/defineWindow.js). Each entry names a window, the commands a refusal of which it
+// answers (`owns`), and its desk layout (`layout`; none: not a desk window, the top bar). `owns`: a key is a command type ('shadow'), a
+// type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot').
+// A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Now panel (the page's fallback).
+//
+// layout (win/desk.js lays the desk out from it; win/plan.js keeps the columns):
+//   column   'left' | 'right' | 'bottom': the plan's column the window starts in (its order in the column: this list's order)
+//   size     the size it opens at (its sizes are the desk's: a card or panel's add())
+//   min      the smallest size a fitted desk may give it (undefined: its first size)
+//   shrink   the rank of the window in the shrink list (lower first; the cards first); undefined: not in it
+//   strip    the rank of a window in the narrow view's instrument strip (win/strip.js): a collapsed tile along the bottom edge
+//   safety   true: stays above every other window (its controls are never covered)
+//   squeeze  px: the least a column may give a window whose body scrolls (win/geometry.js stack)
+//   narrow   the narrow view's overrides (win/strip.js): min (its smallest size there), shrink (its rank there); absent: not listed there
 export const WINDOWS = Object.freeze({
-  power: { owns: ['power', 'power.'] },
-  target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'script.', 'stopScript', 'target.'] }, // Pose control: Stream and Move's draft, Script
-  collision: { owns: [] },
-  pitcher: { owns: ['sim', 'pitcher.'] }, // a sim action no other window owns (catch/view.js: its own actions)
-  disturb: { owns: ['sim.disturb', 'sim.undisturb', 'sim.stream', 'disturb.'] },
-  legs: { owns: [] }, // its commands answer on their own callback (panels/legs.js)
-  drives: { owns: [] },
-  tracking: { owns: [] },
-  ball: { owns: [] },
-  camera: { owns: [] },
-  compare: { owns: ['shadow'] },
-  calibrate: { owns: ['cal', 'calrun', 'cal-'] },
-  now: { owns: [] },
-  time: { owns: [] },
+  power: { owns: ['power', 'power.'],
+    layout: { column: 'left', size: 'm', min: 'm', safety: true, narrow: { min: 's' } } }, // the page's one E-stop: never off the desk
+  target: { owns: ['stream', 'ranges', 'move', 'move.', 'script', 'script.', 'stopScript', 'target.'], // Pose control: Stream, Move's draft, Script
+    layout: { column: 'left', size: 'm', min: 'm', narrow: { min: 's' } } },
+  collision: { owns: [], layout: { column: 'left', size: 'm', shrink: 2, narrow: { shrink: 2 } } },
+  pitcher: { owns: ['sim', 'pitcher.'], // a sim action no other window owns (catch/view.js: its own actions)
+    layout: { column: 'left', size: 'm', shrink: 1, narrow: { shrink: 1 } } },
+  disturb: { owns: ['sim.disturb', 'sim.undisturb', 'sim.stream', 'disturb.'],
+    layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb keeps its kind row and End loads
+  legs: { owns: [], layout: { column: 'left', size: 'm' } }, // its commands answer on their own callback (panels/legs.js)
+  drives: { owns: [], layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
+  tracking: { owns: [], layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
+  ball: { owns: [], layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },
+  camera: { owns: [], layout: { column: 'right', size: 's', shrink: 8, strip: 5 } },
+  compare: { owns: ['shadow'], layout: { column: 'right', size: 'm', shrink: 9, strip: 6 } },
+  calibrate: { owns: ['cal', 'calrun', 'cal-'], layout: { column: 'right', size: 'm', shrink: 10 } },
+  now: { owns: [], layout: { column: 'bottom', size: 'm', shrink: 3, narrow: { shrink: 3 } } }, // the Now panel: the page's fallback
+  time: { owns: [], layout: { column: 'bottom', size: 'm', min: 's', shrink: 4, strip: 3 } }, // the bottom row's fill (plan.js); a chart
   console: { owns: ['mode', 'claim', 'lease.', 'bar.', 'sim.timescale', 'sim.pause', 'pause.'] }, // the top bar: modes, who drives, rate, Pause
 });
 export const WINDOW_IDS = Object.freeze(Object.keys(WINDOWS));
+
+const desk = () => WINDOW_IDS.filter((id) => WINDOWS[id].layout);
+/** the desk's windows, in the registry order */
+export const DESK_IDS = Object.freeze(desk());
+/** the desk window's layout (undefined: none, the window is not on the desk) */
+export const layoutOf = (id) => WINDOWS[id]?.layout;
+/** the ids in a column, in the registry's order */
+export const columnOf = (column) => desk().filter((id) => WINDOWS[id].layout.column === column);
+/** the instrument strip's ids, in their rank order (the narrow view) */
+export const stripIds = () => desk().filter((id) => WINDOWS[id].layout.strip != null).sort((a, b) => WINDOWS[a].layout.strip - WINDOWS[b].layout.strip);
+/** the shrink list, in rank order: the desk's, or the narrow view's (narrow: a window is in it by its narrow rank) */
+export const shrinkIds = (narrow = false) => desk().filter((id) => rank(id, narrow) != null).sort((a, b) => rank(a, narrow) - rank(b, narrow));
+const rank = (id, narrow) => (narrow ? WINDOWS[id].layout.narrow?.shrink : WINDOWS[id].layout.shrink);
+/** the windows with a squeeze (px), and the safety windows */
+export const squeezeIds = () => desk().filter((id) => WINDOWS[id].layout.squeeze != null);
+export const safetyIds = () => desk().filter((id) => WINDOWS[id].layout.safety);

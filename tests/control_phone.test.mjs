@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { FLICK, cover, detents, dragged, settle } from '../web/control/win/sheet.js';
 import { PLAN, phoneGroups } from '../web/control/plan.js';
+import { DESK_IDS } from '../web/control/window/registry.js';
 
 const d = detents(812); // a 375 × 812 phone
 
@@ -40,6 +41,6 @@ test('every desk window id is in exactly one phone group, and the groups cover t
   const groups = phoneGroups(PLAN), ids = Object.values(groups).flat();
   assert.deepEqual(Object.keys(groups), ['Control', 'Monitor']);
   assert.equal(new Set(ids).size, ids.length); // none twice
-  assert.deepEqual([...ids].sort(), Object.keys(PLAN.sizes).sort()); // every window the desk sizes, and only those
+  assert.deepEqual([...ids].sort(), [...DESK_IDS].sort()); // every desk window (the registry's layouts), and only those
   assert.deepEqual(groups.Control, PLAN.left);
 });

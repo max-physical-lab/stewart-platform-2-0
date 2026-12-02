@@ -15,12 +15,13 @@ Object.assign(globalThis, { ResizeObserver: ResizeObserverStub,
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 const { makeDesk } = await import('../web/control/win/desk.js');
 
-const PLAN = () => ({ left: [], right: [], bottom: [], fill: null, sizes: { g: 's' }, min: {}, shrink: [], safety: [], strip: [], narrow: {}, squeeze: {} });
+// the columns only: each window's size is its registry layout (window/registry.js: camera opens at 's')
+const PLAN = () => ({ left: [], right: [], bottom: [], fill: null, narrow: { right: [], bottom: [], fill: null } });
 const button = (w, cls) => w.root.querySelectorAll('button').find((b) => b.classList.contains(cls));
 
 test('grow: its title and aria-label say what a press does, after add() and after each size step', () => {
   const desk = makeDesk({ plan: PLAN() });
-  const w = desk.add({ id: 'g', kind: 'panel', title: 'G', sizes: ['s', 'l'], widths: { s: 200, l: 400 }, body: [] });
+  const w = desk.add({ id: 'camera', kind: 'panel', title: 'Camera', sizes: ['s', 'l'], widths: { s: 200, l: 400 }, body: [] });
   const grow = button(w, 'grow');
   assert.equal(w.size(), 's', 'the plan size');
   assert.equal(grow.getAttribute('title'), 'larger', 'at the smaller open size a press grows it');

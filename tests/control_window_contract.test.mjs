@@ -2,6 +2,7 @@
 // owners of the refusals are the registry's (route), and a refusal reaches the window that owns it (the page's own build(), spied).
 // The members a window must have: gate and refused (defineWindow throws without them); the status slot {set, clear}.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { buildPage } from './control_window_api.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
@@ -99,4 +100,43 @@ test('a refusal of a command no window owns is shown on the Now panel (the fallb
 test('the cancel: the target window\'s cancel drops a pending Go (the router\'s Escape)', () => {
   assert.equal(typeof W.get('target').cancel, 'function');
   assert.equal(W.get('power').cancel, null);
+});
+
+// ---- the desk layout is the registry's (window/registry.js layout): the pinned values, and the windows the page opened at them ----
+import { DESK_IDS, layoutOf, shrinkIds, squeezeIds, stripIds, safetyIds } from '../web/control/window/registry.js';
+import { PLAN } from '../web/control/plan.js';
+
+test('the desk\'s columns, bottom fill and narrow view are the plan (derived from the registry\'s columns)', () => {
+  assert.deepEqual(PLAN.left, ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs']);
+  assert.deepEqual(PLAN.right, ['drives', 'tracking', 'ball', 'camera', 'compare', 'calibrate']);
+  assert.deepEqual(PLAN.bottom, ['now', 'time']);
+  assert.equal(PLAN.fill, 'time');
+  assert.deepEqual(PLAN.narrow, { right: [], bottom: ['now'], fill: 'now' });
+});
+
+test('the shrink list, the instrument strip, the squeeze and the safety windows are the layouts\' ranks (the desk\'s order)', () => {
+  assert.deepEqual(shrinkIds(false), ['pitcher', 'collision', 'now', 'time', 'tracking', 'drives', 'ball', 'camera', 'compare', 'calibrate']);
+  assert.deepEqual(shrinkIds(true), ['pitcher', 'collision', 'now']);
+  assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'ball', 'camera', 'compare']);
+  assert.deepEqual(squeezeIds(), ['disturb']);
+  assert.deepEqual(safetyIds(), ['power']);
+  assert.equal(layoutOf('disturb').squeeze, 160);
+  assert.deepEqual(DESK_IDS.filter((id) => !layoutOf(id).size), [], 'every desk window opens at a size');
+  assert.equal(layoutOf('console'), undefined, 'the top bar is not a desk window');
+});
+
+test('the mins: the desk\'s and the narrow view\'s, per window (a window with none takes its first size)', () => {
+  assert.deepEqual(DESK_IDS.filter((id) => layoutOf(id).min).map((id) => [id, layoutOf(id).min]), [['power', 'm'], ['target', 'm'], ['disturb', 'm'], ['time', 's']]);
+  assert.deepEqual(DESK_IDS.filter((id) => layoutOf(id).narrow?.min).map((id) => [id, layoutOf(id).narrow.min]), [['power', 's'], ['target', 's'], ['disturb', 'm']]);
+});
+
+test('the page\'s desk windows take a size from their layout (the fit may step one down: never a size they lack)', () => {
+  for (const w of [win.collision, win.catcher.card.win]) assert.ok(['s', 'm', 'l'].includes(w.size()), `size ${w.size()}`);
+});
+
+test('win/desk.js reads each window\'s layout from the registry (no plan.sizes / min / shrink / strip / safety / squeeze left)', () => {
+  const src = readFileSync(new URL('../web/control/win/desk.js', import.meta.url), 'utf8');
+  assert.match(src, /from '\.\.\/window\/registry\.js'/);
+  assert.doesNotMatch(src, /plan\.(sizes|min|shrink|strip|safety|squeeze|narrow\.(min|shrink))\b|c\.squeeze|cur\(\)\.squeeze/, 'the desk reads a layout field from the plan: it is the registry\'s');
+  for (const fn of ['layoutOf', 'shrinkIds', 'stripIds', 'squeezeIds']) assert.match(src, new RegExp(`\\b${fn}\\(`), `desk.js uses ${fn}`);
 });
