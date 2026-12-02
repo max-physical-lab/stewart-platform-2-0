@@ -33,7 +33,7 @@ class _Call:
     def cancelled(self) -> bool:
         return False
 
-    def progress(self, stage: str, fraction: float) -> None:
+    def progress(self, stage: str, fraction: float | None) -> None:
         pass
 
 
@@ -61,7 +61,7 @@ class _Walks:
 
 def _served(safety, name: str, params: dict, home):
     """What the served path answers for a script: realscripts.certified -> (the planner, the check) or its Refused."""
-    return realscripts.certified(_Walks(safety), name, params, home, HOST_HZ)
+    return realscripts.certified(_Walks(safety), name, params, home, HOST_HZ, rig_of())
 
 
 def _refused_time(err: str) -> str:

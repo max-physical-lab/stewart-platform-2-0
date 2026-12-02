@@ -14,6 +14,7 @@ from pathlib import Path
 from core import paths
 
 from host.session import modegate
+from host.session.policy import CERTIFY_S
 from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
 from host.contract.modereg import MODES, TRIAL_MODES
 from ..safety.trialmeter import TRIAL_MAX_S
@@ -115,8 +116,11 @@ def start(live, page, msg: dict) -> None:
     walks = certify.worker(s.ready()[0].signature)
     watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"}, walks)
     live.planning = watch
+    rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
     try:
-        way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, watch=watch))
+        way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))
+    except TimeoutError as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
+        raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
     finally:
         live.planning = None
     mode = automodes.build(ctx, p.request.mode, way)

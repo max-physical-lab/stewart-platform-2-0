@@ -12,13 +12,9 @@ from __future__ import annotations
 import atexit
 import threading
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Protocol
-
+from typing import Protocol
 
 from host.base.worker import DEFAULT, CallFuture, Worker
-
-if TYPE_CHECKING:
-    pass
 
 GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before its worker is restarted
 
@@ -28,7 +24,7 @@ class Call(Protocol):
 
     def cancelled(self) -> bool: ...
 
-    def progress(self, stage: str, fraction: float) -> None: ...
+    def progress(self, stage: str, fraction: float | None) -> None: ...
 
 
 def at(stage: str, fraction: float) -> tuple[str, int]:
@@ -50,18 +46,35 @@ class Watch:
     at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
     stopped: bool = False
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+    _gen: int = 0  # the current worker call (`begin`)
+    _peak: int | None = None  # the current call's largest percent
+
+    def begin(self) -> int:
+        """A new worker call starts: its percent starts again. -> its generation: its progress is told with it (`progress`), so a word from
+        the call before, still on its way, is not this call's."""
+        with self._lock:
+            self._gen += 1
+            self.future, self.at, self._peak = None, {}, None
+            return self._gen
 
     def attach(self, f: CallFuture) -> None:
-        """The worker call now being certified; a Stop that came before it cancels it at once."""
+        """The worker call now being certified (`begin` came first); a Stop that came before it cancels it at once."""
         with self._lock:
-            self.future, self.at = f, {}
+            self.future = f
             if self.stopped:
                 self.worker.cancel(f)
 
-    def progress(self, stage: str, fraction: float) -> None:
-        name, pct = at(stage, fraction)
-        held = self.at.get("percent")
-        self.at = {"stage": name, "percent": pct if not isinstance(held, int) else max(pct, held)}  # within one call the percent never goes back
+    def progress(self, stage: str, fraction: float | None, gen: int | None = None) -> None:
+        """A stage's word: `fraction` None is a stage that is not measured (its name only, no percent). Within one call the percent never goes back."""
+        with self._lock:
+            if gen is not None and gen != self._gen:
+                return
+            if fraction is None:
+                self.at = {"stage": stage}
+                return
+            name, pct = at(stage, fraction)
+            self._peak = pct if self._peak is None else max(pct, self._peak)
+            self.at = {"stage": name, "percent": self._peak}
 
     def cancel(self) -> None:
         """A Stop: the certification's call is cancelled (checked by the walk between samples); what it returns is not installed."""
@@ -72,8 +85,10 @@ class Watch:
 
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
-        waits = self.worker.waiting(self.future) if self.future is not None and not self.at else None
-        return {**self.about, **({"stage": waits} if waits else self.at)}
+        with self._lock:
+            future, at = self.future, dict(self.at)
+        waits = self.worker.waiting(future) if future is not None and not at else None
+        return {**self.about, **({"stage": waits} if waits else at)}
 
 
 _workers: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)

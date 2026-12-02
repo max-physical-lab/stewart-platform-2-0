@@ -51,6 +51,7 @@ class FakeWorker:
 
 
 PLAN = SimpleNamespace(T=2.0, Tmin=1.0, binding="speed")
+TWIN_RIG = {"twin": "rig"}  # the session twin's rig (identified when calibrated): the way home is planned on it, not on rig.json
 
 
 def _work(record_frames: list, live_ref: dict):
@@ -67,11 +68,12 @@ def _work(record_frames: list, live_ref: dict):
             snap(progress, CHECK_STAGE, k / 4)
         return {"bad": None, "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 0.0}
 
-    def plan_home(progress, start, home, rate, speed=0.5):
+    def plan_home(progress, start, home, rate, rig, speed=0.5):
         for k in range(3):
             snap(progress, "certifying the way", k / 2)
         snap(progress, "certifying the way", 1.0)
-        snap(progress, "timing the move", 0.0)  # a stage that restarts at 0: the percent holds what it reached
+        progress("timing the move", None)  # not measured: its name only (the frames show no percent through it)
+        record_frames.append(dict(live_ref["live"].planning.state()))
         return PLAN
 
     return {"script_check": script_check, "plan_home": plan_home}
@@ -80,7 +82,7 @@ def _work(record_frames: list, live_ref: dict):
 def _live(monkeypatch, frames, worker):
     s = SimpleNamespace(
         require_on=lambda: None, host=SimpleNamespace(mode=None, setpoint=np.zeros(6)),
-        ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig"), None),
+        ready=lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None),
         runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
         way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN, log=SimpleNamespace(add=lambda *a, **k: None))
     ref = {}
@@ -105,9 +107,8 @@ def test_a_script_start_is_certified_as_a_script_in_two_calls_with_percent_that_
     checks = [f for f in frames if f["stage"].startswith("checking")]
     ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
     assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 100
-    # plan_home's own stages: 0, 50, 100 of "certifying the way", then "timing the move" at 0 holds the 100 it reached
-    assert [f["percent"] for f in ways] == [0, 50, 100, 100, 100]
-    assert ways[-1]["stage"] == "timing the move"
+    # plan_home's own stages: 0, 50, 100 of "certifying the way" (held at 100), then "timing the move" is unmeasured: its name, no percent
+    assert [f.get("percent") for f in ways] == [0, 50, 100, 100, None] and ways[-1]["stage"] == "timing the move"
 
 
 def test_a_recorded_script_is_certified_as_a_record(monkeypatch):
@@ -125,7 +126,7 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     worker.work = _work(frames, ref)
     s = live.session
     s.runner.sensor_fault = None
-    s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig"), None)
+    s.ready = lambda: (SimpleNamespace(home=stream_home(), signature="sig", rig=TWIN_RIG), None)
     s.require_on = lambda: None
     s.host.mode = None
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
@@ -142,6 +143,7 @@ def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeyp
     s.log = SimpleNamespace(add=lambda *a, **k: None)
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert [c[0] for c in worker.calls] == ["plan_home"], "the way home is the worker's"
+    assert worker.calls[0][1][3] is TWIN_RIG, "planned and judged on the twin's rig (its args: start, home, rate, rig)"
     assert {f["kind"] for f in frames} == {"balance"} and {f["mode"] for f in frames} == {"balance"}
     assert live.planning is None and s.host.mode is not None and s.host.mode[0] == "built"
 
@@ -152,10 +154,58 @@ def test_within_one_call_the_percent_never_goes_back():
     w.progress("certifying the way", 0.6)
     w.progress("timing the move", 0.0)
     assert w.state()["percent"] == 60 and w.state()["stage"] == "timing the move"
+    gen = w.begin()
     w.attach(cast(Any, _Call()))
     assert "percent" not in w.state(), "a new call has reported nothing yet"
-    w.progress("checking", 0.1)
+    w.progress("checking", 0.1, gen)
     assert w.state()["percent"] == 10
+
+
+def test_an_unmeasured_stage_shows_its_name_and_no_percent():
+    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    w.begin()
+    w.attach(cast(Any, _Call()))
+    w.progress("certifying the way", 1.0)
+    w.progress("timing the move", None)
+    assert w.state() == {"kind": "move", "name": "move", "stage": "timing the move"}
+
+
+def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):
+    """A call's progress is told with its generation: after `begin` the earlier call's late words are not shown."""
+    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    old = w.begin()
+    w.attach(cast(Any, _Call()))
+    w.progress("certifying the way", 0.6, old)
+    new = w.begin()
+    w.attach(cast(Any, _Call()))
+    w.progress("checking", 0.1, old)  # late, from the call before
+    assert "percent" not in w.state() and "stage" not in w.state()
+    w.progress("checking", 0.2, new)
+    assert w.state()["percent"] == 20
+
+
+def test_a_stop_during_an_attached_call_cancels_that_call():
+    fw = FakeWorker({})
+    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, fw))
+    f = _Call()
+    f.id = 3
+    w.begin()
+    w.attach(cast(Any, f))
+    assert fw.cancelled == [], "nothing is cancelled before a Stop"
+    w.cancel()
+    assert fw.cancelled == [3], "the in-flight call is cancelled by the Stop"
+
+
+def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
+    fw = FakeWorker({})
+    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, fw))
+    w.begin()
+    w.cancel()
+    assert fw.cancelled == []
+    f = _Call()
+    f.id = 5
+    w.attach(cast(Any, f))
+    assert fw.cancelled == [5], "a call that attaches after a Stop is cancelled at once"
 
 
 # ---- a Stop during a certification: the worker call is cancelled, nothing it certified is installed, no half state is left ----
@@ -163,6 +213,8 @@ def test_within_one_call_the_percent_never_goes_back():
 
 class SlowWorker(FakeWorker):
     """script_check blocks until it is cancelled, then answers as the real walk does when it is stopped (a `bad` at the sample it stopped)."""
+
+    running: int | None = None  # (no child to restart: a timeout's restart sees nothing running)
 
     def __init__(self):
         super().__init__({})
@@ -202,14 +254,14 @@ def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monk
             box["refused"] = str(e)
     t = threading.Thread(target=start)
     t.start()
-    for _ in range(500):  # (the start is certifying: its watch is up)
-        if live.planning is not None and worker.calls:
+    for _ in range(500):  # (the start is certifying, its call attached: the Stop cancels it in flight)
+        if live.planning is not None and live.planning.future is not None:
             break
         threading.Event().wait(0.01)
     realscripts.stop(live)  # the Stop comes while the check waits: it does not queue behind the start
     t.join(10)
     assert not t.is_alive() and "a Stop came" in box.get("refused", ""), box
-    assert worker.cancelled == [1], "the worker's call was cancelled"
+    assert worker.cancelled == [1], "the worker's call was cancelled in flight"
     assert live.planning is None and not ref.get("driven") and live.session.host.mode is None, "no half state"
     worker.calls.clear()
     worker.cancelled.clear()
@@ -243,3 +295,46 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     assert started == ["stopScript"] and live._stop_epoch == 1
     assert live.command({"type": "script", "name": "excite"}, 1) is True
     assert started == ["stopScript"] and live._stop_epoch == 1, "a start is queued, not a Stop"
+
+
+@pytest.mark.parametrize("err", [ValueError("cancelled before it started"), RuntimeError("worker stopped")])
+def test_a_call_cancelled_before_it_starts_is_said_as_a_stop(err):
+    """The call raises its own words when it was cancelled before it ran: a Stop that came is the refusal, whatever the call raised."""
+    f = _Call()
+    f.set_exception(err)
+    walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
+    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
+    watch.cancel()
+    with pytest.raises(ValueError, match="a Stop came"):
+        realscripts._ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+
+
+def test_a_call_that_fails_on_its_own_without_a_stop_says_its_own_failure():
+    f = _Call()
+    f.set_exception(ValueError("leaves the motion space"))
+    walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
+    watch = certify.Watch({"kind": "script", "name": "excite"}, cast(Any, walks))
+    with pytest.raises(ValueError, match="leaves the motion space"):
+        realscripts._ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
+
+
+def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_installed(monkeypatch):
+    frames: list = []
+    worker = SlowWorker()  # (never answers before it is cancelled)
+    live, ref = _live(monkeypatch, frames, worker)
+    worker.work = _work(frames, ref)
+    s = live.session
+    s.runner.sensor_fault = None
+    s.require_on = lambda: None
+    s.host.mode = None
+    p = SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=20.0), stage="s", tier="t", scale=1.0)
+    monkeypatch.setattr(realmodes.modegate, "snapshot", lambda live: SimpleNamespace(sig="sig"))
+    monkeypatch.setattr(realmodes, "plan", lambda snap, msg: p)
+    monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
+    import host.session.modectx as modectx
+    monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
+    monkeypatch.setattr(realscripts, "LIMIT", 0.05)
+    monkeypatch.setattr(certify, "GRACE", 0.05)
+    with pytest.raises(ValueError, match="not certified within .* not run"):
+        realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
+    assert live.planning is None and s.host.mode is None and not ref.get("driven")

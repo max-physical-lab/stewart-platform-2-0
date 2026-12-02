@@ -67,7 +67,7 @@ def start(live, page, msg: dict) -> None:
     walks = certify.worker(p.signature)
     live.planning = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile
     try:
-        plan = _ask(walks, "plan_home", since, target, s.runner.rate, float(speed), watch=live.planning)
+        plan = _ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=live.planning)
     finally:
         live.planning = None
     if not dry:

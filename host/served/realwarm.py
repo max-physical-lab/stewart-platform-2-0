@@ -48,7 +48,7 @@ def planner(session):
     def start() -> None:
         p = session.ready()[0]
         home = np.asarray(p.home, float).tolist()
-        first.append(certify.worker(p.signature).call("plan_home", home, home, session.runner.rate, 0.5))
+        first.append(certify.worker(p.signature).call("plan_home", home, home, session.runner.rate, p.rig, 0.5))
     _try("planner", start)
 
     def wait() -> None:

@@ -231,8 +231,8 @@ class _Call:
         self.gate.wait()  # closed: held here, between samples
         return self._cancelled.value >= self.i
 
-    def progress(self, stage: str, fraction: float) -> None:
-        now = (stage, round(100 * fraction))
+    def progress(self, stage: str, fraction: float | None) -> None:
+        now = (stage, None if fraction is None else round(100 * fraction))  # (an unmeasured stage: its name only, once)
         if now != self.last:  # a few dozen a call, not one a sample
             self.last = now
             self.conn.send(("progress", self.i, (stage, fraction)))
