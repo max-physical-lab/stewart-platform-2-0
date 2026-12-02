@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // Every refusal on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's refused line is role=alert
 // while it shows the words, and the Now alarm is role=alert. A progress row is not live by default (its words change per frame). The guard
 // (tests/control_notice_ast.test.mjs) keeps the roles in notice/; this file checks the nodes that carry them.
@@ -23,7 +24,7 @@ const every = (root) => [root, ...root.querySelectorAll('*')];
 const holders = (root, text) => every(root).filter((n) => n.tagName !== '#TEXT' && n.textContent === text && !(n.children ?? []).some((c) => c.tagName !== '#TEXT' && c.textContent === text));
 
 test('a Script card: a refusal of its Run is a live alert line until the next press', () => {
-  const c = scriptCard(() => {});
+  const c = scriptCard(() => {}, undefined, laneFor());
   c.failed('the host refused: script busy');
   const [line] = holders(c.root, 'the host refused: script busy');
   assert.equal(line.getAttribute('role'), 'alert');
@@ -31,7 +32,7 @@ test('a Script card: a refusal of its Run is a live alert line until the next pr
 });
 
 test('a Move card: a refused Go is a live alert line; its progress row is a live status region', () => {
-  const p = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
   p.failed('the target is unreachable');
   const [line] = [p.notes[1]];
   assert.equal(line.textContent, 'the target is unreachable');

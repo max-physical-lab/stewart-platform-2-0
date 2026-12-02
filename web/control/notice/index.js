@@ -158,18 +158,29 @@ export function bindReason(line, gate, keys) {
  * Form 5, one per window: a window's reason slot. Its cards take a lane each, ranked by their place on the window, top to bottom
  * (the lower rank is higher up). The line shows the reason of the top-most lane that holds one; the other locks keep their own
  * disabled state and title, and say nothing new. One line in the DOM per window, whatever the number of cards.
- * @returns {{ root: HTMLElement, lane: (rank: number) => (why: string | null) => void }}
+ * A lane is shown only while its card is on show: `visible()` says so (the window's mode decides which card is on the window; a card
+ * off the window says nothing, even while it is locked). repaint() re-reads the visibility when the mode changes.
+ * @returns {{ root: HTMLElement, lane: (rank: number, opts: { visible: () => boolean }) => (why: string | null) => void, repaint: () => void }}
  */
 export function reasonSlot() {
   const line = reasonLine();
-  const holds = new Map(); // rank -> why
+  const lanes = new Map(); // rank -> { why, visible }
   const paint = () => {
-    const top = Math.min(...holds.keys());
-    line.set(holds.size ? holds.get(top) ?? null : null);
+    // the top-most lane that is on show AND holds a reason (a lane on show with no reason does not hide a lower one)
+    const top = [...lanes].filter(([, l]) => l.why && l.visible()).sort(([a], [b]) => a - b)[0];
+    line.set(top ? top[1].why : null);
   };
   return {
     root: line.root,
-    lane: (rank) => (why) => { if (why && !isAbsent(why)) holds.set(rank, why); else holds.delete(rank); paint(); }, // a reason not on this rig is no lock (cb214cc3)
+    lane(rank, { visible }) {
+      if (!Number.isInteger(rank) || rank < 0) throw new TypeError(`reasonSlot: a lane's rank is a whole number from 0 (got ${rank})`);
+      if (typeof visible !== 'function') throw new TypeError(`reasonSlot: lane ${rank} needs visible(): the card is on the window or not`);
+      if (lanes.has(rank)) throw new TypeError(`reasonSlot: lane ${rank} is taken`);
+      const l = { why: null, visible };
+      lanes.set(rank, l);
+      return (why) => { l.why = why && !isAbsent(why) ? why : null; paint(); }; // a reason not on this rig is no lock (cb214cc3)
+    },
+    repaint: paint,
   };
 }
 

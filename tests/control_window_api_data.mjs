@@ -98,6 +98,7 @@ export const UNITS = {
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
+    'modeOf', // the lane's visible() reads the mode (page.js)
     'target.sentOwn',
     'cmd.run',
     'refusals.refused',
@@ -106,6 +107,7 @@ export const UNITS = {
     'pose.decided',
     'posePanel',
     'targetReason.lane',
+    'modeOf', // the lane's visible() reads the mode (page.js)
     'ask',
     'ghost.show',
     'inspect.onPose',
@@ -137,6 +139,7 @@ export const UNITS = {
     'pick.sync',
     'scriptCard',
     'targetReason.lane',
+    'modeOf', // the lane's visible() reads the mode (page.js)
     'modeSwitch',
     'has',
     'modeList',

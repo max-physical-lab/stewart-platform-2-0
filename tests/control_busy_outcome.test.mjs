@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The busy controls' ends and their words (ui.js busyAnnounce, proto/inflight.js endWord): each consumer (the lease's Take control, Run,
 // Enable, Release, Reboot) says its start once ("<name>: <text>") and its end once with the outcome of its ask: "done" (the host showed
 // it), "refused", or "timed out". Also the script's end: a Run that finishes between two frames (it ran, then no script) is confirmed.
@@ -99,7 +100,7 @@ for (const outcome of OUTCOMES) {
   });
 
   test(`Run (script): start "planning…", end "${outcome}"`, async () => {
-    const c = scriptCard(() => {});
+    const c = scriptCard(() => {}, undefined, laneFor());
     document.body.append(c.root);
     c.configure({ sway: 'sways' });
     const run = byVerb(c.root, 'script');

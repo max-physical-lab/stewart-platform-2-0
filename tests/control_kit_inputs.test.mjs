@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The control page's inputs on the kit (web/control/move.js speed, panels/legs.js numbers) on tests/dom.mjs (happy-dom): the speed is a kit
 // slider on its 5 % grid with a percentage readout that follows a drag; the legs' typed values are kept as typed (the host checks
 // them, not the box), and the bounds from hello reach the boxes.
@@ -13,7 +14,7 @@ const { legsPanel } = await import('../web/control/panels/legs.js');
 const { posePanel } = await import('../web/control/pose.js');
 
 test('the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag', () => {
-  const p = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
   const range = p.tail[0].querySelector('input'), out = p.tail[0].querySelector('output');
   assert.equal(range.getAttribute('step'), '5');
   assert.equal(range.getAttribute('min'), '5');
@@ -45,7 +46,7 @@ test('the legs\' typed values are kept as typed, past the bounds too; hello sets
 });
 
 test('Rest and the six sliders are locked with the reason as their title; unlocked, their own titles come back', () => {
-  const p = posePanel({ home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
+  const p = posePanel({ reason: laneFor(),  home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
   const rest = p.root.querySelectorAll('button')[0];
   const range = p.root.querySelectorAll('input')[0];
   const own = rest.getAttribute('title');
@@ -63,7 +64,7 @@ test('Rest and the six sliders are locked with the reason as their title; unlock
 // Rest while locked: the title is the lock's reason; a streaming change in that lock keeps the reason, and unlocking shows the
 // streaming-aware title (the own title the streaming change set), not the one from before it
 test('Rest: toggling streaming while locked keeps the lock reason as the title; unlocked, the streaming-aware title shows', () => {
-  const p = posePanel({ home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
+  const p = posePanel({ reason: laneFor(),  home: [0, 0, 0, 0, 0, 0], extent: [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]], host: () => new Promise(() => {}) });
   const rest = p.root.querySelectorAll('button')[0];
   const idle = 'Rest: sets the target to the rest pose', live = 'Rest: moves the machine to its rest pose (Stream: live)';
   assert.equal(rest.getAttribute('title'), idle);

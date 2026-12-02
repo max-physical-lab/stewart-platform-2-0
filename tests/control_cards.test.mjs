@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The Script and Power cards' lines on happy-dom (web/control/scriptcard.js, power.js): what a frame leaves of a
 // run that is not this page's, and how long a refusal's words last.
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ const running = (name, elapsed, T = 5) => ({ name, elapsed, T });
 
 test('Run while another page\'s script is still going: that script is not this one starting, and the loop stays', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(m), undefined, laneFor());
   c.configure({ sway: 'sways', fast: 'fast' });
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   button(c.root, 'Run').dispatchEvent(new Event('click'));
@@ -39,7 +40,7 @@ test('Run while another page\'s script is still going: that script is not this o
 
 test('a script run by another page is not looped by this one', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(m), undefined, laneFor());
   c.configure({ sway: 'sways' });
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true;
   c.frame(frame(running('sway', 1)));

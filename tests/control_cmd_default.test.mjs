@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The refusal path of every page command (proto/cmd.js run). A refusal this page decides (a row this machine does not have, a value its
 // bounds refuse) goes to the page's sink (refusals.js: the same route as the host's own refusal) when the call gives no onRefused, so no
 // command is refused silently. A call may give its own onRefused; {quiet: reason} drops the refusal only while the verb rows have not
@@ -114,7 +115,7 @@ for (const [site, type, action, values, place] of SITES) {
 test('the Script card\'s Stop, end to end: the host-less refusal lands in the card (refusals.js → scriptCard.failed)', () => {
   setVerbs(without('stopScript'));
   const alerts = [];
-  const card = scriptCard(() => assert.fail('must not send'));
+  const card = scriptCard(() => assert.fail('must not send'), undefined, laneFor());
   // the target window owns Stop (window/registry.js): its refused hands a script command to the Script part (main.js)
   makeRefusals({ windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)

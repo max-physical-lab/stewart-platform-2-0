@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The drivers of the golden table (control_golden_messages.mjs): each runs one control through its own module, with the link's real
 // wire (link.js over a fake socket: the messages the host would receive are what the socket was sent). Keyed by row id; each returns the
 // messages its trigger put on the wire. Imports come after install() (the page's modules read the DOM when they load).
@@ -201,7 +202,7 @@ function renewals(hello, times) {
 // ---- script loop (scriptcard.js): the run, then the frames: the host's elapsed of the run ----
 function loopAt(elapsed) {
   const { link, wire } = line();
-  const c = scriptCard(link.send);
+  const c = scriptCard(link.send, undefined, laneFor());
   c.configure({ sway: 'sway' });
   const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
   box.checked = true;
@@ -367,21 +368,21 @@ export const drivers = {
 
   'script.run': () => {
     const { link, wire } = line();
-    const c = scriptCard(link.send);
+    const c = scriptCard(link.send, undefined, laneFor());
     c.configure({ sway: 'sway' });
     click(c.root, 'Run');
     return wire();
   },
   'script.stop': () => {
     const { link, wire } = line();
-    const c = scriptCard(link.send);
+    const c = scriptCard(link.send, undefined, laneFor());
     c.configure({ sway: 'sway' });
     click(c.root, 'Stop');
     return wire();
   },
   'script.loop': () => {
     const { link, wire } = line();
-    const c = scriptCard(link.send);
+    const c = scriptCard(link.send, undefined, laneFor());
     c.configure({ sway: 'sway' });
     const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
     box.checked = true;
@@ -394,7 +395,7 @@ export const drivers = {
 
   'move.go': () => {
     const { link, wire } = line();
-    const m = movePanel({ running: link.up, go: (target, speed) => cmd.run(link.send, 'move', null, { target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
+    const m = movePanel({ reason: laneFor(),  running: link.up, go: (target, speed) => cmd.run(link.send, 'move', null, { target, speed }), getTarget: () => POSE, check: () => {}, decided: () => true });
     m.verdict('clear');
     m.tail[1].dispatchEvent(new Event('click'));
     return wire();

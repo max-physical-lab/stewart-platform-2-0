@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The Move card's lines (web/control/move.js) on happy-dom: Go and what it waits for, the plan, the job's row (its planning, then the
 // move: this page's and another page's), and where each line ends.
 import assert from 'node:assert/strict';
@@ -15,7 +16,7 @@ const { movePanel } = await import('../web/control/move.js');
 
 function card({ up = true } = {}) {
   const sent = [], checks = [];
-  const p = movePanel({ running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
+  const p = movePanel({ reason: laneFor(),  running: () => up, go: (target, speed) => cmd.run((m) => sent.push([m.target, m.speed]), 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0],
     check: () => checks.push(1) });
   const [job, status, info] = p.notes;
@@ -147,7 +148,7 @@ test('a Go refused, a mode change: the line and the plan are cleared', () => {
 test('Go before the sliders\' latest pose is decided waits for it and goes to it, not to the target before it', () => {
   let ready = false, target = [0, 0, 0, 0, 0, 0];
   const sent = [], checks = [];
-  const p = movePanel({ running: () => true, go: (t, speed) => sent.push([t, speed]), getTarget: () => target,
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (t, speed) => sent.push([t, speed]), getTarget: () => target,
     check: () => checks.push(1), decided: () => ready });
   p.verdict('clear'); // the old target's verdict
   click(p.tail[1]); // the sliders were just set: the host has not answered yet
@@ -167,7 +168,7 @@ test('Go before the sliders\' latest pose is decided waits for it and goes to it
 test('Escape drops a Go waiting for the sliders\' decision', () => {
   let ready = false;
   const sent = [];
-  const p = movePanel({ running: () => true, go: (t) => sent.push(t), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, decided: () => ready });
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (t) => sent.push(t), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, decided: () => ready });
   p.verdict('clear');
   click(p.tail[1]);
   p.escape();
@@ -180,7 +181,7 @@ test('Escape drops a Go waiting for the sliders\' decision', () => {
 // the speed's tooltip is the retitle the panel sets on the kit slider: present on the range at build, and it stays (with the readout
 // following) through a drag, so the drag does not clear the tooltip the page gives it
 test('the speed slider carries its tooltip (retitle) from the start and through a drag; the readout follows the drag', () => {
-  const p = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });
   const range = p.tail[0].querySelector('input'), out = p.tail[0].querySelector('output');
   const tip = 'speed: the share of the fastest move the drives allow';
   assert.equal(range.getAttribute('title'), tip);

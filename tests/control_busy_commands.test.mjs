@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The busy state of the commands a press starts and the host answers later (Phase 3 item 4 of the modularization plan): power.enable,
 // power.release, power.reboot, claim.take (Take control), script (Run) and move (Go). Each one: the press shows busy on the very frame it
 // is pressed (before any host reply), a second press while it asks is not sent, a frame that shows it or a host refusal ends the busy,
@@ -221,7 +222,7 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
 
 test('Run: press is busy on the same frame with planning…; a second press is not sent; Stop stays pressable while it certifies', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(noAsk(m)));
+  const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   c.configure({ sway: 'sways', fast: 'fast' });
   const run = byVerb(c.root, 'script'), stop = byVerb(c.root, 'stopScript');
   click(run);
@@ -236,7 +237,7 @@ test('Run: press is busy on the same frame with planning…; a second press is n
 });
 
 test('Run: the certification the frames say shows its percent, monotonic 0 → 100; a stage-only frame shows the stage', () => {
-  const c = scriptCard(() => {});
+  const c = scriptCard(() => {}, undefined, laneFor());
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);
@@ -255,7 +256,7 @@ test('Run: the certification the frames say shows its percent, monotonic 0 → 1
 });
 
 test('Run: the running script ends the busy (certified and started); a refusal ends it and shows on the card', () => {
-  const c = scriptCard(() => {});
+  const c = scriptCard(() => {}, undefined, laneFor());
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);
@@ -273,7 +274,7 @@ test('Run: the running script ends the busy (certified and started); a refusal e
 
 test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
   const sent = [];
-  const p = movePanel({ running: () => true, go: (target, speed) => cmd.run((m) => sent.push(noAsk(m)), 'move', null, { target, speed }),
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (target, speed) => cmd.run((m) => sent.push(noAsk(m)), 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
   p.verdict('clear');
@@ -287,7 +288,7 @@ test('Go: the planning shows on the press frame; the certifying percent shows it
 });
 
 test('Run: the way home shows as going home (the host holds elapsed at 0 until the script starts), then running, then done', () => {
-  const c = scriptCard(() => {});
+  const c = scriptCard(() => {}, undefined, laneFor());
   c.configure({ sway: 'sways' });
   const mini = c.mini;
   const f = (elapsed) => ({ host: { script: { name: 'sway', elapsed, T: 5 } } });
@@ -301,7 +302,7 @@ test('Run: the way home shows as going home (the host holds elapsed at 0 until t
 
 test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after stopRepeat sends; they are independent; a refusal resets the next press', () => {
   const sent = [];
-  const sc = scriptCard((m) => sent.push(noAsk(m)));
+  const sc = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   sc.configure({ sway: 'sways' });
   const pc = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
   pc.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'stop' }] });
@@ -330,7 +331,7 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
 
 test('Run: a second press the store holds back keeps the certification the frames showed (cleared only by a Run that is sent)', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(noAsk(m)));
+  const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);
@@ -347,7 +348,7 @@ test('Run: a second press the store holds back keeps the certification the frame
 
 test('Run: a new Run\x27s press shows planning, not the last Run\x27s certification percent (a certification belongs to the Run that asked)', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(noAsk(m)));
+  const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   c.configure({ sway: 'sways' });
   const run = byVerb(c.root, 'script');
   click(run);

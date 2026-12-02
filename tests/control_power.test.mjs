@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The Power card from the host's rules (web/control/power.js; frame.power_can, host/powerrules.py): what may run is the
 // host's code, its words hello.powerWords; Release takes two presses within ARM_MS (no forced release: no pose guard, 12-01);
 // E-stop is never disabled; Reboot a leg per can.reboot.
@@ -123,7 +124,7 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   l.frame({ lease: { holder: 3, who: 'playground', ttl: 5 } });
   assert.deepEqual(claims.map(withoutAsk), want((m) => m.type === 'claim'));
   const { scriptCard } = await import('../web/control/scriptcard.js');
-  const s = [], sc = scriptCard((m) => s.push(withoutAsk(m)));
+  const s = [], sc = scriptCard((m) => s.push(withoutAsk(m)), undefined, laneFor());
   sc.configure({ sway: 'sways' });
   byLabel(sc.root, 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(s, want((m) => m.type === 'stopScript'));
@@ -163,7 +164,7 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const sent = [];
   const { c: cueArea } = card(); // the Power window says the cue (stopcue.js)
-  const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })));
+  const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })), laneFor());
   sc.configure({});
   sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
@@ -241,7 +242,7 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
     const sent = [];
-    const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, gate);
+    const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, gate, laneFor());
     sc.configure({});
     const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
     stop().dispatchEvent(new Event('click'));
@@ -262,7 +263,7 @@ test('Stop during planning: a frame still showing the cancelled certification ke
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-    const sc = scriptCard(() => true, gate);
+    const sc = scriptCard(() => true, gate, laneFor());
     sc.configure({});
     sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(100);
@@ -286,7 +287,7 @@ test('Stop during planning that never clears: the cue shows at the planning wait
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-    const sc = scriptCard(() => true, gate);
+    const sc = scriptCard(() => true, gate, laneFor());
     sc.configure({});
     sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(100);
@@ -324,7 +325,7 @@ test('Stop on the script card: the dead-socket cue clears when a frame shows the
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-    const sc = scriptCard(() => true, gate);
+    const sc = scriptCard(() => true, gate, laneFor());
     sc.configure({});
     sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(2500);
@@ -378,7 +379,7 @@ test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue 
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-    const sc = scriptCard(() => true, gate);
+    const sc = scriptCard(() => true, gate, laneFor());
     sc.configure({});
     const stop = () => sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
     stop().dispatchEvent(new Event('click'));
@@ -429,7 +430,7 @@ test('stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a
     const { c: pw } = card();
     pw.frame(P('on'), ON);
     const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-    const sc = scriptCard(() => true, gate);
+    const sc = scriptCard(() => true, gate, laneFor());
     sc.configure({});
     sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
     fk.advance(2500);

@@ -96,10 +96,10 @@ export function build(app, link, first) {
   // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
-  const move = movePanel({ running: link.up, reason: targetReason.lane(1), go: (at, speed) => { target.sentOwn(); cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r)); },
+  const move = movePanel({ running: link.up, reason: targetReason.lane(1, { visible: () => modeOf() === 'move' }), go: (at, speed) => { target.sentOwn(); cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r)); },
     getTarget: () => pose.pose(), check: () => inspect.check(), decided: () => pose.decided() });
   pose = posePanel({
-    reason: targetReason.lane(0),
+    reason: targetReason.lane(0, { visible: () => modeOf() === 'stream' }),
     home: first.home, extent: first.space,
     host: (body, signal) => ask('place', body, { signal }), show: (v) => ghost.show(v), // target.js decides, the ghost draws
     onPose: () => inspect.onPose(),
@@ -118,7 +118,7 @@ export function build(app, link, first) {
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // build()'s own, late-bound: attachPick needs inspect.show (inspect.js), and inspect's callbacks read pick only after it is attached
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
-  const script = scriptCard(link.send, gate, targetReason.lane(2));
+  const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }));
   const sw = modeSwitch({ modes: has(first, 'mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const poseCtl = poseControl(desk, { sw, pose, script, slot: targetReason });
   const collision = desk.add({ id: 'collision', kind: 'card', title: 'Collision', sizes: ['m'], widths: { m: 268 },

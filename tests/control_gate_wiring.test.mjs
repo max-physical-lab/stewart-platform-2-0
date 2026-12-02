@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The gate's wiring, read from the page's source (AST, typescript). Scope and limit (stated, not chased): the guard checks that each page
 // command is bound to the gate by its own verb, not that the verb's gate reason is the right one, and it does not judge an unused
 // function that calls gate.why() and ignores the result (an adversarial shape: out of scope). What it does check:
@@ -256,7 +257,7 @@ test('the script loop stops with the gate\'s reason, and sends no Run, while the
   const facts = { up: true, paused: false, state: 'on', lead: null, readiness: null };
   const gate = createGate(() => ({ ...facts, off: facts.state !== 'on', row: rowOf }));
   const sent = [];
-  const c = scriptCard((m) => sent.push(m), gate);
+  const c = scriptCard((m) => sent.push(m), gate, laneFor());
   c.configure({ sway: 'sways' });
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   c.root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === 'script').dispatchEvent(new Event('click'));

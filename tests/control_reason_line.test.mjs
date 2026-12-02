@@ -53,7 +53,7 @@ test('a Move card: its one reason line says why Go waits; the status line keeps 
   const gate = fakeGate();
   const sent = [];
   const slot = reasonSlot(); // the Target window's line: Go's lane (rank 1)
-  const p = movePanel({ running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1) });
+  const p = movePanel({ running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1, { visible: () => true }) });
   const [, status] = p.notes; // (job, status, info)
   const reason = slot.root;
   p.gate(gate.why('move'));
@@ -68,7 +68,7 @@ test('a Move card: its one reason line says why Go waits; the status line keeps 
 test('a Script card: Run waits for the gate, and the one reason line says why; no other line repeats it', () => {
   const gate = fakeGate();
   const slot = reasonSlot(); // the window's line; the card has none of its own
-  const c = scriptCard(() => {}, gate, slot.lane(2));
+  const c = scriptCard(() => {}, gate, slot.lane(2, { visible: () => true }));
   gate.hold('script', 'Power is off');
   assert.equal(holders(slot.root, 'Power is off').length, 1, 'exactly one line says the reason');
   assert.equal(holders(c.root, 'Power is off').length, 0, 'the card has no line of its own');

@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' routing to the owning window (window/defineWindow.js route, refusals.js makeRefusals),
 // and the controls the gate locks on happy-dom (power.js, move.js): one reason per control, Escape drops a pending Go,
 // a refused pause or rate says so in the top bar and never lands on the Pitcher card, the out-of-reach format.
@@ -149,7 +150,7 @@ test('Enable waits with its reason while gated; Release stays (the host takes it
 
 test('Go waits with its reason while gated; Escape drops a pending Go, which is then never sent', () => {
   const sent = [], checks = [];
-  const p = movePanel({ running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0],
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (t, s) => sent.push([t, s]), getTarget: () => [0, 0, 0, 0, 0, 0],
     check: () => checks.push(1) });
   const go = p.tail[1];
   p.gate(WHY.paused);

@@ -3,7 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { bindReason, inlineNote, reasonSlot, stateWord } from './notice/index.js';
+import { bindReason, inlineNote, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -14,7 +14,8 @@ const LOOP_REST = 0.5; // s held at the end before a loop runs again
 
 // Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).
-export function scriptCard(send, gate = openGate(), reason = reasonSlot().lane(2) /* the Target window's slot's lane (notice/index.js) */) {
+export function scriptCard(send, gate = openGate(), reason) {
+  if (typeof reason !== 'function') throw new TypeError('scriptCard: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
   let scripts = {}, mine = null;
   const describe = inlineNote(), status = inlineNote();

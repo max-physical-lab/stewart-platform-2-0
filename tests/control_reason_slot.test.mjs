@@ -14,7 +14,7 @@ test('a window with four locked cards has one reason line in the DOM; the top-mo
   const slot = reasonSlot();
   const host = document.createElement('section');
   host.append(slot.root);
-  const [pose, move, script, auto] = [0, 1, 2, 3].map((r) => slot.lane(r));
+  const [pose, move, script, auto] = [0, 1, 2, 3].map((r) => slot.lane(r, { visible: () => true }));
   pose('the sliders wait: the host is moving');
   move('Go waits: the target is not decided');
   script('Run waits: the power is off');
@@ -25,7 +25,7 @@ test('a window with four locked cards has one reason line in the DOM; the top-mo
 
 test('unlock the top: the next lock (in card order) says it; unlock all: the line is empty', () => {
   const slot = reasonSlot();
-  const [pose, move, script, auto] = [0, 1, 2, 3].map((r) => slot.lane(r));
+  const [pose, move, script, auto] = [0, 1, 2, 3].map((r) => slot.lane(r, { visible: () => true }));
   pose('p'); move('m'); script('s'); auto('a');
   pose(null);
   assert.equal(slot.root.textContent, 'm', 'the next lock shows');
@@ -37,7 +37,7 @@ test('unlock the top: the next lock (in card order) says it; unlock all: the lin
 
 test('a lane that repeats its own reason does not move the line; a lower lane never overrides a higher one', () => {
   const slot = reasonSlot();
-  const [pose, , script] = [0, 1, 2].map((r) => slot.lane(r));
+  const [pose, , script] = [0, 1, 2].map((r) => slot.lane(r, { visible: () => true }));
   script('s');
   assert.equal(slot.root.textContent, 's');
   pose('p'); pose('p2');
@@ -54,8 +54,8 @@ test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one lin
   const { rowOf } = await import('../web/control/verbmsg.js');
   const slot = reasonSlot();
   const gate = createGate(() => ({ up: true, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
-  const move = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1) });
-  const script = scriptCard(() => true, gate, slot.lane(2));
+  const move = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1, { visible: () => true }) });
+  const script = scriptCard(() => true, gate, slot.lane(2, { visible: () => true }));
   const why = gate.why('script');
   assert.ok(why, 'the gate holds Run (the fixture)');
   move.gate(why); // Go holds too (its own gate reason, the same fixture)
@@ -70,7 +70,7 @@ test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one lin
 // a reason that is not on this rig (WHY.absent) is no lock: the window's line never says it (cb214cc3: a control not here is hidden)
 test('a lane holding only an absent reason adds no line; a real reason on a lower lane still shows', () => {
   const slot = reasonSlot();
-  const [pose, move] = [0, 1].map((r) => slot.lane(r));
+  const [pose, move] = [0, 1].map((r) => slot.lane(r, { visible: () => true }));
   move(WHY.absent);
   assert.equal(slot.root.textContent, '', 'an absent reason is no line');
   pose('the sliders wait: the host is moving');
@@ -78,4 +78,57 @@ test('a lane holding only an absent reason adds no line; a real reason on a lowe
   move(WHY.absent);
   pose(null);
   assert.equal(slot.root.textContent, '', 'nothing held: no words');
+});
+
+// Round 3: a lane is shown only while its card is on show (visible()) and locked; the top-most rank among those says the line. The lanes
+// are made in reverse order here, so the rank (not the order of making) decides. Mode x lock table: stream: lane 0 only; move: 1; script: 2;
+// auto (any other mode): 3; hold (idle): none.
+test('reasonSlot: the line shows the top-most lane that is on show AND locked (mode x lock table)', () => {
+  let mode = 'idle';
+  const slot = reasonSlot();
+  const visible = {
+    0: () => mode === 'stream',
+    1: () => mode === 'move',
+    2: () => mode === 'script',
+    3: () => !['idle', 'stream', 'move', 'script'].includes(mode),
+  };
+  const set = [];
+  for (const r of [3, 2, 1, 0]) set[r] = slot.lane(r, { visible: visible[r] }); // made in reverse: the rank decides
+  const expect = { idle: '', stream: 'R0', move: 'R1', script: 'R2', hover: 'R3' };
+  for (const [m, want] of Object.entries(expect)) {
+    mode = m;
+    slot.repaint();
+    [0, 1, 2, 3].forEach((r) => set[r](`R${r}`)); // every card locked
+    assert.equal(slot.root.textContent, want, `${m}, all locked`);
+    [0, 1, 2, 3].forEach((r) => set[r](null));
+    assert.equal(slot.root.textContent, '', `${m}, unlocked`);
+  }
+  mode = 'stream'; slot.repaint();
+  set[1]('R1'); set[3]('R3');
+  assert.equal(slot.root.textContent, '', 'a locked card that is not on show says nothing (stream: lane 1 and 3 are off)');
+  set[1](null); set[3](null);
+});
+
+test('Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode', async () => {
+  const { poseControl } = await import('../web/control/posecontrol.js');
+  const slot = reasonSlot();
+  const el = (tag) => document.createElement(tag);
+  const pc = poseControl({ add: () => ({ root: el('section') }) }, {
+    sw: { root: el('div') }, pose: { root: el('div'), end: [] }, script: { root: el('div'), mini: el('span') }, slot,
+  });
+  pc.hello([{ name: 'hover', summary: 'hovering' }]);
+  pc.select('hover');
+  pc.readiness({ modes: { hover: { ok: false, missing: [{ why: 'no fit' }] } } });
+  assert.equal(slot.root.textContent, 'no fit', 'the Auto mode says its missing words');
+  pc.select('stream');
+  pc.select('hover');
+  assert.equal(slot.root.textContent, '', 'select() cleared the Auto words: the old reason does not come back');
+});
+
+test('reasonSlot: two lanes on show and locked: the higher (lower rank) says the line, whatever the order they were made in', () => {
+  const slot = reasonSlot();
+  const set = [];
+  for (const r of [3, 1]) set[r] = slot.lane(r, { visible: () => true }); // made 3 then 1
+  set[3]('R3'); set[1]('R1');
+  assert.equal(slot.root.textContent, 'R1', 'rank 1 is above rank 3');
 });

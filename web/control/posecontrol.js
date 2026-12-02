@@ -17,13 +17,16 @@ const TEMPLATE = { idle: 'hold', stream: 'joystick', move: 'joystick', script: '
 // words show; the others keep their disabled state and titles only.
 export function poseControl(desk, { sw, pose, script, slot }) {
   const hold = el('p', { class: 'hint tmpl-hold' }, 'Hold: the host holds the platform where it is. Pick Streaming or Position to move it.');
-  const autoWhat = el('p', { class: 'hint' }, ''), autoReason = slot.lane(3); // the Auto mode's missing words: the window's reason slot (rank 3)
+  // the Auto mode's missing words: the window's reason slot (rank 3), on show only in an Auto mode (no template of its own)
+  let mode = null, summary = {};
+  const autoOn = () => mode != null && (TEMPLATE[mode] ?? 'auto') === 'auto';
+  const autoReason = slot.lane(3, { visible: autoOn });
+  const autoWhat = el('p', { class: 'hint' }, '');
   const auto = el('section', { class: 'tmpl-auto' }, autoWhat);
   const status = inlineNote(1); // the Target window's one status line (its refusals keep their own lines: move, script, pose)
   const slots = { hold, joystick: pose.root, menu: script.root, auto };
   const w = desk.add({ id: 'target', kind: 'card', title: 'Pose control', sizes: ['s', 'm'], widths: { s: 260, m: 300 },
     end: [...pose.end, script.mini], body: [sw.root, status.root, slot.root, hold, pose.root, script.root, auto] });
-  let mode = null, summary = {};
   return {
     window: w,
     status,
@@ -32,11 +35,13 @@ export function poseControl(desk, { sw, pose, script, slot }) {
     /** the mode now: its template shown, the others hidden (the joystick's Go and lines are move.js's: main.js) */
     select(m) {
       mode = m;
+      autoReason(null); // a new mode starts with no Auto words (a stale one never comes back)
       const t = TEMPLATE[m] ?? 'auto';
       for (const [k, node] of Object.entries(slots)) node.hidden = k !== t;
       script.mini.hidden = t !== 'menu';
       for (const n of pose.end) n.hidden = t !== 'joystick';
       if (t === 'auto') stateWord(autoWhat, `${m}: ${summary[m] ?? ''} · no manual control while it runs`);
+      slot.repaint(); // the lanes on show follow the mode
     },
     /** readiness (hello.readiness / {type: readiness}): an Auto mode's missing words, under it */
     readiness(ready) {

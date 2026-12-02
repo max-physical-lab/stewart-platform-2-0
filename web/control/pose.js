@@ -27,7 +27,7 @@ import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { outOfReach } from './status.js';
 import { button, el, lockNode, put, retitle, slider } from './ui.js';
-import { inlineNote, reasonSlot, stateWord } from './notice/index.js';
+import { inlineNote, stateWord } from './notice/index.js';
 
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
  // an adopted target asks for its walls once it has rested this long
@@ -45,7 +45,8 @@ const dot = (k) => setVar(el('i', { class: 'dot' }), '--dot-ink', `var(--pose-${
 export function posePanel({ home: start, extent: reach0, host, show = (..._a) => {}, timing = {}, onPose = (..._a) => {},
   stream = () => false, onDecided = () => {},
   onSettle = (..._a) => {}, onAsk = (..._a) => {}, tail = [], after = [],
-  reason = reasonSlot().lane(0) /* the window's reason slot's lane (notice/index.js); a card built alone has its slot nowhere */ }) {
+  reason }) {
+  if (typeof reason !== 'function') throw new TypeError('posePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   let home = [...start]; // the host's rest pose
   // the machine's reach per axis [lo, hi], absolute; until a usable reach comes (a first hello without one): a zero-width track at home
   let extent = usableReach(reach0) ? reach0.map((v) => [...v]) : [[...start], [...start]];

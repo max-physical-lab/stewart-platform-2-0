@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The in-flight store's rules that the commands lean on (web/control/proto/inflight.js), on fake clocks: a frame confirms only what it
 // received after the press (playout holds frames: arrivalStamped in link.js stamps them); a loop reads a shown run after a hello; a
 // stale frame of a finished run confirms no new Run; a mode's certification is pending, not its answer; a Go the link refuses at once
@@ -35,7 +36,7 @@ const checkbox = (root) => root.querySelectorAll('input').find((i) => i.getAttri
 
 test('the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands', () => {
   const sent = [];
-  const c = scriptCard((m) => sent.push(m));
+  const c = scriptCard((m) => sent.push(m), undefined, laneFor());
   c.configure({ sway: 'sways' });
   checkbox(c.root).checked = true; // loop
   click(verb(c.root, 'script'));
@@ -48,7 +49,7 @@ test('the loop goes on across a hello: a shown run stays shown when the new sess
 });
 
 test('a stale frame of a finished run of the same script confirms no new Run; the host starting this one does', () => {
-  const c = scriptCard(() => {});
+  const c = scriptCard(() => {}, undefined, laneFor());
   c.configure({ sway: 'sways' });
   click(verb(c.root, 'script'));
   const stale = { host: { script: { name: 'sway', elapsed: 5, T: 5 } } };
@@ -103,7 +104,7 @@ test('link.js stamps each frame on arrival (before playout holds it), so the sto
 
 test('a Go the link refuses at once leaves no planning row: the refusal ends the wait and clears the row', () => {
   let p = null;
-  p = movePanel({ running: () => true,
+  p = movePanel({ reason: laneFor(),  running: () => true,
     go: (target, speed) => cmd.run((m) => { inflight.refuse('move', null, {}, m.ask); p.failed('the target is out of reach'); }, 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [job] = p.notes;
@@ -115,7 +116,7 @@ test('a Go the link refuses at once leaves no planning row: the refusal ends the
 
 test('the planned reply ends the Go wait (shown), and the row says it was planned in', () => {
   const sent = [];
-  const p = movePanel({ running: () => true, go: (target, speed) => cmd.run((m) => sent.push(m), 'move', null, { target, speed }),
+  const p = movePanel({ reason: laneFor(),  running: () => true, go: (target, speed) => cmd.run((m) => sent.push(m), 'move', null, { target, speed }),
     getTarget: () => [1, 2, 3, 0, 0, 0], check: () => {} });
   const [, , info] = p.notes;
   p.verdict('clear');

@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 // The Target window on happy-dom (tests/control_pose*.test.mjs share it).
 import { install } from './dom.mjs';
 
@@ -16,7 +17,7 @@ export const J = [[0, 0, 0, 0, 0, 0]];
 export function panel(host = () => ({ ok: true, joints: J }), extent = EXTENT) {
   const calls = { pose: [], settle: [], asked: [], ask: [], shown: [], stream: [] };
   let t = 0;
-  const p = posePanel({
+  const p = posePanel({ reason: laneFor(), 
     home: HOME, extent, timing: { now: () => (t += 100) },
     host: (body) => { calls.asked.push(body); return Promise.resolve(host(body.pose, body)); },
     show: (v) => calls.shown.push(v),

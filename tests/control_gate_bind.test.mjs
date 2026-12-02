@@ -1,3 +1,4 @@
+import { laneFor } from './control_lane.mjs';
 import { readFileSync } from 'node:fs';
 // The controls the gate now locks (commit: Script, Calibrate writes, Legs bench, Disturb Apply, timescale): each is bound to the page's
 // gate (gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
@@ -36,7 +37,7 @@ test('bindLock: the node waits with the gate\'s reason and is free when the gate
 
 test('Script: Run waits for the pause and the power; Stop is never locked (DV8)', () => {
   const sent = [];
-  const card = scriptCard((m) => sent.push(m), gate);
+  const card = scriptCard((m) => sent.push(m), gate, laneFor());
   apply({ paused: true });
   assert.equal(locked(byLabel(card.root, 'Run')), true);
   assert.equal(reason(byLabel(card.root, 'Run')), WHY.paused);

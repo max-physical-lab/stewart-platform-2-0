@@ -12,12 +12,13 @@
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { busyAnnounce, button, el, lockNode, tag } from './ui.js';
-import { inlineNote, progress, reasonSlot } from './notice/index.js';
+import { inlineNote, progress } from './notice/index.js';
 import { endWord, inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
 // (pose.js), and decision() is called by the caller each time one is.
-export function movePanel({ running, go: send, getTarget, check, decided = () => true, reason = reasonSlot().lane(1) /* the window's slot's lane */ }) {
+export function movePanel({ running, go: send, getTarget, check, decided = () => true, reason }) {
+  if (typeof reason !== 'function') throw new TypeError('movePanel: reason is the window reason-slot lane (notice/index.js reasonSlot().lane(rank, { visible }))');
   let verdict = null, pendingGo = false, plan = null;
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
