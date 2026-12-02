@@ -18,6 +18,7 @@
 import { first, history, scaler, spread, stride } from './timeaxis.js';
 import { sigText } from '../units.js';
 import { token } from 'hwc/shared/tokens.js';
+import { policy } from '../policy.js';
 
 const LBL = 46; // px: the right gutter's least width, the values now
 const GUT = 30; // px: the left gutter, the tick labels (right-aligned)
@@ -27,8 +28,9 @@ const LINE = 11; // px between two end labels
 // an axis tick's label: three significant digits; a tick that is not finite is the dash
 export const tickLabel = (v) => sigText(v, 3);
 
-// keep: s of history held (timeaxis SPAN_MAX unless a chart shows longer: the vision calibration's session)
-export function makeFeed(span = 6, keep = undefined) {
+// span: the default window shown, s (policy.chart.feedSpanS); keep: s of history held (timeaxis SPAN_MAX unless a chart shows longer: the vision calibration's session)
+/** @param {number} [span] a default window (s); @param {number} [keep] */
+export function makeFeed(span = policy.chart.feedSpanS, keep = undefined) {
   const hist = history(keep), charts = new Set(), spans = new Set();
   let pending = 0;
   function frame() {

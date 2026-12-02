@@ -5,13 +5,14 @@
 // and goes when the shadow is off, paused or lost (the Both twin: below). shadowTwin(app, desk, { send, feed }) is the page's one object: hello, frame, sample.
 // The Both view (?view=both, user 11-30) passes `twin` (compare/twin.js): the shadow is then a solid machine beside the real one, never
 // faded, and a hello whose shadow is off turns it on (the `shadow` verb, free): the view is the two machines side by side.
+import { policy } from '../policy.js';
 import { JOINTS_PER_LEG, LEGS } from '../common.js';
 import { makeGhost } from '../ghost.js';
 import { compareWindow } from './window.js';
 import { cmd } from '../proto/cmd.js';
 import { openGate } from '../gate/gate.js';
 
-export const LAG_FADE = 0.1; // s the shadow may run behind the machine before its ghost fades
+export const LAG_FADE = policy.shadow.lagFadeS; // s the shadow may run behind the machine before its ghost fades
 export const OPACITY = 0.22, FADED = 0.08; // the ghost's opacity at rest, and while it lags
 const GONE = new Set(['off', 'paused', 'lost']); // states that draw no ghost
 

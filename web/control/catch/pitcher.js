@@ -42,7 +42,6 @@ export const fmt = (mm) => {
   if (!Number.isFinite(mm)) return num(mm);
   return mm >= 1000 ? `${num(mm / 1000, mm >= 10000 ? 1 : 2)} m` : `${Math.round(mm)} mm`;
 };
- // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
 
 // A slider over a physical value, log or linear: {root, range(r), set(x), get(), lock(why)}; onInput(x) as it moves. Its range is
 // the host's (hello.sim.launch: {lo, hi, log, zero, fix, unit}, from range(r) in configure); none (null) hides it. The kit's

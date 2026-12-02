@@ -3,12 +3,13 @@
 // primitive (host/world/primitive.py): target × kind × profile, and the same press gives all of them by the dock's kind:
 // a click is an impulse, a drag a stream (Hold: kept on release, Sine: looped, Wind: a gust on release).
 // The caps are the host's (hello.sim.disturb.gesture), scaled by the card's percentage.
+import { policy } from '../policy.js';
 import { round, sig } from 'hwc/ui/format.js';
 import { MIN_PX, magnitude } from './gmodel.js';
 import { cmd } from '../proto/cmd.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
-const LOOP_S = 20; // s a looped wiggle lasts (the ✕ ends it sooner)
+const LOOP_S = policy.disturb.loopS; // s a looped wiggle lasts (the ✕ ends it sooner)
 
 export const TARGETS = {
   plate: { target: 'plate', kind: 'force', cap: 'force', color: '--accent', unit: 'N', unitS: 'N·s' },

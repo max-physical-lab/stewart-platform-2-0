@@ -16,7 +16,7 @@ import { policy } from './policy.js';
 // host sent before it has been handed on, never ahead of them. Pure: the clock
 // and the hand-on are injected (tests/playout.test.mjs).
 const Q = 0.99; // quantile of the lag spread the delay covers (1 % of frames may come late)
-const EASE = 0.01; // s per s: how fast base rises and delay falls
+const EASE = policy.playout.easeRatePerS; // s per s: how fast base rises and delay falls
 const MAX_QUEUE = 120; // frames held at most (2 s): past it, all are handed on
 
 export function makeHandOn(deliver, now) {

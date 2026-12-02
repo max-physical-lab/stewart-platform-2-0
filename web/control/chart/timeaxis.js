@@ -5,9 +5,8 @@ import { num } from 'hwc/ui/format.js';
 // Every time chart shows the same history (one sample per host frame, by
 // the machine's time t) over the same window: the last `span` s, set by
 // the WINDOW slider on a log scale from SPAN_MIN to SPAN_MAX, continuously.
-export const SPAN_MIN = 1; // s
-export const SPAN_MAX = 60; // s: the history kept
- // s of data time an auto scale stays bigger than needed before it shrinks
+export const SPAN_MIN = policy.chart.spanMinS; // s
+export const SPAN_MAX = policy.chart.spanMaxS; // s: the history kept
 
 // The WINDOW slider, 0..1 <-> span s, log.
 export const spanOf = (u) => SPAN_MIN * (SPAN_MAX / SPAN_MIN) ** Math.min(1, Math.max(0, u));
@@ -23,6 +22,7 @@ export function nice(x) {
 
 // The shared history: samples {t, ...} in time order, SPAN_MAX s of them. A
 // time going back (a new session, a replayed run) starts it over.
+/** @param {number} [keep] */
 export function history(keep = SPAN_MAX) {
   const buf = [];
   return {

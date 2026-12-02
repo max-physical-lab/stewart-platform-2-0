@@ -2,6 +2,7 @@
 // (host/session/scripts.py, listed by hello.scripts) — a planned move home first,
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
+import { policy } from './policy.js';
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
 import { bindReason, inlineNote, stateWord } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
@@ -10,7 +11,7 @@ import { certifyingOf, planningLabel } from './proto/certifying.js';
 import { bindLock } from './gate/bind.js';
 import { openGate } from './gate/gate.js';
 
-const LOOP_REST = 0.5; // s held at the end before a loop runs again
+const LOOP_REST = policy.script.loopRestS; // s held at the end before a loop runs again
 
 // Small: the script and Run / Stop; medium, what it does and loop. Its mini (the card's head): its name, and whether it runs.
 // send(msg): to the host (link.js).

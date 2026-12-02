@@ -17,7 +17,6 @@ import { policy } from './policy.js';
 // why() -> the reason Drag cannot be used (null: no reason given); say(text) shows a reason the user asked for (a key).
 // A press travelling more than TAP px is a drag (drag.js); at most TAP px is a tap. Both sides use this one test.
 export const TAP = 5;
- // a key held this long is borrowed, not chosen
 
 // The Escape stack, highest prio first (equal prio: registration order). fn() returns true when it claimed the key
 // (the walk stops there); false lets the next one run. Subscribe with onEscape; the returned function unsubscribes.

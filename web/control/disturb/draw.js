@@ -4,11 +4,12 @@
 // each acting couple's axis (its radius a fixed share of the plate's); an arrow under the base for the table's shaking;
 // the weight standing on the plate; a ring that flashes out from a tap's point. An arrow is red only at its limit,
 // else in its surface's colour (TARGETS). No input handling (gesture.js has it); the hands' own marks are ghud.js's.
+import { policy } from '../policy.js';
 import { token } from 'hwc/shared/tokens.js';
 import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 
-const PULSE = 450; // ms a tap's ring takes to fade
+const PULSE = policy.disturb.pulseMs; // ms a tap's ring takes to fade
 const ARC_SHARE = 0.9; // the couple's arc radius, of the plate's radius (rig.json)
 const HIT_BASE = 0.3, HIT_FULL = 1; // a tap's arrow, of the plate's radius: at nothing, and at the full impulse
 const SURFACE = { force: '--accent', ball: '--pose-roll', base: '--sky', torque: '--pose-yaw' }; // the colour of each thing acted on

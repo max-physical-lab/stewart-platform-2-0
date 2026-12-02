@@ -10,6 +10,16 @@ function every(fn, ms) { const id = setInterval(fn, ms); /** @type {any} */ (id)
 function clear(id) { if (id == null || id === 0) return; clearTimeout(id); clearInterval(id); }
 
 export const policy = Object.freeze({
+  // the disturb gesture: the hold that charges a full hit (s), the twist's loop length (s), and a tap's ring fade (ms)
+  disturb: Object.freeze({ chargeS: 1.2, loopS: 20, pulseMs: 450 }),
+  // the script card's loop: held this long (s) after the script's end before it runs again
+  script: Object.freeze({ loopRestS: 0.5 }),
+  // the shadow ghost fades once the shadow lags the machine by more than this (s)
+  shadow: Object.freeze({ lagFadeS: 0.1 }),
+  // the trail of a thrown ball: the path kept (s)
+  trail: Object.freeze({ spanS: 1 }),
+  // the drag sheet: a release faster than this (px/ms) goes one detent on
+  sheet: Object.freeze({ flickPxPerMs: 0.6 }),
   inflight: Object.freeze({
     // a command the host's next frame shows (a mode, the pause, the timescale, a Run's frame) — past this it lapsed and the page shows the host's again
     ask: 2000,
@@ -31,7 +41,7 @@ export const policy = Object.freeze({
   desk: Object.freeze({ relayout: 250, coalesce: 0 }),
   // the lease: the page's renewal period before the host says it (hello.leaseRenewS, in s), and the renewal tick: a quarter of the interval,
   // so a renewal due between two ticks is at most a quarter late
-  lease: Object.freeze({ renew: 1000, ticksPerRenewal: 4 }),
+  lease: Object.freeze({ renew: 1000, ticksPerRenewal: 4, renewDefaultS: 1 }),
   // the hub switcher's poll of /api/hubs: each machine's hub answers now or not
   hub: Object.freeze({ poll: 3000 }),
   // the start-up loader's redraw poll, and the stall cue (no progress for this long while a stage is active)
@@ -39,7 +49,7 @@ export const policy = Object.freeze({
   startup: Object.freeze({ stall: 15000 }),
   // the calibration panel's poll of the vision reads; the reads while the host is busy (its progress) at their faster pace; the revoke of a
   // download's object URL (0: after the download started); the live measure's gap in s (Live measures every ~1 s; rows further apart are separate)
-  calibrate: Object.freeze({ poll: 1500, fast: 250, revoke: 0, liveGapS: 5 }),
+  calibrate: Object.freeze({ poll: 1500, fast: 250, revoke: 0, liveGapS: 5, minSpanS: 60 }),
   // the aim preview: asked at most this often while a slider moves (the host solves it: ~10–300 ms)
   pitcher: Object.freeze({ preview: 120 }),
   // an adopted target asks for its walls once it has rested this long
@@ -59,8 +69,9 @@ export const policy = Object.freeze({
   drag: Object.freeze({ settle: 300 }),
   sync: Object.freeze({ leader: 500 }),
   // the chart: an auto scale stays bigger than needed for hold s before it shrinks; the playout's arrival window s and its delay cap s
-  chart: Object.freeze({ holdS: 1 }),
-  playout: Object.freeze({ windowS: 3, maxDelayS: 0.25 }),
+  // the WINDOW slider's span range (s, log scale), the history kept (SPAN_MAX)
+  chart: Object.freeze({ holdS: 1, spanMinS: 1, spanMaxS: 60, feedSpanS: 6 }),
+  playout: Object.freeze({ windowS: 3, maxDelayS: 0.25, easeRatePerS: 0.01 }),
   // the timer calls: the one place the page's waits are started and cancelled
   after, every, clear,
 });

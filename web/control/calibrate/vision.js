@@ -24,9 +24,7 @@ import { inlineNote, progress, stateWord } from '../notice/index.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
 import { haveRows } from '../verbmsg.js';
 
-const MIN_SPAN = 60; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
- // the reads while the host is busy (its progress), instead of the window's poll
- // s: Live measures every ~1 s (FRAMES at 10 Hz and a judge); rows further apart are separate measurements, not one line
+const MIN_SPAN = policy.calibrate.minSpanS; // s: the timeline's width before a minute of rows exists (then it widens to show them all)
 const chart = () => { const c = el('canvas'); return { canvas: c, box: el('div', { class: 'chart' }, c) }; };
 
 /** @param {{ send: (m: object) => void, onRefuse?: (r: { message: string }) => void, gate?: import('../gate/gate.js').Gate }} o (onRefuse: a poll the host's rows refuse; gate: the page's) */

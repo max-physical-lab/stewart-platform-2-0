@@ -23,17 +23,24 @@ const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 // the timer globals: only policy.js may name them (its after / every / clear are the page's timer calls)
 const TIMERS = new Set(['setTimeout', 'setInterval', 'clearTimeout', 'clearInterval']);
 const GLOBALS = new Set(['window', 'globalThis', 'self']);
+// the stems of a duration, period, span or rate in time: a name with one of these words that holds a number is a time unless its entry says otherwise
 const UPPER_WORDS = new Set(['MS', 'DELAY', 'POLL', 'HOLD', 'STALL', 'LATE', 'GAP', 'SHOT', 'SEND', 'BEAT', 'WINDOW', 'ADOPT', 'PREVIEW', 'FAST',
-  'HOVER', 'TOAST', 'SAY', 'ALARM', 'ARM', 'TIMEOUT', 'WAIT']);
+  'HOVER', 'TOAST', 'SAY', 'ALARM', 'ARM', 'TIMEOUT', 'WAIT', 'S', 'SEC', 'SPAN', 'PERIOD', 'FADE', 'PULSE', 'TTL', 'REST', 'LAG', 'INTERVAL',
+  'LOOP', 'CHARGE', 'EASE', 'FLICK']);
 // the names a timing word does not make a wait: a fraction, a layout figure (the reason is the entry's)
 const ALLOW = [
   { file: 'compare/twin.js', name: 'GAP', why: 'a fraction of the machine width between the two machines (0.1), not a time' },
+  { file: 'disturb/gloop.js', name: 'MIN_SPAN', why: 'a peak-to-peak amplitude of the hand stream (0.15 of its cap), not a time span' },
+  { file: 'disturb/draw.js', name: 'span', why: 'the hit ring\'s scale in px (6 + span × k), not a time: the fade is PULSE' },
+  { file: 'compare/window.js', name: 's', why: 'a window size key (sizes s/m), not a time' },
+  { file: 'panels/drives.js', name: 'LAG_SCALE', why: 'a crank lag bar\'s full width in degrees, not a time' },
 ];
-const CAMEL_WORDS = new Set(['ms', 'delay', 'timeout', 'wait']);
+const CAMEL_WORDS = new Set(['ms', 'delay', 'timeout', 'wait', 'sec', 'span', 'period', 'fade', 'pulse', 'ttl', 'rest', 'lag', 'interval', 'loop', 'charge', 'ease']);
 
 const words = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1_$2').split(/[_$]+/).filter(Boolean);
+// camelCase: a timing word, or a trailing S after another word (holdS); a bare key s is a window size (sizes: { s, m, l }), not a time
 const isTimingName = (name) => (/^[A-Z0-9_]+$/.test(name) ? words(name).some((w) => UPPER_WORDS.has(w))
-  : words(name).some((w) => CAMEL_WORDS.has(w.toLowerCase())));
+  : words(name).some((w) => CAMEL_WORDS.has(w.toLowerCase())) || (words(name).length > 1 && words(name).at(-1).toLowerCase() === 's'));
 const propName = (m) => (m.computed ? (m.property.type === 'Literal' ? String(m.property.value) : null) : m.property.name);
 const isNode = (v) => v && typeof v === 'object' && typeof v.type === 'string';
 const anyChild = (n, pred) => Object.keys(n).some((k) => {
@@ -145,6 +152,18 @@ const MUTANTS = [
   ['setTimeout(paint, Math.max(0, 300));', 'delay-literal'],
   ['function settler(ms = 300) { return ms; }', 'timing-const'],
   ['const SHOT_MS = 29;', 'timing-const'],
+  ['const LOOP_S = 20;', 'timing-const'],
+  ['export const CHARGE_S = 1.2;', 'timing-const'],
+  ['export const SPAN_MAX = 60;', 'timing-const'],
+  ['export const LAG_FADE = 0.1;', 'timing-const'],
+  ['const PULSE = 450;', 'timing-const'],
+  ['const LOOP_REST = 0.5;', 'timing-const'],
+  ['const MIN_SPAN = 60;', 'timing-const'],
+  ['const holdS = 1;', 'timing-const'],
+  ['const cfg = { fadeS: 0.1 };', 'timing-const'],
+  ['function makeFeed(span = 6) { return span; }', 'timing-const'],
+  ['const ttl = { ttl: 2 };', 'timing-const'],
+  ['const FLICK = 0.6;', 'timing-const'],
   ['const t = setTimeout; t(paint, ms);', 'raw-reference'],
   ['const { setTimeout: st } = window;', 'raw-reference'],
 ];
@@ -161,6 +180,10 @@ const LOOKALIKES = [
   ['const gapSize = 8; const ITEMS = 5; const ANSWER = 42;', null],
   ['const scale = 1000 * (m.leaseRenewS ?? 1);', null],
   ['rest.every((x) => x > 1);', null],
+  ['const sizes = { s: 250, m: 286 };', null],
+  ['const CHARGED = 2; const SPANNER = 3;', null],
+  ['const sheet = { flickPx: 0.6, detents: 3 };', null],
+  ['const ratio = 1000 * (x ?? 1);', null],
 ];
 
 test('the guard catches every mutant and passes every look-alike (the self-check)', () => {

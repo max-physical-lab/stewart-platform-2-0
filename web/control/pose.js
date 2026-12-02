@@ -30,7 +30,6 @@ import { button, el, lockNode, put, retitle, slider } from './ui.js';
 import { inlineNote, stateWord } from './notice/index.js';
 
 const NO_REACH = 'the machine reports no usable reach: the sliders wait for it';
- // an adopted target asks for its walls once it has rested this long
 const dot = (k) => setVar(el('i', { class: 'dot' }), '--dot-ink', `var(--pose-${AXES[k][0]}-ink)`);
 
 // home: the host's rest pose (hello.home), where the target starts; extent: [lo, hi] (hello.space),
