@@ -54,8 +54,8 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, check=None) -> 
 
 
 def _admission(live):
-    """The admission lock a Stop's admission holds (RealLive._stops); a test's stub without one takes none."""
-    stops = getattr(live, "stops", None)
+    """The admission lock a Stop's admission holds (RealLive.stops); a test's stub sets `stops = None` and takes none."""
+    stops = live.stops
     return contextlib.nullcontext() if stops is None else stops.lock
 
 

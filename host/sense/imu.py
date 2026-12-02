@@ -40,6 +40,7 @@ class ImuObs:
 
 class PlateIMU:
     name = "imu"
+    robust = True  # one of many noisy observations: the core's loss is robust (host/cal/geomsolve.py)
 
     def __init__(self, n: int):
         self.n = int(n)

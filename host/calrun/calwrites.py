@@ -267,7 +267,7 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     eng = live.crank
     if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
         epoch = live.admitted_epoch()
-        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.trim_check(epoch), admission=getattr(getattr(live, "stops", None), "lock", None))
+        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.stops.trim_check(epoch), admission=live.stops.lock)
     if action == "current":  # likewise (see current)
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.

@@ -49,6 +49,7 @@ class BoardObs:
 
 class VisionBoard:
     name = "board"
+    robust = True  # one of many noisy observations: the core's loss is robust (host/cal/geomsolve.py); PlateGap is the quadratic one
 
     def __init__(self, rig: dict, target: Target, lens: Lens, through_cover: bool = True):
         self.target, self.lens0, self.through_cover = target, lens, through_cover

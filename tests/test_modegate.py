@@ -16,7 +16,7 @@ def _rep(live):
 
 
 def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes
-    return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig)
+    return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig, stage_max=None, session=None)
 
 
 def test_every_code_a_document_carries_is_in_the_table(tmp_path):

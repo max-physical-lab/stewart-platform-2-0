@@ -158,7 +158,7 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
             n = len(prob.sources[name].residual(poses0[k], prob.values[name], o))
             rows = r + np.arange(n)
             blocks.append((rows, pc))
-            if not getattr(prob.sources[name], "robust", True):
+            if not prob.sources[name].robust:
                 exact.append(rows)
             for (ow, b), a in zip(free, offs[:-1], strict=True):
                 if ow == name:

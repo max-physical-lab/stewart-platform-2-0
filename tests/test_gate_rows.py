@@ -110,7 +110,7 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
 
     def fn(state):
         s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None))
-        caltrim.trim(SimpleNamespace(session=s), 0, 1.0)
+        caltrim.trim(SimpleNamespace(session=s, stops=None), 0, 1.0)
 
     return fn
 

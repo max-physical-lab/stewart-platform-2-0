@@ -33,7 +33,7 @@ class TrimFreeze:
         self._live = live
 
     def close_and_freeze(self) -> None:
-        vision, session = getattr(self._live, "vision", None), getattr(self._live, "session", None)  # (a test stub may have neither)
+        vision, session = self._live.vision, self._live.session  # None: no vision calibration, no session up
         if vision is not None:
             vision.set_follow(False)
         if session is not None:

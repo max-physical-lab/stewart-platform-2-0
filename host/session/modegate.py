@@ -212,16 +212,17 @@ class LiveLike(Protocol):
 
 def snapshot(live: LiveLike) -> Snapshot:
     """What the rules read off `live` (its spec's kind, its rig, its session). Never raises: anything not readable makes its rule refuse.
-    The live object's optional attributes are read with getattr: a session that is not up has none of them."""
-    kind: str | None = getattr(getattr(live, "spec", None), "kind", None)  # (a missing spec is an unknown kind: refused, not raised)
+    A live with no spec (None) is an unknown kind, refused; a session that is not up is None, and every rule refuses."""
+    spec = live.spec  # None: an unknown kind, refused (not raised)
+    kind: str | None = None if spec is None else spec.kind
     kind = kind if kind in ("emu", "real") else None
-    rig = str(getattr(live, "rig_kind", None) or "platform")
+    rig = str(live.rig_kind or "platform")
     if kind is None:
         return Snapshot(kind=None, rig=rig)
-    stage_max: str | None = getattr(live, "stage_max", None)
+    stage_max: str | None = live.stage_max
     snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
                     stage_max=stage_max)
-    s: SessionLike | None = getattr(live, "session", None)
+    s: SessionLike | None = live.session
     if s is None:
         return snap
     try:
@@ -274,7 +275,7 @@ def _pose_lost(host: HostLike) -> str | None:
     change is not pushed again (realframe/readypush)."""
     if host.lost is None:
         return None
-    return POSE_CAMERA if getattr(host, "lost_camera", None) is not None else host.lost
+    return POSE_CAMERA if host.lost_camera is not None else host.lost
 
 
 def _cap(twin: Sequence[TiltPlant] | None) -> tuple[float | None, str | None]:

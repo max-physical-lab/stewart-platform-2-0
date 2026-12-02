@@ -58,6 +58,12 @@ RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration stor
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
+class _CommandEpoch(threading.local):
+    """The Stop count a command was admitted under, per thread: None on a thread that runs no command (every thread starts there)."""
+
+    epoch: int | None = None
+
+
 class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
         self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
@@ -107,7 +113,7 @@ class RealLive:
         self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
         self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
         self.pending_stop: list[str] = []  # the companions still running at the shutdown (_shutdown): the port claim is kept while they run
-        self._cmd = threading.local()  # the epoch of the command this thread runs (`_run`)
+        self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`_run`)
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self._guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [
@@ -288,7 +294,7 @@ class RealLive:
         return self._guarded(self._watch, "watchdog")
 
     def admitted_epoch(self) -> int:
-        return self.stops.admitted_epoch(getattr(self._cmd, "epoch", None))  # (this thread's command, or the current)
+        return self.stops.admitted_epoch(self._cmd.epoch)  # (this thread's command, or the current)
 
     def command(self, msg, page=None) -> bool:
         """A page's command: whether the session took it (the lease's: hwc.serve.lease). A claim is taken and nothing more.
