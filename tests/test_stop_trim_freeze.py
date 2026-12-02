@@ -195,7 +195,7 @@ def _live(h, *, ready=None, epoch: int = 0):
                            lease=SimpleNamespace(holder=None), spec=SimpleNamespace(kind="emu"), trial_sig="none")
     live.stops = stops_for(live)
     live.stops.epoch = epoch
-    for name in ("drive", "start_trial", "hold"):
+    for name in ("drive", "start_trial", "hold", "hold_locked", "hold_after"):
         setattr(live, name, (lambda n: (lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k)))(name))
     return live
 

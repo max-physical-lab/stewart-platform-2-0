@@ -6,8 +6,9 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 
 - frames: host/served/realframe.py's, FRAME_HZ a second, while a page watches;
 - commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
-  (hwc.serve.inbox). Stop does not wait here at all: host/served/realstops.py runs it on a thread of its own at once, so an Enable that is waiting
-  for its reply never delays it; what was queued before a Stop is dropped by the inbox, as in the simulated session;
+  (hwc.serve.inbox). A Stop is not queued behind a wait: host/served/realstops.py runs it on a thread of its own at once, so an Enable that is
+  waiting for its reply never delays it. A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
+  at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session;
 - the drive and its watchdog (`drive`, `_watch` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
@@ -447,27 +448,38 @@ class RealLive:
     def hold(self, why: str | None = None, keep_label: bool = False, stopped: bool = False) -> None:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
-        the one hold that freezes the trim (round 9 decision 4); any other leaves the trim's freeze as it is."""
+        the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
+        with self.session.runner.lock:
+            end = self.hold_locked(why, stopped)
+        self.hold_after(end, why, keep_label)
+
+    def hold_locked(self, why: str | None, stopped: bool):
+        """The part of `hold` under the runner's lock (the mode, the trial's and recording's hand-over). Returns what `hold_after` needs."""
         s = self.session
-        with s.runner.lock:
-            if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
-                s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
-            m = s.host.mode
-            done = isinstance(m, ScriptRun) and m.over(s.host.t)
-            if done and isinstance(m, ScriptRun):
-                self.completed = max(self.completed, m.scale)
-            tr, mt, mark = self.trial, self.meter, self.trial_mark
-            sig, kind = self.trial_sig, (self.spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
-            self.trial = self.meter = None
-            trial_done = tr is not None and tr.over(s.host.t) and why is None
-            ht, self.hold_tap = self.hold_tap, None
-            trim = None if s.host.trim is None else s.host.trim.copy()
-            if ht is not None:
-                ht.detach()
-            s.host.mode, self.started_by = Hold(s.host.setpoint), None
-            rec, self.recording = self.recording, None
-            if rec is not None:
-                rec.detach()  # (under the tick's lock: no tick is half through the tap)
+        if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
+            s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
+        m = s.host.mode
+        done = isinstance(m, ScriptRun) and m.over(s.host.t)
+        if done and isinstance(m, ScriptRun):
+            self.completed = max(self.completed, m.scale)
+        tr, mt, mark = self.trial, self.meter, self.trial_mark
+        sig, kind = self.trial_sig, (self.spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
+        self.trial = self.meter = None
+        trial_done = tr is not None and tr.over(s.host.t) and why is None
+        ht, self.hold_tap = self.hold_tap, None
+        trim = None if s.host.trim is None else s.host.trim.copy()
+        if ht is not None:
+            ht.detach()
+        s.host.mode, self.started_by = Hold(s.host.setpoint), None
+        rec, self.recording = self.recording, None
+        if rec is not None:
+            rec.detach()  # (under the tick's lock: no tick is half through the tap)
+        return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
+
+    def hold_after(self, end, why: str | None, keep_label: bool) -> None:
+        """The part of `hold` after the runner's lock: the label, the trial's finish (its own thread), the recording's save, the watchdog's word."""
+        s = self.session
+        done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
         if not keep_label:
             s.mode = "idle"
         done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way

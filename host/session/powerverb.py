@@ -43,6 +43,37 @@ def _stop_state(live, leg) -> None:
         live.stops.give_token()
 
 
+def _platform_stop(live, leg) -> None:
+    """A platform power Stop (round 10 B1): the machine is told first, before any lock (drive_power takes none for a Stop). Its trailing hold
+    (the trim's freeze, the mode's hand-over) runs under the runner's lock, waited for at most STOP_WAIT_S; a busy lock hands the hold to a
+    thread, and the Stop's token is held until that hold is applied (given back there)."""
+    try:
+        live.session.drive_power("stop", leg=leg)
+    finally:
+        lock = live.session.runner.lock
+        if lock.acquire(timeout=STOP_WAIT_S):
+            try:
+                end = live.hold_locked(None, True)
+            finally:
+                lock.release()
+            live.hold_after(end, None, False)
+        else:
+            live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
+            try:
+                threading.Thread(target=live._guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True,
+                                 name="platform-stop-hold").start()
+            except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
+                live.stops.give_token()
+                raise
+
+
+def _platform_stop_hold(live) -> None:
+    try:
+        live.hold(stopped=True)
+    finally:
+        live.stops.give_token()
+
+
 def power(live, msg: dict) -> None:
     action = msg.get("action")
     rig = rig_kind_of(live)
@@ -80,8 +111,11 @@ def power(live, msg: dict) -> None:
         with live.crank.lock:
             rigverbs.crank_power(live.crank, action, leg)
         return
+    if action == "stop":
+        _platform_stop(live, leg)
+        return
     try:
         live.session.drive_power(action, leg=leg)
     finally:
         if action != "enable":
-            live.hold(stopped=action == "stop")  # (a power Stop's trailing hold freezes the trim: round 9 decision 4)
+            live.hold()

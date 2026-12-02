@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.session import powerverb
-from tests.livestub import live_stub
+from tests.livestub import live_stub, stops_for
 
 
 def platform_live(calls):
@@ -17,7 +17,9 @@ def platform_live(calls):
 
 def crank_live(calls):
     crank = SimpleNamespace(lock=threading.Lock(), note=None)
-    return live_stub(rig_kind="crank-level", crank=crank, session=None, hold=lambda: calls.append(("hold",)))
+    live = live_stub(rig_kind="crank-level", crank=crank, session=None, hold=lambda: calls.append(("hold",)))
+    live.stops = stops_for(live)
+    return live
 
 
 def test_a_platform_action_goes_to_the_session_and_the_run_holds_after_it_unless_enable():
