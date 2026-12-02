@@ -1,4 +1,4 @@
-// The control page's build() (web/control/page.js), run as the page runs it. The text of build() is read from web/control/main.js and evaluated with
+// The control page's build() (web/control/page.js), run as the page runs it. The text of build() is read from web/control/page.js and evaluated with
 // web/control/page.js's own imports (the real modules, the real desk and library, real three), so the windows are the ones the page builds.
 // The only change to that text is one line before its `return {`: a call that hands build's top-level names to the test (`expose`),
 // so the test can read each window. Everything else the test needs (the 3D app, the rig, the link, the first hello) is in
@@ -11,7 +11,7 @@ import { declaredNames } from './control_window_reach.mjs';
 export const MAIN_URL = new URL('../web/control/page.js', import.meta.url);
 export const MAIN = readFileSync(MAIN_URL, 'utf8');
 
-// build()'s text with the module constant it reads (BOTH, web/control/main.js:64): from that line to build's closing brace
+// build()'s text with the module constant it reads (the module constant BOTH in web/control/page.js): from that line to build's closing brace
 export function buildText(src = MAIN) {
   const lines = src.split('\n');
   const s = lines.findIndex((l) => l.startsWith('const BOTH ='));
@@ -20,7 +20,7 @@ export function buildText(src = MAIN) {
   return lines.slice(s, e + 1).join('\n').replace(/^export /m, ''); // the module's export is not part of the body
 }
 
-// the names web/control/main.js imports: local binding -> the module's value. Read with acorn (any layout: multi-line, trailing comments).
+// the names web/control/page.js imports: local binding -> the module's value. Read with acorn (any layout: multi-line, trailing comments).
 export async function importsOf(src = MAIN) {
   const out = {};
   for (const node of acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'module' }).body) {
