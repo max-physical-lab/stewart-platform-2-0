@@ -23,7 +23,7 @@ import aiohttp
 from aiohttp import web
 
 SCHEMA = "sp2.hubs/1"
-ENDPOINTS = Path(__file__).resolve().parent.parent / "deploy" / "endpoints.json"
+ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "endpoints.json"
 TIMEOUT_S = 1.0
 
 

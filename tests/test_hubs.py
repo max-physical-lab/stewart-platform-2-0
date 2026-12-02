@@ -12,6 +12,10 @@ from aiohttp.test_utils import TestServer
 from host.tools import hubs
 
 
+def test_the_default_table_path_is_the_one_in_the_repo():
+    assert hubs.ENDPOINTS.is_file(), hubs.ENDPOINTS  # host/tools/hubs.py: parent x3 is the repo root (a parent x2 read host/deploy/)
+
+
 def test_the_table_is_the_sim_and_the_real_hub_and_its_both_view():
     assert [(h["name"], h["url"], h["view"]) for h in hubs.table()] == [
         ("sim", "http://100.118.39.104:8730/control.html", None), ("real", "http://100.118.39.104:8731/control.html", None),
