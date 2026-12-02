@@ -9,6 +9,7 @@ A file that is not there is never created by a verb on an emulator (its default 
 The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the verb table's (host/contract/verbs.py `check`), not repeated here."""
 
 from __future__ import annotations
+import contextlib
 
 
 import numpy as np
@@ -50,13 +51,15 @@ def _no_file() -> Refused:
     return Refused("no calibration file behind this session (the emulator): trim and current need the real machine")
 
 
-def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=None) -> str:
+def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, check=None, admission=None) -> str:
     """Leg `leg`'s theta moves by deg now: its raw command shifts by dq and its zero by -dq, so the theta it is called stays and the leg
     really moves (a min-jerk ramp). The zero is saved at once, whatever its size; memory moves only once the store has taken it.
     The checks, the store write and the memory update are one step under eng.lock (calstore's lock is taken inside it, waited on up to
-    LOCK_WAIT_S): a refusal comes before the file changes, and no other writer can change the zero between the check and the save."""
+    LOCK_WAIT_S): a refusal comes before the file changes, and no other writer can change the zero between the check and the save.
+    `admission` (the served session's admission lock, `live._stops`) is held inside eng.lock: a Stop's admission is waited for, and never
+    interleaves the check (order: engine, then admission; a Stop's admission never takes the engine's lock: round 9 nit 10)."""
     s = eng.s
-    with eng.lock:
+    with eng.lock, (admission if admission is not None else contextlib.nullcontext()):
         if eng.m.status().state != "on" or eng.c_deg is None:
             raise Refused(f"the machine is {eng.m.status().state}: Enable first (the leg moves when you press)")
         if s.calib.rev is None:
@@ -223,7 +226,8 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     eng = live.crank
     if action == "trim":  # takes eng.lock itself: the check, the store write and the memory update are one step (see trim)
         epoch = live.admitted_epoch()
-        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.check_stop(epoch))
+        return trim(eng, int(msg["leg"]), float(msg["deg"]), origin=org, check=lambda: live.check_stop(epoch),
+                    admission=getattr(live, "_stops", None))
     if action == "current":  # likewise (see current)
         return current(eng, [float(x) for x in (msg["ma"] if isinstance(msg["ma"], list) else [msg["ma"]] * 6)], origin=org)
     # zero.apply and skip hold eng.lock through rezero: rezero reads the session's zero, turns and reference as one state, and writes it.

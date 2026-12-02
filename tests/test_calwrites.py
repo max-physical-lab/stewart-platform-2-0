@@ -276,3 +276,26 @@ def test_a_refused_trim_changes_no_file(tmp_path, cal_file):
     r = verb(calwrites.trim, e, 0, 2.0)
     assert not r["ok"] and "Enable first" in r["msg"]
     assert cal_file.read_bytes() == before and np.array_equal(e.zero_deg, zero)
+
+
+def test_a_crank_trim_waits_for_the_admission_lock_as_well_as_the_engines(tmp_path, cal_file):
+    """Round 9 nit 10: the crank trim's check (a Stop admitted since the command) and its write are one step under the engine's lock AND the
+    admission lock (order: engine, then admission; a Stop's admission never takes the engine's lock). A Stop admitting meanwhile is waited
+    for, so the check sees it or the write lands before the Stop is admitted."""
+    from host.served.realcmd import admit  # noqa: F401 (the live is a RealLive: its real admission lock)
+    from tests.livestub import real_live
+
+    e = engine(tmp_path, Machine(), calib.load(cal_file))
+    live = real_live(None, lambda m: None)
+    live.crank = e
+    live.check_stop = lambda epoch: None
+    live.admitted_epoch = lambda: 0
+    done: list = []
+    live._stops.acquire()  # a Stop's admission is under way
+    th = threading.Thread(target=lambda: done.append(calwrites.crank_write(live, "trim", {"leg": 0, "deg": 2.0})), daemon=True)
+    th.start()
+    th.join(0.3)
+    assert not done, "the crank trim wrote while a Stop's admission held the admission lock"
+    live._stops.release()
+    th.join(5)
+    assert done and "id1" in done[0], "the crank trim did not run once the admission was free"
