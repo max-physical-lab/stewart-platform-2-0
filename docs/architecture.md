@@ -197,7 +197,7 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 | 送出 | `proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
 | 進行中 | `proto/inflight.js`（表在 `proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
 | 閘門 | `web/control/gate/gate.js`（控件綁定 `web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
-| 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫 role 的地方） | 所有回饋的政策（見〈通知〉） |
+| 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫回饋 live region（role `status`／`alert`、aria-live）的地方；其餘靜態 role（`dialog`、`group`、`img`）由各模組設定，不是回饋（守門：`control_notice_ast.test.mjs` 第 1 點）） | 所有回饋的政策（見〈通知〉） |
 | 視窗 | `window/registry.js`（宣告）、`window/defineWindow.js`（契約、`route`）、`window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
 | 頁面狀態 | `state/pageState.js`（store）、`state/modeController.js`、`state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
 | 時間 | `policy.js` | 時間常數一張表；計時器呼叫只在 `policy.js`（`after`／`every`） |
@@ -275,7 +275,7 @@ host 回應
 - **機台**：實體 = 機器回報的位置（模擬時 `base.pose` 與 `q` 真值；實機是編碼器 FK 與 `host.joints`），半透明 ghost = 目標（`ghost.js`）。同剛體零件合併成一個 mesh。
 - **時間圖表**（`chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史、同一時鐘與時間窗（WINDOW 滑桿，1–60 s，`policy.chart`）。
 - **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`console/rate.js`；`host/emu/emutime.py`、`host/emu/emuworld.py`）。
-- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`status.js` `stateOf`）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
+- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`gate/powerstate.js` 的 `stateOf`；`page.js` 與 `proto/confirm.js` 引用）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
 - **電源**（`power.js`，Power 視窗，每個模式都在）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream、Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
