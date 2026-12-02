@@ -161,11 +161,28 @@ def test_an_unreachable_aim_is_refused_quickly(name, mode, value, H, kw, monkeyp
     assert len(flown) <= launch.ITERS and all(f[0].shape[-1] <= t_max / launch.SOLVER_DT + 2 for f in flown)
 
 
-def test_the_miss_returned_is_the_flown_one_near_the_longest_reach():
-    H, T, ball = np.array([5.0, 0, 1.0]), np.array([0.0, 0, 0.2]), BALLS["golf"]
+def _solved_speeds(H, T, ball):
+    """(v, miss) for each speed the solver solves; the ones it refuses are skipped. None solved is a failure: a check
+    that compares nothing must not pass."""
+    solved = []
     for s in (6.6, 6.7, 7.0):
         try:
-            v, miss = launch.solve(H, T, "speed", s, ball)
+            solved.append((s, *launch.solve(H, T, "speed", s, ball)))
         except ValueError:
             continue
+    assert solved, "the solver refused every speed (6.6, 6.7, 7.0): nothing was checked"
+    return solved
+
+
+def test_the_miss_returned_is_the_flown_one_near_the_longest_reach():
+    H, T, ball = np.array([5.0, 0, 1.0]), np.array([0.0, 0, 0.2]), BALLS["golf"]
+    for _s, v, miss in _solved_speeds(H, T, ball):
         assert _lands(H, v, T, ball) < miss + 3e-4  # the flown miss (1 ms steps), not one predicted past it
+
+
+def test_refusing_every_speed_fails_the_check(monkeypatch):
+    def refused(*_a, **_k):
+        raise ValueError("no launch")
+    monkeypatch.setattr(launch, "solve", refused)
+    with pytest.raises(AssertionError, match="nothing was checked"):
+        _solved_speeds(np.array([5.0, 0, 1.0]), np.array([0.0, 0, 0.2]), BALLS["golf"])
