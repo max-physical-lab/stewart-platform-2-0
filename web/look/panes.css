@@ -51,7 +51,7 @@
 .end-hint { color: var(--ink-muted); }
 
 /* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
-/* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (#225) */
+/* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (issue 225) */
 .cells.pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .cells.pick > .field:nth-child(1) { grid-column: 1; grid-row: 1; }
 .cells.pick > .field:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
