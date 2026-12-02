@@ -25,7 +25,8 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watchdog and the cards' timers: no real clock
 
 const { makeLink } = await import('../web/control/link.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
+const { startMsg, moveMsg } = await import('../web/control/bench/legs.js');
+const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
@@ -133,15 +134,16 @@ function hand(kind, moves, release, rest = null, { key = 'plate', normal = [0, 0
   attachGesture({}, loads, hud, picker, router, { send: link.send, enabled: () => true, caps: () => CAPS, state: () => state, set() {}, windS: () => 2, ui() {} });
   atTime(1000, () => {
     const h = claimed.claim(ev(0, 0));
-    moves.forEach(([t, e], i) => {
+    moves.forEach(([t, e, ticks], i) => {
       if (rest?.at === i) mock.timers.tick(rest.ms);
-      atTime(t, () => h.move(e));
+      atTime(t, () => { h.move(e); if (ticks) mock.timers.tick(ticks); });
     });
     if (rest?.at === moves.length) mock.timers.tick(rest.ms);
     atTime(1000 + 25 * (moves.length + 1), () => h.up(release));
   });
   return wire();
 }
+// (a move may be [t, e, ticks]: the page's timers run ticks ms at that move's pinned time, after it)
 // the wiggle of the hand on the plate's plane (2 Hz for 3 s, 25 ms a move), and on the rim's angle (the sweep follows it)
 const sineMoves = () => Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]);
 const rimSineMoves = () => Array.from({ length: 120 }, (_, i) => { const a = 0.5 * Math.sin(2 * Math.PI * 2 * i * 0.025); return [1010 + 25 * i, ev(30 * Math.cos(a), 30 * Math.sin(a))]; });
@@ -176,7 +178,81 @@ function pitcher(world, act) {
 }
 const WORLD = { balls: ['ball', 'pingpong'], kind: 'ball', launch: null, hand: { flick: 500, pushS: 0.4 }, drop: null };
 
+// ---- bench builders (bench/legs.js) on the link's wire: the variants the card cannot reach (a gate, a traj, one leg or a list) ----
+const TRAJ = [[0, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1], [2, 2, 2, 2, 2, 2]];
+const LIMITS = { thetaDeg: [-60, 60], peakMaxDegS: 20 };
+const bench = (msg) => { const { link, wire } = line(); link.send(msg); return wire(); };
+
+// ---- lease renewals (lease.js): a frame at each time (ms) while this page drives; the claims sent, in order ----
+function renewals(hello, times) {
+  const { link, wire } = line();
+  let t = 0;
+  const l = makeLease({ send: link.send, up: link.up, visible: () => true, clock: () => t, every: () => 0 });
+  l.hello({ you: 3, ...hello });
+  for (const at of times) { t = at; l.frame({ lease: { holder: 3, who: null, ttl: 5 } }); }
+  return wire();
+}
+
+// ---- script loop (scriptcard.js): the run, then the frames: the host's elapsed of the run ----
+function loopAt(elapsed) {
+  const { link, wire } = line();
+  const c = scriptCard(link.send);
+  c.configure({ sway: 'sway' });
+  const box = c.root.all().find((n) => n.attrs?.type === 'checkbox');
+  box.checked = true;
+  box.dispatch('change');
+  click(c.root, 'Run');
+  c.frame({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } }); // running
+  c.frame({ host: { script: { name: 'sway', elapsed, T: 10 } } });
+  return wire();
+}
+
+// ---- disturb's Apply (card.js, model.js): the preset as the card edits it, sent as one command ----
+const APPLY_KINDS = {
+  kinds: { hit: { shape: 'tap', on: 'force', ms: 5, at: [0, 0, 0], size: 2 }, sine: { shape: 'sine', on: 'force', f: 2, T: 20, at: [0, 0, 0], dir: [1, 0, 0], size: 3 },
+    wind: { shape: 'wind', on: 'force', mean: 0, lo: 0.5, hi: 5, T: 10, at: [0, 0, 0], dir: [1, 0, 0], size: 3 } },
+  limits: { tap: { force: 10 }, sine: { force: 10 }, wind: { force: 10 } }, massMax: 1, dock: { presets: { hit: 'hit', sine: 'sine', wind: 'wind' } },
+};
+function applyCard(kind, edit) {
+  const { link, wire } = line();
+  const d = desk();
+  const c = disturbCard(d, link.send);
+  c.configure(APPLY_KINDS, null);
+  c.show(kind, 100);
+  if (edit) edit(d.last);
+  click(d.last, 'Apply');
+  return wire();
+}
+// the field of a preset's slider, by its label (the number box beside the range), set as a person would (its input event)
+function setField(root, label, value) {
+  const field = [...root.all()].find((n) => n.attrs?.['aria-label'] === `${label} value`); // the box beside the slider's range
+  if (!field) throw new Error(`no field "${label}"`);
+  field.value = value;
+  field.dispatch('input');
+}
+
 export const drivers = {
+  'legs.arrive-gate': () => bench(startMsg({ mode: 'arrive', to: 40, peak: 7, gate: 5 })),
+  'legs.roundtrip-gate': () => bench(startMsg({ mode: 'roundtrip', to: 40, peak: 7, gate: 5 })),
+  'legs.gate-zero': () => bench(startMsg({ mode: 'roundtrip', to: 40, peak: 7, gate: 0 })),
+  'legs.traj': () => bench(startMsg({ mode: 'traj', traj: TRAJ, dt: 0.1, peak: 7 })),
+  'legs.traj-gate': () => bench(startMsg({ mode: 'traj', traj: TRAJ, dt: 0.1, peak: 7, gate: 3 })),
+  'legs.move-one': () => bench(moveMsg(rowOf('move'), 2, 40, 0.35, LIMITS)),
+  'legs.move-list': () => bench(moveMsg(rowOf('move'), [1, 3], 40, 0.35, LIMITS)),
+  'lease.renew-cadence': () => renewals({}, [0, 999, 1000, 1999, 2000]),
+  'lease.renew-set': () => renewals({ leaseRenewS: 2 }, [0, 1999, 2000, 3999, 4000]),
+  'script.loop-boundary': () => loopAt(10.5),
+  'script.loop-early': () => loopAt(10.45),
+  'shadow.hello-on': () => calibrateDriver((send) => shadowTwin({}, desk(), { send, feed: makeFeed(), win: () => ({ configure() {}, frame() {} }),
+    build: () => ({ visible() {} }), twin: { ghost: { visible() {} } } }), (s) => s.hello({ shadow: { on: true } })),
+  'shadow.press-no-frame': () => { const { link, wire } = line(); const d = desk(); compareWindow(d, { send: link.send, feed: makeFeed() }); click(d.last, 'shadow off'); return wire(); },
+  'disturb.throttle': () => hand('hit', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
+  'disturb.throttle-last': () => hand('hit', [[1010, ev(10, 0)], [1015, ev(20, 0)]], ev(20, 0)),
+  'disturb.apply-equal': () => applyCard('hit', (r) => setField(r, 'for', 5)),
+  'disturb.apply-tap': () => applyCard('hit', (r) => setField(r, 'for', 3)),
+  'disturb.apply-sine': () => applyCard('sine'),
+  'disturb.apply-sine-equal': () => applyCard('sine', (r) => setField(r, 'freq', 2)),
+  'disturb.apply-wind': () => applyCard('wind'),
   'disturb.off': () => {
     const { link, wire } = line();
     const d = desk();
