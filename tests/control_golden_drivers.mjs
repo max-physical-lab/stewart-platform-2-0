@@ -1,6 +1,6 @@
 import { laneFor } from './control_lane.mjs';
 // The drivers of the golden table (control_golden_messages.mjs): each runs one control through its own module, with the link's real
-// wire (link.js over a fake socket: the messages the host would receive are what the socket was sent). Keyed by row id; each returns the
+// wire (web/control/link.js over a fake socket: the messages the host would receive are what the socket was sent). Keyed by row id; each returns the
 // messages its trigger put on the wire. Imports come after install() (the page's modules read the DOM when they load).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -59,7 +59,7 @@ const REV = 7;
 const STATUS = { rev: REV, legmap: [1, 2, 3, 4, 5, 6], zero: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], turns: [0, 0, 0, 0, 0, 0], current_ma: 800, trim_pending: null };
 
 // a fresh line that is up: its wire is the socket's sent list (taken, then emptied, by wire())
-// the walls' ask as main.js makes it (sync.js askRanges): a slider mode on a live link, with the ranges verb
+// the walls' ask as web/control/main.js makes it (sync.js askRanges): a slider mode on a live link, with the ranges verb
 const RANGES_ASK = { slider: true, up: true, hasRanges: true, pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]], onRefused: () => {} };
 function line() {
   const link = makeLink({});
@@ -213,7 +213,7 @@ function loopAt(elapsed) {
   return wire();
 }
 
-// ---- disturb's Apply (card.js, model.js): the preset as the card edits it, sent as one command ----
+// ---- disturb's Apply (web/control/disturb/card.js, model.js): the preset as the card edits it, sent as one command ----
 const APPLY_KINDS = {
   kinds: { hit: { shape: 'tap', on: 'force', ms: 5, at: [0, 0, 0], size: 2 }, sine: { shape: 'sine', on: 'force', f: 2, T: 20, at: [0, 0, 0], dir: [1, 0, 0], size: 3 },
     wind: { shape: 'wind', on: 'force', mean: 0, lo: 0.5, hi: 5, T: 10, at: [0, 0, 0], dir: [1, 0, 0], size: 3 } },
@@ -401,7 +401,7 @@ export const drivers = {
     return wire();
   },
 
-  // main.js is one closure (the 3D app): these replay its call; main.js must still contain the pinned call (the table's `pin`)
+  // web/control/main.js is one closure (the 3D app): these replay its call; web/control/main.js must still contain the pinned call (the table's `pin`)
   stream: () => { const { link, wire } = line(); cmd.run(link.send, 'stream', null, { target: POSE }); return wire(); },
   ranges: () => { const { link, wire } = line(); askRanges({ ...RANGES_ASK, isPaused: false, wanted: paused(), send: link.send }); return wire(); },
   'ranges.paused': () => { const { link, wire } = line(); askRanges({ ...RANGES_ASK, isPaused: true, wanted: paused(), send: link.send }); return wire(); },

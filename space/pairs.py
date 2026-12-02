@@ -8,7 +8,7 @@ bodies through the closed chains (leg i: S –A– crank –Rc– crank_yoke –
 rod –Rr– rod_yoke –R2– fork –R3– P):
   0  rigid (mount–mount): decided once, it never changes
   1  one joint moves it: adjacent bodies (the joint's swept range,
-     joint_limits.json) and the partners — a crank against any static part
+     joint_limits JSON) and the partners — a crank against any static part
      (A), a fork against the plate or any mount (R3) — swept the same way
   ≥2 the meshes decide, at every state
 """

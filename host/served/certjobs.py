@@ -40,7 +40,7 @@ class Walks:
         return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = 0.5) -> object:
-        """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig.json
+        """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig JSON
         (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one)."""
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)
 

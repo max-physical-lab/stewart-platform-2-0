@@ -21,7 +21,7 @@ its side: the same equations, the other sign of i_q.
 
 `implied_vdc` fits Vdc to the bench's accelerating speed–torque points
 (n4, ≥ 500 RPM, mech/servo_bench.py; mech/servo_fit.py records it in
-servo.json "dq"): 13.55 V, RMS 2.5 % (the datasheet Kt gave 11.8 V: the
+servo JSON "dq"): 13.55 V, RMS 2.5 % (the datasheet Kt gave 11.8 V: the
 inference is a 12–14 V class supply, not a number); the braking points it
 did not see come out ~36 % low (regeneration is not this model's), so the
 braking ceiling keeps the fitted pbrk and borrows only the model's voltage
@@ -46,7 +46,7 @@ ID_GRID = 801  # field-weakening search over i_d ∈ [−I, 0]
 
 
 def datasheet() -> dict:
-    """The motor constants the dq model runs on, as mech/servo_fit.py records them in servo.json
+    """The motor constants the dq model runs on, as mech/servo_fit.py records them in servo JSON
     (dq.datasheet) and hw/servo.py load() checks them against: a fit made on other ones is stale."""
     return {"R": R, "L": L, "kt": KT_DATASHEET, "poles": POLES, "i_max": I_MAX, "j_rotor": J_ROTOR}
 

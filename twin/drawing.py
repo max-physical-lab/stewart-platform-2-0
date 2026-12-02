@@ -4,9 +4,9 @@ tests/fixtures/cad_plate_220mm.pdf): thin closed circles only, no text,
 square page. Holes come first and the outline last, so a cutter that follows
 the file order cuts the holes while the plate is still held by the sheet.
 
-    uv run python -m twin.drawing [plate.step] [-o out.pdf]
+    uv run python -m twin.drawing [plate STEP] [-o out.pdf]
 
-Default input: moving_plate.step (generated in cad/out/) (the designed plate, written by the
+Default input: moving_plate STEP (generated in cad/out/) (the designed plate, written by the
 build, which also writes this drawing next to it). The plate must be a disk of
 constant thickness with straight through-holes; anything a 2D profile cannot
 describe (a pocket, a chamfer, a blind or partial hole) is refused, and so is

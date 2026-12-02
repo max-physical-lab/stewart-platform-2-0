@@ -1,4 +1,4 @@
-"""Digital twin -> MuJoCo model: stewart.xml (generated in web/assets/) + meshes/*.stl.
+"""Digital twin -> MuJoCo model: stewart XML (generated in web/assets/) + meshes/*.stl.
 
 Topology (exactly constrained, no redundant row): every leg is the real
 chain world --A--> crank --Rc--> crank_yoke --R1--> rod --Rr--> rod_yoke
@@ -11,7 +11,7 @@ yoke spin about Rr and the fork about R3.
 Every body is laid out at home (twin/home.py), so qpos0 closes the loops.
 Joint `ref` is the home angle: qpos equals space/legkin.py's q (A = crank angle).
 Body frames are the CAD frame carried to home, so meshes stay in CAD
-coordinates and joint axes are rig.json's as they are. Units: m, kg.
+coordinates and joint axes are rig JSON's as they are. Units: m, kg.
 
 Physics placeholders (docs/simulation.md): masses (twin/mass.py), the
 actuator (an ideal joint-level position servo at the crank; plant/plant.py

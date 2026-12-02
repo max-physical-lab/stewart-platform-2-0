@@ -42,7 +42,7 @@ deflection, down to 0.0025 mm (still coarser than the FINE samples), and refused
 tests/test_deflection.py checks the covering with another tessellation's
 nodes and random points inside its triangles.
 
-The render meshes (model.glb, CHORD) are for the page; the space decides on
+The render meshes (model GLB, CHORD) are for the page; the space decides on
 these (slack ≤ SLACK_MAX against the render meshes' 0.112 on B-spline faces;
 a pair is decided at its two parts' slack, space/collide.py pslack).
 """
@@ -268,7 +268,7 @@ def colliding(parts, catalog: dict) -> list:
 
 def write_collision(parts, out, glb, key: str | None = None) -> dict:
     """collision.npz: collision_arrays of parts (the colliding ones: the space
-    tests no other), its stamp (glb: the build's model.glb, twin/tessellation.py
+    tests no other), its stamp (glb: the build's model GLB, twin/tessellation.py
     collision_stamp) and key (content_key; twin/restamp.py passes the one the
     tables were signed with) -> {triangles, zero (share of slack-free
     triangles), max, eps (the certificates' largest)}."""

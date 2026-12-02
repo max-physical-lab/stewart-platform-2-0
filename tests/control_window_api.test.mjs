@@ -1,4 +1,4 @@
-// The control page's window API (Phase 0b: pinned, no behaviour). build() runs as the page runs it (control_window_api.mjs, main.js's
+// The control page's window API (Phase 0b: pinned, no behaviour). build() runs as the page runs it (control_window_api.mjs, web/control/main.js's
 // own text and imports); what it builds, returns and calls is pinned in control_window_api_data.mjs: each window's members (SNAPSHOT),
 // the returned API (API), each unit of build() with its calls in order (UNITS), the desk's allowlists, the event types the page
 // listens for (EVENTS), the window members other modules call (CONSUMERS).

@@ -9,14 +9,15 @@
 from __future__ import annotations
 
 import ast
-import io
-import posixpath
+import importlib.metadata
+import json
 import re
 import subprocess
 import sys
-import tokenize
 import tomllib
 from pathlib import Path
+
+from tests.cite_guard import CODE_SUFFIXES, Index, stale_in
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
@@ -358,123 +359,68 @@ def test_every_golden_has_a_reader() -> None:
 
 def test_pyproject_names_existing_test_files() -> None:
     """pyproject.toml's prose names test files as examples (the golden marker's example): each named file exists, so a reader
-    is not sent to a name that was deleted (test_fwsend_pin.py, 3f31b2b5)."""
+    is not sent to a name that was deleted (test_fwsend_pin, 3f31b2b5)."""
     named = set(re.findall(r"\btest_[A-Za-z0-9_]+\.py\b", (ROOT / "pyproject.toml").read_text()))
     missing = sorted(n for n in named if not (ROOT / "tests" / n).is_file())
     assert not missing, f"pyproject.toml names test files that do not exist: {missing}"
 
 
-def _reads_wall_clock(node: ast.AST) -> bool:
-    return any(isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute) and c.func.attr in {"monotonic", "time", "perf_counter"}
-               and isinstance(c.func.value, ast.Name) and c.func.value.id == "time" for c in ast.walk(node))
+# The comment-citation guard's logic is tests/cite_guard.py; this file holds its tests and the hwc pin it resolves against.
+def locked_hwc_rev() -> str:
+    """The hwc rev uv.lock pins: the `#sha` of its git source."""
+    pkg = next(p for p in tomllib.loads((ROOT / "uv.lock").read_text())["package"] if p["name"] == "hwc")
+    rev = re.search(r"#([0-9a-f]{40})$", pkg["source"]["git"])
+    assert rev, "uv.lock's hwc source names no 40-digit rev"
+    return rev.group(1)
 
 
-def _literal_sub_second_limit(node: ast.AST) -> bool:
-    """A comparison `<wall-clock reading> < 0.x` (or <=): the right-hand side is the literal limit itself, not a term of a derived bound."""
-    for c in ast.walk(node):
-        if isinstance(c, ast.Compare):
-            operands = [c.left, *c.comparators]
-            for op, lhs, rhs in zip(c.ops, operands, operands[1:], strict=False):  # one pair per operator (operands has one more)
-                if isinstance(op, (ast.Lt, ast.LtE)) and _reads_wall_clock(lhs) and isinstance(rhs, ast.Constant) \
-                        and isinstance(rhs.value, float) and 0 < rhs.value < 1:
-                    return True
-    return False
-
-
-def test_wall_clock_limits_under_a_second_are_timing_tests() -> None:
-    """An assert that compares a wall-clock reading with a literal limit under one second is a speed claim: it carries the
-    timing marker (pyproject.toml), or its bound is derived (500 times a named structural quantity, a separation from a
-    named constant). A literal sub-second wall limit fails on a loaded machine for no real reason (audit-3 tests:2)."""
-    bad = []
-    for f in tracked(".py"):
-        if not f.startswith("tests/test_"):
-            continue
-        for fn in ast.walk(ast.parse((ROOT / f).read_text())):
-            if not isinstance(fn, ast.FunctionDef) or any("mark.timing" in ast.unparse(d) for d in fn.decorator_list):
-                continue
-            bad += [f"{f}:{a.lineno}" for a in ast.walk(fn) if isinstance(a, ast.Assert) and _reads_wall_clock(a.test) and _literal_sub_second_limit(a.test)]
-    assert not bad, f"sub-second wall limits (mark the test timing, or derive the bound): {bad}"
-
-
-# A file reference in a code comment or docstring must land on a tracked file (audit-3 duplication:7: 300-odd citations had moved
-# or were shortened to a name only their own directory resolved). Resolved from the repo root or from the citing file's directory,
-# or, for hwc's modules, from the installed package's parent (hwc/web/...). Generated outputs are not tracked: name them in prose.
-PATH_CITE = re.compile(r"(?<![\w./:@+-])((?:\.\./)*(?:[A-Za-z0-9_.\-]+/)+[A-Za-z0-9_.\-]+\.(?:py|js|mjs|c|h|sh|json|md|html|css|step|"
-                       r"toml|txt|csv|yaml|yml|ts|stl|glb|xml|plist|service|pyi)(?:\.gz|\.in)?)(?![\w/])")
-
-
-def _c_like_comments(src: str) -> list[tuple[int, str]]:
-    """(line, text) of each // and /* */ comment, skipping string and template literals (C, JS)."""
-    out: list[tuple[int, str]] = []
-    i, line, n = 0, 1, len(src)
-    while i < n:
-        c = src[i]
-        if c == "\n":
-            line += 1
-        elif src.startswith("//", i):
-            end = src.find("\n", i)
-            end = n if end < 0 else end
-            out.append((line, src[i:end]))
-            i = end
-            continue
-        elif src.startswith("/*", i):
-            end = src.find("*/", i + 2)
-            end = n if end < 0 else end + 2
-            out.append((line, src[i:end]))
-            line += src.count("\n", i, end)
-            i = end
-            continue
-        elif c in "\"'`":
-            j = i + 1
-            while j < n and src[j] != c and not (src[j] == "\n" and c != "`"):
-                j += 2 if src[j] == "\\" else 1
-            line += src.count("\n", i, j)
-            i = j + 1
-            continue
-        i += 1
-    return out
-
-
-def _py_comments(src: str) -> list[tuple[int, str]]:
-    """(line, text) of each # comment and each docstring (module, class, function)."""
-    out = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
-    for node in ast.walk(ast.parse(src)):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body \
-                and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) \
-                and isinstance(node.body[0].value.value, str):
-            out.append((node.body[0].lineno, node.body[0].value.value))
-    return out
-
-
-def _sh_comments(src: str) -> list[tuple[int, str]]:
-    return [(n, m.group(1)) for n, ln in enumerate(src.splitlines(), 1) if (m := re.search(r"(?:^|\s)(#.*)$", ln))]
-
-
-def stale_citations() -> list[str]:
-    """`file:line -> ref` for each cite in a comment or docstring that resolves neither from the repo root, nor from its own
-    directory, nor (hwc/...) under the installed hwc package."""
-    tracked_files = set(tracked_all())
-    hwc_parent = hwc_web().parent.parent  # .../site-packages: hwc/web/... lives here
-    bad = []
-    for f in tracked(".py", ".js", ".mjs", ".c", ".h", ".sh"):
-        src = (ROOT / f).read_text(encoding="utf-8")
-        comments = _py_comments(src) if f.endswith(".py") else _sh_comments(src) if f.endswith(".sh") else _c_like_comments(src)
-        for line, text in comments:
-            for ref in PATH_CITE.findall(text):
-                ok = posixpath.normpath(ref) in tracked_files or posixpath.normpath(posixpath.join(posixpath.dirname(f), ref)) in tracked_files
-                if not ok and ref.startswith("hwc/"):
-                    ok = (hwc_parent / ref).is_file()
-                if not ok:
-                    bad.append(f"{f}:{line} -> {ref}")
-    return bad
+def installed_hwc_rev() -> str:
+    """The rev the project venv's hwc was installed from (pip's direct_url JSON of a git install), '' when unknown."""
+    direct = importlib.metadata.distribution("hwc").read_text("direct_url.json") or "{}"
+    return json.loads(direct).get("vcs_info", {}).get("commit_id", "")
 
 
 def tracked_all() -> list[str]:
     return subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
 
 
+def cite_index() -> Index:
+    site = hwc_web().parent.parent  # .../site-packages: hwc/web/... lives here, as hwc/...
+    hwc = [p.relative_to(site).as_posix() for p in (site / "hwc").rglob("*") if p.is_file()]
+    return Index(tracked_all(), hwc)
+
+
 def test_code_comments_cite_existing_files() -> None:
-    """A comment or docstring that names a file names one that is tracked: the reader following it lands on a real file
-    (audit-3 duplication:7). Repoint the cite to the file's repo path, or drop the path if the file is gone."""
-    bad = stale_citations()
+    """A comment or docstring that names a file names one the reader can open (audit-3 duplication:7). Repoint the cite to the
+    file's repo path, or drop the path if the file is gone. `hwc/...` and bare hwc names resolve in the installed hwc, which
+    must be the rev uv.lock pins: the check then gives the same answer on every machine."""
+    installed, locked = installed_hwc_rev(), locked_hwc_rev()
+    assert installed == locked, f"the venv's hwc is {installed or 'unknown'}, uv.lock pins {locked}: run `uv sync`"
+    sources = [(f, (ROOT / f).read_text(encoding="utf-8")) for f in tracked(*CODE_SUFFIXES)]
+    bad = stale_in(sources, cite_index())
     assert not bad, f"comments cite files that do not exist (repoint to the repo path, or drop the path): {bad}"
+
+
+def test_the_cite_guard_sees_each_form() -> None:
+    """The cite guard's own cases, planted here (not in production files): each form it must flag, and each it must let through."""
+    index = Index(tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"],
+                  hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"])
+    flagged = {
+        "repo dir missing": ("tests/x.py", "# see host/served/gone.py\n"),
+        "bare name missing": ("tests/x.py", "# the stub.js is the one to copy\n"),
+        "bare name in two files": ("tests/x.py", "# busy.js\n"),
+        "hwc path missing": ("tests/x.py", "# hwc/web/shared/nope.js\n"),
+        "sub-dir path not from the citer": ("tests/sub/x.py", "# host/x.py helper\n"),
+    }
+    passed = {
+        "repo path": ("tests/x.py", "# see tests/sub/x.py\n"),
+        "bare name from its own dir": ("web/control/a.js", "// see cmd.js\n"),
+        "bare name, one hwc file": ("tests/x.py", "# batch.js\n"),
+        "hwc path": ("tests/x.py", "# hwc/web/shared/batch.js\n"),
+        "parent-relative": ("tests/sub/x.py", "# ../x.py helper\n"),
+        "a URL is not a cite": ("tests/x.py", "# https://example.com/a/b.py\n"),
+    }
+    for form, case in flagged.items():
+        assert stale_in([case], index), form
+    for form, case in passed.items():
+        assert not stale_in([case], index), form

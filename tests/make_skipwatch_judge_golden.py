@@ -1,5 +1,5 @@
 """Judge golden: host/cal/skipwatch.Model on fixed synthetic frames. Run from the worktree root:
-    uv run python -I tests/make_skipwatch_judge_golden.py <out.json>
+    uv run python -I tests/make_skipwatch_judge_golden.py <out JSON>
 The committed tests/skipwatch_judge_golden.json was generated from base 9666fcab (before the board frame went through boardfit.BoardCal);
 tests/test_skipwatch_judge.py holds the judge to it.
 

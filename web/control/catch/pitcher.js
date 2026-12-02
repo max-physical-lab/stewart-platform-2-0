@@ -4,7 +4,7 @@
 // hand on the ball — what a person or a launcher does on the real machine:
 // choose the ball (a new plant), throw it from any height, distance and
 // direction, flick it, push it, set it down, take it away. Sent to the live
-// session as sim actions (host/emu/camwire.py, link.js sim); it never drives the
+// session as sim actions (host/emu/camwire.py, web/control/link.js sim); it never drives the
 // platform, and nothing here flies a ball: the host solves the launch with
 // drag and answers a preview with its predicted arc (host/world/pitch.py), drawn
 // in the scene (aim.js) with the release speed, flight time and landing.
@@ -29,7 +29,7 @@ import { row } from './range.js';
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
 const listed = (list, v) => (v != null && list.includes(v) ? v : null);
 
-// sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
+// sim(action, extra): a simulated-world action (web/control/link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
   const status = inlineNote(), reason = reasonLine(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
@@ -141,7 +141,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
         kind.set(chosen);
         put(mini, chosen ?? '');
         shownKind = chosen;
-      } // none: a hub with no simulated world (the window is hidden: main.js, hello.verbs)
+      } // none: a hub with no simulated world (the window is hidden: web/control/main.js, hello.verbs)
       aimPad.envelope(envelope?.r_mm ?? 0);
       paint();
       draw();

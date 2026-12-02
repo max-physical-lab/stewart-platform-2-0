@@ -37,7 +37,7 @@ test('a binding that misses a member, or has an extra one, does not define (the 
   assert.throws(() => defineWindow('power', { refused() {} }), /gate is missing/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, nope() {} }), /not a contract member: nope/);
   assert.throws(() => defineWindow('nosuch', { gate() {}, refused() {} }), /not in the registry/);
-  // the bus steps are the registry's (BUS) and main.js's steps: a window's contract does not take them
+  // the bus steps are the registry's (BUS) and web/control/main.js's steps: a window's contract does not take them
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: [999, () => {}] }), /not a contract member: hello/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, frame: [10, () => {}] }), /not a contract member: frame/);
   const { defineWindow: bindFresh } = makeBinder(); // the page's binder bound power already (once per page)
@@ -193,7 +193,7 @@ test('a change of the gate\'s facts calls every window\'s gate, in the registry 
   const calls = [], originals = [...W];
   try {
     for (const [id, w] of originals) W.set(id, { ...w, gate: () => { calls.push(id); w.gate(); } });
-    api.down('gate test'); // the link fact changes: the page's subscriber calls lock() (main.js)
+    api.down('gate test'); // the link fact changes: the page's subscriber calls lock() (web/control/main.js)
   } finally {
     for (const [id, w] of originals) W.set(id, w);
   }

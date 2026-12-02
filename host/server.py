@@ -9,14 +9,14 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   runs) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
   `Cache-Control: no-cache`: the browser revalidates every file (unchanged ones come back as 304), so an
   edited ES module or a rebuilt asset is picked up on reload; large build products under /assets/ gzipped
-  (hwc.serve.gzipped: model.glb 37 → 15.8 MB);
+  (hwc.serve.gzipped: model GLB 37 → 15.8 MB);
 - /ws: the machine's session (host/served/reallive.py: the emulated machine's or the real one's), JSON both ways, speaking hwc/1
   (host/served/realframe.py). This process owns its link, never parks; every page sees the same machine, watches, and commands only
   after `claim` (host/served/realcmd.py; the lease: host/session/leasing.py); scripts are clients of it too;
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone, the heat field),
   answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); the agent page's
   simulated runs (host/session/simulate.py: a script on the plant);
-- /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index.json; core/paths.py).
+- /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index JSON; core/paths.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
 DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
 """
@@ -96,7 +96,7 @@ async def index(_request: web.Request) -> web.FileResponse:
 
 
 async def robot(_request: web.Request) -> web.Response:
-    """The robot's id and hash as the host reads rig.json (host/rules/robotjson.py): what its hello and its runs carry, and what the
+    """The robot's id and hash as the host reads rig JSON (host/rules/robotjson.py): what its hello and its runs carry, and what the
     pages compare with (web/shared/boot.js: the replay page warns on a run recorded against another build)."""
     return web.json_response({"id": robotjson.ID, "robot_hash": robotjson.robot_hash(rig_of())})
 

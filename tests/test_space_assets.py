@@ -1,6 +1,6 @@
-"""The built assets (web/assets: motion_space.json, joint_limits.json, the
+"""The built assets (web/assets: motion_space JSON, joint_limits JSON, the
 meshes) and the host's scripts, live on the Python space (space/): what
-ce37fe91^:tests/{space,home,collide}.test.mjs asserted of them
+ce37fe91^:tests/{space,home,collide} asserted of them
 before the JS twin went. Run `npm run assets` first."""
 
 import json
@@ -83,7 +83,7 @@ def _routes(script) -> list:
 
 
 def test_every_host_script_stays_in_the_machines_motion_space_about_home(machine, current):
-    """host/session/scripts.py streams them ungated as offsets from motion_space.json's
+    """host/session/scripts.py streams them ungated as offsets from motion_space JSON's
     home, where its move home ends; MuJoCo's R1 range is the last stop. On the fast wall, the one
     every commanded pose keeps to (host/safety/guard.py): a script between the walls planned a way out
     inline when another was picked."""

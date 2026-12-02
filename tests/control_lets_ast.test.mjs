@@ -13,7 +13,7 @@ const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 // 'file:name' → reason. Empty on purpose: a module-level let is never allowed (a const owned object is the form).
 const ALLOW_MODULE = new Map();
 
-// build()'s own lets (page.js): each is late-bound or single-closure, and no other module reads it.
+// build()'s own lets (web/control/page.js): each is late-bound or single-closure, and no other module reads it.
 const ALLOW_BUILD = new Map([
   ['bar', 'the bar card, set once below; read by the desk obstacles and the layout (build\'s closures)'],
   ['lib', 'the Components card, set once below; read by the layout and the lib fab (build\'s closures)'],

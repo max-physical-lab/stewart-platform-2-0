@@ -70,7 +70,7 @@ test('progress: a move, a script past its move home, else none', () => {
 });
 
 test('a mode asked for is shown until the host carries it, or until it gives up', () => {
-  // the store the mode frame reads (main.js): the asked mode while it asks, else the host's
+  // the store the mode frame reads (web/control/main.js): the asked mode while it asks, else the host's
   let t = 0; const timers = [];
   const s = makeInflight({ now: () => t, after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; } });
   const seen = (host) => s.askedValues('mode')?.mode ?? host;

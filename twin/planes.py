@@ -109,7 +109,7 @@ def _halves(V: np.ndarray, F: np.ndarray, spike: np.ndarray) -> list[tuple[np.nd
 
 def _clean(m: trimesh.Trimesh) -> tuple[np.ndarray, np.ndarray]:
     """A cut side's vertices and faces, without the zero-area and duplicate triangles the boolean leaves on the cut's faces: CoACD
-    asserts on them (intersection.h, d0 != d2) and its worker pool dies (fb5d6096). Still a closed outward solid, or an error."""
+    asserts on them (the intersection header, d0 != d2) and its worker pool dies (fb5d6096). Still a closed outward solid, or an error."""
     m = trimesh.Trimesh(m.vertices, m.faces)
     m.update_faces(m.nondegenerate_faces())
     m.update_faces(m.unique_faces())

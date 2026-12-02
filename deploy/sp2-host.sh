@@ -4,7 +4,7 @@
 #   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_RIG, SP2_SHADOW; the only environment file), then
 #      SP2_STATE_DIR, SP2_SERVICE and SP2_ALLOW (deploy/endpoints.json `allow`). The SIM hub's state is ~/sp2-state/sim: its machine
 #      is another machine (the emulator's magnets, landing and turns), so its calibration, last pose, vision log, tapes and runs are
-#      its own (12-01: they were the real machine's, and a trim or Follow on SIM wrote the real machine's calibration.json);
+#      its own (12-01: they were the real machine's, and a trim or Follow on SIM wrote the real machine's calibration JSON);
 #   2. its address: a tailnet service waits for its Tailscale IP (every 2 s, at most SP2_WAIT_S=180 s). At boot launchd starts it
 #      before Tailscale has the address; the old plist's server died on bind every 10 s and wrote a 52 MB traceback log. Not
 #      up in time -> exit 75 (EX_TEMPFAIL): launchd retries after ThrottleInterval (KeepAlive SuccessfulExit=false);

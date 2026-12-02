@@ -1,4 +1,4 @@
-"""The balancer's certified tilt cap at home, per ball -> motion_space.json home.balance.
+"""The balancer's certified tilt cap at home, per ball -> motion_space JSON home.balance.
 
 Balance (host/session/modes.py) tilts the plate about the ball's pivot c
 (control/balancer.py `pivot`: (1+k)·r above the plate top), not about the
@@ -10,7 +10,7 @@ vertical in any direction (`tilt_for`). So it is not home's tilt cone
 
 Per ball, DIRECTIONS azimuths `push` (the direction the tilt pushes the ball,
 plate frame: n = sin θ·(cos push, sin push) = (sin pitch, −sin roll·cos
-pitch); not home.js's (roll, pitch) azimuth) are each walked from home
+pitch); not the home module's (roll, pitch) azimuth) are each walked from home
 through the machine's motion space (space/runtime.py on space/: certified, with
 the operational error, on the fast wall: the one every commanded pose keeps
 to, host/safety/guard.py; a cap certified on the meshes alone set Balance's poses
@@ -38,7 +38,7 @@ above the pose's origin), cap (deg: cone.cap_certified, what consumers run), sam
 the walks' least, floored), push (deg, where the walks bind), tilt ([roll, pitch] deg at
 the sampled cap there), stop, walk: {to, at} (the binding walk: toward push to θ = to, it
 stopped at θ = at; sampled = at floored), cone: certify_cone's {ok, cap_certified, worst,
-cells, nodes, assumed}}}} into the motion_space.json it walked (same signature and home,
+cells, nodes, assumed}}}} into the motion_space JSON it walked (same signature and home,
 checked before and after). A consumer checks `pivot` against the ball's
 (control/balancer.py) before trusting `cap`, and refuses a record without `cone`
 (plant/plant.py: one written before the cone was certified).

@@ -2,7 +2,7 @@
 
 The same pattern as the tests (tests/test_ident_*.py, ident/validate.py `hidden`): a World (encoder zero error per leg, a
 drive off the fitted one, a late camera, the marker camera's offset), plus what only a whole bring-up touches: how the
-drives are wired (address -> leg, sign of +q), the ball's law and the wall. Saved beside the calibration (`truth.json`) so
+drives are wired (address -> leg, sign of +q), the ball's law and the wall. Saved beside the calibration (`truth JSON`) so
 `ident.dryrun` can say how close each recovered number came; a `--real` run never has one.
 """
 

@@ -131,7 +131,7 @@ def test_heavy_is_what_the_process_imports(repo, monkeypatch):
     process, read as text): not."""
     monkeypatch.setattr(affected, "HEAVY", {"pkg/a.py", "pkg/c.py", "pkg/tool.py"})
     assert affected.heavy(["tests/test_b.py"])  # pkg.b imports pkg.a
-    assert affected.heavy(["tests/test_fx.py"])  # its fixture imports pkg.c
+    assert affected.heavy(["tests/test_fx.py"])  # its fixture imports a C file
     assert not affected.heavy(["tests/test_cli.py", "tests/test_data.py"])  # -m pkg.tool: another process
 
 
@@ -158,7 +158,7 @@ def test_a_dependency_that_changed_selects_the_tests_that_import_it_and_the_ones
 
 def test_a_change_to_hwc_alone_selects_the_tests_that_import_it_or_run_web_code(repo):
     (repo / "uv.lock").write_text((repo / "uv.lock").read_text().replace("#aaa", "#bbb"))
-    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports lib.js under web/
+    assert pick(repo) == ["test_hwc.py", "test_js.py", "test_viewer.py"]  # test_js runs a node script that imports the web lib module under web/
 
 
 def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(repo, monkeypatch):
@@ -260,7 +260,7 @@ def test_a_red_streak_selects_its_failed_files_beside_the_new_commits(repo, tmp_
     c2 = commit(repo, "c")
     span = f"{c1}..{c2}"
     assert [t.removeprefix("tests/") for t in affected.select(span)] == ["test_fx.py"]
-    carried = affected.carried(state)  # test_bad.py is named but absent from this repo: it selects nothing
+    carried = affected.carried(state)  # test_bad is named but absent from this repo: it selects nothing
     assert [t.removeprefix("tests/") for t in affected.select(span, carried)] == ["test_a.py", "test_b.py", "test_fx.py"]
 
     junit.write_text(PASSED)  # run 2 is green: the carried set empties, the state moves to c2

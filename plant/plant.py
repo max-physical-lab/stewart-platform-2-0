@@ -1,6 +1,6 @@
 """The machine's physics: MuJoCo platform + fitted drives + a ball.
 
-stewart.xml (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
+stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
 - the crank servos replaced by the fitted SERVO42D (hw/servo.py) on the
   motor shaft, as mech/rigid.py: ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
@@ -99,7 +99,7 @@ class Plant:
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
         mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded
-        #   mesh, for a recompile: 478 MB of stewart.xml's, in every sim process, kept for ~nothing
+        #   mesh, for a recompile: 478 MB of stewart XML's, in every sim process, kept for ~nothing
         spec = mujoco.MjSpec.from_file(str(xml))
         spec.option.timestep = dt
         spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC  # rolling contact: no pyramid bias
@@ -170,7 +170,7 @@ class Plant:
     @property
     def tilt_cap(self) -> float | None:
         """deg; read by the consumer, not at construction: control/envelope.py
-        builds plants to certify the caps before motion_space.json has them."""
+        builds plants to certify the caps before motion_space JSON has them."""
         return self._certified_cap(self._envelope)
 
     def _certified_cap(self, envelope: dict | None) -> float | None:
@@ -333,7 +333,7 @@ class Plant:
             self._stepper.G[Q0:Q0 + self.n] = self.q0 + self.off
 
     def step_py(self) -> None:
-        """Plant.step in Python: the reference plant/stepper.py is checked against (fast=False)."""
+        """Plant STEP in Python: the reference plant/stepper.py is checked against (fast=False)."""
         t, N, d, hits = self.t, self.drive["ratio"], self.d, self.world.hits
         self._sync_backlash()
         q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow

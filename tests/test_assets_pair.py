@@ -1,4 +1,4 @@
-"""host/tools/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig.json and stewart.xml must close together at the
+"""host/tools/assetspair.py (the pair check, run after the leaf judge source/assetsfresh.py): rig JSON and stewart XML must close together at the
 zero pose, and the command felix-run asks names a mixed pair with its fix. The record checks are source/provenance.py's (test_assets_fresh.py).
 Temporary pairs are copies of the real build's files, so the real assets are not touched."""
 
@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def pair_into(tmp: Path) -> Path:
-    """An assets dir holding a copy of the built rig.json and stewart.xml (a missing one fails the test: `npm run build`, never skips)."""
+    """An assets dir holding a copy of the built rig JSON and stewart XML (a missing one fails the test: `npm run build`, never skips)."""
     assets = tmp / "assets"
     assets.mkdir()
     for name in ("rig.json", "stewart.xml"):

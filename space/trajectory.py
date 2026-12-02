@@ -15,7 +15,7 @@ model's own Rr, R2, R3 differ by its weld's softness); or with every joint
 the model's (`joints`: a check of the model's own contacts judges the
 meshes in the state its proxies are in). Per sample its hits: a pair
 of parts closer than the margin, {a, b, kind, d} (d mm; 0: they intersect),
-or a joint past its swept table (joint_limits.json), {kind: 'joint', joint,
+or a joint past its swept table (joint_limits JSON), {kind: 'joint', joint,
 leg, qDeg, limitDeg, a, b}: the pairs one joint alone moves are decided by
 that joint's angle, as in the motion space; the rest by the meshes. A run
 ends at its first sample where a joint not `enforced` is past its table, or

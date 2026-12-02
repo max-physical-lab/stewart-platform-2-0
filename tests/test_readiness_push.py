@@ -95,7 +95,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
 
 
 def test_a_broken_ladder_never_stops_frames_and_the_page_is_told_why(monkeypatch, tmp_path, capsys):
-    """Finding 2: a ladder.json the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
+    """Finding 2: a ladder JSON the host cannot read is a readiness refusal (code unreadable, the read error as the reason). The frames go
     on, nothing is fatal, and the message is printed once, not once per frame."""
     (tmp_path / "ladder.json").write_text("{not json")
     monkeypatch.setattr(realframe, "frame", lambda _live: {"type": "frame"})

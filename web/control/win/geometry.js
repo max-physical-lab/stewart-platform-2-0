@@ -52,7 +52,7 @@ export function snap(b, others, view) {
 }
 
 // [x, y] moved just enough that KEEP px of the box stay in view, and (when it
-// fits: h + M <= view.h) its bottom M px above the view's bottom; its top never
+// fits: h + M <= view height) its bottom M px above the view's bottom; its top never
 // above the view (the title is what moves it).
 export function keep(x, y, w, h, view) {
   const low = h <= bottomOf(view) - topOf(view) ? bottomOf(view) - h : view.h - 30;

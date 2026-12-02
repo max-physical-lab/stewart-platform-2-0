@@ -5,7 +5,7 @@ vector that comes back (web/shared/kin/placement.js jointState).
   POST /api/place {pose, from?}   {ok, joints, failed, why}
 
 pose: [x, y, z mm, roll, pitch, yaw deg] about pose 0. joints: 6×6 rad,
-[leg][A, Rc, R1, Rr, R2, R3] (rig.json's chain), the IK solution at pose
+[leg][A, Rc, R1, Rr, R2, R3] (rig JSON's chain), the IK solution at pose
 (space/tracked_platform.py Platform.solve: every crank on its pose-0 branch, the
 gimbals nearest the previous q, a step that would jump a joint halved), at
 full precision (the agent page's screenshots close exactly); on failure (ok
@@ -21,7 +21,7 @@ restart loses nothing), and a bad `from` cannot make a wrong answer: the
 crank branch is kept by name and every answer is checked to close, so
 `from` only picks which closing gimbal solution is nearest (joints that
 are not the pose's own make the walk jump: refused). One Platform (built
-anew when rig.json changes) answers every request under a lock: ~10 µs a
+anew when rig JSON changes) answers every request under a lock: ~10 µs a
 solve, ~0.1 ms with the request's JSON (the HTTP round trip is the cost).
 """
 

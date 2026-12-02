@@ -1,6 +1,6 @@
-"""rig.json read as an hwc.robot/1 document: what hello's `robot_hash`, `joints` and `q_home` are about, and what
+"""rig JSON read as an hwc.robot/1 document: what hello's `robot_hash`, `joints` and `q_home` are about, and what
 `hwc.wire.check` checks the frames against. The Python twin of hwc/web/shared/kin/rigv1.js `fromRigV1` (the page draws from
-the same reading): this machine's rig.json is not regenerated as a robot.json; it is adapted.
+the same reading): this machine's rig JSON is not regenerated as a robot JSON; it is adapted.
 
     rig.frame                  -> scenes.default.static
     rig.platform               -> the root body "base" (attach "base"), kin.base.kind "euler6" (center, home as given)

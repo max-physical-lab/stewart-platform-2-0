@@ -7,9 +7,9 @@
 #   status <id>           "running - <c>" | "done <rc> <c>" | "lost - <c>"; c=1 once collected (outputs fetched, or cancelled)
 #   cancel <id> <signal>  send that signal (2 INT, 15 TERM) to the job's group, KILL after a grace; rc = 128+signal unless it had ended; marked collected
 #   collected <id>        the outputs are fetched (or nothing is wanted): the record is done
-#   meta <id>             the record's meta.json
+#   meta <id>             the record's meta JSON
 #   list                  one line per record: id, state, age, sha, cmd, last log line
-# A record is ~/sp2-state/runs/<id>/: meta.json (at start), log (the job's stdout and stderr), pgid (its session: setsid makes
+# A record is ~/sp2-state/runs/<id>/: meta JSON (at start), log (the job's stdout and stderr), pgid (its session: setsid makes
 # the job's wrapper the group leader, so the group id is the pid perl ran), rc (the exit status, written atomically when the job
 # ends), collected (marker). The job starts under perl's POSIX::setsid (macOS has no setsid(1)) with stdin from /dev/null and
 # all output into log: the ssh that started it holds nothing of it, so its death or a SIGHUP does not reach the job.

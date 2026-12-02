@@ -141,14 +141,14 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
 #define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
-/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of motion_space.json (generated in web/assets/)
+/* what a TARGET may ask (cfg.hardened; controller-g474 6, B6). The envelope is each crank's range of motion_space JSON (generated in web/assets/)
  * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
  * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
  * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor
  * ceiling (hw/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
 #define FW_Q_HI_EVEN (2.00954)
-/* the gearbox's ratio N and the motor-speed cap: the core's copies of rig.json gearbox.ratio and hw/servo.py RPM_MAX (tests/test_fw_pins.py,
+/* the gearbox's ratio N and the motor-speed cap: the core's copies of rig JSON gearbox.ratio and hw/servo.py RPM_MAX (tests/test_fw_pins.py,
  * tests/test_rpm_cap.py pin them to their owners) */
 #define FW_RATIO 16.0
 #define FW_RPM_MAX 2500.0

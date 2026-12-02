@@ -1,6 +1,6 @@
-"""plant/occlusion.py takes the plate's top and the leg mounts' axes from rig.json, not from typed numbers.
+"""plant/occlusion.py takes the plate's top and the leg mounts' axes from rig JSON, not from typed numbers.
 
-The mounts are the bolt pattern the mating puts on the plate (rig.json legs[i].plate_holes; the mount's bolted upper
+The mounts are the bolt pattern the mating puts on the plate (rig JSON legs[i].plate_holes; the mount's bolted upper
 joint agrees), 117.5 mm from the axis. The catalog's mount parts are the CAD placement before bolting, so they are not
 the source (the earlier 163 mm ring came from there and the pivot radius, and was 45 mm out)."""
 

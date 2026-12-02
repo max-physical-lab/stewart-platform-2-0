@@ -1,8 +1,8 @@
 // The one place a page command becomes a wire message and is sent (Phase 1). A command is a verb row of the host's hello: verbMsg
 // (web/control/verbmsg.js) builds it from the row's declared args, bounds and defaults, and `cmd.run` hands it to the send the caller
-// was given (the card's own: the link's in page.js). A row this machine does not have, or a value its bounds refuse, is not sent: it
+// was given (the card's own: the link's in web/control/page.js). A row this machine does not have, or a value its bounds refuse, is not sent: it
 // is a refusal, shaped as the host's own (`refusalOf`) and handed to the call's `onRefused`, else to the page's refusal sink
-// (setRefusalSink, page.js: refusals.js, the same route as the host's). A call that refuses on purpose says so: `{quiet: reason}` drops
+// (setRefusalSink, web/control/page.js: refusals.js, the same route as the host's). A call that refuses on purpose says so: `{quiet: reason}` drops
 // the refusal only before the verb rows have arrived (the first hello); no sink and no onRefused throws. Nothing else in web/control
 // builds a `type`. Each ask is stamped with its sequence (`ask`, a positive int): the host echoes it in its refusal, and a refusal ends only
 // the ask it names (web/control/proto/inflight.js refuse), so a late refusal of an older ask ends nothing.
@@ -10,7 +10,7 @@ import { haveRows, rowOf, verbMsg } from '../verbmsg.js';
 import { inflight } from './inflight.js';
 import { askKey } from './confirm.js';
 
-const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (page.js, once refusals.js exists)
+const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (web/control/page.js, once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */
 function setRefusalSink(fn) { wire.sink = fn ?? null; }
 
@@ -21,7 +21,7 @@ function build(type, action = null, values = {}) {
 
 /**
  * A refusal of (type, action) that this page decided before sending (`e`: the RangeError), in the shape the host's refusal takes:
- * {re, action (when the command has one), widget (its verb row's), message}. refusals.js routes it; link.js uses it for a command
+ * {re, action (when the command has one), widget (its verb row's), message}. refusals.js routes it; web/control/link.js uses it for a command
  * refused while down.
  */
 function refusalOf(type, action, e) {

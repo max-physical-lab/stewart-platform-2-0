@@ -70,7 +70,7 @@ class DriveView(Drive):
         self.b.F[self.i, DEAF0], self.b.F[self.i, DEAF1] = w
 
     def step(self, t: float, theta: float, omega: float) -> float:
-        """Drive.step, for a bank of one (a plant steps its bank: DriveBank.step)."""
+        """Drive STEP, for a bank of one (a plant steps its bank: DriveBank STEP)."""
         if self.b.n != 1:
             raise ValueError("a bank of several drives steps them together (DriveBank.step)")
         return float(self.b.step(t, [float(theta)], [float(omega)])[0])

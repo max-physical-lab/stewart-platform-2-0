@@ -1,4 +1,4 @@
-// The walls' ask (sync.js askRanges, main.js onAsk): sent only in a slider mode on a live link where the host has the ranges verb; a
+// The walls' ask (sync.js askRanges, web/control/main.js onAsk): sent only in a slider mode on a live link where the host has the ranges verb; a
 // paused session is not sent to: the ask is marked and goes on Resume (paused().take), once.
 import assert from 'node:assert/strict';
 import test from 'node:test';

@@ -1,4 +1,4 @@
-// This machine's bootstrap for the pages: hwc's boot (model + catalog + rig.json, viewer, parts, the robot's
+// This machine's bootstrap for the pages: hwc's boot (model + catalog + rig JSON, viewer, parts, the robot's
 // kinematics: hwc/web/shared/boot.js) plus what is this machine's: its handle on the drawn robot (rig.js: setPose asks the
 // host's IK), collision inspection and simulated runs (both asked of the host: inspect.js, simview.js). Adds
 // no input handlers: index.html (the agent's read-only page) and control.html
@@ -6,8 +6,8 @@
 // each tab owns its scene. `progress` hears its stages as they happen (the
 // control page's startup bar, web/control/startup.js): download (the files'
 // bytes, fetchbytes.js), parse, scene.
-// The robot's id and hash are the host's (GET /api/robot, host/server.py: rig.json read as an hwc.robot/1 document, what its
-// hello and its runs carry); hwc's own robotHash reads provenance.json, which twin/build.py does not stamp one into.
+// The robot's id and hash are the host's (GET /api/robot, host/server.py: rig JSON read as an hwc.robot/1 document, what its
+// hello and its runs carry); hwc's own robotHash reads provenance JSON, which twin/build.py does not stamp one into.
 import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
 import { attachInspect } from './inspect.js';

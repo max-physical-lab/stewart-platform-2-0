@@ -10,7 +10,7 @@ from plant import fresh
 
 @pytest.fixture
 def cold(monkeypatch, tmp_path):
-    """Nothing compiled yet; the stamp, the lock and a built stewart.xml live in tmp_path. Returns the list warm() appends to when it runs."""
+    """Nothing compiled yet; the stamp, the lock and a built stewart XML live in tmp_path. Returns the list warm() appends to when it runs."""
     monkeypatch.setattr(kernwarm, "_stamp", lambda: tmp_path / "plant.stamp")
     monkeypatch.setattr(kernwarm, "compiled", lambda: False)
     monkeypatch.setattr(paths, "ASSETS", tmp_path)

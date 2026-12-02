@@ -2,7 +2,7 @@
 
 **What is the reference?** Neither the current pose (the encoders are what is being calibrated) nor the simulation alone (the
 camera sits a few mm and tenths of a degree off its CAD place). It is solved, not assumed: at every still pose the encoders
-read q and the camera sees the board, and the rig's kinematics (kin/crank.py CrankIK, `rig.json`) ties them through the
+read q and the camera sees the board, and the rig's kinematics (kin/crank.py CrankIK, `rig JSON`) ties them through the
 unknowns: the cranks' zero error z (6, rad: the plate stands at FK(q + z)), the camera's pose (6) and the board's placement on
 the plate (4). 16 numbers from ~20 stills × ~70 corners; in the sim (hidden camera 1.7 mm / 0.6°, z 1.5° rms, 0.1 px) z comes
 back to 0.01° (σ 0.008°) at the full CAM_POSES spread and 0.05–0.08° at a quarter of it: small hand-made motions are enough.
@@ -67,7 +67,7 @@ def ticks(files) -> tuple[np.ndarray, np.ndarray]:
 
 
 def retime(rows: list[dict], wall: np.ndarray, theta: np.ndarray, gap: float = 0.02) -> list[dict]:
-    """Each camd row's theta from the run ticks at its wall time (status.txt's is a 0.1°, 0.2 s snapshot); a row no tick
+    """Each camd row's theta from the run ticks at its wall time (status TXT's is a 0.1°, 0.2 s snapshot); a row no tick
     brackets within `gap` s loses its theta (between runs: not a still)."""
     out = []
     for r in rows:

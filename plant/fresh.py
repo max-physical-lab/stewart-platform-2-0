@@ -1,4 +1,4 @@
-"""What a Plant refuses beyond a model that is not constrained for its motion_space.json
+"""What a Plant refuses beyond a model that is not constrained for its motion_space JSON
 (source/assetsfresh.py `constrained`): both files agree with each other but not with the assets.
 
 - the motion space is older than the rig, catalog and joint tables beside it (source/assetsfresh.py `signature_check`,

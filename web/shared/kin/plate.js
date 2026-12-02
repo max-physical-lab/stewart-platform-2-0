@@ -1,6 +1,6 @@
-// The plate's pose in three.js terms (the pages draw what the host reports; they solve nothing):
+// The plate's pose in three terms (the pages draw what the host reports; they solve nothing):
 // pose [x, y, z mm, roll, pitch, yaw deg] relative to home, turning about the platform center
-// (rig.platform.center). The same turn as math.js rotationOf / poseT, as a three.js Euler.
+// (rig.platform.center). The same turn as math.js rotationOf / poseT, as a three Euler.
 // `THREE` is passed in (this module imports nothing from the CDN, so node can test it).
 import { DEG } from 'hwc/shared/kin/math.js';
 

@@ -110,7 +110,7 @@ def _cells(corners: Corners, e, rho, cap, own):
         t0, p0, t1, p1, depth = todo.pop()
         la, lb = _rate(corners.c, rho, t1)
         need = la * (t1 - t0) / 2 + lb * (p1 - p0) / 2 + (e if own else 0.0)
-        need *= 1 + 1e-9  # the float error of the bound (project.py's COVER margin)
+        need *= 1 + 1e-9  # the float error of the bound (space/project.py's COVER margin)
         k = max(0, math.ceil(math.log2(need / e))) if need > e else 0
         corner = [(t, p) for t in (t0, t1) for p in (p0, p1)]
         ok = k <= LADDER and all(corners.passes(t, p, k) for t, p in corner)

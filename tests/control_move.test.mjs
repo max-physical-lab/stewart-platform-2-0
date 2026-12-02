@@ -157,7 +157,7 @@ test('Go before the sliders\' latest pose is decided waits for it and goes to it
   p.decision(); // a decision on an older input: still not the latest
   assert.equal(sent.length, 0);
   target = [1, 2, 3, 0, 0, 0];
-  p.verdict(null); // the target changed (inspect.js onPose: clear)
+  p.verdict(null); // the target changed (web/control/inspect.js onPose: clear)
   ready = true;
   p.decision();
   assert.equal(checks.length, 1); // the new target is checked first

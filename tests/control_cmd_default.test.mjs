@@ -116,7 +116,7 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   setVerbs(without('stopScript'));
   const alerts = [];
   const card = scriptCard(() => assert.fail('must not send'), undefined, laneFor());
-  // the target window owns Stop (web/control/window/registry.js): its refused hands a script command to the Script part (main.js)
+  // the target window owns Stop (web/control/window/registry.js): its refused hands a script command to the Script part (web/control/main.js)
   makeRefusals({ windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');

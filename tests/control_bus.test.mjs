@@ -112,7 +112,7 @@ test('the main page is under the 300-line limit and registers its windows on the
   assert.ok(/busFrom\(BUS, steps\)/.test(src), 'page.js builds the bus from BUS and its steps');
 });
 
-// The page's registrations as main.js declared them before BUS (name, hello stage, frame stage): the order the page runs, snapshotted.
+// The page's registrations as web/control/main.js declared them before BUS (name, hello stage, frame stage): the order the page runs, snapshotted.
 const OLD_BUS = [
   ['reload', 'page', null], ['words', 'page', null], ['lead', 'page', null], ['modes', 'page', null], ['verbs', 'page', null],
   ['lease', 'page', 'lease'], ['power', 'page', 'power'], ['inflight', null, 'inflight'], ['pitcher', 'page', null], ['tabs', 'page', null],

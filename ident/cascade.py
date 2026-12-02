@@ -1,4 +1,4 @@
-"""One drive's F5 cascade on its shaft in numba, for fitting: hw/servo.py Servo.step with acc = 0 (the reference
+"""One drive's F5 cascade on its shaft in numba, for fitting: hw/servo.py Servo STEP with acc = 0 (the reference
 jumps to each target) integrated the plant's way (semi-implicit Euler at the servo's DT), the commands delayed by td.
 The ceilings are plant/kernel.py's own (`ceiling`: the dq tables or P/ω). `gamma`: a constant acceleration (rad/s²),
 what gravity, friction and the plate's pull add on that shaft."""

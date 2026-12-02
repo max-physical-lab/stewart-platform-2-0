@@ -1,5 +1,5 @@
 """The F5 delivery chatter, measured on the machine model (host/rules/plan.py's
-chatter budget reads it): `uv run python -m host.session.delivery` -> delivery.json (generated in web/assets/).
+chatter budget reads it): `uv run python -m host.session.delivery` -> delivery JSON (generated in web/assets/).
 
 With F5 acc = 0 every frame steps a drive's reference, and the cascade
 answers its distance from where the shaft follows: α_cmd = KV·(KP·(r − θ) − θ̇).
@@ -31,10 +31,10 @@ is refused (a clipped α would read low). Every timing term is ASSUMED or
 from one bench drive; real frame arrivals are unmeasured (servo42d-model
 K1/K7). `host/machine/timing.py`'s `timing()` holds every term the measurement reads — the model's
 constants, the servo fit, the firmware's sources (firmware/g474/core) and the
-files the plant is built from (stewart.xml, rig.json, servo.json,
+files the plant is built from (stewart XML, rig JSON, servo JSON,
 twin/materials.json: their hashes) — a change to any
 makes the stored one stale; the code that measured it is recorded in
-provenance.json (generated in web/assets/) (source/provenance.py)."""
+provenance JSON (generated in web/assets/) (source/provenance.py)."""
 
 from __future__ import annotations
 

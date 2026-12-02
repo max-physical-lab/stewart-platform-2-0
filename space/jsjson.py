@@ -1,5 +1,5 @@
-"""JSON.stringify, character for character: the stored signatures (motion_space.json,
-joint_limits.json, clearance.npz, the design studies' spec hashes) hash its text
+"""JSON.stringify, character for character: the stored signatures (motion_space JSON,
+joint_limits JSON, clearance.npz, the design studies' spec hashes) hash its text
 (fnv), so its byte format is frozen — the JS that once shared those files is
 gone, but a change here re-signs every asset (npm run space). It also writes
 the assets' JSON. Numbers print as JS's Number.prototype.toString: the shortest

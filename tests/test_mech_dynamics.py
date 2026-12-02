@@ -9,7 +9,7 @@ from space.tracked_platform import Platform
 from space.scene import load_scene
 from tests.built import _built
 
-JS_J0 = 129e-7  # kg·m²: the rotor inertia these checks were written on (servo.json's is 128 now)
+JS_J0 = 129e-7  # kg·m²: the rotor inertia these checks were written on (servo JSON's is 128 now)
 
 
 @pytest.fixture(scope="module")

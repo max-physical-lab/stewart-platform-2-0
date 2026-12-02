@@ -1,6 +1,6 @@
 """Contact proxies (twin/proxies.py) and their check (evals/contacts.py).
 
-Every proxy contains its parts: the viewer's meshes (model.glb) carried into
+Every proxy contains its parts: the viewer's meshes (model GLB) carried into
 MuJoCo's own body frames by the home transforms (twin/home),
 not by twin/mjcf.layout; the gimbal's yoke and fork, on their own joints,
 also wherever the IK (space/) puts them across the motion space. Every proxy collides with every other but the

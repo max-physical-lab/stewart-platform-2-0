@@ -1,4 +1,4 @@
-"""The docs quote the crank the machine is built with: one owner (cad/hardware.json crank_len, realised in rig.json),
+"""The docs quote the crank the machine is built with: one owner (cad/hardware.json crank_len, realised in rig JSON),
 and the CAD's 68.8 mm only where a line says it is the CAD's (or the STEP's)."""
 
 import json

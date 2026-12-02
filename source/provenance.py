@@ -1,4 +1,4 @@
-"""Where each generated asset came from: provenance.json (generated in web/assets/), one entry
+"""Where each generated asset came from: provenance JSON (generated in web/assets/), one entry
 per product, written by its producer as it writes the product —
 
     {"producer", "rerun", "commit" (git describe --dirty), "roots",
@@ -16,7 +16,7 @@ before provenance, 2026-10-19) is taken as it is; its next run records one.
 The products themselves are not touched: their bits stay the producers'.
 
 An input's hash is what a producer reads of it: a C source without its comments ("c1:<hash>"; a comment-only firmware
-commit restaled delivery.json, an hour on felix); a JSON file's data without its DOC_KEYS ("note": prose no
+commit restaled delivery JSON, an hour on felix); a JSON file's data without its DOC_KEYS ("note": prose no
 producer reads, tests/test_provenance.py), recorded "j1:<hash>"; any other file's bytes. So a reworded note
 stales nothing (7685960b reworded cad/plate_design.json's and staled every build). A record made before
 (a bare hash: the JSON file's bytes) holds while the bytes do; `--upgrade` rewrites such a record to j1 when
@@ -24,9 +24,9 @@ the bytes still match (the same content, re-expressed), so the note can then cha
 
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        plant/plant.py Plant refuses it stale (masses built from other materials)
-    joint_limits.json  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
+    joint_limits JSON  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
-    delivery.json      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
+    delivery JSON      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
                        source/assetsfresh.py delivery_check()
 """
 
@@ -261,7 +261,7 @@ def stale_lines(lines: list[str]) -> list[str]:
     return [ln for ln in lines if " stale: " in ln]
 
 
-if __name__ == "__main__":  # uv run python -m source.provenance [--upgrade] [provenance.json]
+if __name__ == "__main__":  # uv run python -m source.provenance [--upgrade] [provenance JSON]
     args = sys.argv[1:]
     if args[:1] == ["--upgrade"]:
         print("\n".join(upgrade(Path(args[1]) if len(args) > 1 else None)) or "nothing to upgrade")

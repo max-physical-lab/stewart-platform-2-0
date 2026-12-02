@@ -33,7 +33,7 @@ def state(monkeypatch, tmp_path):
 
 
 def rig() -> dict:
-    """rig.json as the file is read (not through the module under test: the test must fail by assertion where the check is missing)."""
+    """rig JSON as the file is read (not through the module under test: the test must fail by assertion where the check is missing)."""
     return json.loads(paths.rig_json().read_text())
 
 

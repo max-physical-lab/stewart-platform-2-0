@@ -2,8 +2,8 @@
 collision mesh in CAD coordinates with each triangle's slack and a coarser
 certificate mesh (collision.npz, twin/deflection.py: finer than the page's,
 float64 from OCCT; the enclosed parts, collide: false, the page's),
-catalog.json and rig.json. MESHES = "render" reads the page's meshes instead (model.glb:
-one node per part named by its id, no node transforms; float32 as three.js
+catalog JSON and rig JSON. MESHES = "render" reads the page's meshes instead (model GLB:
+one node per part named by its id, no node transforms; float32 as three
 reads them, no slack recorded): the mass model's meshes (tests/jsfixture.py).
 """
 
@@ -91,7 +91,7 @@ MESHES = "collision"  # or "render" (the page's: the mass model's, tests/jsfixtu
 
 
 def home_pose(assets: Path = ASSETS) -> np.ndarray:
-    """The home pose (mm, deg) the built motion space defines: motion_space.json home.pose."""
+    """The home pose (mm, deg) the built motion space defines: motion_space JSON home.pose."""
     return np.array(json.loads((Path(assets) / "motion_space.json").read_text())["home"]["pose"], float)
 
 

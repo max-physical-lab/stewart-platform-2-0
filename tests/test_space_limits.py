@@ -1,5 +1,5 @@
 """space/limits.py (what the deleted JS collide and design limits were, f116335d and ce37fe91): the signatures, the swept
-ranges and culprits against joint_limits.json, the violations; the JSON it writes is JSON.stringify's
+ranges and culprits against joint_limits JSON, the violations; the JSON it writes is JSON.stringify's
 character for character."""
 
 import json
@@ -53,7 +53,7 @@ def _rows(got, want):
 
 @pytest.fixture
 def built(monkeypatch):
-    """The collider joint_limits.json was swept with: the collision meshes at their slack
+    """The collider joint_limits JSON was swept with: the collision meshes at their slack
     (for this test only: the module's others are the JS's)."""
     from twin.tessellation import SLACK_MAX
     monkeypatch.setattr(terms, "SLACK", 2 * SLACK_MAX)

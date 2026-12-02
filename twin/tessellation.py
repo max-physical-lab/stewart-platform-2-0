@@ -1,7 +1,7 @@
 """The meshes' tessellation tolerances, apart from the OCCT code that uses
 them (twin/glb.py, twin/deflection.py): space/ reads them without importing OCP."""
 
-CHORD = 0.1  # mm: the render meshes' (model.glb, the MJCF's) requested chord error (relative=False)
+CHORD = 0.1  # mm: the render meshes' (model GLB, the MJCF's) requested chord error (relative=False)
 CERT = 0.05  # mm: the certificate meshes' requested chord error (collision.npz cV, cF: the probe's fast
 # hulls and trees, space/drift.py); finer is a smaller eps, a FAST wall nearer the collision meshes'
 COLLIDE = 0.08  # mm: the collision meshes' (collision.npz, space/) first requested chord error: each part is
@@ -16,7 +16,7 @@ GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/nbpieces.py", "twin/
 
 
 def collision_stamp(glb) -> str:
-    """What a current collision.npz carries: its build's model.glb, the code that
+    """What a current collision.npz carries: its build's model GLB, the code that
     made it and OCCT's version (the mesher), without importing OCP."""
     import hashlib
     from importlib.metadata import version

@@ -19,7 +19,7 @@ joints 12-19 mm off CAD to absorb the backlash, a machine no part could make, ou
             home stills), whose gap the fit must give within GAP_TOL; it pins the zeros' common mode in z, which the camera cannot see
 
 The store is written (actor ident:geom, host/cal/geomstore.py sections) only when the fit is accepted and every record has ended (its
-link.json): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit.json in the last record's
+link JSON): a fit of a record still going on (the data is live: analyse it as it comes) reports and leaves fit JSON in the last record's
 directory, nothing else.
 
     uv run python -m host.cal.geomfit geom <record dir> [<record dir> ...] [--gap MM[@REV]] [--no-write]
@@ -66,7 +66,7 @@ def progress(stage: str, f: float) -> None:
 
 
 def load(dirs: list[Path]) -> tuple[list[dict], list[dict], bool]:
-    """(headers, rows, ended): every record's stills.jsonl; ended: each has its link.json (the record is over)."""
+    """(headers, rows, ended): every record's stills.jsonl; ended: each has its link JSON (the record is over)."""
     heads, rows = [], []
     for d in dirs:
         text = (d / "stills.jsonl").read_text()

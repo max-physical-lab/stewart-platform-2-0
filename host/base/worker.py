@@ -56,7 +56,7 @@ from hwc.serve.qos import set_class
 
 from core.procpool import parent_gone
 
-DEFAULT = 0x15  # QOS_CLASS_DEFAULT (macOS qos.h), below the live threads' 0x21
+DEFAULT = 0x15  # QOS_CLASS_DEFAULT (macOS macOS's QoS header), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
 
 

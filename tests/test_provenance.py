@@ -1,4 +1,4 @@
-"""provenance.json (generated in web/assets/) (source/provenance.py): who made each product
+"""provenance JSON (generated in web/assets/) (source/provenance.py): who made each product
 from what; a reader refuses a product whose inputs or terms changed since,
 and takes one without a record as it is."""
 

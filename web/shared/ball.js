@@ -24,7 +24,7 @@ function bandTexture(THREE, [base, band]) {
   return t;
 }
 
-// rig: rig.json (the platform center); plateTop: mm from the plate frame's
+// rig: rig JSON (the platform center); plateTop: mm from the plate frame's
 // origin to its top surface.
 export function makeBall(v, rig, plateTop) {
   const { THREE, scene } = v;

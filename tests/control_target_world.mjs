@@ -1,4 +1,4 @@
-// The Target's world for its tests (control_target*.test.mjs): a model host
+// The Target's world for its tests (control_target*): a model host
 // (reach along x), its questions held open until answered, fake time.
 import { makeTarget } from '../web/control/target.js';
 

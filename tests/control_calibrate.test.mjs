@@ -8,7 +8,7 @@ import test from 'node:test';
 import { tagsIn, unreadable, widgetErrors } from './control_tags.mjs';
 
 const DIR = fileURLToPath(new URL('../web/control/calibrate/', import.meta.url));
-// the verbs the workspace owes now (each is a table row; cal.next, calrun.step.run and calrun.record have rows too, not owed yet)
+// the verbs the workspace owes now (each is a table row; cal.next, calrun STEP.run and calrun.record have rows too, not owed yet)
 const OWED = ['cal.status', 'cal.history', 'cal.diff', 'calrun.current', 'calrun.zero.apply', 'calrun.trim',
   'calrun.restore', 'calrun.fit', 'calrun.lens.record'];
 const rows = JSON.parse(readFileSync(fileURLToPath(new URL('./fixtures/verbs.json', import.meta.url)), 'utf8'))

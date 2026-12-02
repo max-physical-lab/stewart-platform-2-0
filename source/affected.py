@@ -3,7 +3,7 @@
 A test file depends on every repo file it reaches, transitively, through
   - imports (any depth of the code, as source/closure.py reads them);
   - string constants that name a repo file: a path ("web/shared/kin/placement.js"),
-    a file name (ROOT / "web" / "assets" / "rig.json" holds "rig.json"), or a
+    a file name (ROOT / "web" / "assets" / "rig JSON" holds "rig JSON"), or a
     dotted module ("-m", "design.select") — a subprocess, node, or a data file;
   - the ES imports of a JS file it names (node runs it: the same step);
   - the tests/conftest.py fixtures it names (their own imports and strings);
@@ -19,7 +19,7 @@ selected 16 of 255 test files, its dependents' breakage waiting for the nightly
 run); --depth 1 is the direct set, --depth -1 lists the whole reach.
 What changed: `git diff <base>` (the working tree too) + untracked files + the
 build products (web/assets, cad/out: gitignored) whose content changed since
-the last passing run here (sp2-products.json (generated in .pytest_cache/)) + paths given.
+the last passing run here (sp2-products JSON (generated in .pytest_cache/)) + paths given.
 tests/conftest.py: the tests that take a fixture it changed (source/conftestdiff.py); a hook, an autouse fixture or its
 module-level code, every test (and every test when it is named as a path). A deleted file selects where it was imported or named.
 pyproject.toml and uv.lock are read for what changed in them (source/depchange.py): a dependency the lock added, removed or

@@ -4,12 +4,12 @@
 // hello.verbs, verbmsg.js: true) or hand-written (false: a raw site, the Phase 1 checklist). `site`: "file > needle", a code fragment
 // that must occur on exactly one code line of that file (not a line number: lines shift). control_golden_sites.test.mjs checks that
 // every site resolves and that every message-building line of web/control has a row or a reasoned exclusion there. One row may list
-// several sites. `driven`: page (the control runs through its module and the link wire) or main (main.js is one closure that needs
-// the 3D app: the call is replayed here, and `pin` must appear in main.js code). Rows keyed by `id` are run by
+// several sites. `driven`: page (the control runs through its module and the link wire) or main (web/control/main.js is one closure that needs
+// the 3D app: the call is replayed here, and `pin` must appear in web/control/main.js code). Rows keyed by `id` are run by
 // control_golden_drivers.mjs. Not asserted: widget tags (tag(node, verb, widget)), e.g. cal-vision-measure. They are DOM, not wire, so
 // no row carries one; control_tags.mjs guards the tag literals' form, not their values.
 // Not wire sends of the link, so no rows: the HTTP requests (target.js place, heat POST, hubswitch, inspect, boot) are fetches, not the
-// socket. Not run: main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
+// socket. Not run: web/control/main.js `ranges`, its paused branch (`if (pause.paused()) wanted.mark()`) needs the 3D app until Phase 1 moves it.
 // web/control/bench/legs.js has no test-only builder (trimMsg, currentMsg are deleted: the legs commands are cmd.run's rows).
 
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';
@@ -37,11 +37,11 @@ export const GOLDEN = [
   { id: 'script.stop', control: 'Script Stop (stopScript)', trigger: 'Stop', messages: [{ type: 'stopScript' }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'stopScript'", driven: 'page' },
   { id: 'script.loop', control: 'Script Run with loop', trigger: 'Run, then the frame says the script ended (past T + LOOP_REST): the re-run', messages: [{ type: 'script', name: SWAY }, { type: 'script', name: SWAY }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: s.name }", driven: 'page' },
 
-  // ---- Move Go (move.js; main.js wiring) ----
+  // ---- Move Go (move.js; web/control/main.js wiring) ----
   { id: 'move.go', control: 'Go (Move)', trigger: 'Go with a clear verdict, speed 60 %', messages: [{ type: 'move', target: POSE, speed: 0.6 }], viaVerbMsg: true, site: ["move.js > send(getTarget(), speed.get() / 100);", "page.js > cmd.run(link.send, 'move', null, { target: at, speed }"], driven: 'main',
     pin: "cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r))" },
 
-  // ---- Target, mode, ranges, timescale, pause (main.js wiring; link.js sim helper) ----
+  // ---- Target, mode, ranges, timescale, pause (web/control/main.js wiring; web/control/link.js sim helper) ----
   { id: 'stream', control: 'Target sliders (Stream)', trigger: 'a slider drag lands (the stream of the pose)', messages: [{ type: 'stream', target: POSE }], viaVerbMsg: true, site: ["drag.js > if (at) send(press.last = dragPose(", "page.js > cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r))"], driven: 'main',
     pin: "cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r))" },
   { id: 'ranges', control: 'Target band walls', trigger: 'a slider move in Stream or Move asks the walls', messages: [{ type: 'ranges', pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]] }], viaVerbMsg: true, site: "sync.js > return cmd.run(send, 'ranges', null, { pose, box }, onRefused)", driven: 'main',

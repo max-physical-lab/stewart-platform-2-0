@@ -1,5 +1,5 @@
 // The page's readiness routing, tested on the functions the real pages call: readinessRouter (web/control/earlyready.js, start.js),
-// adoptHello and newer (modebar.js, main.js), lockModes and the gate (web/control/gate/gate.js). Balance must unlock with no reload when the
+// adoptHello and newer (modebar.js, web/control/main.js), lockModes and the gate (web/control/gate/gate.js). Balance must unlock with no reload when the
 // host's push came in the boot window, and a stale session's push must not replay. The wiring of the pages to these functions is
 // pinned by reading their source (a page with side effects is not imported here), as tests/control_bus.test.mjs does.
 import assert from 'node:assert/strict';
@@ -21,7 +21,7 @@ const helloOff = { readiness: { rev: 1, modes: { balance: { ok: false, missing: 
 const pushedOn = { rev: 2, modes: { balance: { ok: true, missing: [] } } };
 const src = (rel) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8');
 
-// the page's panels as main.js drives them: its `ready` variable, set by hello (adoptHello) and by a push (newer)
+// the page's panels as web/control/main.js drives them: its `ready` variable, set by hello (adoptHello) and by a push (newer)
 function panels() {
   let ready = null;
   return {
@@ -165,11 +165,11 @@ function startWiring(text) {
     built: i >= 0 && stmtCall(body[i + 1]) === 'readiness.built',
   };
 }
-// the modes hello of page.js's build(): the adoption is a running statement of the handler
+// the modes hello of web/control/page.js's build(): the adoption is a running statement of the handler
 function mainWiring(text) {
   const build = fnNamed(parseText(text), 'build');
   if (!build || shadowed(build)) return false;
-  // the windows' steps (main.js `const steps`): the modes' hello is its fn (the order and stage are web/control/window/registry.js BUS)
+  // the windows' steps (web/control/main.js `const steps`): the modes' hello is its fn (the order and stage are web/control/window/registry.js BUS)
   const steps = direct(build.body).find((s) => s.type === 'VariableDeclaration' && s.declarations[0]?.id?.name === 'steps');
   const handler = propOf(propOf(steps?.declarations[0].init, 'modes'), 'hello');
   // store.setReady(adoptHello(m)): the page's shared state holds the readiness (web/control/state/pageState.js)

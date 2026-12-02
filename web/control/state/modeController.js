@@ -1,6 +1,6 @@
 // ModeController (Phase 5): the mode the page shows (the store's `mode`) and what changing it does to the windows. One owner
-// of the mode's side effects: page.js calls set / hello / rebuilt / follow, and store.setMode is called here and nowhere else.
-// No DOM: the windows are the injected `fx` (each call is one window's; page.js binds them).
+// of the mode's side effects: web/control/page.js calls set / hello / rebuilt / follow, and store.setMode is called here and nowhere else.
+// No DOM: the windows are the injected `fx` (each call is one window's; web/control/page.js binds them).
 //
 // STATE DIAGRAM (the mode's: state × event → effects; tests/control_mode_controller.test.mjs holds each row)
 //   states: null (no hello yet) · idle · stream · move · balance · script … (the host's modes, hello.modes)

@@ -1,6 +1,6 @@
 """Round 6 block 2: calrun.vision.follow on, admitted before a Stop and run after it, must not leave Follow on. The check and the turning on
 run under the admission lock (RealLive.admission_guard); a Stop's admission takes that lock too, so it waits for the on and then closes
-it. Ported from the reviewer's probe probe_rr5_follow_window.py, with the Stop's admission blocking as the real command() does."""
+it. Ported from the reviewer's probe (removed), with the Stop's admission blocking as the real command() does."""
 
 from __future__ import annotations
 

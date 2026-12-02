@@ -25,8 +25,8 @@ def _power(action: str, **kw) -> Verb:
 
 
 def _sim(action: str, **kw) -> Verb:
-    kw.setdefault("args", args("params?:params"))  # the CLI's k=v (cli.py: msg.update)
-    kw.setdefault("open_args", True)  # the page's fields are the world's (host/world/disturb.py, pitch.py): passed as given
+    kw.setdefault("args", args("params?:params"))  # the CLI's k=v (host/client/cli.py: msg.update)
+    kw.setdefault("open_args", True)  # the page's fields are the world's (host/world/disturb.py, host/world/pitch.py): passed as given
     kw.setdefault("cli", f"sim {action} [k=v …]")
     kw.setdefault("kinds", SIMULATED)
     return Verb("sim", action, route_by_action=True, **kw)

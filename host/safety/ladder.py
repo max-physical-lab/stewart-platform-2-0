@@ -1,5 +1,5 @@
 """The real machine's ladder: what each stage needs and what its trial must show, the scale each run may take, and
-the evidence of passed trials on disk (`ladder.json`, sp2.ladder/1). A stage opens on the real machine only from evidence of a
+the evidence of passed trials on disk (`ladder JSON`, sp2.ladder/1). A stage opens on the real machine only from evidence of a
 real machine's trial; emulator evidence lives in its own file, and an emulator run never opens a real stage. The thresholds are the
 bring-up proposal, not yet confirmed: this file is the one place the program reads them from.
 

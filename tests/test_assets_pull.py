@@ -1,6 +1,6 @@
 """tools/assets-pull.sh: this checkout's built assets are replaced by the other Mac's copy only when that copy is fresh for this checkout
 (judged in a staging dir first), a fresh local copy is never overwritten, and a dry run swaps nothing. The sandbox is the lane Box: the
-judge is a stub (motion_space.json reads STALE), the other Mac is the fake ssh, which returns remote-assets.tar for the copy. The lock
+judge is a stub (motion_space JSON reads STALE), the other Mac is the fake ssh, which returns remote-assets.tar for the copy. The lock
 and its wait are in tests/test_assets_pull_lock.py."""
 
 import os

@@ -243,7 +243,7 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
 
 def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
     """r_deg is the G474's absolute crank angle in the calibrated frame: its residue plus its whole turns, kept continuous across the
-    residue's wrap (firmware/g474/core/fw_turn.c; wire.py ORIGIN). So a leg that crosses a turn boundary arrives without a jump, and the
+    residue's wrap (firmware/g474/core/fw_turn.c; host/link/wire.py ORIGIN). So a leg that crosses a turn boundary arrives without a jump, and the
     engine must read it as it comes: no fold to the residue. The ramp below takes leg 0 from theta 20 to 40, q from -4 to -24 deg,
     across the boundary at q = -22.5: theta follows the command within 0.05 deg, and no tick jumps by a turn (22.5 deg)."""
     m = Machine(state="on")

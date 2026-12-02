@@ -1,4 +1,4 @@
-"""The visual meshes (stewart.xml's class "visual", group 2: every part's shape
+"""The visual meshes (stewart XML's class "visual", group 2: every part's shape
 as the CAD has it) apart from the physics model.
 
 They are 97 % of the model's mesh faces (1.33M of 1.37M) and ~870 MB of every

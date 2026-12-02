@@ -43,7 +43,7 @@ def _built(name: str, by: str | None = None) -> Path:
 
 
 def model_path() -> Path:
-    """The built stewart.xml a test loads: fails the test with the judge's line when the built assets are stale."""
+    """The built stewart XML a test loads: fails the test with the judge's line when the built assets are stale."""
     return _built("stewart.xml")
 
 
@@ -58,13 +58,13 @@ def rig() -> dict:
 
 @cache
 def home() -> np.ndarray:
-    """The motion space's home pose (mm, deg): motion_space.json."""
+    """The motion space's home pose (mm, deg): motion_space JSON."""
     return np.array(_json("motion_space.json")["home"]["pose"], float)
 
 
 @cache
 def servo() -> tuple[dict, dict]:
-    """hw/servo.py's load(): (fitted params, fixed bench values) from servo.json (`npm run servo`)."""
+    """hw/servo.py's load(): (fitted params, fixed bench values) from servo JSON (`npm run servo`)."""
     from hw.servo import load
 
     _built("servo.json")

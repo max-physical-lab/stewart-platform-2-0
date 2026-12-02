@@ -1,5 +1,5 @@
 // The page's environment on node, for control_window_api.mjs: tests/dom.mjs (happy-dom) plus the few members the desk, the canvas, the
-// theme and the 3D app read; real three.js for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
+// theme and the 3D app read; real three for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
 // read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
 import { install, LISTENED } from './dom.mjs';
@@ -14,7 +14,7 @@ const el = (tag) => document.createElement(tag);
 document.querySelector = (sel) => document.body.querySelector(sel);
 const proto = Object.getPrototypeOf(el("div"));
 proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, right: 100, bottom: 100, width: 100, height: 100 });
-const deskRoot = el('div'); deskRoot.className = 'desk'; document.body.append(deskRoot); // main.js: document.querySelector('.desk')
+const deskRoot = el('div'); deskRoot.className = 'desk'; document.body.append(deskRoot); // web/control/main.js: document.querySelector('.desk')
 // loader.js reads its #loading root when it loads: its stage rows are built there and never shown
 document.getElementById = () => Object.assign(el('div'), { querySelector: () => el('i') });
 // The 2D context: every member the canvas API has is declared (a read of any other member throws); the drawing methods do nothing
@@ -60,7 +60,7 @@ export function declared(name, obj, allowed) {
   });
 }
 
-// the 3D app's objects (three.js) and the app itself: what build() reads from the app
+// the 3D app's objects (three) and the app itself: what build() reads from the app
 export function makeApp(rig) {
   const canvas = el('canvas'); el('div').append(canvas);
   const stage = declared('app.v.stage', { watchTheme() {}, shadowStale: () => false, version: 0 }, ['watchTheme', 'shadowStale', 'version']);

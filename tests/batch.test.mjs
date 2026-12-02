@@ -1,7 +1,7 @@
 // Draw-call batching (hwc/web/shared/batch.js, hw-console) on a synthetic model organized like the
 // twin (hwc/web/shared/parts.js): a styled part draws its batch's parts until restored,
 // and picking still names the part. The rigid sets (web/shared/kin/placement.js) against
-// the placements they stand for need the built rig.json.
+// the placements they stand for need the built rig JSON.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';

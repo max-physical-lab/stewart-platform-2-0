@@ -53,7 +53,7 @@ def hello(live) -> dict:
     spec = ControlSpec()
     try:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
-    except RuntimeError:  # no certified Balance cone in motion_space.json yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
+    except RuntimeError:  # no certified Balance cone in motion_space JSON yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
         cap = 0.0
     return hostframe.hello_of(hostframe.HelloView(
         robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),

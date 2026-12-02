@@ -3,7 +3,7 @@ code's (tests/skipwatch_judge_golden.json, generated before the board frame was 
 corners and each crank error agree within 1e-12, across a lens with and without the cover, and the surface under the plate.
 
 The golden is generated from base 9666fcab by the script beside this file, which is not a test (no test_ prefix):
-    uv run python -I tests/make_skipwatch_judge_golden.py <out.json>     (from the worktree root)
+    uv run python -I tests/make_skipwatch_judge_golden.py <out JSON>     (from the worktree root)
 Regenerate only when the judge's outputs are meant to change; a changed golden is a changed judge.
 """
 

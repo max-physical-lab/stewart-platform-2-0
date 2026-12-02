@@ -49,7 +49,7 @@ test('the default layout: two columns under the bar, the bottom row filling the 
   assert.deepEqual(L.a, { x: M, y: TOP });
   assert.deepEqual(L.b, { x: M, y: TOP + 200 + G });
   assert.deepEqual(L.c, { x: view.w - M - 290, y: TOP });
-  assert.deepEqual(L.n, { x: M, y: view.h - M - 160 }); // no column reaches the row's top (view.h - M - 260): it starts at the margin
+  assert.deepEqual(L.n, { x: M, y: view.h - M - 160 }); // no column reaches the row's top (view height - M - 260): it starts at the margin
   const x = M + 180 + G;
   assert.deepEqual(L.t, { x, y: view.h - M - 260, w: 900 });
   // a column that reaches the row's top: the row starts past it, and ends at the right column's edge

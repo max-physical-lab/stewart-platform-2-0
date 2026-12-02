@@ -64,7 +64,7 @@ def test_doc_paths_exist():
 
 
 def start_able() -> set[str]:
-    """The programs a file can start: a `__main__` guard, or a package's __main__.py (`python -m host.client` has none)."""
+    """The programs a file can start: a `__main__` guard, or a package's __main__ module (`python -m host.client` has none)."""
     return {p for p in tracked_py() if MAIN.search(text(p)) or p.endswith("/__main__.py")}
 
 

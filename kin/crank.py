@@ -27,7 +27,7 @@ from . import crankkernel as KK
 from .crankkernel import DEG, FD_STEP
 from core.angle import wrap
 
-ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space.json home)
+ZERO = np.zeros(6)  # pose 0 (零位): the coordinate origin, not the rest pose (motion_space JSON home)
 FK_STEP = [FD_STEP] * 6  # pose units (mm, deg): the Jacobian's central difference
 _NO_J = np.zeros((6, 6))  # the chord Jacobian of a Newton iteration (unused)
 

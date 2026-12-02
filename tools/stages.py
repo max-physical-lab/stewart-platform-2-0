@@ -2,7 +2,7 @@
 
 `run NAME [--from N] [--stall MIN] [--tick S]` runs PIPELINES[NAME]'s stages in order and stops at the first failure; `exec [NAME] --
 cmd …` runs any one command the same way (tools/lane.sh does, for every job). Nothing goes to /dev/null: a stage's output (its stdout
-to ours, its stderr to ours, both in the log) is `design/out/stages/NAME/NN-stage.log` and `status.json` beside it (atomically rewritten every tick) says which stage runs, since when, its
+to ours, its stderr to ours, both in the log) is `design/out/stages/NAME/NN-stage.log` and `status JSON` beside it (atomically rewritten every tick) says which stage runs, since when, its
 output bytes, the CPU seconds of its whole process tree, how long it has been idle, exit codes, the commit and whether the tree was dirty.
 
 Streams: when our fd 1 and fd 2 are one open file (the caller ran `2>&1`, or both are one terminal) the job's stdout and stderr share one
@@ -17,7 +17,7 @@ SIGTERM/SIGINT kill the stage's group (`interrupted`). A runner killed with SIGK
 stage's status still `running`, so every `run` first reaps such groups (`reap_orphans`: the group's leader must still be the process
 recorded, same pid and start time). Every runner is in /tmp/sp2-jobs while alive: `ps` lists what runs on this machine,
 and the same job already running is refused at the same commit (DUP_RC 17; SP2_ALLOW_DUP=1 overrides) or reported at another.
-`status NAME` prints a pipeline's status.json; `list` names the pipelines.
+`status NAME` prints a pipeline's status JSON; `list` names the pipelines.
 """
 
 from __future__ import annotations

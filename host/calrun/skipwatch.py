@@ -12,7 +12,7 @@ still gives six numbers (the plate's pose) for six unknowns (each crank's error)
 recordings one still's error was 0.11–0.16° sd per leg, 0.53° worst. LIMIT 0.6° flags a stage-1 tooth (1.125°) with margin (host/cal/skiprule.py: the verdicts, and the monitor that checks landings:
 host/calrun/skipmonitor.py, in the served machine).
 
-    uv run python -m host.calrun.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics.json, runs/
+    uv run python -m host.calrun.skipwatch baseline <rec dir>... --out B.json [--rig R]   each dir: rows.jsonl, intrinsics JSON, runs/
 """
 
 from __future__ import annotations

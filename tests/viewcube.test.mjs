@@ -10,7 +10,7 @@ const norm = (v) => { const r = Math.hypot(...v); return v.map((x) => x / r); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const near = (a, b, tol = 1e-9) => a.every((x, i) => Math.abs(x - b[i]) < tol);
 
-// world-to-camera matrix (three.js Matrix4 elements, column-major) of a
+// world-to-camera matrix (three Matrix4 elements, column-major) of a
 // camera at (az, el) about the origin, up +Z (three's lookAt)
 function viewMatrix(az, el) {
   const back = [Math.cos(el * RAD) * Math.cos(az * RAD), Math.cos(el * RAD) * Math.sin(az * RAD), Math.sin(el * RAD)];

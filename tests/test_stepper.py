@@ -1,4 +1,4 @@
-"""plant/stepper.py (the plant step in numba) against Plant.step (Python):
+"""plant/stepper.py (the plant step in numba) against Plant STEP (Python):
 the same commands, bit for bit — qpos, qvel, α, the load — through moves,
 a released drive (passive torque), a platform wrench, a ball with drag and a
 push, on lumped and clocked drives; the drives' ceiling the dq motor's at

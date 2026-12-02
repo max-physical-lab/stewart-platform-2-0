@@ -1,6 +1,6 @@
 // Where every part is, for this machine: part id -> {R,t} at a pose and a joint vector the host solved (frames,
 // /api/place, recorded runs: host/served/realframe.py, host/rules/place.py). The pages compose the forward chain (no IK in the
-// browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/web/shared/kin/fk.js) over rig.json read as a robot by hwc's v1
+// browser, CLAUDE.md rule 6) with hwc's tree FK (hwc/web/shared/kin/fk.js) over rig JSON read as a robot by hwc's v1
 // adapter (hwc/web/shared/kin/rigv1.js): the plate (the base, euler6 about rig.platform.center), each leg a chain of 6 bodies,
 // gearbox pulleys (rig.legs[i].drive) turning at gain × the crank. What is Stewart's stays here: the plate with its
 // bolted mounts from the pose alone (`bolted`), and one leg's chain (`chain`, the slider ghost's).
@@ -12,7 +12,7 @@ const T = ({ R, t }) => ({ R: R.flat(), t });
 
 // One leg as a 6R serial chain in product-of-exponentials form: body k
 // (crank … mount) moves by T_k(q) = screw(J1,q1)·…·screw(Jk,qk), the joint
-// axes rig.json's (home world coordinates), so meshes exported there are
+// axes rig JSON's (home world coordinates), so meshes exported there are
 // placed by T_k directly (space/legkin.py Legs.forward).
 export function chain(leg, q) {
   const out = [];
@@ -32,7 +32,7 @@ export const jointState = (rig, pose, joints) => placeParts(fromRigV1(rig), join
 export const rigidSets = (rig) => setsOf(fromRigV1(rig));
 
 // The plate and its mounts at `pose`, no joints needed: the plate is
-// poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig.json
+// poseT(pose)·home and mount i, bolted to it, poseT(pose)·M_i (rig JSON
 // legs[i].mount: from its CAD placement to pose 0), as space/tracked_platform.py
 // Placement puts them at a solved pose (the control page's slider ghost draws
 // these at once, the legs when the host answers: web/control/ghost.js).

@@ -7,7 +7,7 @@ here, as in Drive, run when the kernel reaches it.
 
 `DriveBank(p, td, abs0, clocks)` holds n drives; `bank[i]` (`views`) is drive i with
 Drive's interface (what Plant.drives hands out). `step(t, theta, omega)` steps them
-all: α_cmd each (0: no torque), as [Drive.step(...) for each].
+all: α_cmd each (0: no torque), as [Drive STEP(...) for each].
 """
 
 from __future__ import annotations

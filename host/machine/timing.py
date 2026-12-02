@@ -1,4 +1,4 @@
-"""The terms the F5 delivery measurement depends on, as data: timing() is what delivery.json stores and what the judge
+"""The terms the F5 delivery measurement depends on, as data: timing() is what delivery JSON stores and what the judge
 (source/assetsfresh.py delivery_check) compares with the live model. Pure: it loads no simulator (no MuJoCo, no coal), so the
 real hub can judge a measurement. host/session/delivery.py measures and documents what the constants mean."""
 
@@ -20,7 +20,7 @@ from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
 
 OUT = paths.delivery_json()
-RATE_INT = round(HOST_HZ)  # the host's tick (host/base/rate.py), integral as delivery.json has always had it
+RATE_INT = round(HOST_HZ)  # the host's tick (host/base/rate.py), integral as delivery JSON has always had it
 PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5

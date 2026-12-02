@@ -206,7 +206,7 @@ class CMachine:
 
     # ---- the Runner's side ----
     def pre_step(self) -> None:
-        """A plant step's work before it (host/emu/world.py World.step without the plant step: the buses due, the firmware)."""
+        """A plant step's work before it (host/emu/world.py World STEP without the plant step: the buses due, the firmware)."""
         self._up()
         w = self.world
         t = w.now = self.plant.t

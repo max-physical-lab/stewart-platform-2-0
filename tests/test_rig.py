@@ -221,7 +221,7 @@ def test_built_housing_replaces_every_motor_block(geared, built_parts):
 
 
 def test_built_crank_joints_are_the_cad_ones_moved_e_along_a(rig):
-    """rig.json (generated in web/assets/) (npm run build): A stays, Rc/R1 move e along A; e is the built hub's, bolted flush (-3)."""
+    """rig JSON (generated in web/assets/) (npm run build): A stays, Rc/R1 move e along A; e is the built hub's, bolted flush (-3)."""
     built = json.loads(BUILT_RIG.read_text())
     e = built["crank_extension"]
     assert built["crank_hub"] == ARM.name and e == pytest.approx(-3.0, abs=1e-3)

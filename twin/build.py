@@ -1,11 +1,11 @@
-"""CLI: STEP -> web/assets/{model.glb, collision.npz, catalog.json, rig.json, stewart.xml, meshes/}.
+"""CLI: STEP -> web/assets/{model GLB, collision.npz, catalog JSON, rig JSON, stewart XML, meshes/}.
 
     uv run python -m twin.build [cad/simplified.step]
 
 Accessory STEPs (twin/model.py) are always added on top of the main one.
 
 With cad/plate_design.json present, the moving plate is replaced by the
-designed one (twin/plate.py) and also written to moving_plate.step (generated in cad/out/)
+designed one (twin/plate.py) and also written to moving_plate STEP (generated in cad/out/)
 for import into Shapr3D, with its 1:1 cutting drawing moving_plate.pdf
 (twin/drawing.py); its crank extension "e" (mm, needs the gearbox)
 moves every crank chain out along its motor axis (twin/extension.py); with
@@ -13,7 +13,7 @@ cad/hardware.json its "crank_len" lengthens the crank to the built hardware (twi
 cad/arm.step (the built parts, twin/arm.py) its gearbox housing replaces every motor block (twin/housing.py)
 and its crank hub every hub (twin/hub.py), bolted flush on the output pulley: the extension is then the built
 hub's, measured, and the design's "e" is not used. With cad/full_gearbox.step
-present, every leg gets the detailed belt gearbox (twin/drive.py) and rig.json its spec. Every
+present, every leg gets the detailed belt gearbox (twin/drive.py) and rig JSON its spec. Every
 passive joint seat gets its 608ZZ from cad/608zz.step (twin/bearings.py).
 
 Everything is computed before anything is written, so a failing rule or
@@ -180,7 +180,7 @@ def main(argv: list[str]) -> None:
     finally:
         for staged in plate_tmp.values():
             staged.unlink(missing_ok=True)
-    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog.json
+    (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog JSON
     print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
           f"certificates within {coll['eps']:.4f} mm")
     inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS]

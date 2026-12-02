@@ -5,7 +5,7 @@ crank-level rig; the machine off, on or stopped, with no fault; every leg within
 Then camd records the plate (POST /record, mode plate), the drives are enabled if they are off, and the poses run in blocks of PER_RUN, each
 block a traj from where the legs stand, through the crank engine (engine.start_run). A run that aborts is sent again (RETRIES); any other end
 stops and holds. The legs are released only at pose 0 (HOME_TOL); anywhere else they are stopped and held, and a person decides. camd stops,
-and link.json records the runs and how the record ended. The run is a thread; the verbs see it through `frame.cal` (not yet built).
+and link JSON records the runs and how the record ended. The run is a thread; the verbs see it through `frame.cal` (not yet built).
 A Stop admitted after the record was admitted ends it `stopped` before it enables or starts any run (`Record._admitted`). The record's end
 (the release at pose 0, or the stop away from it) is not a drive start and is not voided by a Stop: a release is the safe direction, and
 a stop only holds."""
@@ -71,7 +71,7 @@ def plan(scale: float, th_now, ik) -> dict:
 
 
 def link_doc(runs: list[dict], plan_doc: dict, scale: float, rig_sha: str | None, calib_rev, basis: str, ended: str) -> dict:
-    """link.json: the runs this record made, the plan, and how it ended (`done`, `stopped`, `aborted`, `away`)."""
+    """link JSON: the runs this record made, the plan, and how it ended (`done`, `stopped`, `aborted`, `away`)."""
     return {"runs": runs, "plan": {"poses": plan_doc["poses"], "blocks": plan_doc["blocks"]}, "scale": scale, "rig_sha": rig_sha,
             "calib_rev": calib_rev, "basis": basis, "ended": ended, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
 
@@ -173,7 +173,7 @@ class Record:
                     self.ended = "away"
         except _Stopped:  # a Stop came: the Stop itself stopped the machine (its own call); nothing more starts
             self.ended = "stopped"
-        except Exception as e:  # noqa: BLE001 the record's own end: the drives are stopped, the reason is in link.json
+        except Exception as e:  # noqa: BLE001 the record's own end: the drives are stopped, the reason is in link JSON
             self.ended = f"error: {type(e).__name__}: {e}"
             with self.lock:
                 if self.eng.c_deg is not None:

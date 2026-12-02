@@ -6,7 +6,7 @@ import { RAD_PER_DEG } from '../../shared/units.js';
 import { TARGETS } from './gtarget.js';
 import { hide, mat } from './ghud-base.js';
 
-const ARC_SHARE = 0.94; // the twist's arc radius, of the plate's radius (rig.json)
+const ARC_SHARE = 0.94; // the twist's arc radius, of the plate's radius (rig JSON)
 const TURN_STEP = 0.5 * RAD_PER_DEG; // a twist's arc is rebuilt only when its sweep moves this much (rad)
 
 // THREE; loads (plateNormal, onTop); radius (mm); v.render(); returns {objects, set(a0, sweep), clear()}

@@ -1,7 +1,7 @@
-"""Every claim of a motion_space.json put to the oracle (space/oracle.py: the
+"""Every claim of a motion_space JSON put to the oracle (space/oracle.py: the
 real error ball sampled, the IK and the full exact check at each sample).
 
-    uv run python -m space.audit [motion_space.json] [tasks.json] [--workers N] [--n 600] [--n-path 200] [--step 5]
+    uv run python -m space.audit [motion_space JSON] [tasks JSON] [--workers N] [--n 600] [--n-path 200] [--step 5]
 
 With the tasks file (`npm run space` writes <state>/space_tasks.json):
 every task's certified path, home's cone, each ball's balance cap. A doc

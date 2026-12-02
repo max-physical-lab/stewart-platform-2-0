@@ -73,7 +73,7 @@ def test_drive_matches_the_rigid_model(rig_json, mech):
     assert d["inertia"] == pytest.approx(mech.drive_inertia, rel=1e-12)
     assert d["efficiency"] == pytest.approx(mech.efficiency, rel=1e-12)
     assert d["ratio"] == mech.ratio
-    assert fixed["j0"] == pytest.approx(mech.rotor_inertia, rel=1e-12)  # twin/massmodel.py ASSUMED = servo.json
+    assert fixed["j0"] == pytest.approx(mech.rotor_inertia, rel=1e-12)  # twin/massmodel.py ASSUMED = servo JSON
 
 
 def test_mjcf_masses_match_the_rigid_model(mjcf_path, rig_json, mech):

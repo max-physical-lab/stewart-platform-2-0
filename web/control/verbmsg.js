@@ -55,7 +55,7 @@ export function verbMsg(row, values = {}) {
     refuseNonFinite(v, `${name0}: ${key}`);
     msg[key] = v;
   }
-  // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, pitch.py)
+  // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, host/world/pitch.py)
   // a null here is refused, not sent: the host reads each field as given (host/world/recipes.py resolve: a null overrides the preset, and
   // its check refuses it), so an absent field is left out and a null one says so on the page
   if (row.open) for (const [k, v] of Object.entries(values)) {

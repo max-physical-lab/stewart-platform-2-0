@@ -1,9 +1,9 @@
 """plant/plant.py's step in numba: the drives (plant/kernel.py over a
-plant/bank.py bank), the glue Plant.step does around them (crank reads,
+plant/bank.py bank), the glue Plant STEP does around them (crank reads,
 a disabled drive's passive torque, the load, ctrl, air drag, the platform
 wrench and the world's loads: plant/loads.py) and MuJoCo's mj_step, called by symbol on the plant's own
 mjModel and mjData (the same C function the bindings call). Pure
-performance: Plant.step's operations in its order, bit for bit
+performance: Plant STEP's operations in its order, bit for bit
 (tests/test_stepper.py against the Python plant step) at macro 1. Reference: Plant.step_py (plant/plant.py), which is the model;
 this module is its compiled mirror, and a change to either is a change to both; at the default 5 MuJoCo steps
 every 5 DTs where nothing fast is near (plant/multirate.py: a deliberate model change, validated).
@@ -42,7 +42,7 @@ BALL, PLATE, ADR = range(3)
 # L (limits): run step s only if t_s < PRE, t_s <= END, t_{s+1} < POST and READY > t_{s+1} + 1e-12
 PRE, END, POST, READY = range(4)
 # C (ints): s, s_stop, s_post (run step s only if s < s_stop, s + 1 < s_post), resume (drive, or -1), callback id,
-# force (1: step s whatever the limits, the work before it done by the caller: Plant.step's step)
+# force (1: step s whatever the limits, the work before it done by the caller: Plant STEP's step)
 S, S_STOP, S_POST, RESUME, CBID, FORCE = range(6)
 
 

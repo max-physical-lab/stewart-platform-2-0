@@ -17,7 +17,7 @@
 //   refused locally when the page knows the link is down (cmd.run: "not connected to the host: not sent", nothing queued); otherwise sent, and flagged "sent — no answer from the host" when nothing answers within the ask wait (policy.inflight.ask, 2 s).
 //   The page cannot see a dead socket: a send that answers true with no frame is that case, and is flagged by the stop's cue, not refused.
 // - an unknown `power` need locks (fail closed): "Power state need unknown: <need>".
-// - not verb rows, so not gated here: the Collision check (inspect.js: an /api geometry query, app.collision.report), the playground's
+// - not verb rows, so not gated here: the Collision check (web/control/inspect.js: an /api geometry query, app.collision.report), the playground's
 //   loads (the world's own controls); a card's own switches (a toggle, its state is the host's frame) bind only where they send a verb.
 // - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
 //   stops an on machine itself (visionzero), so its row says power any.
@@ -94,8 +94,8 @@ export function createGate(facts) {
   };
 }
 
-// The facts the page's gate reads (main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
-// (its verb rows may differ); a change of any field re-applies the locks (main.js subscribes with it).
+// The facts the page's gate reads (web/control/main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
+// (its verb rows may differ); a change of any field re-applies the locks (web/control/main.js subscribes with it).
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
 export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });
 

@@ -1,4 +1,4 @@
-"""What a bring-up step is given: the directory (calibration.json beside `runs/`, which IS the validation's dossier,
+"""What a bring-up step is given: the directory (calibration JSON beside `runs/`, which IS the validation's dossier,
 ident/dossier.py), the mode, the rig, and in `--sim` the hidden truth.
 
 `--sim`: a step first RECORDS the simulated machine into `runs/` (the same files a `Recorder` leaves on the real host), then

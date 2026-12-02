@@ -3,9 +3,9 @@
 Segments from the camera to the ball's center (mm), vectorised over any leading shape.
 
 Cameras ON THE PLATE (the rim cameras; plant/cameras.py `ExtRig.mounted`) work in the plate frame (origin
-at the platform center, z along its normal; the top face `plate_top()` up, from rig.json): the occluders
+at the platform center, z along its normal; the top face `plate_top()` up, from rig JSON): the occluders
 are the plate disc (radius 140, 6 thick: a camera below the top face sees nothing above it), the six leg
-mounts bolted to the plate (`posts()`: rig.json plate_holes, 117.5 mm from the axis, 20 mm stand-in radius, a
+mounts bolted to the plate (`posts()`: rig JSON plate_holes, 117.5 mm from the axis, 20 mm stand-in radius, a
 33 × 35 mm footprint, from 16 mm below to 17 mm above the top face), and the other
 cameras. The rods and cranks hang below the plate: a camera looking above the plate plane never meets them.
 
@@ -35,14 +35,14 @@ POST_BELOW, POST_ABOVE = 16.0, 17.0  # mm: a mount runs from this far below the 
 
 @functools.cache
 def plate_top() -> float:
-    """The plate's top face above its origin, mm: the built plate's top at home (rig.json) less the platform center."""
+    """The plate's top face above its origin, mm: the built plate's top at home (rig JSON) less the platform center."""
     rig = rig_of()
     return float(rig["camera"]["home_plate_top"]["z"] - rig["platform"]["center"][2])
 
 
 @functools.cache
 def posts() -> tuple[tuple[float, float], ...]:
-    """The six leg mounts' axes on the plate, mm (plate frame): the centre of each mount's three bolt holes (rig.json
+    """The six leg mounts' axes on the plate, mm (plate frame): the centre of each mount's three bolt holes (rig JSON
     legs[i].plate_holes, the mating's own result, one per leg in leg order). Not the catalog's mount parts: those sit at
     their CAD placement, before they are bolted to the plate."""
     rig = rig_of()
@@ -63,7 +63,7 @@ def post_z() -> tuple[float, float]:
 class Machine:
     radius: float = 190.0  # mm
     top: float = 60.0  # mm above the plate origin, along the plate normal
-    table: float = -80.0  # mm world z of the base's underside (catalog.json frame/base_plate)
+    table: float = -80.0  # mm world z of the base's underside (catalog JSON frame/base_plate)
     center: tuple = (0.0, 0.0)  # mm, world xy of the axis
 
 

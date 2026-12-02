@@ -1,9 +1,9 @@
 """The platform model the tests run on: the CURRENT geometry, never the local web/assets (a stale checkout's pair: an older build that closes
-its own loops and would pass tests the real machine would not). SP2_CURRENT_ASSETS names a directory with rig.json, stewart.xml and meshes/.
+its own loops and would pass tests the real machine would not). SP2_CURRENT_ASSETS names a directory with rig JSON, stewart XML and meshes/.
 
 Two checks, both failing (not skipping) when they do not hold:
-  ① pair consistency: the rig and the stewart.xml close together: the loop residual at home and at pose 0 is under LOOP_TOL_MM (a mixed
-     pair, e.g. felix's rig with an older stewart.xml, leaves 1–15 mm per leg).
+  ① pair consistency: the rig and the stewart XML close together: the loop residual at home and at pose 0 is under LOOP_TOL_MM (a mixed
+     pair, e.g. felix's rig with an older stewart XML, leaves 1–15 mm per leg).
   ② freshness: not checked here; host/tools/assetspair.py is that check (tools/felix-run.sh refuses stale assets).
 """
 
@@ -18,12 +18,12 @@ import numpy as np
 import pytest
 
 LOOP_TOL_MM = 0.01  # the closed pairs measured zero; anything near a millimetre is a mixed pair
-HOME = np.array([0.0, 0.0, 32.5, 0.0, 0.0, 0.0])  # the motion space's home (motion_space.json)
+HOME = np.array([0.0, 0.0, 32.5, 0.0, 0.0, 0.0])  # the motion space's home (motion_space JSON)
 
 
 @lru_cache(maxsize=1)
 def current_platform():
-    """(rig dict, stewart.xml path) of the current geometry; pytest.fail if unset or not a consistent pair."""
+    """(rig dict, stewart XML path) of the current geometry; pytest.fail if unset or not a consistent pair."""
     root = os.environ.get("SP2_CURRENT_ASSETS")
     if not root:
         pytest.fail("SP2_CURRENT_ASSETS is unset: the platform tests need the current geometry (felix's web/assets: rig.json, stewart.xml, "

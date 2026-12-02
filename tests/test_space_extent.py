@@ -1,7 +1,7 @@
 """space/extent.py and space/home.py: the climb's semantics on a toy space
 (the best slide, not the first; the path; P at the optimum), home's tie
 rule, and the machine's home base at z0 30 against the one npm run space
-recorded in motion_space.json (same signature)."""
+recorded in motion_space JSON (same signature)."""
 
 import json
 

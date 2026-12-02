@@ -1,5 +1,5 @@
 """The landing state's recording (the homing recipe): the plate at rest on the blocks after H5 with the drives off, read by a
-tap of the host for HOMING_S s (nothing moves): homing.json, the encoders' crank angles and the board's corners (ident/step_homing.py)."""
+tap of the host for HOMING_S s (nothing moves): homing JSON, the encoders' crank angles and the board's corners (ident/step_homing.py)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ HOMING_S = 3.0  # s the landed plate is read still (the homing frames: well over
 
 
 def homing(live, page, msg: dict) -> dict:
-    """The landing state: refused unless the drives are off and the session has a camera; then the tap runs HOMING_S s and homing.json is
+    """The landing state: refused unless the drives are off and the session has a camera; then the tap runs HOMING_S s and homing JSON is
     written from it (calmarks.homing_doc). `page` and `msg` are the recorder's; the capture is the same for any page."""
     from host.calrun import calmarks  # lazy: keeps host.server startup unchanged
     from host.tapes.runlog import Recorder  # the tap the other recordings use (host/tapes/runlog.py)  # lazy: defers cv2/numba

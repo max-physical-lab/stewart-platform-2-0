@@ -1,5 +1,5 @@
 """The bring-up console's safety (host/served/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
-SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig.json); the machine is a stub."""
+SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig JSON); the machine is a stub."""
 
 
 import numpy as np

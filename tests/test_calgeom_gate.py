@@ -40,7 +40,7 @@ def measured(tmp_path) -> CalFile:
 
 
 def rig_at(crank: float | None = None, shift: float = 0.0) -> dict:
-    """rig.json (the assets: crank 108.6 mm) with a change: every crank's length `crank`, and leg 0's pivot moved `shift` mm in x."""
+    """rig JSON (the assets: crank 108.6 mm) with a change: every crank's length `crank`, and leg 0's pivot moved `shift` mm in x."""
     r = copy.deepcopy(rig_of())
     for leg in r["legs"]:
         if crank is not None:

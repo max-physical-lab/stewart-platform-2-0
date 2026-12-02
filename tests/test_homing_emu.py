@@ -1,5 +1,5 @@
 """Homing on the emulator (camera emu-marks): the plate released to its blocks (drives off), the landing read for the homing tap's 3 s
-(host/calrun/calhoming.py), and homing.json written with the encoders' crank angles and the board's corners that ident/step_homing.py reads.
+(host/calrun/calhoming.py), and homing JSON written with the encoders' crank angles and the board's corners that ident/step_homing.py reads.
 The emulator loads the simulator (Plant: the stale-assets gate, run after the stamp)."""
 
 import json

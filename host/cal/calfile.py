@@ -1,4 +1,4 @@
-"""calibration.json: the ONE file the bring-up writes and the host reads (host/link/calmodel.py is its schema; docs/bringup.md "Runbook").
+"""calibration JSON: the ONE file the bring-up writes and the host reads (host/link/calmodel.py is its schema; docs/bringup.md "Runbook").
 
 The host's own keys, at the top level, exactly as host/link/calmodel.py validates them (never a parallel copy):
   version   1
@@ -138,7 +138,7 @@ def derive_host(d: dict, sections: dict) -> str | None:
 
 
 class CalFile:
-    """The bring-up's view of calibration.json: read once, written ONLY through host/cal/calstore.py (one writer; a rev and a snapshot per write).
+    """The bring-up's view of calibration JSON: read once, written ONLY through host/cal/calstore.py (one writer; a rev and a snapshot per write).
     `seen` holds, per host key, the host_writes rev this object last saw: a host writer that changed a key a step is about to write since then is a Conflict."""
 
     def __init__(self, path, kind: str, geom: dict | None = None) -> None:

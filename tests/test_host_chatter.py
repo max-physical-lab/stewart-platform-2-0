@@ -1,6 +1,6 @@
 """The chatter budget (host/rules/plan.py) against the drives' α_cmd ripple on the
 machine model (host/session/delivery.py: the C firmware on host/emu/cmachine.py): the live timing's is measured over
-the G474's phases into delivery.json (generated in web/assets/), which must reproduce from the model and which the budget must
+the G474's phases into delivery JSON (generated in web/assets/), which must reproduce from the model and which the budget must
 carry. Locked to each drive's tick (firmware/g474/core fw_send.c) the worst is the pattern's gap: the reference
 held about the trajectory for the pattern's ticks, a peak of KV·KP·DRIVE_TICK·(PATTERN − F5N + 1)/2 per motor rad/s at least."""
 

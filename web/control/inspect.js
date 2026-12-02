@@ -1,4 +1,4 @@
-// Collision (a Calibration window, user 11-30) and the Show controls (the System panel's: system.js) of
+// Collision (a Calibration window, user 11-30) and the Show controls (the System panel's: the System panel's module) of
 // the user's control page.
 // Collision: the target pose (the ghost) checked by the host on its own IK
 // (inspect.js report, space/ in Python: parts, joint limits, near misses), Live (after every settled move) or

@@ -15,7 +15,7 @@ Each run is <runs_dir>/<ball>-<scenario>.json (core/paths.py: design/out/runs un
     meta: case, metrics (evals/scenarios.py), target (mm), ball: {kind, radius mm}, plate_top (mm above the platform center
     at home: where the ball sits), wall (the wall fit, when a step made one), frames: [exposure t, ready t, x, y] the host's reading of each frame with
     the ball (plate frame mm)
-and index.json lists every run there: [{name, label}], newest first. Files recorded before hwc.run/1 are refused by the page
+and index JSON lists every run there: [{name, label}], newest first. Files recorded before hwc.run/1 are refused by the page
 (record them again).
 """
 
@@ -64,7 +64,7 @@ def record(ball: str, name: str) -> dict:
 
 
 def record_all(todo: list[list[str]], out: Path) -> list[str]:
-    """Record each [ball, scenario] into `out` and list them all (index.json). A run that cannot be recorded (diverged: a NaN in
+    """Record each [ball, scenario] into `out` and list them all (index JSON). A run that cannot be recorded (diverged: a NaN in
     q, base or extra; a setpoint that does not close) is reported on stderr and skipped: the others are still written and listed.
     -> the names of those not recorded."""
     out.mkdir(parents=True, exist_ok=True)

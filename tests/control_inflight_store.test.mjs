@@ -1,6 +1,6 @@
 import { laneFor } from './control_lane.mjs';
 // The in-flight store's rules that the commands lean on (web/control/proto/inflight.js), on fake clocks: a frame confirms only what it
-// received after the press (playout holds frames: arrivalStamped in link.js stamps them); a loop reads a shown run after a hello; a
+// received after the press (playout holds frames: arrivalStamped in web/control/link.js stamps them); a loop reads a shown run after a hello; a
 // stale frame of a finished run confirms no new Run; a mode's certification is pending, not its answer; a Go the link refuses at once
 // leaves no planning row; a shown command is not overwritten; Stop and E-stop are sent again; a float timescale is shown.
 import assert from 'node:assert/strict';
@@ -43,7 +43,7 @@ test('the loop goes on across a hello: a shown run stays shown when the new sess
   const running = { host: { script: { name: 'sway', elapsed: 1, T: 5 } } };
   confirmed(running);
   c.frame(running);
-  inflight.clear(); // the hello (main.js forget)
+  inflight.clear(); // the hello (web/control/main.js forget)
   c.frame({ host: { script: { name: 'sway', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: looped
   assert.equal(sent.length, 2, 'the loop re-runs after the hello');
 });
@@ -132,7 +132,7 @@ test('Pause: the press shows its asking state; the lapse with no frame repaints 
   document.addEventListener = (type, fn) => { if (type === 'keydown') keys.push(fn); };
   document.body.replaceChildren();
   const press = (key) => keys.forEach((fn) => fn({ key, target: document.createElement('div'), preventDefault() {} }));
-  const pc = pauseControl((on) => cmd.run((m) => sent.push(m.on), 'sim', 'pause', { on }), { up: () => true }); // main.js: the sim's pause through cmd.run
+  const pc = pauseControl((on) => cmd.run((m) => sent.push(m.on), 'sim', 'pause', { on }), { up: () => true }); // web/control/main.js: the sim's pause through cmd.run
   pc.hello({ paused: false, t: 0 });
   assert.equal(pc.button.dataset.s, 'running');
   press('P');

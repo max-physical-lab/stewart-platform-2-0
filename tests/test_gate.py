@@ -45,7 +45,7 @@ def declare(xml: str, pairs) -> str:
 
 
 def _beside(tmp, xml: str):
-    """stewart.xml at tmp with the built assets beside it (plant/fresh.py reads them there)."""
+    """stewart XML at tmp with the built assets beside it (plant/fresh.py reads them there)."""
     for f in ASSETS.iterdir():
         if f.name != "stewart.xml":
             (tmp / f.name).symlink_to(f)

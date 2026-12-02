@@ -10,7 +10,7 @@ import { readinessRouter } from './earlyready.js';
 const SIMPLIFY = 0.003;
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at
-// once, so its session builds while the model downloads (boot.js); the
+// once, so its session builds while the model downloads (web/shared/boot.js); the
 // panels are built on its hello, and the page is up once the first frame is drawn.
 export async function start(build) {
   codeLoaded();

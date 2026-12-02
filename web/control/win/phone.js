@@ -2,7 +2,7 @@
 // docs/process 240–245): the 3D view fills the screen, the desk's windows
 // (web/control/win/desk.js) live in a bottom sheet — a grabber, three detents (peek, half,
 // most: web/control/win/sheet.js), and Control | Monitor choosing which windows it holds —
-// and the view is framed in what the sheet leaves (camera.js frameIn). The top
+// and the view is framed in what the sheet leaves (hwc/web/operator/camera.js frameIn). The top
 // bar keeps one row: the modes, Pause (pause.js) and ⋯, which opens the rest
 // (SIM, VIEW, WINDOW, help) over the view. On its side the sheet is a column
 // on the right, the view left of it. Where the sheet was and which half it

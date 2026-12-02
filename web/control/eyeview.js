@@ -1,4 +1,4 @@
-// What the camera under the cover (rig.json `camera`, twin/camera.py) sees, redrawn when the model moves: the picture of the
+// What the camera under the cover (rig JSON `camera`, twin/camera.py) sees, redrawn when the model moves: the picture of the
 // replay page's eyecam (web/replay/eyecam.js) and the control page's Camera panel (panels/camera.js). The pinhole and the shot
 // throttle are pure (eyeproj.js); the acrylic's refraction is not rendered. Only the machine and what it would see on it (a
 // ball: userData.inShot) are shot; over it, the host's detection (mark).
@@ -11,7 +11,7 @@ import { el } from './ui.js';
 import { token } from 'hwc/shared/tokens.js';
 import { holdDraws, ndcOf, pixelDir } from './eyeproj.js'; // the pinhole and the shot throttle (pure)
 
-// -> {canvas, show(on) (drawn only while shown), fit() (after its box changed), mark(px), spec (rig.json camera)}
+// -> {canvas, show(on) (drawn only while shown), fit() (after its box changed), mark(px), spec (rig JSON camera)}
 export function eyeView(app) {
   const { v, rig, parts } = app, { THREE, renderer, scene } = v;
   const cam = rig.camera;

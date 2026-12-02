@@ -1,6 +1,6 @@
 """The machine's symmetry (space/symmetry.py) and what the extents search
 builds on it: the random tree (space/explore.py) inside the crank envelope,
-the climb round the L0 × L1 clamps' wall (ce37fe91^:tests/{symmetry,space}.test.mjs's,
+the climb round the L0 × L1 clamps' wall (ce37fe91^:tests/{symmetry,space}'s,
 ported)."""
 
 import json
@@ -37,7 +37,7 @@ def _poses(n, seed=5, scale=1.0):
 def test_six_symmetries_each_a_permutation_of_the_legs(scene):
     G = symmetries(scene.rig)
     assert ["".join(map(str, g.leg)) for g in G] == ["012345", "234501", "450123", "105432", "321054", "543210"]
-    assert [g.crank for g in G] == [(1,) * 6] * 3 + [(-1,) * 6] * 3  # sign(Q·dir · dir) · det Q, from rig.json
+    assert [g.crank for g in G] == [(1,) * 6] * 3 + [(-1,) * 6] * 3  # sign(Q·dir · dir) · det Q, from rig JSON
 
 
 def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):

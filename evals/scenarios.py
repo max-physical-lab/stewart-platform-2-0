@@ -3,7 +3,7 @@
 Every trial: a fresh plant, the hidden level error set (`level`, deg, roll
 and pitch: an encoder zero error, host/machine/machine.py), the host balancing
 (host/session/simtrial.py: camera, filter, balancer control/balancer.py) about home
-(motion_space.json, as the live machine: moved there from pose 0 first) with
+(motion_space JSON, as the live machine: moved there from pose 0 first) with
 the ball's certified tilt cap (min(spec, Plant.tilt_cap)), WARMUP s there
 with no ball, then the ball and the disturbance. Disturbances (mm, s; directions in the plate frame at the start):
 - offset: let go at rest at `xy`;

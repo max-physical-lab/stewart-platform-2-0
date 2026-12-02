@@ -7,8 +7,8 @@
 // lapse ends it, and a success is not seen on the wire). `timeout` names the policy wait; `rearm` lets a command that repeats its values
 // (a lease renewal, a drag's target, a range ask, an E-stop) be sent again while it asks. Subscribers (on) hear each change; the page
 // repaints on them.
-// A frame confirms only what was received after the command was sent: playout.js holds frames for the host's pace, so a frame received
-// before the press can be handed on after it. link.js stamps each received frame (arrive), and begin records the last stamp it had
+// A frame confirms only what was received after the command was sent: web/control/playout.js holds frames for the host's pace, so a frame received
+// before the press can be handed on after it. web/control/link.js stamps each received frame (arrive), and begin records the last stamp it had
 // (seen): a frame with a stamp at or below it is older than the command and confirms nothing. A frame without a stamp is new (a test's).
 // A Stop (stop: true) is confirmed by the frame that shows it stopped (power.stop, stopScript); a Stop a frame shows after its wait lapsed is
 // shown late (frame()), so its cue clears. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
@@ -89,7 +89,7 @@ export function makeInflight(clock = realClock) {
       changed(key);
       return true;
     },
-    /** A frame is received (link.js, before playout holds it): stamped with the receipt order, so a frame older than a press confirms nothing. */
+    /** A frame is received (web/control/link.js, before playout holds it): stamped with the receipt order, so a frame older than a press confirms nothing. */
     arrive(f) { if (f && typeof f === 'object') stamps.set(f, ++arrived); return f; },
     /** The stamp arrive gave the frame, or null (a frame that did not arrive through the link: a test's). */
     stampOf(f) { return stamps.get(f) ?? null; },

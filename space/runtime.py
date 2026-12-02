@@ -17,7 +17,7 @@ each (control/envelope.py): coal holds the GIL.
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
 
-Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, space/legkin.py; home, the rest pose, is motion_space.json's).
+Poses are [x, y, z mm, roll, pitch, yaw deg] relative to zero (pose 0, space/legkin.py; home, the rest pose, is motion_space JSON's).
 A stop is the violation that ends a walk (space/stops.py), with
 'text', a one-line description (stop_text); None means the target was reached.
 """
@@ -104,7 +104,7 @@ def current_signature() -> str:
 
 
 class SpaceState:
-    """The process's motion space: signature, margin, err (as motion_space.json's). A cache of the space, not a controller."""
+    """The process's motion space: signature, margin, err (as motion_space JSON's). A cache of the space, not a controller."""
 
     def __init__(self):
         self.stamp = _stamp()

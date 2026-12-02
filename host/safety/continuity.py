@@ -3,7 +3,7 @@
 The G474 labels a crank q = (encoder residue in [0, turn)) + (a whole number of turns). The residue is physical; the whole number is not
 measured: a boot takes it from CONFIG's per-leg window, right only near the pose the calibration was made at (a G474 reset at leg 3 q = +1.4 deg
 reads 22.5 deg low), and the firmware's own continuity (fw_q_forget, a silent drive) does not survive a reset. So the host keeps the last angles it
-saw (`last_pose.json`, owner-written) and compares: a change of a whole number of turns, with no motion that small, is a relabelling.
+saw (`last_pose JSON`, owner-written) and compares: a change of a whole number of turns, with no motion that small, is a relabelling.
 
 Pure: no I/O but `read_last_pose` / `write_last_pose`; stdlib only; `turn` is a parameter (the single TURN lives in host/link/calmodel.py).
 """

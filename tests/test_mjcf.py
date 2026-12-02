@@ -1,4 +1,4 @@
-"""MuJoCo model (stewart.xml (generated in web/assets/)) against space/tracked_platform.py's IK.
+"""MuJoCo model (stewart XML (generated in web/assets/)) against space/tracked_platform.py's IK.
 
 Everything is compared with transforms the platform computes, independently of
 twin/mjcf.py's layout: body frames, mesh placement, and the closed loops

@@ -4,7 +4,7 @@ once while it existed (its recorder was deleted with it: see git history)
 into tests/fixtures/js/<name>.json.
 
 What is left are the fixtures keyed only on inputs that cannot move: the servo the JS ran on
-(servo_frozen.json, never the refit servo.json (generated in web/assets/)) and the cases the tests make themselves.
+(servo_frozen.json, never the refit servo JSON (generated in web/assets/)) and the cases the tests make themselves.
 The ones keyed on the built assets (meshes, catalog, rig, joint tables, materials) were retired when
 those moved on: the JS that could answer for the new ones is deleted, a re-recording is impossible,
 and a fixture nobody can regenerate is dead weight (git history keeps them: ce37fe91 deleted the JS).
@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "js"
-SERVO_FROZEN = FIXTURES / "servo_frozen.json"  # the servo.json the JS ran on: params, fixed
+SERVO_FROZEN = FIXTURES / "servo_frozen.json"  # the servo JSON the JS ran on: params, fixed
 
 
 def _sha(b: bytes) -> str:
@@ -58,7 +58,7 @@ def load(name: str, *names: str, **extra):
 
 
 def js_meshes():
-    """The JS decided clearances on the page's meshes (model.glb) at the margin
+    """The JS decided clearances on the page's meshes (model GLB) at the margin
     itself: those meshes (space/scene.py MESHES), the slack (space/collide.py
     SLACK) off for the decisions, the signatures kept as the assets were built
     (space/limits.py slacked). A generator for a module-scoped fixture

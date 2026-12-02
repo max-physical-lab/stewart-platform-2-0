@@ -9,7 +9,7 @@
 // simulated world's true pose; a real machine's encoders); the translucent
 // ghost is the target: the sliders' pose in Stream and Move, the host's
 // setpoint in Script and Balance. One home, the host's (hello.home: the rest
-// pose, motion_space.json's): the sliders and the Pose chart read from it.
+// pose, motion_space JSON's): the sliders and the Pose chart read from it.
 // Changing mode moves nothing by itself: a slider mode takes the host's
 // target as it is (sync.js adopter) and sends none until a slider moves;
 // Balance and Script go home on the host. Modes, which may run, which controls exist and who drives are the host's

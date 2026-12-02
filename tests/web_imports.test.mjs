@@ -1,7 +1,7 @@
 // Import smoke test: every web/**/*.js module is imported once under a minimal DOM / WebSocket fake, so a
 // broken import path (a moved module, a typo, a missing export) fails here, not in the browser.
 //
-// The imports run in a child process (this file with --child): a page's entry point (main.js, loader.js)
+// The imports run in a child process (this file with --child): a page's entry point (web/main.js, loader.js)
 // starts its async startup on import and runs on into the fake (no WebGL: three's renderer throws), which
 // must not fail the run. Only an import that rejects counts: a link error (bad path, missing export) or a
 // top-level throw.

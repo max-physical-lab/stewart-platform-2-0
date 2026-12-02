@@ -295,7 +295,7 @@ def static(px: dict) -> str:
 
 def excludes(root: ET.Element, legs, proxies: dict) -> None:
     """<contact><exclude>, each with its proof (plant/through.py `apart` checks every non-colliding pair):
-    crank<i> × drive<i>: one joint (A) moves them; swept over ±180° (joint_limits.json) the crank's parts meet
+    crank<i> × drive<i>: one joint (A) moves them; swept over ±180° (joint_limits JSON) the crank's parts meet
     its drive's only in the bore, by design; mount<i> × plate, mount × mount: bolted, rigid together."""
     contact = root.find("contact")
     if contact is None:

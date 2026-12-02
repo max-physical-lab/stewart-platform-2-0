@@ -18,7 +18,7 @@ window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 
 const { eyeView } = await import('../web/control/eyeview.js');
 
-// rig.json's camera shape: a 4:3 sensor, fixed to the frame, looking down the plate
+// rig JSON's camera shape: a 4:3 sensor, fixed to the frame, looking down the plate
 const cam = { resolution: [320, 240], fov_v_deg: 40, position: [0, -320, 140], up: [0, 0, 1], dir: [0, 0.36, -0.93],
   right: [1, 0, 0] };
 

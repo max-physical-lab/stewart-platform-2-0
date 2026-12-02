@@ -1,14 +1,14 @@
 // The page's one shared state (Phase 5): what the windows read and the gate decides on. A window's own state stays in its
-// module; a value every window reads lives here, and nothing else is shared between modules (no `let` closure variables in main.js).
+// module; a value every window reads lives here, and nothing else is shared between modules (no `let` closure variables in web/control/main.js).
 //
 // Fields (FIELDS): mode (the mode the page shows, null before the hello), power ('on' | 'off' | 'stopped' | …: hello.power, then the
 // frame's host.power), lease (who else drives: lease.js view().lead, null when this page may), paused (the simulation as the page
-// shows it: pause.js), link (the line is up: link.js), ready (hello.readiness, then the readiness pushes), hello (the last hello),
+// shows it: pause.js), link (the line is up: web/control/link.js), ready (hello.readiness, then the readiness pushes), hello (the last hello),
 // session (the count of hellos: a subscriber on it hears every session, equal or not).
 //
 // Writers are the named setters below, one field each; subscribe(select, cb) calls cb(value, previous) when select(state)
 // changes (Object.is per field for an object value; no call on a set that leaves the value as it was). No DOM, no timers.
-// The gate (main.js) is the first subscriber: its locks are re-applied when a fact it reads changes, not on every frame.
+// The gate (web/control/main.js) is the first subscriber: its locks are re-applied when a fact it reads changes, not on every frame.
 
 export const FIELDS = Object.freeze(['mode', 'power', 'lease', 'paused', 'link', 'ready', 'hello', 'session']);
 

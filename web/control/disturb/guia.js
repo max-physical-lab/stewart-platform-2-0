@@ -40,7 +40,7 @@ export function mountDock(ctx) {
     title: 'the sign of a click on the rim', attrs: { 'aria-label': '↻ twist: sign' } });
   const mods = el('div', { class: 'g-mods' }, lift.root, dirBtn, twistBtn);
   root.append(note.root, kinds.root, mods);
-  // the tiles' group holds the tiles only; the ± row (weight.js) goes in the .g-tiles wrapper, over the spare cell
+  // the tiles' group holds the tiles only; the ± row (web/control/disturb/gweight.js) goes in the .g-tiles wrapper, over the spare cell
   const tiles = el('div', { class: 'g-tiles' });
 
   // the gestures: one seg of tiles (the page's class tiles, the .g-ic look). Its press is not a choice: onChange puts back what

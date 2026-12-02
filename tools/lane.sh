@@ -43,8 +43,8 @@
 # SP2_LOCAL=1 marks a timing measurement (space.bench, pytest -m timing): another CPU would make the number meaningless.
 #
 #   sh tools/lane.sh 2 npm run space
-#   sh tools/lane.sh 1 uv run python diag.py
-#   sh tools/lane.sh -m 2 1 uv run python big.py   # a process known to hold 2 GB
+#   sh tools/lane.sh 1 uv run python a diag script
+#   sh tools/lane.sh -m 2 1 uv run python a big script   # a process known to hold 2 GB
 set -u
 # A worktree's copy of this script is whatever its branch was cut with: 2026-10-20 sessions in old worktrees ran
 # their stale lane.sh (old forward, no upload lock) beside the fixed one. Hand over to the main checkout's copy

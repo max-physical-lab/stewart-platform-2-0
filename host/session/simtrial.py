@@ -151,12 +151,12 @@ def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles:
     return {"f": f, "gain": float(abs(z)), "phase_deg": phase / DEG, "tau": float(np.tan(-phase) / (2 * np.pi * f))}
 
 
-_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart.xml or a refit drive is fitted anew
+_LAG: dict[tuple, float] = {}  # (ball, the build products' stamp, the drive) -> tau: a rebuilt stewart XML or a refit drive is fitted anew
 _LAG_LOCK = threading.Lock()  # the live session's thread and the /api/ runs' fit concurrently
 
 
 def lag(ball: str, servo: dict | None = None, j0: float | None = None) -> float:
-    built = stamp()  # before the plant reads stewart.xml
+    built = stamp()  # before the plant reads stewart XML
     key = (ball, built, json.dumps(servo, sort_keys=True), j0)
     with _LAG_LOCK:  # one fit per (ball, build, drive), whoever asks
         tau = _LAG.get(key)

@@ -40,7 +40,7 @@ cat > {tmp}/ssh-stdin.tar
 [ ! -e {tmp}/ssh-down ] || exit 255
 case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
 """)
-        # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space.json reads STALE
+        # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
         self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
         self.set_avail(FITS)
         self.set_remote(1, 0)  # the other Mac has room unless a test says otherwise
@@ -130,7 +130,7 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
 
 
 def mark_stale(b: Box) -> None:
-    """This Mac's built assets are stale for the test judge (its motion_space.json reads STALE)."""
+    """This Mac's built assets are stale for the test judge (its motion_space JSON reads STALE)."""
     (b.repo / "web" / "assets" / "motion_space.json").write_text("STALE\n")
 
 
@@ -140,7 +140,7 @@ def is_stale(b: Box) -> bool:
 
 def remote_copy(b: Box, stale: bool = False) -> None:
     """Felix's main checkout as tools/assets-pull.sh reads it over ssh: a tar of web/assets and cad/out (what the Box's ssh stub returns for
-    `tar -cf`). `stale`: its motion_space.json reads STALE, which the test judge refuses at the leaf step."""
+    `tar -cf`). `stale`: its motion_space JSON reads STALE, which the test judge refuses at the leaf step."""
     src = b.t / "peer"
     (src / "web" / "assets").mkdir(parents=True, exist_ok=True)
     (src / "web" / "assets" / "rig.json").write_text("peer\n")

@@ -1,5 +1,5 @@
-"""The drives' step in numba: hw/drive.py Drive.step and hw/servo.py
-Servo.step for all of a plant's drives at once, over plant/bank.py's arrays.
+"""The drives' step in numba: hw/drive.py Drive STEP and hw/servo.py
+Servo STEP for all of a plant's drives at once, over plant/bank.py's arrays.
 
 Reference: the Python model (hw/drive.py Drive, hw/servo.py Servo and ceiling). This module is its compiled mirror, and the two stay
 separate on purpose: the reference is object- and dict-shaped, this one is array-shaped, and a shared function would run the reference
@@ -99,7 +99,7 @@ def ceiling(P, a, omega):
 
 @numba.njit(inline="always")
 def _servo(F, I, i, P, theta, omega):
-    """Servo.step (its queue: the pending command)."""
+    """Servo STEP (its queue: the pending command)."""
     if I[i, PENDING]:
         F[i, S_TARGET], F[i, S_V], F[i, S_SLEW] = F[i, S_PT], F[i, S_PV], F[i, S_PS]
         I[i, PENDING] = 0
@@ -172,7 +172,7 @@ def _f5_act(F, I, i, x, v, slew):
 
 @numba.njit
 def drive(F, I, rxf, rxi, qf, qi, P, i, t, alpha, out):
-    """Drive.step of drive i at t on its shaft (F[i, THETA], F[i, OMEGA]):
+    """Drive STEP of drive i at t on its shaft (F[i, THETA], F[i, OMEGA]):
     alpha[i]; False if a callback is due first (out: drive, id)."""
     theta, omega = F[i, THETA], F[i, OMEGA]
     if I[i, CLOCKED]:

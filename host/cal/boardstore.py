@@ -1,6 +1,6 @@
 """What the vision fit writes into the calibration store, and only through CalStore.update: `lens` (actor
 boardcal:lens), `board.selfcal` + `board.zero_proposal` (boardcal:selfcal), `board.model` (skipwatch:baseline), and the report-only
-import of skip-baseline.json (import:skip-baseline). The functions here are pure: section builders, the basis, the twin gate, and
+import of skip-baseline JSON (import:skip-baseline). The functions here are pure: section builders, the basis, the twin gate, and
 the update functions CalStore runs on the document it has read under its lock."""
 
 from __future__ import annotations

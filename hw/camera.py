@@ -1,6 +1,6 @@
 """The camera under the cover: world point <-> pixel, through the acrylic.
 
-rig.json `camera` (twin/camera.py): a pinhole (rectilinear lens) at
+rig JSON `camera` (twin/camera.py): a pinhole (rectilinear lens) at
 `position` looking along `dir`; image u along `right`, v along −`up`
 (rows go down), focal length from the vertical FOV. Between the lens and
 the ball are two flat acrylic slabs: frame/cover (fixed, horizontal) and the

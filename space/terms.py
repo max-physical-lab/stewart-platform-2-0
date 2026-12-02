@@ -1,4 +1,4 @@
-"""The terms a sweep's product (joint_limits.json) depends on beyond the geometry its signatures hash (source/provenance.py TERMS).
+"""The terms a sweep's product (joint_limits JSON) depends on beyond the geometry its signatures hash (source/provenance.py TERMS).
 Pure: the freshness judge reads them without loading the collision library. space/collide.py and space/limits.py take their constants
 from here."""
 

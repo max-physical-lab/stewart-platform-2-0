@@ -17,7 +17,7 @@ import { cmd } from '../proto/cmd.js';
 import { makeCard } from '../window/card.js';
 const vec = (v, d = 0) => (v ? v.map((x) => num(x, d)).join(', ') : '–');
 
-// desk: the desk; send(msg): to the host (link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
+// desk: the desk; send(msg): to the host (web/control/link.js); onSet({pct}): the cap as the card moves it; onSay(text, tone): a result
 // (Copy's word), shown on the line under the view: the card's body folds away in the dock, where Copy is too
 export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a) => {}, gate = openGate() } = {}) {
   const status = inlineNote();

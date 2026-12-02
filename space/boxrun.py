@@ -1,4 +1,4 @@
-"""RL's certified pose box (space/box.py) over processes, and its file: box_A.json in design/ (written here, read by
+"""RL's certified pose box (space/box.py) over processes, and its file: box_A JSON in design/ (written here, read by
 the RL region loader; docs/workflow.md), of the motion space it was certified in (its spaceSignature: a consumer that
 finds another refuses it, `load`).
 
@@ -6,8 +6,8 @@ finds another refuses it, `load`).
         [--pivot <c_z mm> | <ball>] [--out path]
 
 --pivot certifies the box in the pivot frame (space/box.py: u's tilt turns the plate about c = [0, 0, c_z], a
-ball's name reads its pivot from motion_space.json home.balance) and writes box_P.json in design/ by default;
-without it, the pose box, bit for bit as before, to box_A.json in design/.
+ball's name reads its pivot from motion_space JSON home.balance) and writes box_P JSON in design/ by default;
+without it, the pose box, bit for bit as before, to box_A JSON in design/.
 
 The unit of work is a node, not a cell: a layer's base-lattice corners not yet known go out to the workers
 in even chunks (each checked once in the whole run; neighbouring cells share 2^(n-1) of their corners, so
@@ -144,7 +144,7 @@ class Pool:
 
 
 def load(path: Path = ASSET) -> dict:
-    """box.json, refused if its motion space is not the assets' now."""
+    """box JSON, refused if its motion space is not the assets' now."""
     from space.runtime import current_signature
 
     data = json.loads(path.read_text())
@@ -155,7 +155,7 @@ def load(path: Path = ASSET) -> dict:
 
 
 def pivot_height(arg: str, ms: dict) -> float:
-    """--pivot's c_z (mm): a number, or a ball's pivot as motion_space.json home.balance recorded it."""
+    """--pivot's c_z (mm): a number, or a ball's pivot as motion_space JSON home.balance recorded it."""
     try:
         return float(arg)
     except ValueError:

@@ -1,7 +1,7 @@
 """The signature of the motion space the built assets define now (space/space.py space_signature), from
-their JSON and their own collision.npz's stored key (rig.json, catalog.json, joint_limits.json; the key through
+their JSON and their own collision.npz's stored key (rig JSON, catalog JSON, joint_limits JSON; the key through
 space/limits.py slacked: ~10 ms, no mesh loaded), so that whoever
-runs on a motion_space.json can tell it from the assets it was computed for: space/constrain.py before it
+runs on a motion_space JSON can tell it from the assets it was computed for: space/constrain.py before it
 writes it into the model, plant/plant.py before it runs on it, the cap certifiers before they start."""
 
 from __future__ import annotations

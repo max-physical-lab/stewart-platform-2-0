@@ -6,7 +6,7 @@ newest record; every completed window is kept.
 
     uv run python -m host.shadow.replay RAWBASE [--bench] [--mode window|free] [--calibration FILE]
 
-writes RAWBASE.shadow.json: {windows: [...], rt, skipped, masked}; `--bench` prints the simulated-per-wall rate. Run it through
+writes RAWBASE.shadow JSON: {windows: [...], rt, skipped, masked}; `--bench` prints the simulated-per-wall rate. Run it through
 tools/run.sh (it simulates: the plant is heavy). The calibration's zero error (host/cal/calib.py) is the Shadow's cal."""
 
 from __future__ import annotations

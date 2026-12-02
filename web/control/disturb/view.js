@@ -54,7 +54,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, gate, onL
     dock?.sync(lastUi, state);
     if (isPaused) hud.result(PAUSED, 'bad');
   }
-  // paused: the hands and the kind row are off and the dock says so (the gate's subscription: main.js lock() after each change)
+  // paused: the hands and the kind row are off and the dock says so (the gate's subscription: web/control/main.js lock() after each change)
   gate.on(() => {
     const now = paused();
     if (now === isPaused) return;

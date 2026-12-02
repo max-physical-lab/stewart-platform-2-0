@@ -47,7 +47,7 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
     robot = robotjson.robot_of(rig)
     assert hwcrun.check(d, robot) == []
     assert d["schema"] == "hwc.run/1" and d["scene"] == robotjson.SCENE and d["robot"] == robotjson.ID
-    assert d["q"][1] == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot.json joints order
+    assert d["q"][1] == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot JSON joints order
     assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints", "ball_pos", "ball_quat", "truth", "est"}
 
 

@@ -1,4 +1,4 @@
-// The Disturb dock and card on happy-dom (web/control/disturb/guia.js, card.js): every labelled control carries its label
+// The Disturb dock and card on happy-dom (web/control/disturb/guia.js, web/control/disturb/card.js): every labelled control carries its label
 // as an attribute, Move and paused gate the right controls (the tools stay on), Copy answers on the line under the view,
 // the ± weight keys lock with the dock (Move, paused), the dock's width follows its open state,
 // and the CSS keeps the tools clickable in Move (gestui.css). No layout here: the widths are checked in a browser.

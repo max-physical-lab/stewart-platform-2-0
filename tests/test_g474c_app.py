@@ -282,7 +282,7 @@ def test_a_drive_that_stops_answering_is_a_line_on_the_console_with_its_bus():
 
 
 def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
-    """The per-leg health counters (stamp day 2026-11-27, firmware app.c HEALTH): one frame every 80 STATUS, a sequence with no gap,
+    """The per-leg health counters (stamp day 2026-11-27, firmware firmware app source HEALTH): one frame every 80 STATUS, a sequence with no gap,
     counts that never go down, and the decoder finds no bad frame among them."""
     w, ad, calib, _ = machine(seed=3, hardened=True)
     ad.config(w.p.t, calib)

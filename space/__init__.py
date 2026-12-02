@@ -2,7 +2,7 @@
 the motion space: Python owns every simulation duty and the pages only
 render (docs/architecture.md).
 
-  scene     web/assets: meshes from model.glb, catalog, rig
+  scene     web/assets: meshes from model GLB, catalog, rig
   kin, ik   pose -> joints: closed-form IK (numba kernels), batched over legs
   platform  the IK branch walked pose to pose; where every part is (slots)
   pairs     which part pairs can collide and what decides them

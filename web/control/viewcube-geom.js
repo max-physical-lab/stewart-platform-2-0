@@ -51,7 +51,7 @@ export function nextView(az, el, dAz, dUp) {
 }
 
 // The cube container's CSS matrix3d (16 numbers, column-major) for a camera
-// whose world-to-camera matrix is m (three.js Matrix4 elements, column-major):
+// whose world-to-camera matrix is m (three Matrix4 elements, column-major):
 // world coordinates in, CSS coordinates out (y down: the camera's y flipped).
 export function cubeMatrix(m) {
   const r = [0, 1, 2].map((c) => [m[c * 4], -m[c * 4 + 1], m[c * 4 + 2], 0]);

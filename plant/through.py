@@ -25,7 +25,7 @@ SINK_MM, REST_MM = 2.0, 0.5
 
 def collidable(m, a: int, b: int) -> bool:
     """Whether MuJoCo makes contacts between geoms a and b: a declared pair, or the dynamic ones — MuJoCo's own
-    filter (engine_collision_driver.c): not one weld, not parent and child weld (unless one is the world's),
+    filter (the engine's collision driver (C)): not one weld, not parent and child weld (unless one is the world's),
     contype against conaffinity, not an excluded body pair (keyed by body, not weld: a static body's own)."""
     if any({int(m.pair_geom1[p]), int(m.pair_geom2[p])} == {a, b} for p in range(m.npair)):
         return True
@@ -70,7 +70,7 @@ def apart(m, rig: dict, table: list) -> dict:
     cannot meet. Only two proofs: rigid together (space/pairs.py rel_dof 0: the frame and the drives, fixed, their
     parts stay as built; the plate and its bolted mounts, held by a soft weld: as built up to its softness, the
     loop's opening, which evals/contacts.py refuses past GAP_MM 1 mm (0.25 mm at most measured) — so a mount
-    may sink into the plate by that much, 10× PAD, unseen), or one joint alone moves them and joint_limits.json swept
+    may sink into the plate by that much, 10× PAD, unseen), or one joint alone moves them and joint_limits JSON swept
     it over ±180° with the exact meshes (space/limits.py: contact outside its bearing zone closes a side) while
     the model limits it exactly there (space/constrain.py), so within the model's range their parts are apart
     but in the bearing (to the sweep's TOL). RuntimeError naming any pair with neither: no pair is left out

@@ -1,4 +1,4 @@
-"""calibration.json -> the parameters the host uses: the one place (docs/bringup.md "Runbook").
+"""calibration JSON -> the parameters the host uses: the one place (docs/bringup.md "Runbook").
 
     ap = Applied.load(path)
     ap.trim(host)                      # homing offsets -> Host.cal / Host.trim

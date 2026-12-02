@@ -6,7 +6,7 @@
 # under felix's own `sh tools/lane.sh [-m GB] <n> sh -c '<command>'` (n processes of GB each, as for
 # the local lane; its memory gate and slots apply), niced (10); the output streams here; the named
 # paths are copied back under design/out/felix/<short ref>/ (never in place); the worktree goes. -i <path> (repeat it) ships a gitignored input
-# of this checkout (law.json (generated in design/out/rl/): nothing but web/assets and cad/out goes unless named), into the same place in the worktree.
+# of this checkout (law JSON (generated in design/out/rl/): nothing but web/assets and cad/out goes unless named), into the same place in the worktree.
 # SP2_REMOTE=oscar sends it to oscar instead (design/out/oscar/<short>/; from felix, tools/run.sh does when oscar has the room: the commit must be
 # on origin, oscar's main checkout is never fast-forwarded). SP2_RUN_STARTED=<file> is touched when the job is launched: without it nothing ran there
 # (tools/run.sh then runs the job here). Used by tools/run.sh; by hand it is the same.
@@ -34,7 +34,7 @@
 # felix_hold) so tools/felix-gc.sh never sweeps a run that is still going; a cleanup that fails says
 # so (felix-gc sweeps what it left).
 #   sh tools/felix-run.sh 1 HEAD 'uv run pytest -q tests/test_lane.py'
-#   sh tools/felix-run.sh -m 2 4 HEAD 'npm run space' motion_space.json (generated in web/assets/)
+#   sh tools/felix-run.sh -m 2 4 HEAD 'npm run space' motion_space JSON (generated in web/assets/)
 set -eu
 (set -o pipefail) 2>/dev/null && set -o pipefail  # a failed tar is a failure
 main() {
@@ -244,7 +244,7 @@ EOF
   finish "$@"
 }
 # rerun_main <id>: a job the machine lost (no rc and no live group: a reboot, or a death with it) starts again from its beginning as a new job:
-# the same commit, command, processes, GB and inputs (the record's meta.json). A one-off command has no stages to resume, so a rerun is the
+# the same commit, command, processes, GB and inputs (the record's meta JSON). A one-off command has no stages to resume, so a rerun is the
 # only correct resume; nothing reruns by itself. A running or finished job is refused (--attach follows the one that runs).
 rerun_main() {
   id=$1

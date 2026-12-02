@@ -6,7 +6,7 @@
 #include "fw_log.h"
 
 void fw_cfg_default(fw_cfg_t *c) {
-    c->ratio = FW_RATIO; /* rig.json gearbox.ratio (fw_cfg.h) */
+    c->ratio = FW_RATIO; /* rig JSON gearbox.ratio (fw_cfg.h) */
     c->rpm = FW_F5_RPM; /* hw/servo.py F5_RPM_MAX, the machine's speed field */
     c->acc = FW_F5_ACC; /* the reference jumps to each target (host/machine/machine.py ACC) */
     c->read_hz = 100.0;

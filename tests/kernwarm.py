@@ -77,7 +77,7 @@ def warm() -> None:
 
 
 def admitted() -> bool:
-    """Whether a Plant on the built stewart.xml would load: plant/fresh.py admit() raises RuntimeError on each refusal, and missing assets
+    """Whether a Plant on the built stewart XML would load: plant/fresh.py admit() raises RuntimeError on each refusal, and missing assets
     are not admitted either."""
     from core.paths import ASSETS
     from plant.fresh import admit

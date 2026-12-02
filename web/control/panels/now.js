@@ -1,5 +1,5 @@
 // The Now panel (dark, the desk's): what the machine is doing, in one word
-// colored by the kind of state (status.js stateOf: moving amber, holding
+// colored by the kind of state (web/control/status.js stateOf: moving amber, holding
 // green, stopped sky, off grey, fault red) — on the word, the ring and the
 // collapsed title alike. The ring is a move's or a script's progress (full
 // otherwise); under it how far the machine is from its target. Larger: the

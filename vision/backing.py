@@ -9,7 +9,7 @@ group pointing at the first (ORIENT: the turn, free along its length so the head
 clear. What repeats is the fit (`fit`, ~0.05 mm for a laser cut), not where the heads are. A socket head (cylinder) locates; a
 button head (dome) does not: use socket heads at LOCATE and ORIENT.
 
-Geometry from rig.json only (CLAUDE.md rule 7): holes = `legs[i].plate_holes`, the disc = the plate's `radius` less RIM.
+Geometry from rig JSON only (CLAUDE.md rule 7): holes = `legs[i].plate_holes`, the disc = the plate's `radius` less RIM.
 Seen from the camera at home (docs/process/113) the seats hide 10 of the board's 88 corners, all within HIDDEN_MM of a seat hole.
 
     uv run python -m vision.backing [-o DIR] [--head 5.5] [--fit 0.05]

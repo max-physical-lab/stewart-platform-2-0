@@ -10,7 +10,7 @@
 
     uv run python -m evals.validate [-o DIR]  (default: core/paths.out_dir("balance"))
 
-writes validation.json and the figures (evals/plots.py). The tests
+writes validation JSON and the figures (evals/plots.py). The tests
 (tests/test_balance_plant.py) assert the same quantities.
 """
 
@@ -93,7 +93,7 @@ def _streamed(ball=None, rate: float = HOST_HZ) -> tuple[Plant, Host, Runner]:
 
 def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
     """A plant at rest at zero (Plant(..., vdc=None)) fed the rigid model's
-    very commands (mech/rigid.py RigidSim.step: at each of its host ticks, an F5
+    very commands (mech/rigid.py RigidSim STEP: at each of its host ticks, an F5
     of the crank targets to every drive, speed RIGID_SPEED, acc 0; no host, no
     firmware between: what is checked is the plant): its pose at each of the
     trace's log times, and the steps on which a joint range (space/constrain.py)

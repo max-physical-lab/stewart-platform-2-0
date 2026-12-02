@@ -13,13 +13,13 @@
 #
 #   npm run test:changed                      # this branch against origin/main
 #   npm run test:changed -- HEAD^             # the last commit (a merge: what it brought)
-#   npm run test:changed -- HEAD rig.json (generated in web/assets/) --depth 1
+#   npm run test:changed -- HEAD rig JSON (generated in web/assets/) --depth 1
 set -u
 cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh
 for a in "$@"; do shift; case $a in --local) SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
 files=$(uv run python -m source.affected --why "$@") || exit
-# Stale assets (a CAD input newer than the build, a firmware change since delivery.json) fail the gate, with the one fix, when a
+# Stale assets (a CAD input newer than the build, a firmware change since delivery JSON) fail the gate, with the one fix, when a
 # selected file loads a machine model. The selection still runs: the light tests are judged, and each model-loading test refuses
 # on its own with the same judge's line (tests/built.py), so the run's failed files carry the model tests to the next run.
 # --heavy: 0 a machine model is loaded, 1 none is, 2 the selection could not be read: the gate fails before any test runs.

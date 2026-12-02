@@ -4,7 +4,7 @@
 // Vision is offered where the machine has it (hello.verbs carries cal.vision: the real machine and the emulator, not the simulation).
 // The bring-up's step list is the agent's (cal next, ident.bringup), not on the page. This module only reads while the window is on the
 // desk (active(on)): the mode's reads poll, and cal.history comes on open. Every calrun reply is followed by the reads. Replies come in
-// through reply(m) (link.js).
+// through reply(m) (web/control/link.js).
 import { policy } from '../policy.js';
 import { openGate } from '../gate/gate.js';
 import { has } from '../status.js';

@@ -56,7 +56,7 @@ SEARCH = 14  # changes to what the search finds from the same inputs (bump it wi
 
 
 def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, assets: Path | None = None) -> str:
-    """What a motion space was computed for (motion_space.json): the assembly,
+    """What a motion space was computed for (motion_space JSON): the assembly,
     the joint and partner tables, the clearance and the meshes' slack on it, the
     operational error, and by
     which search (SEARCH: an older search's file is refused). `assets`: the directory whose collision.npz key is the meshes'

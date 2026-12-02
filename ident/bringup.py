@@ -6,9 +6,9 @@
 
 steps (in order): can h5 legmap homing level servo latency camera level-final validate. A step reads recorded runs (`runs/`:
 the files a `Recorder` leaves on the host, host/tapes/runlog.py) with the existing estimator, checks its gate, and writes its result with its
-provenance into calibration.json (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
-simulated machine whose hidden truth (`truth.json`) the steps are not told; `--real` analyses what the human recorded and says what
-to record when a file is missing. One calibration.json never mixes the two (`--dir` defaults keep them apart).
+provenance into calibration JSON (host/cal/calfile.py); a failed gate stores the failure and no numbers. `--sim` first records the
+simulated machine whose hidden truth (`truth JSON`) the steps are not told; `--real` analyses what the human recorded and says what
+to record when a file is missing. One calibration JSON never mixes the two (`--dir` defaults keep them apart).
 Exit status: 0 gate passed, 1 gate failed, 2 not runnable (a step before it is not done, bad usage), 3 a recording is missing.
 """
 
@@ -49,7 +49,7 @@ def _paths(mode: str, d: Path | None) -> tuple[Path, Path]:
 
 
 def _mode(a) -> str:
-    """--sim / --real, else the kind of the calibration.json that is there (--dir, else the real one first)."""
+    """--sim / --real, else the kind of the calibration JSON that is there (--dir, else the real one first)."""
     if a.real or a.sim:
         return "real" if a.real else "sim"
     for k in ((None,) if a.dir else ("real", "sim")):

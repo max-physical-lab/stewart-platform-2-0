@@ -10,7 +10,7 @@
 // travel is the pick's click (pick.js). Escape: in Move the plate goes back where
 // the drag began; in Stream it stops where it last streamed (no second target is
 // sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
-// and center (rig.json).
+// and center (rig JSON).
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
 import { TAP } from './pointer.js';
 import { pointRay, visible } from './ray.js';

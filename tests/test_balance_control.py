@@ -117,6 +117,6 @@ def test_the_fitted_lag_follows_the_build_products(monkeypatch):
     monkeypatch.setattr(sc, "stamp", lambda: tuple(built))
     assert sc.lag("golf") == sc.lag("golf") == 1 and fits == ["a"]  # fitted once a build
     assert sc.lag("pingpong") == 2 and sc.lag("golf") == 1 and fits == ["a", "a"]  # each ball kept
-    built[0] = "b"  # npm run build meanwhile: stewart.xml is another machine
+    built[0] = "b"  # npm run build meanwhile: stewart XML is another machine
     assert sc.lag("golf") == 3 and fits == ["a", "a", "b"] and list(sc._LAG) == [("golf", ("b",), "null", None)]
     assert sc.lag("golf", j0=2e-5) == 4 and sc.lag("golf") == 3  # another drive (a sysid refit) is another fit

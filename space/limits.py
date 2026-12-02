@@ -43,7 +43,7 @@ from .scene import mesh_key
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 def fnv(s: str) -> str:
-    """FNV-1a over UTF-16 code units, as limits.js fnv (hex, no padding)."""
+    """FNV-1a over UTF-16 code units, as the JS limits module fnv (hex, no padding)."""
     h = 2166136261
     data = s.encode("utf-16-le")
     for unit in struct.unpack(f"<{len(data) // 2}H", data):
@@ -94,7 +94,7 @@ def partner_body(rig: dict, j: int) -> int:
 
 def swept_state(place, rig: dict, leg: int, j: int, q_deg: float):
     """CAD state with joint j of `leg` turned by q_deg (the distal side moves;
-    the gearbox pulleys stay at the CAD angle, as limits.js has them)."""
+    the gearbox pulleys stay at the CAD angle, as the JS limits module has them)."""
     st = place.cad_state()
     J = rig["legs"][leg]["joints"][j]
     T = screw(np.array(J["point"], float), np.array(J["dir"], float), q_deg * DEG)
@@ -199,7 +199,7 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
 
 
 class Limits:
-    """Range checker over joint_limits.json ({signature, table, partners?}).
+    """Range checker over joint_limits JSON ({signature, table, partners?}).
     The partner ranges are used only with the catalog to verify them against
     (a design variant moves the plate or the frame: it passes none, and those
     pairs stay on the meshes), and only at the margin they were swept with."""

@@ -16,7 +16,7 @@ const AXIS = 9; // px: the triad's axes, seen face on
 const css = (m) => `matrix3d(${m.map((x) => round(x, 6)).join(',')})`;
 const LABEL = { top: 'TOP', front: 'FRONT', right: 'RIGHT', back: 'BACK', left: 'LEFT', bottom: 'BOTTOM' };
 
-// orbit: camera.js's {controls, look, now, aim, turning, home, stop}; parent: where it goes.
+// orbit: hwc/web/operator/camera.js's {controls, look, now, aim, turning, home, stop}; parent: where it goes.
 export function viewCube(v, orbit, parent = document.body) {
   // each face turned, then set out along its normal by half the edge (hwc/web/look/viewcube.css
   // --cube: smaller on a phone)

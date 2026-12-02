@@ -1,5 +1,5 @@
 // A hand's press whose message the row refuses (a NaN point or a NaN level): the press's refusal goes to the card (ctx.failed, which
-// cancels the gesture as view.js does), no throw leaves a pointer handler, and nothing is sent after the refusal: not a move's stream,
+// cancels the gesture as web/control/disturb/view.js does), no throw leaves a pointer handler, and nothing is sent after the refusal: not a move's stream,
 // not the beat's repeat (gesture.js: startDrag, stopStream). A send the link refuses (it returns false: down) is a refusal the same
 // way, and a release whose end or gust is refused keeps its refusal on the line (the say of the release is said before the sends).
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const ev = (x, y, shiftKey = false) => ({ pointerId: 1, clientX: x, clientY: y, 
 const noop = () => {};
 
 // a hand on the plate's centre (xy: the press's point on the plate), its stream's cap: capFor() (may change between moves).
-// sendOk(msg) is the link's answer (true sent, false refused down); screen is the HUD's line as view.js shows it (say, result, clearSay)
+// sendOk(msg) is the link's answer (true sent, false refused down); screen is the HUD's line as web/control/disturb/view.js shows it (say, result, clearSay)
 function rig({ xy = [0, 0], capFor = () => 10, cancelOnFail = true, kind = 'hit', sendOk = () => true } = {}) {
   const sent = [], failures = [], log = [], screen = { line: null };
   let claimed = null, gesture = null;
@@ -35,7 +35,7 @@ function rig({ xy = [0, 0], capFor = () => 10, cancelOnFail = true, kind = 'hit'
     result: (t) => { screen.line = t; log.push(['result', t]); } };
   gesture = attachGesture({}, loads, hud, picker, router, { send: (m) => { sent.push(m); log.push(['send']); return sendOk(m); },
     enabled: () => true, caps, state: () => state, set: noop, windS: () => 2, ui: (s) => log.push(['ui', s?.phase]),
-    failed: (msg) => { failures.push(msg); log.push(['fail']); screen.line = msg; if (cancelOnFail) gesture.cancel(); } }); // view.js's failed
+    failed: (msg) => { failures.push(msg); log.push(['fail']); screen.line = msg; if (cancelOnFail) gesture.cancel(); } }); // web/control/disturb/view.js's failed
   return { sent, failures, log, screen, hand: () => claimed };
 }
 // the log after the first refusal: nothing the page draws or sends

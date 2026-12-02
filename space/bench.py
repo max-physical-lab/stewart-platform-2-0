@@ -3,7 +3,7 @@ process CPU time per workload and per item. Scene loading, BVHs, a warm-up
 walk and three checks (numba's compilation in a fresh checkout) are setup,
 timed apart.
 
-    uv run python -m space.bench [--quick] [--only a1,c,…] [--out bench.json]
+    uv run python -m space.bench [--quick] [--only a1,c,…] [--out bench JSON]
 
   a1 report   the full collision report (every pair's meshes, no tables) at
               N poses near contact (where a walk from zero toward a seeded
@@ -19,7 +19,7 @@ timed apart.
   e  walks    6 walks from zero and 4 slices, design geometry: one definition
   f  home     the home tilt (24 walks from a base) at two z0, design geometry;
               f2 the machine's (the pipeline's 17 home jobs are these)
-Writes bench.json (generated in design/out/) and prints the table.
+Writes bench JSON (generated in design/out/) and prints the table.
 """
 
 from __future__ import annotations

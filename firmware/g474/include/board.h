@@ -1,6 +1,6 @@
 /* The one place the board is assumed: Makerbase / GenBotter DRG ST-10 STM32G474VET6 V1.1 (LQFP100; the vendor's page
  * and the board's silkscreen: no published schematic). Where a value is not printed on the board, its source is noted.
- * Plain preprocessor text only (no includes): hal_conf.h and the port files read it. */
+ * Plain preprocessor text only (no includes): the HAL config header and the port files read it. */
 #ifndef BOARD_H
 #define BOARD_H
 

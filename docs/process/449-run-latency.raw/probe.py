@@ -1,7 +1,7 @@
 """P0c-2 certification latency probe (scratch, NOT in the repo). Usage (felix):
-  <venv>/bin/python -I p0c2_probe.py <worktree> <out.json> run [reps]     # Run (script start) + Go + plan_home alone
-  <venv>/bin/python -I p0c2_probe.py - <out.json> table <json...>         # medians table
-In-process, no server, no hello, no delivery.json: the certify worker (host.safety.certify.worker, the process a Run/Go uses) and the
+  <venv>/bin/python -I p0c2 probe <worktree> <out JSON> run [reps]     # Run (script start) + Go + plan_home alone
+  <venv>/bin/python -I p0c2 probe - <out JSON> table <json...>         # medians table
+In-process, no server, no hello, no delivery JSON: the certify worker (host.safety.certify.worker, the process a Run/Go uses) and the
 calls the served paths make: realscripts.certified (script_check) + the way-home plan (plan_home, as RealSession.way_home(plan) does);
 Go = realmove._ask(walks, 'plan_home', ..., watch=certify.Watch) exactly as realmove.start; plan_home alone = a bare walks.call.
 Cold = the worker's process is closed first (certify._close), so the first call includes spawn + Walks build; warm = later calls in the
@@ -106,7 +106,7 @@ def go_fn():
 def plan_fn():
     w = certify.worker(SIG)
     a0 = pc()
-    w.call("plan_home", HOME, HOME, HOST_HZ, SPEED).result(realscripts.LIMIT)  # zero-length: no budget read (delivery.json)
+    w.call("plan_home", HOME, HOME, HOST_HZ, SPEED).result(realscripts.LIMIT)  # zero-length: no budget read (delivery JSON)
     return pc() - a0, None
 
 

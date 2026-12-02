@@ -90,7 +90,7 @@ def test_an_unplaced_ball_stays_out_of_the_world():
 def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_json):
     p = Plant("golf")
     rec = motion_space_json["home"]["balance"]["balls"]["golf"]
-    assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space.json home.balance: the cap certified at home
+    assert p.tilt_cap is not None and 0 < p.tilt_cap == rec["cap"]  # motion_space JSON home.balance: the cap certified at home
     c = pivot(p)[2]
 
     def balls(pivot=c, cap=9.0, cone=9.0, sampled=9.03):
@@ -114,7 +114,7 @@ def test_the_tilt_cap_is_the_one_certified_about_this_balls_pivot(motion_space_j
 
 
 def test_a_plant_builds_before_its_caps_are_certified(tmp_path):
-    """npm run space: python -m space space rewrites motion_space.json without home.balance,
+    """npm run space: python -m space space rewrites motion_space JSON without home.balance,
     then control/envelope.py builds plants to certify the caps."""
     assets = ASSETS
     for name in ("stewart.xml", "rig.json", "catalog.json", "joint_limits.json", "meshes"):
@@ -142,7 +142,7 @@ def _assets(tmp_path, signature):
 
 
 def test_a_plant_refuses_a_motion_space_older_than_the_assets_beside_it(tmp_path):
-    """motion_space.json and the model agree with each other (space/constrain.py wrote one from the other)
+    """motion_space JSON and the model agree with each other (space/constrain.py wrote one from the other)
     but not with the rig, catalog and joint tables they were computed for: SEARCH, CLEAR or ERR moved on."""
     xml = _assets(tmp_path, "deadbeef")
     with pytest.raises(RuntimeError, match="not the motion space the assets beside it define now"):

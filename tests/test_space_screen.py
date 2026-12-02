@@ -16,7 +16,7 @@ GILBERT = 40
 
 
 def _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, seen_d, seen_ax, seen_R, seen_t):
-    """The chain as probe.py _test ran it (5834cd7) -> [(position, more)] of the pairs it hands to the meshes."""
+    """The chain as space/probe.py _test ran it (5834cd7) -> [(position, more)] of the pairs it hands to the meshes."""
     out = []
     for at, n in enumerate(order):
         i, k, b, fa = I[n], K[n], float(base[at]), far[at]

@@ -1,5 +1,5 @@
 """Step 12: the sim-vs-real validation suite (docs/bringup.md §6): the machine's scripts, Balance cases and hold-out tap against the
-sim refit from this bring-up's own numbers (calibration.json: the drive, the latency, the camera), every metric inside `suite.TOL`.
+sim refit from this bring-up's own numbers (calibration JSON: the drive, the latency, the camera), every metric inside `suite.TOL`.
 `runs/` is the dossier of ident/dossier.py: servo.npz, tap.npz, latency.npz are the earlier steps' files; this step adds the rest.
 """
 
@@ -62,7 +62,7 @@ def analyse_validate(ctx: Ctx) -> Outcome:
         raise NeedsData("validate fits its refit machine from the servo and latency steps: run them (passing) first")
     est = {"kp": sv["kp"], "kv": sv["kv"], "td_fit": sv["td_fit"], "j0": sv["j0"], "tau": lat["tau"]}
     cal = Cal(np.asarray(ctx.cal.get("zero")), np.asarray(ctx.cal.get("zero_cov")), ctx.cal.get("level", {}).get("holds", 0))
-    d.put_cal(cal)  # (the dossier's cal.json: what the host trimmed by)
+    d.put_cal(cal)  # (the dossier's cal JSON: what the host trimmed by)
     from .sim import tap_trace, world_of  # lazy: defers coal/mujoco/numba/scipy
     w = replace(world_of(ap), seed=1)
     jobs = [("tap2", "tap2", w, None)] + [("script", n, w, None) for n in SCRIPTS] + [("balance", n, w, None) for n in BALANCE]

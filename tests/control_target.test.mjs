@@ -192,7 +192,7 @@ async function run(seed, steps) {
       reach(pick([35, 50]));
       w.T.forget(); // pose.home
       f.okPose = null;
-      if (mode) redraw(); // main.js: hello sets the mode again; idle: the next mode entered does
+      if (mode) redraw(); // web/control/main.js: hello sets the mode again; idle: the next mode entered does
     } else if (r < 0.94) {
       ev = { kind: mode ? 'idle' : 'redraw' };
       mode = !mode;

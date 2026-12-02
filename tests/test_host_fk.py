@@ -1,5 +1,5 @@
 """host/session/host.py: the host's forward kinematics (Host.fk, solve_fk, nearest_pose), on the real rig (kin.crank.CrankIK over
-rig.json (generated in web/assets/): a missing one fails the tests that read it, with `npm run assets`). The fixed-seed contract of FAR_SEEDS needs no rig."""
+rig JSON (generated in web/assets/): a missing one fails the tests that read it, with `npm run assets`). The fixed-seed contract of FAR_SEEDS needs no rig."""
 
 import numpy as np
 

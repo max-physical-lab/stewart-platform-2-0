@@ -5,7 +5,7 @@
 // the cap. Hit streams it while it is held; Hold keeps it on release (until its ✕); Sine loops a wiggle at its own
 // frequency; Wind sends a gust on release. Shift on release holds in any kind. Every command is a host primitive
 // (host/world/primitive.py); the page runs no control. Escape: see escapeStep (gmodel.js). Nothing here when paused or not
-// the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (drag.js) never gets it.
+// the Disturb tool. Owner of the Disturb tool's press (pointer.js); the plate drag (web/control/drag.js) never gets it.
 // Size: 228 lines, over the 150 target, kept whole (Phase 10 checked): one press state machine. Its shared state is press (the
 // one press: target, samples, streaming, loop, sweep), lit (the target the hover lights) and frame (the charge ring's animation
 // frame); claim, move, up, cancel, hover, the HUD wiring and Escape all read or write that state in the same step. Moved out, each

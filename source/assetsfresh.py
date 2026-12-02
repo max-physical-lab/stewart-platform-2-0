@@ -1,11 +1,11 @@
 """The freshness judgement of the built assets: the one place that says whether a Plant, a deploy or a harvest may use them.
 
 A Plant refuses, in this order (plant/plant.py Plant.__init__ asks plant/fresh.py admit(), which asks these functions):
-  1. the motion space: constrained(xml) — stewart.xml's motion_space stamp is motion_space.json's signature (`npm run space`);
+  1. the motion space: constrained(xml) — stewart XML's motion_space stamp is motion_space JSON's signature (`npm run space`);
   2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
   3. the motion space's signature: signature_check(xml, signature) — the space the rig, catalog and joint tables define now;
 and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
-  4. the delivery: delivery.json measured on this timing model (host/machine/timing.py; `npm run delivery`);
+  4. the delivery: delivery JSON measured on this timing model (host/machine/timing.py; `npm run delivery`);
 plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
@@ -17,7 +17,7 @@ deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim
 
     uv run python -m source.assetsfresh   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
-the pair check (rig.json with stewart.xml, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
+the pair check (rig JSON with stewart XML, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
 """
 
@@ -38,7 +38,7 @@ from source import provenance
 def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
     """(The motion space `xml` was constrained for (space/constrain.py), its home pose: the rest pose with the widest tilt cone
     (mm, deg), the balancer's certified tilt caps there: home.balance); refuses a model without one or one older than
-    motion_space.json beside it."""
+    motion_space JSON beside it."""
     texts = {t.get("name"): t.get("data") for t in ET.parse(xml).iter("text")}
     space = xml.parent / "motion_space.json"
     if not space.exists():
@@ -57,7 +57,7 @@ def build_check(xml: Path) -> None:
 
 
 def built_on(assets: Path) -> str:
-    """Where the assets beside `assets` were built (provenance.json's build platform and commit), for a refusal."""
+    """Where the assets beside `assets` were built (provenance JSON's build platform and commit), for a refusal."""
     try:
         build = json.loads((assets / "provenance.json").read_text())["build"]
         return f"built on {build['platform']} at {build['commit']}"
@@ -66,7 +66,7 @@ def built_on(assets: Path) -> str:
 
 
 def signature_check(xml: Path, signature: str) -> None:
-    """RuntimeError unless motion_space.json (its `signature`) is the space the assets beside `xml` define now (space/signature.py)."""
+    """RuntimeError unless motion_space JSON (its `signature`) is the space the assets beside `xml` define now (space/signature.py)."""
     from space.signature import assets_signature  # lazy: numba, scipy (the sweep's libraries; read only when this check runs)
     where = f"{xml.parent.name}/motion_space.json"
     if (now := assets_signature(xml.parent)) != signature:
@@ -87,8 +87,8 @@ def delivery_check(path: Path | None = None) -> float:
 
 
 def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
-    """None when a Plant on `xml` (default: the built assets' stewart.xml) would load; else the one line the gate prints.
-    `delivery`: judge the model's delivery.json beside it too (default: only the built assets', where another model's xml has none)."""
+    """None when a Plant on `xml` (default: the built assets' stewart XML) would load; else the one line the gate prints.
+    `delivery`: judge the model's delivery JSON beside it too (default: only the built assets', where another model's xml has none)."""
     xml = Path(xml) if xml is not None else paths.ASSETS / "stewart.xml"
     if not xml.is_file():
         return f"no built assets: {xml} missing (`npm run assets`, or sh tools/run.sh it on felix)"

@@ -15,7 +15,7 @@ def _refuse(msg: str) -> None:
 
 
 def geom_of(rig: dict) -> dict:
-    """The geometry a calibration's numbers are made for, read from rig.json (the one source of the lengths: cad/hardware.json feeds it, and
+    """The geometry a calibration's numbers are made for, read from rig JSON (the one source of the lengths: cad/hardware.json feeds it, and
     the host never imports twin/). `lower` carries crank_rest_deg (lengthen/raise_rest move it with the crank); 1e-3 mm is the stamp's
     precision. No timestamp: the stamp must compare equal for the same rig (the store's write record says when)."""
     legs = rig["legs"]

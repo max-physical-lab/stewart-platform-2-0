@@ -5,7 +5,7 @@ pins what the camera cannot tell from the zeros: their common mode in z.
 
     gap(pose) = z of (the plate's underside below its centre, carried by the pose) - the top plate's upper face
 
-Both faces are CAD's (catalog.json bboxes of `platform/moving_plate` and `frame/top_plate`), carried to pose 0 by rig.json
+Both faces are CAD's (catalog JSON bboxes of `platform/moving_plate` and `frame/top_plate`), carried to pose 0 by rig JSON
 `platform.home`; the centre and the pose convention are the IK's (kin/crank.py: centre + pose[:3], rotation about it)."""
 
 from __future__ import annotations
@@ -38,7 +38,7 @@ class PlateGap:
     robust = False  # a reference, not one of many noisy observations: the core fits it quadratically (host/cal/geomsolve.py loss)
 
     def __init__(self, rig: dict, catalog: dict, center: np.ndarray):
-        """rig: rig.json; catalog: catalog.json; center: the IK's plate centre at pose 0 (CrankIK.center)."""
+        """rig: rig JSON; catalog: catalog JSON; center: the IK's plate centre at pose 0 (CrankIK.center)."""
         box = {e["name"]: e["bbox"] for e in catalog["parts"] if e["name"] in (PLATE, TOP)}
         if set(box) != {PLATE, TOP}:
             raise ValueError(f"PlateGap: the catalog lacks {sorted({PLATE, TOP} - set(box))}")

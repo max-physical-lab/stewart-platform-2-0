@@ -68,7 +68,7 @@ test('sendBuilt: a refusal is handed on and the message is not sent; a built mes
 });
 
 // the static guard: a hand or the card never sends a builder's message bare (outside sendBuilt, which catches its refusal), and the
-// hands' and the weight's refusal channel is the card's failed (view.js), so a refusal reaches the card's status
+// hands' and the weight's refusal channel is the card's failed (web/control/disturb/view.js), so a refusal reaches the card's status
 test('no disturb module sends a built message bare: a builder is always the argument of sendBuilt, and its refusal channel is wired', async () => {
   const { readFileSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');

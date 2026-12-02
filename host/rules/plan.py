@@ -1,5 +1,5 @@
 """Host motion planning from the platform's dynamics (host/rules/dynamics.py) and
-the fitted servo (servo.json).
+the fitted servo (servo JSON).
 
 plan_move: point-to-point move as a straight line in pose space timed by the
 minimum-jerk profile u(τ) = 10τ³ − 15τ⁴ + 6τ⁵ (the smoothest rest-to-rest
@@ -51,7 +51,7 @@ def delivery_spread(rate: float) -> float:
     """s: how much wider than one host step the band of the drives' reference
     runs on the machine's timing (USB, the G474's delivery locked to each
     drive's tick, the CAN buses), measured on the model (host/session/delivery.py ->
-    delivery.json (generated in web/assets/); refused if missing or stale); USB's rare
+    delivery JSON (generated in web/assets/); refused if missing or stale); USB's rare
     hiccups are not in it: a drive saturates for a tick or two then."""
     check_rate(rate)
     return spread()

@@ -39,7 +39,7 @@ def take(items: list[T], shard: Shard | None) -> list[T]:
 
 
 def name(stem: str, shard: Shard | None) -> str:
-    """The file a run writes: `stem.json`, or `stem.i-of-k.json` for a shard."""
+    """The file a run writes: `stem JSON`, or `stem.i-of-k JSON` for a shard."""
     return f"{stem}.json" if shard is None else f"{stem}.{shard[0]}-of-{shard[1]}.json"
 
 

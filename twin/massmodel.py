@@ -1,7 +1,7 @@
 """Mass model of the mechanism (the retired JS params and massprops, in Python).
 
 Every moving body's {m kg, c mm, I kg·mm² about c} from the twin's meshes
-(model.glb, as the JS reads them: float32 vertices), each part weighed by its
+(model GLB, as the JS reads them: float32 vertices), each part weighed by its
 catalog finish (twin/materials.json, shared with twin/mass.py), and the
 drive's rotating groups reflected onto the crank. Values marked ASSUMED are
 typical, not measured on this hardware (docs/mechanics.md §6 has the
@@ -31,7 +31,7 @@ def _density(fill: float) -> dict:
 @dataclass(frozen=True, eq=False)
 class Assumed:
     """ASSUMED physical parameters (kg/m³, kg·m², kg, mm). rotor_inertia is MEASURED on the
-    printed-load bench (servo42d-model.md §9) and must match servo.json fixed.j0: the torque
+    printed-load bench (servo42d-model.md §9) and must match servo JSON fixed.j0: the torque
     ceiling is J0·A_MAX = 0.38 N·m."""
     density: dict = field(default_factory=lambda: _density(PRINT["fill"]))  # by catalog finish
     rotor_inertia: float = 128e-7

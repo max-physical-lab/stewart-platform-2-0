@@ -1,4 +1,4 @@
-"""The motion space's extremes and home -> motion_space.json (generated in web/assets/) (after the limits sweep, part of
+"""The motion space's extremes and home -> motion_space JSON (generated in web/assets/) (after the limits sweep, part of
 `npm run space`). Each pose axis and each crank angle, both ways, is climbed
 from zero (space/extent.py: a local optimum, so a lower bound), in worker
 processes:
@@ -157,9 +157,9 @@ def _is_doc(p: Path) -> bool:
 def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", tasks_out: str | Path | None = None,
                  explorers: int | None = None,
                  explore_n: int | None = None) -> dict:
-    """-> the motion_space.json doc; tasks_out: every task's result with its
+    """-> the motion_space JSON doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
-    <state>/space_tasks.json, or <out>.tasks.json beside another out).
+    <state>/space_tasks.json, or <out>.tasks JSON beside another out).
     explorers, explore_n (None: space/reseed.py's 6 × 400, the assets' search; its first trees are those):
     a wider search writes nowhere in web/assets and records its budget (`budget`) in both files."""
     if workers < 1:

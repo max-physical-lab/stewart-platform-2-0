@@ -134,7 +134,7 @@ def _start() -> None:
 
 def enforced(m) -> list[str]:
     """The joints (rig names) the model limits itself: those space/constrain.py
-    gave a range (each joint's limit in joint_limits.json)."""
+    gave a range (each joint's limit in joint_limits JSON)."""
     return sorted({m.joint(j).name[:-1] for j in range(m.njnt) if m.jnt_limited[j]})
 
 

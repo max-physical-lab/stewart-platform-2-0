@@ -1,4 +1,4 @@
-"""The page's scene is what it was before the viewer moved to hwc: the built model (model.glb, catalog.json, rig.json)
+"""The page's scene is what it was before the viewer moved to hwc: the built model (model GLB, catalog JSON, rig JSON)
 organised and drawn by this machine's page code in node, without a GPU, in the pose of each case (tests/fixtures/
 scene_cases.json: five poses with the joints the host's IK gave) and as loaded; every node of the scene (name or, for a
 batch, its parts; visibility; the 16 doubles of its matrix, byte for byte) is hashed (tests/scene_hash.mjs). The digests

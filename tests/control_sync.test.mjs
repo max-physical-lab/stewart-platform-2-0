@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { adopter, machine } from '../web/control/sync.js';
 
-const HOME = [0, 0, 30, 0, 0, 0]; // a rest pose off pose 0, as motion_space.json's
+const HOME = [0, 0, 30, 0, 0, 0]; // a rest pose off pose 0, as motion_space JSON's
 const host = (mode, target, targetBy = null) => ({ mode, target, targetBy });
 
 test('entering a slider mode takes the host target from its first frame in that mode, once', () => {

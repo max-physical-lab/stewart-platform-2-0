@@ -64,7 +64,7 @@ static void nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason(void) {
     }
 }
 
-/* The certified crank range, pinned as literals: motion_space.json "crank" is [-135.785, 115.138] deg, rounded outward at 1e-5 rad
+/* The certified crank range, pinned as literals: motion_space JSON "crank" is [-135.785, 115.138] deg, rounded outward at 1e-5 rad
  * into FW_Q_LO_EVEN / FW_Q_HI_EVEN (c5c74051). The literals come from that file, not from fw_cfg.h, so a change to the constants
  * fails here until it is made on purpose. The odd legs are the mirror of the even ones: leg 1 = [-hi, -lo]. */
 #define CERTIFIED_LO_EVEN (-2.36990)

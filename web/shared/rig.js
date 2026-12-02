@@ -1,10 +1,10 @@
-// This machine's handle on the drawn robot (hwc's attachRobot over rig.json read by the v1 adapter): a pose with its
+// This machine's handle on the drawn robot (hwc's attachRobot over rig JSON read by the v1 adapter): a pose with its
 // joint vector (frames, recorded runs), or a pose the host solves for (setPose: POST /api/place, host/rules/place.py).
 // No IK in the browser (CLAUDE.md rule 6): the forward chain is composed from the joints (hwc's tree FK).
 import { ask } from './inspect.js';
 import { DEG_PER_RAD } from './units.js';
 
-// drawn: hwc's attachRobot result (boot.js passes it); rig: rig.json as loaded
+// drawn: hwc's attachRobot result (boot.js passes it); rig: rig JSON as loaded
 export function attachRig(drawn) {
   // The machine at `pose` with its joints (6×6 rad, the host's): drawn as it is.
   let last = null, asked = 0; // last: {pose, joints} drawn, where the next setPose walks from

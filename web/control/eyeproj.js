@@ -1,6 +1,6 @@
 // The pinhole of the camera under the cover (eyeview.js draws it): the lens's focal length in sensor pixels, the world ray
 // through a sensor pixel, the NDC of a world point seen by the camera (three's lookAt and perspective, written out), and the
-// throttle of a moving model's shots. Pure: no DOM, no three; the camera is rig.json's `camera` (twin/camera.py).
+// throttle of a moving model's shots. Pure: no DOM, no three; the camera is rig JSON's `camera` (twin/camera.py).
 // Its numbers are three's: tests/control_eyeview.test.mjs checks them against three's own project().
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

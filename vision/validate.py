@@ -1,6 +1,6 @@
 """The detector against the camera model's truth, without hardware (docs/hardware/camera.md "Vision").
 
-    uv run python -m vision.validate [--quick] [--md] [--out FILE.json]
+    uv run python -m vision.validate [--quick] [--md] [--out FILE JSON]
 
 Frames are drawn from the sim camera model (vision/synth.py) for a ball of known radius at known 3-D points, run through
 `Detector`, and judged against `Camera.project` / `Camera.diameter`: the pixel and apparent diameter the filters assume

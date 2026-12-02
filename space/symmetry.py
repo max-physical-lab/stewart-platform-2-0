@@ -43,7 +43,7 @@ class Symmetry:
 
 def symmetries(rig: dict, log=print) -> list[Symmetry]:
     """At most six symmetries (identity first), each a permutation of the legs by
-    their crank axes, all derived from rig.json. A symmetry the rig does not
+    their crank axes, all derived from rig JSON. A symmetry the rig does not
     have to within AXIS_TOL and CENTER_TOL (a CAD that is not three-fold or
     mirror-symmetric) is left out, and said: its images are only seeds and
     a widening of the crank envelope, so the search goes on without them."""

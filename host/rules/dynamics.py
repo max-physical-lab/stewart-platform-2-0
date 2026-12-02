@@ -4,7 +4,7 @@
 
 The host plans motion within what the drives can do (host/rules/plan.py) and
 needs these where the platform is. It reads them off its own copy of the
-MuJoCo model (stewart.xml (generated in web/assets/), the drive inertia as the cranks'
+MuJoCo model (stewart XML (generated in web/assets/), the drive inertia as the cranks'
 armature as plant/plant.py builds it; no ball): the tree's mass matrix
 and bias forces, reduced onto the cranks through the loop closures.
 
@@ -48,7 +48,7 @@ from hw.params import drive
 from plant.plant import ASSETS
 from hw.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
 
-CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig.json)
+CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig JSON)
 ITERS = 20  # Gauss–Newton steps from one start
 RCOND = 1e-10  # Jc_o's singular values below this (relative) are its null space
 SI = np.array([1e-3] * 3 + [np.pi / 180] * 3)  # pose unit -> m, rad

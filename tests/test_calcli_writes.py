@@ -33,7 +33,7 @@ GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1
 
 @pytest.fixture(autouse=True)
 def state(tmp_path, monkeypatch):
-    """The state dir is temporary, and the calibration the hub reads (SP2_CALIBRATION) is each test's cal.json: the file the guard covers."""
+    """The state dir is temporary, and the calibration the hub reads (SP2_CALIBRATION) is each test's cal JSON: the file the guard covers."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
 

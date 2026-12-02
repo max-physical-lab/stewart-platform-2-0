@@ -1,7 +1,7 @@
 // The pages' placements for the Python tests (tests/test_web_fk.py):
-//   node tests/fk_place.mjs rig.json '[[pose, joints], …]'
+//   node tests/fk_place.mjs rig JSON '[[pose, joints], …]'
 //     -> [{part id: {R, t}}, …], every part where the page draws it (hwc's tree FK over the v1 adapter: fk.js placeParts, rigv1.js fromRigV1);
-//   node tests/fk_place.mjs rig.json '[pose, …]' bolted
+//   node tests/fk_place.mjs rig JSON '[pose, …]' bolted
 //     -> [{plate, mounts}, …], the plate and its bolted mounts from the pose alone (placement.js bolted).
 import { readFileSync } from 'node:fs';
 import { placeParts } from 'hwc/shared/kin/fk.js';

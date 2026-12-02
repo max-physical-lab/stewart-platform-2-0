@@ -1,4 +1,4 @@
-"""host/cal/homing.py, level.py, calibrate.py on the kinematics alone (no plant): a hidden zero error z, 'the plate
+"""host/cal/homing.py, level.py, host/cal/calibrate.py on the kinematics alone (no plant): a hidden zero error z, 'the plate
 stood level at this setpoint' rows with the hold's own noise, the zero error back and what it leaves."""
 
 import numpy as np

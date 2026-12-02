@@ -1,10 +1,10 @@
-"""The pair check of the built assets: rig.json and stewart.xml must close together. It loads MuJoCo and the host's dynamics, so it lives
+"""The pair check of the built assets: rig JSON and stewart XML must close together. It loads MuJoCo and the host's dynamics, so it lives
 above both and runs as its own command after the leaf judge (source/assetsfresh.py, which must not load them):
 
     uv run python -m host.tools.assetspair   # 0 fresh and paired | 1 stale or mixed: a line on stderr per refusal | 2 a crash
 
 felix-run asks it before shipping a checkout's assets; the deploy and the harvest ask only the leaf judge. Built from different builds
-(a mixed pair: felix's rig with this checkout's stewart.xml) each closes alone, but not together. At the zero pose, with the cranks from
+(a mixed pair: felix's rig with this checkout's stewart XML) each closes alone, but not together. At the zero pose, with the cranks from
 the IK and every passive joint at its layout (host/rules/dynamics.py: every loop closes at pose 0), a matched pair's mounts meet their sockets
 to ~0; the check allows TOL_MM. Nothing is closed by a solver: a solver would absorb a few mm and hide the mismatch.
 """
@@ -23,7 +23,7 @@ TOL_MM = 0.01  # a mount misses its socket at the zero pose by more than this: t
 
 def pair_gap(assets: Path) -> float:
     """The largest mount-to-socket gap (mm) of any leg at the zero pose, the cranks from the IK and each passive joint at its
-    layout (host/rules/dynamics.py's own model of the loops): a Dynamics built on rig.json and stewart.xml, read, not closed."""
+    layout (host/rules/dynamics.py's own model of the loops): a Dynamics built on rig JSON and stewart XML, read, not closed."""
     import mujoco  # the model's own libraries, loaded only for the pair check
     import numpy as np
 
@@ -48,7 +48,7 @@ def pair_gap(assets: Path) -> float:
 
 
 def pair_fault(assets: Path) -> str | None:
-    """None when rig.json and stewart.xml close together at the zero pose; else the reason (a mixed pair, or a pair that does not load)."""
+    """None when rig JSON and stewart XML close together at the zero pose; else the reason (a mixed pair, or a pair that does not load)."""
     try:
         gap = pair_gap(assets)
     except Exception as e:  # noqa: BLE001 a pair that does not load as one model is not a pair

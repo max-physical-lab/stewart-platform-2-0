@@ -1,4 +1,4 @@
-"""The balancer's tilt cap at home (control/envelope.py -> motion_space.json
+"""The balancer's tilt cap at home (control/envelope.py -> motion_space JSON
 home.balance): its poses are the balancer's, the sampled cap is where the
 binding direction stops, and the cap consumers read is the cone certified below it. Needs the built assets
 (`npm run space`)."""

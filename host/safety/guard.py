@@ -20,7 +20,7 @@ geometry is certified before execution and timing only chooses when:
   unanchored, the next target starts it anew; a move under the stream holds
   its targets until it ends (host/session/streammode.py). The stream filter's path
   between two certified poses is not a straight line while it turns
-  (ASSUMED within the space's margin, motion_space.json `margin`).
+  (ASSUMED within the space's margin, motion_space JSON `margin`).
 - move: the straight line from the setpoint on the same fast wall, at Go
   (and the way home a Script run or Balance plans first); a move that stops
   short is refused, with how far it gets. One wall decides every commanded
@@ -91,7 +91,7 @@ class _Band(TypedDict):  # an axis's or a crank's range (deg, mm)
     max: float
 
 
-class _Motion(TypedDict):  # the keys of motion_space.json (generated in web/assets/) the guard reads (space/ certifies the file)
+class _Motion(TypedDict):  # the keys of motion_space JSON (generated in web/assets/) the guard reads (space/ certifies the file)
     home: _Home
     extents: list[_Band]
     crank: list[_Band]

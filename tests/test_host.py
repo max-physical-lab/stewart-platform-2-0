@@ -39,7 +39,7 @@ def test_a_streamed_pose_is_reached_and_read_back_by_the_encoders():
     host.mode = Follow(lambda t: target * min(1.0, t / 0.2))
     run = Runner(host, m)
     run.advance(p.t + 0.5)
-    # the servos' P droop under the plate's weight: 0.084 mm in z, ≤ 0.003 elsewhere (servo.json's fit; the same on the Python and
+    # the servos' P droop under the plate's weight: 0.084 mm in z, ≤ 0.003 elsewhere (servo JSON's fit; the same on the Python and
     # the C firmware, measured 12-01): it is the plant's, not the delivery's
     assert np.abs(p.pose() - target).max() < 0.1
     assert np.abs(host.measured() - p.pose()).max() < 0.1

@@ -52,7 +52,7 @@ class FakeWorker:
 
 
 PLAN = SimpleNamespace(T=2.0, Tmin=1.0, binding="speed")
-TWIN_RIG = {"twin": "rig"}  # the session twin's rig (identified when calibrated): the way home is planned on it, not on rig.json
+TWIN_RIG = {"twin": "rig"}  # the session twin's rig (identified when calibrated): the way home is planned on it, not on rig JSON
 
 
 def _work(record_frames: list, live_ref: dict):

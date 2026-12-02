@@ -79,7 +79,7 @@ PAST_DEG = 1.0  # how far past its R1 stop the IK must take a leg for the test's
 
 
 def _past(sol, table, by: float = 0.0) -> set[str]:
-    """The R1 joints the IK solution takes more than `by` degrees past their stop (joint_limits.json)."""
+    """The R1 joints the IK solution takes more than `by` degrees past their stop (joint_limits JSON)."""
     return {f"R1{leg}" for leg, q in enumerate(sol["q"])
             if (row := table[leg][2])
             and ((row["max"] and math.degrees(q[2]) > row["max"]["q"] + by)

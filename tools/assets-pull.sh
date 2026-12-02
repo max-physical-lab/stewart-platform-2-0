@@ -3,7 +3,7 @@
 # the other Mac's main-checkout copies, when the local ones are stale or missing and the other Mac's are fresh for THIS checkout's code.
 # Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
 # the build's input hashes, the delivery; it reads four small files, so a stale copy costs seconds). Only a copy the leaf judge accepts is
-# fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig.json and stewart.xml close together). The whole copy
+# fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig JSON and stewart XML close together). The whole copy
 # is unpacked into a staging dir under design/out/ and renamed into place (the same volume). Before the swap the local copy is judged again
 # (a build or another run may have made it fresh meanwhile: kept), and no swap happens while a job of the lane on this Mac runs in this
 # checkout (it may read the products across the two renames). A move that fails puts back what this run moved and exits 71 (a move that

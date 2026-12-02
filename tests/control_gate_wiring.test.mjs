@@ -7,7 +7,7 @@ import { laneFor } from './control_lane.mjs';
 //  - every bindLock's key is the verb of the command it guards (the tag's verb, or the cmd.run's), or pinned as unverifiable (UNVERIFIED);
 //  - bindLock is called at exactly the pinned sites per file; every raw send( is pinned (RAW_SENDS) with its reason;
 //  - every bindLock takes the page's gate (the identifier gate, never a fresh openGate()); openGate() is a parameter default only;
-//  - main.js gives the power card its two reasons, Enable's and Release's (power.enable, power.release).
+//  - web/control/main.js gives the power card its two reasons, Enable's and Release's (power.enable, power.release).
 // Pins are by file, enclosing function and verb, never by line: an edit that moves code does not break the suite.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';

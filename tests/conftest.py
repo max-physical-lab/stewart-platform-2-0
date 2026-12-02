@@ -198,7 +198,7 @@ def platform_ik(rig_json):
 
 @pytest.fixture(scope="session")
 def glb_vertices() -> dict:
-    """The viewer's meshes (model.glb): part id -> (n, 3) vertices, CAD mm."""
+    """The viewer's meshes (model GLB): part id -> (n, 3) vertices, CAD mm."""
     data = _built("model.glb").read_bytes()
     _, _, length = struct.unpack_from("<4sII", data, 0)
     off, chunks = 12, {}

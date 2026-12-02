@@ -78,7 +78,7 @@ export function callsOf(src) {
 // does the file have a call that can run whose text is `pin` (whitespace-normalized, the whole call)
 export const callRuns = (rel, pin) => callsOf(readFileSync(new URL(rel, CONTROL), 'utf8')).includes(norm(pin));
 
-// the lines of a file where a wire message is built or sent (1-based): see sites_new.mjs for the forms
+// the lines of a file where a wire message is built or sent (1-based): see the sites script for the forms
 const SENDERS = new Set(['send', 'sendVerb', 'out', 'act', 'sim', 'command', 'verbMsg']);
 const calleeName = (c) => (c.type === 'Identifier' ? c.name : c.type === 'MemberExpression' && !c.computed && c.property.type === 'Identifier' ? c.property.name : null);
 // a property's key as a word: 'type' for a plain, quoted or shorthand key, and for a computed key that folds to it; '?' when a variable decides

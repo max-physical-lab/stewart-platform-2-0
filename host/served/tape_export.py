@@ -69,7 +69,7 @@ def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_
 
 
 def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
-    """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig.json; hwc.run.write: a NaN or
+    """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig JSON; hwc.run.write: a NaN or
     inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
     again. The one writer of the replay page's runs."""
     robot = robotjson.robot_of(rig_of() if rig is None else rig)

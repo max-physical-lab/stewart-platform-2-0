@@ -12,8 +12,8 @@
     uv run python -m host.tools.calcli [--path P] [--rig R] show      what the identified-legs file holds, or that there is none (CAD)
 
 Every write names its --by (in the rev's reason; the store records this host and pid). `restamp` moves the geometry stamp to the rig's
-numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig.json (default:
-rig.json (generated in web/assets/), core/rig.py rig_of). Nothing here opens a serial port. Every write goes through CalStore, which refuses it while a hub holds this calibration file
+numbers. `restore` takes the rev `status` showed (--expect-rev) and is refused if the file moved since. `--rig` is rig JSON (default:
+rig JSON (generated in web/assets/), core/rig.py rig_of). Nothing here opens a serial port. Every write goes through CalStore, which refuses it while a hub holds this calibration file
 (the hub's marker beside it, CalStore.held_path): the hub has the calibration in memory, so its calrun.* verbs are the write then."""
 
 from __future__ import annotations
@@ -53,11 +53,11 @@ def _print_diff(d: dict) -> None:
 
 
 def _rig(path: Path | None) -> dict | None:
-    """rig.json: the given file, else the assets' (the geometry the host's own real link is checked against). None when the assets are not
+    """rig JSON: the given file, else the assets' (the geometry the host's own real link is checked against). None when the assets are not
     built: status says so, restamp refuses (a stamp needs a rig to take)."""
     try:
         return json.loads(path.read_text(encoding="utf-8")) if path is not None else rig_of()
-    except OSError:  # (a missing rig.json, given or default: status and restamp say so instead of a traceback)
+    except OSError:  # (a missing rig JSON, given or default: status and restamp say so instead of a traceback)
         return None
 
 

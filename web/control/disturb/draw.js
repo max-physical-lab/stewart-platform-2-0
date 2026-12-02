@@ -10,11 +10,11 @@ import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 
 const PULSE = policy.disturb.pulseMs; // ms a tap's ring takes to fade
-const ARC_SHARE = 0.9; // the couple's arc radius, of the plate's radius (rig.json)
+const ARC_SHARE = 0.9; // the couple's arc radius, of the plate's radius (rig JSON)
 const HIT_BASE = 0.3, HIT_FULL = 1; // a tap's arrow, of the plate's radius: at nothing, and at the full impulse
 const SURFACE = { force: '--accent', ball: '--pose-roll', base: '--sky', torque: '--pose-yaw' }; // the colour of each thing acted on
 
-// rig: rig.json (the plate's centre and radius); limits: hello.sim.disturb.limits (per shape, then target)
+// rig: rig JSON (the plate's centre and radius); limits: hello.sim.disturb.limits (per shape, then target)
 export function makeLoads(v, rig, limits = {}) {
   const { THREE } = v, center = rig.platform.center, radius = rig.platform.radius;
   const root = new THREE.Group();

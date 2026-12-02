@@ -173,7 +173,7 @@ test('a reconnect (hello: home, then the mode set again) forgets the host\'s ans
   assert.equal(calls.asked.length, n); // nothing asked yet: the redraw does
   assert.equal(calls.ask.length, asks); // nor its walls
   p.home(HOME);
-  p.redraw(); // … and main.js sets the mode again
+  p.redraw(); // … and web/control/main.js sets the mode again
   await tick();
   assert.equal(calls.asked.length, n + 1); // asked anew, once
   assert.equal(calls.ask.length, asks + 1); // its walls, once

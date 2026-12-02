@@ -5,7 +5,7 @@ two cannot disagree on the mechanism (docs/bringup.md §4.2 Apply). No file: the
     uv run python -m host.tools.calcli [--path P] [--rig R] export   REAL's accepted fit (the calibration file) -> core/paths.identified_path()
     uv run python -m host.tools.calcli [--path P] [--rig R] show     what the file holds, or that there is none (CAD)
 
-The file carries the CAD geometry stamp (host/link/calgeom.py `geom_of`) it was fitted against: a rig.json that has changed since is
+The file carries the CAD geometry stamp (host/link/calgeom.py `geom_of`) it was fitted against: a rig JSON that has changed since is
 refused, not silently applied to a different CAD.
 """
 
@@ -47,7 +47,7 @@ def export(store: Path | None = None, out: Path | None = None, rig: dict | None 
 
 def load(rig: dict, path: Path | None = None) -> dict | None:
     """{"legs": the identified legs (66, kin/mech.py), "source": where they came from} of the file at `path` (default: paths.identified_path()),
-    or None if there is none. `rig` is CAD's rig.json: refused (ValueError) if the file was fitted against another geometry, or is not a
+    or None if there is none. `rig` is CAD's rig JSON: refused (ValueError) if the file was fitted against another geometry, or is not a
     file of this format."""
     dst = Path(path) if path is not None else paths.identified_path()
     if not dst.exists():

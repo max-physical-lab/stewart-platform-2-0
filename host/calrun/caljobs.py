@@ -220,7 +220,7 @@ def fit(step: str, recs: str) -> dict:
     return job.view()
 
 
-# ---- a bring-up step's analysis (calrun.step.run): validate is the sim-vs-real fidelity gate; its verdict goes into the store ----
+# ---- a bring-up step's analysis (calrun STEP.run): validate is the sim-vs-real fidelity gate; its verdict goes into the store ----
 STEP_RUNS = ("validate",)  # the steps run as jobs (the catalog's enum): ident.validate's one command
 STEP_GB = 4.0  # GB the validate lane is given (lane.sh -m): the sim's recording of the dossier's twin, as the fit lane
 
@@ -235,7 +235,7 @@ def step_argv(step: str, dossier: str) -> list[str]:
 
 
 def step_run(step: str, name: str) -> dict:
-    """calrun.step.run: the analysis of the named dossier (a slug under the board directory). One job at a time (Jobs.start refuses)."""
+    """calrun STEP.run: the analysis of the named dossier (a slug under the board directory). One job at a time (Jobs.start refuses)."""
     if not paths.RECORD_NAME.match(name):
         raise ValueError("calrun.step.run: name: a dossier's name")
     _no_lens_under_way("calrun.step.run")

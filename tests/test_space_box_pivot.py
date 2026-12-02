@@ -11,7 +11,7 @@ from space.project import ball_measure
 from tests.built import home as built_home
 from space.runtime import server
 
-C = np.array([0.0, 0.0, 72.8704])  # golf's pivot (motion_space.json home.balance), mm
+C = np.array([0.0, 0.0, 72.8704])  # golf's pivot (motion_space JSON home.balance), mm
 HOME = np.array([0.0, 0.0, 30.0, 0.0, 0.0, 0.0])
 
 

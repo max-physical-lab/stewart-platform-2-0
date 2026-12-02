@@ -66,7 +66,7 @@ def test_imports(name: str) -> None:
 
 
 def test_every_tracked_module_is_walked() -> None:
-    """The walk misses a directory without __init__.py, or a package it could not enter: nothing tracked may escape."""
+    """The walk misses a directory without package __init__ file, or a package it could not enter: nothing tracked may escape."""
     walked = set(modules())
     files = tracked_py()
     tops = {f.parts[0] for f in files} - set(NOT_PACKAGES)

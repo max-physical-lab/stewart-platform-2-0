@@ -1,6 +1,6 @@
 // The view cube's input (viewcube.js builds the cube): a press on a cell turns the view to that cell when released, a drag past
 // DRAG px orbits from the view the press started at (no turn on its release), and the keyboard on the focused cube steps the
-// 26 views by its arrow keys (a held key steps once per turn) and goes home on Home. The orbit is camera.js's {controls, look,
+// 26 views by its arrow keys (a held key steps once per turn) and goes home on Home. The orbit is hwc/web/operator/camera.js's {controls, look,
 // now, aim, turning, home, stop}; this module only reads the pointer and the keys and calls it (the geometry: viewcube-geom.js).
 import { EL_MAX, FACES, KEY_STEP, cellDir, nextView, viewOf } from './viewcube-geom.js';
 

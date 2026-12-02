@@ -1,6 +1,6 @@
 // The data of control_window_api.test.mjs (Phase 0b, pinned, no behaviour). Generated once from build() and reviewed; each table is
 // the reference the test compares with, so a change to any of them is a change to the page's window API and goes in the same commit.
-// SNAPSHOT: each object build() leaves (and each nested object main.js reaches): its members, own and inherited, with their kinds.
+// SNAPSHOT: each object build() leaves (and each nested object web/control/main.js reaches): its members, own and inherited, with their kinds.
 // API: the object build() returns, in its order. UNITS: build()'s units in source order (see control_window_reach.mjs); a bus.add unit
 // lists its stages and the calls of each. DESK, DESK_TABS, DESK_WIN: the members of the desk, of desk.tabs and of a desk window.
 // EVENTS: the event types the page's listeners are registered for. CONSUMERS, CONSUMER_WINDOWS: the window objects other modules are
@@ -49,7 +49,7 @@ export const SNAPSHOT = {
   'catcher.card.win': ['body:object', 'root:object', 'show:function', 'size:function'],
 };
 
-// ---- the object build() returns (main.js:271-288), in order: start.js calls each ----
+// ---- the object build() returns (web/control/main.js:271-288), in order: start.js calls each ----
 // the top-level names of build() that are data, not windows (not snapshotted)
 // top-level names of build() that are not windows: data, and functions (sample: instruments.js's). twin and ball are null here (the Both
 // view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
@@ -98,7 +98,7 @@ export const UNITS = {
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (page.js)
+    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
     'target.sentOwn',
     'cmd.run',
     'refusals.refused',
@@ -107,7 +107,7 @@ export const UNITS = {
     'pose.decided',
     'posePanel',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (page.js)
+    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
     'ask',
     'ghost.show',
     'inspect.onPose',
@@ -139,7 +139,7 @@ export const UNITS = {
     'pick.sync',
     'scriptCard',
     'targetReason.lane',
-    'modeOf', // the lane's visible() reads the mode (page.js)
+    'modeOf', // the lane's visible() reads the mode (web/control/page.js)
     'modeSwitch',
     'has',
     'modeList',

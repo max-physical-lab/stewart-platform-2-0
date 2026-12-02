@@ -73,7 +73,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         f->bus_fault_n = offs;
     }
     static const double zero[FW_N];
-    fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration.json "zero") */
+    fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration JSON "zero") */
     f->use_turns = true;
     f->cfg_crc = crc;
     int n[FW_NB] = {0};

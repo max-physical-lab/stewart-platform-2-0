@@ -5,7 +5,7 @@ one inertia, reflected through the stage losses (twin/massmodel.py gearbox, the
 port of the retired JS mechModel, held to its recorded output):
     τ_crank = η·N·(τ_m − J·N·q̈)
 Densities and the stage efficiency come from twin/materials.json, the
-rotor inertia J0 from servo.json (the torque ceiling is J0·A_MAX).
+rotor inertia J0 from servo JSON (the torque ceiling is J0·A_MAX).
 """
 
 from __future__ import annotations

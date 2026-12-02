@@ -127,7 +127,7 @@ def test_the_pool_gives_the_serial_box():
 
 
 def test_boxrun_writes_its_asset(tmp_path):
-    """space/boxrun.py main end to end on one axis: the box.json it writes loads (the write came after a 1.7 h run
+    """space/boxrun.py main end to end on one axis: the box JSON it writes loads (the write came after a 1.7 h run
     and failed on a mappingproxy, 2026-10-21; nothing had run main whole before)."""
     import json
 

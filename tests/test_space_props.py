@@ -1,4 +1,4 @@
-"""The motion space's properties (ce37fe91^:tests/{space,error}.test.mjs
+"""The motion space's properties (ce37fe91^:tests/{space,error}
 ported, live on space/): the probe decides exactly what check() reports, the
 partner tables replace their pairs' meshes, a walk stops before the first
 violation it samples in steps that cannot skip a contact, and the machine's

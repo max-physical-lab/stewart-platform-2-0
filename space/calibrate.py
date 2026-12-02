@@ -22,7 +22,7 @@ the current space's paths, evals/carried.json, 1.5× each task's end, 612
 samples a pose); give older spaces' <state>/space_tasks.json too. Pairs:
 the ones listed above, not every pair the probe reads.
 
-    uv run python -m space.calibrate [tasks.json …] [--extra evals/carried.json] [--beyond 1.5] [--n 200]
+    uv run python -m space.calibrate [tasks JSON …] [--extra evals/carried.json] [--beyond 1.5] [--n 200]
                                      [--step 5] [--workers N]
 """
 

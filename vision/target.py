@@ -12,7 +12,7 @@ hw/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, s
 stuck below the plate, printed face down, seen through the cover only.
 
 Board coordinates are OpenCV's (x along the printed rows, y down the printed sheet, origin the board's corner); seen from the
-camera (image x = world +X, image down = world +Y: rig.json camera right/up) they map to the plate frame as x -> +X, y -> +Y,
+camera (image x = world +X, image down = world +Y: rig JSON camera right/up) they map to the plate frame as x -> +X, y -> +Y,
 centered: `nominal` is that placement, the fitted one is (x, y, yaw, scale) about it.
 """
 

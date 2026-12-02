@@ -1,7 +1,7 @@
 """What the validation reads: a directory of one machine's logs, the same files from the real machine (a `Recorder` on the
 live host, host/tapes/runlog.py) and from the simulated one (ident/record.py). Nothing here touches the sim stack.
 
-  cal.json            Cal (host/cal/calibrate.py): the zero error the host trims by (absent: none)
+  cal JSON            Cal (host/cal/calibrate.py): the zero error the host trims by (absent: none)
   servo.npz           Run of the `host.rules.excite` stream (docs/bringup.md §3)
   latency.npz         Run of the `latency.excite` stream with the markers on (§4)
   script_<name>.npz   Run of a host script (host/session/scripts.py), `suite.scripted`, markers on (§6)

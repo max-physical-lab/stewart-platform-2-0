@@ -42,7 +42,7 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
 
 
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
-    """A firmware commit makes delivery.json stale: the gate says so once (before, every plant test errored)."""
+    """A firmware commit makes delivery JSON stale: the gate says so once (before, every plant test errored)."""
     def refuse(path=None):
         raise RuntimeError("delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
@@ -75,7 +75,7 @@ def test_cli_exit_status_and_one_line(ok, monkeypatch, capsys):
 
 
 def test_a_drifted_motion_space_signature_refuses_in_the_gate_and_the_plant_alike(ok, monkeypatch, tmp_path, capsys):
-    """The rig, catalog or joint tables moved on since motion_space.json was computed: the push gate's main() exits 1 with the line the
+    """The rig, catalog or joint tables moved on since motion_space JSON was computed: the push gate's main() exits 1 with the line the
     Plant's admit() raises (plant/fresh.py), so both ask the same judgement."""
     from plant.fresh import admit
     xml = tmp_path / "stewart.xml"

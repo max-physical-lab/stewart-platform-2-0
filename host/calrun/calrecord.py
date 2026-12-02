@@ -1,5 +1,5 @@
 """calrun.record: one bring-up step recorded through the hub, into the calibration's `runs/` folder, in the
-form ident's analysers read (ident/step_*.py RECIPE). The analysis is not here: `calrun.step.run` reads what this wrote.
+form ident's analysers read (ident/step_*.py RECIPE). The analysis is not here: `calrun STEP.run` reads what this wrote.
 
 RECORDABLE is the table: each step, its stage (a = the platform's first recordings, b = the excite through the script path,
 c = the camera, d = the trial), the files it leaves, and the recorder that makes them (None: not recordable yet, with the reason).
@@ -128,7 +128,7 @@ def _rest(s, timeout: float = 20.0) -> None:
 
 def h5(live, page, msg: dict) -> dict:
     """One repeat of the H5 back-drive test (ident/step_can.py RECIPE_H5): plate at home, drives on, read home, release, read the landing once
-    it rests. Each call is one repeat and appends to the run's h5.json; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
+    it rests. Each call is one repeat and appends to the run's h5 JSON; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
     import numpy as np
 
     s = session_of(live)

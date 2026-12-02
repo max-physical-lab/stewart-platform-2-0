@@ -314,7 +314,7 @@ test('an E-stop is not shown by a frame that shows the drives enabling (on or en
   assert.equal(s.get('power.stop').state, 'shown');
 });
 
-// Round 3 (reviewer stopcue.mjs, step 5): the E-stop's unanswered cue clears when a frame shows the machine stopped, whatever the entry
+// Round 3 (reviewer the stop-cue review, step 5): the E-stop's unanswered cue clears when a frame shows the machine stopped, whatever the entry
 // state (asking | timeout | refused). "Stopped" is the host's own set: powerrules STATES enable guard ("off", "stopped"), the states a
 // machine stops in; a transitional state (enabling, clearing, booting) is not stopped.
 test('E-stop: a frame showing the machine stopped confirms the Stop from timeout and from refused (the cue clears)', () => {

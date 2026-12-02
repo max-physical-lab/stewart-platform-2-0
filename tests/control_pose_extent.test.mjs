@@ -35,7 +35,7 @@ test('a complete reach after a partial one moves the box', () => {
   assert.deepEqual(asks.at(-1), [WIDER[0], WIDER[1]]);
 });
 
-// A partial or null reach at BOOT (the first hello, main.js) must not throw either: the panel starts on a zero-width track at home
+// A partial or null reach at BOOT (the first hello, web/control/main.js) must not throw either: the panel starts on a zero-width track at home
 // until a usable reach comes, and the ranges box stays finite (no NaN slider span).
 const NULL_AXIS = [FULL[0], null];
 const NAN_END = [[-10, -5, -5, -5, -5, NaN], FULL[1]];
