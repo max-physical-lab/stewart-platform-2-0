@@ -1,0 +1,70 @@
+{
+  "base": "http://127.0.0.1:8819",
+  "shots": [
+    {
+      "name": "desk-1440-light",
+      "viewport": "1440x900",
+      "scheme": "light",
+      "phone": false,
+      "bodyBg": "rgb(217, 218, 214)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "desk-1440-dark",
+      "viewport": "1440x900",
+      "scheme": "dark",
+      "phone": false,
+      "bodyBg": "rgb(20, 21, 24)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "desk-800-light",
+      "viewport": "800x600",
+      "scheme": "light",
+      "phone": false,
+      "bodyBg": "rgb(217, 218, 214)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "desk-800-dark",
+      "viewport": "800x600",
+      "scheme": "dark",
+      "phone": false,
+      "bodyBg": "rgb(20, 21, 24)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "pitcher-disturb-800-light",
+      "viewport": "800x600",
+      "scheme": "light",
+      "phone": false,
+      "bodyBg": "rgb(217, 218, 214)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "pitcher-disturb-800-dark",
+      "viewport": "800x600",
+      "scheme": "dark",
+      "phone": false,
+      "bodyBg": "rgb(20, 21, 24)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "phone-390-light",
+      "viewport": "390x844",
+      "scheme": "light",
+      "phone": true,
+      "bodyBg": "rgb(217, 218, 214)",
+      "pageErrorsSoFar": 0
+    },
+    {
+      "name": "phone-390-dark",
+      "viewport": "390x844",
+      "scheme": "dark",
+      "phone": true,
+      "bodyBg": "rgb(20, 21, 24)",
+      "pageErrorsSoFar": 0
+    }
+  ],
+  "errors": []
+}

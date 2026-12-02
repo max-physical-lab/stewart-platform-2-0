@@ -441,3 +441,11 @@
 | 456 | ![](456-playground-pitcher-disturb-800-dark.jpg) | 同 455，dark：Pitcher 仍不可見、Disturb 只露右欄，載入列「first frame: no progress for 13 s」。 |
 | 457 | ![](457-playground-phone-390-light.jpg) | 手機 390×844 light（phone class 已套用）：頂部 SIM·emu／REAL／BOTH 三個切換被 console 卡蓋住下半（「drives off ·」列被截）；載入列蓋住 Monitor 區。POWER 與 POSE CONTROL 在下方可讀。 |
 | 458 | ![](458-playground-phone-390-dark.jpg) | 同 457，dark：同樣的頂列截斷與載入列覆蓋；「no progress for 16 s」。 |
+| 459 | ![](smoke-20261203-d50e93dd/desk-1440-light.jpg) | Playground 1440×900 light，修 #179–#182 後（d50e93dd）：載入列已消失，Pitcher、Disturb、POWER、POSE CONTROL、Now 皆在桌上，無覆蓋。 |
+| 460 | ![](smoke-20261203-d50e93dd/desk-1440-dark.jpg) | 同 459，dark。 |
+| 461 | ![](smoke-20261203-d50e93dd/desk-800-light.jpg) | 800×600 light：Components 與 SIM·emu／REAL／BOTH·real 切換分列兩行，切換不再被蓋住；console 卡在右上不蓋切換。 |
+| 462 | ![](smoke-20261203-d50e93dd/desk-800-dark.jpg) | 同 461，dark。Components 的淡色為滑鼠停在其上的 hover，非覆蓋。 |
+| 463 | ![](smoke-20261203-d50e93dd/pitcher-disturb-800-light.jpg) | Pitcher＋Disturb 放上桌（800×600 light）：Pitcher 完整可見；Disturb 因左欄放不下而最小化為標題列（⤢ 可再展開，無空間則說明並退回）。 |
+| 464 | ![](smoke-20261203-d50e93dd/pitcher-disturb-800-dark.jpg) | 同 463，dark。 |
+| 465 | ![](smoke-20261203-d50e93dd/phone-390-light.jpg) | 手機 390×844 light：三個切換完整顯示，console 在切換下方，不再截斷「drives off ·」。 |
+| 466 | ![](smoke-20261203-d50e93dd/phone-390-dark.jpg) | 同 465，dark。 |
