@@ -39,7 +39,7 @@ def test_an_unknown_action_is_refused_before_the_machine():
 
 def test_a_crank_action_goes_to_the_rig_under_its_lock_with_its_leg(monkeypatch):
     seen = []
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: seen.append((action, leg)))
+    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: seen.append((action, leg)))
     calls = []
     powerverb.power(crank_live(calls), {"type": "power", "action": "reboot", "leg": 3})
     powerverb.power(crank_live(calls), {"type": "power", "action": "release"})

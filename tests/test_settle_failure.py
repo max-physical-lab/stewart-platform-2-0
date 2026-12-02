@@ -64,7 +64,7 @@ def test_a_power_stop_whose_save_fails_still_brakes_and_is_refused_after(monkeyp
     eng = make_engine(calls)
     monkeypatch.setattr(calwrites, "save_zero", _boom)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
-    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
+    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None, epoch=None: e.do_stop("operator (page)"))
     live = power_live(eng)
     with pytest.raises(ValueError, match="not saved"):
         powerverb.power(cast(Any, live), {"type": "power", "action": "stop"})
@@ -99,7 +99,7 @@ def test_a_settle_that_raises_still_lets_the_stop_drop_the_ramp_and_brake(monkey
     eng2 = make_engine(calls)
     eng2.settle = bug
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
-    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
+    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None, epoch=None: e.do_stop("operator (page)"))
     with pytest.raises(RuntimeError):
         powerverb.power(cast(Any, power_live(eng2)), {"type": "power", "action": "stop"})
     assert "stop" in calls, "the power stop was skipped after the settle raised"

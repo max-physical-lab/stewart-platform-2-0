@@ -67,7 +67,7 @@ def _live(monkeypatch, eng: _Eng, start=None):
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "run", lambda live_, page, msg: powerverb.power(live_, msg))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
-    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.applied.append(action))
+    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None, epoch=None: e.applied.append(action))
     return live, said
 
 

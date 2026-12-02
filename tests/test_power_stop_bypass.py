@@ -35,7 +35,7 @@ def test_a_power_stop_during_a_zero_is_sent_without_waiting_for_the_engine_lock(
     live = power_live(crank)  # (the session's guard, a pass-through here)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
     applied: list[str] = []
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: applied.append(action))
+    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: applied.append(action))
 
     def zero_apply():  # a zero taken: the engine's lock held through a long I/O stretch (the seconds rezero spends)
         with lock:

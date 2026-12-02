@@ -108,8 +108,9 @@ def power(live, msg: dict) -> None:
                 live.crank.lock.release()
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
+        epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)
         with live.crank.lock:
-            rigverbs.crank_power(live.crank, action, leg)
+            rigverbs.crank_power(live.crank, action, leg, epoch)
         return
     if action == "stop":
         _platform_stop(live, leg)

@@ -39,7 +39,7 @@ def test_a_page_stop_is_admitted_and_sent_while_the_engine_lock_is_held(monkeypa
     live.vision = None  # (no Follow in this test: the Stop's close is a no-op)
     monkeypatch.setattr(realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
-    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg: applied.append(action))
+    monkeypatch.setattr(powerverb.rigverbs, "crank_power", lambda eng, action, leg, epoch=None: applied.append(action))
 
     release = threading.Event()
 

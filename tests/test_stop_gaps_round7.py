@@ -64,7 +64,7 @@ def test_a_power_stop_settles_a_trim_ramp_under_way_on_the_fast_path(monkeypatch
     _store_ok(monkeypatch)
     eng = _ramping(make_engine(calls), 2.0)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
-    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
+    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None, epoch=None: e.do_stop("operator (page)"))
     live = power_live(eng)
     powerverb.power(cast(Any, live), {"type": "power", "action": "stop"})
     assert np.allclose(eng.zero_deg, 2.0), "the fast-path power Stop did not settle the zero to the applied one"
@@ -78,7 +78,7 @@ def test_a_power_stop_that_waits_for_a_busy_lock_settles_the_trim_on_its_own_thr
     _store_ok(monkeypatch)
     eng = _ramping(make_engine(calls), 2.0)
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
-    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None: e.do_stop("operator (page)"))
+    monkeypatch.setattr(rigverbs, "crank_power", lambda e, action, leg=None, epoch=None: e.do_stop("operator (page)"))
     monkeypatch.setattr(powerverb, "STOP_WAIT_S", 0.05)
     held = threading.Event()
     release = threading.Event()
