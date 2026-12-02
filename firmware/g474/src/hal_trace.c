@@ -13,10 +13,11 @@
 #define TRN 1024U /* (the RAM the code in RAM leaves: 8 KB; a 4096-record ring no longer links) */
 #define TRC_DUMP TRN
 
-typedef struct {
+typedef struct __attribute__((packed)) { /* 9 bytes, not 12 (#174): the M4 stores and loads an unaligned word; 1024 aligned records overflowed RAM by 952 B */
     uint32_t t;
-    uint8_t kb, id, d0, d1, d2, pad[3];
+    uint8_t kb, id, d0, d1, d2;
 } trec;
+_Static_assert(sizeof(trec) == 9, "a trace record is 9 bytes: the ring's RAM budget assumes it");
 
 #define TRC_MAGIC 0x7AC3B00BU
 static trec ring[TRN] __attribute__((section(".noinit"))); /* not cleared by a reset: a stall's watchdog reset leaves what led to it */
