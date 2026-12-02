@@ -28,7 +28,7 @@ const NULL_OK = {
   'calibrate/vision.js calrun.vision.follow': 'the Follow switch: tag(follow.root, …), its words are the kit switch\'s',
   'catch/pitcher.js sim.kind': 'the kind selector: tag(kind.root, …), its options are the kit segs\'',
   'catch/pad.js sim.preview': 'the aim pad: an svg (aria-label \'aim the throw\'), not a button',
-  'console.js sim.timescale': 'the TIME slider: tag(sl.range, …), its name is the kit slider\'s label',
+  'console/rate.js sim.timescale': 'the TIME slider: tag(sl.range, …), its name is the kit slider\'s label',
   'disturb/guia.js sim.stream': 'the gesture grid: tag(grid.root, …), each tile\'s word is NAME[g] (see the Push test below)',
   'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',

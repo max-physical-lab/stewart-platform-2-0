@@ -92,7 +92,7 @@ const ALLOW_TEXT = {
     { fn: 'frame', lhs: 'put(delay)', rhs: "m.delay == null ? '–' : `${num(m.delay, 1)} ms`", why: 'the shadow delay readout (ms): a data cell of the comparison' },
     { fn: 'frame', lhs: 'put(btn)', rhs: "s && s.state !== 'off' ? 'shadow off' : 'shadow on'", why: 'the shadow toggle\'s label (shadow on / off): a control label' },
   ],
-  'console.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
+  'console/rate.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
   'disturb/card.js': [
     { fn: 'render', lhs: 'put(capNote)', rhs: "`${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`", why: 'the weight\'s cap readout (edits and the unit): a data readout of the card' },
     { fn: 'changed', lhs: 'put(where)', rhs: "k.on === 'torque' ? `about ${k.axis}` : k.on === 'base' ? `the table, along ${vec(dir, 2)}` : `at ${vec(at)} mm${dir ? `, along ${vec(dir, 2)}` : ''}`", why: 'the drag\'s where readout (about the axis, along the vector): a data readout' },

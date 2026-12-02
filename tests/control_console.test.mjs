@@ -262,3 +262,26 @@ test('a collapsed status line is visually hidden: out of flow, clipped to 1px, n
   assert.match(body, /height: 1px/);
   assert.doesNotMatch(body, /display: none|visibility: hidden/);
 });
+
+// the time scale's readout is hatched (class capped) from the ceiling up: at 4× on a machine whose ceiling is 4×, the readout is capped
+test('the time scale readout is capped from the ceiling up (log2 k at or past the ceiling)', () => {
+  const b = bar();
+  b.configure({ kMax: 64, disturb: false }, 'sim');
+  const out = [b.root, ...b.root.querySelectorAll('*')].find((n) => n.id === 'rate-out');
+  b.frame(4, 4); // the ceiling is log2(min(64, 4)) = 2: a rate of 4× is at it
+  assert.equal(out.classList.contains('capped'), true, 'at the ceiling: hatched');
+  b.frame(2, 4); // below it: not hatched
+  assert.equal(out.classList.contains('capped'), false, 'below the ceiling: not hatched');
+});
+
+// a hand on the time scale holds the slider: a frame's rate does not move it until the hand is off
+test('a hand on the time scale holds it: a frame does not move the slider or its readout', () => {
+  const b = bar();
+  b.configure({ kMax: 64, disturb: false }, 'sim');
+  const every2 = [b.root, ...b.root.querySelectorAll('*')];
+  const range = every2.find((n) => n.id === 'rate'), out = every2.find((n) => n.id === 'rate-out');
+  const before = [range.value, out.textContent];
+  range.dispatchEvent(new Event('pointerdown'));
+  b.frame(32, null); // the sim runs at 32×: the slider would go to it, unless held
+  assert.deepEqual([range.value, out.textContent], before, 'held: the frame leaves the slider where the hand put it');
+});

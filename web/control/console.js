@@ -1,12 +1,12 @@
-// Size: 169 lines, over the 150 target (Phase 9 checked, kept whole): makeConsole is one card whose rows read the same state (acting, logMax,
-// top, kMax, held, why, said, toolSeg); each row's lock and words are closures over it.
+// Size: 138 lines, under the 150 target: makeConsole is one card whose rows read one state (acting, why, said, toolSeg); the TIME row
+// and its state (the rate, its ceiling, the hold) are console/rate.js, which this file calls only through configure and frame.
 // The control page's console (look/console.css): one fixed card at the top right, the same size and place whatever
 // happens — no control appears, moves or reflows when a lock, a refusal or a load comes; each has its own room. Its rows,
 // top to bottom, in the order a person reads a machine before touching it:
 //   head      which machine (machinepill.js: SIM blue | REAL red badge, name, its clock or its link)
 //   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
-//   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
+//   TIME      a sim's: Pause (pause.js), the time scale (console/rate.js)
 //   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D), and End loads at its end (the hands'
 //             loads: lit while one acts). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
 //   foot      the status (why the controls wait, else what a press was refused (say, 4 s), else ready: always there, the row's
@@ -16,12 +16,10 @@
 import { setVar } from './style.js';
 import { bindLock, relock } from './gate/bind.js';
 import { isAbsent, openGate } from './gate/gate.js';
-import { LO, ceiling, cut, rateText, settle } from './timescale.js';
 import { icon } from './disturb/gicons.js';
-import { slider } from 'hwc/ui/index.js';
-import { button, el, lockNode, num, put, seg, tag, toggle } from './ui.js';
+import { button, el, lockNode, seg, tag, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
-import { inflight } from './proto/inflight.js';
+import { makeRate } from './console/rate.js';
 import { notice } from './notice/index.js';
 import { policy } from './policy.js';
 
@@ -41,25 +39,9 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     attrs: { class: 'endloads' } }), 'sim.undisturb', 'disturb.off');
   bindLock(endLoads, gate, 'sim.undisturb', () => (acting ? null : NO_LOAD));
 
-  // ---- TIME (a sim's) ----
-  // the range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes
-  // settle() on each drag (the kit's limit: the user's values only), so the box and the host see the settled value
-  // the track's top, log2 of hello.sim.kMax (configure): declared before the slider whose limit reads it
-  let logMax = 2;
-  const sl = slider({ label: { text: 'time scale (log2)', hidden: true }, min: LO, max: 2, step: 0.01, value: 0, readout: 'none',
-    valuetext: (x) => rateText(2 ** x), attrs: { id: 'rate' }, limit: (x) => settle(x, logMax),
-    onInput: (x) => show_(2 ** x), onChange: (x) => ask(x) });
-  const rate = tag(sl.range, 'sim.timescale', 'bar.rate');
-  bindLock(rate, gate, 'sim.timescale'); // the TIME slider waits for the lease only (taken while paused)
-  const rateOut = el('output', { id: 'rate-out' }, '–'), rateMax = el('span', { class: 'muted' }, '');
-  let kMax = null, top = 2, held = false; // top: the ceiling, log2; held: a hand on it (the asked rate: proto/inflight.js)
-  const show_ = (k) => { put(rateOut, rateText(k)); rateOut.classList.toggle('capped', Math.log2(k) >= top - 1e-6); };
-  const ask = (v) => onRate(2 ** v); // the send begins the wait (inflight.js)
-  rate.addEventListener('pointerdown', () => { held = true; });
-  window.addEventListener('pointerup', () => { held = false; });
-  rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); });
-  const time = row('time', 'TIME', pause, rate, rateOut, rateMax);
-  time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)';
+  // ---- TIME (a sim's): the row and its state are console/rate.js ----
+  const timing = makeRate({ pause, onRate, gate });
+  const time = timing.row;
 
   // ---- TOOL (a sim's): what a press on the view does ----
   const toolBox = el('div', { class: 'tools' }); // Drag | Disturb: tools(router) fills it
@@ -144,26 +126,13 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     // hello.sim: {kMax, disturb} | null (a real machine: no time, no tool); kind: hello.kind (sim | emu | real)
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;
-      kMax = simInfo?.kMax ?? null;
-      time.hidden = world.hidden = !simInfo;
+      world.hidden = !simInfo;
       endLoads.hidden = !simInfo?.disturb;
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolSeg) toolSeg.button('disturb').hidden = !simInfo?.disturb;
-      if (!kMax) return;
-      logMax = Math.log2(kMax);
-      sl.span(LO, logMax);
-      inflight.drop('sim.timescale');
+      timing.configure(simInfo);
     },
-    // every frame of a simulation: k the session's timescale, rtMax its ceiling (null: not measured yet)
-    frame(k, rtMax) {
-      if (!kMax) return;
-      top = ceiling(kMax, rtMax);
-      setVar(rate, '--cut', `${num(cut(top, logMax), 1)}%`);
-      put(rateMax, rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`);
-      if (held) return;
-      const want = Math.min(logMax, Math.log2(inflight.askedValues('sim.timescale')?.k ?? k));
-      if (Math.abs(sl.get() - want) > 1e-6) sl.set(want);
-      show_(2 ** want);
-    },
+    // every frame of a simulation (console/rate.js): k the session's timescale, rtMax its ceiling (null: not measured yet)
+    frame: timing.frame,
   };
 }

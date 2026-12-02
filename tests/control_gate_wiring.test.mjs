@@ -125,7 +125,7 @@ const verbOfBound = (first) => {
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 2, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'compare/window.js': 1,
-  'console.js': 2, 'disturb/card.js': 1, 'panels/legs.js': 5, 'power.js': 1, 'scriptcard.js': 2,
+  'console.js': 1, 'console/rate.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'power.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
@@ -133,7 +133,7 @@ const UNVERIFIED = {
   'calibrate/legs.js::calrun.zero.apply': 'the legs card\'s zero button: its builder sends calrun.zero.apply',
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
   'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
-  'console.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
+  'console/rate.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
   'console.js::sim.undisturb': 'End loads: its node is built and tagged in console.js (a variable here); its press is onEndLoads (page.js: disturbs.stopAll, the card\'s endAll, EXEMPT)',
   'panels/legs.js::script': 'arrive, roundtrip: the legs panel\'s startCmd sends script (bound where built)',
   'panels/legs.js::move': 'move all: the legs panel\'s moveCmd sends move (bound where built)',

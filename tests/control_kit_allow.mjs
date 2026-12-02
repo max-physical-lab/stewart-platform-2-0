@@ -20,7 +20,7 @@ export const ALLOW = {
     { kind: "attr key", text: "title: 'the drives\\' run current (calrun.current: drives off)'",
       why: "the Run current label: a text wrapper around the kit's field, not a control; its title is the drives' current" },
   ],
-  "web/control/console.js": [
+  "web/control/console/rate.js": [
     { kind: "clickable", text: "rate.addEventListener('dblclick', () => { const v = Math.min(0, logMax); sl.set(v); show_(2 ** v); ask(v); })",
       why: "the TIME track's double-click sets 1× (or, when this computer cannot run 1×, its fastest: Math.min(0, logMax)); the kit slider has no reset control. The keyboard path is slow, stated plainly: the range's arrow keys step 0.01 log2 per press and Home goes to the range minimum, not to 1×, so a key reaches 1× only by many presses. A visible 1× button was not added: the tag rule allows one control per verb and widget (sim.timescale, bar.rate, the slider's), so a button would break it" },
     { kind: "title write", text: "time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)'",
