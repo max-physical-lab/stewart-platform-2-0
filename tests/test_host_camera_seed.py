@@ -131,6 +131,8 @@ def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age(
 
 
 class _Machine:
+    zeros_unverified = None  # (the zeros are checked)
+
     def status(self):
         return SimpleNamespace(state="on")
 
@@ -140,23 +142,39 @@ def _session(host):
     s: Any = object.__new__(Session)  # (a stub: its attributes are set here, not by its constructor)
     s.machine, s.host = _Machine(), host
     s.runner = SimpleNamespace(lock=threading.Lock(), rate=800.0)
-    s.ready = lambda: (SimpleNamespace(signature="sig", home=ZERO.copy()), None)
+    s.ready = lambda: (SimpleNamespace(signature="sig", home=ZERO.copy(), rig=None), None)
     return s
 
 
-def _live(s, monkeypatch):
-    """A served live for realmove.start: certification stubbed (its worker is a process); `_ask` records the start it was given."""
-    asked = {}
+class _FakeWorker:
+    """The certify worker (a process in production): its calls are `_ask`'s, stubbed; cancel is what a Stop asks of it."""
 
-    def ask(walks, name, start, target, rate, speed, watch=None):
+    def __init__(self):
+        self.cancelled: list = []
+
+    def cancel(self, f):
+        self.cancelled.append(f)
+
+
+def _live(s, monkeypatch):
+    """A served live for realmove.start, the real Watch and the real `watch.worker =` assignment: only the worker (a process) and `_ask`
+    (its call) are stubbed. `_ask` records the start it was given and the Watch's worker at that moment (set before the call; the Watch is
+    created before the worker exists, so `worker` is None until `certify.worker` returns)."""
+    asked = {}
+    fake = _FakeWorker()
+
+    def ask(walks, name, start, target, rate, rig, speed, watch=None):
         asked["start"] = np.asarray(start, float).copy()
+        asked["walks"], asked["watch_worker"] = walks, (None if watch is None else watch.worker)
         return SimpleNamespace(T=1.0, Tmin=0.5, binding="speed")
 
-    monkeypatch.setattr(realmove.certify, "worker", lambda sig: None)
-    monkeypatch.setattr(realmove.certify, "Watch", lambda *a, **k: None)
+    monkeypatch.setattr(realmove.certify, "worker", lambda sig: fake)
     monkeypatch.setattr(realmove, "_ask", ask)
-    told = []
-    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append)
+    told, driven = [], []
+    s.log = SimpleNamespace(add=lambda *a, **k: None)
+    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append,
+                           drive=lambda page, mode, rec, since, epoch: driven.append((mode, np.asarray(since, float).copy())))
+    asked["driven"] = driven
     return live, asked, told
 
 
@@ -179,14 +197,14 @@ def test_a_lost_host_without_a_fresh_camera_pose_plans_nothing(monkeypatch):
     live, asked, _ = _live(_session(_host_lost(None)), monkeypatch)
     with pytest.raises(ValueError, match="not while the pose is unknown"):
         realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5, "dry": True})
-    assert asked == {}
+    assert "start" not in asked  # refused before anything is certified
 
 
 def test_a_lost_host_never_drives_from_the_camera_pose(monkeypatch):
     live, asked, _ = _live(_session(_host_lost(STUCK)), monkeypatch)
     with pytest.raises(ValueError, match="not while the pose is unknown"):
         realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5})
-    assert asked == {}  # refused before anything is certified
+    assert "start" not in asked  # refused before anything is certified
 
 
 def test_a_found_host_plans_from_its_setpoint(monkeypatch):
@@ -195,3 +213,32 @@ def test_a_found_host_plans_from_its_setpoint(monkeypatch):
     live, asked, _ = _live(_session(h), monkeypatch)
     realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5, "dry": True})
     assert np.array_equal(asked["start"], A)
+
+
+def test_go_through_the_real_start_sets_the_watch_worker_before_the_call_and_clears_the_watch(monkeypatch):
+    """Regression (440bbe31): `watch.worker = certify.worker(...)` in realmove.start ran on a Watch that a test had stubbed to None. The real
+    Watch exists before its worker and gets it before the call: the call sees the worker, and the frames' watch is cleared after."""
+    live, asked, _ = _live(_session(_host_lost(STUCK)), monkeypatch)
+    realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5, "dry": True})
+    assert asked["watch_worker"] is asked["walks"] and asked["walks"] is not None
+    assert live.planning is None
+
+
+def test_a_found_go_certifies_and_drives_from_its_setpoint_through_the_real_start(monkeypatch):
+    """The non-dry Go through the real realmove.start: certified from the setpoint, driven with the Watch cleared, the drive's `since` the setpoint."""
+    h = _host_lost(STUCK, lost=False)
+    h.setpoint = A.copy()
+    live, asked, _ = _live(_session(h), monkeypatch)
+    realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5})
+    assert np.array_equal(asked["start"], A)
+    (mode, since), = asked["driven"]
+    assert mode.plan.T == 1.0 and np.array_equal(since, A)
+    assert live.planning is None
+
+
+def test_a_lost_go_is_refused_before_anything_is_certified_or_driven(monkeypatch):
+    """A lost host's drive needs the pose (never the camera's): the non-dry Go is refused before its worker or `_ask` is touched."""
+    live, asked, _ = _live(_session(_host_lost(STUCK)), monkeypatch)
+    with pytest.raises(ValueError, match="not while the pose is unknown"):
+        realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5})
+    assert "start" not in asked and asked["driven"] == [] and live.planning is None
