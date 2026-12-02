@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { install } from './dom.mjs';
+import { shownDesk } from './control_fakes.mjs';
 
 install();
 const stored = new Map();
@@ -12,15 +13,9 @@ const { library, GROUPS, DEFAULT } = await import('../web/control/library.js');
 const { palette, verbKey } = await import('../web/control/palette.js');
 
 // a desk stand-in: add() returns {root, show(on)} and records what the desk shows
-function fakeDesk() {
-  const shown = new Map();
-  const desk = { add: (o) => { const w = { root: {}, body: o.body, show: (on) => { shown.set(o.id, on); } }; shown.set(o.id, true); return w; },
-    reset() {}, ready() {} };
-  return { desk, shown };
-}
 
 test('a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered', () => {
-  const { desk, shown } = fakeDesk();
+  const { desk, shown } = shownDesk();
   const td = library(desk);
   td.add({ id: 'now' }); td.add({ id: 'power' }); const cal = td.add({ id: 'calibrate' }); td.add({ id: 'drives' });
   assert.equal(shown.get('power'), true, 'a Control window is on a first desk');

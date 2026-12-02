@@ -11,17 +11,9 @@ import { policy } from '../web/control/policy.js';
 import { makeStopCues } from '../web/control/stopcue.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
+import { fakeClock } from './control_fakes.mjs';
 
 // a clock the test moves by hand: a timer fires when the clock passes its time
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
-    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
-  };
-}
 const split = (key) => { const i = key.indexOf('.'); return i < 0 ? [key, null] : [key.slice(0, i), key.slice(i + 1)]; };
 
 // one case per command the confirm table names: the values the page sends, and a frame that shows it (by: 'frame')

@@ -8,15 +8,9 @@ import { mock } from 'node:test';
 import { install, listeners } from './dom.mjs';
 import { POSE } from './control_golden_messages.mjs';
 import { confirmed } from './control_rows.mjs';
+import { FakeSocket, sockets } from './control_fakes.mjs';
 
 install();
-const sockets = [];
-class FakeSocket {
-  constructor() { this.readyState = 0; this.sent = []; sockets.push(this); }
-  open() { this.readyState = 1; this.onopen?.(); }
-  close() { this.readyState = 2; }
-  send(m) { this.sent.push(JSON.parse(m)); }
-}
 globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'golden' };
 Object.defineProperty(document, 'hidden', { value: true, configurable: true }); // no playout: every message as it comes

@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { install } from './dom.mjs';
 import './control_rows.mjs';
+import { fakeDesk } from './control_fakes.mjs';
 
 install();
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
@@ -30,15 +31,6 @@ function dump(node) {
 }
 
 // a fake desk: records every add() and gives the card a root holding its head, body and end
-function fakeDesk() {
-  const adds = [];
-  return { adds, add(o) {
-    adds.push(o);
-    const root = document.createElement('section');
-    root.append(...(o.head ?? []), ...(o.body ?? []), ...(o.end ?? []));
-    return { root, show() {}, add() {} };
-  } };
-}
 const record = (o) => ({ id: o.id, kind: o.kind, title: o.title, sizes: o.sizes, widths: o.widths,
   head: (o.head ?? []).map(dump), body: (o.body ?? []).map(dump), end: (o.end ?? []).map(dump) });
 

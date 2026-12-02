@@ -14,6 +14,7 @@ import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { ARM_MS } from '../web/control/ui.js';
 import { refuseByHost } from './host_refusals.mjs';
+import { fakeClock } from './control_fakes.mjs';
 
 install();
 useVerbRows(); // the page's rows: every command is built from them
@@ -21,15 +22,6 @@ const CLK = fakeClock();
 inflight.useClock(CLK); // the in-flight lapse runs on this clock (a test moves it)
 beforeEach(() => inflight.clear()); // each test is a fresh page
 
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
-    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
-  };
-}
 const { powerCard } = await import('../web/control/power.js');
 const { makeLease, WHO } = await import('../web/control/lease.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');

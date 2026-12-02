@@ -6,6 +6,7 @@ import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { hostRefusal, refuseByHost } from './host_refusals.mjs';
+import { fakeClock } from './control_fakes.mjs';
 
 useVerbRows(); // the page's rows: its commands are built from them
 install();
@@ -14,15 +15,6 @@ const { inflight } = await import('../web/control/proto/inflight.js');
 const { policy } = await import('../web/control/policy.js');
 
 // a clock the test moves: a wait lapses when its time passes (inflight.useClock)
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, dead: false }; timers.push(x); return () => { x.dead = true; }; },
-    advance(ms) { t += ms; for (const x of timers) if (!x.dead && x.at <= t) { x.dead = true; x.fn(); } },
-  };
-}
 
 const ENABLE = { type: 'power', action: 'enable' };
 function askOf(sent) { return sent.at(-1).ask; }

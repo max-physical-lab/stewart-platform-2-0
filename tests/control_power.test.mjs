@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
+import { fakeClock } from './control_fakes.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
@@ -144,26 +145,29 @@ test('a lock is never an empty reason: a host word that is empty gives the fixed
   assert.equal(byLabel(c.root, 'Release').title, 'not available now');
 });
 
-test('silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again', async () => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  const sent = [];
-  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return true; }, { clock: () => 0, later: () => 0 });
-  c.hello(HELLO);
-  c.frame(P('on'), ON);
-  const stop = byLabel(c.root, 'E-stop');
-  stop.dispatchEvent(new Event('click'));
-  assert.equal(sent.length, 1, 'the first press is sent');
-  await sleep(300);
-  stop.dispatchEvent(new Event('click')); // a deliberate second press, after stopRepeat (250 ms): sent again, not dropped
-  assert.equal(sent.length, 2, 'a re-press after 250 ms is sent');
-  assert.ok(![c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
-  await sleep(2100);
-  assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === CUE('E-stop')), 'the cue shows after the ask wait');
-  assert.ok(!locked(stop), 'the E-stop stays pressable (no busy label)');
+test('silent-dead socket: the E-stop is sent (the send says true), nothing answers: the cue shows after the ask wait; a re-press after 250 ms is sent again', () => {
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
+    const sent = [];
+    const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return true; }, { clock: () => 0, later: () => 0 });
+    c.hello(HELLO);
+    c.frame(P('on'), ON);
+    const stop = byLabel(c.root, 'E-stop');
+    stop.dispatchEvent(new Event('click'));
+    assert.equal(sent.length, 1, 'the first press is sent');
+    fk.advance(300);
+    stop.dispatchEvent(new Event('click')); // a deliberate second press, after stopRepeat (250 ms): sent again, not dropped
+    assert.equal(sent.length, 2, 'a re-press after 250 ms is sent');
+    assert.ok(![c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent?.includes('no answer from the host')), 'no cue while the ask runs');
+    fk.advance(2100);
+    assert.ok([c.root, ...c.root.querySelectorAll("*")].some((n) => n.textContent === CUE('E-stop')), 'the cue shows after the ask wait');
+    assert.ok(!locked(stop), 'the E-stop stays pressable (no busy label)');
+  } finally { restore(); }
 });
 
 test('silent-dead socket: a Stop on the script card is said after the ask wait (no busy label)', async () => {
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const fk = fakeClock(), restore = inflight.useClock(fk);
+  try {
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const sent = [];
   const { c: cueArea } = card(); // the Power window says the cue (stopcue.js)
@@ -171,20 +175,12 @@ test('silent-dead socket: a Stop on the script card is said after the ask wait (
   sc.configure({});
   sc.root.querySelectorAll('button').find((b) => b.textContent === 'Stop').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [{ type: 'stopScript' }]);
-  await sleep(2100);
+  fk.advance(2100);
   assert.ok(cueArea.root.querySelectorAll("*").some((n) => n.textContent === CUE('Script Stop')), 'the Stop is said unanswered (in the Power window)');
+  } finally { restore(); }
 });
 
 // a clock the test moves by hand (the store's waits): a timer fires when the clock passes its time
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
-    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
-  };
-}
 // the assertive nodes (role=alert) of a card, and the text they say
 const alertText = (root) => [root, ...root.querySelectorAll("*")].filter((n) => n.getAttribute?.('role') === 'alert').map((n) => n.textContent).join('');
 const frameOf = (state) => ({ host: { power: P(state) } });

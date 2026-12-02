@@ -1,7 +1,7 @@
 // The control page's busy controls announce their start and end once each (hwc busyAnnounce through ui.js): the start says the first
 // text, updates say nothing, the end says its outcome. The page has one status region; its messages are written in later tasks (a FIFO).
 import assert from 'node:assert/strict';
-import test, { beforeEach } from 'node:test';
+import test, { beforeEach, mock } from 'node:test';
 import { install } from './dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
@@ -13,13 +13,13 @@ const { busyAnnounce } = await import('../web/control/ui.js');
 beforeEach(() => inflight.clear());
 
 const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// the page timers run on node's mocked clock (the busy announce writes each message in a later task): a tick runs them, no wall time
+mock.timers.enable({ apis: ['setTimeout'] });
 /** the region's text settles on `want` (each message is written in a later task) */
-async function said(want) {
-  const end = Date.now() + 3000;
-  while ((region()?.textContent ?? '') !== want) {
-    if (Date.now() > end) assert.fail(`the region says "${region()?.textContent ?? ''}", not "${want}"`);
-    await wait(3);
+function said(want, ticks = 200) {
+  for (let i = 0; (region()?.textContent ?? '') !== want; i++) {
+    if (i >= ticks) assert.fail(`the region says "${region()?.textContent ?? ''}", not "${want}"`);
+    mock.timers.tick(3);
   }
 }
 
@@ -29,10 +29,10 @@ test('busyAnnounce: the start is said once with its first text, updates are not,
   busyAnnounce(b, 'planning… 0 %', 'Run');
   busyAnnounce(b, 'planning… 40 %', 'Run');
   busyAnnounce(b, 'planning… 90 %', 'Run');
-  await said('Run: planning… 0 %');
+  said('Run: planning… 0 %');
   assert.equal(document.body.children.filter((c) => c.getAttribute('role') === 'status').length, 1, 'one status region on the page');
   busyAnnounce(b, null, 'Run');
-  await said('Run done');
+  said('Run done');
   assert.equal(b.getAttribute('aria-busy'), null);
 });
 
@@ -46,12 +46,12 @@ test('the lease take announces its wait through the page region: the start once,
   take.dispatchEvent(new Event('click'));
   t += 100;
   take.dispatchEvent(new Event('click'));
-  await said('Take control: taking…');
+  said('Take control: taking…');
   const before = region().textContent;
   take.dispatchEvent(new Event('click')); // swallowed while busy: nothing said
-  await wait(200);
+  mock.timers.tick(200);
   assert.equal(region().textContent, before, 'a press while the take waits says nothing');
   const mine = { lease: { holder: 3, who: null, ttl: 4 } };
   l.frame(confirmed(mine));
-  await said('Take control done');
+  said('Take control done');
 });

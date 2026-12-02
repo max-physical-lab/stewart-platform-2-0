@@ -10,21 +10,13 @@ import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, makeInflight } from '../web/control/proto/inflight.js';
 import { policy } from '../web/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
+import { fakeClock } from './control_fakes.mjs';
 
 install();
 useVerbRows();
 const CLK = fakeClock();
 inflight.useClock(CLK);
 beforeEach(() => inflight.clear());
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
-    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
-  };
-}
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 const { pauseControl } = await import('../web/control/pause.js');

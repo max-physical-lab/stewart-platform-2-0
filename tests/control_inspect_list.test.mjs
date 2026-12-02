@@ -17,7 +17,7 @@ test('a collision finding is a kit button in the list: a press turns the camera 
   const app = { v: anything(), catalog: { parts: [] }, parts: anything(), rig: { legs: [{}, {}] }, collision: { report } };
   const [, buttonsRow, , , list] = inspectPanel(app, () => ({}), { focus: (at) => focused.push(at) }).collide;
   buttonsRow.querySelectorAll("*").find((n) => n.tagName === 'BUTTON' && n.textContent === 'Check now').dispatchEvent(new Event('click'));
-  await new Promise((r) => setTimeout(r, 0));
+  for (let i = 0; i < 10; i++) await null; // the report resolves in microtasks: no timer
   const rows = [...list.querySelectorAll("*")].filter((n) => n.tagName === 'LI');
   const items = [...list.querySelectorAll("*")].filter((n) => n.tagName === 'BUTTON');
   assert.equal(rows.length, 1, 'one finding, one row');

@@ -8,15 +8,8 @@ import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 import { setVerbs } from '../web/control/verbmsg.js';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows();
+import { FakeSocket, sockets } from './control_fakes.mjs';
 
-const sockets = [];
-class FakeSocket {
-  constructor() { this.readyState = 0; this.sent = []; sockets.push(this); }
-  open() { this.readyState = 1; this.onopen?.(); }
-  say(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
-  close() { this.readyState = 2; }
-  send(m) { this.sent.push(JSON.parse(m)); }
-}
 globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'twin' };
 globalThis.document = { hidden: true, addEventListener() {} }; // hidden: no playout, every message as it comes

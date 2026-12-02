@@ -6,17 +6,10 @@ import test, { mock } from 'node:test';
 import { cmd } from '../web/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
+import { FakeSocket, sockets } from './control_fakes.mjs';
 useVerbRows();
 
 let t = 0;
-const sockets = [];
-class FakeSocket {
-  constructor(url) { this.url = url; this.readyState = 0; this.closed = false; sockets.push(this); }
-  open() { this.readyState = 1; this.onopen?.(); }
-  say(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
-  close() { this.closed = true; this.readyState = 2; }
-  send() {}
-}
 globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'twin' };
 globalThis.document = { hidden: true, addEventListener() {} };

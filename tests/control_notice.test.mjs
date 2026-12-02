@@ -32,7 +32,8 @@ test('a note refuses an unknown tone, naming the fix (the refuse path is gone: a
   assert.equal(typeof n.refuse, 'undefined', 'no second writer of a refusal');
 });
 
-test('a transient message is role-set at creation and at each show, and clears when its time is up; onEnd runs only then', async () => {
+test('a transient message is role-set at creation and at each show, and clears when its time is up; onEnd runs only then', (tc) => {
+  tc.mock.timers.enable({ apis: ['setTimeout'] }); // the page's timers run on the mocked clock: a tick is the wait
   let ended = 0;
   const m = notice({ level: 'assertive', className: 'alarm', ms: 20 });
   assert.equal(m.root.getAttribute('role'), 'alert', 'the region exists (with its role) before any text');
@@ -41,30 +42,32 @@ test('a transient message is role-set at creation and at each show, and clears w
   assert.equal(m.root.title, 'trial passed', 'the full message is the title (a clipped line keeps its words)');
   m.show('recorded', { level: 'polite', onEnd: () => { ended += 1; } });
   assert.equal(m.root.getAttribute('role'), 'status', 'the level of this show is its role');
-  await new Promise((r) => setTimeout(r, 60));
+  tc.mock.timers.tick(60);
   assert.equal(m.root.textContent, '', 'cleared after its time');
   assert.equal(m.root.title, '');
   assert.equal(ended, 1, 'onEnd ran once: the timer that cleared it, not the replaced show');
 });
 
-test('a sticky message holds until the next show or clear, and a replaced timer does not clear the newer words', async () => {
+test('a sticky message holds until the next show or clear, and a replaced timer does not clear the newer words', (tc) => {
+  tc.mock.timers.enable({ apis: ['setTimeout'] }); // the page's timers run on the mocked clock: a tick is the wait
   const m = notice({ level: 'polite', ms: 20 });
   m.show('first', { sticky: true });
-  await new Promise((r) => setTimeout(r, 40));
+  tc.mock.timers.tick(40);
   assert.equal(m.root.textContent, 'first', 'sticky: no timer');
   m.show('second', { ms: 60 });
   m.show('third', { ms: 0 });
-  await new Promise((r) => setTimeout(r, 100));
+  tc.mock.timers.tick(100);
   assert.equal(m.root.textContent, 'third', 'a newer show cancels the older timer');
   m.clear();
   assert.equal(m.root.textContent, '');
 });
 
-test('a toast keeps its words when it ends: only its shown class goes (the desk fades it out with them)', async () => {
+test('a toast keeps its words when it ends: only its shown class goes (the desk fades it out with them)', (tc) => {
+  tc.mock.timers.enable({ apis: ['setTimeout'] }); // the page's timers run on the mocked clock: a tick is the wait
   const t = notice({ level: 'polite', className: 'toast', shownClass: 'on', ms: 20, keepText: true });
   t.show('hold Shift to snap');
   assert.equal(t.root.classList.contains('on'), true);
-  await new Promise((r) => setTimeout(r, 60));
+  tc.mock.timers.tick(60);
   assert.equal(t.root.classList.contains('on'), false);
   assert.equal(t.root.textContent, 'hold Shift to snap', 'the words stay while the toast fades');
 });

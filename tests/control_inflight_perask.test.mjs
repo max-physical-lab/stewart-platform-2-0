@@ -7,16 +7,8 @@ import test from 'node:test';
 import { endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
 import { askKey, confirmOf } from '../web/control/proto/confirm.js';
 import { hostRefusal } from './host_refusals.mjs';
+import { fakeClock } from './control_fakes.mjs';
 
-function fakeClock() {
-  let t = 0;
-  const timers = [];
-  return {
-    now: () => t,
-    after: (ms, fn) => { const x = { at: t + ms, fn, live: true }; timers.push(x); return () => { x.live = false; }; },
-    advance(ms) { t += ms; for (const x of timers) if (x.live && x.at <= t) { x.live = false; x.fn(); } },
-  };
-}
 const reboot = (leg, legs) => ({ power_can: { reboot: { legs } } });
 
 test('a reboot is asked per leg: askKey names the leg, and each leg takes the reboot entry', () => {
