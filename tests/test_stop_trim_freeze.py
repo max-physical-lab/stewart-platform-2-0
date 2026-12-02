@@ -456,3 +456,18 @@ def test_a_drive_whose_install_fails_before_it_installs_leaves_the_freeze_as_it_
         live.drive("page", drive, Failing())
     assert h.trim_frozen is True, "a drive that failed before its install thawed the trim"
     assert live.started_by is None and h.mode is not drive, "the failed drive was installed"
+
+
+def test_a_drive_admitted_before_a_stop_that_has_finished_does_not_thaw_the_freeze():
+    """#178: the epoch term of thaw_if_no_stop decides here. The drive checked at epoch e0; a Stop was admitted after it and applied (no token
+    is pending, so only the epoch moved). The stale drive's thaw must not clear the Stop's freeze; a drive that checks the current epoch does."""
+    h = SimpleNamespace(trim_frozen=False, t=0.0, setpoint=np.zeros(6), trim=None, cal=None)
+    live = _live(cast(Any, h))
+    e0 = live.stops.epoch
+    live.stops.admit("stop-key", "stop", True, {"type": "power", "action": "stop"}, frozenset())  # admitted: freezes, bumps the epoch, takes a token
+    live.stops.give_token()  # applied: no token pending
+    assert live.stops.tokens == 0 and live.stops.epoch == e0 + 1 and h.trim_frozen is True
+    live.stops.thaw_if_no_stop(e0)
+    assert h.trim_frozen is True, "a drive that checked before a finished Stop thawed the Stop's freeze"
+    live.stops.thaw_if_no_stop(live.stops.epoch)  # (the control: a drive that checked after the Stop does thaw)
+    assert h.trim_frozen is False
