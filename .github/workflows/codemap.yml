@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
-      - uses: max-physical-lab/codemap@58572a7cfa5ffcee8212c36edbd8fc30d798bf44 # codemap main
+      - uses: max-physical-lab/codemap@ae969a8750f07e2403470113360e8a935a52fc87 # codemap main
         with:
           config: .github/codemap.toml
           output: _site
