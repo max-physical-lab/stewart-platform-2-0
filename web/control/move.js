@@ -12,7 +12,7 @@
 import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { button, el, lockNode, tag } from './ui.js';
-import { inlineNote, progress } from './notice/index.js';
+import { inlineNote, progress, reasonLine } from './notice/index.js';
 import { inflight } from './proto/inflight.js';
 
 // running() -> the host is connected; go(target, speed) sends the move; decided() -> the sliders' latest pose is decided
@@ -22,6 +22,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let awaiting = false; // Go was pressed before the sliders' latest pose was decided: it goes once it is
   let line = null; // what progress() last showed: 'moving' | 'planning' (cleared when the move it showed ends)
   const status = inlineNote(1), info = inlineNote(1), job = progress(); // how Go ended (or why not), its plan, its live progress
+  const reason = reasonLine(); // the card's one reason line: why Go waits (the gate's)
   const planning = (c) => job.show({ value: c?.percent ?? null, max: 100, text: ['planning', c?.stage, c?.percent != null && `${c.percent} %`,
     inflight.asking('move') && `${num(inflight.elapsed('move') / 1e3, 1)} s`].filter(Boolean).join(' · ') });
   const moving = (m) => job.show({ value: m.progress, max: 1, text: `moving ${num(100 * m.progress, 0)} %` });
@@ -34,7 +35,7 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   let blocked = null; // why Go waits (paused, power off, no link: gate()), null: it does not
 
   function go() {
-    if (blocked) { status.set(blocked, 'warn'); return; }
+    if (blocked) return; // the reason line says why (gate)
     if (!decided()) { awaiting = true; status.set('checking the target…'); return; } // (the verdict is the old target's)
     awaiting = false;
     if (verdict === 'collides') { status.set('the target collides — move it first (see Collision)', 'bad'); return; }
@@ -51,15 +52,14 @@ export function movePanel({ running, go: send, getTarget, check, decided = () =>
   return {
     // on the Target window's last row, then its lines under it
     tail,
-    notes: [job.root, status.root, info.root],
+    notes: [job.root, status.root, info.root, reason.root], // the order the tests read it by (job, status, info); the reason line last
     // Move mode shown or not (main.js setMode): the job's row shows only while a job runs (progressRow), so it is not shown here
-    show: (on) => { for (const n of [...tail, status.root, info.root]) n.hidden = !on; if (!on) job.show(null); },
+    show: (on) => { for (const n of [...tail, status.root, info.root, reason.root]) n.hidden = !on; if (!on) job.show(null); },
     // why Go waits (null: it does not): disabled with the reason as its title, and said on the line
     gate: (why) => {
-      if (blocked && !why) status.set('');
       blocked = why;
       lockNode(goBtn, why || null); // locked: its title is the reason; unlocked: goTitle again
-      if (why) status.set(why, 'warn');
+      reason.set(why);
     },
     // Escape: a Go waiting for its check is dropped (never sent)
     escape: () => { if (!pendingGo && !awaiting) return; pendingGo = awaiting = false; status.set(''); },

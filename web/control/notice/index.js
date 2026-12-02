@@ -145,6 +145,18 @@ export function liveNode(node, level) {
 }
 
 /**
+ * Form 5, bound: the line says the first reason among `keys` that the gate holds (gate.why(key); null: none), and repaints at each gate
+ * change. A card binds its one reason line to its own gate keys; its refusals and results are other lines (inlineNote).
+ * @param {{ set: (why: string | null) => void }} line @param {{ why: (key: any) => string | null, on: (fn: () => void) => () => void }} gate
+ * @param {any[]} keys
+ */
+export function bindReason(line, gate, keys) {
+  const paint = () => { let w = null; for (const k of keys) { w = gate.why(k); if (w) break; } line.set(w); };
+  paint();
+  return gate.on(paint);
+}
+
+/**
  * Form 5: the card's one persistent reason line: set(why) shows why a control waits (a gate's reason), set(null) hides nothing and says
  * nothing (none is needed while the controls may run). Its line is kept (one line high), so the card does not change height.
  */

@@ -3,7 +3,7 @@
 // then the trajectory streamed as written. Run / Stop are host commands;
 // loop runs it again once it has ended. The readout is the panels' (dash.js).
 import { busyAnnounce, button, checkbox, el, select, tag } from './ui.js';
-import { inlineNote } from './notice/index.js';
+import { bindReason, inlineNote, reasonLine } from './notice/index.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { certifyingOf, planningLabel } from './proto/certifying.js';
@@ -18,6 +18,8 @@ export function scriptCard(send, gate = openGate()) {
   // mine: the script this page ran and has not stopped (only that one loops); Run's wait is the store's (inflight 'script')
   let scripts = {}, mine = null;
   const describe = inlineNote(), status = inlineNote();
+  const reason = reasonLine(); // the card's one reason line: Run's gate reason (a refusal of the loop is status's)
+  bindReason(reason, gate, ['script']);
   const pick = select('script', [], null, (n) => describe.set(scripts[n] ?? ''));
   const loop = checkbox('loop', false);
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
@@ -55,7 +57,7 @@ export function scriptCard(send, gate = openGate()) {
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {
     root: el('section', { class: 'menu' }, pick.root, describe.root, loop.root,
-      el('div', { class: 'cells two' }, runBtn, stopBtn), status.root),
+      el('div', { class: 'cells two' }, runBtn, stopBtn), reason.root, status.root),
     mini,
     // hello.scripts: name -> label
     configure(list) {

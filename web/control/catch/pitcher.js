@@ -18,7 +18,7 @@ import { svg } from 'hwc/ui/dom.js';
 import { slider as kitSlider } from 'hwc/ui/controls.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
 import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { inlineNote, reasonLine } from '../notice/index.js';
 import { BY, command, fromLog, presets, randomShot, toLog } from './throwspec.js';
 
 // v when the select lists it, else none (null): the kit's select throws on a value it does not list
@@ -69,7 +69,7 @@ export function row(label, onInput) {
 // sim(action, extra): a simulated-world action (link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
-  const status = inlineNote(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+  const status = inlineNote(), reason = reasonLine(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
   const kind = select('', [], null, (k) => { status.set(''); shownKind = k; sim('kind', { kind: k }); ask(); });
   const remove = tag(button('×', () => { status.set(''); sim('remove'); }, { title: 'take the ball away', attrs: { class: 'x', 'aria-label': 'Take the ball away' } }), 'sim.remove', 'pitcher.remove');
@@ -123,7 +123,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     for (const c of [preset, pool, by, arc, height, distance, spin, ...Object.values(rows)]) c.lock(noWorld());
     for (const b of [throwBtn, flickBtn, pushBtn, placeBtn, die, remove]) lockNode(b, gate ?? noWorld());
     kind.lock(gate ?? noWorld());
-    if (gate) status.set(gate, 'warn');
+    reason.set(gate); // the card's one reason line (the gate's); its refusals and results are status's
   }
   const w = desk.add({ id: 'pitcher', kind: 'card', title: 'Pitcher', sizes: ['s', 'm', 'l'], widths: { s: 250, m: 286, l: 340 },
     end: [mini, kind.root, remove],
@@ -131,7 +131,7 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
       el('div', { 'data-min': 'm', class: 'pitch-rows' }, pad, height.root, distance.root, launch),
       el('div', { 'data-only': 'l', class: 'pitch-rows' }, spin.root), el('div', { class: 'line' }, badge), readout,
       el('div', { class: 'cells four' }, throwBtn,
-        flickBtn, pushBtn, placeBtn), status.root] });
+        flickBtn, pushBtn, placeBtn), reason.root, status.root] });
 
   function start(b) { // a by's first value for this shot
     if (b === 'apex') return Math.round(shot.height + 1000);
