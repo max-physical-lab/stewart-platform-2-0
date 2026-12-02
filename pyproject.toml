@@ -73,7 +73,7 @@ extend-exclude = [".claude", "firmware", "web", "node_modules", "typings", "docs
 skip-magic-trailing-comma = true
 
 [tool.ruff.lint]
-select = ["E9", "F", "B", "BLE", "RUF100", "C901"]
+select = ["E9", "F", "B", "BLE", "PGH003", "RUF100", "C901"]  # PGH003: a blanket `# type: ignore` (no code); tools/suppression_gate.py checks the rest (#160)
 
 [tool.ruff.lint.mccabe]
 # Ratchet: a function whose McCabe score exceeds this fails. Set to the worst score in the repo when C901 was enabled
@@ -194,6 +194,7 @@ strict = [
     "tools/cloud_bundle.py",
     "tools/pyright_scope.py",
     "tools/strict_gate_js.py",
+    "tools/suppression_gate.py",
     "tools/vulture_whitelist.py",
     "twin/__init__.py",
     "twin/glb.py",

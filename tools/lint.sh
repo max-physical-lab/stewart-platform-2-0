@@ -78,6 +78,8 @@ else
 fi
 # function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant) (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
 step complexity uv run python -I tools/complexity_gate.py
+# every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
+step suppression uv run python -I tools/suppression_gate.py
 
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright
