@@ -1,0 +1,180 @@
+"""Calibration writers hold the runner's lock R only for their O(1) part (#230): the stills, the settle and read waits, the journal and the
+store's file writes run outside R; the Stop check and the in-memory publish run under it. Every writer of the set is measured: the longest
+single R hold of its run (must stay under 50 ms), and a tick that takes R every millisecond waits under 50 ms at p99 over 200 ticks while
+the writer runs. Platform writers run on the emulator (the fixtures of tests/test_rezero.py); crank writers run on the engine stub."""
+
+from __future__ import annotations
+
+import threading
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.calrun import caltrim, calwrites, rezero
+from host.camera import visionzero
+from host.cal import calib
+from host.served.realsession import Session
+from host.session import machsel
+from host.served.stopadmission import StopAdmission, TrimFreeze
+from tests.calfixtures import cal_file, write_cal_file
+from tests.test_calwrites import Machine, engine
+
+HOLD_MAX_S = 0.050  # one R hold of a writer, the tick's stall bound (docs/pitfalls.md: a tick stall over ~50 ms faults the G474)
+TICKS = 200
+
+
+class Measured:
+    """A lock that records the outermost hold of each thread (the probe of #230: acquire/release counted per thread)."""
+
+    def __init__(self, inner):
+        self.inner = inner
+        self.holds: list[float] = []
+        self._tl = threading.local()
+        self._mu = threading.Lock()
+
+    def acquire(self, blocking=True, timeout=-1):
+        ok = self.inner.acquire(blocking, timeout)
+        if ok:
+            d = getattr(self._tl, "d", 0)
+            if d == 0:
+                self._tl.t0 = time.perf_counter()
+            self._tl.d = d + 1
+        return ok
+
+    def release(self):
+        d = self._tl.d - 1
+        self._tl.d = d
+        if d == 0:
+            with self._mu:
+                self.holds.append(time.perf_counter() - self._tl.t0)
+        self.inner.release()
+
+    def __enter__(self):
+        self.acquire()
+        return self
+
+    def __exit__(self, *a):
+        self.release()
+
+
+def _live(s) -> SimpleNamespace:
+    live = SimpleNamespace(session=s, vision=None, crank=None)
+    live.stops = StopAdmission(TrimFreeze(live), run=lambda m: None, answer=lambda *a: None, start=lambda f: None)
+    return live
+
+
+@pytest.fixture
+def emu(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    write_cal_file(tmp_path, monkeypatch)
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False, continuity=True)
+    try:
+        assert s.wait(("off", "stopped"), 30), s.status()
+        s.clock.sleep(2.0)
+        yield s
+    finally:
+        caltrim.flush()
+        s.close()
+
+
+class _FakeVC:
+    """The vision thread's surface that visionzero's calibrate uses: two trusted stills with leg 0 off by `err` degrees; each still takes
+    0.3 s, as a camera still does."""
+
+    def __init__(self, live, err: float):
+        self.live, self.err = live, err
+
+    def stopping(self) -> bool:
+        return False
+
+    def step(self, step, k, n) -> None:
+        pass
+
+    def record(self, row) -> None:
+        pass
+
+    def one(self) -> dict:
+        s = self.live.session
+        time.sleep(0.3)
+        read = np.degrees(s.machine.status().q).tolist()
+        e = [self.err, 0.0, 0.0, 0.0, 0.0, 0.0]
+        return {"ok": True, "trusted": True, "why": None, "rms_px": 0.1, "e_deg": e, "read_deg": read}
+
+
+def _platform_zero(s, live):
+    return calwrites.platform_zero(live, {"type": "calrun", "source": "landing", "legs": [0], "expect_rev": s.calib.rev, "keep_fraction": True})
+
+
+def _vision_apply(s, live):
+    return visionzero.calibrate(_FakeVC(live, 2.0), epoch=None)
+
+
+def _platform_trim(s, live):
+    return caltrim.trim(live, 2, 0.5, epoch=None)
+
+
+def _rezero_direct(s, live):
+    before = s.machine.status().q + s.calib.zero_error
+    return rezero.rezero(s, before, [1])
+
+
+PLATFORM_WRITERS = {"platform_zero": _platform_zero, "vision_apply": _vision_apply, "platform_trim": _platform_trim, "rezero_direct": _rezero_direct}
+
+
+@pytest.mark.parametrize("name", sorted(PLATFORM_WRITERS))
+def test_platform_writer_holds_the_runner_lock_for_o1_only(emu, name):
+    s = emu
+    live = _live(s)
+    lock = Measured(s.runner.lock)
+    s.runner.lock = lock
+    waits: list[float] = []
+    done = threading.Event()
+
+    def tick() -> None:  # the 800 Hz tick's lock taking, one per period, for as long as the writer runs
+        for _ in range(TICKS):
+            t0 = time.perf_counter()
+            with s.runner.lock:
+                pass
+            waits.append(time.perf_counter() - t0)
+            time.sleep(0.001)
+        done.set()
+
+    th = threading.Thread(target=tick, daemon=True)
+    th.start()
+    t0 = time.perf_counter()
+    PLATFORM_WRITERS[name](s, live)
+    wall = time.perf_counter() - t0
+    th.join(timeout=30)
+    s.runner.lock = lock.inner
+    longest = max(lock.holds or [0.0])
+    p99 = float(np.percentile(waits, 99)) if waits else math.inf
+    print(f"\n{name}: wall {wall:.3f} s, longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={len(waits)}")
+    assert longest < HOLD_MAX_S, f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    assert p99 < HOLD_MAX_S, f"{name}: the tick waited {p99 * 1000:.0f} ms at p99 for R"
+
+
+def test_crank_writers_hold_the_engine_lock_for_o1_only(tmp_path, cal_file, monkeypatch):
+    """The crank rig's writers (trim, current) on the engine stub: the engine's lock is the runner's R (rigengine). The store write is slowed
+    to a disk stall (0.3 s, as the file lock's p99 under load: host/cal/calstore.py)."""
+    from host.cal import calib as calibio
+
+    real = calibio.store_write
+
+    def slow(*a, **k):
+        time.sleep(0.3)
+        return real(*a, **k)
+
+    monkeypatch.setattr(calibio, "store_write", slow)
+    c = calib.load(cal_file)
+    holds = {}
+    for name, run in (("crank_trim", lambda e: calwrites.trim(e, 0, 2.0)), ("crank_current", lambda e: calwrites.current(e, [1000.0] * 6))):
+        m = Machine(state="off" if name == "crank_current" else "on")
+        e = engine(tmp_path, m, c)
+        rec = Measured(e.lock)
+        e.lock = e.s.runner.lock = rec
+        run(e)
+        holds[name] = max(rec.holds or [0.0])
+    print("\ncrank R holds (ms):", {k: round(v * 1000, 1) for k, v in holds.items()})
+    assert all(v < HOLD_MAX_S for v in holds.values()), holds
