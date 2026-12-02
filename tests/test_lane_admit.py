@@ -10,7 +10,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.lane_harness import queued, rounds, stderr
 from tests.test_lane_mem_watchdog import LANE, ROOT, WHERE, env, hold, job_pids
 from tests.waiting import wait_until
 
@@ -33,15 +32,21 @@ def test_two_waiters_that_each_fit_are_not_both_admitted(tmp_path):
     """8 slots, two 1-slot jobs: each fits the slots, and 2.7 GB available less its 0.5 GB stays over the 2 GB floor; both together would not
     (the first's 0.5 GB is charged, not held yet). Started together, one runs and the other waits for it: without the admission lock both
     scanned, both slept in plat_swapping, both passed."""
-    e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="2.7", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", PATH=shims(tmp_path))
-    ps = [subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", hold(tmp_path, n)], env=e, stderr=subprocess.PIPE, text=True) for n in "ab"]
+    e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="2.7", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", SP2_LANE_GB="0.5",
+            PATH=shims(tmp_path))  # (0.5 GB a process: lane.sh's default is 1 GB when the checkout has plant/visual.py, which fits nothing here)
+    ps, errs_f = [], {}
+    for n in "ab":  # (stderr to a file: the waiter's own scan says it waited, and that is what is waited for below)
+        errs_f[n] = tmp_path / f"err_{n}"
+        with errs_f[n].open("w") as fh:
+            ps.append(subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", hold(tmp_path, n)], env=e, stderr=fh, text=True))
     wait_until(lambda: any((tmp_path / f"hb_{n}").exists() for n in "ab"), 30, "no job was admitted")
-    waiting = next(p for p, n in zip(ps, "ab", strict=True) if not (tmp_path / f"hb_{n}").exists())
-    rounds(queued(tmp_path, waiting, 1), 3)  # the one still waiting has looked several times since: the lock admitted nobody else
+    waiting = next(n for n in "ab" if not (tmp_path / f"hb_{n}").exists())
+    # the waiter's scan has run with the first job's 0.5 GB charged, and refused it for memory: the lock admitted nobody else since
+    wait_until(lambda: "waiting for memory" in errs_f[waiting].read_text(), 30, f"the waiter {waiting} to scan and wait for memory")
     assert len(job_pids(tmp_path)) == 1 and sum((tmp_path / f"hb_{n}").exists() for n in "ab") == 1, "both waiters were admitted"
     (tmp_path / "go").touch()
     assert [p.wait(30) for p in ps] == [0, 0]
-    errs = [stderr(p) for p in ps]  # (the second's loop sees `go` at once: it was admitted when the first was done, and said why it waited)
+    errs = [errs_f[n].read_text() for n in "ab"]  # (the second's loop sees `go` at once: it was admitted when the first was done, and said why it waited)
     assert all("slots (1 × 0.5 GB) after" in x for x in errs) and sum("waiting for memory" in x for x in errs) == 1, errs
 
 

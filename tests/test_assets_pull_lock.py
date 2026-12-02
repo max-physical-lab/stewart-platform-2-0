@@ -49,7 +49,7 @@ def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
     lock.touch()
     os.chmod(lock, 0o000)
     r = pull(b)
-    assert r.returncode == 73 and "cannot open the lock file" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 73 and "cannot open" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)  # (lockf's own text on Darwin, the shim's on Linux)
     assert "not judged" in r.stderr and "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
     assert is_stale(b) and staged(b) == [] and b.ssh_calls() == []
 

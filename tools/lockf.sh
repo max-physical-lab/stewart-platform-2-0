@@ -3,7 +3,7 @@
 # Darwin: exec lockf(1), so the process is lockf with the argument list the caller wrote (where.sh and lanewatch match those command lines).
 # Linux has no lockf(1): flock(1) takes the same lock, the same way.
 #   -k  keep the lock file (else it is removed while the lock is still held, after the command: lockf's order)
-#   -s  quiet: a busy lock is only the exit status
+#   -s  quiet: a busy lock is only the exit status (lockf's other messages still print)
 #   -t  0 fails at once; N waits at most N seconds; no -t waits for ever
 #   -n  the lock file must exist (69 when not); -w is accepted and ignored, as lockf's is on a read-only open
 #   exit: the command's status; 75 when the lock is held (EX_TEMPFAIL); 73 when the lock file cannot be opened
@@ -27,7 +27,7 @@ done
 [ $# -ge 2 ] || { echo "usage: lockf [-k] [-s] [-n] [-t seconds] file command [arguments…]" >&2; exit 64; }
 file=$1; shift
 [ -z "$n" ] || [ -e "$file" ] || exit 69
-: >>"$file" 2>/dev/null || { [ -n "$s" ] || echo "lockf: $file: cannot open the lock file" >&2; exit 73; }
+: >>"$file" 2>/dev/null || { echo "lockf: $file: cannot open the lock file" >&2; exit 73; }
 case $t in
   '') w= ;;
   0) w=-n ;;
