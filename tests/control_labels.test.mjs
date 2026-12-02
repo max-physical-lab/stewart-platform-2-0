@@ -1,0 +1,60 @@
+// The page's words (Phase 6): one verb, one label; one label, one verb (the tagged buttons, control_tags.mjs labelsOf); and the
+// three meanings of "Move" use three words: Drag (the TOOL that drags the plate), Move (the MODE), Disturb (the TOOL of the hands).
+// No page string calls the drag tool Move, the hands Hand, or the Move mode's reasons by the tool's name. In the node suite (CI).
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import test from 'node:test';
+import { labelsOf } from './control_tags.mjs';
+
+const ROOT = new URL('../web/control/', import.meta.url).pathname;
+const files = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? files(join(d, n)) : n.endsWith('.js') ? [join(d, n)] : []));
+const sources = files(ROOT).map((f) => ({ file: relative(ROOT, f), text: readFileSync(f, 'utf8') }));
+const read = (name) => readFileSync(join(ROOT, name), 'utf8');
+const rows = sources.flatMap(({ file, text }) => labelsOf(text, file));
+
+// the allow-lists: a case that is right by design, with its reason; an entry whose case is gone fails the test below
+const VERB_LABELS_OK = {
+  'calrun.trim': 'the legs card\'s trim: − (down) and + (up) are the two directions of one verb, two buttons',
+};
+const LABEL_VERBS_OK = {
+  Reload: 'the Legs card\'s status re-read (cal.status) and the History card\'s re-read (cal.history): each under its card\'s title',
+};
+
+const labelsByVerb = new Map(), verbsByLabel = new Map();
+const add = (m, k, v) => (m.get(k) ?? m.set(k, new Set()).get(k)).add(v);
+for (const r of rows) {
+  if (r.label == null) continue;
+  add(labelsByVerb, r.verb, r.label);
+  add(verbsByLabel, r.label, r.verb);
+}
+
+test('a verb has one label on the page (VERB_LABELS_OK: the reasons)', () => {
+  const bad = [...labelsByVerb].filter(([v, s]) => s.size > 1 && !VERB_LABELS_OK[v]).map(([v, s]) => `${v}: ${[...s].join(' | ')}`);
+  assert.deepEqual(bad, []);
+});
+
+test('a label names one verb on the page (LABEL_VERBS_OK: the reasons)', () => {
+  const bad = [...verbsByLabel].filter(([l, s]) => s.size > 1 && !LABEL_VERBS_OK[l]).map(([l, s]) => `${l}: ${[...s].join(', ')}`);
+  assert.deepEqual(bad, []);
+});
+
+test('an allow-list entry is for a case that still exists', () => {
+  for (const v of Object.keys(VERB_LABELS_OK)) assert.ok((labelsByVerb.get(v)?.size ?? 0) > 1, `${v} has two labels`);
+  for (const l of Object.keys(LABEL_VERBS_OK)) assert.ok((verbsByLabel.get(l)?.size ?? 0) > 1, `${l} names two verbs`);
+});
+
+// the three meanings: Drag (the tool that drags the plate), Move (the mode), Disturb (the hands); each word has one meaning
+test('the three meanings of Move: the drag tool is Drag, the hands are Disturb, the mode stays Move', () => {
+  const console = read('console.js');
+  assert.match(console, /tool\('move', 'Drag'\)/, 'the TOOL row: Drag');
+  assert.match(console, /tool\('hand', 'Disturb'\)/, 'the TOOL row: Disturb');
+  assert.match(readFileSync(new URL('../host/contract/modereg.py', import.meta.url), 'utf8'), /ModeSpec\("Move"/, 'the mode is Move (host/contract/modereg.py)');
+});
+
+// the words the three meanings must not borrow: the tool is not "Move pose", "Move tool" or "Move is not available"; the hands are not "Hand"
+test('no page string calls the drag tool Move or the hands Hand', () => {
+  const bad = sources.flatMap(({ file, text }) => [...text.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n').matchAll(/(['"`])([^'"`\n]*\b(?:Move pose|Move tool|Move is not available|Move edits|Hand)\b[^'"`\n]*)\1/g)]
+    .map((m) => `${file}: ${m[2]}`));
+  assert.deepEqual(bad, []);
+});

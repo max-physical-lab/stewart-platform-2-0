@@ -121,6 +121,18 @@ test('the tool icons are SVG in the SVG namespace: icon() declares it, so the pa
   for (const s of svgs) assert.equal(s.namespaceURI, SVG_NS);
 });
 
+// Phase 6: the TOOL row names its tools for what they do: Drag (the plate), Disturb (the hands); a Drag the plate cannot take says
+// why with the word Drag (the title), never Move
+test('the TOOL row: Drag and Disturb, and the Drag title says why it is dim (Drag, not Move)', () => {
+  appended.length = 0;
+  const b = bar();
+  b.tools({ use: () => ({ ok: true }), tool: () => 'move', onTool: (fn) => fn('move', false), reason: () => 'Pick Stream or Move mode' });
+  const names = every(b.root).filter((n) => cls(n, 'lbl')).map((n) => n.textContent);
+  assert.deepEqual(names, ['Drag', 'Disturb']);
+  const drag = every(b.root).find((n) => n.getAttribute?.('title')?.startsWith('Drag'));
+  assert.equal(drag.getAttribute('title'), 'Drag: Pick Stream or Move mode');
+});
+
 // End loads is a kit lock while no load acts: aria-disabled with its reason as the title; the press is swallowed; a load acting unlocks it
 test('End loads: locked with the reason until a load acts; a locked press does nothing', () => {
   let ended = 0;

@@ -5,7 +5,7 @@
 //   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
 //   TIME      a sim's: Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs)
-//   TOOL      a sim's: the tool of a press on the view (✥ Move | ✋ Hand, pointer.js; M / D), and End loads at its end (the Hand's
+//   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D), and End loads at its end (the hands'
 //             loads: lit while one acts). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
 //   foot      the status (why the controls wait, else what a press was refused (say, 4 s), else ready: always there, the row's
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
@@ -59,7 +59,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   time.title = 'simulated time ÷ real time (log). Hatched: past what this computer runs (max); asked there, it runs as fast as it can. Double-click: 1× (or, when this computer cannot run 1×, its fastest)';
 
   // ---- TOOL (a sim's): what a press on the view does ----
-  const toolBox = el('div', { class: 'tools' }); // Move | Hand: tools(router) fills it
+  const toolBox = el('div', { class: 'tools' }); // Drag | Disturb: tools(router) fills it
   const world = row('world', 'TOOL', toolBox, endLoads);
 
   // ---- status: what was refused (say: assertive, policy.notice.say), else the lock's reason, else ready ----
@@ -98,7 +98,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(bottom).observe(root);
 
   /** @type {ReturnType<typeof seg> | null} */
-  let toolSeg = null; // Move | Hand (tools)
+  let toolSeg = null; // Drag | Disturb (tools)
   const say = (text) => {
     said = true;
     lockLine.root.hidden = true;
@@ -108,7 +108,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
   };
   return {
     root,
-    // Move | Hand (the Disturb tool), lit for the router's tool; Move is dim where the plate cannot be dragged, its
+    // Drag | Disturb (the hands' tool), lit for the router's tool; Drag is dim where the plate cannot be dragged, its
     // title says why. A press here or M / D that the router refuses says why (say)
     tools(router) {
       // the pictogram as a node: gicons.js draws an SVG string, parsed here, never written as HTML
@@ -116,15 +116,15 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       const tool = (name, label) => el('span', { class: 'tool-l' }, pic(name), el('span', { class: 'lbl' }, label));
       // a press asks the router; the router's tool is what the choice shows (a refused press leaves it where it was)
       const s = seg({ options: [
-        { id: 'move', label: tool('move', 'Move'), title: 'Move pose: drag the plate (M)', refire: true },
-        { id: 'disturb', label: tool('hand', 'Hand'), title: 'Disturb: push the plate, ball, table (D)', refire: true }],
+        { id: 'move', label: tool('move', 'Drag'), title: 'Drag the plate to set the target (M)', refire: true },
+        { id: 'disturb', label: tool('hand', 'Disturb'), title: 'Disturb: push the plate, ball, table (D)', refire: true }],
       size: 'sm', label: 'Tool', onChange: (t) => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); s.set(router.tool()); } });
       toolSeg = s;
       toolBox.append(s.root);
       router.onTool((t, can) => {
         s.set(t);
         s.button('move').classList.toggle('na', !can); // dim where the plate cannot be dragged; still a press that says why
-        s.retitle('move', can ? 'Move pose: drag the plate (M)' : `Move pose: ${router.reason() ?? 'not here'}`);
+        s.retitle('move', can ? 'Drag the plate to set the target (M)' : `Drag: ${router.reason() ?? 'not here'}`);
       });
     },
     loads(on) { acting = on; relock(endLoads); },

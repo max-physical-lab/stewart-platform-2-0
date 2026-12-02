@@ -13,8 +13,8 @@ export const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },
   { title: 'Mouse', items: ['drag ⠿ (top right) to move a panel, hold Shift to snap', '− / + (top left) resize it',
     'drag the view to rotate, right-drag to pan, scroll to zoom', 'click a part for its name'] },
-  { title: 'Keys', items: ['M Move pose tool', 'D Disturb tool', 'P pause or resume', 'Space resume (paused)',
-    'Esc cancels a press or a pending Go', 'Shift lifts the plate, Alt turns it (Move)', '⌘K / Ctrl K commands'] },
+  { title: 'Keys', items: ['M Drag tool', 'D Disturb tool', 'P pause or resume', 'Space resume (paused)',
+    'Esc cancels a press or a pending Go', 'Shift lifts the plate, Alt turns it (Drag)', '⌘K / Ctrl K commands'] },
   { title: 'Disturb', items: ['Hit taps the plate', 'Hold pushes it', 'Sine shakes the table', 'Wind gusts the ball'] },
 ];
 const helpNodes = () => HELP.flatMap(({ title, items }) => [el('h3', {}, title), el('ul', {}, ...items.map((t) => el('li', {}, t)))]);

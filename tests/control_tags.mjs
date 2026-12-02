@@ -135,6 +135,22 @@ export function tagsIn(dir) {
   return jsFiles(dir).flatMap(({ path, file }) => tagsOf(readFileSync(path, 'utf8'), file));
 }
 
+// [{verb, label, file, line}] of one source text: the label of each tag(…) call's button, the first literal of its button('…'
+// (null: the node is a variable or another control). The label test (control_labels.test.mjs) reads these
+export function labelsOf(text, file) {
+  const out = [];
+  const mask = commentMask(text);
+  for (const c of text.matchAll(CALL)) {
+    if (mask[c.index]) continue;
+    const a = callArgs(text, c.index + c[0].length) ?? [];
+    const v = LIT.exec(a.at(-2) ?? '');
+    if (!v) continue;
+    const lab = /\bbutton\(\s*(['"`])([^'"`]+)\1/.exec(a[0] ?? '');
+    out.push({ verb: v[1] ?? v[2], label: lab ? lab[2] : null, file, line: text.slice(0, c.index).split('\n').length });
+  }
+  return out;
+}
+
 // the writes of data-verb / data-widget (setAttribute, dataset) in one source text: [{file, line, what}]
 // the writes of data-verb / data-widget: the attribute calls with a literal name, and the dataset forms (a dynamic attribute name is out of
 // scope: the scanner reads the names written in the source)

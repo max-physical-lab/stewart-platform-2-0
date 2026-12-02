@@ -192,7 +192,7 @@ test('a press on an unlit gesture tile puts back the one the model holds', () =>
   const { d, body } = dock();
   d.sync({ phase: 'charge', key: 'plate' }, { dir: 0, twist: 1 }); // the live gesture: the click (hit)
   const tiles = buttons(body).filter((b) => kindOf(b) === 'gesture');
-  const push = tiles.find((b) => b.getAttribute('aria-label').startsWith('Drag'));
+  const push = tiles.find((b) => b.getAttribute('aria-label').startsWith('Push')); // the drag gesture is the Push tile (not the Drag tool)
   const hit = tiles.find((b) => b.getAttribute('aria-label').startsWith('Click'));
   assert.equal(hit.getAttribute('aria-pressed'), 'true');
   push.dispatchEvent(new Event('click'));

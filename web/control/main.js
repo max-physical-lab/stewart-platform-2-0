@@ -107,7 +107,7 @@ function build(app, link, first) {
   const slider = (m) => m === 'stream' || m === 'move'; // the target is the sliders'
   // the one owner of a press on the 3D view (pointer.js): Move where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(mode) && !sendWhy(),
-    why: () => (slider(mode) ? sendWhy() : 'Move edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
+    why: () => (slider(mode) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // attached below: it needs Show (inspect.js)
   inspect = inspectPanel(app, pose.pose, { onResult: (v) => move.verdict(v), focus: camera.focus, onShow: () => pick?.sync() });
@@ -185,7 +185,7 @@ function build(app, link, first) {
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
   });
-  bar.tools(router); // ✥ Move pose | ✋ Disturb: the tool of a press on the view
+  bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)
     console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: (t, a, re) => { bar.say(t); if (re === 'mode') now.alert(`mode refused: ${t}`); else if (a === 'pause') pause.failed(); } }, // a rate (timescale) refusal is said on the bar only
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },

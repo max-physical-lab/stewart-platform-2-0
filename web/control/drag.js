@@ -5,7 +5,7 @@
 // animation frame (onDrag), and the drop's (onDrop): in Stream each is
 // streamed and the host walks it along the wall (space/project.py slide:
 // the machine slides where the plate is dragged past it); in Move it sets
-// the target for Go. It is the Move tool's owner (pointer.js): a press on the
+// the target for Go. It is the Drag tool's owner (pointer.js): a press on the
 // plate with Move picked; a press elsewhere orbits, and a press that does not
 // travel is the pick's click (pick.js). Escape: in Move the plate goes back where
 // the drag began; in Stream it stops where it last streamed (no second target is

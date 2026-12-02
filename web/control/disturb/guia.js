@@ -10,7 +10,7 @@ import { button, el, lockNode, num, put, seg, svgFrom, tag, toggle } from '../ui
 import { sigText } from '../units.js';
 import { reasonLine } from '../notice/index.js';
 
-const NAME = { hit: 'Click', push: 'Drag', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
+const NAME = { hit: 'Click', push: 'Push', twist: 'Rim', wind: 'Ball', shake: 'Table', weight: 'Weight', loop: 'Loop' }; // the short labels
 const TIP = { hit: 'Press on the plate: a click hits, its ring fills to the cap', push: 'Drag on the plate: a push along the drag',
   twist: 'Press on the rim: a twist (± sets its sign)', wind: 'Press on the ball: a kick or a drag, along the drag',
   shake: 'Press on the table: a jolt or a slide', weight: 'Drag onto the plate to set a weight down (± its mass)',

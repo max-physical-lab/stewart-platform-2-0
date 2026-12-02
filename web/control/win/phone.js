@@ -39,7 +39,7 @@ export function phoneShell({ desk, bar, onCover }) {
   const open = (on) => { bar.classList.toggle('open', on); more.set(on); };
   document.addEventListener('pointerdown', (e) => { if (!bar.contains(e.target) && !(/** @type {Element} */ (e.target)).closest?.('.showpop')) open(false); });
   onEscape(() => { open(false); return false; }, ESC.dismiss);
-  // a tool picked (the console's Move | Hand seg in .tools) shuts the menu. Any other press in the bar (a button of the menu, a range) leaves it as it is
+  // a tool picked (the console's Drag | Disturb seg in .tools) shuts the menu. Any other press in the bar (a button of the menu, a range) leaves it as it is
   bar.addEventListener('click', (e) => {
     if (/** @type {Element} */ (e.target).closest?.('.tools button')) open(false);
   });

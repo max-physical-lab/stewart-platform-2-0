@@ -41,7 +41,7 @@ export function makeRouter(canvas, { controls = null, canMove = /** @type {() =>
   const owners = [], taps = new Set(), subs = new Set();
   let user = null, auto = canMove() ? 'move' : 'disturb', shown = null, active = null, down = null;
   let borrowed = null, lastHover = 0, over = null; // borrowed: {key, back, t0}; over: the owner whose hover is on
-  const reason = () => (canMove() ? null : (why() ?? 'Move is not available here'));
+  const reason = () => (canMove() ? null : (why() ?? 'Drag is not available here'));
 
   const tool = () => user ?? auto;
   function emit() {
