@@ -56,7 +56,7 @@ def q_of(values: dict, s: Still) -> np.ndarray:
         raise ValueError("ident: a still without encoder angles has no frame to shift")
     if not s.frame:
         return s.q
-    return s.q + values[MECH]["shift"][6 * (s.frame - 1):6 * s.frame]
+    return s.q + values[MECH]["shift"][6 * (s.frame - 1) : 6 * s.frame]
 
 
 @dataclass
@@ -191,12 +191,24 @@ def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float =
 
     def loss(z: np.ndarray) -> np.ndarray:  # (scipy: rho(z) with z = (f / f_scale)^2; soft_l1, and rho(z) = z on the rows that are not robust)
         u = np.sqrt(1.0 + z)
-        out = np.stack([2.0 * (u - 1.0), 1.0 / u, -0.5 / u ** 3])
+        out = np.stack([2.0 * (u - 1.0), 1.0 / u, -0.5 / u**3])
         out[:, quad] = np.stack([z[quad], np.ones(int(quad.sum())), np.zeros(int(quad.sum()))])
         return out
 
-    sol = least_squares(resid, x0, jac_sparsity=A.tocsr(), method="trf", loss=cast(Any, loss if exact else "soft_l1"), f_scale=prob.f_scale, x_scale=scale,
-                        bounds=(lb, np.inf), ftol=ftol, xtol=1e-10, max_nfev=max_nfev, verbose=0)
+    sol = least_squares(
+        resid,
+        x0,
+        jac_sparsity=A.tocsr(),
+        method="trf",
+        loss=cast(Any, loss if exact else "soft_l1"),
+        f_scale=prob.f_scale,
+        x_scale=scale,
+        bounds=(lb, np.inf),
+        ftol=ftol,
+        xtol=1e-10,
+        max_nfev=max_nfev,
+        verbose=0,
+    )
     vals, P = unpack(sol.x)
     fit = Fit(vals, P.copy(), float(sol.cost), int(sol.nfev), int(sol.status))
     _summarise(prob, stills, fit)

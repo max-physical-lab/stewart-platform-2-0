@@ -75,7 +75,7 @@ class VisionBoard:
             return np.ones((rows, size), bool)
         t = np.zeros((rows, size), bool)
         for j, i in enumerate(obs.ids):
-            t[2 * j:2 * j + 2, 3 * i:3 * i + 3] = True
+            t[2 * j : 2 * j + 2, 3 * i : 3 * i + 3] = True
         return t
 
     # ---- the model ----

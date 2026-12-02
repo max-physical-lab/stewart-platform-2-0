@@ -57,17 +57,20 @@ class _MissingCore(TypedDict):
 
 class Missing(_MissingCore, total=False):
     """One refusal; `step` is the calibration step's name, for a step refusal only."""
+
     step: str
 
 
 class Scale(TypedDict):
     """A stage's scale: the largest passed (done) and the allowance now (allowed)."""
+
     done: float
     allowed: float
 
 
 class StageView(TypedDict):
     """One mode's readiness: ok, its stage and tier and scale (None when it has none or is refused), the tilt cap, and what is missing."""
+
     ok: bool
     stage: str | None
     tier: str | None
@@ -78,6 +81,7 @@ class StageView(TypedDict):
 
 class Readiness(TypedDict):
     """The readiness document (hello.readiness): every mode's view, under the machine's kind and rig."""
+
     rev: int
     kind: str | None
     rig: str
@@ -86,18 +90,21 @@ class Readiness(TypedDict):
 
 class SensorLike(Protocol):
     """The camera the readiness reads (host/served/realrun.py): its fault (truthy when dead) and its state word."""
+
     fault: object
     state: str
 
 
 class RunnerLike(Protocol):
     """The tick's runner: the camera it reads, if any."""
+
     sensor: SensorLike | None
 
 
 class HostLike(Protocol):
     """The host's facts the readiness reads: why the pose is unknown (None: it is not), its camera report when the camera saw the plate
     (host.lost_camera; None otherwise), and the mode it runs."""
+
     lost: str | None
     lost_camera: object
     mode: object
@@ -105,6 +112,7 @@ class HostLike(Protocol):
 
 class SessionLike(Protocol):
     """The live session the readiness reads (host/served/realsession.py): its machine status, host, runner, ball."""
+
     host: HostLike
     runner: RunnerLike
     ball: str
@@ -161,8 +169,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
         out.append(_missing("busy"))
-    out += [_missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st)
-            for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"]
+    out += [_missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st) for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"]
     camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
     if spec is not None and "camera" in spec.needs and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs)
@@ -192,8 +199,7 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     view: StageView = {"ok": not miss, "stage": stage, "tier": None, "scale": None, "tiltCapDeg": None, "missing": miss}
     if stage is not None and not miss:
         view["tier"] = "calibrated" if snap.steps.get("level-final") == "done" else "bring-up"
-        view["scale"] = {"done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0,
-                         "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE}
+        view["scale"] = {"done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0, "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE}
         view["tiltCapDeg"] = snap.tilt_cap
     return view
 
@@ -204,6 +210,7 @@ class SpecLike(Protocol):
 
 class LiveLike(Protocol):
     """The served session the readiness reads (host/served/reallive.py RealLive): its spec, its rig, its stage cap, its session (None: none up)."""
+
     spec: SpecLike
     rig_kind: str
     stage_max: str | None
@@ -220,8 +227,7 @@ def snapshot(live: LiveLike) -> Snapshot:
     if kind is None:
         return Snapshot(kind=None, rig=rig)
     stage_max: str | None = live.stage_max
-    snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
-                    stage_max=stage_max)
+    snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind), stage_max=stage_max)
     s: SessionLike | None = live.session
     if s is None:
         return snap
@@ -237,10 +243,19 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
     twin: Sequence[TiltPlant] | None = s._twin  # pyright: ignore[reportPrivateUsage] (the built twin; None before the first Balance, not a lazy build)
     cap, why = _cap(twin)
     sensor = s.runner.sensor
-    return replace(snap, power=s.status().state, lost=_pose_lost(s.host), busy=_busy(s), steps=steps,
-                   camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
-                   ball=s.ball, planner=twin is not None, tilt_cap=cap, tilt_why=why,
-                   sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")))
+    return replace(
+        snap,
+        power=s.status().state,
+        lost=_pose_lost(s.host),
+        busy=_busy(s),
+        steps=steps,
+        camera="none" if sensor is None else ("dead" if sensor.fault else sensor.state),
+        ball=s.ball,
+        planner=twin is not None,
+        tilt_cap=cap,
+        tilt_why=why,
+        sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
+    )
 
 
 _cal_memo: dict[Path, tuple[object, tuple[dict, dict[str, str]]]] = {}  # the calibration's read, by its file's identity and the kind it was read as
@@ -266,7 +281,7 @@ def _calibration(kind: str) -> tuple[dict, dict[str, str]]:
     return val
 
 
-POSE_CAMERA = ("the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)")
+POSE_CAMERA = "the crank angles have no platform pose; the camera sees the plate (the host's lost report has its pose and age)"
 
 
 def _pose_lost(host: HostLike) -> str | None:
@@ -319,8 +334,7 @@ def _mode_view(snap: Snapshot, mode: str) -> StageView:
     try:
         return _stage_view(snap, mode, missing(snap, mode))
     except Exception as e:  # noqa: BLE001 the read error is the mode's refusal, its words (code unreadable), not a dead document
-        return {"ok": False, "stage": stage_of(mode, snap.camera != "none"), "tier": None, "scale": None, "tiltCapDeg": None,
-                "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")]}
+        return {"ok": False, "stage": stage_of(mode, snap.camera != "none"), "tier": None, "scale": None, "tiltCapDeg": None, "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")]}
 
 
 def report(live: LiveLike, revs: Revisions) -> Readiness:

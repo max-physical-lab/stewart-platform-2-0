@@ -14,7 +14,6 @@ def _rep(live):
     return modegate.report(live, modegate.Revisions())
 
 
-
 def _live(kind=None, rig="platform") -> Any:  # a duck-typed live: the readiness reads only these attributes
     return SimpleNamespace(spec=SimpleNamespace(kind=kind) if kind else None, rig_kind=rig, stage_max=None, session=None)
 
@@ -25,10 +24,13 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
     for kind, rig in (("real", "platform"), ("emu", "platform"), ("real", "crank-level"), ("emu", "crank-level"), (None, "platform"), ("bogus", "platform")):
         for m in _rep(_live(kind, rig))["modes"].values():
             seen |= {x["code"] for x in m["missing"]}
-    snaps = [_ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
-             _ready(camera="live", stage_max=None), _ready(camera="live", stage_max="S1"),
-             _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
-             modegate.Snapshot(kind="real", rig="crank-level", power="on")]
+    snaps = [
+        _ready(power="off", lost="no encoder pose", busy=True, camera="dead", tilt_cap=None, planner=False),
+        _ready(camera="live", stage_max=None),
+        _ready(camera="live", stage_max="S1"),
+        _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
+        modegate.Snapshot(kind="real", rig="crank-level", power="on"),
+    ]
     for snap in snaps:
         for mode in MODES:
             seen |= set(_codes(snap, mode))
@@ -88,8 +90,7 @@ def test_s2_balance_with_a_camera_needs_it_live_and_the_s1_pass(tmp_path):
     lad = Ladder(tmp_path / "l.json", "real")
     snap = _ready(camera="stale", ladder=lad, stage_max="S2")
     assert _codes(snap, "balance") == ["camera", "ladder"]  # (camera set: S2; S1 has not passed)
-    lad.add(Evidence(stage="S1", mode="balance", machine="real", scale=0.25, secs=12.0, ended="done", ok=True, checks=[],
-                     sig="abc", at="2026-11-29T00:00:00Z"))
+    lad.add(Evidence(stage="S1", mode="balance", machine="real", scale=0.25, secs=12.0, ended="done", ok=True, checks=[], sig="abc", at="2026-11-29T00:00:00Z"))
     assert _codes(_ready(camera="live", ladder=lad, stage_max="S2"), "balance") == []
 
 
@@ -116,8 +117,7 @@ def test_a_lost_pose_power_off_and_busy_refuse_each_by_its_code():
 
 def test_a_stalled_camera_refuses_the_camera_modes_and_a_dead_one_says_so():
     assert "camera" in _codes(_ready(camera="stale", stage_max="S2"), "balance")
-    assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == [
-        "camera is dead"]
+    assert [x["why"] for x in modegate.missing(_ready(camera="dead", stage_max="S2"), "balance") if x["code"] == "camera"] == ["camera is dead"]
 
 
 def test_the_view_gives_stage_tier_and_scale_only_when_ok(tmp_path):

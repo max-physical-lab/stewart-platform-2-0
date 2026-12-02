@@ -62,7 +62,7 @@ class PlateIMU:
             return np.ones((rows, size), bool)
         t = np.zeros((rows, size), bool)
         for i in range(self.n):
-            t[3 * i:3 * i + 3, 3 * i:3 * i + 3] = True
+            t[3 * i : 3 * i + 3, 3 * i : 3 * i + 3] = True
         return t
 
     # ---- the model ----

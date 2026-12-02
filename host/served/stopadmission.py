@@ -40,12 +40,12 @@ class TrimFreeze:
             session.host.trim_frozen = True
 
     def thaw(self) -> None:
-        session = getattr(self._live, "session", None)  # (a test stub may have none: as close_and_freeze)
+        session = self._live.session  # None while no session is up (as close_and_freeze)
         if session is not None:
             session.host.trim_frozen = False
 
     def frozen(self) -> bool:
-        session = getattr(self._live, "session", None)
+        session = self._live.session
         return session is not None and session.host.trim_frozen
 
 
@@ -65,8 +65,8 @@ class StopAdmission:
 
     def bind(self, session) -> None:
         """A session this served machine opens (its start, a demote, an adopt) shares the machine's freeze cell: the freeze outlives the session
-        (round 12 #145). A session without a host (a test's fake) has none to bind."""
-        host = getattr(session, "host", None)
+        (round 12 #145). No session (RealLive starts with none while none is up), or one without a host (host None), has none to bind."""
+        host = None if session is None else session.host
         if host is not None:
             self.freeze.value = self.freeze.value or host.trim_frozen  # (a freeze the session already holds is kept: a bind never thaws)
             host.freeze = self.freeze
