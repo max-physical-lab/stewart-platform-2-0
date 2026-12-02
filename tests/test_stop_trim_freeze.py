@@ -94,11 +94,13 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     h = Host(rig_json)
     s = SimpleNamespace(host=h, runner=SimpleNamespace(lock=threading.Lock()), calib=calib.load(cal_path), machine=None, log=None)
     live = SimpleNamespace(session=s, vision=None)
+    live.stops = stops_for(live)
     hold = Hold(h.setpoint.copy())
     run(h, 50, hold)  # settled in Hold (what a Stop leaves)
     TrimFreeze(live).close_and_freeze()  # the Stop's admission hook: Follow closed, the trim frozen
     assert h.trim_frozen is True
-    caltrim.trim(live, 2, 0.5)  # an increment with no check (past the epoch): the zero moves, the held machine must not
+    with pytest.raises(ValueError, match="froze the trim"):
+        caltrim.trim(live, 2, 0.5)  # refused while frozen, with or without an epoch (round 9 decision 4: the freeze is checked on every trim)
     caltrim.flush()
     sent = run(h, 800, hold)
     moved = np.degrees(np.abs(sent[-1] - sent[0]).max())
@@ -191,6 +193,7 @@ def make_live(h, *, ready=None, epoch: int = 0):
     s = session_stub(host=h, mode="idle", require_on=lambda: None, ready=ready or unready)
     live = SimpleNamespace(
         session=s,
+        vision=None,
         started_by=None,
         recording=None,
         trial=None,

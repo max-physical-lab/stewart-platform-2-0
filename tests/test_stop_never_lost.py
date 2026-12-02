@@ -13,7 +13,6 @@ from typing import Any
 
 
 from host.served import realcmd, reallive
-from host.served.realstops import StopQueue
 from tests.livestub import double_live
 
 STOP = {"type": "power", "action": "stop"}
@@ -86,7 +85,7 @@ def test_a_stop_whose_thread_cannot_start_still_stops(monkeypatch):
     def no_thread(fn):
         raise RuntimeError("can't start new thread")
 
-    live.stops.queue = StopQueue(run=lambda msg: (sent.append(msg), None)[1], answer=lambda p, m, why: frames.append({"type": "refused", "to": p, "message": why}), start=no_thread)
+    live.stops.queue._start = no_thread  # (the queue's own run gives the token back: only its thread start fails)
     assert live.command(STOP, page=1) is True
     _settle(live)
     _assert_never_lost(live, frames, sent, told=False)  # the Stop ran inline: nothing failed for its page
