@@ -1,5 +1,6 @@
 # Code map config (read by max-physical-lab/codemap). Zones in flow order; each zone's paths are tiles.
 # `exclude` removes paths from a zone (host/ minus host/emu; host/emu lives in the machine zone).
+units = ["bench/results/*"]  # each study folder is one tile in the repo layer (opens its README and plots)
 extensions = [".py", ".js", ".mjs", ".cjs", ".c", ".h", ".sh", ".css", ".html"]
 
 [[zone]]
