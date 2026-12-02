@@ -188,15 +188,31 @@ def _no_job_under_way(who: str) -> None:
         raise ValueError(f"{who}: calibration job {job.jid} is under way: wait for it, or stop it")
 
 
-def stop() -> dict | None:
-    """calrun.job.stop: the lens record under way is stopped (camd's /stop, its frames kept), else the calibration job (its session killed).
-    -> the job's view as it is now (None: no job). The Stop's own cancel uses `cancel_report` (the same, and the report)."""
+# the reports of Stops the calrun job.stop verb made and their cancel has not sent yet. A card's Stop runs the verb first (calhandlers.job_stop,
+# on the Stop's call) and then its cancel (realend._cancel_jobs, stopadmission.run_stop): the verb has already stopped what the cancel would
+# find, so the verb keeps the report for the cancel to send (issue #224: a stopped lens record was never reported)
+_UNSENT: list[dict] = []
+_UNSENT_LOCK = threading.Lock()
+
+
+def _stop_running() -> dict | None:
+    """Stops what runs: the lens record (camd's /stop, its frames kept), else the calibration job (its session killed). -> its report, or None."""
     if LENS.state() == "running":
         _camd("/stop")
         LENS.ended = "stopped"
-        return LENS.view()
-    JOBS.stop()
-    return job_view()
+        return stop_report(f"lens-{LENS.name}", "recording", None, False, None, None, f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written")
+    return JOBS.stop()
+
+
+def stop() -> dict | None:
+    """calrun.job.stop: stops the lens record under way or the calibration job, and keeps its report for the Stop's cancel to send.
+    -> the job's view as it is now (None: no job)."""
+    lens = LENS.state() == "running"
+    report = _stop_running()
+    if report is not None:
+        with _UNSENT_LOCK:
+            _UNSENT.append(report)
+    return LENS.view() if lens else job_view()
 
 
 def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev_before: int | None, rev_after: int | None, text: str) -> dict:
@@ -206,13 +222,12 @@ def stop_report(jid: str, stage: str, fraction: float | None, written: bool, rev
 
 
 def cancel_report() -> dict | None:
-    """A Stop's cancel of the calibration work under way (round 17 #206, round 18 #213): the lens record is stopped at camd, else the job's
-    session is killed. -> the stop report (stop_report) of what was stopped, or None: nothing was running."""
-    if LENS.state() == "running":
-        _camd("/stop")
-        LENS.ended = "stopped"
-        return stop_report(f"lens-{LENS.name}", "recording", None, False, None, None, f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written")
-    return JOBS.stop()
+    """A Stop's cancel (round 17 #206, round 18 #213): the report of the stop the job.stop verb made on this Stop (kept by `stop`), else
+    the stop made here (a Stop that is not the verb: an E-stop cancels the work under way). -> the stop report, or None: nothing was running."""
+    with _UNSENT_LOCK:
+        if _UNSENT:
+            return _UNSENT.pop(0)
+    return _stop_running()
 
 
 def _rev() -> int | None:

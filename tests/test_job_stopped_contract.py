@@ -6,13 +6,22 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
-from types import SimpleNamespace
 from jsonschema import Draft202012Validator
 
 from host.calrun import caljobs
 from host.served import realend
+
+
+class _Running:
+    pid = 4243
+
+    def poll(self):
+        return None
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "host/schema/page.schema.json").read_text(encoding="utf-8"))
@@ -28,7 +37,7 @@ def sent(report, monkeypatch) -> list[dict]:
     monkeypatch.setattr(caljobs, "cancel_report", lambda: report)
     out: list[dict] = []
     owner = SimpleNamespace(_out=out.append)  # the cancel reads no state of the session: only _out
-    realend.SessionEnd(owner).cancel_jobs()
+    realend.SessionEnd(cast(Any, owner)).cancel_jobs()
     return out
 
 
@@ -53,3 +62,45 @@ def test_the_message_carries_exactly_the_schema_fields(monkeypatch):
 
 def test_a_stop_that_cancels_nothing_sends_no_message(monkeypatch):
     assert sent(None, monkeypatch) == []
+
+
+def _card_stop(monkeypatch, setup) -> list[dict]:
+    """The frames of one card Stop, in the host's order: the calrun job.stop verb answers (calhandlers.job_stop), then the Stop's cancel
+    (realend._cancel_jobs, on its own thread: stopadmission.run_stop) sends what it stopped. `setup` puts a running record or job in place."""
+    import time
+
+    from host.calrun import calhandlers
+
+    monkeypatch.setattr(caljobs, "LENS", caljobs.LensRecord())
+    monkeypatch.setattr(caljobs, "JOBS", caljobs.Jobs())
+    monkeypatch.setattr(caljobs, "_camd", lambda path: {})
+    monkeypatch.setattr(caljobs, "kill_group", lambda *a, **k: None)
+    monkeypatch.setattr(caljobs, "_UNSENT", [])  # a report kept by one test is not another's
+    setup(time)
+    sent: list[dict] = []
+    live = SimpleNamespace(_out=sent.append)
+    calhandlers.job_stop(live, 1, {"type": "calrun", "action": "job.stop", "id": "s1"})
+    realend.SessionEnd(cast(Any, live)).cancel_jobs()  # the cancel reads the session only for its page sink (_out)
+    return sent
+
+
+def test_a_card_stop_of_a_lens_record_sends_its_report_after_the_verb_reply(monkeypatch):
+    def running_lens(time):
+        caljobs.LENS.name, caljobs.LENS.seconds, caljobs.LENS.t0 = "p10probe", 600, time.monotonic()
+
+    sent = _card_stop(monkeypatch, running_lens)
+    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], "the page is told which record was stopped, after the verb's reply"
+    report = sent[1]
+    assert (report["stage"], report["written"], report["job"]) == ("recording", False, "lens-p10probe")
+    assert errors(report) == []
+
+
+def test_a_card_stop_of_a_running_fit_sends_its_report_once(monkeypatch):
+    def running_fit(_time):
+        job = caljobs.Job("cal-13", ["python", "-m", "fit", "lens"], Path("none-cal-13.log"))  # never started: a fixture's path
+        job.proc, job.state, job.stage, job.fraction, job.rev_before = _Running(), "running", "lens fit", 0.4, 7  # type: ignore[assignment]  # a fake process: no reader runs in this test
+        caljobs.JOBS.current = job
+
+    sent = _card_stop(monkeypatch, running_fit)
+    assert [m["type"] for m in sent] == ["calrun", "job_stopped"], f"one report for one Stop: {[m['type'] for m in sent]}"
+    assert sent[1]["job"] == "cal-13" and sent[1]["stage"] == "lens fit"
