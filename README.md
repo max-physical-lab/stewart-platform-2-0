@@ -10,10 +10,11 @@
 ## 快速開始
 
 ```bash
-uv sync                # Python 3.13 環境（build123d / OCP / numpy）
-npm install            # 前端／viewer 依賴（three、typescript，鎖在 package-lock.json）
+npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 從另一台 Mac 取回新鮮的生成物（取不到就印出要跑的建置指令）；tools/bootstrap.sh
+uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 不解析新版本
+npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 package-lock.json
 make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）
-npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO；package.json 寫死 ~/.platformio/penv/bin/pio，需先裝 PlatformIO 到該 venv）；燒錄見 firmware/g474/flash.sh
+npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO 6.1.19 由 uvx 取得，平台與工具鏈版本鎖在 platformio.ini；tools/pio.sh）；燒錄見 firmware/g474/flash.sh
 npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
 npm run test:changed   # 推送閘：node 全部 + 距離 1 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/（agent 的唯讀頁）
