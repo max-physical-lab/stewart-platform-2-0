@@ -7,7 +7,7 @@ import { inflight } from './proto/inflight.js';
 import { confirmOf, STOP_UNANSWERED } from './proto/confirm.js';
 
 // the words a cue names its kind by; a kind with no word yet (a Stop a page starts later) is named by its key
-const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop' });
+const KIND = Object.freeze({ 'power.stop': 'E-stop', stopScript: 'Script Stop', 'calrun.job.stop': 'Calibration Stop' });
 
 /** The cue text of a Stop's entry e ({key, state, why}), or null while it asks or is shown. */
 function stopCueText(key, e) {

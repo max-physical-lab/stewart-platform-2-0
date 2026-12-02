@@ -12,6 +12,7 @@ import { el, seg } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { makeCard } from '../window/card.js';
 import { cmd, quietBeforeHello } from '../proto/cmd.js';
+import { inflight } from '../proto/inflight.js';
 import { haveRows } from '../verbmsg.js';
 import { historyCard } from './history.js';
 import { jobCard } from './job.js';
@@ -19,6 +20,9 @@ import { legsCard } from './legs.js';
 import { visionCal } from './vision.js';
 
 const KEY = 'stewart.calibrate.mode';
+
+// the host's answer to a Stop of the calibration job (calrun job.stop) shows it (confirm.js: by reply); the card's own Stop is never a line
+function replyStop(m) { if (m.type === 'calrun' && m.action === 'job.stop') inflight.reply('calrun.job.stop'); }
 
 /** @param {object} desk (the library's desk: web/control/win/desk.js, library.js) @param {{ send: (m: object) => void, gate?: import('../gate/gate.js').Gate }} o */
 export function calibratePanel(desk, { send, gate = openGate() }) {
@@ -97,6 +101,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     },
     /** a reply from the host: cal (a read's data) or calrun (a write's ok; the reads follow it) */
     reply(m) {
+      replyStop(m);
       if (m.type === 'cal' && refusals.has(m.action)) { const s = sinkOf(m.action); refusals.delete(m.action); showOn(s); }
       if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
       else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }

@@ -269,8 +269,9 @@ _ROWS: tuple[Verb, ...] = (
         lease="free",
         paused_ok=True,
         stop=True,
+        widget="cal-job-stop",
         cli="cal job-stop",
-        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. No page control sends it (decided: a lens record ends at its seconds and a fit ends on its own; the CLI cal job-stop is the operator's stop)",
+        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Calibrate card's Stop, shown while a job or a lens record runs (the CLI cal job-stop too)",
     ),
     Verb(
         "calrun",

@@ -73,6 +73,7 @@ export const GOLDEN = [
 
   // ---- calibrate (calibrate/*.js: every write and read is sendVerb) ----
   { id: 'cal.fit', control: 'Fit', trigger: 'Fit with the first step and empty recordings', messages: [{ type: 'calrun', action: 'fit', step: 'lens', recs: '' }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'fit'", driven: 'page' },
+  { id: 'calrun.job-stop', control: 'Stop job', trigger: 'Stop job pressed while a job or a lens record runs', messages: [{ type: 'calrun', action: 'job.stop' }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'job.stop'", driven: 'page' },
   { id: 'cal.lens-record', control: 'Record lens', trigger: 'Record lens named bench', messages: [{ type: 'calrun', action: 'lens.record', name: 'bench', seconds: 120 }], viaVerbMsg: true, site: "calibrate/job.js > cmd.run(send, 'calrun', 'lens.record'", driven: 'page' },
   { id: 'cal.status', control: 'Legs: Reload', trigger: 'Reload', messages: [{ type: 'cal', action: 'status' }], viaVerbMsg: true, site: "calibrate/legs.js > out('cal', 'status')", driven: 'page' },
   { id: 'cal.current', control: 'Legs: Set (run current)', trigger: 'Set with the box at 1000 mA', messages: [{ type: 'calrun', action: 'current', ma: 1000 }], viaVerbMsg: true, site: ["calibrate/legs.js > cmd.run(send, type, action, values", "calibrate/legs.js > { ma: blank ? NaN : ma.get() }"], driven: 'page' },

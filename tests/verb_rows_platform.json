@@ -581,7 +581,7 @@
     "stop": false,
     "power": "off-or-stopped",
     "args": {},
-    "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, refused on (calwrites._zero), nothing moves); progress in cal.vision"
+    "summary": "calibrate from the camera: the legs it sees off by the skip limit or more re-zeroed to where it sees them, then checked (host/camera/visionzero.py: two stills, rezero, one more still; off or stopped, refused on (calwrites.zero_from_truth), nothing moves); progress in cal.vision"
   },
   {
     "type": "calrun",
@@ -605,7 +605,7 @@
     "action": "job.stop",
     "lease": "free",
     "urgent": false,
-    "widget": null,
+    "widget": "cal-job-stop",
     "cli": "cal job-stop",
     "drives": true,
     "pausedOk": true,
@@ -613,7 +613,7 @@
     "stop": true,
     "power": "any",
     "args": {},
-    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. No page control sends it (decided: a lens record ends at its seconds and a fit ends on its own; the CLI cal job-stop is the operator's stop)"
+    "summary": "stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Calibrate card's Stop, shown while a job or a lens record runs (the CLI cal job-stop too)"
   },
   {
     "type": "calrun",

@@ -433,6 +433,7 @@ export const drivers = {
   'legs.resume': () => legsDriver((r) => click(r, 'resume')),
 
   'cal.fit': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => click(r, 'Fit')),
+  'calrun.job-stop': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update({ jid: 'lens-1', state: 'running', stage: 'recording', fraction: 0.4, log: [] }); return j.root; }, (r) => click(r, 'Stop job')),
   'cal.lens-record': () => calibrateDriver((send) => { const j = jobCard({ send }); j.update(null); return j.root; }, (r) => {
     r.querySelectorAll("*").find((n) => n.getAttribute?.('placeholder') === 'lens name').value = 'bench';
     click(r, 'Record lens');

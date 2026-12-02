@@ -451,7 +451,7 @@
  },
  {
   "verb": "calrun.job.stop",
-  "widget": null,
+  "widget": "cal-job-stop",
   "args": {}
  },
  {

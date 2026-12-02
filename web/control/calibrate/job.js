@@ -29,7 +29,12 @@ export function jobCard({ send, gate = openGate() }) {
   const fit = bindLock(FIT_TAG.lens(button('Fit', () => { said.set(''); cmd.run(send, 'calrun', 'fit', { step: step.get(), recs: recs.get() }, refuse); }, { size: 'sm', title: 'fit the recorded boards with this step' })), gate, 'calrun.fit');
   const name = textField({ label: { text: 'lens name', hidden: true }, placeholder: 'lens name', attrs: { class: 'cal-field grow' } });
   const rec = bindLock(tag(button('Record lens', () => { said.set(''); cmd.run(send, 'calrun', 'lens.record', { name: name.get() }, refuse); }, { size: 'sm', title: 'record the lens under this name; no machine moves' }), 'calrun.lens.record', 'cal-lens-record'), gate, 'calrun.lens.record');
-  const root = el('section', { class: 'cal-job' }, heading('Fit'), line, el('div', { class: 'cal-row' }, step.root, recs.root, fit),
+  // the job's Stop (the host's calrun job.stop: the calibration job, or the lens record under way): shown while one runs. A stop is never
+  // locked (gate: a stop row), and a refusal is its sticky cue (stopcue.js), not a line
+  const stop = bindLock(tag(button('Stop job', () => { cmd.run(send, 'calrun', 'job.stop', {}, refuse); }, { size: 'sm',
+    title: 'stop the calibration job or the lens record under way (its frames so far kept)' }), 'calrun.job.stop', 'cal-job-stop'), gate, 'calrun.job.stop');
+  stop.hidden = true;
+  const root = el('section', { class: 'cal-job' }, heading('Fit'), el('div', { class: 'cal-row' }, line, stop), el('div', { class: 'cal-row' }, step.root, recs.root, fit),
     el('div', { class: 'cal-row' }, name.root, rec), said.root);
   // the step list is the fit row's enum: filled once the hello's rows are there (a no-op after, and while the list is unchanged);
   // the first step is chosen when the list is filled (as a browser selects the first option)
@@ -47,6 +52,7 @@ export function jobCard({ send, gate = openGate() }) {
     /** cal.job's data: null (none yet) or {jid, state, stage, fraction, log} */
     update(j) {
       steps();
+      stop.hidden = j?.state !== 'running';
       stateWord(line, j ? `job ${j.jid} · ${j.state}${j.stage ? ` · ${j.stage}` : ''}${j.fraction == null ? '' : ` · ${Math.round(100 * j.fraction)}%`}`
         : 'no calibration job');
     },

@@ -34,6 +34,8 @@ export const CONFIRM = Object.freeze({
   'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
   // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (powerstate.js STOPPED).
   'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED.includes(stateOf(f)) },
+  // the calibration job's Stop (the Calibrate card's; the host's calrun job.stop, stop: true): the host's reply (its job view) shows it (panel.js)
+  'calrun.job.stop': { by: 'reply', timeout: 'ask', rearm: true, stop: true },
   // the leg booted: frame.power_can.reboot is the legs a reboot takes (host/safety/powerrules.py reboot_legs: the angle unknown, the drive off);
   // a leg that left it has its angle back. The row is an object {legs} while a reboot is allowed; else the refusal's code, a string: when no
   // leg is left to take (the last one booted) the host writes 'nothing_to_reboot', which means the asked leg has booted too; any other

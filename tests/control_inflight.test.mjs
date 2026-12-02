@@ -36,6 +36,7 @@ const CASE = {
   'cal.history': { values: { limit: 50 } },
   'cal.vision': { values: { since: 3 } },
   'power.stop': { values: {}, shows: { host: { power: { state: 'stopped' } } }, notYet: { host: { power: { state: 'on' } } } },
+  'calrun.job.stop': { values: {} }, // by: 'reply' (the host's answer to the Stop: its job view; panel.js reply)
   'cal.diff': { values: { a: 1, b: 2 } },
   'cal.vision.measure': { values: {} },
   'cal.vision.tau': { values: {} },
@@ -225,12 +226,14 @@ test('policy.inflight.reboot outlasts the host\'s give-up (recover.py TIMEOUT, t
   assert.ok(policy.inflight.reboot - recover_timeout_ms <= 5000, 'and by a margin, not a guess: at most 5 s more');
 });
 
-test('calrun.job.stop has no page sender (host verbtable: "No page control sends it"), so the store names no confirm for it', () => {
-  assert.equal(CONFIRM['calrun.job.stop'], undefined, 'a dead entry would pin a sender that does not exist');
+test('calrun.job.stop has a page sender (the Calibrate card\'s Stop) and its confirm entry: a Stop, confirmed by the host\'s reply', () => {
+  assert.equal(CONFIRM['calrun.job.stop']?.stop, true, 'a Stop');
+  assert.equal(CONFIRM['calrun.job.stop'].by, 'reply', 'shown by the host\'s reply');
+  assert.equal(CONFIRM['calrun.job.stop'].rearm, true, 're-armed on a repeat (a Stop is sent again)');
   const walk = (d) => readdirSync(d).flatMap((n) => (statSync(`${d}/${n}`).isDirectory() ? walk(`${d}/${n}`) : n.endsWith('.js') ? [`${d}/${n}`] : []));
   const root = new URL('../web/control', import.meta.url).pathname;
-  const senders = walk(root).filter((p) => /'calrun',\s*'job\.stop'|'calrun\.job\.stop'/.test(readFileSync(p, 'utf8')));
-  assert.deepEqual(senders, [], 'no page file sends calrun job.stop');
+  const senders = walk(root).filter((p) => /cmd\.run\(\s*send,\s*'calrun',\s*'job\.stop'/.test(readFileSync(p, 'utf8')));
+  assert.deepEqual(senders.map((p) => p.slice(root.length + 1)), ['calibrate/job.js'], 'the Calibrate card sends it');
 });
 
 test('reconnect (clear) during an unanswered Stop keeps it as a timeout (its cue persists); another ask is dropped', () => {

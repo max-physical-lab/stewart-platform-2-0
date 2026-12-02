@@ -2066,14 +2066,39 @@
          ]
         },
         {
-         "tag": "p",
+         "tag": "div",
          "attrs": {
-          "class": "cal-note"
+          "class": "cal-row"
          },
          "disabled": null,
          "title": null,
          "kids": [
-          "no calibration job"
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "cal-note"
+           },
+           "disabled": null,
+           "title": null,
+           "kids": [
+            "no calibration job"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "hidden": "",
+            "data-verb": "calrun.job.stop",
+            "data-widget": "cal-job-stop",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "stop the calibration job or the lens record under way (its frames so far kept)",
+           "kids": [
+            "Stop job"
+           ]
+          }
          ]
         },
         {
