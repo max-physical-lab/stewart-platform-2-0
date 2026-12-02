@@ -54,7 +54,7 @@ export function scriptCard(send, gate = openGate()) {
 
   const stopBtn = bindLock(tag(button('Stop', stop), 'stopScript', 'script.stop'), gate, 'stopScript'); // a stop is never locked (DV8)
   // a Stop unanswered past the ask wait: said in its own assertive node (no busy label); a frame that shows the script gone ends the timeout (inflight)
-  // and clears it, as does a new press or a refusal
+  // and clears it only then: a new press or a refusal does NOT clear it (the stop is still unconfirmed)
   inflight.on((key, c) => { if (key === 'stopScript') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : ''; });
   bindLock(runBtn, gate, 'script'); // Run waits for the power, the pause and another page's lease (gate/gate.js)
   return {

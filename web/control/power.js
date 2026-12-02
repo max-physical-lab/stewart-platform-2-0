@@ -122,7 +122,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   inflight.on((key, c) => {
     if (key.startsWith('power.')) paint();
     // the E-stop's cue: shown only when the ask wait lapsed with no frame showing the stop (a silent dead socket; never a busy label). A frame
-    // that shows it stopped after the lapse ends the timeout (inflight.frame: shown), so the cue clears; a new press or a refusal clears it too
+    // that shows it stopped after the lapse ends the timeout (inflight.frame: shown), so the cue clears. A new press or a refusal does NOT clear it: the stop is still unconfirmed
     if (key === 'power.stop') stopCue.textContent = c?.state === 'timeout' ? STOP_UNANSWERED : '';
   });
 
