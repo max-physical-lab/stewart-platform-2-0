@@ -140,7 +140,7 @@ async function run(seed, steps) {
   // (g)'s world: the user's inputs {k, i}, the newest the host had (mark: event index), where it heads
   const f = { plate: null, note: '', input: null, out: 0, bad: false, okPose: null, users: [], mark: -1, heading: null, i: -1,
     lead: false };
-  let i = -1;
+  let i = -1, checked = 0;
   const redraw = () => { // all forgotten; the sliders' pose is the target, as whose it is; Stream: nothing sent
     w.tag(w.T.target(), { sure: true });
     w.T.redraw();
@@ -209,14 +209,18 @@ async function run(seed, steps) {
     }
     await flush();
     check(w, ev, before, f);
+    checked += 1;
     sends(w, f, sent0, t0);
   }
   if (!mode) { redraw(); await flush(); }
   await quiesce(w, f);
+  return checked; // the events this seed checked (check() asserts each one): the test asserts it checked some
 }
 
 test('invariants (a)–(g) over 3000 random event orders', async () => {
   for (let seed = 1; seed <= 3000; seed++) {
-    try { await run(seed, 60); } catch (e) { e.message = `seed ${seed}: ${e.message}`; throw e; }
+    let ran;
+    try { ran = await run(seed, 60); } catch (e) { e.message = `seed ${seed}: ${e.message}`; throw e; }
+    assert.ok(ran > 0, `seed ${seed}: the run checked no event`);
   }
 });

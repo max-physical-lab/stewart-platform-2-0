@@ -1,5 +1,6 @@
-// The phone's ⋯ menu closes when a tool is picked in its Move | Hand seg (web/control/win/phone.js). The tools row is the console's
-// (console.js tools(router)): a .tools div holding a kit seg, whose options are buttons with the tool's pictogram inside. Runs on
+// The phone's ⋯ menu closes when a tool is picked in its Drag | Disturb seg (web/control/win/phone.js). The tools row is the console's
+// (console.js tools(router)): a .tools div holding a kit seg, whose options are buttons with the tool's pictogram inside; the labels are
+// the console's own (the test below reads them from console.js, so a rename there fails here). Runs on
 // happy-dom (the real kit and the real markup), not on a fake whose closest() answers what the test wants.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,7 +21,7 @@ function setup() {
   const tools = document.createElement('div');
   tools.className = 'tools';
   const pic = (label) => { const s = document.createElement('span'); s.className = 'tool-l'; s.textContent = label; return s; };
-  const s = seg({ options: [{ id: 'move', label: pic('Move') }, { id: 'disturb', label: pic('Hand') }], size: 'sm', label: 'Tool', onChange: () => {} });
+  const s = seg({ options: [{ id: 'move', label: pic('Drag') }, { id: 'disturb', label: pic('Disturb') }], size: 'sm', label: 'Tool', onChange: () => {} });
   tools.append(s.root);
   bar.append(tools);
   document.body.append(bar);
@@ -28,6 +29,17 @@ function setup() {
   const button = bar.querySelector('.more');
   return { bar, button, s, tools, more };
 }
+// the console builds its tools row with these two labels (console.js tools(router): tool('move', 'Drag'), tool('hand', 'Disturb'))
+test('the tools row the fixture models is labelled as the console labels it: Drag and Disturb', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/control/console.js', import.meta.url), 'utf8');
+  assert.match(src, /tool\('move', 'Drag'\)/, 'console.js labels the move tool Drag');
+  assert.match(src, /tool\('hand', 'Disturb'\)/, 'console.js labels the hand tool Disturb');
+  const { s } = setup();
+  assert.equal(s.button('move').textContent, 'Drag');
+  assert.equal(s.button('disturb').textContent, 'Disturb');
+});
+
 const press = (node) => node.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 const expanded = (n) => n.getAttribute('aria-expanded');
 
