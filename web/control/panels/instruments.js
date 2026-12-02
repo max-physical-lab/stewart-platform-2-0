@@ -14,7 +14,7 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
-  const eye = cameraPanel(desk, app);
+  cameraPanel(desk, app);
   const sample = (f, host, goal, mode, h) => {
     const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
     const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();
@@ -27,7 +27,6 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
     timeline.update(feed.hist.last(), lag);
     drives.update(load);
     tracking.update(toGoal, lag, toDeg, lagDeg, legLag(host));
-    eye.update(host);
   };
   return { timeline, drives, sample };
 }

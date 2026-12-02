@@ -119,10 +119,6 @@ const ALLOW_TEXT = {
     { fn: 'hello', lhs: 'put(sub)', rhs: "kind === 'sim' ? 'simulated machine' : kind === 'emu' ? 'emulated G474 firmware' : m.machineInfo?.device ?? 'real machine'", why: 'the machine pill\'s sub line (the device name): a readout of the link, not a message' },
     { fn: 'frame', lhs: 'put(lwhere)', rhs: "v.where || (h?.kind === 'emu' ? 'the emulator, in this process' : '–')", why: 'the link\'s where word (the emulator, this process): a state word of the link' },
   ],
-  'panels/camera.js': [
-    { fn: 'update', lhs: 'put(age)', rhs: "c ? `· ${num(1e3 * (host.t - c.t), 0)} ms` : ''", why: 'the frame age readout (ms): a data readout of the camera' },
-    { fn: 'update', lhs: 'put(mini)', rhs: "c === undefined ? 'live' : !c ? 'no frame' : c.px ? `ball · ${num(1e3 * (host.t - c.t), 0)} ms` : 'not seen'", why: 'the camera card\'s mini readout (live, no frame, not seen): a state word of the card' },
-  ],
   'panels/drives.js': [
     { fn: 'configure', lhs: 'omega.lastChild.textContent', rhs: "`ω of ${rpmMax}`", why: 'the omega axis label (ω of rpm): a data label' },
     { fn: 'update', lhs: 'put(mini)', rhs: "`${num(dist, 2)} mm ${num(distDeg, 1)}°`", why: 'the drives card\'s mini readout (the peak load per leg): a data readout' },

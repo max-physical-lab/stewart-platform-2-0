@@ -149,8 +149,10 @@ def test_the_pages_word_defaults_hold_no_copy_of_the_host():
 def test_the_pages_enumerations_are_the_hosts(session):
     """The control page's modes are hello.modes (plan.js modeNames: no copy of them); its throw-spec keys are launch.LAUNCH_MODES."""
     hello, _ = session[:2]
-    js = ("Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
-          ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })")
+    js = (
+        "Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
+        ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })"
+    )
     out = subprocess.run(["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     page = json.loads(out)
     assert page["modes"] == list(MODES)
@@ -198,7 +200,7 @@ def _inner_reads(text: str) -> list[tuple[str, str]]:
     out = [(m.group(1), m.group(2)) for m in re.finditer(rf"\b(?:{blocks})\??\.({subs})\??\.([A-Za-z_]\w*)", text)]
     for m in re.finditer(rf"\b(\w+)\s*=\s*(?:\w+\??\.)*(?:{blocks})\??\.({subs})\s*[;,)]", text):
         end = text.find("\n}", m.end())
-        scope = text[m.end(): len(text) if end < 0 else end]
+        scope = text[m.end() : len(text) if end < 0 else end]
         out += [(m.group(2), r.group(1)) for r in re.finditer(rf"\b{re.escape(m.group(1))}\??\.([A-Za-z_]\w*)", scope)]
     return out
 
@@ -228,8 +230,9 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract():
 # a `host.X` read in the control page: the frame's host block (`host` or a name bound to it: the instruments, the balls, the camera).
 # DOM names that also go by `host` (a canvas's parent, a stage's host element) are not frame keys
 DOM_HOST = {"addEventListener", "append", "left", "top"}
-# frame host keys the page reads that no frame emits (a dead read: the page sees undefined): named here with the reason, never silently
-NO_PRODUCER = {"cam": "camera.js: no frame emits host.cam (the camera panel's 'live' reads undefined); a separate issue"}
+# frame host keys the page reads that no frame emits (a dead read: the page sees undefined): named here with the reason, never silently.
+# Empty: the last one (host.cam, the camera panel) was removed (#188).
+NO_PRODUCER: dict[str, str] = {}
 
 
 def test_every_host_key_the_control_page_reads_is_in_the_frame_contract():
