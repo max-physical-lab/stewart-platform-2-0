@@ -242,3 +242,28 @@ def test_a_trial_that_starts_thaws_the_trim_as_its_last_step(rig_json):
     reallive.RealLive.start_trial(cast(Any, live), "page", p, None, "sig", None)
     assert live.trial is not None, "the trial did not start"
     assert h.trim_frozen is False, "a started trial did not thaw the trim"
+
+
+def test_a_stop_is_admitted_either_before_an_increments_check_or_after_its_zero_is_written():
+    """Round 7 P3 (the review's probe): the increment's check passed, a Stop was admitted (freeze and epoch, under the admission lock only),
+    then the zero was written. The check and the write now hold the admission lock too: a Stop waits for the write, and sees the zero."""
+    seen: dict = {}
+    done = threading.Event()
+    live = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None),
+                                                   calib=SimpleNamespace(rev=None)), _stops=threading.Lock())
+
+    def stop_admission():
+        with live._stops:
+            seen["cal_at_admission"] = live.session.host.cal
+        done.set()
+
+    def check():
+        t = threading.Thread(target=stop_admission, daemon=True)
+        t.start()
+        t.join(0.3)
+        seen["admitted_during_check"] = done.is_set()
+
+    caltrim.trim(live, 0, 2.0, check=check)
+    assert seen["admitted_during_check"] is False, "a Stop was admitted between an increment's check and its zero write"
+    assert done.wait(5), "the Stop was never admitted"
+    assert seen["cal_at_admission"] is not None, "the Stop was admitted before the increment's zero was written"

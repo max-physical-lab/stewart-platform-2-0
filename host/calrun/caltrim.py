@@ -16,6 +16,7 @@ session ran (11-30, real machine: leg 1's −18° knock written twice, −44.5°
 
 from __future__ import annotations
 
+import contextlib
 import queue
 import threading
 import time
@@ -40,16 +41,21 @@ def trim(live, leg: int, deg: float, origin: dict | None = None, check=None) -> 
         raise ValueError("trim: a leg (0-5) and a step in degrees (not 0)")
     s = live.session
     dz = -np.radians(deg)
-    with s.runner.lock:
+    with s.runner.lock, _admission(live):  # lock order: the runner's, then the admission lock (a Stop's admission takes only that one)
         if check is not None:
             check()  # (a Stop since the caller was admitted: the zero stays as it is)
         cal = np.zeros(6) if s.host.cal is None else np.asarray(s.host.cal, float).copy()
         cal[leg] += dz
-        s.host.cal = cal
+        s.host.cal = cal  # the check and this write are one step against a Stop's admission (round 7 P3): it lands before the check or after this
     if s.calib.rev is None:
         return f"leg {leg} {deg:+g}° (this session only: no calibration file behind it)"
     _post((s, f"trim leg {leg} {deg:+g}", origin or origin_of("trim", verb="calrun.trim")))
     return f"leg {leg} {deg:+g}°"
+
+
+def _admission(live):
+    """The admission lock a Stop's admission holds (RealLive._stops); a test's stub without one takes none."""
+    return getattr(live, "_stops", None) or contextlib.nullcontext()
 
 
 def _post(job) -> None:
