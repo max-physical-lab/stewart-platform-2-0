@@ -156,7 +156,7 @@ def _live(s, monkeypatch):
     monkeypatch.setattr(realmove.certify, "Watch", lambda *a, **k: None)
     monkeypatch.setattr(realmove, "_ask", ask)
     told = []
-    live = SimpleNamespace(session=s, _stop_epoch=0, planning=None, _out=told.append)
+    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append)
     return live, asked, told
 
 

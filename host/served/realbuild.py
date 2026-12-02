@@ -8,6 +8,7 @@ from typing import Any
 from hwc.serve.gate import Gate
 
 from host.session import machsel
+from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
 from host.contract import verbs
 from host.base import progress
 from core import paths
@@ -69,7 +70,6 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
         else:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
             from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
-            from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
 
             live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply,
                                 make_run=ScriptRun.for_start)

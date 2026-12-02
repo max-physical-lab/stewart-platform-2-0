@@ -61,13 +61,14 @@ def start(live, page, msg: dict) -> None:
     if not dry and (why := zerogate.gate(live)) is not None:  # driving on zeros the camera has not checked (host/calrun/zerocheck.py)
         raise ValueError(f"move: {why}")
     p = s.ready()[0]
-    epoch = live._stop_epoch  # (a Stop from now on voids this Go, even after an Enable: `drive`)
+    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this Go, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.plan_start()  # what the certification starts from (the setpoint, or the camera's pose while lost): `drive` looks at it again
-    walks = certify.worker(p.signature)
-    live.planning = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"}, walks)  # the frames' `certifying` meanwhile
+    watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
+    live.planning = watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
     try:
-        plan = _ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=live.planning)
+        walks = watch.worker = certify.worker(p.signature)
+        plan = _ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
     finally:
         live.planning = None
     if not dry:

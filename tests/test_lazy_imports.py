@@ -15,7 +15,7 @@ PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["i
 BUDGET = {  # package directory -> unannotated function-level first-party imports (measured; lower it when one is fixed)
     "host/cal": 2,
     "host/safety": 2,
-    "host/served": 9,
+    "host/served": 0,
     "host/session": 32,
     "host/tools": 2,
     "ident": 2,

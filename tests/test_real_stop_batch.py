@@ -1,87 +1,143 @@
-"""A batch of Stops (host/served/reallive.py `_stop_soon`, `_stop_loop`) runs every message in it: a power stop (the E-stop) is never dropped
-behind a script's stop, whichever came first, and every refusal is said to the page that sent it. The realcmd run is a recorder here, so
-the batching is the real one."""
+"""The Stops of the served machine (host/served/realstops.py StopQueue, host/served/reallive.py `command`): each kind runs at once on a
+thread of its own; a Stop of a kind already waiting or running joins that call and gets its outcome; a Stop of another kind is never
+dropped behind it (the E-stop beside a script's Stop). Every page that sent a Stop is answered exactly once. The realcmd run is a recorder
+(or a silent link, which waits REPLY_TIMEOUT per power action), so the batching and the admission are the real ones."""
 
 from __future__ import annotations
 
 import threading
+import time
 from types import SimpleNamespace
 from typing import Any
 
 from host.contract import verbs
+from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
+from host.served.realstops import StopQueue
 
 STOP_SCRIPT = {"type": "stopScript"}
 POWER_STOP = {"type": "power", "action": "stop"}
 
 
-def _live(monkeypatch, refuse: dict | None = None, gate: threading.Event | None = None):
-    """A RealLive with only what the stop path touches. `refuse`: (type, action) -> the refusal's words; `gate`: the first run waits for it."""
+def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: threading.Event | None = None):
+    """A RealLive with the Stop path and the command path only. `refuse`: (type, action) -> words; `silent`: each run waits this long (a
+    silent link); `gate`: the first run waits for it. Returns (live, ran, said): `ran` the messages run, `said` the answers to pages."""
     ran: list = []
     said: list = []
     refuse = refuse or {}
+    lock = threading.Lock()
 
     def fake_run(live, page, msg):
         if gate is not None and not ran:
             gate.wait(5)
-        ran.append((page, msg["type"], msg.get("action")))
-        if (msg["type"], msg.get("action")) in refuse:
-            raise ValueError(refuse[(msg["type"], msg.get("action"))])
+        if silent:
+            time.sleep(silent)
+        with lock:
+            ran.append((page, msg["type"], msg.get("action")))
+        key = (msg["type"], msg.get("action"))
+        if key in refuse:
+            raise reallive.LinkError(refuse[key]) if key == ("power", "stop") and silent else ValueError(refuse[key])
 
     monkeypatch.setattr(reallive.realcmd, "run", fake_run)
+    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why})
     live: Any = object.__new__(reallive.RealLive)
-    live._out, live.policy, live._stopped_here, live._stop_epoch = said.append, verbs.policy_for("real"), set(), 0
-    live._stops, live._stopping, live._stop_waiting = threading.Lock(), False, []
+    live.policy = verbs.policy_for("real")
+    live.inbox = reallive.Inbox(live.policy)
+    live._out, live._stopped_here, live._stop_epoch, live._admitted = said.append, set(), 0, {}
+    live._stops, live._wake, live._stop = threading.Lock(), threading.Event(), threading.Event()
+    live._cmd = threading.local()
+    live._guarded = lambda fn, name: fn
+    live._stop_queue = StopQueue(run=lambda msg: live._run(None, msg), answer=lambda p, m, why: said.append(
+        {"type": "refused", "to": p, "re": m["type"], "message": why}), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
+    live.lease = SimpleNamespace(holder=None, clock=lambda: 0.0, last=0.0)
+    live.crank = None
     return live, ran, said
+
+
+def _drain(live, timeout: float = 5.0) -> None:
+    """Waits until the stop calls have all run (the stop thread ends when nothing waits)."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and live._stop_queue._busy:
+        time.sleep(0.005)
 
 
 def test_a_power_stop_behind_a_script_stop_runs_too(monkeypatch):
     live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"})
-    live._stop_waiting, live._stopping = [(1, STOP_SCRIPT), (2, POWER_STOP)], True
-    live._stop_loop()
-    assert ran == [(1, "stopScript", None), (2, "power", "stop")], "the E-stop is never the one dropped"
+    live._stop_queue.submit(("stopScript", None), 1, STOP_SCRIPT)
+    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)
+    _drain(live)
+    assert [r[1:] for r in ran] == [("stopScript", None), ("power", "stop")], "the E-stop is never the one dropped"
     assert said == [{"type": "refused", "to": 1, "re": "stopScript", "message": "Stop: no script is running"}]
 
 
 def test_a_script_stop_behind_a_power_stop_runs_too(monkeypatch):
     live, ran, said = _live(monkeypatch)
-    live._stop_waiting, live._stopping = [(2, POWER_STOP), (1, STOP_SCRIPT)], True
-    live._stop_loop()
-    assert ran == [(2, "power", "stop"), (1, "stopScript", None)] and said == []
+    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)
+    live._stop_queue.submit(("stopScript", None), 1, STOP_SCRIPT)
+    _drain(live)
+    assert [r[1:] for r in ran] == [("power", "stop"), ("stopScript", None)] and said == []
 
 
-def test_a_refusal_of_any_stop_in_a_batch_is_said_to_its_own_page(monkeypatch):
-    live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"})
-    live._stop_waiting, live._stopping = [(1, STOP_SCRIPT), (2, POWER_STOP)], True
-    live._stop_loop()
-    assert [m for m in said if m["to"] == 2] == [{"type": "refused", "to": 2, "re": "power", "message": "the G474 did not answer"}]
-    assert ran == [(1, "stopScript", None), (2, "power", "stop")]
+def test_a_refusal_of_a_power_stop_is_said_to_every_page_that_sent_one(monkeypatch):
+    gate = threading.Event()
+    live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, gate=gate)
+    live._stop_queue.submit(("power", "stop"), 1, POWER_STOP)
+    live._stop_queue.submit(("power", "stop"), 2, POWER_STOP)  # joins the waiting call
+    live._stop_queue.submit(("power", "stop"), 3, POWER_STOP)
+    gate.set()
+    _drain(live)
+    assert len(ran) == 1, "one call for the three: the same outcome for each"
+    assert sorted(m["to"] for m in said) == [1, 2, 3]
+    assert {m["message"] for m in said} == {"the G474 did not answer"}
 
 
-def test_duplicate_stops_each_run_and_each_page_is_answered(monkeypatch):
+def test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts(monkeypatch):
+    """100 power stops at once with a link that never answers: at most one call waits and one runs, so all 100 pages are answered within
+    about two REPLY_TIMEOUT (the old batch ran each in turn: 50 s)."""
+    live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, silent=REPLY_TIMEOUT)
+    t0 = time.monotonic()
+    for page in range(1, 101):
+        assert live.command(POWER_STOP, page) is True
+    _drain(live, timeout=10)
+    took = time.monotonic() - t0
+    assert took < 2 * REPLY_TIMEOUT + 0.3, took
+    assert sorted(m["to"] for m in said) == list(range(1, 101)), "every page got its answer"
+    assert len(ran) <= 2
+
+
+def test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run(monkeypatch):
+    live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"}, silent=0.2)
+    live._stop_queue.submit(("power", "stop"), 1, POWER_STOP)
+    time.sleep(0.05)  # the power call is running
+    live._stop_queue.submit(("stopScript", None), 2, STOP_SCRIPT)
+    _drain(live)
+    assert [r[1:] for r in ran] == [("power", "stop"), ("stopScript", None)]
+    assert said == [{"type": "refused", "to": 2, "re": "stopScript", "message": "Stop: no script is running"}]
+
+
+def test_a_stop_the_inbox_drops_at_its_cap_is_answered_once_by_its_own_call(monkeypatch):
+    """The flood's dropped stopScript runs on its own call and answers its page once; the inbox never says 'dropped' to a Stop too."""
     live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"})
-    live._stop_waiting, live._stopping = [(1, POWER_STOP), (2, STOP_SCRIPT), (3, POWER_STOP), (4, STOP_SCRIPT)], True
-    live._stop_loop()
-    assert [r[0] for r in ran] == [1, 2, 3, 4]
-    assert [m["to"] for m in said] == [2, 4]
-
-
-def test_a_non_stop_command_in_a_batch_is_run_and_answered(monkeypatch):
-    live, ran, said = _live(monkeypatch, refuse={("calrun", "job.start"): "busy"})
-    live._stop_waiting, live._stopping = [(5, {"type": "calrun", "action": "job.start"}), (1, POWER_STOP)], True
-    live._stop_loop()
-    assert ran == [(5, "calrun", "job.start"), (1, "power", "stop")]
-    assert said == [{"type": "refused", "to": 5, "re": "calrun", "message": "busy"}]
-
-
-def test_stops_commanded_while_a_run_is_on_join_its_batch_and_all_run(monkeypatch):
-    """`command` (the real admit and queue) during a stop run: both Stops are queued for the same batch, which the run takes next."""
-    live, ran, said = _live(monkeypatch, refuse={("stopScript", None): "Stop: no script is running"})
-    monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
-    live.inbox, live._wake, live._stopping = SimpleNamespace(put=lambda page, msg: []), threading.Event(), True
-    assert live.command(STOP_SCRIPT, 1) is True and live.command(POWER_STOP, 2) is True
-    assert len(live._stop_waiting) == 2, "one batch, no second thread"
-    live._stop_loop()
-    assert ran == [(1, "stopScript", None), (2, "power", "stop")]
+    live.inbox.put(2, {"type": "move", "target": [0.0] * 6})  # queued drives
+    monkeypatch.setattr(live.inbox, "put", lambda page, msg: [(page, msg, "dropped: the host is behind")])
+    live.command(STOP_SCRIPT, 1)
+    _drain(live)
     assert said == [{"type": "refused", "to": 1, "re": "stopScript", "message": "Stop: no script is running"}]
+    assert [r[1:] for r in ran] == [("stopScript", None)]
+
+
+def test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once(monkeypatch):
+    """The command thread pops the Stop that `command` queued (urgent: the inbox serves it first) and skips it: its own call ran it."""
+    live, ran, said = _live(monkeypatch)
+    live.command(POWER_STOP, 1)  # queued (urgent) and its call runs at once
+    assert not live.inbox.empty()
+    t = threading.Thread(target=live._commands, daemon=True)
+    t.start()
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline and not (live.inbox.empty() and not live._stop_queue._busy):
+        time.sleep(0.01)
+    live._stop.set()
+    live._wake.set()
+    t.join(2)
+    assert [r[1:] for r in ran] == [("power", "stop")], "run once: by its call, not again by the command thread"

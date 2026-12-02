@@ -86,7 +86,7 @@ def _live(monkeypatch, frames, worker):
         runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0),
         way_home=lambda plan=None: plan(np.zeros(6), stream_home(), 800.0) if plan else PLAN, log=SimpleNamespace(add=lambda *a, **k: None))
     ref = {}
-    live = SimpleNamespace(session=s, completed=0.0, _stop_epoch=0, planning=None, check_stop=lambda e: None,
+    live = SimpleNamespace(session=s, completed=0.0, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None,
                            drive=lambda *a, **k: ref.setdefault("driven", []).append(a))
     ref["live"] = live
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: worker)
@@ -106,9 +106,9 @@ def test_a_script_start_is_certified_as_a_script_in_two_calls_with_percent_that_
     assert {f["kind"] for f in frames} == {"script"} and {f["name"] for f in frames} == {"excite"}
     checks = [f for f in frames if f["stage"].startswith("checking")]
     ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
-    assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 100
-    # plan_home's own stages: 0, 50, 100 of "certifying the way" (held at 100), then "timing the move" is unmeasured: its name, no percent
-    assert [f.get("percent") for f in ways] == [0, 50, 100, 100, None] and ways[-1]["stage"] == "timing the move"
+    assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 90  # its share
+    # plan_home's own stages fill its share (90..100 %, a word at most 99): "certifying the way" at 0, 50, 100 %, then "timing the move" is unmeasured: its name, no percent
+    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, None] and ways[-1]["stage"] == "timing the move"
 
 
 def test_a_recorded_script_is_certified_as_a_record(monkeypatch):
@@ -158,7 +158,7 @@ def test_within_one_call_the_percent_never_goes_back():
     w.attach(cast(Any, _Call()))
     assert "percent" not in w.state(), "a new call has reported nothing yet"
     w.progress("checking", 0.1, gen)
-    assert w.state()["percent"] == 10
+    assert w.state()["percent"] == 60, "the percent is the start's: a new call does not take it back"
 
 
 def test_an_unmeasured_stage_shows_its_name_and_no_percent():
@@ -181,7 +181,7 @@ def test_a_word_from_the_call_before_does_not_move_the_new_call(monkeypatch):
     w.progress("checking", 0.1, old)  # late, from the call before
     assert "percent" not in w.state() and "stage" not in w.state()
     w.progress("checking", 0.2, new)
-    assert w.state()["percent"] == 20
+    assert w.state()["percent"] == 60, "the start's percent: the new call's 20 % does not take 60 back"
 
 
 def test_a_stop_during_an_attached_call_cancels_that_call():
@@ -289,7 +289,8 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     live.policy, live._stop_epoch, live._stopped_here = verbs.policy_for("real"), 0, set()
     live._stops, live._wake = threading.Lock(), threading.Event()
     live.inbox = SimpleNamespace(put=lambda page, msg: [])
-    live._stop_soon = lambda page, msg: started.append(msg["type"])
+    live._admitted, live._cmd = {}, threading.local()
+    live._stop_queue = SimpleNamespace(submit=lambda key, page, msg: started.append(msg["type"]))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
     assert live.command({"type": "stopScript"}, 1) is True
     assert started == ["stopScript"] and live._stop_epoch == 1
@@ -338,3 +339,34 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     with pytest.raises(ValueError, match="not certified within .* not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.planning is None and s.host.mode is None and not ref.get("driven")
+
+
+def test_a_two_call_start_has_one_percent_that_never_goes_back_and_reaches_100_only_at_the_finish(monkeypatch):
+    """One percent per start (per Watch), not per worker call: script_check fills 0–90 %, plan_home 90–100 % (its share); across the two
+    calls the percent is non-decreasing, a word never shows 100 %, and 100 is shown only when the last call has finished."""
+    frames: list = []
+    live, _ = _live(monkeypatch, frames, FakeWorker({}))
+    realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
+    pcts = [f["percent"] for f in frames if "percent" in f]
+    assert pcts == sorted(pcts), pcts
+    assert pcts[-1] == 99 and all(p < 100 for p in pcts), pcts  # (100 is the finish: `Watch.finish`, after the last word, not a frame)
+    assert max(f["percent"] for f in frames if f["stage"].startswith("checking")) == 90, "script_check ends at its share"
+    ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
+    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, None], "plan_home's words are 90..100 % of the start, never 100"
+    assert ways[-1]["stage"] == "timing the move"
+
+
+def test_a_new_call_does_not_take_the_percent_back(monkeypatch):
+    """Across calls the Watch keeps its percent: a new call's early words are not a restart at 0."""
+    w = certify.Watch({"kind": "move", "name": "move"}, cast(Any, FakeWorker({})))
+    gen = w.begin()
+    w.attach(cast(Any, _Call()))
+    w.progress("checking", 0.6, gen)
+    gen2 = w.begin((0.6, 1.0))
+    w.attach(cast(Any, _Call()))
+    w.progress("certifying the way", 0.0, gen2)
+    assert w.state()["percent"] == 60
+    w.progress("certifying the way", 1.0, gen2)
+    assert w.state()["percent"] == 99, "a word is never 100: that is the call's finish"
+    w.finish(gen2)
+    assert w.state()["percent"] == 100

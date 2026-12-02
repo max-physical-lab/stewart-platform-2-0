@@ -39,7 +39,7 @@ def _platform(live, page, msg: dict) -> None:
         return
     s.require_on()
     s.ready()
-    epoch = live._stop_epoch  # (a Stop from now on voids this stream, even after an Enable: `drive`)
+    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this stream, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()
     mode = Stream(_filter(s, since), s.runner.next)  # holds at `since` until the wall's first certified pose

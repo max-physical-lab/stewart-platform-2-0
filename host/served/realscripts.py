@@ -93,31 +93,41 @@ def build(name: str, p: Mapping[str, Any]) -> Script:
     return _REGISTRY[name].make(**{k: v for k, v in p.items() if k != "vmax"})
 
 
-def _ask(walks, name: str, *args, watch: certify.Watch | None = None):
+CHECK_SHARE = (0.0, 0.9)  # a script start's percent (the whole certification, `certify.Watch`): its check is most of the run (docs/process/449-run-latency.md)
+WAY_SHARE = (0.9, 1.0)  # ... and its way home the rest
+
+
+class CertifyTimeout(ValueError):
+    """A certification call that did not answer within LIMIT s (what `_ask` raises for it; its text says so)."""
+
+
+def _ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tuple[float, float] = (0.0, 1.0)):
     """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
     `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
     whatever the call returned or raised (a call cancelled before it started raises its own words): nothing it certified is installed."""
-    gen = None if watch is None else watch.begin()
+    gen = None if watch is None else watch.begin(share)
     f = walks.call(name, *args, progress=None if watch is None else (lambda stage, fraction: watch.progress(stage, fraction, gen)))
     if watch is not None:
         watch.attach(f)
     try:
         got = f.result(LIMIT)
-    except TimeoutError:
+    except TimeoutError as e:
         walks.cancel(f)
 
         def restart() -> None:
             if not f.done() and walks.running == f.id:
                 walks.restart()
         threading.Timer(certify.GRACE, restart).start()
-        raise
+        raise CertifyTimeout(f"{name}: not certified within {LIMIT:g} s (the certify worker is slow or stuck): not run") from e
     except Exception:
         if watch is not None and watch.stopped:
             raise ValueError(f"{name}: not run: a Stop came while it was certified") from None
         raise
     if watch is not None and watch.stopped:
         raise ValueError(f"{name}: not run: a Stop came while it was certified")
+    if watch is not None:
+        watch.finish(gen)
     return got
 
 
@@ -126,14 +136,16 @@ def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watc
     so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker, about `rig`: the
     session's twin's rig, the one the planner and the judge use), the check: {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
     try:
-        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch)
+        got = _ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch, share=CHECK_SHARE)
+    except CertifyTimeout:
+        raise
     except Exception as e:  # a worker that failed or is not there is a refusal, not a run
         if watch is not None and watch.stopped:
             raise ValueError(f"{name}: not run: a Stop came while it was certified") from None
         raise ValueError(f"{name}: not certified ({type(e).__name__}: {e})") from e
     if (refused := admission.refusal(name, params, got)) is not None:
         raise refused
-    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch)), got
+    return (lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
 
 
 def start(live, page, name, msg: dict, recording=None) -> None:
@@ -155,13 +167,15 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
         raise ValueError("the twin's home is not the stream's (host/rules/excite.py home): not run")
-    epoch = live._stop_epoch  # (a Stop from now on voids this run, even after an Enable: `drive`)
+    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
         since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
-    walks = certify.worker(p.signature)
-    watch = certify.Watch({"kind": "record" if recording is not None else "script", "name": name}, walks)
-    live.planning = watch  # the frames' `certifying` while the two certifications run (host/served/realframe.py); a Stop cancels them
+    watch = certify.Watch({"kind": "record" if recording is not None else "script", "name": name})
+    live.planning = watch  # the frames' `certifying` while the two certifications run (host/served/realframe.py); a Stop cancels them, from here on
     try:
+        walks = watch.worker = certify.worker(p.signature)  # (made under the Watch: a Stop while it is made is seen)
+        if watch.stopped:
+            raise ValueError(f"{name}: not run: a Stop came while it was certified")
         plan, got = certified(walks, name, pr, p.home, s.runner.rate, p.rig, watch)
         way = s.way_home(plan)
     finally:

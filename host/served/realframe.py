@@ -139,7 +139,9 @@ def machine(spec, lost: str | None, absent: bool = False) -> dict:
 
 
 def _planning(live) -> dict | None:
-    """A Go being certified and planned (host/served/realmove.py): the simulation's `certifying` (what, its stage and percent)."""
+    """A certification being made and planned (host/served/realmove.py, realscripts.py, realmodes.py): the simulation's `certifying`: what
+    (`kind`, `name`, …), its stage and `percent`. The percent is the whole certification's (one per start, across its worker calls): 0..100,
+    never goes back; a word is at most 99 and 100 is said at the call's finish (certify.Watch); a stage not measured has no percent."""
     w = live.planning
     return None if w is None else w.state()
 

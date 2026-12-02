@@ -15,9 +15,13 @@ from core import paths
 
 from host.session import modegate
 from host.session.policy import CERTIFY_S
-from ..safety.ladder import FIRST_SCALE, Evidence, max_scale, scale_ok
+from ..safety.ladder import FIRST_SCALE, Evidence, Ladder, max_scale, scale_ok, status
 from host.contract.modereg import MODES, TRIAL_MODES
-from ..safety.trialmeter import TRIAL_MAX_S
+from ..safety.trialmeter import TRIAL_MAX_S, judge
+from host.session import automodes, modectx
+from . import realrecord
+from ..safety import certify
+from .realscripts import CertifyTimeout, _ask
 from core.units import MM
 
 
@@ -78,8 +82,6 @@ def plate_radius_mm(plant) -> float:
 def finish(tr, meter, ended: str, sig: str, machine: str, store, overrun: float) -> Evidence | None:
     """A finished trial's evidence (host/safety/trialmeter.py judge), kept in the ladder only when it ended done (a stopped or lost trial is no
     evidence). Returns the Evidence (kept or not) or None when there is nothing to judge."""
-    from ..safety.ladder import Ladder
-    from ..safety.trialmeter import judge
 
     if tr is None or meter is None:
         return None
@@ -97,10 +99,6 @@ def start(live, page, msg: dict) -> None:
     p = plan(snap, msg)
     if p.request.mode not in TRIAL_MODES:
         raise ValueError(f"mode {p.request.mode}: the real trials run {' and '.join(TRIAL_MODES)} for now (its stage's trial is not built yet)")
-    from host.session import automodes, modectx
-    from . import realrecord
-    from ..safety import certify
-    from .realscripts import _ask
 
     rec = realrecord.ServedRecording(p.request.record, f"trial {p.request.mode}", {"mode": p.request.mode, "stage": p.stage, "scale": p.scale}) \
         if p.request.record is not None else None  # (a bad or taken name is refused here, before the machine moves)
@@ -110,26 +108,30 @@ def start(live, page, msg: dict) -> None:
     s.require_on()
     assert p.scale is not None  # (a ball mode has a stage, so a rung: plan)
     ctx = modectx.from_real(live, p.scale)  # (refused: ValueError, nothing started)
-    epoch = live._stop_epoch  # (a Stop from now on voids this trial: checked again under the lock, before anything is installed)
+    epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this trial: checked again under the lock, before anything is installed)
     # the way home is certified (seconds) in the certify worker, said in the frames as `certifying` (kind balance) and cancelled by a Stop;
-    # built before the tick's lock is taken
-    walks = certify.worker(s.ready()[0].signature)
-    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"}, walks)
+    # the Watch exists before the worker is made, so a Stop from here on is seen
+    watch = certify.Watch({"kind": "balance", "name": p.request.mode, "mode": "balance"})
     live.planning = watch
     rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
     try:
+        walks = watch.worker = certify.worker(s.ready()[0].signature)
         way = s.way_home(lambda start, target, r: _ask(walks, "plan_home", start, target, r, rig, watch=watch))
-    except TimeoutError as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
+    except CertifyTimeout as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
         raise ValueError(f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run") from e
     finally:
         live.planning = None
     mode = automodes.build(ctx, p.request.mode, way)
-    with s.runner.lock:
+    with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)
         live.check_stop(epoch)  # (a Stop during the build holds the machine: the way home must not be installed over that Hold)
         automodes.rebase(mode, s.runner.next)  # the way home starts at the next tick after it is installed (building took seconds)
         s.host.mode = mode
         s.mode = p.request.mode
-    live.start_trial(page, p, rec, snap.sig, epoch)
+        try:
+            live.start_trial(page, p, rec, snap.sig, epoch)
+        except Exception:  # the Balance is installed: it never drives without its trial (its watchdog only holds a started one)
+            live.hold()
+            raise
     s.log.add("mode", mode=p.request.mode, stage=p.stage, scale=p.scale)
 
 
@@ -140,7 +142,6 @@ def store_path(kind: str) -> Path:
 
 def ladder_status(live) -> dict:
     """ladder.status: the evidence this machine has, under the calibration's signature now."""
-    from ..safety.ladder import status
 
     snap = modegate.snapshot(live)
     return status(snap.ladder, snap.sig) if snap.ladder is not None else {"sig": snap.sig, "machine": snap.kind, "stages": {}}

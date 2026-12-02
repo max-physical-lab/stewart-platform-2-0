@@ -52,7 +52,7 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
             return answer
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
-    live = SimpleNamespace(session=session_at(np.zeros(6)), wall=wall, _stop_epoch=0, drive=lambda *a: pytest.fail("nothing must be installed"))
+    live = SimpleNamespace(session=session_at(np.zeros(6)), wall=wall, admitted_epoch=lambda: 0, drive=lambda *a: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match=why):
         streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
 
@@ -60,7 +60,7 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
 def test_the_machine_must_be_on_before_a_stream_is_installed():
     def not_on():
         raise ValueError("not on: enable it first")
-    live = SimpleNamespace(session=session_at(np.zeros(6), require_on=not_on), wall=SimpleNamespace(mode=None), _stop_epoch=0,
+    live = SimpleNamespace(session=session_at(np.zeros(6), require_on=not_on), wall=SimpleNamespace(mode=None), admitted_epoch=lambda: 0,
                            drive=lambda *a: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match="enable it first"):
         streamverb._platform(live, 1, {"type": "stream", "target": [0.0] * 6})
@@ -72,7 +72,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     seen = {}
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()),
                            stream=lambda t: seen.update(walked=np.asarray(t).tolist()))
-    live = SimpleNamespace(session=session_at(since), wall=wall, _stop_epoch=0, drive=lambda page, mode, *a: seen.update(mode=mode))
+    live = SimpleNamespace(session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a: seen.update(mode=mode))
     streamverb._platform(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
@@ -84,7 +84,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     session = SimpleNamespace(host=SimpleNamespace(mode=mode), runner=SimpleNamespace(lock=threading.Lock()))
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
-    live = SimpleNamespace(session=session, wall=wall, _stop_epoch=0, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
+    live = SimpleNamespace(session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda *a: pytest.fail("a running stream is re-targeted, not reinstalled"))
     streamverb._platform(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
     assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
 

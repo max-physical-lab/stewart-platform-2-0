@@ -36,58 +36,76 @@ def at(stage: str, fraction: float) -> tuple[str, int]:
 class Watch:
     """A certification a command waits for, said in the frames (`certifying`, host/served/realframe.py). `about` is what is certified:
     {kind: move|script|record|balance, name, …} plus the keys the page reads (a move's `move` and `mode`, a balance's `mode`). A certification
-    is one worker call: `attach` starts a new one (its percent starts again; `stage` is the worker's own name for what it does, or why it has
-    not started), and within one call the percent never goes back (a stage that restarts at 0 holds the percent it reached). `cancel` is a Stop:
-    the call is cancelled at its next sample (the worker's own cancel), and `stopped` tells the command (host/served/realscripts.py `_ask`)
-    that nothing it was certifying is to be installed."""
+    is one or more worker calls (a script: its check, then its way home), one at a time; `begin(share)` starts a call and `attach` hands its
+    future over; `stage` is the worker's own name for what the call does, or why it has not started.
+
+    The percent is the whole certification's (one per Watch, so per start), never a call's: a call's words fill its `share` (lo, hi) of it,
+    a word is at most 99 (`finish` is the call's end: its share's end, 100 for the last), and the percent never goes back across calls.
+    A stage the worker does not measure says its name and no percent. `cancel` is a Stop: the call is cancelled at its next sample (the
+    worker's own cancel), and `stopped` tells the command (host/served/realscripts.py `_ask`) that nothing it was certifying is to be
+    installed. `worker` is None until the worker is made: a Stop before that is seen at the attach."""
     about: dict[str, object]
-    worker: Worker
+    worker: Worker | None = None
     future: CallFuture | None = None
     at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
     stopped: bool = False
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
     _gen: int = 0  # the current worker call (`begin`)
-    _peak: int | None = None  # the current call's largest percent
+    _share: tuple[float, float] = (0.0, 1.0)  # the current call's place in the whole certification
+    _peak: int | None = None  # the whole certification's largest percent (never goes back)
 
-    def begin(self) -> int:
-        """A new worker call starts: its percent starts again. -> its generation: its progress is told with it (`progress`), so a word from
-        the call before, still on its way, is not this call's."""
+    def begin(self, share: tuple[float, float] = (0.0, 1.0)) -> int:
+        """A new worker call starts, its words in `share` of the whole percent. -> its generation: its progress is told with it (`progress`), so
+        a word from the call before, still on its way, is not this call's."""
         with self._lock:
             self._gen += 1
-            self.future, self.at, self._peak = None, {}, None
+            self.future, self.at, self._share = None, {}, share
             return self._gen
 
     def attach(self, f: CallFuture) -> None:
         """The worker call now being certified (`begin` came first); a Stop that came before it cancels it at once."""
         with self._lock:
             self.future = f
-            if self.stopped:
+            if self.stopped and self.worker is not None:
                 self.worker.cancel(f)
 
     def progress(self, stage: str, fraction: float | None, gen: int | None = None) -> None:
-        """A stage's word: `fraction` None is a stage that is not measured (its name only, no percent). Within one call the percent never goes back."""
+        """A stage's word: `fraction` None is a stage that is not measured (its name only, no percent). The percent is the whole's: the
+        call's fraction mapped into its share, at most 99 (`finish` gives the end)."""
         with self._lock:
             if gen is not None and gen != self._gen:
                 return
             if fraction is None:
                 self.at = {"stage": stage}
                 return
-            name, pct = at(stage, fraction)
+            lo, hi = self._share
+            name, pct = at(stage, lo + (hi - lo) * min(max(fraction, 0.0), 1.0))
+            pct = min(pct, 99)
             self._peak = pct if self._peak is None else max(pct, self._peak)
             self.at = {"stage": name, "percent": self._peak}
+
+    def finish(self, gen: int | None) -> None:
+        """The call answered: the whole percent reaches the end of its share (100 for the last call)."""
+        with self._lock:
+            if gen is None or gen != self._gen:
+                return
+            top = round(100 * self._share[1])
+            self._peak = top if self._peak is None else max(top, self._peak)
+            self.at = {**self.at, "percent": self._peak}
+
 
     def cancel(self) -> None:
         """A Stop: the certification's call is cancelled (checked by the walk between samples); what it returns is not installed."""
         with self._lock:
             self.stopped = True
-            if self.future is not None and not self.future.done():
+            if self.worker is not None and self.future is not None and not self.future.done():
                 self.worker.cancel(self.future)
 
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""
         with self._lock:
             future, at = self.future, dict(self.at)
-        waits = self.worker.waiting(future) if future is not None and not at else None
+        waits = self.worker.waiting(future) if self.worker is not None and future is not None and not at else None
         return {**self.about, **({"stage": waits} if waits else at)}
 
 
