@@ -17,6 +17,11 @@ from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 
 
+def _live() -> SimpleNamespace:
+    """The served live as VisionCal reads it: applied_geom takes session.applied.geom (None: the store's board model judges)."""
+    return SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None)))
+
+
 class Judge:
     def __init__(self, e=(0.1, -0.2, 0.0, 0.3, 0.0, -0.1), rms_px=0.6):
         self.e, self.rms_px, self.calls = e, rms_px, 0
@@ -43,7 +48,7 @@ STILL = {"q": [0.1] * 6, "ids": list(range(40)), "px": [[0, 0]] * 40, "mono": 1.
 
 def test_a_judged_row(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     r = vc.one()
     assert r["ok"] and r["why"] is None and r["corners"] == 40 and r["trusted"] and r["rms_px"] == 0.6
     assert r["rms_deg"] == pytest.approx(float(np.sqrt(np.mean(np.square([0.1, -0.2, 0, 0.3, 0, -0.1])))), abs=1e-4)
@@ -54,27 +59,27 @@ def test_a_judged_row(tmp_path, store, monkeypatch):
                                         ({"seen": True, "corners": 76, "paired": 0}, visioncal.no_still({"seen": True, "paired": 0}))])
 def test_no_still_says_why(tmp_path, store, monkeypatch, still, why):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: still)
-    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
+    r = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and r["why"] == why and r["corners"] == still["corners"]
 
 
 def test_no_board_model_and_camd_down(tmp_path, store, monkeypatch):
     bare = tmp_path / "bare.json"
     bare.write_text(json.dumps({"version": 1, "rev": 1}))
-    r = VisionCal(SimpleNamespace(), {}, store_path=str(bare), log_dir=tmp_path, worker=Judge()).one()
+    r = VisionCal(_live(), {}, store_path=str(bare), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and "no vision model" in r["why"]
 
     def down(live, **kw):
         raise RuntimeError("camd /frame: 502")
 
     monkeypatch.setattr(visioncal, "acquire", down)
-    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
+    r = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge()).one()
     assert not r["ok"] and r["why"] == "RuntimeError: camd /frame: 502"
 
 
 def test_untrusted_still(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
-    r = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge(rms_px=5.0)).one()
+    r = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge(rms_px=5.0)).one()
     assert r["ok"] and not r["trusted"]
 
 
@@ -92,6 +97,7 @@ class FakeStream:
 
     def __init__(self, *, on_row, **kw):
         self.on_row, self.stopped, self.error, self.counts = on_row, False, None, {"rows": 0}
+        self.reads = SimpleNamespace(error=None)  # (the real VisionStream always has its reads: the verb reports their error)
         self._stop = threading.Event()
         FakeStream.instances.append(self)
 
@@ -116,7 +122,7 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "acquire", lambda live, **kw: STILL)
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     j = Judge()
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=j)
     live = SimpleNamespace(vision=vc)
     vc.start()
     try:
@@ -140,7 +146,7 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
 
 def test_the_offset_is_refused_with_live_off_and_reported_with_it_on(tmp_path, store, monkeypatch):
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     with pytest.raises(ValueError, match="Live is off"):
         visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
     vc.set_live(True)
@@ -169,7 +175,7 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
             self.tau = (tau, sd)
 
     monkeypatch.setattr(visioncal, "VisionStream", Measured)
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.set_live(True)
     try:
         snap = visioncal.verb(SimpleNamespace(vision=vc), {"type": "cal", "action": "vision.tau"})
@@ -178,7 +184,7 @@ def test_a_measured_offset_is_kept_in_the_store_and_read_by_the_next_hub(tmp_pat
     assert snap["tau"]["s"] == 0.0412 and snap["tau"]["store_error"] is None
     doc = CalStore(store).read()
     assert doc["camera"]["tau_s"] == 0.0412 and doc["camera"]["rows"] == 180 and doc["board"]["model"]  # (its own section only)
-    assert VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
+    assert VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path).tau == (0.0412, 0.0008)
 
 
 
@@ -200,7 +206,7 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
         return {"ok": True, "msg": "held"}
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)  # no worker given: its own
     class _Own(_CountingJudge):
         def close(self):
             seen.append(vc._thread.is_alive())
@@ -227,7 +233,7 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
 
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
     own = _CountingJudge()
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path)
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)
     vc._worker = own
     vc.start()
     vc.calibrate()
@@ -243,14 +249,14 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
 
 def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
     judge = _CountingJudge()
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=judge)
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=judge)
     vc.start()
     vc.stop()
     assert judge.closed == 0
 
 
 def test_live_stays_on_while_its_stream_has_not_stopped(store, tmp_path):
-    vc = VisionCal(SimpleNamespace(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.on = True
     vc.stream = cast(Any, SimpleNamespace(stop=lambda: False, ended=lambda: False))
     with pytest.raises(ValueError, match="stays on"):
