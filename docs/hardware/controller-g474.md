@@ -190,7 +190,9 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 | 指令 | 作用 |
 |---|---|
 | `npm run fw:test` | C 單元測試（`make -C firmware/g474 test`，18 萬項檢查）＋ 5 組 pytest 對 Python 模型的逐位元比對 |
-| `npm run fw:build` | PlatformIO 編譯 G474 目標（Flash 59 KB／512 KB，RAM 25 KB／128 KB）；燒錄 `pio run -d firmware/g474 -t upload` |
+| `npm run fw:build` | PlatformIO 編譯 G474 目標（Flash 59 KB／512 KB，RAM 25 KB／128 KB）；燒錄 `sh tools/pio.sh run -d firmware/g474 -t upload` |
+
+**建置工具鏈（釘版，issue #168）**：PlatformIO Core **6.1.19**，由 `tools/pio.sh` 經 `uvx --from platformio==6.1.19 pio` 執行（不再用 `~/.platformio/penv`）；平台 `ststm32@20.0.0`，框架 `framework-stm32cubeg4@1.6.3`，編譯器 `toolchain-gccarmnoneeabi@1.70201.0`（三者在 `firmware/g474/platformio.ini` 的 `platform`／`platform_packages` 釘死）。升版：改 `tools/pio.sh` 的 `PIO_VERSION` 或 ini 的版本，跑 `npm run fw:build`，此行一起改。已知：`drg_st10_trace*` 四個 env RAM 溢出 952 B（[#174](https://github.com/max-physical-lab/stewart-platform-2-0/issues/174)），其餘六個 env 通過。
 
 **已驗證（主機端，逐位元）**：核心與 Python 韌體（E4 前的規格，12-01 退役）在同一組真實 `Drive`／`Bus` 模型上鎖步共模擬，逐步比對驅動器收到的命令、匯流排上的幀、內部狀態（`-ffp-contract=off`，連加法結合順序都照抄）；退役時各情境錄成每平台 golden（`tests/test_g474c_scenarios.py`、`tests/test_g474c_app.py`），改了送出內容要以 `--force-regen` 重錄並審查；線上格式與 `host/link/wire.py` 的編解碼器逐位元組互比；`fw_bittime`、`fw_canbits` 對獨立的第二實作。**未驗證（無法在主機端驗證）＝下列 bench 項**；每項寫了怎麼驗。
 

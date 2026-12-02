@@ -13,7 +13,7 @@
     "test": "uv run python tools/stages.py run test",
     "test:changed": "sh tools/test-changed.sh",
     "fw:test": "uv run python tools/stages.py run fw-test",
-    "fw:build": "uv run python tools/stages.py exec fw-build -- ~/.platformio/penv/bin/pio run -d firmware/g474",
+    "fw:build": "uv run python tools/stages.py exec fw-build -- sh tools/pio.sh run -d firmware/g474",
     "serve": "uv run python -m host.server",
     "limits": "uv run python tools/stages.py exec limits -- uv run python -m space limits",
     "clearance": "uv run python tools/stages.py exec clearance -- uv run python -m space clearance",
