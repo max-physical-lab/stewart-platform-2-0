@@ -3,8 +3,17 @@
 none here). A test passes its own fields beside them; a test that needs a Stop builds its own check_stop."""
 
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 
 def live_stub(**fields: Any) -> SimpleNamespace:
     return SimpleNamespace(admitted_epoch=lambda: 0, check_stop=lambda epoch: None, **fields)
+
+
+def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
+    """A RealLive built by its own constructor (never object.__new__): a field the constructor adds (`_finishers`, the Stop counts) is then
+    there for every test that uses this, so a fixture cannot lag the class. A test sets the fields it needs after this, as it always did."""
+    from host.served.reallive import RealLive  # lazy: the served session's import is heavy
+
+    spec = cast(Any, SimpleNamespace(kind=kind))  # (a MachineSpec for the constructor's one read: its kind)
+    return RealLive(session, spec, {}, emit, lease or SimpleNamespace(holder=None), 1.0)

@@ -19,6 +19,7 @@ from host.contract import verbs
 from host.served import reallive, realmodes, realmove, realscripts
 from host.served.realstops import StopQueue
 from host.session import streamverb
+from tests.livestub import real_live
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
@@ -42,7 +43,7 @@ def _session():
 def _live(monkeypatch, build_hook):
     """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's build step."""
     said: list = []
-    live: Any = object.__new__(reallive.RealLive)
+    live: Any = real_live(None, said.append)  # the constructor's own fields (tests/livestub.py): none can lag the class
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), SimpleNamespace(holder=1, clock=lambda: 0.0, last=0.0)
