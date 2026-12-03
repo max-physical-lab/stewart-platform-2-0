@@ -15,8 +15,9 @@
 #      hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
 #      [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an emulator's run is reproduced, not kept: an
 #      always-on SIM hub's raw wire at 800 Hz would only fill the disk]; camd: vision.camd --bind <ip> --port <port>.
-#      Any other status but 0 is a crash: deploy/crashreport.sh counts it and reports it to GitHub (crash / severity:high). The status
-#      itself is passed on unchanged: launchd's KeepAlive {SuccessfulExit = false} restarts it.
+#      Exit status (docs/entrypoints.md): >128 = ended by signal N (status 128+N) = a stop, logged by deploy/crashreport.sh, never filed;
+#      any other non-zero status without a stop from launchd is a crash: crashreport.sh counts it and reports it to GitHub (crash /
+#      severity:high). The status itself is passed on unchanged: launchd's KeepAlive {SuccessfulExit = false} restarts it.
 set -u
 svc=${1:-}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -79,7 +80,8 @@ uv run --frozen python -m "$module" "$@" &
 child=$!
 wait "$child"; rc=$?
 while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done  # (a trapped stop returns from wait while the child still runs)
-if [ "$rc" -ne 0 ] && [ -z "$stopping" ]; then
+# a status above 128 is a stop by signal (logged by the reporter, never filed); otherwise a non-zero status launchd did not ask for is a crash
+if [ "$rc" -gt 128 ] || { [ "$rc" -ne 0 ] && [ -z "$stopping" ]; }; then
   sh "$here/crashreport.sh" "$svc" "$rc" "$state" "$root" || true
 fi
 exit "$rc"

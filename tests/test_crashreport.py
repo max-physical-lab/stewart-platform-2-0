@@ -167,3 +167,29 @@ def test_a_stop_from_launchd_is_no_crash(world):
     out, err = p.communicate(timeout=60)
     assert p.returncode == 143, err
     assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]
+
+
+# ---- the exit-status contract (docs/entrypoints.md): >128 is a stop by signal, not a crash ----
+
+
+def test_a_status_above_128_is_a_stop_by_signal_and_not_filed(world):
+    r = report(world, status=143)
+    assert r.returncode == 0, r.stderr
+    assert "stopped by signal TERM (status 143)" in r.stderr, r.stderr
+    assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]
+    assert not (world["state"] / "crashes" / "real.crashes").exists()  # not even counted
+
+
+def test_a_plain_exit_1_is_still_filed_as_a_crash(world):
+    r = report(world, status=1)
+    assert r.returncode == 0, r.stderr
+    assert [c for c in calls(world) if c.startswith("gh issue create")], calls(world)
+
+
+def test_a_signal_exit_reaching_the_wrapper_is_not_filed(world):
+    """A child killed from outside (not a stop from launchd): its status 129 (SIGHUP) reaches the wrapper and is no crash."""
+    env = wrapper_env(world, "exit 129")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 129, r.stderr
+    assert "stopped by signal HUP (status 129)" in r.stderr, r.stderr
+    assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]

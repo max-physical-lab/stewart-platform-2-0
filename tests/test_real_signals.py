@@ -44,16 +44,34 @@ async def _built(port: int, proc) -> None:
 
 @pytest.mark.parametrize("sig", [signal.SIGHUP, signal.SIGTERM])
 def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
-    log, port = tmp_path / "link.jsonl", _port()
-    proc = subprocess.Popen([sys.executable, "-m", "host.server", str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
-                            cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    try:
-        asyncio.run(_built(port, proc))
-        proc.send_signal(sig)
-        proc.wait(timeout=60)
-    finally:
-        if proc.poll() is None:
-            proc.kill()
+    """The exit is the signal's status (128 + its number, docs/entrypoints.md) and the log names the signal (event signal_received)."""
+    log, port, err = tmp_path / "link.jsonl", _port(), tmp_path / "server.err"
+    with err.open("w") as errf:
+        proc = subprocess.Popen([sys.executable, "-m", "host.server", str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=errf)
+        try:
+            asyncio.run(_built(port, proc))
+            proc.send_signal(sig)
+            proc.wait(timeout=60)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
     kinds = [json.loads(line)["kind"] for line in log.read_text().splitlines()]
     assert "closed" in kinds, kinds[-5:]
     assert kinds.count("closed") == 1
+    assert proc.returncode == 128 + int(sig), proc.returncode
+    records = [json.loads(line) for line in err.read_text().splitlines() if '"signal_received"' in line]
+    assert records and records[0]["fields"]["signal"] == sig.name and records[0]["fields"]["first"] is True, records
+
+
+def test_a_second_stop_signal_during_shutdown_is_logged_not_raised(monkeypatch, tmp_path):
+    """The first stop signal raises GracefulExit (run_app's close); one that arrives during that close is only logged, since raised
+    there it would escape run_app and exit 1 silently. The exit status is set by the first one (serve())."""
+    from aiohttp.web_runner import GracefulExit
+
+    from host import server
+
+    monkeypatch.setattr(server, "received", [])
+    with pytest.raises(GracefulExit):
+        server._on_signal(signal.SIGTERM)
+    server._on_signal(signal.SIGINT)  # no raise
+    assert server.received == [signal.SIGTERM, signal.SIGINT]

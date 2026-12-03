@@ -86,13 +86,31 @@ def fatal_exit(flush_s: float = 0.5) -> None:
     os._exit(FATAL_CODE)
 
 
-async def _hangup(app: web.Application) -> None:
-    """SIGHUP ends the server as SIGTERM does (aiohttp handles only SIGINT and SIGTERM): the session closes, the drives are told stop."""
+log = logging.getLogger(__name__)
+SIGNAL_EXIT = 128  # a process ended by signal N exits 128 + N (the shell's convention; the exit-status contract: docs/entrypoints.md)
+STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # SIGHUP ends the server as SIGTERM does
+received: list[signal.Signals] = []  # the stop signals this process got, in order
 
-    def graceful() -> None:
+
+def _on_signal(sig: signal.Signals) -> None:
+    """The first stop signal ends the server (GracefulExit: run_app closes the session, the drives are told stop). A later one, during
+    that close, is only logged: raised again there it would escape run_app and exit 1 silently (the old ambiguous status)."""
+    first = not received
+    received.append(sig)
+    jsonlog.event(log, logging.WARNING, "signal_received", f"{sig.name} received{'' if first else ' during shutdown'}", signal=sig.name, number=int(sig), first=first)
+    if first:
         raise GracefulExit
 
-    asyncio.get_running_loop().add_signal_handler(signal.SIGHUP, graceful)
+
+def serve(app: web.Application, host: str, port: int) -> None:
+    """run_app on a loop this process owns, so the stop signals are handled from startup through the close: aiohttp removes its own
+    handlers at cleanup (a signal then would end the process unlogged). Exits SIGNAL_EXIT + N when the first stop signal was N."""
+    loop = asyncio.new_event_loop()
+    for sig in STOP_SIGNALS:
+        loop.add_signal_handler(sig, _on_signal, sig)
+    run_app(app, host=host, port=port, print=None, loop=loop, handle_signals=False)
+    if received:
+        sys.exit(SIGNAL_EXIT + received[0])
 
 
 async def index(_request: web.Request) -> web.FileResponse:
@@ -168,7 +186,6 @@ def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None =
     machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
     machine = machine or machsel.MachineSpec()
     app = hwc_app(config(machine, opening), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
-    app.on_startup.append(_hangup)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs)
@@ -196,7 +213,7 @@ def main() -> None:
     reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)")
-    run_app(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening), host=host, port=port, print=None)
+    serve(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening), host, port)
 
 
 if __name__ == "__main__":

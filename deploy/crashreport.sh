@@ -10,6 +10,16 @@
 # reporter never changes the restart (launchd's status is the wrapper's, not this script's).
 set -u
 svc=${1:?svc} rc=${2:-?} state=${3:?state dir} root=${4:?checkout dir}
+# Exit-status contract (docs/entrypoints.md): a status above 128 is a process ended by signal rc-128 (shell convention). That is a stop,
+# logged and never counted or filed. 0 is a clean exit; any other status without a signal is a crash.
+case $rc in
+  ''|*[!0-9]*) ;;
+  *) if [ "$rc" -gt 128 ]; then
+       sig=$(kill -l $((rc - 128)) 2>/dev/null || echo "$((rc - 128))")
+       echo "crashreport: $svc stopped by signal $sig (status $rc): not a crash, not filed" >&2
+       exit 0
+     fi ;;
+esac
 repo=${CRASH_REPO:-max-physical-lab/stewart-platform-2-0}
 window=${CRASH_WINDOW_S:-3600}
 dir="$state/crashes"
