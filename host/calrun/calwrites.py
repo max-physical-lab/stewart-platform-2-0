@@ -207,6 +207,7 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
         if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
             raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
         base = s.calib
+    _precheck(stops, epoch)  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
     try:
         doc = calibio.store_write(
             base, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",), lock_timeout=LOCK_WAIT_S, origin=origin or origin_of("current", verb="calrun.current")
