@@ -97,6 +97,7 @@ export function disturbCard(desk, send, { onSet = (..._a) => {}, onSay = (..._a)
     copyLast, stopAll: endAll, hasLast: () => !!last,
     // hello.sim.disturb: {kinds, limits, massMax, dock}; null: a real machine (nothing to disturb with)
     configure(d, theFeed) {
+      status.set(''); // a status from before this hello (a refusal, a thrown ValueError) is stale: it clears on every connect (#241)
       kinds = d?.kinds ?? {};
       presets = d?.dock?.presets ?? {};
       limits = d?.limits ?? {};

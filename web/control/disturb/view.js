@@ -16,7 +16,6 @@ import { makePicker } from './gpick.js';
 import { makePins } from './pins.js';
 import { loadsActing, resultLine } from './model.js';
 
-const PAUSED = 'Resume to disturb';
 
 // send(msg): to the host; desk, feed: the page's; controls: the orbit's (the ✕ chips follow it);
 // router: pointer.js, which gives each press to one owner by the tool picked
@@ -49,11 +48,9 @@ export function makeDisturb(app, { send, desk, feed, controls, router, gate, onL
     if (state.kind !== before || patch.pct !== undefined) card.show(state.kind, state.pct);
     refresh();
   }
-  // while paused the line says the red "Resume to disturb" (it stays until the pause ends)
-  function refresh() {
-    dock?.sync(lastUi, state);
-    if (isPaused) hud.result(PAUSED, 'bad');
-  }
+  // the pause is a standing state: the dock's note and the card say "Resume to disturb" while it lasts. The line under the view
+  // is for a result or a refusal only (a red line here sat over the NOW footer at 1440x900, #241)
+  function refresh() { dock?.sync(lastUi, state); }
   // paused: the hands and the kind row are off and the dock says so (the gate's subscription: web/control/main.js lock() after each change)
   gate.on(() => {
     const now = paused();
@@ -67,6 +64,7 @@ export function makeDisturb(app, { send, desk, feed, controls, router, gate, onL
   return {
     status: card.status, // the window's one status line (web/control/window/defineWindow.js): the card's
     hello(m) {
+      hud.clearSay(); // a result or refusal from before a reconnect or host restart is stale: the new hello clears it (#241)
       loads.hello(m.sim?.plateTop, m.sim?.disturb?.limits);
       card.configure(m.sim?.disturb ?? null, feed);
       picker.forget();

@@ -166,14 +166,11 @@
     {
      "tag": "p",
      "attrs": {
-      "class": "note keep1 bad",
-      "role": "alert"
+      "class": "note keep1"
      },
      "disabled": null,
-     "title": "a refused load",
-     "kids": [
-      "a refused load"
-     ]
+     "title": null,
+     "kids": []
     },
     {
      "tag": "ol",
@@ -209,7 +206,7 @@
     }
    ]
   },
-  "status": "a refused load"
+  "status": ""
  },
  "pitcher": {
   "add": {

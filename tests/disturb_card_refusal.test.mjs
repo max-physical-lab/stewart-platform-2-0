@@ -96,3 +96,13 @@ test('Apply while the link is down (its send answers false) says so on the card 
   assert.doesNotThrow(() => apply.dispatchEvent(new Event('click')));
   assert.ok(all(cfg.body).some((n) => String(n.textContent ?? '').includes(cmd.NOT_CONNECTED)), 'the refusal is on the card status');
 });
+
+test('a refusal on the card status is stale after a new hello: configure clears it, so a restarted host shows no old error (#241)', () => {
+  let cfg = null;
+  const card = disturbCard({ add: (c) => { cfg = c; return { root: document.createElement('section'), show() {} }; } }, () => {});
+  card.configure({ kinds: { push: PRESET }, limits: {}, massMax: 1, dock: { presets: { push: 'push' } } }, null);
+  card.status.set('Power is fault: Stop first', 'bad');
+  assert.ok(all(cfg.body).some((n) => /Power is fault/.test(String(n.textContent ?? ''))), 'the refusal is on the card');
+  card.configure({ kinds: { push: PRESET }, limits: {}, massMax: 1, dock: { presets: { push: 'push' } } }, null); // the next hello
+  assert.equal(all(cfg.body).some((n) => /Power is fault/.test(String(n.textContent ?? ''))), false, 'the stale refusal is gone after the hello');
+});
