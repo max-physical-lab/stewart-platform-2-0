@@ -90,6 +90,8 @@ def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_sto
     assert len(written) == 2 and written[0] == "trim id1 +1" and written[1].startswith("trim rolled back"), f"one write and one undo expected: {written}"
     assert eng.ramp_deg is ramp, "a voided trim started or dropped a ramp"
     assert np.allclose(eng.zero_deg, 0.0), "the memory zero moved although the trim was voided"
-    assert calwrites.settle_trim(eng) is True, "the Stop did not find the running ramp"
+    pend = calwrites.settle_trim(eng)  # staged under the lock (#254), written by save() after it is released
+    assert pend is not None, "the Stop did not find the running ramp"
+    pend.save()
     assert written[-1].startswith("stop: trim settled"), written
     assert np.allclose(eng.zero_deg, 0.5), "the Stop did not settle the running ramp's zero"
