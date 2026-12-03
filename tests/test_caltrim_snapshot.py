@@ -9,6 +9,7 @@ import time
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from host.cal import calhist, calib
 from host.cal.calstore import CalStore, origin_of
@@ -31,6 +32,7 @@ def _slow_store(monkeypatch, seconds: float, events: list[str], writing: threadi
     monkeypatch.setattr(CalStore, "update", slow_update)
 
 
+@pytest.mark.timing
 def test_a_store_lock_held_for_seconds_never_stalls_the_tick(cal_file):
     """The store's file lock held by another process for ~1.5 s: the tick (a thread taking the runner's lock every 5 ms) waits < 50 ms."""
     R = threading.RLock()

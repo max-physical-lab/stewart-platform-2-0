@@ -6,6 +6,8 @@ from __future__ import annotations
 import threading
 import time
 
+import pytest
+
 from host.served.stopadmission import StopAdmission
 
 DRIVE = frozenset({"drive"})
@@ -35,6 +37,7 @@ def _admission(cancel):
     return adm, applied, stops
 
 
+@pytest.mark.timing
 def test_a_hung_camd_does_not_delay_the_drive_after_a_stop():
     cancel_started = threading.Event()
 
