@@ -38,3 +38,14 @@ def test_the_truths_backlash_is_beta_on_every_drive_of_cads_legs():
     assert plant_kwargs(Perturb()) == {}
     kw = plant_kwargs(Perturb(lash=1.5))
     assert set(kw) == {"lash"} and kw["lash"] == pytest.approx(np.full(6, np.radians(1.5)))
+
+
+def test_lash_is_validated_and_lash_known_needs_a_lash():
+    import pytest
+
+    from evals.perturb import parse
+
+    assert parse("lash=1,lash_known=1").lash_known == 1.0
+    for bad in ("lash=-1", "lash=nan", "lash=inf", "lash_known=1", "lash=1,lash_known=0.5"):
+        with pytest.raises(ValueError):
+            parse(bad)

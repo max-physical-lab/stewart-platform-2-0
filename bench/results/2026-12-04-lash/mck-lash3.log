@@ -1,0 +1,5 @@
+offset   10/ 19 settle  lost 6  median 0.76 s  p90 1.00 s
+flick    14/ 21 settle  lost 4  median 1.09 s  p90 1.30 s
+push     14/ 27 settle  lost 3  median 0.78 s  p90 1.25 s
+drop     19/ 33 settle  lost 8  median 0.78 s  p90 0.96 s
+57/100 succeed -> /private/tmp/claude-501/-Users-chenliangyu-project-max-physical-lab/8d31a0b0-11f3-422f-8cf4-e2288b40761d/scratchpad/mck-lash3.json

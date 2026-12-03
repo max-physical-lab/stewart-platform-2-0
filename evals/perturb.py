@@ -7,8 +7,9 @@ balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the
   ball_k         × the ball's inertia ratio k (the host's balancer keeps the nominal), ball_mass × its mass, roll × its rolling resistance
   cam_mm cam_deg the host's camera calibration: its eye shifted along the plate's x (mm), its axis tilted about its right axis (deg)
   stamp_ms       the camera's exposure stamps off by this much (the host's clock against the camera's)
+  lash_known     1: the host knows the true beta (an oracle, not an identified value): its trim target carries the offset (host/session/host.py use_ik)
   lash           every drive's backlash beta (deg; kin/lash.py): the plant has it (each encoder reads its crank less beta/2 on its load's side),
-                 the host plans through CAD's legs and does not know it: the machine as it is today (12-01 measured 0.69-1.24 deg a leg)
+                 the host plans through CAD's legs and does not know it: the machine as it is today (12-01: 0.69-1.24 deg a leg by the controlled sweep, 0.77-2.14 by the main fit: docs/geometric-identification.md)
 """
 
 from __future__ import annotations
@@ -47,6 +48,13 @@ def parse(text: str) -> Perturb:
         if k not in {f.name for f in fields(Perturb)}:
             raise ValueError(f"{k!r}: not a Perturb field ({', '.join(f.name for f in fields(Perturb))})")
         out[k] = float(v)
+    lash, known = out.get("lash", 0.0), out.get("lash_known", 0.0)
+    if not (math.isfinite(lash) and lash >= 0):
+        raise ValueError(f"lash={lash}: a backlash is finite and >= 0 deg (kin/lash.py)")
+    if known not in (0.0, 1.0):
+        raise ValueError(f"lash_known={known}: 0 or 1")
+    if known and not lash:
+        raise ValueError("lash_known=1 needs lash > 0: there is no backlash for the host to know")
     return Perturb(**out)
 
 
