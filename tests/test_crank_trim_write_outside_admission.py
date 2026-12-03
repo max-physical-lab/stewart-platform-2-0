@@ -1,6 +1,7 @@
-"""Round 10 B3, round 17 #203: the crank trim's file write holds no admission lock. The Stop check runs before the write and again after it
-(StopAdmission.commit): a Stop admitted during the write rolls the file's zero back and refuses the trim, with nothing moved in memory; a Stop
-admitted while the write is blocked is admitted at once (its admission never waits on the disk)."""
+"""Round 10 B3, round 17 #203, #264: the crank trim's file write holds no admission lock. The Stop check runs before the write (#264) and again at the
+publish (StopAdmission.commit): a Stop admitted between the trim's check and its publish voids the trim, which undoes its write exactly and is
+refused with the Stop's reason (the rollback contract of #196, #207, #209, #212). A Stop admitted while the write is blocked is admitted at once
+(its admission never waits on the disk)."""
 
 from __future__ import annotations
 
@@ -44,12 +45,14 @@ def test_a_stop_is_admitted_within_50_ms_while_the_trim_writes(tmp_path, cal_fil
     waited: list[float] = []
 
     def during_write():
+        slow_save["hook"] = None  # (once: the trim's undo is a write too, and is not voided again)
         th = threading.Thread(target=lambda: _timed(stops, waited), daemon=True)
         th.start()
         th.join(2.0)
 
     slow_save["hook"] = during_write
-    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"]  # (the Stop came during the write: the trim completes)
+    r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
+    assert not r["ok"] and "Stop" in r["msg"], r  # (the Stop came during the write: the trim is voided and its write undone, #264)
     assert waited, "the Stop's admission was never tried during the write"
     assert waited[0] < 0.05, f"the Stop's admission waited {waited[0]:.3f} s for the trim's file write"
     stops.give_token()
@@ -61,24 +64,28 @@ def _timed(stops, waited: list) -> None:
     waited.append(time.monotonic() - t)
 
 
-def test_a_stop_admitted_during_the_write_completes_the_trim_consistently(tmp_path, cal_file, slow_save):
-    """Round 18: no rollback. A Stop admitted during the write: the write completes once, the file and the memory zero and the session's rev
-    agree, and the next trim starts from that rev (no conflict)."""
+def test_a_stop_admitted_during_the_write_voids_the_trim_and_undoes_its_write(tmp_path, cal_file, slow_save):
+    """#264, the rollback contract: a Stop admitted during the trim's write voids the trim. The write is undone exactly once (one write and one
+    undo: the file's zero is the pre-trim value bit for bit, in radians, #212), the memory zero is unchanged, the session's rev follows the file,
+    and the reply says the Stop voided it. Once the Stop's token is given back, a trim succeeds with no conflict."""
     e = engine(tmp_path, Machine(), calib.load(cal_file))
     stops = stops_for(SimpleNamespace(vision=None, session=None))
+    zero_file_before, zero_mem_before = file_of(cal_file)["zero"], e.zero_deg.copy()
 
     def stop_during_write():
+        slow_save["hook"] = None  # (once: the undo's write must not be voided again)
         stops.admit(*STOP)  # a Stop is admitted while the file is being written
 
     slow_save["hook"] = stop_during_write
     r = verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)
-    assert r["ok"], r
-    assert slow_save["calls"] == 1, "a write was undone or repeated"
+    assert not r["ok"] and "Stop" in r["msg"], r
+    assert slow_save["calls"] == 2, "the trim's write and its undo: exactly one of each"
+    assert file_of(cal_file)["zero"] == zero_file_before, "the file's zero is not the pre-trim value bit for bit"
+    assert np.array_equal(e.zero_deg, zero_mem_before), "the memory zero moved although the trim was voided"
+    assert np.allclose(file_of(cal_file)["zero"], np.radians(e.zero_deg), atol=1e-9), "the file (radians) and the memory (degrees) zero disagree"
     assert e.s.calib.rev == file_of(cal_file)["rev"], "the session's calibration rev does not follow the file"
-    assert file_of(cal_file)["zero"][0] == pytest.approx(float(np.radians(e.zero_deg[0])), abs=1e-9), "the file (radians) and the memory (degrees) zero disagree"
-    slow_save["hook"] = None
     stops.give_token()
-    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the Stop conflicts with the file"
+    assert verb(calwrites.trim, e, 0, 2.0, None, stops, stops.epoch)["ok"], "a trim after the Stop's token is given back conflicts with the file"
 
 
 def test_a_crank_trim_voided_by_a_stop_before_it_writes_refuses_with_no_write(tmp_path, cal_file, slow_save):

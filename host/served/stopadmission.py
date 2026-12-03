@@ -162,14 +162,13 @@ class StopAdmission:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
         caltrim, rezero's round, Follow). It takes `writer_lock` itself (the runner's R, which is the engine's lock on the crank rig), then
         the admission lock S briefly for the Stop check (`trim`: the trim's check, freeze included), then RELEASES S and runs `write()` to
-        its end while still holding R (S is not held during the write). The writer passes its lock; it never holds the check and the write apart. There is no second check and no rollback.
+        its end while still holding R (S is not held during the write). The writer passes its lock; it never holds the check and the write apart.
 
-        Linearization (why nothing is rolled back). A Stop is two steps: its admission (under `lock`: the epoch bump, the token, the freeze and
-        Follow's close) and its run (the G474 stop goes out before any lock, then the Stop's hold takes the writer's lock R, the one `write`
-        holds). Every write is therefore one of two cases. (1) It checked the epoch under R before the Stop's admission, or the admission came
-        after the check but while R was held: the write completes under R, and the Stop's hold waits for R, so the write is linearized BEFORE
-        the hold, as if the press had come a moment after it. (2) It starts after the admission: the check under `lock` refuses it, nothing is
-        written. No state is ever half written, so there is nothing to undo, and a write never needs a rollback path.
+        The contract, one for every calibration writer (#196 zero.apply, #207 re-zero, #209/#212 trim undo, #262/#264 current and trim): a
+        writer checks its Stop count before any durable write that happens outside R (`precheck`), and again here at its publish. A Stop
+        admitted between the writer's check and its publish voids the write: the writer undoes it exactly (its rollback, a store write of its
+        own), and the caller is refused with a reason that says the Stop voided it. A Stop admitted after the publish acts on the published
+        state: the Stop's hold waits for R. Whatever is written is therefore either published and settled by the Stop, or undone and refused.
 
         A long job (a vision calibration, a fit, a record) checks `epoch` before each atomic write, and a Stop cancels it (caljobs.stop).
         Lock order R -> S (the one allowed here); the store's CAL lock is taken inside `write` (CAL -> S is the other allowed order)."""
