@@ -103,7 +103,7 @@ class RealLive:
         self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
         self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
         self._closing, self._closed = threading.Lock(), False
-        self.end = SessionEnd(self)  # the session's end (realend.py): its thread guard, fatal end and shutdown
+        self.end = SessionEnd(self, lambda: FATAL_EXIT)  # the session's end (realend.py): its thread guard, fatal end and shutdown
         self.stops = StopAdmission(
             TrimFreeze(self),
             run=lambda msg: self.run_command(None, msg),

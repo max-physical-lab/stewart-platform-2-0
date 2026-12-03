@@ -37,7 +37,7 @@ def sent(report, monkeypatch) -> list[dict]:
     monkeypatch.setattr(caljobs, "cancel_report", lambda: report)
     out: list[dict] = []
     owner = SimpleNamespace(_out=out.append)  # the cancel reads no state of the session: only _out
-    realend.SessionEnd(cast(Any, owner)).cancel_jobs()
+    realend.SessionEnd(cast(Any, owner), lambda: None).cancel_jobs()
     return out
 
 
@@ -81,7 +81,7 @@ def _card_stop(monkeypatch, setup) -> list[dict]:
     setup(time)
     sent: list[dict] = []
     live = SimpleNamespace(_out=sent.append)
-    live.end = realend.SessionEnd(cast(Any, live))  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
+    live.end = realend.SessionEnd(cast(Any, live), lambda: None)  # (the session's end: the one sender of job_stopped; it reads the session only for _out)
     calhandlers.job_stop(live, 1, {"type": "calrun", "action": "job.stop", "id": "s1"})
     live.end.cancel_jobs()
     return sent

@@ -6,23 +6,24 @@ from __future__ import annotations
 
 import logging
 import threading
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import Any
 
 from host import jsonlog
 from host.base.threadguard import guarded
 from . import realmodes, realsessionrec
 
-if TYPE_CHECKING:
-    from .reallive import RealLive
-
 _LOG = logging.getLogger("host.served.reallive")
 
 
 class SessionEnd:
-    """The end of one RealLive session. `o` is that RealLive (its fields, its locks, its stops)."""
+    """The end of one RealLive session. `o` is that RealLive (its fields, its locks, its stops), typed Any: naming RealLive here, even under
+    TYPE_CHECKING, is an import edge back to reallive, which imports this module (tests/test_import_cycles.py). `fatal_exit` returns the
+    server's exit hook (reallive.FATAL_EXIT, read at the call: it is set after import)."""
 
-    def __init__(self, owner: RealLive) -> None:
+    def __init__(self, owner: Any, fatal_exit: Callable[[], Callable[[], None] | None]) -> None:
         self.o = owner
+        self._fatal_exit = fatal_exit
 
     def cancel_jobs(self) -> None:
         """A Stop's cancel of the calibration work under way (StopAdmission.run_stop: on its own thread, after the token is given back): the
@@ -78,10 +79,9 @@ class SessionEnd:
                 self._close_once()
             realmodes.join_finishers(realmodes.close_finishers(self.o))  # the trial finishes still running: their evidence first (bounded); none starts after
             self.o.retry_pending_release()  # the last try at a release that stayed pending (it does not raise)
-        from . import reallive  # lazy: FATAL_EXIT is the server's, set on that module (host/server.py)
-
-        if self.o.fatal and reallive.FATAL_EXIT is not None:
-            reallive.FATAL_EXIT()
+        exit_now = self._fatal_exit()  # the server's FATAL_EXIT (host/server.py sets it on reallive)
+        if self.o.fatal and exit_now is not None:
+            exit_now()
 
     def _close_once(self) -> None:
         """The companions' stop, the session's close, the port's release: once per session (shutdown's first end, under `_closing`)."""
