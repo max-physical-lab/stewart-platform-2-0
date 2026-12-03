@@ -71,8 +71,6 @@ ALLOWED: dict[str, int] = {  # file -> its reaches, exact
     "tests/test_paths.py": 1,
     "tests/test_pitch.py": 3,
     "tests/test_reads_pickle.py": 3,
-    "tests/test_real_client.py": 0,
-    "tests/test_real_companions.py": 0,
     "tests/test_real_drive_guard.py": 1,
     "tests/test_real_emu.py": 1,
     "tests/test_real_fatal_exit.py": 1,

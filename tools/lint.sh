@@ -18,6 +18,8 @@
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
 #   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
+#   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
+#                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
 # Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
@@ -84,6 +86,8 @@ else
 fi
 # function size and complexity: no new or grown function over CC 16 or 50 statements (format-invariant) (tools/complexity_gate.py, #162; tools/complexity_baseline.json only shrinks)
 step complexity uv run python -I tools/complexity_gate.py
+# every "only shrinks" allowance file, judged against BASE (not the tree that raised it): no new key, no raised count (tools/allowance_gate.py, audit-5)
+step allowances uv run python -I tools/allowance_gate.py "$base"
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
 
