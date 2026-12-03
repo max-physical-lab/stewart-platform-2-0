@@ -56,6 +56,11 @@ def rig() -> dict:
     return _json("rig.json")
 
 
+def fresh_rig() -> dict:
+    """A fresh copy of the built rig.json (rig() is cached and shared: a test that edits its dict gets its own here)."""
+    return _json("rig.json")
+
+
 @cache
 def home() -> np.ndarray:
     """The motion space's home pose (mm, deg): motion_space JSON."""
@@ -69,4 +74,3 @@ def servo() -> tuple[dict, dict]:
 
     _built("servo.json")
     return load()
-

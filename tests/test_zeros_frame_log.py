@@ -9,17 +9,13 @@ from host.calrun import rezero
 from host.cal.calstore import origin_of
 from host.calrun.rezero import TURN
 from host.served import realframe, reallive
-from host.served.realsession import Session
 from tests.calfixtures import seed_cal
-
-
-def _session():
-    return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+from tests.emufix import crude_session
 
 
 def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
@@ -34,7 +30,7 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
 def test_the_link_logs_the_origin_with_its_source_who_and_client(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)

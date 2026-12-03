@@ -8,17 +8,14 @@ import time
 
 import pytest
 
-from host.session import machsel
 from host.link.linkio import EMU_HANG
-from host.served.realsession import Session
+from tests.emufix import booted_session
 from tests.realws import enable_at_rest
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # the same as test_real_emu.py
 
 
 @pytest.fixture
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = booted_session()
     yield s
     s.close()
 

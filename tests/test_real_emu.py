@@ -14,9 +14,8 @@ import pytest
 
 from host.session import machsel
 from host.served.realsession import Session
+from tests.emufix import SCALE, booted_session
 from tests.realws import enable_at_rest
-
-SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # 1.0: the wall clock itself (a timing run; the emulator must keep up)
 
 
 @pytest.fixture(scope="module")
@@ -28,10 +27,9 @@ def cold():
 
 @pytest.fixture(scope="module")
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu={"booted": True, "seed": 3})
+    s = booted_session()
     yield s
     s.close()
-
 
 
 def _pose(s):
@@ -117,7 +115,7 @@ def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_
     s.clock.sleep(0.05)
     assert s.host.power == "fault"  # the host follows the encoders, no longer driving
     seq = [e["kind"] for e in s.log.events() if e["kind"] in ("lost", "stop")]  # (the first stop is the connect's: found on)
-    assert seq[seq.index("lost"):][:2] == ["lost", "stop"]
+    assert seq[seq.index("lost") :][:2] == ["lost", "stop"]
     trace.append(("lost", s.clock.now(), _pose(s).round(3).tolist()))
     os.kill(emu.pid, signal.SIGUSR1)  # it comes back
     assert s.wait("stopped", 30), s.status()
@@ -152,6 +150,7 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
     from host.emu.process import launch
     from host.link.linkio import Clock, EventLog, LinkError, SerialTransport
     from host.machine.realmachine import RealMachine
+
     emu = launch(booted=True, seed=5, timescale=SCALE)
     try:
         clock = Clock(SCALE)

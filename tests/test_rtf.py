@@ -5,6 +5,7 @@ conditions, its exit status comes back; tools/lane.sh hints at rtf.sh for a timi
 import subprocess
 import time
 from pathlib import Path
+from tests.helpers import stderr
 from tests.lane_harness import inherited_env, reap
 from tests.waiting import holds_within, path_appears
 
@@ -15,18 +16,11 @@ LANE = ROOT / "tools" / "lane.sh"
 
 def env(tmp: Path, **kw) -> dict:
     e = inherited_env()
-    return e | {"SP2_RTF_LOCK": str(tmp / "rtf.lock"), "SP2_RTF_LOAD": "0.1", "SP2_RTF_PCORES": "4",
-                "SP2_RTF_POLL": "0.1"} | kw
+    return e | {"SP2_RTF_LOCK": str(tmp / "rtf.lock"), "SP2_RTF_LOAD": "0.1", "SP2_RTF_PCORES": "4", "SP2_RTF_POLL": "0.1"} | kw
 
 
 def rtf(tmp: Path, cmd: str, *flags: str, **kw) -> subprocess.Popen[str]:
-    return subprocess.Popen(["sh", str(RTF), *flags, "sh", "-c", cmd], env=env(tmp, **kw),
-                            stderr=subprocess.PIPE, text=True)
-
-
-def stderr(p: subprocess.Popen[str]) -> str:
-    assert p.stderr is not None
-    return p.stderr.read()
+    return subprocess.Popen(["sh", str(RTF), *flags, "sh", "-c", cmd], env=env(tmp, **kw), stderr=subprocess.PIPE, text=True)
 
 
 def test_exclusive_second_job_waits_and_names_the_holder(tmp_path):

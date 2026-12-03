@@ -5,23 +5,18 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.session import machsel
 from host.calrun import rezero, zerocheck
 from host.cal import zerogate
 from host.cal.calstore import CalStore
 from host.calrun.rezero import TURN
-from host.served.realsession import Session
 from tests.calfixtures import seed_cal
-
-
-def _session():
-    return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+from tests.emufix import crude_session
 
 
 def _rezero_once(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     s.clock.sleep(5.0)
     seed_cal(s.calib, path)
     q0 = s.machine.status().q.copy()
@@ -100,7 +95,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
     monkeypatch.setenv("SP2_CALIBRATION", str(env_path))
     own = tmp_path / "sim" / "cal.json"
     own.parent.mkdir()
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         s.calib_path = own

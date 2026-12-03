@@ -9,12 +9,11 @@ import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
-from host.session import machsel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
-from host.served.realsession import Session
 from tests.calfixtures import seed_cal
+from tests.emufix import crude_session
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
@@ -43,14 +42,11 @@ def test_keep_fraction_changes_only_the_whole_turn_and_keeps_the_calibrated_zero
     assert (q[2] + 2 * TURN) // TURN == new.turns[2]
 
 
-def _session():
-    return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
-
-
 def _verify_zeros(s, monkeypatch) -> None:
     """A still taken after the re-zero that reads every leg on the camera (zero error): the hub's own check clears the hold."""
     from types import SimpleNamespace
     from host.calrun import zerocheck
+
     monkeypatch.setattr(zerocheck, "trusted_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
     out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
     assert out["ok"] and s.machine.zeros_unverified is None
@@ -58,7 +54,7 @@ def _verify_zeros(s, monkeypatch) -> None:
 
 def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)  # booted: off
         assert s.machine.status().state == "off"
@@ -108,7 +104,7 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
     says rolled back, and the session still holds what it held."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)  # the file as it stands before the operation (rev 1)
@@ -120,6 +116,7 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
         def wrong_zero(calib, q, want, legs):  # the plan's zero, two degrees out: ORIGIN lands, the leg reads wrong
             k, new = real_plan(calib, q, want, legs)
             return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
+
         monkeypatch.setattr(rezero, "plan", wrong_zero)
         with pytest.raises(ValueError, match="off after three tries"):
             rezero.rezero(s, truth, [0])
@@ -137,7 +134,7 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
 def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)  # rev 1
@@ -158,7 +155,7 @@ def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
 def test_rezero_on_an_absent_file_bootstraps_it(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         assert not path.exists()
@@ -175,7 +172,7 @@ def test_a_failed_commit_rolls_the_origin_back(tmp_path, monkeypatch):
     """The file cannot take the commit after ORIGIN landed (the lock, the disk): the operation is undone on the G474 and the journal says so;
     the session keeps the calibration it had (the old frame and zero), never the new one the file did not take."""
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         q0 = s.machine.status().q.copy()
@@ -184,6 +181,7 @@ def test_a_failed_commit_rolls_the_origin_back(tmp_path, monkeypatch):
 
         def refuse(self, *a, **k):
             raise Conflict("calibration busy", "locked")
+
         monkeypatch.setattr(CalStore, "commit", refuse)
         with pytest.raises(Conflict, match="busy"):
             rezero.rezero(s, truth, [0], lock_timeout=0.05)
@@ -202,7 +200,7 @@ def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_
     more (the same operation's begin again). The first round's ORIGIN reads wrong here, so a second round is what succeeds."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)  # rev 1
@@ -217,6 +215,7 @@ def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_
                 wrong["on"] = False
                 return k, replace(new, zero=tuple(z + math.radians(2.0) for z in new.zero))
             return k, new
+
         monkeypatch.setattr(rezero, "plan", first_round_wrong)
         out = rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
         assert out["rev"] == 3 + 3  # begin, begin (round 2), commit
@@ -230,7 +229,7 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
     the G474), and the file has the new calibration."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         q0 = s.machine.status().q.copy()
@@ -240,6 +239,7 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
         def landed_then_index_fails(self, op_id, actor, apply, reason, origin=None):
             real_commit(self, op_id, actor, apply, reason, origin=origin)
             raise OSError("history index: no space left")
+
         monkeypatch.setattr(CalStore, "commit", landed_then_index_fails)
         out = rezero.rezero(s, truth, [0])
         s.clock.sleep(0.3)
@@ -256,7 +256,7 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
     refused), not put back with ORIGIN, and the journal stays open with no abort written; reconcile settles it at the next open."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         q0 = s.machine.status().q.copy()
@@ -275,6 +275,7 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
 
         def no_abort(self, *a, **k):
             raise AssertionError("an abort was written: the outcome is unknown, so nothing may be closed")
+
         monkeypatch.setattr(CalStore, "commit", commit_fails)
         monkeypatch.setattr(CalStore, "read", read)
         monkeypatch.setattr(CalStore, "abort", no_abort)
@@ -325,7 +326,7 @@ def test_a_stale_reading_past_the_old_sleep_is_not_judged(tmp_path, monkeypatch,
     be retried with a second ORIGIN, then undone); the first reading sent after the ORIGIN is the one that counts."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         before = s.machine.status()
@@ -344,7 +345,7 @@ def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_o
     """A reader that never catches up: the bounded wait ends, the stale reading is never the result, and the one ORIGIN is undone."""
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         before = s.machine.status()

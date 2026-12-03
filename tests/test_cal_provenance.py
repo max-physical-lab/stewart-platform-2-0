@@ -6,18 +6,13 @@ import math
 import numpy as np
 import pytest
 
-from host.session import machsel
 from host.cal import calhist
 from host.calrun import rezero
 from host.link import calmodel
 from host.cal.calstore import CalStore, origin_of
 from host.calrun.rezero import TURN
-from host.served.realsession import Session
 from tests.calfixtures import seed_cal
-
-
-def _session():
-    return Session.open(machsel.parse("emu"), scale=0.25, emu={"plant": "crude", "seed": 3}, prepare=False)
+from tests.emufix import crude_session
 
 
 def _index(path):
@@ -40,7 +35,7 @@ def test_store_write_records_the_origin_it_is_given_or_its_actor(tmp_path):
 def test_rezero_journal_and_index_carry_source_who_and_client(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)
@@ -59,7 +54,7 @@ def test_rezero_journal_and_index_carry_source_who_and_client(tmp_path, monkeypa
 def test_rollback_keeps_who_asked_and_names_the_undo(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = _session()
+    s = crude_session()
     try:
         s.clock.sleep(5.0)
         seed_cal(s.calib, path)
@@ -70,6 +65,7 @@ def test_rollback_keeps_who_asked_and_names_the_undo(tmp_path, monkeypatch):
         def wrong_zero(calib, q, want, legs):
             k, new = real_plan(calib, q, want, legs)
             return k, calmodel.Calib(new.legmap, new.sign, new.turns, tuple(z + math.radians(2.0) for z in new.zero))
+
         monkeypatch.setattr(rezero, "plan", wrong_zero)
         asked = origin_of("landing", verb="calrun.zero.apply", who="bob", client="page #3")
         with pytest.raises(ValueError, match="off after three tries"):
@@ -83,6 +79,7 @@ def test_rollback_keeps_who_asked_and_names_the_undo(tmp_path, monkeypatch):
 
 def test_vision_names_the_camera_model_by_rev_and_digest(tmp_path, monkeypatch):
     from host.camera import visionzero
+
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     seed_cal(calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0,) * 6, (0.0,) * 6), path)
