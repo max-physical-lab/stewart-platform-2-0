@@ -16,6 +16,7 @@ import math
 
 import numpy as np
 
+from host.cal.bringup_steps import H5_PASS
 from host.calrun.canpoll import STILL_DEG
 from host.link.fwcfg import const, drive_can_buses
 from host.link.wiremsg import N
@@ -204,8 +205,6 @@ def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], q
         ]
     if st.state != "off":
         return [line("rest pose vs landing", True, f"not checked: {st.state}", "the drives off", "the landing is compared with the drives off", warn=True)]
-    from ident.step_can import H5_PASS  # the owner's bound on a repeatable landing (lazy: ident imports the simulation)
-
     tol = max(H5_PASS, 2 * landing["spread"])
     q = np.degrees(qs[-1])
     out = []

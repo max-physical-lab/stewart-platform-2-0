@@ -13,7 +13,7 @@ import numpy as np
 
 from core import durable
 from host.cal.calfile import Outcome
-from host.cal.bringup_steps import H5_REPEATS
+from host.cal.bringup_steps import H5_PASS, H5_REPEATS
 from host.calrun.canpoll import STILL_DEG, poll_can
 from .ctx import Ctx
 from core.profile import smoothstep
@@ -22,7 +22,7 @@ from host.emu.cmachine import CMachine
 from host.safety.powerrules import REST
 
 WINDOW_DEG = 11.25  # half a motor turn through the 16:1 stage: where the landing must stay (bringup.md §1.1)
-H5_PASS, H5_WARN, H5_FELL = 1.0, 0.5 * WINDOW_DEG, 2.0  # repeats; deg of spread: expected, half the window; deg fallen
+H5_WARN, H5_FELL = 0.5 * WINDOW_DEG, 2.0  # deg of spread: half the window; deg fallen (H5_PASS: host/cal/bringup_steps.py)
 
 RECIPE_CAN = (
     "Boot the machine with the supply on, plate on its blocks, then (with `m` the real Machine, host/machine/realmachine.py):\n"

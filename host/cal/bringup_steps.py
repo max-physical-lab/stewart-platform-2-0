@@ -69,6 +69,7 @@ DEPENDS = {"can": (), "h5": ("can",), "legmap": ("can",), "homing": ("can", "h5"
            "level-final": ("servo", "latency", "camera"),
            "validate": ("level-final", "servo", "latency")}  # step -> the steps it was fitted on (a redo makes it stale)
 PRODUCES = {"legmap": ("legmap", "sign"), "homing": ("turns",), "level": ("zero",), "level-final": ("zero",)}  # step -> the host keys it derives
+H5_PASS = 1.0  # deg of spread a repeatable landing stays within (the H5 gate, ident/step_can.py; the wiring check's landing tolerance: host/calrun/wiring.py)
 H5_REPEATS = 10  # the H5 back-drive test's repeats: its gate (ident/step_can.py) and its recorder (host/calrun/calrecord.py) both count them
 
 
