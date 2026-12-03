@@ -250,10 +250,11 @@ class Engine:
 
     settle = None  # the trim's Stop writer, injected by the hub (realbuild: calwrites.settle_trim)
 
-    def settle_trim(self) -> bool:
-        """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Whether a trim ramp was under way. Never raises
-        (calwrites.settle_trim): a zero that could not be saved is in `settle_error`, and `settle_refusal` says so once the Stop is done."""
-        return bool(self.settle(self)) if self.settle is not None else False
+    def settle_trim(self):
+        """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Returns the settle to save once the lock is
+        released (`Settle.save`, calwrites.settle_trim), or None when no trim ramp was under way. Never raises: a zero that could not be saved
+        is in `settle_error`, and `settle_refusal` says so once the Stop is done."""
+        return self.settle(self) if self.settle is not None else None
 
     def settle_refusal(self) -> None:
         """Refuses a Stop whose trim zero could not be saved: said after the machine is stopped (the Stop's effect stands), so the page is

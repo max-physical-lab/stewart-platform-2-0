@@ -180,9 +180,12 @@ def _crank_skip(e):
 
 
 def _crank_settle(e):
-    """The Stop's settle runs under the engine's lock, taken by the Stop (powerverb._stop_state): the caller takes it, as the Stop does."""
+    """The Stop's settle as the Stop runs it (powerverb._stop_state): staged under the engine's lock, then saved after it is released (#254)."""
     with e.lock:
-        return calwrites.settle_trim(e)
+        pend = calwrites.settle_trim(e)
+    if pend:
+        pend.save()
+    return bool(pend)
 
 
 def _crank_fold(e):
@@ -204,16 +207,12 @@ CRANK = {
 }
 
 
-# The two writers over the bound, measured and filed (not fixed here: each moves a file write out of R, which changes the Stop's and the
-# fold's ordering and needs its own review). The settle is strictly over (326 to 370 ms); the fold straddles the bound, so its mark is not
-# strict. A fixed writer XPASSes: the settle's mark is strict, so it then fails the run until the mark is removed.
-OVER_BOUND = {
-    "crank_settle": "#254: the Stop's settle writes the zero under R (341 ms with the 0.3 s store stall)"
-}  # (#255 fixed: the whole-turn fold's relabel runs on its worker outside R; the fold's R part is its Stop, O(1))
+# (#254 fixed: the Stop's settle is staged under R and its store write runs after R is released; #255: the whole-turn fold's relabel runs on
+# its worker outside R, and the fold's R part is its Stop, O(1))
 
 
 @pytest.mark.usefixtures("cal_file")
-@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=n == "crank_settle", reason=OVER_BOUND[n])) if n in OVER_BOUND else n for n in sorted(CRANK)])
+@pytest.mark.parametrize("name", sorted(CRANK))
 def test_crank_writer_holds_r_for_its_o1_part(tmp_path, monkeypatch, name):
     state, setup, run = CRANK[name]
     e = _crank(tmp_path, monkeypatch, state)

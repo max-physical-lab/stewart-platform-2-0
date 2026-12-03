@@ -21,12 +21,19 @@ from host.session.backends import rig_kind_of
 STOP_WAIT_S = 0.2
 
 
-def _settle_then_stop(eng, leg) -> None:
-    """The Stop's settle and the stop itself, the stop never skipped: the settle never raises, and the power stop runs in the finally (round 7 P5)."""
+def _settle_then_stop(eng, leg):
+    """The Stop's settle and the stop itself, the stop never skipped: the settle never raises, and the power stop runs in the finally (round 7 P5).
+    Returns the settle to save after the caller releases the engine's lock (`_save_settle`, #254)."""
     try:
-        eng.settle_trim()
+        return eng.settle_trim()
     finally:
         rigverbs.crank_power(eng, "stop", leg)
+
+
+def _save_settle(eng, pend) -> None:
+    """The trim's zero is written with the engine's lock released: the file write never holds R (#254). A Stop's own settle, never refused."""
+    if pend:
+        pend.save()
 
 
 def _stop_state(live, leg) -> None:
@@ -35,7 +42,8 @@ def _stop_state(live, leg) -> None:
     (`take_stop_token`) is given back once the state is applied (round 9 BLOCK 3, BLOCK 2)."""
     try:
         with live.crank.lock:
-            _settle_then_stop(live.crank, leg)
+            pend = _settle_then_stop(live.crank, leg)
+        _save_settle(live.crank, pend)
         live.crank.settle_refusal()
     except ValueError as e:
         live._out({"type": "error", "message": str(e)})
@@ -60,8 +68,7 @@ def _platform_stop(live, leg) -> None:
         else:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:
-                threading.Thread(target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True,
-                                 name="platform-stop-hold").start()
+                threading.Thread(target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold").start()
             except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
                 live.stops.give_token()
                 raise
@@ -96,16 +103,16 @@ def power(live, msg: dict) -> None:
             if not live.crank.lock.acquire(timeout=STOP_WAIT_S):  # a zero holds the lock: its end applies the engine's state (the thread below)
                 live.stops.take_token()  # the thread's own: pending until the state is applied (it gives it back)
                 try:
-                    threading.Thread(target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True,
-                                     name="crank-stop-state").start()
+                    threading.Thread(target=live.end.guarded(lambda: _stop_state(live, leg), "crank-stop-state"), daemon=True, name="crank-stop-state").start()
                 except BaseException:  # a thread that did not start applies nothing: its token goes back and the verb is refused with the error
                     live.stops.give_token()
                     raise
                 return
             try:
-                _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
+                pend = _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
+            _save_settle(live.crank, pend)  # its file write, outside R (#254)
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
         epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)

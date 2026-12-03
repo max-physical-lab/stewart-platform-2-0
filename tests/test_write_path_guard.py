@@ -45,8 +45,11 @@ GUARD_CALLS = {"commit"}
 # guarded entry points: a call that hands them `epoch=` passes the admission on (each entry point is itself scanned)
 
 EXEMPT = {
-    ("host/calrun/calwrites.py", "save_zero"): "the store write of a zero: its callers are trim, zero_from_truth/zero_apply and settle_trim, each under a Stop check or under eng.lock",
-    ("host/calrun/calwrites.py", "settle_trim"): "the Stop's own settlement of a trim ramp (run by the Stop, which is never refused): not admitted by a command",
+    ("host/calrun/calwrites.py", "save"): "the Stop's settle write (Settle.save, #254): never refused; the power Stop and the script Stop call it after they released the crank lock",
+    (
+        "host/calrun/calwrites.py",
+        "save_zero",
+    ): "the store write of a zero: its callers are trim, zero_from_truth/zero_apply and Settle.save, each under a Stop check, under eng.lock, or (the Stop's settle) after the Stop released the lock",
     (
         "host/calrun/calwrites.py",
         "fold_zero_apply",
@@ -116,6 +119,8 @@ EXEMPT = {
 PROVEN = {
     ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
     ("host/calrun/caltrim.py", "_update_with_retry"): "publish",
+    ("host/calrun/calwrites.py", "save_zero"): "publish",  # every caller writes the store outside R and publishes under it (trim, its rollback, Settle.save: #230, #254)
+    ("host/calrun/calwrites.py", "save"): "delegates",  # the Stop's settle (#254): its only store write is save_zero (proven), which runs outside R; the publish under R is O(1)
     ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
     ("host/calrun/caltrim.py", "_drain"): "delegates",
     ("host/calrun/rezero.py", "_undo_failed"): "guarded",
@@ -147,24 +152,6 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
         "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
         (("host/cranklevel/rigfold.py", 42, "def _persist("), ("host/cranklevel/rigfold.py", 47, "eng.persist_zero(eng")),
     ),
-    ("host/calrun/calwrites.py", "save_zero"): (
-        "callers: trim (a commit; its store write runs outside eng.lock by design, #230), the trim's rollback, and settle_trim, which runs under the crank lock the Stop takes",
-        (
-            ("host/calrun/calwrites.py", 89, "save_zero("),
-            ("host/calrun/calwrites.py", 170, "save_zero("),
-            ("host/calrun/calwrites.py", 436, "save_zero("),
-            ("host/session/powerverb.py", 37, "crank.lock:"),
-        ),
-    ),
-    ("host/calrun/calwrites.py", "settle_trim"): (
-        "the Stop's settle: called under the crank lock taken by the power Stop (powerverb.py:37) and by the script Stop (scriptverb.py:49)",
-        (
-            ("host/session/powerverb.py", 27, "settle_trim("),
-            ("host/session/powerverb.py", 37, "crank.lock:"),
-            ("host/session/scriptverb.py", 36, "settle_trim("),
-            ("host/session/scriptverb.py", 49, "lock.acquire("),
-        ),
-    ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",
         (("host/camera/visioncal.py", 236, "zerocheck.run(self)"), ("host/calrun/zerocheck.py", 74, "_mark(store")),
@@ -175,7 +162,7 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     ),
     ("host/calrun/rezero.py", "_hold"): (
         "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
-        (("host/calrun/rezero.py", 246, "_hold(m, store"), ("host/calrun/rezero.py", 462, "_hold(machine, store"), ("host/served/realsession.py", 112, "rezero.reconcile(")),
+        (("host/calrun/rezero.py", 246, "_hold(m, store"), ("host/calrun/rezero.py", 463, "_hold(machine, store"), ("host/served/realsession.py", 112, "rezero.reconcile(")),
     ),
     ("host/calrun/rezero.py", "reconcile"): ("startup recovery: realsession.py:112 runs it before anything else may move the machine", (("host/served/realsession.py", 112, "rezero.reconcile("),)),
     ("host/cal/calfile.py", "record"): (

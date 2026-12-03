@@ -418,26 +418,48 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
     )
 
 
-def settle_trim(eng: Engine) -> bool:
+class Settle:
+    """A Stop's settle of a trim ramp (#254): staged under the engine's lock by `settle_trim`, written by `save` after the caller released it."""
+
+    def __init__(self, eng: Engine, base: calmodel.Calib, applied: np.ndarray, write: bool) -> None:
+        self.eng, self.base, self.applied, self.write = eng, base, applied, write
+
+    def save(self) -> None:
+        """Outside eng.lock: the store write of the applied zero, then the publish under the lock. The publish is taken only when the
+        calibration is still the one the settle wrote from; otherwise the file's zero is not adopted and the Stop says so (settle_error).
+        Never raises: a failed save is recorded in `eng.settle_error` (refused after the Stop, Engine.settle_refusal); the memory zero settled
+        in `settle_trim` either way (round 7 P5)."""
+        if not self.write:
+            return
+        eng, s = self.eng, self.eng.s
+        try:
+            new = save_zero(self.base, tuple(float(x) for x in np.radians(self.applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
+        except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
+            with eng.lock:
+                eng.settle_error = f"{type(e).__name__}: {e}"
+                eng.log("stop: the trim's zero was not saved; the memory zero settles", eng.settle_error)
+            return
+        with eng.lock:  # O(1): the calibration the file took is adopted when nothing published since the stage
+            if s.calib is self.base:
+                s.calib = eng.m.calib = new
+            else:
+                eng.settle_error = "the calibration changed while the trim's zero was being saved: the file's zero is not the applied one"
+                eng.log("stop: the trim's zero was saved over a newer calibration; not adopted", eng.settle_error)
+
+
+def settle_trim(eng: Engine) -> Settle | None:
     """A Stop on the crank rig (stopScript, power stop; the caller holds the engine's lock, and the Stop's drop follows in the same section):
     the zero becomes the one the machine has applied. A trim writes its zero at once and ramps the command; the reading it holds is
-    `theta = zero + command`, so the applied zero is that reading less the command now. Stored and in memory, before the ramp is dropped.
-    Returns whether a trim ramp was under way (the Stop then drove something). Never raises: a failed save is logged and kept in
-    `eng.settle_error` (refused after the Stop, Engine.settle_refusal); the memory zero still settles (round 7 P5)."""
+    `theta = zero + command`, so the applied zero is that reading less the command now. O(1), no I/O: the memory zero settles here, and the
+    store write is `Settle.save`, which the caller runs after it releases the lock, so a slow file never holds R (#254).
+    Returns the settle (truthy: the Stop drove a trim ramp), or None when no trim ramp was under way. Never raises."""
     eng.settle_error = None
     r = eng.ramp_deg
     if not r or not r.get("trim"):
-        return False
+        return None
     applied = np.asarray(r["theta_deg"], float) - eng.c_deg
     if np.allclose(applied, eng.zero_deg, atol=1e-9):
-        return True
-    s = eng.s
-    try:
-        new = save_zero(s.calib, tuple(float(x) for x in np.radians(applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
-        s.calib = eng.m.calib = new
-    except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
-        eng.settle_error = f"{type(e).__name__}: {e}"
-        eng.log("stop: the trim's zero was not saved; the memory zero settles", eng.settle_error)
+        return Settle(eng, eng.s.calib, applied, write=False)
     eng.zero_deg = applied
     eng.log("stop: trim settled, zero", np.round(applied, 3).tolist())
-    return True
+    return Settle(eng, eng.s.calib, applied, write=True)

@@ -10,7 +10,7 @@ import threading
 from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.session.backends import rig_kind_of
-from host.session.powerverb import STOP_WAIT_S
+from host.session.powerverb import STOP_WAIT_S, _save_settle
 from host.session.scriptrun import ScriptRun
 
 
@@ -30,15 +30,21 @@ def script(live, page, msg: dict) -> None:
         live.crank.note = rigverbs.script(live.crank, msg, epoch)
 
 
-def _stop_script_locked(live) -> None:
-    """The stop under the engine's lock: the trim's settle, then the drop (never skipped), then the refusal of a zero that was not saved."""
+def _stop_script_locked(live):
+    """The stop under the engine's lock: the trim's settle (staged here, saved after the lock: _finish_stop), then the drop (never skipped)."""
     try:
-        drove = live.crank.settle_trim()  # before the drop: the zero the trim applied, under the same lock as the Stop (never raises)
+        pend = live.crank.settle_trim()  # before the drop: the zero the trim applied, under the same lock as the Stop (never raises)
     finally:
         ran = live.crank.script_stop("the script was stopped")  # the drop is never skipped (round 7 P5)
-    if not ran and not drove:
+    if not ran and not pend:
         raise ValueError("Stop: no script is running")
-    live.crank.settle_refusal()  # a zero that was not saved: said after the Stop
+    return pend
+
+
+def _finish_stop(live, pend) -> None:
+    """After the engine's lock is released: the trim's zero is written (#254), then a zero that was not saved is said after the Stop."""
+    _save_settle(live.crank, pend)
+    live.crank.settle_refusal()
 
 
 def stop_script(live, page, msg: dict) -> None:
@@ -48,14 +54,14 @@ def stop_script(live, page, msg: dict) -> None:
     lock = live.crank.lock
     if lock.acquire(timeout=STOP_WAIT_S):
         try:
-            _stop_script_locked(live)
+            pend = _stop_script_locked(live)
         finally:
             lock.release()
+        _finish_stop(live, pend)
         return
     live.stops.take_token()  # the thread's own: pending until the stop is applied (it gives it back)
     try:
-        threading.Thread(target=live.end.guarded(lambda: _stop_script_later(live), "crank-stop-script"), daemon=True,
-                         name="crank-stop-script").start()
+        threading.Thread(target=live.end.guarded(lambda: _stop_script_later(live), "crank-stop-script"), daemon=True, name="crank-stop-script").start()
     except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
         live.stops.give_token()
         raise
@@ -65,7 +71,8 @@ def _stop_script_later(live) -> None:
     """The deferred stop: applied when the zero's lock frees; a refusal ("no script is running") is said to the page (this thread answers no call)."""
     try:
         with live.crank.lock:
-            _stop_script_locked(live)
+            pend = _stop_script_locked(live)
+        _finish_stop(live, pend)
     except ValueError as e:
         live._out({"type": "error", "message": str(e)})  # (the power verb's deferred refusal's shape)
     finally:

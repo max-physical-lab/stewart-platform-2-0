@@ -36,6 +36,15 @@ def make_engine(calls: list) -> Engine:
     return cast(Engine, eng)
 
 
+def _settle(eng):
+    """The Stop's settle as the Stop runs it: staged under the lock, saved after it is released (#254)."""
+    with eng.lock:
+        pend = eng.settle_trim()
+    if pend:
+        pend.save()
+    return pend
+
+
 def _boom(*a, **k):
     raise OSError("calibration file unreadable (probe)")
 
@@ -44,7 +53,7 @@ def test_a_settle_whose_save_raises_settles_the_zero_in_memory_and_says_so(monke
     calls: list = []
     eng = make_engine(calls)
     monkeypatch.setattr(calwrites, "save_zero", _boom)
-    assert eng.settle_trim() is True, "the settle raised or lost the ramp"  # never raises (any error, not only a store conflict)
+    assert _settle(eng), "the settle raised or lost the ramp"  # never raises (any error, not only a store conflict)
     assert np.allclose(eng.zero_deg, 2.0 - 0.5), "the zero did not settle in memory to the applied one"
     assert eng.settle_error is not None and "OSError" in eng.settle_error
 
@@ -78,7 +87,7 @@ def test_a_settle_error_from_an_earlier_stop_is_not_reported_by_a_later_one(monk
     eng.settle_error = "OSError: an earlier stop's"
     eng.ramp_deg = None  # no trim under way: nothing to settle
     scriptverb.stop_script(cast(Any, SimpleNamespace(crank=eng)), None, {"type": "stopScript"}) if eng.run_live() else None
-    assert eng.settle_trim() is False
+    assert _settle(eng) is None
     assert eng.settle_error is None
 
 
