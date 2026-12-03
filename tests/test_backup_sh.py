@@ -37,8 +37,14 @@ def make_state(tmp: Path, names: tuple[str, ...] = (), small: tuple[str, ...] = 
 
 
 def run_backup(tmp: Path, state: Path, dest: Path, rsync_opts: str = "", path: str = "") -> subprocess.CompletedProcess:
-    env = {**os.environ, "SP2_STATE_DIR": str(state), "SP2_BACKUP_DEST": str(dest), "SP2_DEPLOY_DIR": str(tmp / "no-deploys"),
-           "SP2_BACKUP_RSYNC_OPTS": rsync_opts, "PATH": f"{path}{os.environ['PATH']}"}
+    env = {
+        **os.environ,
+        "SP2_STATE_DIR": str(state),
+        "SP2_BACKUP_DEST": str(dest),
+        "SP2_DEPLOY_DIR": str(tmp / "no-deploys"),
+        "SP2_BACKUP_RSYNC_OPTS": rsync_opts,
+        "PATH": f"{path}{os.environ['PATH']}",
+    }
     return subprocess.run(["bash", str(BACKUP)], env=env, capture_output=True, text=True, timeout=120)
 
 
@@ -108,8 +114,9 @@ def test_a_source_removed_after_the_listing_is_skipped_at_hashing(tmp_path):
     state, dest, _ = make_state(tmp_path, small=("doomed.jsonl", "kept.jsonl"))
     shim = tmp_path / "shim"
     shim.mkdir()
-    (shim / "sha256sum").write_text('#!/bin/sh\nfor f; do :; done\ncase "$f" in *doomed.jsonl) rm -f "$f"; '
-                                    f'echo "sha256sum: $f: No such file or directory" >&2; exit 1;; esac\nexec {real_hasher()} "$@"\n')
+    (shim / "sha256sum").write_text(
+        f'#!/bin/sh\nfor f; do :; done\ncase "$f" in *doomed.jsonl) rm -f "$f"; echo "sha256sum: $f: No such file or directory" >&2; exit 1;; esac\nexec {real_hasher()} "$@"\n'
+    )
     (shim / "sha256sum").chmod(0o755)
     r = run_backup(tmp_path, state, dest, path=f"{shim}:")
     assert r.returncode == 0, r.stdout + r.stderr
@@ -166,3 +173,14 @@ def test_an_unreadable_source_fails_the_manifest(tmp_path):
     last = read_log(state)[-1]
     assert r.returncode == 1 and last["step"] == "failed" and last["msg"] == "the manifest", r.stdout + r.stderr
     assert "cannot hash links/locked.jsonl" in r.stderr
+
+
+def test_a_quote_or_backslash_in_a_path_keeps_the_log_line_valid_json(tmp_path):
+    """The skipped note names the unmounted drive; a quote and a backslash in that path must not break backup.log's JSON."""
+    state, _, _ = make_state(tmp_path)
+    dest = tmp_path / 'not "mounted" \\drive' / "sp2-state"  # its parent does not exist: the run is skipped (exit 3)
+    r = run_backup(tmp_path, state, dest)
+    assert r.returncode == 3, r.stdout + r.stderr
+    last = read_log(state)[-1]
+    assert last["step"] == "skipped" and last["msg"] == f"{dest.parent} is not mounted", last
+    assert isinstance(last["elapsed_s"], int)

@@ -19,7 +19,10 @@ deploys=${SP2_DEPLOY_DIR:-$HOME/deploy}
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../tools/plat.sh"
 t0=$(date +%s)
-note() { printf '{"utc":"%s","step":"%s","msg":"%s","elapsed_s":%d}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" "$2" $(( $(date +%s) - t0 )) >> "$state/backup.log"; echo "backup: $1: $2"; }
+note() {  # note <step> <msg>: one backup.log line; jq escapes quotes and backslashes in paths
+  jq -nc --arg utc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --arg step "$1" --arg msg "$2" --argjson el "$(( $(date +%s) - t0 ))" \
+    '{utc: $utc, step: $step, msg: $msg, elapsed_s: $el}' >> "$state/backup.log"; echo "backup: $1: $2"
+}
 
 [ -d "$state" ] || { echo "backup: no $state" >&2; exit 2; }
 [ -d "$(dirname "$dest")" ] || { note skipped "$(dirname "$dest") is not mounted"; exit 3; }
