@@ -4,9 +4,10 @@
 // Existing offenders are recorded in eslint-suppressions.json (ESLint >= 9.24 suppressions); the list may
 // only shrink: `npx eslint --prune-suppressions` after a fix, and never `--suppress-all` to add entries.
 export default [
+  // build output and the vendored three.js (tools/vendor-three.sh): not ours to lint
+  { ignores: ["web/assets/**", "web/vendor/**"] },
   {
     files: ["web/**/*.js"],
-    ignores: ["web/assets/**"],
     rules: {
       complexity: ["error", 15],
       "max-lines-per-function": ["error", { max: 50, skipBlankLines: true, skipComments: true }],

@@ -18,5 +18,5 @@
     "types": []
   },
   "include": ["web/**/*.js"],
-  "exclude": ["web/assets", "node_modules"]
+  "exclude": ["web/assets", "web/vendor", "node_modules"]
 }

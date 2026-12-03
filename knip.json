@@ -9,5 +9,5 @@
     "tools/**/*.{js,mjs}"
   ],
   "project": ["web/**/*.{js,mjs}", "tests/**/*.{js,mjs}", "tools/**/*.{js,mjs}"],
-  "ignore": ["tests/**/*.golden.json", ".hwc-web/**"]
+  "ignore": ["tests/**/*.golden.json", ".hwc-web/**", "web/vendor/**"]
 }

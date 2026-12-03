@@ -2,7 +2,8 @@
 # Python: pip-audit on the exported lock, pinned to the frozen uv.lock. It fails on ANY known advisory: pip-audit's JSON carries no
 # severity, so "high/critical only" would mean a second lookup per advisory; a stricter gate is the simpler one, and a medium finding
 # is then fixed or recorded here rather than let through silently.
-# Node: npm audit at the high threshold, prod dependencies only (--omit=dev), which is what npm audit's own exit code enforces.
+# Node: npm audit at the high threshold over the production tree (--omit=dev): that tree is what ships (three.js, vendored under
+# web/vendor/three). A guard fails the job if that tree is empty, because an empty tree audits nothing and passes.
 name: deps
 
 on:
@@ -30,11 +31,20 @@ jobs:
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
 
       - name: Export the locked requirements
-        run: uv export --frozen --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
+        run: |
+          uv export --frozen --format requirements-txt --no-hashes --output-file "$RUNNER_TEMP/requirements.txt"
+          # hwc is a git source (pyproject.toml pins its rev; no PyPI release), and pip-audit skips URL requirements without a
+          # word: so the gap is named here (a notice on the run) and kept out of the audited file, nothing else is skipped.
+          grep -E ' @ (git\+|https?://|file:)' "$RUNNER_TEMP/requirements.txt" | sed 's/^/::notice title=not audited (no PyPI release)::/'
+          grep -vE ' @ (git\+|https?://|file:)' "$RUNNER_TEMP/requirements.txt" > "$RUNNER_TEMP/audited.txt"
+          # every audited line must be an exact pin, or pip-audit would skip it silently
+          if grep -v '==' "$RUNNER_TEMP/audited.txt" | grep -q .; then
+            echo "::error::requirement without an exact pin cannot be audited:"; grep -v '==' "$RUNNER_TEMP/audited.txt"; exit 1
+          fi
 
       - name: pip-audit (fails on any known advisory)
         # pip-audit pinned like the lock; --no-deps because the export already lists every transitive pin
-        run: uvx --from pip-audit==2.10.1 pip-audit --requirement "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip --vulnerability-service osv
+        run: uvx --from pip-audit==2.10.1 pip-audit --requirement "$RUNNER_TEMP/audited.txt" --no-deps --disable-pip --vulnerability-service osv
 
   node:
     runs-on: ubuntu-latest
@@ -45,6 +55,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
         with:
           node-version: 22
+
+      - name: The production tree is not empty (npm audit would pass on nothing)
+        run: test "$(npm ls --omit=dev --package-lock-only --parseable | wc -l)" -ge 2
 
       - name: npm audit (production dependencies, high and critical fail)
         run: npm audit --omit=dev --audit-level=high

@@ -23,6 +23,7 @@
     "collide": "uv run python -m space collide",
     "labctl": "uv run python tools/labctl.py",
     "lint": "sh tools/lint.sh",
+    "vendor:three": "sh tools/vendor-three.sh",
     "lint:all": "sh tools/lint.sh --all",
     "test:smoke": "node tests/browser/smoke.mjs"
   },
@@ -35,7 +36,9 @@
     "knip": "6.45.1",
     "parse5": "8.1.1",
     "playwright-core": "1.64.1",
-    "three": "0.160.0",
     "typescript": "5.6.3"
+  },
+  "dependencies": {
+    "three": "0.160.0"
   }
 }
