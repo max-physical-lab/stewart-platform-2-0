@@ -4,12 +4,12 @@
 # the machine is short).
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
-#   ruff format --check     the .py files changed since origin/main are formatted (line-length: pyproject.toml); the rest of the repo is adopted file by file, never swept (#158)
+#   ruff format --check     the .py files changed since BASE are formatted (line-length: pyproject.toml); the rest of the repo is adopted file by file, never swept (#158)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
 #                           36 s at load 7 (413 files, 1.6 GB), so the default checks the .py files changed
-#                           since the fork from origin/main (committed, staged, unstaged, untracked); --all
+#                           since BASE (committed, staged, unstaged, untracked); --all
 #                           (npm run lint:all) checks everything: before a sweep, or after changing a
 #                           signature other files call. A fixed hit leaves the baseline when
 #                           `uv run basedpyright --writebaseline` rewrites it.
@@ -23,6 +23,13 @@
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
+
+# BASE: the commit every changed-file scope diffs from (the Python gates, the strict gates, the ratchets). Unset: the merge-base with
+# origin/main. CI sets it to the pushed range's start (github.event.before, or the PR's base): on a push to main, origin/main is the
+# pushed commit itself, so the merge-base is HEAD and the scope would be empty.
+base=${BASE:-}
+case $base in ''|0000000000000000000000000000000000000000) base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD) ;; esac
+git cat-file -e "$base^{commit}" 2>/dev/null || { echo "lint: BASE '$base' is not a commit in this checkout" >&2; exit 2; }
 
 all=
 for a in "$@"; do
@@ -50,8 +57,7 @@ step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
 
-# Python gates on the .py files changed since origin/main (committed, staged, unstaged, untracked); never the whole repo.
-base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
+# Python gates on the .py files changed since BASE (committed, staged, unstaged, untracked); never the whole repo.
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
 # ruff format: a touched file is formatted (pyproject.toml [tool.ruff] line-length; the rest of the repo is adopted file by file, #158)
 if [ -n "$pyfiles" ]; then
@@ -84,7 +90,6 @@ step suppression uv run python -I tools/suppression_gate.py
 if [ -n "$all" ]; then
   step basedpyright uv run basedpyright
 else
-  base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD)
   # the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it
   # (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked)
   changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)

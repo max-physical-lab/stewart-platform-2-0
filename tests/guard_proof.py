@@ -27,7 +27,7 @@ _HELD: dict = {}
 def _index(rel: str):
     tree = ast.parse((ROOT / rel).read_text())
     parents = {c: p for p in ast.walk(tree) for c in ast.iter_child_nodes(p)}
-    units = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    units: list[ast.FunctionDef | ast.AsyncFunctionDef] = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     for n in tree.body:
         if isinstance(n, ast.ClassDef):
             units += [s for s in n.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
@@ -43,10 +43,10 @@ def _is_lock_with(node) -> bool:
     return isinstance(node, ast.With) and any(ast.unparse(i.context_expr).split(".")[-1].endswith("lock") for i in node.items)
 
 
-def _unit_of(rel: str, node: ast.AST) -> str:
+def _unit_of(rel: str, node: ast.expr) -> str:
     best = None
     for u in _index(rel)[2]:
-        if u.lineno <= node.lineno <= u.end_lineno and (best is None or u.lineno >= best.lineno):
+        if u.lineno <= node.lineno <= (u.end_lineno or u.lineno) and (best is None or u.lineno >= best.lineno):
             best = u
     return best.name if best else "<module>"
 
@@ -170,8 +170,7 @@ def _p_offline(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool
     rs = refs(rel, name)
     is_cli = any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test) for n in _index(rel)[0].body)
     tools = {f for f in _all_files() if f.startswith("host/tools/")}
-    return bool(rs) and is_cli and all(r == rel or r in tools for r, _, _ in rs) or (
-        rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
+    return bool(rs) and is_cli and all(r == rel or r in tools for r, _, _ in rs) or (rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
 
 
 def _p_publish(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
