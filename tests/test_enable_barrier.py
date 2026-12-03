@@ -4,7 +4,7 @@ tests: the Stop is inserted exactly after the check and exactly after the write,
 function that issued it: the inline stop is `energize_locked` / `begin_enable`, never the command loop's re-stop (`_commands`)."""
 
 from collections.abc import Callable
-import sys
+import inspect
 import threading
 import time
 from typing import Any, cast
@@ -37,7 +37,7 @@ class Machine:
     on_stop: Callable[[], None] | None = None  # a callable run after each stop write (a test's event)
 
     def power(self, action, leg=None):
-        caller = sys._getframe(1).f_code.co_name
+        caller = inspect.stack(0)[1].function  # the caller of this write (sys._getframe(1), through the public surface)
         self.events.append(("G474", action, caller))
         self.state = {"enable": "on", "stop": "stopped"}.get(action, self.state)
         if action == "stop" and self.on_stop is not None:
@@ -124,10 +124,9 @@ def test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_u
     def after_check(live):
         if not fired:
             fired.append(1)
-            _stop_now(live, live._machine)
+            _stop_now(live, machine)
 
     live, machine = _platform(monkeypatch, events, after_check=after_check)
-    live._machine = machine
     powerverb.power(live, ENABLE)
     g = _g474(events)
     assert [a for a, _ in g] == ["stop", "enable", "stop"], g
@@ -167,7 +166,6 @@ def test_a_stop_after_the_write_is_stopped_inline_and_the_command_loop_is_not_ne
     live, machine = _platform(monkeypatch, events)
     machine.hook = hook
     live_ref.append(live)
-    live._machine = machine
     powerverb.power(live, ENABLE)
     g = _g474(events)
     assert g[0] == ("enable", "send_power"), g
@@ -226,7 +224,7 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
     eng = SimpleNamespace(
         machine="emu:crank", m=machine, clock=SimpleNamespace(now=lambda: 0.0), stop_pending=lambda: False, enabling=None, task=None, held_deg=None, log=lambda *a, **k: None, ramp_deg=None, c_deg=None
     )
-    eng._stopped_since = MethodType(Engine._stopped_since, eng)
+    eng.stopped_since = MethodType(Engine.stopped_since, eng)
     eng.begin_enable = MethodType(Engine.begin_enable, eng)
     eng.check_stop = check_stop
     stops = stops_for(live)

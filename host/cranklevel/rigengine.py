@@ -162,14 +162,14 @@ class Engine:
         if epoch is not None and self.check_stop is not None:
             self.check_stop(epoch)  # the final check: from here to the write, no I/O (#242)
         self.m.power("enable")
-        if epoch is not None and self.check_stop is not None and self._stopped_since(epoch):
+        if epoch is not None and self.check_stop is not None and self.stopped_since(epoch):
             # a Stop admitted during the write: its G474 stop may have gone out before this enable, so the stop is sent here, inline, under the
             # lock: the drives are on for one serial write at most (docs/pitfalls.md, #242)
             self.m.power("stop")
             raise Refused("a Stop came during the enable: stopped again")
         self.enabling, self.task, self.held_deg = self.clock.now(), "enabling", None
 
-    def _stopped_since(self, epoch: int) -> bool:
+    def stopped_since(self, epoch: int) -> bool:
         if self.check_stop is None:  # no served admission (tests): nothing to have stopped
             return False
         try:
