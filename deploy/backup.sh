@@ -7,7 +7,8 @@
 #      a file that vanishes while the run goes on is not a failure (the REAL hub rotates links/ during the ~12-minute copy, 12-01):
 #      skipped in the manifest (when it is gone before hashing, or when its copy finds it gone: its line goes, the drive's copy of the
 #      manifest follows) and counted in backup.log. openrsync reports each such source as one "rsync(PID): error: SRC: open (2) in CWD:
-#      No such file or directory" line and exits 23 (GNU rsync: 24). The run fails on any other error line, and on any other exit code;
+#      No such file or directory" line and exits 23; GNU rsync (Linux) prints `file has vanished: "SRC"` per source, its summary
+#      `rsync warning: some files vanished …` and exits 24. Both wordings count; the run fails on any other error line, and on any other exit code;
 #   2. logs over 100 MB (logs/*.log) are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds them open with O_APPEND);
 #   3. old deploys: ~/deploy/sp2-* that no ~/deploy/<svc> symlink points at, beyond the newest 3, are removed (git worktree remove).
 # A missing cold drive is exit 3 (nothing is written); every run appends one line to deploy.log's sibling backup.log.
@@ -74,6 +75,9 @@ while IFS= read -r line; do
     '') ;;
     "rsync("*"): error: $state/"*"No such file or directory")  # the source vanished after its listing: "rsync(PID): error: SRC: open (2) in CWD: ..."
       p=${line#*error: "$state"/}; printf '%s\n' "${p%%: *}" >> "$gone_list"; vanished=$((vanished + 1)) ;;
+    "file has vanished: \"$state/"*\")  # GNU rsync's wording of the same event: file has vanished: "SRC"
+      p=${line#*"$state/"}; printf '%s\n' "${p%\"}" >> "$gone_list"; vanished=$((vanished + 1)) ;;
+    'rsync warning: some files vanished before they could be transferred'*) ;;  # GNU's summary of those (exit 24): counted per file above
     *) other=$((other + 1)) ;;
   esac
 done < "$err"

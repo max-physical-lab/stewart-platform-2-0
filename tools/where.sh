@@ -21,14 +21,15 @@ probe() {  # this machine's facts, as lines the report below prints
   done
   echo "lane $free $n $(plat_availgb) $(plat_loadavg) $(plat_ncpu) ${SP2_LANE_FLOOR_GB:-2} $(plat_swapping)"
   # a running job: the outermost lockf of its chain (one lockf a slot, each around the next); its command after ` lane `
+  # The lock word is lockf(1) on a Mac and tools/lockf.sh (run by sh: flock on Linux, which has no lockf) elsewhere: both match.
   # PAUSED: the memory watchdog (tools/lane-mem.sh) stopped it; $dir/paused/<its lane.sh pid> = "<epoch> <kb> <reason>", an ancestor of the lockf
   pz=$(for f in "$dir"/paused/*; do [ -e "$f" ] && echo "${f##*/} $(head -n 1 "$f" | cut -d ' ' -f 3-)"; done 2>/dev/null)
   ps -axwwo pid=,ppid=,etime=,command= | pz="$pz" awk -v d="$dir/" '  # (pz: several lines, so by ENVIRON: BSD awk -v refuses a newline)
     { pid[$1] = $2; cmd[$1] = $0 }
     END { for (p in cmd) {
-      line = cmd[p]; if (index(line, "lockf -k -s -t 1 " d) == 0 || line !~ /^ *[0-9]+ +[0-9]+ +[^ ]+ +lockf /) continue
-      if (cmd[pid[p]] ~ /lockf -k -s -t 1 /) continue  # inside another job-slot lockf: not the outermost
-      k = gsub(/lockf -k -s -t 1 /, "&", line); split(cmd[p], f, " ")
+      line = cmd[p]; if (index(line, "-k -s -t 1 " d) == 0 || line !~ /^ *[0-9]+ +[0-9]+ +[^ ]+ +(sh +[^ ]*lockf\.sh|lockf) -k -s -t 1 /) continue
+      if (cmd[pid[p]] ~ /lockf(\.sh)? -k -s -t 1 /) continue  # inside another job-slot lockf: not the outermost
+      k = gsub(/lockf(\.sh)? -k -s -t 1 /, "&", line); split(cmd[p], f, " ")
       tail = cmd[p]; sub(/.* lane /, "", tail)
       printf "job %s %d %s %s\n", p, k, f[3], substr(tail, 1, 90)
       n = split(ENVIRON["pz"], rows, "\n"); a = pid[p]

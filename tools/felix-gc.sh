@@ -33,7 +33,7 @@ job_busy() {
   [ -d "$rec" ] && [ ! -f "$rec/collected" ] || return 1
   if [ ! -f "$rec/rc" ]; then
     pg=$(cat "$rec/pgid" 2>/dev/null | tr -d ' \n')
-    if [ -n "$pg" ] && kill -0 -- "-$pg" 2>/dev/null; then return 0; fi
+    if [ -n "$pg" ] && kill -s 0 -- "-$pg" 2>/dev/null; then return 0; fi
   fi
   # the 3 days run from the end (rc, written when the job ends), not from the start (meta JSON): a job that ran for days and has just
   # ended is not old. A lost one (no rc) counts from its start.

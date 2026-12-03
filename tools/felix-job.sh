@@ -18,7 +18,7 @@ set -u
 STATE=$HOME/sp2-state/runs
 rec() { echo "$STATE/$1"; }
 jesc() { printf '%s' "$1" | perl -0777 -pe 's/\\/\\\\/g; s/"/\\"/g; s/\n/\\n/g; s/\t/\\t/g; s/\r/\\r/g'; }  # a JSON string: newline, tab, CR escaped so jq decodes the exact bytes (the record is what --rerun replays)
-alive() { [ -n "$1" ] && kill -0 -- "-$1" 2>/dev/null; }
+alive() { [ -n "$1" ] && kill -s 0 -- "-$1" 2>/dev/null; }  # (kill -s: dash, Linux's /bin/sh, rejects "kill -0 -- -PID")
 pgid_of() { cat "$(rec "$1")/pgid" 2>/dev/null | tr -d ' \n'; }
 
 # state <id>: running | done <rc> | lost. The rc is checked again after the group looks dead: the wrapper writes it just before it exits.
@@ -99,7 +99,7 @@ cancel() {  # cancel <id> <signal>
     kill -s "$sig" -- "-$pg" 2>/dev/null
     i=0
     while alive "$pg" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
-    alive "$pg" && kill -9 -- "-$pg" 2>/dev/null
+    alive "$pg" && kill -s KILL -- "-$pg" 2>/dev/null
   fi
   [ -f "$d/rc" ] || { echo $((128 + $2)) >"$d/rc.tmp" && mv "$d/rc.tmp" "$d/rc"; }
   : >"$d/collected"

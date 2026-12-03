@@ -178,7 +178,8 @@ while :; do
     # A `prio` move renames the ticket and labctl's withdraw removes it, both under this same lock: so the name is read and, if it is gone,
     # written again only here. A write outside the lock could recreate a name a rename had just retired (a ghost ticket).
     _mine=$(ls "$dir/queue" 2>/dev/null | grep -- "-$$-$n\$" | head -n 1)
-    if [ -n "$_mine" ]; then me="$dir/queue/$_mine"; else printf '%s\n' "$req_text" >"$me"; fi
+    if [ -n "$_mine" ]; then me="$dir/queue/$_mine"; touch -c "$me"  # a round's heartbeat (-c: never recreates a withdrawn ticket)
+    else printf '%s\n' "$req_text" >"$me"; fi
     adm_since=
     scan
     never_gate  # a request that no ending of lane jobs could admit does not wait forever: exit 76 (tools/lane-mem.sh)

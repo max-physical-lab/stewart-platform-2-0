@@ -60,7 +60,7 @@ run=$1 id=$2 repo=$3 rc=0
 own=$(ps -o pgid= -p $$ | tr -d ' ')
 for g in $(for p in $(pgrep -f "$run(/| |\$)"); do ps -o pgid= -p "$p"; done | tr -d ' ' | sort -u); do
   [ "$g" != "$own" ] || continue
-  kill -- "-$g" 2>/dev/null || ! kill -0 -- "-$g" 2>/dev/null || rc=1
+  kill -- "-$g" 2>/dev/null || ! kill -s 0 -- "-$g" 2>/dev/null || rc=1
 done
 cd ~/"$repo" || exit 1
 { [ ! -e "$run" ] || git worktree remove --force "$run"; } || rc=1
