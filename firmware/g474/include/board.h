@@ -42,12 +42,14 @@
 #define BOARD_CONSOLE_BAUD 115200U
 
 /* ---- the ESP32-C3 link (fw_aux.h, firmware/esp32c3-link): header B10 TX -> ESP GPIO4, B11 RX <- ESP GPIO10, 3V3 logic ---- */
-#define BOARD_AUX_UART USART3 /* PB10 TX, PB11 RX, AF7, 115200 8N1 */
+#define BOARD_AUX_UART USART3 /* PB10 TX, PB11 RX, AF7, 8N1; RX by DMA1 channel 1 (hal_aux.c) */
 #define BOARD_AUX_PORT GPIOB
 #define BOARD_AUX_PINS (GPIO_PIN_10 | GPIO_PIN_11)
 #define BOARD_AUX_AF GPIO_AF7_USART3
 #define BOARD_AUX_IRQ USART3_IRQn
-#define BOARD_AUX_BAUD 115200U
+#ifndef BOARD_AUX_BAUD /* (a link test builds others: -DBOARD_AUX_BAUD=...; the ESP sets its own with `baud <b>`) */
+#define BOARD_AUX_BAUD 1000000U /* the fastest both clocks divide exactly (170 MHz / 1 M, 80 MHz / 1 M); 2 M also ran clean (bench 2026-12-04) */
+#endif
 
 /* ---- the user LED (LED1, PC0: the pin the factory demo toggles; also header C0): heartbeat; steady in fault ---- */
 #define BOARD_LED_PORT GPIOC
