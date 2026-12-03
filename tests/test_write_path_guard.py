@@ -36,9 +36,10 @@ PRIMITIVES = {
     "write_lens",
     "write_host",
     "save_snapshot",
+    "persist_zero",  # an injected writer (Engine.persist_zero, the fold's relabel): called through an attribute, so it is named here (#214)
 }
 STORE_METHODS = {"update", "commit", "begin", "restore"}  # a write only on a store receiver (dict.update is not one)
-STORE_RECEIVER = re.compile(r"store|\bs\b|\bst\b|CalStore")
+STORE_RECEIVER = re.compile(r"store|\bs\b|\bst\b|\b_?cs\b|CalStore")  # (`self._cs.restore`: a store held on an attribute, #214)
 # the admission: a call to `.commit(` on the Stop admission (a store's commit is a write, not this)
 GUARD_CALLS = {"commit"}
 # guarded entry points: a call that hands them `epoch=` passes the admission on (each entry point is itself scanned)
@@ -95,6 +96,18 @@ EXEMPT = {
         "host/calrun/rezero.py",
         "_revert_published",
     ): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
+    (
+        "host/cranklevel/rigfold.py",
+        "_persist",
+    ): "the whole-turn fold's relabel on its worker (#255): no command admits it; the fold's Stop is the tick's, and the Enable after it is taken under the lock with the Stop count the fold started under (begin_enable(epoch)), so a Stop during the relabel refuses that Enable",
+    (
+        "host/machine/realmachine.py",
+        "set_calib",
+    ): "the G474's calibration expectation: only calwrites.current's publish calls it, under the Stop check (stops.commit); it sends nothing itself (#214: a def named as a primitive is a writer)",
+    (
+        "host/rules/applied.py",
+        "trim",
+    ): "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it (#214: a def named as a primitive is a writer)",
 }
 
 
@@ -122,12 +135,24 @@ PROVEN = {
 }
 PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirms each cited line exists and contains its token (the call or
     # name the reason relies on); the reason itself is not proven by an AST fact. PENDING may only shrink.
+    ("host/machine/realmachine.py", "set_calib"): (
+        "the G474's calibration expectation (the link's CONFIG check): its only caller is calwrites.current's publish, which runs under the Stop check (stops.commit)",
+        (("host/machine/realmachine.py", 269, "def set_calib("), ("host/calrun/calwrites.py", 208, "m.set_calib(new)")),
+    ),
+    ("host/rules/applied.py", "trim"): (
+        "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
+        (("host/rules/applied.py", 110, "def trim("), ("host/rules/applied.py", 112, "host.cal = self.zero.copy()")),
+    ),
+    ("host/cranklevel/rigfold.py", "_persist"): (
+        "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
+        (("host/cranklevel/rigfold.py", 42, "def _persist("), ("host/cranklevel/rigfold.py", 47, "eng.persist_zero(eng")),
+    ),
     ("host/calrun/calwrites.py", "save_zero"): (
         "callers: trim (a commit; its store write runs outside eng.lock by design, #230), the trim's rollback, and settle_trim, which runs under the crank lock the Stop takes",
         (
-            ("host/calrun/calwrites.py", 76, "save_zero("),
-            ("host/calrun/calwrites.py", 148, "save_zero("),
-            ("host/calrun/calwrites.py", 390, "save_zero("),
+            ("host/calrun/calwrites.py", 77, "save_zero("),
+            ("host/calrun/calwrites.py", 158, "save_zero("),
+            ("host/calrun/calwrites.py", 423, "save_zero("),
             ("host/session/powerverb.py", 37, "crank.lock:"),
         ),
     ),
@@ -164,7 +189,7 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are calwrites' three store writes",
-        (("host/calrun/calwrites.py", 37, "calibio.store_write("), ("host/calrun/calwrites.py", 172, "calibio.store_write("), ("host/calrun/calwrites.py", 200, "calibio.store_write(")),
+        (("host/calrun/calwrites.py", 38, "calibio.store_write("), ("host/calrun/calwrites.py", 199, "calibio.store_write("), ("host/calrun/calwrites.py", 229, "calibio.store_write(")),
     ),
     ("host/cal/calib.py", "write_host"): (
         "no host/ caller: a test-facing host write (store_write under the hood); its callers are the tests named here",
@@ -210,7 +235,7 @@ def _writers() -> dict[tuple[str, str], bool]:
             facts = {name: direct(node) for name, node in units.items()}
             for name in units:
                 prim, guard = closed(name, facts, frozenset(), guarded_names)
-                if prim:
+                if prim or name in PRIMITIVES:  # (a unit that IS a primitive writes by definition, whatever its body calls: caltrim.trim, #214)
                     found[(rel, name)] = guard
         names = frozenset(n for (_, n), g in found.items() if g)
         if names == guarded_names:
