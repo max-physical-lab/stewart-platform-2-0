@@ -66,17 +66,20 @@ def scaled(P0: np.ndarray, kp: float, kv: float, c_acc: float, c_brk: float) -> 
 
 
 def effective(rig: dict, run, pose=HOME) -> float:
-    """The load inertia seen from the motor along the motion the stream actually made (kg·m²): the Rayleigh quotient of
-    the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
-    meet is this, not a leg's own diagonal: six legs moving together share the plate."""
+    """What the ceilings meet besides the rotor J0 (kg·m², motor side): the drive's own rotating parts (pulleys and belts,
+    the gearbox's groups less the rotor; docs/hardware/servo42d-model.md: J0 128 g·cm² and J_part, weighed) plus the load: the
+    Rayleigh quotient of the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. Six legs
+    moving together share the plate, so the quotient, not a leg's own diagonal."""
     from host.rules.dynamics import Dynamics  # lazy: defers coal/mujoco/numba/scipy
 
     d = drive(rig, load()[1]["j0"])
+    eta_n2 = d["efficiency"] * d["ratio"] ** 2
+    parts = (d["inertia"] - eta_n2 * load()[1]["j0"]) / eta_n2  # the armature the rotor does not account for, motor side
     M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
     dq = np.diff(run.sent, axis=0)
     edge = dq[np.linalg.norm(dq, axis=1) > 0.2 * np.linalg.norm(dq, axis=1).max()]
     R = edge.T @ edge
-    return float(np.trace(M @ R) / np.trace(R) / (d["efficiency"] * d["ratio"] ** 2))
+    return float(np.trace(M @ R) / np.trace(R) / eta_n2) + parts
 
 
 M_N = 6
