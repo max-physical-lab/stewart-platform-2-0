@@ -86,9 +86,15 @@ EXEMPT = {
     ("host/tools/calcli.py", "cmd_restore"): "the operator CLI, run by hand against a file: no served machine runs in this process, so no Stop admission exists",
     ("host/tools/calcli.py", "cmd_restamp"): "the operator CLI (restamp the geometry): the same as cmd_restore",
     ("host/tools/calcli.py", "cmd_trim_discard"): "the operator CLI (discard trim_pending): the same as cmd_restore",
-    ("host/calrun/calwrites.py", "_roll_back_zero"): "the undo of a trim whose publish was refused (a Stop came during its file write, or the engine's zero moved under the stage): it restores the zero the file held before the command; the refused publish is what the Stop check decided, so no Stop has anything left to void",
+    (
+        "host/calrun/calwrites.py",
+        "_roll_back_zero",
+    ): "the undo of a trim whose publish was refused (a Stop came during its file write, or the engine's zero moved under the stage): it restores the zero the file held before the command; the refused publish is what the Stop check decided, so no Stop has anything left to void",
     ("host/calrun/calwrites.py", "_roll_back_current"): "the undo of a current whose publish a Stop refused: it restores the current_ma the file held before the command; nothing is sent to the G474",
-    ("host/calrun/rezero.py", "_revert_published"): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
+    (
+        "host/calrun/rezero.py",
+        "_revert_published",
+    ): "the undo of a committed re-zero that a Stop voided before its publish: the G474's relabel goes back to the whole turns it read before (nothing moves) and the file's legs return to the base",
 }
 
 
@@ -118,40 +124,56 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     # name the reason relies on); the reason itself is not proven by an AST fact. PENDING may only shrink.
     ("host/calrun/calwrites.py", "save_zero"): (
         "callers: trim (a commit; its store write runs outside eng.lock by design, #230), the trim's rollback, and settle_trim, which runs under the crank lock the Stop takes",
-        (("host/calrun/calwrites.py", 76, "save_zero("), ("host/calrun/calwrites.py", 148, "save_zero("), ("host/calrun/calwrites.py", 390, "save_zero("), ("host/session/powerverb.py", 37, "crank.lock:"))),
+        (
+            ("host/calrun/calwrites.py", 76, "save_zero("),
+            ("host/calrun/calwrites.py", 148, "save_zero("),
+            ("host/calrun/calwrites.py", 390, "save_zero("),
+            ("host/session/powerverb.py", 37, "crank.lock:"),
+        ),
+    ),
     ("host/calrun/calwrites.py", "settle_trim"): (
         "the Stop's settle: called under the crank lock taken by the power Stop (powerverb.py:37) and by the script Stop (scriptverb.py:49)",
-        (("host/session/powerverb.py", 27, "settle_trim("), ("host/session/powerverb.py", 37, "crank.lock:"), ("host/session/scriptverb.py", 36, "settle_trim("), ("host/session/scriptverb.py", 49, "lock.acquire("))),
+        (
+            ("host/session/powerverb.py", 27, "settle_trim("),
+            ("host/session/powerverb.py", 37, "crank.lock:"),
+            ("host/session/scriptverb.py", 36, "settle_trim("),
+            ("host/session/scriptverb.py", 49, "lock.acquire("),
+        ),
+    ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",
-        (("host/camera/visioncal.py", 236, "zerocheck.run(self)"), ("host/calrun/zerocheck.py", 74, "_mark(store"))),
+        (("host/camera/visioncal.py", 236, "zerocheck.run(self)"), ("host/calrun/zerocheck.py", 74, "_mark(store")),
+    ),
     ("host/calrun/zerocheck.py", "_mark"): (
         "writes only the zeros' verified marker (doc['zeros'] only), rev-guarded by Conflict; no zero or current key",
-        (("host/calrun/zerocheck.py", 84, "raise Conflict("), ("host/calrun/zerocheck.py", 86, "store.update("))),
+        (("host/calrun/zerocheck.py", 84, "raise Conflict("), ("host/calrun/zerocheck.py", 86, "store.update(")),
+    ),
     ("host/calrun/rezero.py", "_hold"): (
-        "journal hold after an unknown outcome: reached from rezero (rezero.py:233) and from reconcile at startup (rezero.py:405)",
-        (("host/calrun/rezero.py", 233, "_hold(m, store"), ("host/calrun/rezero.py", 405, "_hold(machine, store"), ("host/served/realsession.py", 112, "rezero.reconcile("))),
-    ("host/calrun/rezero.py", "reconcile"): (
-        "startup recovery: realsession.py:112 runs it before anything else may move the machine",
-        (("host/served/realsession.py", 112, "rezero.reconcile("),)),
+        "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
+        (("host/calrun/rezero.py", 246, "_hold(m, store"), ("host/calrun/rezero.py", 462, "_hold(machine, store"), ("host/served/realsession.py", 112, "rezero.reconcile(")),
+    ),
+    ("host/calrun/rezero.py", "reconcile"): ("startup recovery: realsession.py:112 runs it before anything else may move the machine", (("host/served/realsession.py", 112, "rezero.reconcile("),)),
     ("host/cal/calfile.py", "record"): (
         "bring-up writer: no host/ call of record or set_section (grep), run by hand",
-        (("host/cal/calfile.py", 184, "def record("), ("host/cal/calfile.py", 202, "self._write("))),
-    ("host/cal/calfile.py", "set_section"): (
-        "bring-up writer: no host/ call (grep), run by hand",
-        (("host/cal/calfile.py", 204, "def set_section("), ("host/cal/calfile.py", 208, "self._write("))),
+        (("host/cal/calfile.py", 184, "def record("), ("host/cal/calfile.py", 202, "self._write(")),
+    ),
+    ("host/cal/calfile.py", "set_section"): ("bring-up writer: no host/ call (grep), run by hand", (("host/cal/calfile.py", 204, "def set_section("), ("host/cal/calfile.py", 208, "self._write("))),
     ("host/cal/calfile.py", "_write"): (
         "the bring-up file's store path, reached only from record and set_section",
-        (("host/cal/calfile.py", 160, "def _write("), ("host/cal/calfile.py", 202, "self._write("), ("host/cal/calfile.py", 208, "self._write("))),
+        (("host/cal/calfile.py", 160, "def _write("), ("host/cal/calfile.py", 202, "self._write("), ("host/cal/calfile.py", 208, "self._write(")),
+    ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are calwrites' three store writes",
-        (("host/calrun/calwrites.py", 37, "calibio.store_write("), ("host/calrun/calwrites.py", 172, "calibio.store_write("), ("host/calrun/calwrites.py", 200, "calibio.store_write("))),
+        (("host/calrun/calwrites.py", 37, "calibio.store_write("), ("host/calrun/calwrites.py", 172, "calibio.store_write("), ("host/calrun/calwrites.py", 200, "calibio.store_write(")),
+    ),
     ("host/cal/calib.py", "write_host"): (
         "no host/ caller: a test-facing host write (store_write under the hood); its callers are the tests named here",
-        (("tests/test_calstore.py", 76, "calib.write_host("), ("tests/test_calgeom.py", 45, "calib.write_host("))),
+        (("tests/test_calstore.py", 76, "calib.write_host("), ("tests/test_calgeom.py", 45, "calib.write_host(")),
+    ),
     ("host/cal/geomstore.py", "write"): (
         "written by the geometry fit's child process (caljobs FIT_MODULE), which a Stop kills",
-        (("host/cal/geomfit.py", 345, "GS.write(store"), ("host/calrun/caljobs.py", 231, "host.cal.geomfit"))),
+        (("host/cal/geomfit.py", 345, "GS.write(store"), ("host/calrun/caljobs.py", 231, "host.cal.geomfit")),
+    ),
 }
 
 
@@ -168,8 +190,7 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
         done.add(key)
     assert set(EXEMPT) == set(PROVEN) | set(PENDING), f"exempt without a proof or a pending entry: {sorted(set(EXEMPT) - set(PROVEN) - set(PENDING))}"
     for key, (reason, refs) in PENDING.items():
-        assert not any(gp.proven(k, *key, guarded, done) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), (
-            f"{key} now has a proof: move it from PENDING to PROVEN")
+        assert not any(gp.proven(k, *key, guarded, done) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), f"{key} now has a proof: move it from PENDING to PROVEN"
         assert reason and refs, f"{key}: a pending entry needs a reason and at least one cited check"
         for path, line, token in refs:
             lines = (ROOT / path).read_text().splitlines()

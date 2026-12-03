@@ -28,7 +28,6 @@ def _step(eng):
     eng.m.send(eng.tick(t, eng.m.status()), t)
 
 
-
 class Clock:
     t = 0.0
 
@@ -63,6 +62,7 @@ class Machine:
         self.state, self.q, self.calls, self.msg = state, np.zeros(6) if q is None else q, [], None
         self.calib: calmodel.Calib | None = None
         self.expect, self.cfg_sent = 0, 0.0
+        self.zeros_unverified: str | None = None  # (RealMachine's field: a re-zero's publish snapshots it, host/calrun/rezero.py)
 
     def status(self):
         drives = ("on",) * 6 if self.state == "on" else ("off",) * 6
@@ -85,8 +85,14 @@ class Machine:
 def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     """The engine's own fields, with the session stood in by a namespace (Engine.__init__ needs the link)."""
     e = Engine.__new__(Engine)
-    e.s = SimpleNamespace(calib=c, machine=m, geom=None, runner=SimpleNamespace(lock=threading.RLock(), attach=lambda host: None, period=LoopStats(800.0)), host=SimpleNamespace(cal=None),
-                          log=SimpleNamespace(add=lambda *a, **k: None))
+    e.s = SimpleNamespace(
+        calib=c,
+        machine=m,
+        geom=None,
+        runner=SimpleNamespace(lock=threading.RLock(), attach=lambda host: None, period=LoopStats(800.0)),
+        host=SimpleNamespace(cal=None),
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
     e.m, e.clock, e.runs_dir, e.link_log = m, Clock(), str(tmp_path), ""
     e.persist_zero = calwrites.fold_zero_apply  # (Engine.__init__: the hub's zero writer for a whole-turn fold)
     e.lock = e.s.runner.lock  # (Engine.__init__: the runner's lock, which the verbs take between the ticks)
@@ -99,7 +105,6 @@ def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     e.th_now = lambda: e.theta(np.degrees(m.status().q))
     e.log = lambda *a: None
     return e
-
 
 
 def file_of(path) -> dict:
@@ -171,6 +176,7 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
         def fn(doc):
             doc["zero"] = [0.0] * 6
             doc.pop("trim_pending", None)
+
         CalStore(cal_file).update("host:rezero", "fake fold", fn, expect_rev=session.calib.rev, guard=("zero",))
         session.calib = session.machine.calib = calib.load(cal_file)
         return {"turns": {}, "zero": {}, "read": None}
@@ -203,6 +209,7 @@ def test_trim_conflict_leaves_memory_unchanged(tmp_path, cal_file):
 
     def other(doc):  # another writer moves the zero after this one loaded it
         doc["zero"] = [0.05, -0.02, 0.0, 0.003, 0.0, -0.1]
+
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
     res = verb(calwrites.trim, e, 0, 2.0)
     assert res["ok"] is False and res["msg"].startswith("calibration changed on disk by host:rezero")
@@ -262,6 +269,7 @@ def test_foreign_turns_are_adopted_into_memory(tmp_path, cal_file):
 
     def other(doc):
         doc["turns"] = [1, 1, 1, 1, 1, 1]
+
     CalStore(cal_file).update("host:rezero", "other writer", other, expect_rev=None)
     assert verb(calwrites.trim, e, 0, 2.0)["ok"]
     doc = file_of(cal_file)

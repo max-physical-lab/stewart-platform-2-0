@@ -151,3 +151,50 @@ def test_a_stop_voided_zero_commit_holds_no_enable_and_leaves_the_journal_closed
         rezero.rezero(session, np.zeros(6), [0], path=cal_file)
     assert session.machine.hold_enable is None, f"Enable held: {session.machine.hold_enable}"
     assert "pending" not in CalStore(cal_file).read(), "the journal is still open"
+
+
+def _file_zeros_pending(cal_path) -> str | None:
+    """The reason the file leaves a zero unchecked (zerocheck.pending_reason), or None."""
+    from host.calrun import zerocheck
+
+    return zerocheck.pending_reason(CalStore(cal_path))
+
+
+def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(cal_file, monkeypatch):
+    """#207 (reproduction): the Stop is admitted after the file took the zero, before its publish. The voided commit must leave the running
+    zero (host.cal), the machine's zeros_unverified and the file's zeros marker as they were before it."""
+    session, live = _session(cal_file)
+    _reads(session, [0.0] * 6, monkeypatch)
+    pre_zeros = CalStore(cal_file).read().get("zeros")
+    real_commit = CalStore.commit
+
+    def commit_then_stop(self, op_id, *a, **k):
+        doc = real_commit(self, op_id, *a, **k)
+        live.stops.admit(1, "stop", True, STOP, frozenset())  # the Stop lands between the file's write and the publish's check
+        return doc
+
+    monkeypatch.setattr(CalStore, "commit", commit_then_stop)
+    epoch = live.stops.epoch
+    with pytest.raises(ValueError, match="Stop came"):
+        rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, stops=live.stops, epoch=epoch)
+    assert session.host.cal is None, "host.cal kept the voided zero"
+    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), "the machine and the file disagree on the zeros check"
+    assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
+
+
+def test_repro_207_a_publish_that_fails_after_host_cal_is_set_is_reverted_in_full(cal_file, monkeypatch):
+    """#207 (reproduction): the publish sets host.cal and zeros_unverified, then the caller's part of the publish raises. The revert must put
+    back every piece the publish changed, not just the file and the calibration."""
+    session, live = _session(cal_file)
+    _reads(session, [0.0] * 6, monkeypatch)
+    pre_zeros = CalStore(cal_file).read().get("zeros")
+
+    def boom():
+        raise RuntimeError("the caller's publish fails")
+
+    with pytest.raises(RuntimeError, match="caller's publish"):
+        rezero.rezero(session, np.radians([0.1, 0, 0, 0, 0, 0]), [0], path=cal_file, publish_hook=boom)
+    assert session.host.cal is None, "host.cal kept the reverted zero"
+    assert session.machine.zeros_unverified == _file_zeros_pending(cal_file), "the machine and the file disagree on the zeros check"
+    assert CalStore(cal_file).read().get("zeros") == pre_zeros, "the file's zeros marker was not restored"
+    assert session.machine.hold_enable is None

@@ -172,16 +172,29 @@ def _closed_by_abort(store: CalStore, op_id: str) -> bool:
     return "pending" not in doc and doc.get("last_abort", {}).get("id") == op_id
 
 
+@dataclass(frozen=True)
+class _Prior:
+    """The in-memory state a publish replaces, as it was before (the revert's undo; every piece the publish sets is listed here)."""
+
+    calib: Calib
+    machine_calib: Calib
+    zeros_unverified: str | None
+    host_cal: np.ndarray | None
+
+
 @dataclass
 class _Operation:
     """One rezero call across its rounds: the journal entry it opened, whether the G474 may hold the new frame, and (set when a
-    commit's outcome is not known) why the operation is held rather than undone."""
+    commit's outcome is not known) why the operation is held rather than undone. `zeros_before`: the file's zeros marker before the commit;
+    `prior`: the in-memory state the publish replaced (None when no publish ran). Both are what a revert puts back."""
 
     op_id: str | None = None
     committed: bool = False  # the file took the operation (its journal closed): no undo
     moved: bool = False
     unknown: str | None = None
     publish_hook: Callable[[], None] | None = None  # the caller's part of the publish, under R (calwrites: the crank engine's zero)
+    zeros_before: dict | None = None
+    prior: _Prior | None = None
 
 
 def rezero(
@@ -314,6 +327,7 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
     """Commit the operation to the file (a store write, outside R), then publish it in memory under R (`_publish`, through the Stop check).
     A commit that raised is settled by what the file holds (_landed): done when it landed, held when unknown, raised when it did not. A Stop
     that came since the command was admitted voids a committed operation that is not yet published: `_revert_published` puts it back."""
+    op.zeros_before = store.read().get("zeros")  # (the marker the file held: a revert puts it back, not a fresh "unverified")
     try:
         doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
@@ -326,6 +340,7 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
     op.committed = True  # (the journal is closed: a failure before the publish is reverted below, not undone by the journal; see rezero)
 
     def publish() -> None:
+        op.prior = _snapshot(session)  # (before the first write: a publish that fails part-way is undone in full)
         _publish(session, new, doc, base)
         if op.publish_hook is not None:
             op.publish_hook()
@@ -337,9 +352,15 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
         else:
             stops.commit(epoch, session.runner.lock, publish)  # the Stop check, then the publish, under R
     except Exception:  # (a Stop since the command refuses the publish: ValueError; any other failure of the publish is reverted the same way)
-        _revert_published(session, store, base, legs, floor0, origin, op_id)  # nothing is published, the file and the G474 go back
+        _revert_published(session, store, base, legs, floor0, origin, op_id, op)  # nothing is published, the file and the G474 go back
         raise
     return doc
+
+
+def _snapshot(session) -> _Prior:
+    """The in-memory state a publish is about to replace (taken under R, right before the publish writes)."""
+    m = session.machine
+    return _Prior(session.calib, m.calib, m.zeros_unverified, session.host.cal)
 
 
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
@@ -355,20 +376,56 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     host.cal = running if np.abs(running).max() > 0 else None
 
 
-def _revert_published(session, store: CalStore, base: Calib, legs: list[int], floor0: dict[int, int], origin: dict, op_id: str) -> None:
-    """A committed re-zero that a Stop voided before its publish: the G474's frame goes back to `floor0` (nothing moves), and the file's legs
-    are written back to `base` (a new rev, which the session adopts so the next write does not conflict). A failure here holds Enable (the
-    machine and the file may disagree until reconcile)."""
+def _restore_legs(legs: list[int], base: Calib, zeros_before: dict | None):
+    """The store's apply of a revert: the legs back to `base`, and the file's zeros marker back to what it was before the commit (not a
+    fresh unverified one: the re-zero made no check that a revert could have lost)."""
+    apply = _set_legs(legs, base)
+
+    def restore(doc: dict) -> None:
+        apply(doc)
+        if zeros_before is None:
+            doc.pop("zeros", None)
+        else:
+            doc["zeros"] = zeros_before
+
+    return restore
+
+
+def _revert_published(session, store: CalStore, base: Calib, legs: list[int], floor0: dict[int, int], origin: dict, op_id: str, op: _Operation) -> None:
+    """A committed re-zero that a Stop voided, or whose publish failed, before it held: the G474's frame goes back to `floor0` (nothing moves),
+    the file's legs are written back to `base` with the zeros marker it had (a new rev, which the session adopts so the next write does not
+    conflict), and every piece of memory the publish replaced goes back (`_restore_memory`). A failed file write holds Enable (the machine and
+    the file may disagree until reconcile)."""
     m = session.machine
     rolling = {**origin, "verb": "rollback"}
     try:
         m.origin(floor0, origin=rolling)
-        m.calib = replace(m.calib, zero=base.zero)
-        doc = store.update(ACTOR, f"rezero {op_id} reverted: a Stop came before it was published", _set_legs(legs, base), origin=rolling)
-    except Exception as e:  # noqa: BLE001 the revert failed: the outcome is held until reconcile, and the error is the caller's refusal
+    except Exception as e:  # noqa: BLE001 the G474 did not go back: the outcome is held until reconcile, and the error is the caller's refusal
         _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
         return
-    session.calib = m.calib = replace(base, rev=doc["rev"])
+    doc = None
+    try:
+        doc = store.update(ACTOR, f"rezero {op_id} reverted: a Stop came before it was published", _restore_legs(legs, base, op.zeros_before), origin=rolling)
+    except Exception as e:  # noqa: BLE001 the file did not take the revert: held, and the memory goes back to what it was before the publish
+        _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
+    with session.runner.lock:  # (O(1), in memory: the file's write above ran outside R)
+        _restore_memory(session, base, op.prior, doc)
+    if op.prior is not None and session.keeper is not None:  # (the keeper's reference went to the published calibration: back to the one it holds now; a file write, so outside R)
+        session.keeper.seed(session.calib, session.calib.rev)
+
+
+def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None) -> None:
+    """The in-memory undo (under R, O(1)): the publish's pieces go back to `prior` (none when no publish ran: the machine's zero is then
+    `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
+    m = session.machine
+    if prior is not None:
+        session.calib, m.calib, m.zeros_unverified, session.host.cal = prior.calib, prior.machine_calib, prior.zeros_unverified, prior.host_cal
+    else:
+        m.calib = replace(m.calib, zero=base.zero)
+    if doc is not None:
+        session.calib = m.calib = replace(base, rev=doc["rev"])
+        z = zerocheck.pending(doc)
+        m.zeros_unverified = None if z is None else zerocheck.reason(z)
 
 
 def _valid(machine) -> bool:
