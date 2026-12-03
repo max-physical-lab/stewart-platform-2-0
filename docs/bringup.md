@@ -59,6 +59,8 @@ Findings the dry run produced: (1) the dry ladder 0.25 then 0.5 violated its own
 
 ## 1. CAN, leg mapping, direction, homing — structure, not numbers
 
+Wiring check, no motion (any time the wiring was touched): `uv run python -m host.client cal wiring` (`host/calrun/wiring.py`): one line per fact (link, firmware hash, CONFIG crc, fault, encoders still, each drive by ID and leg, each bus's TEC/REC); a failing line names the bus, the pins and the ID. It cannot see a swap of two IDs (no landing reference in the calibration): the motion tier (legmap) does.
+
 | | |
 |---|---|
 | Measured | bus health (TEC/REC = 0; the HEALTH frame's `tec／rec`, controller-g474 §11.2), each drive's address, firmware, 0x35 single-turn angle at the landing pose, which leg an address moves and which way +q turns it |

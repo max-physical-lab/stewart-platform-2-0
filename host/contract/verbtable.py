@@ -189,6 +189,14 @@ _ROWS: tuple[Verb, ...] = (
     Verb("cal", "job", rigs=BOTH, lease="free", cli="cal job", summary="the current calibration job: its state and progress"),
     Verb(
         "cal",
+        "wiring",
+        rigs=BOTH,
+        lease="free",
+        cli="cal wiring",
+        summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)",
+    ),
+    Verb(
+        "cal",
         "next",
         rigs=BOTH,
         lease="free",

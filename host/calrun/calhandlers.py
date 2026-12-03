@@ -18,8 +18,26 @@ def read(live, page, msg: dict) -> None:
         from host.camera import visioncal  # the vision calibration: the served machine's companion, host/served/realbuild.py  # lazy: defers aiohttp/numba
 
         calreads.answer(live, page, msg, visioncal.verb(live, msg))
+    elif msg.get("action") == "wiring":
+        calreads.answer(live, page, msg, wiring(live))
     else:
         calreads.answer(live, page, msg, calreads.read(msg))
+
+
+def wiring(live) -> dict:
+    """cal wiring (free): the wiring check (host/calrun/wiring.py) of the served machine against the calibration file: reads for a second,
+    commands nothing and writes nothing. It blocks for that second, as the CAN poll does (calrecord.can)."""
+    from host.calrun import wiring as W  # lazy: the check's module reads the firmware headers
+    from host.cal import calib as _calib
+    from host.calrun.runfiles import session_of
+    from host.link.calmodel import CalibrationError
+
+    s = session_of(live)
+    try:
+        lines = W.check(s.machine, _calib.load(), s.clock.sleep)
+    except CalibrationError as e:
+        lines = [W.line("calibration file", False, str(e).split("\n")[0], "a calibration that validates", "the file is missing or does not validate: run the bring-up step it names")]
+    return {"lines": lines, "ok": W.passed(lines)}
 
 
 def issuer(live, page) -> tuple[str | None, str]:

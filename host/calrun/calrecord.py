@@ -96,11 +96,15 @@ def start(live, page, msg: dict, hub: Hub | None = None) -> dict:
 
 
 def can(live, page, msg: dict) -> dict:
-    """The CAN poll (host/calrun/canpoll.py poll_can, the hub's machine): six reads over half a second. TEC and REC are not read off the G474
-    yet (None: analyse_can says so, a warning)."""
+    """The CAN poll (host/calrun/canpoll.py poll_can, the hub's machine): six reads over half a second, and the buses' error counters
+    (TEC, REC) from the G474's latest HEALTH frame, the worst bus of the two (analyse_can gates both at 0)."""
 
     s = session_of(live)
     doc = poll_can(s.machine, s.clock.sleep, tec=None, rec=None, addresses=list(CAN_ADDRESSES), firmware=None)
+    frames = s.machine.health() if s.machine.has_firmware else []
+    if frames:
+        h = frames[-1][1]
+        doc |= {"tec": max(h.tec), "rec": max(h.rec)}
     return {"file": str(write_run("can.json", doc))}
 
 
