@@ -248,3 +248,23 @@ def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_
     assert t["servo"] == {"k": 1}
     now = provenance.terms_now("delivery.json", tmp_path)
     assert now is not None and now["files"]["web/assets/servo.json"] == provenance.sha(tmp_path / "servo.json")
+
+
+def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):
+    """tools/assets-pull.sh judges a peer's copy from a few fetched files (its step 1) before taking the rest: the judge's verdict on those
+    files alone is its verdict on the whole built assets. A product the judge reads but step 1 does not fetch (ball_lag.json, #293) made
+    every fresh copy read as stale."""
+    import re
+    import shutil
+
+    if not (paths.ASSETS / "stewart.xml").is_file():
+        pytest.fail(f"{paths.ASSETS / 'stewart.xml'} missing: run `npm run assets` first")
+    script = (paths.ROOT / "tools" / "assets-pull.sh").read_text()
+    m = re.search(r"# step 1:.*?\nfetch '\$\(for f in ([^;]+); do", script, re.S)
+    assert m, "assets-pull.sh step 1's file list not found"
+    leaf = tmp_path / "web" / "assets"
+    leaf.mkdir(parents=True)
+    for name in m.group(1).split():
+        if (paths.ASSETS / name).exists():
+            shutil.copy(paths.ASSETS / name, leaf / name)
+    assert assetsfresh.stale(leaf / "stewart.xml", delivery=True) == assetsfresh.stale(paths.ASSETS / "stewart.xml", delivery=True)

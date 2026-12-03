@@ -173,8 +173,8 @@ peer_verdict() {
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
 }
 # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
-# motion space's signature inputs (rig, catalog, joint limits, the collision key)); a missing one is left out: the judge then refuses the copy
-fetch '$(for f in stewart.xml motion_space.json provenance.json delivery.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
+# motion space's signature inputs (rig, catalog, joint limits, the collision key), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
+fetch '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
 peer_verdict "$stage/web/assets" leaf "$peer's copy is not fresh for this checkout (refusals above)"
 # step 2: the whole copy (web/assets, and cad/out when felix has one), then the pair check
 fetch 'web/assets $( [ -d cad/out ] && echo cad/out )'
