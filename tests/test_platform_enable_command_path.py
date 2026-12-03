@@ -3,7 +3,6 @@ it); a Stop is admitted and its G474 stop goes out; once the lock frees, the Ena
 enable after the stop, and the final state is stopped. No re-stop from the command loop is relied on: the Enable's refusal alone does it."""
 
 import threading
-import time
 from types import MethodType, SimpleNamespace
 
 import pytest
@@ -14,6 +13,7 @@ from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
 from tests.livestub import real_live, session_stub
+from tests.waiting import wait_until
 
 
 class _Machine:
@@ -29,6 +29,21 @@ class _Machine:
         return SimpleNamespace(state="stopped" if not self.sent or self.sent[-1][0] != "enable" else "on", q=None, now=0.0)
 
 
+def _marking(real_power, action: str, entered: threading.Event, finished: threading.Event):
+    """powerverb.power as the command loop's dispatch reaches it: the Enable's entry is its dequeue, its exit is its end (other actions pass)."""
+
+    def marked(live_, msg):
+        if msg.get("action") != action:
+            return real_power(live_, msg)
+        entered.set()
+        try:
+            return real_power(live_, msg)
+        finally:
+            finished.set()
+
+    return marked
+
+
 @pytest.mark.parametrize("action", ["enable"])
 def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_real_path(monkeypatch, action):
     lock = threading.RLock()
@@ -42,6 +57,8 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
+    entered, finished = threading.Event(), threading.Event()
+    monkeypatch.setattr(powerverb, "power", _marking(powerverb.power, action, entered, finished))
     answers: list = []
     live = real_live(session, answers.append, lease=SimpleNamespace(holder=1))
     live.vision = None
@@ -49,23 +66,24 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     live.hold_after = lambda *a, **k: None
     live.hold = lambda *a, **k: None
     live.crank = None
-    zero_gate = threading.Event()
+    held, zero_gate = threading.Event(), threading.Event()
 
     def zero():  # a zero holds the runner's lock until released
         with lock:
+            held.set()
             zero_gate.wait(5.0)
 
     threading.Thread(target=zero, daemon=True).start()
-    time.sleep(0.05)
+    wait_until(held.is_set, 5, "the zero never took the runner's lock")
     enable = {"type": "power", "action": action}
     assert live.command(enable, 1) is True  # admitted (epoch 0) and queued
     loop = threading.Thread(target=live.commands_body, daemon=True)
     loop.start()  # the command loop dequeues the Enable: it waits for R inside powerverb
-    time.sleep(0.2)
+    wait_until(entered.is_set, 5, "the command loop never dequeued the Enable")
     assert live.command({"type": "power", "action": "stop"}, 1) is True  # the Stop comes after the Enable was dequeued
-    time.sleep(0.2)  # its G474 stop goes out; its hold waits for R
+    wait_until(lambda: any(a == "stop" for a, _ in machine.sent), 5, "the Stop's G474 stop never went out")  # its hold waits for R
     zero_gate.set()  # R frees: the Enable runs its check under R
-    time.sleep(0.5)
+    wait_until(finished.is_set, 5, "the Enable did not finish once R freed")
     live.stop_loops()
     loop.join(3.0)
     sent = machine.sent

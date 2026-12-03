@@ -4,6 +4,7 @@ it when there is room again, and touches nothing outside the lane. 2026-10-24: f
 on "available" and took oscar to load 128 and 8.9 GB of swap. The machine's memory, swap and RSS are driven through the SP2_PLAT_* overrides."""
 
 import os
+import shutil
 import subprocess
 import time
 from functools import partial
@@ -15,13 +16,31 @@ from tests.waiting import wait_until
 from tests.lane_harness import env as lane_env, stderr
 from tests.waiting import path_appears
 
-env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000", SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_GB="0.5", SP2_LANE_WATCH_TICK="0.2",
-                 SP2_LANE_SETTLE_S="3", SP2_LANE_WATCH_IDLE_S="2")  # the watchdog's look every 0.2 s, settle 3 s, idle 2 s: its tests count those
+env = partial(
+    lane_env, SP2_PLAT_AVAIL_GB="1000", SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_GB="0.5", SP2_LANE_WATCH_TICK="0.2", SP2_LANE_SETTLE_S="3", SP2_LANE_WATCH_IDLE_S="2"
+)  # the watchdog's look every 0.2 s, settle 3 s, idle 2 s: its tests count those
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 WHERE = ROOT / "tools" / "where.sh"
 
+
+def ps_probe(tmp: Path, fail: Path | None = None) -> str:
+    """PATH with a ps that counts every process snapshot (`ps -axo pid=,ppid=…`, plat_procsnap) in <tmp>/ps_calls, and exits 1 while `fail`
+    exists. One snapshot is one tick of the watchdog or one admission round, so the count is the loop's heartbeat (snapshots())."""
+    d = tmp / "psprobe"
+    d.mkdir()
+    gate = f"[ ! -e {fail} ] || exit 1\n" if fail is not None else ""
+    shim = d / "ps"
+    shim.write_text(f'#!/bin/sh\ncase "$*" in *pid=,ppid=*) echo s >>{tmp / "ps_calls"} ;; esac\n{gate}exec {shutil.which("ps")} "$@"\n')
+    shim.chmod(0o755)
+    return f"{d}:{os.environ['PATH']}"
+
+
+def snapshots(tmp: Path) -> int:
+    """How many process snapshots the lane and its watchdog have taken under `tmp` (ps_probe)."""
+    f = tmp / "ps_calls"
+    return f.read_text().count("\n") if f.exists() else 0
 
 
 def hold(tmp: Path, name: str) -> str:
@@ -163,17 +182,16 @@ def test_the_watchdog_pauses_the_newest_job_resumes_it_and_touches_nothing_else(
     assert a.wait(15) == b.wait(15) == outsider.wait(15) == 0
 
 
-@pytest.mark.parametrize(("name", "extra", "why"), [
-    ("pages", {}, "pages"),
-    ("swap grew", {"SP2_LANE_SWAPWIN_S": "4"}, "swap grew")])
+@pytest.mark.parametrize(("name", "extra", "why"), [("pages", {}, "pages"), ("swap grew", {"SP2_LANE_SWAPWIN_S": "4"}, "swap grew")])
 def test_the_watchdog_pauses_on_paging_and_on_swap_growth(tmp_path, name, extra, why):
     """Plenty of available memory, yet the machine pages (swap-out rate), or the swap used grew 512 MB within the window: the job stops."""
     swapping, used = tmp_path / "swapping", tmp_path / "used"
     swapping.write_text("0\n")
     used.write_text("100\n")
-    e = env(tmp_path, 4, SP2_PLAT_SWAPPING_FILE=str(swapping), SP2_PLAT_SWAPUSED_FILE=str(used)) | extra
+    e = env(tmp_path, 4, SP2_PLAT_SWAPPING_FILE=str(swapping), SP2_PLAT_SWAPUSED_FILE=str(used)) | extra | {"PATH": ps_probe(tmp_path)}
     a = start(tmp_path, "a", e)
-    time.sleep(2.5)  # samples at 100 MB spanning over half the window
+    # 12 watchdog ticks (0.2 s each: 2.4 s) of 100 MB samples, past the half window (2 s of a 4 s window) the swap growth needs
+    wait_until(lambda: snapshots(tmp_path) >= 12, 30, "the watchdog did not tick 12 times on a quiet machine")
     assert running(tmp_path, "a")
     swapping.write_text("1\n") if name == "pages" else used.write_text("1500\n")
     wait_until(lambda: stopped(tmp_path, "a"), 90, f"not stopped on {name}")

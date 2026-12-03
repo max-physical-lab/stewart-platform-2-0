@@ -5,25 +5,19 @@ processes run is a shim that fails while <tmp>/ps_fail exists."""
 import os
 import shutil
 import subprocess
-import time
 from pathlib import Path
 
 from tests.lane_harness import env as lane_env, reaped, stderr  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
-from tests.test_lane_mem_watchdog import ROOT, job_pids, log, running, start, stopped, waiter
+from tests.test_lane_mem_watchdog import ROOT, job_pids, log, ps_probe, running, snapshots, start, stopped, waiter
 from tests.waiting import wait_until
 
 LANE_MEM = ROOT / "tools" / "lane-mem.sh"
 
 
 def ps_shim(tmp: Path) -> tuple[str, Path]:
-    """PATH with a ps that exits 1 and prints nothing while the returned flag file exists (the real ps otherwise)."""
-    d = tmp / "psshim"
-    d.mkdir()
+    """PATH with a ps that exits 1 and prints nothing while the returned flag file exists (the real ps otherwise; ps_probe counts the reads)."""
     fail = tmp / "ps_fail"
-    shim = d / "ps"
-    shim.write_text(f"#!/bin/sh\n[ ! -e {fail} ] || exit 1\nexec {shutil.which('ps')} \"$@\"\n")
-    shim.chmod(0o755)
-    return f"{d}:{os.environ['PATH']}", fail
+    return ps_probe(tmp, fail), fail
 
 
 def test_a_failed_process_list_drops_no_job_record_and_admits_nothing(tmp_path):
@@ -32,8 +26,9 @@ def test_a_failed_process_list_drops_no_job_record_and_admits_nothing(tmp_path):
     a = start(tmp_path, "a", e)
     (pid,) = job_pids(tmp_path)
     fail.touch()
+    reads = snapshots(tmp_path)
     b = waiter(tmp_path, e, 1)  # a free slot and room: admitted at once, were the lane able to count its jobs
-    time.sleep(3)
+    wait_until(lambda: snapshots(tmp_path) >= reads + 3, 15, "the lane did not retry its admission three times while ps failed")
     assert b.poll() is None and not (tmp_path / "ran1").exists(), "admitted while the process list could not be read"
     assert pid in job_pids(tmp_path), "the running job's record was dropped while ps failed"
     fail.unlink()
@@ -46,15 +41,27 @@ def test_a_paused_jobs_record_stays_while_ps_fails_and_it_resumes_once_ps_works(
     path, fail = ps_shim(tmp_path)
     avail = tmp_path / "avail"
     avail.write_text("10\n")
-    e = lane_env(tmp_path, 8, SP2_PLAT_AVAIL_GB="", SP2_PLAT_AVAIL_FILE=str(avail), SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_GB="0.5",
-                 SP2_LANE_FLOOR_GB="2", SP2_LANE_WATCH_TICK="0.2", SP2_LANE_SETTLE_S="3", SP2_LANE_WATCH_IDLE_S="2", PATH=path)
+    e = lane_env(
+        tmp_path,
+        8,
+        SP2_PLAT_AVAIL_GB="",
+        SP2_PLAT_AVAIL_FILE=str(avail),
+        SP2_PLAT_SWAPUSED_MB="0",
+        SP2_LANE_GB="0.5",
+        SP2_LANE_FLOOR_GB="2",
+        SP2_LANE_WATCH_TICK="0.2",
+        SP2_LANE_SETTLE_S="3",
+        SP2_LANE_WATCH_IDLE_S="2",
+        PATH=path,
+    )
     a = start(tmp_path, "a", e)
     (pid,) = job_pids(tmp_path)
     avail.write_text("1.0\n")  # under the floor: the watchdog stops the job
     wait_until(lambda: stopped(tmp_path, "a"), 90, "the job was never paused")
     fail.touch()
     avail.write_text("10\n")  # room again, but ps cannot say whether the job is still there: it stays stopped, its record stays
-    time.sleep(4)
+    reads = snapshots(tmp_path)
+    wait_until(lambda: snapshots(tmp_path) >= reads + 5, 30, "the watchdog did not tick five times while ps failed")  # its ticks, each 0.2 s
     assert stopped(tmp_path, "a"), "resumed on a process list that could not be read"
     assert (tmp_path / "lane" / "paused" / pid).exists(), "the pause record was dropped while ps failed"
     fail.unlink()
@@ -72,10 +79,12 @@ def test_without_a_process_list_no_job_is_paused_and_no_pause_record_is_dropped_
     (lane / "paused").mkdir(parents=True)
     (lane / "paused" / "4242").write_text("1 0 a stop from before\n4242 Mon_Jan__1_00:00:00_2001\n")
     e = lane_env(tmp_path, 8, PATH=path)
-    script = (f'dir={lane}; floor=2; avail=1.0; sw=0; grew=0; . {ROOT}/tools/plat.sh; . {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; '
-              'job_pause 4242 "under the floor"; echo "pause=$?"; '
-              'job_pause 4243 "under the floor"; echo "pause_none=$?"; '
-              'job_resume 4242; echo "resume=$?"; cont_recorded 4242; echo "cont=$?"')
+    script = (
+        f"dir={lane}; floor=2; avail=1.0; sw=0; grew=0; . {ROOT}/tools/plat.sh; . {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; "
+        'job_pause 4242 "under the floor"; echo "pause=$?"; '
+        'job_pause 4243 "under the floor"; echo "pause_none=$?"; '
+        'job_resume 4242; echo "resume=$?"; cont_recorded 4242; echo "cont=$?"'
+    )
     out = subprocess.run(["sh", "-c", script], env=e, capture_output=True, text=True)
     assert out.stdout.split() == ["pause=1", "pause_none=1", "resume=2", "cont=2"], out.stdout + out.stderr
     assert (lane / "paused" / "4242").read_text().startswith("1 0 a stop from before"), "the record was rewritten or dropped"
@@ -89,7 +98,7 @@ def pid_shim(tmp: Path) -> tuple[str, Path]:
     d.mkdir()
     fail = tmp / "pid_fail"
     shim = d / "ps"
-    shim.write_text(f"#!/bin/sh\ncase \"$*\" in *' -p '*) [ ! -e {fail} ] || exit 1 ;; esac\nexec {shutil.which('ps')} \"$@\"\n")
+    shim.write_text(f'#!/bin/sh\ncase "$*" in *\' -p \'*) [ ! -e {fail} ] || exit 1 ;; esac\nexec {shutil.which("ps")} "$@"\n')
     shim.chmod(0o755)
     return f"{d}:{os.environ['PATH']}", fail
 
@@ -129,9 +138,11 @@ def test_a_stopped_tree_is_continued_when_only_the_single_pid_reads_fail(tmp_pat
         try:
             L = lane.pid
             register = f'echo "1 $(date +%s) $(plat_pstart {L})" >"$dir/jobs/{L}"' if live else "true"  # (a live lane.sh: its job entry)
-            script = (f'dir={lane_dir}; floor=2; avail=50; sw=0; grew=0; mkdir -p "$dir/jobs"; . {ROOT}/tools/plat.sh; '
-                      f'. {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; {register}; '
-                      f'job_pause {L} "harness"; echo "pause=$?"; touch {fail}; job_resume {L}; echo "resume=$?"')
+            script = (
+                f'dir={lane_dir}; floor=2; avail=50; sw=0; grew=0; mkdir -p "$dir/jobs"; . {ROOT}/tools/plat.sh; '
+                f". {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; {register}; "
+                f'job_pause {L} "harness"; echo "pause=$?"; touch {fail}; job_resume {L}; echo "resume=$?"'
+            )
             out = subprocess.run(["sh", "-c", script], env=os.environ | {"PATH": path}, capture_output=True, text=True, timeout=30)
             assert out.stdout.split() == ["pause=0", "resume=0"], out.stdout + out.stderr
             assert not _stat(child).startswith("T"), f"still stopped (live={live}): {_stat(child)}"
@@ -150,8 +161,7 @@ def test_an_unrecorded_start_keeps_the_record_and_judges_nothing(tmp_path):
         subprocess.run(["kill", "-STOP", str(child)], check=True)
         (lane_dir / "paused").mkdir(parents=True)
         (lane_dir / "paused" / str(L)).write_text(f"1 0 harness\n{L} 0\n{child} \n")
-        script = (f'dir={lane_dir}; floor=2; avail=50; sw=0; grew=0; . {ROOT}/tools/plat.sh; . {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; '
-                  f'job_resume {L}; echo "resume=$?"')
+        script = f'dir={lane_dir}; floor=2; avail=50; sw=0; grew=0; . {ROOT}/tools/plat.sh; . {ROOT}/tools/lane-lib.sh; . {LANE_MEM}; job_resume {L}; echo "resume=$?"'
         out = subprocess.run(["sh", "-c", script], env=os.environ | {"PATH": path}, capture_output=True, text=True, timeout=30)
         assert out.stdout.split() == ["resume=2"], out.stdout + out.stderr
         assert (lane_dir / "paused" / str(L)).exists()
