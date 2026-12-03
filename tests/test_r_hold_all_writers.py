@@ -35,7 +35,7 @@ from host.calrun import zerocheck
 from host.calrun.zerocheck import pending
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank writers use)
 from tests.test_calwrites import Machine, engine
-from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, FakeVC, make_live, platform_trim, platform_zero, rezero_direct, vision_apply, emu  # noqa: F401 (emu: the fixture)
+from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, Suspensions, FakeVC, make_live, platform_trim, platform_zero, rezero_direct, vision_apply, emu  # noqa: F401 (emu: the fixture)
 
 CRANK_STALL_S = 0.3  # a disk stall of the store write (as the file lock's p99 under load: host/cal/calstore.py)
 
@@ -54,7 +54,7 @@ def _measure(lock_setter, run) -> tuple[float, float, int, int, object]:
             t0 = time.perf_counter()
             with rec:
                 pass
-            waits.append(time.perf_counter() - t0)
+            waits.append(Suspensions.get().charged(t0, time.perf_counter()))
             time.sleep(0.001)
         done.set()
 

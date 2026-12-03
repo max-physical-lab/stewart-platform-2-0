@@ -30,10 +30,49 @@ HOLD_MAX_S = 0.050  # one R hold of a writer, the tick's stall bound (docs/pitfa
 TICKS = 200
 
 
+class Suspensions:
+    """The time this process did not run (a SIGSTOP, a memguard pause), from a heartbeat thread: it beats every 5 ms, and a gap over GAP s
+    in which the process used almost no CPU (under IDLE of the gap) is a suspension. Its stop is not the writer's: a hold or a tick wait
+    across one is charged only for the time the process ran. A gap the process spent computing (a C call holding the GIL inside R) is not
+    a suspension: it stays charged to the writer."""
+
+    GAP = 0.1
+    IDLE = 0.2  # process CPU over wall time below this in a gap: stopped, not busy
+    _singleton: "Suspensions | None" = None
+
+    def __init__(self) -> None:
+        self.gaps: list[tuple[float, float]] = []
+        self._last, self._cpu = time.perf_counter(), time.process_time()
+        threading.Thread(target=self._beat, daemon=True).start()
+
+    def _beat(self) -> None:
+        while True:
+            now, cpu = time.perf_counter(), time.process_time()
+            if now - self._last > self.GAP and cpu - self._cpu < self.IDLE * (now - self._last):
+                self.gaps.append((self._last, now))
+            self._last, self._cpu = now, cpu
+            time.sleep(0.005)
+
+    @classmethod
+    def get(cls) -> "Suspensions":
+        if cls._singleton is None:
+            cls._singleton = cls()
+        return cls._singleton
+
+    def charged(self, t0: float, t1: float) -> float:
+        """t1 - t0 less the part of it the process was suspended. A suspension that ends just before t1 may not be recorded yet (the
+        heartbeat wakes after the writer that resumed): the open gap since the last beat counts too."""
+        gaps = list(self.gaps)
+        if t1 - self._last > self.GAP and time.process_time() - self._cpu < self.IDLE * (t1 - self._last):
+            gaps.append((self._last, t1))
+        return (t1 - t0) - sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in gaps)
+
+
 class Measured:
     """A lock that records the outermost hold of each thread (the probe of #230: acquire/release counted per thread)."""
 
     def __init__(self, inner):
+        Suspensions.get()  # the heartbeat runs before the first hold, so a stall in it is seen
         self.inner = inner
         self.holds: list[float] = []
         self._tl = threading.local()
@@ -53,7 +92,7 @@ class Measured:
         self._tl.d = d
         if d == 0:
             with self._mu:
-                self.holds.append(time.perf_counter() - self._tl.t0)
+                self.holds.append(Suspensions.get().charged(self._tl.t0, time.perf_counter()))
         self.inner.release()
 
     def __enter__(self):
@@ -148,7 +187,7 @@ def test_platform_writer_holds_the_runner_lock_for_o1_only(emu, name):
             t0 = time.perf_counter()
             with s.runner.lock:
                 pass
-            waits.append(time.perf_counter() - t0)
+            waits.append(Suspensions.get().charged(t0, time.perf_counter()))
             time.sleep(0.001)
         done.set()
 
