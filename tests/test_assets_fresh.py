@@ -194,17 +194,6 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
     assert refused, "no flipped byte of the member broke its decode: the case is not exercised"
 
 
-def test_the_delivery_stamp_hashes_every_module_the_measurement_imports():
-    """The runtime gate reads only timing()'s stamp, so its Python code must be the measurement's whole import closure (the measuring
-    machine cmachine.py, the servo and drive models, the emulator): derived from the imports, not a hand list that drifts."""
-    from source import closure
-    from host.machine.timing import DELIVERY, timing
-
-    code = set(timing()["code"])
-    assert code == closure.imports([DELIVERY])
-    assert {"host/emu/cmachine.py", "hw/drive.py", "hw/servo.py", "host/emu/board.py"} <= code
-
-
 def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
     """The real board's frame timing is set by the port (firmware/g474/src: hal_core.c frame_end, hal_can.c bit timing), not only the core."""
     from host.machine.timing import timing

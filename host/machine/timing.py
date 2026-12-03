@@ -4,7 +4,6 @@ real hub can judge a measurement. host/session/delivery.py measures and document
 
 from __future__ import annotations
 
-from functools import cache
 from pathlib import Path
 
 from core import paths
@@ -15,7 +14,7 @@ from host.base.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, load
-from source import assetsfresh, closure, provenance
+from source import assetsfresh, provenance
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
 
@@ -35,23 +34,13 @@ FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), paths.ASSETS / "servo.j
 # reply's end time on the real board, hal_can.c sets the bit timing). C has no import closure to walk, so the whole of both
 # directories: a hand list is what drifted (the port's hal_core.c and hal_can.c were missing and edited without a stamp change).
 FIRMWARE = tuple(sorted({*(paths.FW_G474 / "core").glob("*.[ch]"), *(paths.FW_G474 / "src").glob("*.[ch]")}))
-# The Python code the measurement runs: every repo module host/session/delivery.py imports, transitively (closure.imports), so the
-# stamp moves exactly when one of them changes what it does. The runtime gate reads only this stamp (assetsfresh.delivery_check).
+# The Python code the measurement runs: every repo module host/session/delivery.py imports, transitively (closure.imports: 127 files).
+# Its code is not a term: any edit in that closure (provenance, the space search, the plant) staled the measurement, 81 commits from
+# 12-01 to 12-03, each an hour's remeasure on felix, though none changed what it measures. VERSION is the code's term instead, as
+# SEARCH is the motion space's (space/space.py): tests/test_delivery_version.py pins (VERSION, the closure's code fingerprint), so an edit
+# there fails until its author bumps VERSION (the output changes: remeasure) or re-pins it (it does not).
 DELIVERY = "host/session/delivery.py"
-
-
-@cache
-def _code_of(rel: str, mtime_ns: int, size: int) -> str:  # (mtime, size: the cache key that follows an edit, as provenance._sha)
-    return closure.code_fingerprint([rel])  # comments, docstrings and annotations out: a reworded comment stales nothing
-
-
-def _code_terms() -> dict:
-    """{repo module: its code's fingerprint} over the measurement's import closure."""
-    out = {}
-    for rel in sorted(closure.imports([DELIVERY])):
-        st = (closure.ROOT / rel).stat()
-        out[rel] = _code_of(rel, st.st_mtime_ns, st.st_size)
-    return out
+VERSION = 1
 
 
 def timing(assets: Path | None = None) -> dict:
@@ -72,7 +61,7 @@ def timing(assets: Path | None = None) -> dict:
         "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES]],
         "can_jitter": list(drive.REPLY_LATE),
         "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
-        "code": _code_terms(),
+        "version": VERSION,
         "protocol": [PHASES, list(SEEDS), SECONDS, SKIP, F5_RPM, WINDOW],
         "servo": {k: p[k] for k in sorted(p)},
         "vdc": MACHINE_VDC,

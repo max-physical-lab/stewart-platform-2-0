@@ -1,0 +1,40 @@
+"""VERSION (host/machine/timing.py) is the delivery measurement's code version: its terms hold the model's constants and the firmware,
+not the Python that measures, so an edit to that code is unseen by the judge. This pins VERSION with a fingerprint of that code: every
+repo module host/session/delivery.py imports, transitively (source/closure.py), comments, docstrings and annotations out. An edit
+there fails this until one of:
+  - the measurement changes (a timing, a drive or plant model, what delivery.py does): bump VERSION, remeasure
+    (`npm run delivery`), then pin the new pair here;
+  - it does not (a refactor, a module the measurement imports but never runs): pin the new fingerprint with VERSION unchanged, and say
+    why in the commit."""
+
+SELECTED_BY = (
+    "control/*.py",
+    "core/*.py",
+    "host/*.py",
+    "hw/*.py",
+    "kin/*.py",
+    "plant/*.py",
+    "source/*.py",
+    "space/*.py",
+    "twin/*.py",
+)  # host/session/delivery.py's import closure (127 files on 12-03)
+
+from host.machine.timing import DELIVERY, VERSION
+from source.closure import code_fingerprint, imports
+
+PIN = (1, "5a9b6c2bc5d61fb8")  # (VERSION, the closure's code fingerprint) when VERSION was last decided (12-03: VERSION replaces the per-file code term)
+
+
+def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
+    files = sorted(imports([DELIVERY]))
+    got = (VERSION, code_fingerprint(files))
+    assert got == PIN, (
+        f"the delivery measurement's code changed (closure of {DELIVERY}, {len(files)} files): {PIN} -> {got}. If what it measures "
+        "changes, bump VERSION (host/machine/timing.py) and run `npm run delivery`; either way, pin (VERSION, fingerprint) in "
+        "tests/test_delivery_version.py PIN"
+    )
+
+
+def test_the_closure_holds_the_measuring_machine():
+    """The fingerprint covers the measuring machine, the servo and drive models and the emulator board (derived from the imports)."""
+    assert {"host/emu/cmachine.py", "hw/drive.py", "hw/servo.py", "host/emu/board.py"} <= imports([DELIVERY])
