@@ -13,7 +13,7 @@ from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
-from tests.livestub import real_live
+from tests.livestub import real_live, session_stub
 
 
 class _Machine:
@@ -33,8 +33,8 @@ class _Machine:
 def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_real_path(monkeypatch, action):
     lock = threading.RLock()
     machine = _Machine()
-    session = SimpleNamespace(runner=SimpleNamespace(lock=lock, failed=None, mark=lambda: 0), host=SimpleNamespace(trim_frozen=False, cal=None, enc=None),
-                              machine=machine, mode="idle", log=SimpleNamespace(add=lambda *a, **k: None))
+    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
+    session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
@@ -71,7 +71,7 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     sent = machine.sent
     stop_at = next((i for i, (a, _) in enumerate(sent) if a == "stop"), None)
     assert stop_at is not None, f"the Stop did not reach the G474: {sent}"
-    assert not [a for a, _ in sent[stop_at + 1:] if a == action], f"{action} reached the G474 after the Stop: {sent}"
+    assert not [a for a, _ in sent[stop_at + 1 :] if a == action], f"{action} reached the G474 after the Stop: {sent}"
     assert sent[-1][0] == "stop", f"the final state is not stopped: {sent}"
 
 
@@ -83,8 +83,8 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
 
     lock = threading.RLock()
     machine = _Machine()
-    session = SimpleNamespace(runner=SimpleNamespace(lock=lock, failed=None, mark=lambda: 0), host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None),
-                              machine=machine, mode="idle", log=SimpleNamespace(add=lambda *a, **k: None), status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]))
+    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None), machine=machine, mode="idle", status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]))
+    session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: None)

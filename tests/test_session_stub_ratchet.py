@@ -47,7 +47,6 @@ SESSION_STUBS: dict[str, int] = {
     "test_stream_verb.py": 1,
     "test_trial_finish.py": 2,
     "test_vision_stream_guard.py": 2,
-    "test_visiontrim.py": 1,
 }
 
 

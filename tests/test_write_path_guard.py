@@ -57,10 +57,10 @@ EXEMPT = {
     (
         "host/calrun/caltrim.py",
         "save_snapshot",
-    ): "persists the zero in two steps (round 19 #217): the store write runs OUTSIDE the runner lock (through _update_with_retry), then a compare-and-publish under it re-publishes if the running zero changed; a Stop's hold waits for the lock, and the write is the zero the machine held at its snapshot, so no Stop check is needed",
+    ): "persists the zero in two steps (round 19 #217): the store write runs OUTSIDE the runner lock (through update_with_retry), then a compare-and-publish under it re-publishes if the running zero changed; a Stop's hold waits for the lock, and the write is the zero the machine held at its snapshot, so no Stop check is needed",
     (
         "host/calrun/caltrim.py",
-        "_update_with_retry",
+        "update_with_retry",
     ): "the optimistic store write of save_snapshot, called WITHOUT the runner lock (round 19 #217). Known crash window (#232): between this write and the compare-and-publish the file holds the stale zero while host.cal holds the committed one, so a crash there restarts on the stale zero; no test covers it",
     ("host/calrun/caltrim.py", "_drain"): "the caltrim worker's loop: it runs save_snapshot (exempt above), and nothing else",
     (
@@ -118,7 +118,7 @@ EXEMPT = {
 # a kind here is PENDING: its reason is still a string, and PENDING may only shrink (a new exemption must come with a proof).
 PROVEN = {
     ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
-    ("host/calrun/caltrim.py", "_update_with_retry"): "publish",
+    ("host/calrun/caltrim.py", "update_with_retry"): "publish",
     ("host/calrun/calwrites.py", "save_zero"): "publish",  # every caller writes the store outside R and publishes under it (trim, its rollback, Settle.save: #230, #254)
     ("host/calrun/calwrites.py", "save"): "delegates",  # the Stop's settle (#254): its only store write is save_zero (proven), which runs outside R; the publish under R is O(1)
     ("host/calrun/caltrim.py", "save_snapshot"): "delegates",
@@ -194,7 +194,7 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
     under a new name, and no new exemption may be added without a kind. An exemption in neither set fails."""
     import guard_proof as gp
 
-    guarded = {k for k, v in _writers().items() if v}
+    guarded = {k for k, v in writers_by_unit().items() if v}
     done: set[tuple[str, str]] = set()
     for key, kind in PROVEN.items():
         assert key in EXEMPT, f"{key} is proven but not exempt"
@@ -210,7 +210,7 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
             assert token in lines[line - 1], f"{key}: {path}:{line} does not contain {token!r} (the call or name the reason cites)"
 
 
-def _writers() -> dict[tuple[str, str], bool]:
+def writers_by_unit() -> dict[tuple[str, str], bool]:
     """{(file, function): guarded} for every unit (top-level function or method) that writes, closed over its same-module helpers. An
     `epoch=` hand-off to a callee in another module guards only when that callee is itself guarded somewhere (a fixpoint over the names)."""
     guarded_names: frozenset[str] = frozenset()
@@ -330,7 +330,7 @@ def unit_defs(tree: ast.Module):
 
 
 def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
-    found = _writers()
+    found = writers_by_unit()
     unguarded = {k for k, guarded in found.items() if not guarded}
     assert unguarded == set(EXEMPT), f"unguarded writers not exempt: {sorted(unguarded - set(EXEMPT))}; exemptions that no longer apply: {sorted(set(EXEMPT) - unguarded)}"
 
@@ -346,6 +346,6 @@ def test_the_calibration_writers_the_verb_table_names_reach_a_guarded_function()
     src = (ROOT / "host/calrun/calhandlers.py").read_text()
     for action in writers:
         assert f'"calrun.{action}"' in src, f"the verb table names calrun.{action}, and no handler is registered for it"
-    found = _writers()
+    found = writers_by_unit()
     assert found[("host/calrun/calwrites.py", "crank_write")] is True
     assert found[("host/calrun/calwrites.py", "restore")] is True

@@ -11,6 +11,7 @@ import pytest
 from host.calrun import trusted
 from host.camera import visionzero
 from host.cal.skiprule import LIMIT
+from tests.livestub import session_stub
 
 
 class OwnLock:
@@ -40,7 +41,9 @@ class Fake:
     def __init__(self, rows, calib_path):
         self.rows, self.steps, self.recorded = list(rows), [], []
         # (the session's own calibration file, as realsession names it: the camera model reads it; nothing is written to it)
-        self.live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None, runner=SimpleNamespace(lock=OwnLock())), stops=None)  # (no Stop admission: no Stop can void it)
+        session = session_stub(calib=SimpleNamespace(rev=7), calib_path=str(calib_path), geom=None)
+        session.runner.lock = OwnLock()
+        self.live = SimpleNamespace(session=session, stops=None)  # (no Stop admission: no Stop can void it)
 
     def one(self):
         return self.rows.pop(0)

@@ -12,7 +12,7 @@ from host.cranklevel import rigverbs
 from host.session import powerverb
 from host.safety import powerrules
 from host.base.refused import Refused
-from tests.livestub import power_live, stops_for
+from tests.livestub import power_live, session_stub, stops_for
 
 
 class _Machine:
@@ -32,7 +32,8 @@ def test_an_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch):
     crank.enabling, crank.task, crank.held_deg = None, None, None
     crank.machine = "real:dev"
     live = power_live(crank)
-    live.session = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(trim_frozen=False, cal=None))
+    live.session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None))
+    live.session.runner.lock = lock
     live.vision = None
     live.stops = stops_for(live)
     crank.check_stop = live.stops.check
@@ -70,16 +71,18 @@ def test_a_platform_energizing_verb_admitted_before_a_stop_never_reaches_the_g47
 
     lock = threading.RLock()
     machine = _PlatformMachine()
-    session = SimpleNamespace(runner=SimpleNamespace(lock=lock, failed=None), host=SimpleNamespace(trim_frozen=False, cal=None, enc=None),
-                              machine=machine, mode="idle")
+    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
+    session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, types.MethodType(getattr(RealSession, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
+
     def view(host, machine, failed=None, lock=None):  # the real view reads under the runner's lock: an Enable waits for R here, as it does
         if lock is not None:
             with lock:
                 pass
         return None
+
     monkeypatch.setattr(powerview, "view", view)
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(powerverb.zerogate, "gate", lambda live_: None)

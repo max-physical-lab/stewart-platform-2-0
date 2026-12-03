@@ -7,13 +7,12 @@ from types import SimpleNamespace
 import pytest
 
 from host.session import powerverb
-from tests.livestub import live_stub, stops_for
+from tests.livestub import live_stub, session_stub, stops_for
 
 
 def platform_live(calls):
     write = lambda action, leg=None: calls.append(("session", action, leg))
-    session = SimpleNamespace(drive_power=write, power_rules=lambda action, leg=None: None, send_power=write, machine=SimpleNamespace(zeros_unverified=None),
-                              runner=SimpleNamespace(lock=threading.RLock()))
+    session = session_stub(drive_power=write, power_rules=lambda action, leg=None: None, send_power=write, machine=SimpleNamespace(zeros_unverified=None))
     live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: calls.append(("hold",)))
     live.stops = stops_for(live)
     return live

@@ -26,7 +26,7 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
     psess = session_stub(host=host, calib=calib.load(cal_file), geom=None)
     psess.runner.lock = R
     operator = np.full(6, 0.2)
-    real = caltrim._update_with_retry
+    real = caltrim.update_with_retry
     first = []
 
     def operator_then_trim(path, geom, put, reason, origin, rev):
@@ -45,7 +45,7 @@ def test_a_zero_written_after_the_snapshot_is_not_overwritten_by_it(cal_file, mo
             first.append(publisher)
         return real(path, geom, put, reason, origin, rev)
 
-    monkeypatch.setattr(caltrim, "_update_with_retry", operator_then_trim)
+    monkeypatch.setattr(caltrim, "update_with_retry", operator_then_trim)
     caltrim.save_snapshot(psess, "trim", origin_of("trim", verb="calrun.trim"))
     first[1].join(5)
     assert np.allclose(np.asarray(host.cal, float), 0.2), "the operator's zero was not published"

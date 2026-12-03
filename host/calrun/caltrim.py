@@ -91,7 +91,7 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
         path, geom = _calib.default_path(), s.geom
         put = _calib.trim_put(cal, calhist.now())
         try:
-            doc = _update_with_retry(path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev)  # (conditional on the rev the file holds before this write: #210)
+            doc = update_with_retry(path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev)  # (conditional on the rev the file holds before this write: #210)
         except Conflict as e:
             if e.kind != "rev":
                 raise
@@ -109,7 +109,7 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     raise Conflict("the running zero kept changing during the save: not published", kind="busy")
 
 
-def _update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None) -> dict:
+def update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None) -> dict:
     """The store write, retried while its file lock is busy. Conditional on `rev` (the rev the snapshot was taken at), guarded on the zero: a
     zero written to the file since (a zero.apply's publish is still pending) raises Conflict(`rev`) to the caller, which snapshots again (#210:
     a stale snapshot never overwrites a newer zero). Other keys (a current, say) do not conflict: the trim writes only the zero.

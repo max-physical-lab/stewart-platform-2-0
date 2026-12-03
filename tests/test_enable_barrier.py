@@ -20,7 +20,7 @@ from host.served import realcmd
 from host.served.realsession import Session
 from host.session import powerverb
 from host.cal import zerogate
-from tests.livestub import real_live, stops_for
+from tests.livestub import real_live, session_stub, stops_for
 
 STOP = {"type": "power", "action": "stop"}
 ENABLE = {"type": "power", "action": "enable"}
@@ -53,13 +53,8 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
     """A platform RealLive whose session is the real Session's power halves bound to a stub, with the View and the rules as reads."""
     lock = threading.RLock()
     machine = Machine(events)
-    session = SimpleNamespace(
-        runner=SimpleNamespace(lock=lock, failed=None, mark=lambda: 0),
-        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None),
-        machine=machine,
-        mode="idle",
-        log=SimpleNamespace(add=lambda *a, **k: None),
-    )
+    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None), machine=machine, mode="idle")
+    session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
