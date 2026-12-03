@@ -205,22 +205,16 @@ def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch,
     exits 1 with the line that names the file, and never the traceback of exit 2 (tools/assets-pull.sh reads exit 2 as a bug)."""
     entry = {"producer": "host.session.delivery", "rerun": "npm run delivery", "commit": "abc", "roots": [], "code": "c", "inputs": {}, "terms": {}, "platform": "p"}
     monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
-
-    def absent(product, assets=None):
-        raise FileNotFoundError(2, "No such file or directory", "web/assets/servo.json")
-
-    monkeypatch.setattr(provenance, "terms_now", absent)
     (tmp_path / "provenance.json").write_text("{}")
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
-    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.0}')
+    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.0}')  # no servo.json beside it: the timing term is absent
 
     assert assetsfresh.run(lambda: assetsfresh.refusals(tmp_path), "fresh") == 1
     err = capsys.readouterr().err
-    assert "servo.json is absent" in err and "Traceback" not in err and "npm run assets" in err
+    assert "term absent servo.json" in err and "Traceback" not in err and "npm run delivery" in err
 
 
-def test_a_delivery_whose_timing_reads_an_absent_file_is_refused_with_the_file(monkeypatch, tmp_path):
-    monkeypatch.setattr(provenance, "terms_now", lambda product, assets=None: (_ for _ in ()).throw(FileNotFoundError(2, "gone", "servo.json")))
+def test_a_delivery_whose_timing_reads_an_absent_file_is_refused_with_the_file(tmp_path):
     path = tmp_path / "delivery.json"
     path.write_text('{"timing": {}, "spread": 0.0}')
     with pytest.raises(RuntimeError, match="servo.json is absent"):

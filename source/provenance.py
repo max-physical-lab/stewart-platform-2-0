@@ -262,14 +262,18 @@ ASSET_TERMS = frozenset({"delivery.json"})  # terms that read the product's own 
 
 def terms_now(product: str, assets: Path | None = None):
     """The terms `product` depends on now (TERMS), or None when it has none. `assets`: the built assets directory a product's own inputs
-    are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's."""
+    are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's. A term whose built input is missing
+    (a fresh clone) is absent, not an error: {"absent <file>": True}, which differs from any record, so the product reads stale (#167)."""
     if product not in TERMS:
         return None
     mod, fn = TERMS[product].split(":")
     f = getattr(__import__(mod, fromlist=[fn]), fn)
-    if product in ASSET_TERMS and assets is not None:
-        return f(Path(assets))
-    return f()
+    try:
+        if product in ASSET_TERMS and assets is not None:
+            return f(Path(assets))
+        return f()
+    except FileNotFoundError as e:
+        return {f"absent {Path(e.filename or '?').name}": True}
 
 
 def report(path: Path | None = None) -> list[str]:

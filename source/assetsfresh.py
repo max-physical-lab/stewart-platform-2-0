@@ -83,10 +83,9 @@ def delivery_check(path: Path | None = None) -> float:
     if not path.exists():
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
-    try:
-        now = provenance.terms_now("delivery.json", path.parent)  # the judged directory's own servo, stewart and rig
-    except FileNotFoundError as e:  # the timing model reads a built file the judged directory lacks: absent, not judged
-        raise RuntimeError(f"{e.filename} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`") from e
+    now = provenance.terms_now("delivery.json", path.parent) or {}  # the judged directory's own servo, stewart and rig
+    if absent := [k for k in now if k.startswith("absent ")]:  # its timing model reads a built file the judged directory lacks: not judged
+        raise RuntimeError(f"{absent[0][len('absent ') :]} is absent, so {path.name}'s timing model cannot be judged: run `npm run assets`")
     if js["timing"] != json.loads(json.dumps(now)):
         raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     return js["spread"]
@@ -119,12 +118,8 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
 
 
 def _report(path: Path | None = None) -> list[str]:
-    """The provenance's stale lines. A product whose terms read a built file this checkout lacks (a fresh clone) is absent here:
-    one refusal line naming that file, not a traceback (the judge's own crash is exit 2 and is for bugs only)."""
-    try:
-        return provenance.stale_lines(provenance.report(path))
-    except FileNotFoundError as e:
-        return [f"stale assets (check: provenance terms, host/machine/timing.py): {e.filename} is absent, so the products whose terms read it cannot be judged: run `npm run assets`"]
+    """The provenance's stale lines (a term whose built input is absent reads stale, naming the file: source/provenance.py terms_now)."""
+    return provenance.stale_lines(provenance.report(path))
 
 
 def refusals(assets: Path | None = None) -> list[str]:
