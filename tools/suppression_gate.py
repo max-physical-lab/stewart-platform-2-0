@@ -40,10 +40,10 @@ def _parse(comment: str) -> tuple[str, str, str] | None:
     if m:
         rule = (m.group(2) or "")[1:-1].strip()
         return f"{m.group(1)}: ignore[{rule}]", rule, m.group(3)
-    n = NOQA.match(comment)
+    n = NOQA.search(comment)  # ruff reads a noqa anywhere in the comment, so the gate does too
     if n:
         rule = (n.group(1) or "").lstrip(": ").strip()
-        return f"noqa: {rule}", rule, n.group(2)
+        return f"noqa: {rule}", rule, comment[: n.start()] + n.group(2)  # the reason may stand before the noqa or after its codes
     return None
 
 

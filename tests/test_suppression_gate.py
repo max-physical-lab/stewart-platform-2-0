@@ -46,3 +46,9 @@ def test_a_bare_or_blanket_noqa_fails(tmp_path, monkeypatch):
 
 def test_the_pending_list_is_empty():
     assert gate.PENDING == set()
+
+
+def test_a_noqa_after_other_words_is_read(tmp_path, monkeypatch):
+    """ruff honours a noqa anywhere in the comment, so a blanket one after a remark must not slip past the gate."""
+    assert "names no rule" in _problems(tmp_path, monkeypatch, "x = f()  # a remark  # noqa")[0]
+    assert _problems(tmp_path, monkeypatch, "x = f()  # the closure reads the loop's value on purpose  # noqa: B023") == []
