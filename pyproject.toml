@@ -46,7 +46,7 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-addopts = "-p tests.goldens -m 'not slow' --splitting-algorithm least_duration"  # the default tier; npm test (the whole suite) passes -m ''. The split (pytest-split, --splits N) packs by .test_durations (longest first, least-loaded shard): 23 shards fit 300 s; the default chunker needs 28
+addopts = "-p tests.goldens -m 'not slow' --splitting-algorithm least_duration"  # the default tier; npm test (the whole suite) passes -m ''. The split (pytest-split, --splits N) packs by .test_durations (longest first, least-loaded shard; the hosted run's JUnit times, #155): 24 shards -> slowest 265 s at HEAD, 23 -> 277 s (300 s is the limit)
 timeout = 600  # s per test (pytest-timeout): a hang fails with its stack instead of holding a gate; slow tier: tests/conftest.py
 markers = [
     "slow: a test the durations profile puts far above the rest; only the whole suite runs it (npm test)",

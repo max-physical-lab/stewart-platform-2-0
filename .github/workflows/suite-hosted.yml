@@ -1,9 +1,16 @@
 # The whole pytest suite fanned out over GitHub-hosted arm64 runners (public repo: free, unlimited minutes), off the two 16 GB Macs.
 # Manual only (workflow_dispatch): the nightly and the push gate stay on felix (tests.yml). Nothing here re-implements the repo's rules:
-# the build products are felix main's (never rebuilt in CI) and are judged for this commit by source.assetsfresh, the way
-# tools/test-changed.sh judges them; the shards run the default tier (pyproject.toml addopts, -m 'not slow') split by pytest-split.
+# the build products are never rebuilt in CI: the `fetch` job takes the published release (tools/products-fetch.sh), and only when it has
+# no fresh one does felix main's copy run through `products`; either way they are judged for this commit by source.assetsfresh, the way
+# tools/test-changed.sh judges them. The shards run the default tier (pyproject.toml addopts, -m 'not slow') split by pytest-split.
 #
-#   gh workflow run suite-hosted.yml --ref <branch> -f shards=23
+#   gh workflow run suite-hosted.yml --ref <branch> -f shards=24
+#
+# Shard count (#155: every shard's tests in <= 300 s; we plan for <= 270 s). Measured on hosted run 46959198078 (ubuntu-24.04-arm, 4,527
+# tests in the default tier, commit 429c2256): total test time 6,236 s; the slowest shard 447 s (23 shards, count-split). The durations
+# file is that run's JUnit times (Linux, the runner the split runs on). Simulated with pytest-split's least_duration: 23 shards -> slowest
+# 271 s on the measured set, 277 s on HEAD's set (the 27 test files added since then cost the average); 24 -> 260 s measured, 265 s HEAD.
+# 24 is the smallest count under 270 s on both.
 #
 # A shard that times out or crashes leaves no JUnit file: the report names it missing, it does not pass silently.
 name: suite-hosted
@@ -14,7 +21,7 @@ on:
       shards:
         description: "number of pytest shards, one ubuntu-24.04-arm runner each (1-50)"
         required: false
-        default: "23"
+        default: "24"
         type: string
       ref:
         description: "commit or branch to test (default: the ref the run starts on)"
@@ -39,7 +46,7 @@ jobs:
       - name: Shard numbers
         id: plan
         env:
-          SHARDS: ${{ inputs.shards || '23' }}
+          SHARDS: ${{ inputs.shards || '24' }}
         run: |
           case "$SHARDS" in
             ''|*[!0-9]*) echo "shards must be a number, got '$SHARDS'" >&2; exit 1 ;;
@@ -48,9 +55,56 @@ jobs:
           echo "count=$SHARDS" >> "$GITHUB_OUTPUT"
           echo "groups=[$(seq -s, 1 "$SHARDS")]" >> "$GITHUB_OUTPUT"
 
+  fetch:
+    # #155: the published products (tools/products-fetch.sh: the public `products` release, plain HTTPS) on a hosted runner, so felix is
+    # off the critical path. Fresh for this commit (the same judge as below, source.assetsfresh; placed only when fresh) -> uploaded as the
+    # `products` artifact. No fresh release -> `fresh` stays false and the felix `products` job runs instead; its judge does the cheap
+    # delivery.json rebuild that a release can need. Never a stale product: nothing unjudged leaves this job.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    outputs:
+      fresh: ${{ steps.fetch.outputs.fresh }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install the locked environment
+        run: uv sync --frozen
+
+      - name: Fetch the published products and judge them for this commit
+        id: fetch
+        run: |
+          if sh tools/products-fetch.sh; then
+            echo "fresh=true" >> "$GITHUB_OUTPUT"
+          else
+            # exit 1 (no release, a bad checksum, or not fresh for this commit): the reason is on the lines above; felix judges its copy instead
+            echo "fresh=false" >> "$GITHUB_OUTPUT"
+            echo "no fresh published products for $(git rev-parse --short HEAD): the felix products job runs"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: ${{ steps.fetch.outputs.fresh == 'true' }}
+        with:
+          name: products
+          path: |
+            web/assets
+            cad/out
+          include-hidden-files: true  # web/assets/.provenance.lock is part of the products
+          retention-days: 1
+          if-no-files-found: error
+
   products:
     # felix main's built products, copied (APFS clone, as tests.yml does) into a checkout of the tested ref, then judged there:
     # source.assetsfresh asks whether they are fresh for this commit's sources. Stale: the job fails with the reason, no shard starts.
+    # Runs only when `fetch` found no fresh published release (a failed fetch job counts as none: felix judges its copy).
+    needs: [fetch]
+    if: ${{ always() && !cancelled() && needs.fetch.outputs.fresh != 'true' }}
     runs-on: [self-hosted, felix]
     timeout-minutes: 30
     steps:
@@ -85,8 +139,8 @@ jobs:
   goldens:
     # #81: the per-platform goldens (tests/goldens.py) for the hosted arm64 runner, recorded where they are compared. Commit the uploaded
     # directory as tests/goldens/<key>/. The crankkernel bit-for-bit test runs with -s beside it: its output gives the Linux gap.
-    needs: [products]
-    if: ${{ inputs.regen_goldens }}
+    needs: [fetch, products]
+    if: ${{ always() && !cancelled() && inputs.regen_goldens && ((needs.fetch.result == 'success' && needs.fetch.outputs.fresh == 'true') || needs.products.result == 'success') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     steps:
@@ -126,8 +180,9 @@ jobs:
           if-no-files-found: error
 
   shard:
-    needs: [plan, products]
-    if: ${{ !inputs.regen_goldens }}
+    # the products: the fetch job's when it judged a fresh release (products skipped), else felix's `products` job, which must pass
+    needs: [plan, fetch, products]
+    if: ${{ always() && !cancelled() && !inputs.regen_goldens && needs.plan.result == 'success' && ((needs.fetch.result == 'success' && needs.fetch.outputs.fresh == 'true') || needs.products.result == 'success') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40  # the step cap (1800 s) + its kill-after (120 s) + setup (~20 s) and upload, with 5+ min to spare: see the step
     strategy:
@@ -166,7 +221,8 @@ jobs:
           # (run 46844361970, uncapped) shard 8 took 1534 s of step wall (pytest: 1493.82 s), the slowest healthy one; the others 16.4, 15 and
           # 25.5 min. 1800 s is that plus 266 s (17%). The job limit (40 min) is the cap, its 120 s kill-after, setup (~20 s) and the upload,
           # leaving 5+ min. SIGINT makes pytest write its JUnit report on the way out (checked: exit 124, report written); -k 120 kills it.
-          # No durations file yet, so pytest-split splits by count (its duration-based algorithm falls back to the average)
+          # .test_durations (committed; the hosted runs' JUnit times, #155) packs the shards by least_duration: the planned count's slowest
+          # shard is <= 270 s, the work is measured, not assumed
           timeout --signal=INT --kill-after=120 1800 uv run pytest --splits "$SHARDS" --group "$GROUP" --junitxml="test-results/junit-$GROUP.xml" -q
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
