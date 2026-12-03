@@ -270,6 +270,7 @@ class Clock:
         while (left := end - self.now()) > 0:
             time.sleep(self.wall(left))
 
+
 class Transport(Protocol):
     def read(self, timeout: float) -> bytes: ...  # wall s; b"" on timeout; LinkClosed if the pipe is gone
 
@@ -298,8 +299,7 @@ class SerialTransport:
             self.port = open_serial(device, baud, timeout=0, write_timeout=write_timeout)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
-            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may "
-                                              "drive the G474" if busy else str(e))) from e
+            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may drive the G474" if busy else str(e))) from e
         self.device = device
         self._wrote = time.monotonic()
 
@@ -320,6 +320,10 @@ class SerialTransport:
         try:
             if self.port.write(data) != len(data):
                 raise LinkClosed(f"{self.device}: short write")
+        except TypeError as e:  # pyserial's write selects on `fd`: None means the port was closed under the write (#273), a dead link. Any other TypeError is a bug
+            if getattr(self.port, "fd", 0) is not None:
+                raise
+            raise LinkClosed(f"{self.device}: closed under the write") from e
         except (OSError, ValueError, self._serial.SerialException) as e:
             t1 = time.monotonic()  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
             raise LinkClosed(f"{self.device}: {e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
@@ -385,7 +389,7 @@ class FdTransport:
                 if not ready:
                     raise LinkClosed(f"fd {self.fd}: write stuck")
                 try:
-                    view = view[os.write(self.fd, view):]
+                    view = view[os.write(self.fd, view) :]
                 except BlockingIOError:
                     continue  # (writable by select, no room for the write: wait again, within the timeout)
         except (OSError, ValueError) as e:

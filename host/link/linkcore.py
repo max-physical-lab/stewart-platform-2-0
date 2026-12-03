@@ -45,6 +45,7 @@ SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), what
 
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
+
     def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None, log: EventLog | None, link_timeout: float):
         self.connect, self.calib = connect, calib
         self.clock = clock or Clock()
@@ -81,8 +82,19 @@ class LinkCore:
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
-        self.stats = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0,
-                      "max_gap": 0.0, "write_stall_n": 0, "write_stall_max_ms": 0.0}  # write stalls past WRITE_STALL_S: counted, never a fault
+        self.stats = {
+            "sent": 0,
+            "dropped": 0,
+            "status": 0,
+            "missed": 0,
+            "bad": 0,
+            "bad_q": 0,
+            "losses": 0,
+            "reconnects": 0,
+            "max_gap": 0.0,
+            "write_stall_n": 0,
+            "write_stall_max_ms": 0.0,
+        }  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
         self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
@@ -126,9 +138,13 @@ class LinkCore:
             return True, self.msg, opened
 
     def _drop_pipe(self) -> None:
-        tp, self.tp = self.tp, None
-        if tp is not None:
-            tp.close()
+        """Let the pipe go. Under the write lock: a write in flight (the tick's TARGET, the stop worker's G474 stop) finishes or fails
+        first, so the port is never closed under it (#273: pyserial then raised a TypeError from select on a None fd). A write holds the
+        lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (_write)."""
+        with self.wlock:
+            tp, self.tp = self.tp, None
+            if tp is not None:
+                tp.close()
 
     def _mark_waiting(self, seq: int) -> None:
         self.waiting.add(seq)
@@ -201,6 +217,9 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=self.lock_wait):
             raise LinkBusy(f"write lock held past {self.lock_wait * 1e3:.0f} ms")
+        if self.tp is not tp:  # the pipe was let go (a loss or a close) while this frame waited for the lock: never write to a closed port
+            self.wlock.release()
+            raise LinkClosed("pipe let go before the write")
         rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
@@ -235,8 +254,7 @@ class LinkCore:
         if wait:
             self.waiting.add(seq)
         self._write(self.calib.config(seq))
-        self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign),
-                     turns=list(self.calib.turns))
+        self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign), turns=list(self.calib.turns))
         return seq
 
     def _await_reply(self, seq: int) -> wire.Reply:
