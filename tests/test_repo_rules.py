@@ -123,7 +123,7 @@ def _own_names(cls: ast.ClassDef) -> set[str]:
     return own
 
 
-def _targets(n: ast.AST) -> list[ast.AST]:
+def _targets(n: ast.Assign | ast.AnnAssign) -> list[ast.expr]:
     return list(n.targets) if isinstance(n, ast.Assign) else [n.target]
 
 
