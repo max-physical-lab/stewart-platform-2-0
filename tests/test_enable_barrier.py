@@ -3,9 +3,11 @@ check; between that check and the G474 write there is no I/O; a Stop admitted du
 tests: the Stop is inserted exactly after the check and exactly after the write, by a hook on the double (no sleeps). Each G474 write records the
 function that issued it: the inline stop is `energize_locked` / `begin_enable`, never the command loop's re-stop (`_commands`)."""
 
+from collections.abc import Callable
 import sys
 import threading
 import time
+from typing import Any, cast
 from types import MethodType, SimpleNamespace
 
 import pytest
@@ -32,7 +34,7 @@ class Machine:
     def __init__(self, events, hook=None):
         self.events, self.hook, self.state = events, hook, "stopped"
 
-    on_stop = None  # a callable run after each stop write (a test's event)
+    on_stop: Callable[[], None] | None = None  # a callable run after each stop write (a test's event)
 
     def power(self, action, leg=None):
         caller = sys._getframe(1).f_code.co_name
@@ -51,8 +53,13 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
     """A platform RealLive whose session is the real Session's power halves bound to a stub, with the View and the rules as reads."""
     lock = threading.RLock()
     machine = Machine(events)
-    session = SimpleNamespace(runner=SimpleNamespace(lock=lock, failed=None, mark=lambda: 0), host=SimpleNamespace(trim_frozen=False, cal=None, enc=None),
-                              machine=machine, mode="idle", log=SimpleNamespace(add=lambda *a, **k: None))
+    session = SimpleNamespace(
+        runner=SimpleNamespace(lock=lock, failed=None, mark=lambda: 0),
+        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None),
+        machine=machine,
+        mode="idle",
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
     for name in ("drive_power", "power_rules", "send_power"):
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
@@ -107,7 +114,7 @@ def _g474(events) -> list:
 
 def _after(events, mark) -> list:
     i = events.index(mark)
-    return events[i + 1:]
+    return events[i + 1 :]
 
 
 def test_a_stop_after_the_check_leaves_the_drives_stopped_with_the_inline_stop_under_the_lock(monkeypatch):
@@ -216,8 +223,9 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
             after_check()
 
     live = SimpleNamespace(stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None)))
-    eng = SimpleNamespace(machine="emu:crank", m=machine, clock=SimpleNamespace(now=lambda: 0.0), stop_pending=lambda: False,
-                          enabling=None, task=None, held_deg=None, log=lambda *a, **k: None, ramp_deg=None, c_deg=None)
+    eng = SimpleNamespace(
+        machine="emu:crank", m=machine, clock=SimpleNamespace(now=lambda: 0.0), stop_pending=lambda: False, enabling=None, task=None, held_deg=None, log=lambda *a, **k: None, ramp_deg=None, c_deg=None
+    )
     eng._stopped_since = MethodType(Engine._stopped_since, eng)
     eng.begin_enable = MethodType(Engine.begin_enable, eng)
     eng.check_stop = check_stop
@@ -249,7 +257,7 @@ def test_crank_a_stop_after_the_check_is_stopped_inline(monkeypatch):
     holder.update(live=live, eng=eng)
     epoch = live.stops.epoch
     with pytest.raises(Refused, match="stopped again"):
-        rigverbs.crank_power(eng, "enable", None, epoch)
+        rigverbs.crank_power(cast(Any, eng), "enable", None, epoch)
     g = _g474(events)
     assert [a for a, _ in g] == ["stop", "enable", "stop"], g
     assert g[1] == ("enable", "begin_enable") and g[2] == ("stop", "begin_enable"), g
@@ -272,7 +280,7 @@ def test_crank_a_stop_after_the_write_is_stopped_inline(monkeypatch):
     eng, live, machine = _crank(monkeypatch, events, after_write=after_write)
     holder.update(live=live, eng=eng)
     with pytest.raises(Refused, match="stopped again"):
-        rigverbs.crank_power(eng, "enable", None, live.stops.epoch)
+        rigverbs.crank_power(cast(Any, eng), "enable", None, live.stops.epoch)
     g = _g474(events)
     assert g[0] == ("enable", "begin_enable") and ("stop", "begin_enable") in g[1:], g
     assert all(a == "stop" for a, _ in g[1:]), f"energized after the stop: {g}"
