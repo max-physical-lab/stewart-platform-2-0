@@ -10,6 +10,7 @@ The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the
 
 from __future__ import annotations
 
+import time
 from functools import partial
 from types import SimpleNamespace
 
@@ -111,7 +112,16 @@ def _stage_trim(eng: Engine, leg: int, deg: float):
     held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
     theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
     return SimpleNamespace(
-        base=s.calib, z=z, dq=dq, leg=leg, deg=deg, c_deg=eng.c_deg.copy(), theta0=theta0, prev_zero=tuple(float(z) for z in s.calib.zero), zero_seen=eng.zero_deg.copy(), reason=f"trim id{leg + 1} {deg:+g}"
+        base=s.calib,
+        z=z,
+        dq=dq,
+        leg=leg,
+        deg=deg,
+        c_deg=eng.c_deg.copy(),
+        theta0=theta0,
+        prev_zero=tuple(float(z) for z in s.calib.zero),
+        zero_seen=eng.zero_deg.copy(),
+        reason=f"trim id{leg + 1} {deg:+g}",
     )
 
 
@@ -141,15 +151,32 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
 
 
 def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin: dict) -> None:
-    """The file's zero goes back to `prev_zero_rad` (crank deg) after a trim was voided: a store write of its own (the rev moved twice), and the
-    session adopts the rolled-back calibration, so the next write does not conflict with the one it made."""
+    """The file's zero goes back to `prev_zero_rad` (crank rad: the floats the file held before the trim, so the rollback writes the same bytes;
+    #212, not a round trip through degrees) after a trim was voided: a store write of its own (the rev moved twice), and the session adopts the
+    rolled-back calibration, so the next write does not conflict with the one it made."""
     s = eng.s
-    try:
-        rolled = save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin)
-    except Conflict as e:
-        raise _conflict(e) from e
+    rolled = _undo(eng, "trim", lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin))
     with eng.lock:
         s.calib = eng.m.calib = rolled
+
+
+UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
+
+
+def _undo(eng: Engine, what: str, write) -> calmodel.Calib:
+    """The undo of a write a Stop voided (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
+    the file keeps the voided value: the machine is held (Enable refused until the calibration is reloaded) and the answer says so. It never
+    answers 'retry': the voided value is on disk, and a retry of the command would stack on it."""
+    for k in range(UNDO_TRIES):
+        try:
+            return write()
+        except Conflict as e:
+            if e.kind == "locked" and k < UNDO_TRIES - 1:
+                time.sleep(UNDO_WAIT)
+                continue
+            eng.m.hold_enable = f"cal_pending: a Stop-voided {what} is in the file (its undo was refused: {e})"
+            raise Refused(f"a Stop came during the {what}'s write and its undo could not be written: the file keeps the voided value, Enable is held: reload the calibration") from e
+    raise AssertionError("unreachable")
 
 
 def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None, epoch: int | None = None) -> str:
@@ -196,8 +223,10 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
 
 def _roll_back_current(eng: Engine, written: calmodel.Calib, base: calmodel.Calib, origin: dict | None) -> None:
     """The file's current goes back to the one it had (a store write of its own), and the session adopts it."""
-    try:
-        doc = calibio.store_write(
+    doc = _undo(
+        eng,
+        "current",
+        lambda: calibio.store_write(
             written,
             "host:current",
             "current rolled back: a Stop came during its write",
@@ -205,9 +234,8 @@ def _roll_back_current(eng: Engine, written: calmodel.Calib, base: calmodel.Cali
             ("current_ma",),
             lock_timeout=LOCK_WAIT_S,
             origin=origin or origin_of("current", verb="calrun.current"),
-        )
-    except Conflict as e:
-        raise _conflict(e) from e
+        ),
+    )
     with eng.lock:
         eng.s.calib = eng.m.calib = calibio.adopt(written, doc, written.zero)
 
