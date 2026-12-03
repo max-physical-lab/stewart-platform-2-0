@@ -162,3 +162,18 @@ def test_a_turn_in_the_calibration_is_not_a_landing_failure_but_a_residue_is():
     bad = {x["name"] for x in lines if not x["ok"]}
     assert "ID 3 (leg 2) at landing" not in bad, bad
     assert bad == {"ID 5 (leg 4) at landing"}, bad
+
+
+def test_the_esp_link_line_warns_when_absent_or_silent_and_passes_with_its_rate_when_fresh():
+    from host.calrun.wiring import esp_line
+    from host.link import wire
+
+    def h(aux):
+        return wire.HealthMsg(0, 0, 0, 0, 0, 0, (0, 0), (0, 0), (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, (0,) * 6, 0, 0, (0,) * 6, 0, aux)
+
+    assert esp_line([])["warn"] and esp_line([(0.0, h(None))])["value"].startswith("this firmware has no ESP link")
+    never = esp_line([(0.0, h((0, 0, 0, 0, 0, 0, wire.AUX_NEVER)))])
+    assert never["ok"] and never["warn"] and "GPIO10" in never["wire"]
+    assert esp_line([(0.0, h((9, 9, 0, 0, 0, 9, 5000)))])["value"].startswith("silent 5.0 s")
+    fresh = esp_line([(0.0, h((100, 10, 0, 0, 0, 10, 5))), (1.0, h((1100, 60, 1, 1, 2, 62, 8)))])
+    assert fresh["ok"] and not fresh["warn"] and fresh["value"].startswith("good 60 (50/s), bad 1, uart errors 1, missed 2, last seq 62")

@@ -19,7 +19,7 @@ import numpy as np
 from host.cal.bringup_steps import H5_PASS
 from host.calrun.canpoll import STILL_DEG
 from host.link.fwcfg import const, drive_can_buses
-from host.link.wiremsg import N, RATIO
+from host.link.wiremsg import AUX_NEVER, N, RATIO
 
 WINDOW_S = 1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
 POLLS = 10  # reads over the window: one HEALTH frame (10 Hz) is seen by at least one of them
@@ -179,6 +179,27 @@ def _bus_error_lines(buses: list[dict], frames: list) -> list[dict]:
     return lines
 
 
+ESP_FRESH_MS = 1000  # the ESP32-C3 sends a line every 20 ms (firmware/esp32c3-link): silent for a second is not linked
+
+
+def esp_line(frames: list) -> dict:
+    """The ESP32-C3 link on USART3 (HEALTH aux, firmware/g474/core/fw_aux.h). Optional hardware: a warning, never a failure."""
+    name, expect = "ESP link (USART3)", f"a good line within {ESP_FRESH_MS} ms"
+    aux = [(t, m.aux) for t, m in frames if m.aux is not None]
+    if not aux:
+        why = "no HEALTH frame in the window" if not frames else "this firmware has no ESP link (HEALTH without the aux tail)"
+        return line(name, True, why, expect, warn=True)
+    (t0, a0), (t1, a1) = aux[0], aux[-1]
+    _, good, bad, uart_err, gaps, last_seq, age_ms = a1
+    rate = (good - a0[1]) / (t1 - t0) if t1 > t0 else None
+    value = f"good {good}" + (f" ({rate:.0f}/s)" if rate is not None else "") + f", bad {bad}, uart errors {uart_err}, missed {gaps}, last seq {last_seq}"
+    if age_ms == AUX_NEVER:
+        return line(name, True, "nothing heard since boot", expect, "ESP GPIO10 (TX) to G474 B11 (RX), a common GND, the ESP powered", warn=True)
+    if age_ms > ESP_FRESH_MS:
+        return line(name, True, f"silent {age_ms / 1000:.1f} s; {value}", expect, "the ESP reset or lost power, or its TX wire came loose", warn=True)
+    return line(name, True, value, expect)
+
+
 def landing_of(doc: dict) -> dict | None:
     """The rest pose the bring-up recorded (the calibration file's `homing` section, host/link/calmodel.py: host q in deg, and its spread), or None while the section lacks it."""
     h = doc.get("homing") or {}
@@ -256,6 +277,7 @@ def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, l
         if silent[i] is not None:
             lines.append(_drive_line(i, ids[i], _bus_of(buses, ids[i]), silent[i], msg1, frames, tripped, seconds))
     lines += _bus_error_lines(buses, frames)
+    lines.append(esp_line(frames))
     lines += landing_lines(landing, st1, buses, ids, qs_of(samples))
     return lines
 
