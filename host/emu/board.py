@@ -95,7 +95,10 @@ def build(
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True)))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
-    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr), app, calib, err, None, kw)
+    world = SettingsWorld(
+        abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr, believed=IDENTITY.legmap
+    )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
+    board = Board(world, app, calib, err, None, kw)
     if booted:
         bring_up(board)
     return board

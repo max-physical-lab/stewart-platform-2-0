@@ -22,7 +22,7 @@ SELECTED_BY = (
 from host.machine.timing import DELIVERY, VERSION
 from source.closure import code_fingerprint, imports
 
-PIN = (1, "5a9b6c2bc5d61fb8")  # (VERSION, the closure's code fingerprint) when VERSION was last decided (12-03: VERSION replaces the per-file code term)
+PIN = (1, "188abddf8a0808d1")  # (VERSION, the closure's code fingerprint) when VERSION was last decided (12-03: VERSION replaces the per-file code term)
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

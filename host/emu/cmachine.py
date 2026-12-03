@@ -68,7 +68,7 @@ class CMachine:
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
-        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, addr=addr, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
+        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
         self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))

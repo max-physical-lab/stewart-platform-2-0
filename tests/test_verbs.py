@@ -50,6 +50,7 @@ DELIBERATE = {
             ("cal", "diff"),
             ("cal", "job"),
             ("cal", "next"),
+            ("cal", "wiring"),
             SHADOW_ON,
             SHADOW_OFF,
             ("ladder", "status"),

@@ -38,6 +38,8 @@ class Clock:
 
 
 class FakeMachine:
+    has_firmware = False  # (no HEALTH frames: the simulated poll reads the CAN counters from the app only)
+
     def __init__(self, sess):
         self.sess = sess
 

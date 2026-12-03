@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from host.session import leasing
 from host.calrun import calreads, calwrites, skipapply
+from host.cal import calib as _calib
 from host.cal import zerogate
 from host.cal.calstore import origin_of
 from host.calrun import calrecord
+from host.calrun.runfiles import session_of
+from host.link.calmodel import CalibrationError
 
 
 def read(live, page, msg: dict) -> None:
@@ -28,9 +31,6 @@ def wiring(live) -> dict:
     """cal wiring (free): the wiring check (host/calrun/wiring.py) of the served machine against the calibration file: reads for a second,
     commands nothing and writes nothing. It blocks for that second, as the CAN poll does (calrecord.can)."""
     from host.calrun import wiring as W  # lazy: the check's module reads the firmware headers
-    from host.cal import calib as _calib
-    from host.calrun.runfiles import session_of
-    from host.link.calmodel import CalibrationError
 
     s = session_of(live)
     try:

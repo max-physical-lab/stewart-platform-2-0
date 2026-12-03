@@ -177,7 +177,7 @@ def _bus_error_lines(buses: list[dict], frames: list) -> list[dict]:
 
 
 def landing_of(doc: dict) -> dict | None:
-    """The rest pose the bring-up recorded (calibration.json `homing`: host q in deg, and its spread), or None while the section lacks it."""
+    """The rest pose the bring-up recorded (the calibration file's `homing` section, host/link/calmodel.py: host q in deg, and its spread), or None while the section lacks it."""
     h = doc.get("homing") or {}
     if "landing_deg" not in h:
         return None

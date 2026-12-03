@@ -39,6 +39,7 @@ class World:
         clocks,
         fw=None,
         addr=None,
+        believed=None,
         plant: Callable[[Record], Plant] | None = None,
         log: Record | None = None,
         jitter: tuple[float, float] | None = None,
@@ -47,7 +48,8 @@ class World:
     ):
         """fw: the firmware object (default: the bare core; tests/g474c/appworld.py gives the whole app over USB bytes);
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
-        world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). jitter: (sigma s, tail share) of a drive's reply
+        world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). believed: the legmap the firmware's CONFIG
+        holds (the ID it takes each leg to be; default: addr, a correctly wired machine). jitter: (sigma s, tail share) of a drive's reply
         time past its tick (None: none, the parity worlds'); see `_late`. keep: the newest entries each record keeps (host/emu/record.py;
         None: every one)."""
         self.log: Record = record(keep) if log is None else log
@@ -56,6 +58,7 @@ class World:
         self.wlog: Record = record(keep)
         tap(self.buses, self.wlog)
         self.addr = list(addr) if addr else list(range(1, N + 1))
+        self.believed = list(believed) if believed else list(self.addr)
         self.sent: Record = record(keep)  # (bus, address, command byte) of every frame the firmware sent
         self.fw = fw or c.FwC(0.0)
         if cal is not None:
@@ -95,9 +98,9 @@ class World:
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
-            # the firmware takes a reply by the ID it came from: under its CONFIG's identity legmap (ID k = its leg k-1) that ID is the leg
-            # the reply is for, so a swapped `addr` makes the reply name the wrong leg, as the bench's would
-            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, self.addr[leg] - 1, frame, tr))
+            # the firmware takes a reply as the leg its CONFIG says that drive ID is (`believed`): a swapped `addr` under a CONFIG that still
+            # says identity makes the reply name the wrong leg, as the bench's would
+            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, self.believed.index(self.addr[leg]), frame, tr))
             # (no bus_busy here: the board learns of a reply only at its last bit, in can_rx; the wire's busy mark is the core's to set)
 
         return served
