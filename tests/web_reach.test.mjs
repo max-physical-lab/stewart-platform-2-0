@@ -5,7 +5,7 @@
 // javascript:, data:, frame, base, iframe, embed, object and a meta refresh to javascript:.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,11 +31,12 @@ async function cruiseTree(baseDir, forbidden = CFG.forbidden) {
   const { output } = await cruise(['web'], { validate: true, baseDir, ruleSet: { forbidden }, doNotFollow, moduleSystems, preserveSymlinks, output: { type: 'json' } }, enhancedResolveOptions);
   return output;
 }
-/** Temporary tree: files {path: text} plus .hwc-web, a link to the kit's directory as the repo has it. */
+/** Temporary tree: files {path: text} plus .hwc-web, a link to the kit's directory as the repo has it, and web/vendor linked to the repo's vendored three. */
 function tree(files) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'reach-')));
   for (const [p, text] of Object.entries(files)) { mkdirSync(dirname(join(dir, p)), { recursive: true }); writeFileSync(join(dir, p), text); }
   symlinkSync(HWC, join(dir, '.hwc-web'));
+  symlinkSync(join(ROOT, 'web', 'vendor'), join(dir, 'web', 'vendor'));
   return dir;
 }
 /** The reached modules: web/main.js and every web/shared and web/look module, and what the cruised graph reaches from them. */
@@ -46,8 +47,21 @@ function reached(o) {
   for (const s of seen) for (const d of deps.get(s) ?? []) if (deps.has(d.resolved)) seen.add(d.resolved);
   return seen;
 }
-/** A bare name the walk may leave unresolved: an importmap key (or a `prefix/`) that maps to an https URL, i.e. the CDN's. */
-const bare = (m, imports) => Object.entries(imports).some(([k, url]) => (k.endsWith('/') ? m.startsWith(k) : m === k) && /^https:\/\//.test(url));
+/**
+ * A bare name the walk may leave unresolved: an importmap key (or a `prefix/`) whose target is either an https URL (a CDN) or a
+ * root-absolute path under /vendor/ that names an existing file in the tree's web/vendor (the vendored copy, checked on disk).
+ * Anything else, an unmapped name included, stays a violation.
+ */
+function bare(m, imports, webDir) {
+  return Object.entries(imports).some(([k, url]) => {
+    if (!(k.endsWith('/') ? m.startsWith(k) : m === k)) return false;
+    if (/^https:\/\//.test(url)) return true;
+    if (!url.startsWith('/vendor/')) return false;
+    const vendor = join(webDir, 'vendor');
+    const file = join(webDir, url, k.endsWith('/') ? m.slice(k.length) : '');
+    return file.startsWith(`${vendor}${sep}`) && existsSync(file) && statSync(file).isFile();
+  });
+}
 
 /** Every ESTree node under n, pre-order: a plain recursion. */
 function* walk(n) {
@@ -91,7 +105,7 @@ async function findings(baseDir, imports = IMPORTS) {
   for (const s of reached(o)) {
     for (const d of deps.get(s) ?? []) {
       if (ABSOLUTE.test(d.module)) out.push(`${s} -> ${d.module} (root-absolute or URL specifier)`);
-      else if (d.couldNotResolve && !bare(d.module, imports)) out.push(`${s} -> ${d.module} (does not resolve, or is not an https name in the importmap)`);
+      else if (d.couldNotResolve && !bare(d.module, imports, join(baseDir, 'web'))) out.push(`${s} -> ${d.module} (does not resolve, or is not an https name in the importmap)`);
     }
     const abs = resolve(baseDir, s);
     if (!existsSync(abs) || abs.split(sep).includes('node_modules')) continue; // a bare name is no file; node_modules is never followed
@@ -114,7 +128,7 @@ test('the pattern is the kit’s real location: the rule with from = control/pag
   const { summary: { violations } } = await cruiseTree(ROOT, [rule]);
   assert.ok(violations.some((v) => v.to.includes('/ui/')), `no kit violation: ${JSON.stringify(violations.map((v) => v.to))}`);
 });
-test('legal reach: the control page (not a root) may import the kit; a bare CDN name (three) is no violation; a template, comment, regex or string may name Worker', async () => {
+test('legal reach: the control page (not a root) may import the kit; a bare name vendored under web/vendor (three) is no violation; a template, comment, regex or string may name Worker', async () => {
   const dir = tree({
     'web/main.js': 'export {};', 'web/control/page.js': "import 'hwc/ui/index.js';", 'web/shared/ok.js': "import 'three';",
     'web/look/text.js': "// new Worker(u)\nexport const s = `new Worker(${u})`, t = 'Worker failed', re = /new Worker/;",
@@ -165,6 +179,8 @@ for (const [why, files] of Object.entries(BROKEN)) {
 for (const [why, imports, name] of [
   ['a relative path', { three: './local/three.js' }, 'three'],
   ['an http (not https) URL', { 'three/addons/': 'http://cdn.example.test/jsm/' }, 'three/addons/x.js'],
+  ['a vendor path with no file behind it', { three: '/vendor/three/build/missing.js' }, 'three'],
+  ['a vendor path that escapes web/vendor', { 'three/addons/': '/vendor/three/examples/jsm/' }, 'three/addons/../../../../../../etc/passwd'],
 ]) {
   test(`the importmap's bare names: ${name} mapped to ${why} is refused`, async () => {
     const dir = tree({ 'web/main.js': 'export {};', [BAD]: `import '${name}';` });
@@ -177,7 +193,7 @@ test('the .hwc-web guard: a missing link fails with the one fix (the config’s 
 
 // (2) The HTML loading surface: pinned for the real page; refused for the elements and attributes that can load or run code.
 const SURFACE = ['link[rel=icon] href=./icon.svg', 'link[rel=stylesheet] href=/hwc/look/tokens.css', 'script[type=importmap] inline', 'script[type=module] src=./main.js'];
-const IMPORTMAP = { imports: { three: 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/', 'hwc/': '/hwc/' } };
+const IMPORTMAP = { imports: { three: '/vendor/three/build/three.module.js', 'three/addons/': '/vendor/three/examples/jsm/', 'hwc/': '/hwc/' } };
 const attr = (el, n) => el.attrs.find((a) => a.name === n)?.value;
 const elements = (node) => (node.content ?? node).childNodes ? [...(node.content ?? node).childNodes].flatMap((k) => (k.tagName ? [k, ...elements(k)] : elements(k))) : [];
 const REFUSED_ELEMENTS = ['base', 'iframe', 'embed', 'object', 'frame'];
