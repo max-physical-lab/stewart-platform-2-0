@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # the page replays the whole first-parent history
-      - uses: max-physical-lab/codemap@ae2eea3e82032bc3bfc963160389b5b844a5c345 # codemap main
+      - uses: max-physical-lab/codemap@16476aa3918f7fa724a4f95fad942e951ce01bf2 # codemap main
         with:
           config: .github/codemap.toml
           output: _site

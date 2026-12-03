@@ -38,4 +38,4 @@ paths = ["host/emu", "firmware", "plant", "hw"]
 [[zone]]
 id = "around"
 caption = "5 · AROUND IT  周邊"
-paths = ["tests", "tools", "deploy", "core", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs"]
+paths = ["tests", "tools", "deploy", "core", "design", "docs", ".dependency-cruiser.cjs", ".dependency-cruiser.control.cjs", "eslint.config.mjs"]
