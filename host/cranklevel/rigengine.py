@@ -11,6 +11,7 @@ an exception. A run's file (host/tapes/tape.py) gets every tick; its stat (host/
 from __future__ import annotations
 
 import threading
+from collections.abc import Callable
 from typing import Any
 
 import numpy as np
@@ -169,6 +170,8 @@ class Engine:
         self.enabling, self.task, self.held_deg = self.clock.now(), "enabling", None
 
     def _stopped_since(self, epoch: int) -> bool:
+        if self.check_stop is None:  # no served admission (tests): nothing to have stopped
+            return False
         try:
             self.check_stop(epoch)
         except ValueError:
@@ -199,9 +202,9 @@ class Engine:
 
     on_install = None  # the served rig's install hook (realbuild.attach: the Stop's freeze thaws through it); None: nothing thaws
     # The Stop admission, as the served rig wires it (realbuild.attach): an Enable checks it (round 19 #219). None: no served admission (tests).
-    stop_epoch = None  # () -> int: the Stop count now
+    stop_epoch: Callable[[], int] | None = None  # () -> int: the Stop count now
     check_stop = None  # (epoch) -> None: ValueError if a Stop came since that count
-    stop_pending = None  # () -> bool: a Stop is admitted but not yet applied
+    stop_pending: Callable[[], bool] | None = None  # () -> bool: a Stop is admitted but not yet applied
     # The attributes an Engine owns, declared here so a new one is a decision (tests/test_crank_install_choke.py checks every write under host/ against
     # these two lists). DRIVE_STATE: an install writes a value into these, a stop or a release clears them; each write goes through an enumerated
     # install. NON_DRIVE_STATE: everything else the Engine assigns, and what the crank modules write on it (settle_error).
