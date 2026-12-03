@@ -106,8 +106,7 @@ def test_offline_writes_the_report_to_the_state_dir(world):
 
 def test_no_gh_on_the_path_writes_the_report(world):
     jq = shutil.which("jq")
-    if jq is None:
-        pytest.skip("jq is the wrapper's own prerequisite; the reporter reads the fatal line with it")
+    assert jq is not None, "jq is missing: brew install jq (the reporter reads the fatal line with it; the wrapper needs it too)"
     only = world["tmp"] / "onlyjq"
     only.mkdir()
     (only / "jq").symlink_to(jq)

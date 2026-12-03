@@ -9,7 +9,6 @@ import shutil
 import subprocess
 
 import numpy as np
-import pytest
 
 from core import paths
 from host.base import currents
@@ -50,8 +49,7 @@ def test_the_host_silence_budget_is_the_firmwares_usb_fault():
 def test_the_firmware_refusals_quote_the_header_numbers():
     """fw_config.c builds its refusals from FW_MAX_TURNS and FW_CURRENT_MA_* (FW_STR): the preprocessed text must carry the same numbers."""
     cc = shutil.which("cc")
-    if cc is None:
-        pytest.skip("no C compiler: the refusals' text cannot be preprocessed")
+    assert cc is not None, "no C compiler: install the Xcode command line tools (xcode-select --install); the refusals' text is preprocessed with it"
     out = subprocess.run([cc, "-E", "-P", "-I", str(CORE), str(CORE / "fw_config.c")], capture_output=True, text=True, check=True).stdout
     messages = {"".join(re.findall(r'"([^"]*)"', args)) for args in re.findall(r'refuse\(f, ((?:"[^"\n]*"\s*)+)\)', out)}
     turns, lo, hi = int(const("MAX_TURNS")), int(const("CURRENT_MA_MIN")), int(const("CURRENT_MA_MAX"))
@@ -75,11 +73,9 @@ def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
     """FW_REPLY_C is a macro with arithmetic (const() reads numbers only): the header is compiled and its value compared exactly with
     hw/drive.py's REPLY_PROC, without fp contraction (the header's own rule)."""
     cc = shutil.which("cc")
-    if cc is None:
-        pytest.skip("no C compiler: the header's macros cannot be evaluated")
+    assert cc is not None, "no C compiler: install the Xcode command line tools (xcode-select --install); the header's macros are evaluated with it"
     src = tmp_path / "probe.c"
-    src.write_text('#include <stdio.h>\n#include "fw_cfg.h"\n'
-                   'int main(void) { printf("%.17g\\n", FW_REPLY_C); return 0; }\n')
+    src.write_text('#include <stdio.h>\n#include "fw_cfg.h"\nint main(void) { printf("%.17g\\n", FW_REPLY_C); return 0; }\n')
     exe = tmp_path / "probe"
     subprocess.run([cc, "-ffp-contract=off", "-I", str(CORE), str(src), "-o", str(exe)], check=True, capture_output=True)
     got = float(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
