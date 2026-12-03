@@ -18,6 +18,7 @@ import tomllib
 from pathlib import Path
 
 from tests.cite_guard import CODE_SUFFIXES, Index, stale_in
+from tests.helpers import tracked
 
 ROOT = Path(__file__).resolve().parent.parent
 MAX_LINES = 500  # was 300 until 2026-11-30: 82 files sat at 250–300 and classes were cut into mixins to fit
@@ -41,15 +42,6 @@ def hwc_web() -> Path:
     """hwc's browser modules, resolved as every consumer does (`hwc path web`: lint.sh's .hwc-web link, the node resolver)."""
     out = subprocess.run([str(Path(sys.executable).parent / "hwc"), "path", "web"], capture_output=True, text=True, check=True).stdout
     return Path(out.strip())
-
-
-VENDORED = "web/vendor/"  # third-party code copied verbatim (tools/vendor-three.sh, hashed in SHA256SUMS): not ours to split or cite-check
-
-
-def tracked(*suffixes: str) -> list[str]:
-    """The repo's own files with these suffixes (vendored code excluded)."""
-    out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [f for f in out.splitlines() if f.endswith(suffixes) and not f.startswith(VENDORED) and (ROOT / f).is_file()]
 
 
 def lines(path: str) -> int:

@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import io
 import re
-import subprocess
 import tokenize
 from pathlib import Path
+
+from tests import helpers
 
 ROOT = Path(__file__).resolve().parent.parent
 SELF = "tests/test_plan_ids.py"
@@ -39,8 +40,7 @@ ALLOW_PAIRS: dict[tuple[str, str], str] = {
 
 
 def tracked() -> list[str]:
-    out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [f for f in out.splitlines() if f.endswith(SUFFIXES) and f != SELF and (ROOT / f).is_file()]
+    return [f for f in helpers.tracked(*SUFFIXES) if f != SELF]  # the repo's own files: vendored code is not ours to scan
 
 
 def comment_lines(path: str, text: str) -> list[tuple[int, str]]:
@@ -78,9 +78,7 @@ def hits() -> list[tuple[str, int, str]]:
 
 def test_no_plan_ids_in_comments_or_messages() -> None:
     found = hits()
-    assert not found, "plan ids in comments or strings (say what the code does; a commit sha for history): " + "; ".join(
-        f"{f}:{n} {tok}" for f, n, tok in found
-    )
+    assert not found, "plan ids in comments or strings (say what the code does; a commit sha for history): " + "; ".join(f"{f}:{n} {tok}" for f, n, tok in found)
 
 
 def _seen() -> set[tuple[str, str]]:
