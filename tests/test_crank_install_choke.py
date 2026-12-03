@@ -177,7 +177,7 @@ DRIVE_STATE_WRITERS = {
     ("host/cranklevel/rigengine.py", "stream_target"),
     ("host/safety/recover.py", "begin"),  # recover's install sets recovering; installed() follows it in rigverbs.run (the choke)
     ("host/safety/recover.py", "step"),  # the climb sets recovering
-    ("host/calrun/calwrites.py", "trim"),  # a calibration trim's ramp: refused while a Stop froze the trim (trim_check), no thaw
+    ("host/calrun/calwrites.py", "_publish_trim"),  # a calibration trim's ramp install (#230: staged in trim, published under eng.lock after the Stop check)
 }
 
 
