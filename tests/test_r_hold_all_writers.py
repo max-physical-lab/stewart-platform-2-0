@@ -186,10 +186,12 @@ def _crank_settle(e):
 
 
 def _crank_fold(e):
-    """The whole-turn fold runs on the tick, under the engine's lock (rigfold.fold_zero's docstring): the tick takes it, as it does. Returns
-    the calibration rev it left, so the test can see that the fold wrote."""
+    """The whole-turn fold starts on the tick, under the engine's lock: only its Stop runs there (rigfold.fold_zero's docstring). Its relabel
+    runs on the fold's worker, outside the lock (#255), so the test waits for the worker, as the tick would not. Returns the calibration rev
+    it left, so the test can see that the fold wrote."""
     with e.lock:
         rigfold.fold_zero(e, [0])
+    rigfold.wait(e)
     return e.s.calib.rev
 
 
@@ -206,9 +208,8 @@ CRANK = {
 # fold's ordering and needs its own review). The settle is strictly over (326 to 370 ms); the fold straddles the bound, so its mark is not
 # strict. A fixed writer XPASSes: the settle's mark is strict, so it then fails the run until the mark is removed.
 OVER_BOUND = {
-    "crank_settle": "#254: the Stop's settle writes the zero under R (341 ms with the 0.3 s store stall)",
-    "rigfold_fold": "#255: the whole-turn fold's journal file locks run under R (39 to 60 ms across runs, 12 fcntl round-trips): at the bound",
-}
+    "crank_settle": "#254: the Stop's settle writes the zero under R (341 ms with the 0.3 s store stall)"
+}  # (#255 fixed: the whole-turn fold's relabel runs on its worker outside R; the fold's R part is its Stop, O(1))
 
 
 @pytest.mark.usefixtures("cal_file")

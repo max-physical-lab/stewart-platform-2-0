@@ -14,6 +14,7 @@ from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.calrun import calwrites
 from host.base.refused import Refused
+from host.cranklevel import rigfold
 from host.cranklevel.rigengine import Engine, fold_zero
 from host.served.realrun import LoopStats
 from tests import calfixtures
@@ -162,6 +163,7 @@ def test_a_fold_with_no_zero_writer_stops_and_says_why(tmp_path, cal_file):
     e.persist_zero = None
     before = file_of(cal_file)
     fold_zero(e, [0])
+    rigfold.wait(e)  # (the fold's relabel and Enable run on its worker: #255)
     assert e.task.startswith("fold failed (stopped): no zero writer")
     assert file_of(cal_file) == before
 
@@ -183,6 +185,7 @@ def test_fold_commit_clears_trim_pending(tmp_path, cal_file, monkeypatch):
 
     monkeypatch.setattr(rezero, "rezero", fake_rezero)
     fold_zero(e, [0])
+    rigfold.wait(e)  # (the fold's relabel and Enable run on its worker: #255)
     doc = file_of(cal_file)
     assert "trim_pending" not in doc and e.m.state == "on"  # (the fold ends with an Enable, as before)
     assert float(np.abs(e.zero_deg).max()) == pytest.approx(0.0, abs=1e-9)
@@ -244,6 +247,7 @@ def test_failed_fold_does_not_loop(tmp_path, cal_file, monkeypatch):
     monkeypatch.setattr(rezero, "rezero", failing_rezero)
     rev0 = file_of(cal_file)["rev"]
     _step(e)
+    rigfold.wait(e)  # (the fold's relabel runs on its worker: #255)
     assert m.state == "stopped" and e.task.startswith("fold failed") and e.c_deg is None
     for _ in range(5):
         _step(e)  # stopped: the off-state tick, which never folds

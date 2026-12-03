@@ -44,6 +44,7 @@ def test_a_stop_admitted_during_the_fold_refuses_its_enable():
 
     eng.persist_zero = persist
     rigfold.fold_zero(eng, [0])
+    rigfold.wait(eng)  # (the relabel and the Enable run on the fold's worker, outside the tick's lock: #255)
     assert ("enable", None) not in m.powers, "the fold re-enabled the machine after a Stop"
     assert eng.task.startswith("folded; enable refused")
 
@@ -52,6 +53,7 @@ def test_an_undisturbed_fold_enables_as_before():
     m, eng, _ = _rig()
     eng.persist_zero = lambda e, legs, th: None
     rigfold.fold_zero(eng, [0])
+    rigfold.wait(eng)  # (the relabel and the Enable run on the fold's worker, outside the tick's lock: #255)
     assert ("enable", None) in m.powers
 
 
