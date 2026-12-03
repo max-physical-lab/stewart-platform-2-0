@@ -1,4 +1,4 @@
-// Size: 149 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// Size: 150 lines, at the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
 // wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
 // card's sender, gate and two-press arming as parameters. powerView, the pure part, sits above the card.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
@@ -19,6 +19,7 @@ import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
 import { makeReboot } from './power/reboot.js';
 import { makeLanding } from './power/landing.js';
+import { BOOTING, CLEARING, ENABLING, FAULT, OFF, ON, STOPPED_STATE } from './gate/powerstate.js';
 
 export { ARM_MS };
 // the reason a lock shows when the host gave none (a host word that is empty, or a code it has no word for)
@@ -28,16 +29,16 @@ const NO_REASON = 'not available now';
 export function powerView(p) {
   const tripped = p.drives.some((d) => d === 'tripped');
   switch (p.state) {
-    case 'booting': return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
-    case 'off': return tripped ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
+    case BOOTING: return { text: 'booting', tone: 'cool', say: 'configuring the drives, finding where each crank lies' };
+    case OFF: return tripped ? { text: 'off', tone: 'hot', say: 'drives disabled; a leg is still tripped: Clear it, then Enable' }
       : { text: 'off', tone: 'cool', say: 'Enable holds the platform here, then pick a mode. Off: it rests where it fell.' };
-    case 'enabling': return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
-    case 'on': return { text: 'on', tone: 'fine', say: `the host drives it: ${show(words.f5Hz)} Hz crank angles` };
-    case 'stopped': return { text: 'stopped', tone: 'hot',
+    case ENABLING: return { text: 'enabling', tone: 'hot', say: 'each drive: zero here, enable, hold here' };
+    case ON: return { text: 'on', tone: 'fine', say: `the host drives it: ${show(words.f5Hz)} Hz crank angles` };
+    case STOPPED_STATE: return { text: 'stopped', tone: 'hot',
       say: 'braked and holding (F7). Enable resumes from here; Release lets it down' };
-    case 'clearing': return { text: 'clearing', tone: 'hot',
+    case CLEARING: return { text: 'clearing', tone: 'hot',
       say: `the tripped drive re-enables itself ${show(words.clearWait, 1)} s after 0x3D, then is zeroed where it stands (or disabled again, from off)` };
-    case 'fault': return { text: 'fault', tone: 'alarm',
+    case FAULT: return { text: 'fault', tone: 'alarm',
       say: `${p.fault ?? 'fault'}; the other legs hold. Clear a stall trip, or Release (then Enable)` };
     default: return { text: p.state, tone: 'alarm', say: 'unknown state' };
   }

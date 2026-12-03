@@ -15,7 +15,7 @@ import { words } from './hostwords.js';
 import { powerView } from './power.js';
 import { ang, dist } from './units.js';
 import { WHY } from './gate/gate.js';
-import { machineOn, stateOf } from './gate/powerstate.js';
+import { BOOTING, machineOn, stateOf } from './gate/powerstate.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {
@@ -37,7 +37,7 @@ export function status(f, { mode, goal = null, target, settle }) {
 
 // the host's own state, before any mode: booting, a fault (folded or lost pose), the drives off, planning a way; else null
 function hostLine(f, h, d) {
-  if (h.power && h.power.state === 'booting') return { ...powerView(h.power), detail: d }; // no reads yet: not lost
+  if (h.power && h.power.state === BOOTING) return { ...powerView(h.power), detail: d }; // no reads yet: not lost
   if (h.lost && h.folded) return { text: 'leg folded', tone: 'alarm', detail: d,
     say: `${h.lost}. The host holds the cranks and refuses Enable` };
   if (h.lost) return { text: 'pose unknown', tone: 'alarm', detail: d,
