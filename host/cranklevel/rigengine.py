@@ -36,6 +36,7 @@ from host.tapes import tape
 from host.base.refused import Refused
 
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
+from host.cranklevel.stoptail import TailRunner
 
 
 Tail = Callable[[], None]  # a Stop's I/O (the G474 stop, the event-log lines), run by its caller after the engine's lock is released (#267)
@@ -48,6 +49,7 @@ def _nothing() -> None:
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
     settle_error: str | None = None  # why the last Stop's trim zero was not saved (calwrites.settle_trim); None: it was, or there was no trim
+    tails: TailRunner | None = None  # the stop worker of a tick's Stop I/O (set by __init__; None: such an engine built outside __init__ runs it inline) (#269)
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
@@ -60,6 +62,7 @@ class Engine:
         self.persist_zero = persist_zero
         self.settle = settle
         self.make_run = make_run
+        self.tails = TailRunner(lambda e: self.log("stop I/O failed:", repr(e)))  # the tick's Stop I/O, run after R (#269)
         self.runner = session.runner  # the one tick and its timing (host/served/realrun.py: period)
         self.lock = session.runner.lock  # the verbs and the page take the runner's lock between its ticks (host/served/realrun.py: the one tick)
         self.mode = None  # the runner's host protocol: this rig has no pose mode, and takes no camera frames on the tick
@@ -176,6 +179,8 @@ class Engine:
         with `epoch` (the Stop count the command or the fold was admitted under), when a Stop came since: the Enable must not undo a Stop."""
         if self.stop_pending is not None and self.stop_pending():
             raise Refused("a Stop is pending: nothing is enabled until it is applied")
+        if self.tails is not None and self.tails.pending:
+            raise Refused("a Stop is still going out: Enable after it")
         if epoch is not None and self.check_stop is not None:
             self.check_stop(epoch)  # the final check: from here to the write, no I/O (#242)
         self.m.power("enable")
@@ -255,6 +260,7 @@ class Engine:
         "settle_error",
         "snap",
         "task",
+        "tails",
         "zero_deg",
     )
 
@@ -330,9 +336,18 @@ class Engine:
         return after
 
     def do_stop(self, why: str) -> None:
-        """A stop taken inside the lock (the tick's own abnormal stop, a fold, a board record): its state and its I/O together, under the caller's
-        lock, as before. The page's Stops take `stop_state` and run its I/O after the lock (#267)."""
+        """A stop taken inside the lock with its I/O (a fold, a board record, the close): its state and its I/O together, under the caller's lock.
+        The page's Stops take `stop_state` and run its I/O after the lock (#267); the tick's own abnormal stops take `tick_stop` (#269)."""
         self.stop_state(why)()
+
+    def tick_stop(self, why: str) -> None:
+        """A stop the tick takes itself (a leg past its limit, the drives in a fault): its state under the lock (O(1)), and its I/O (the G474 stop,
+        the event-log lines) run by the stop worker after the lock is released (#269). The tick sends its held command meanwhile."""
+        after = self.stop_state(why)
+        if self.tails is None:  # no worker (an engine built without a session, in a test): the I/O runs here, as do_stop's
+            after()
+        else:
+            self.tails.submit(after)
 
     # ---- moves (verb legs.move, calrun.trim) ----
     def move_plan(self, legs: list[int], th, speed: float) -> tuple[np.ndarray, np.ndarray, float]:
@@ -397,7 +412,7 @@ class Engine:
         breach = self._first_breach(err, run)
         if breach is not None:
             i, lim = breach
-            self.do_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
+            self.tick_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
         else:
             self._record_tick(t, st, r, c, run, th_cmd)
         return np.radians(c), False  # (a stop: the last command again, whatever the legs read: no step, the drives are told stop)
@@ -453,7 +468,7 @@ class Engine:
     def _tick_off(self, t: float, st, r) -> np.ndarray:
         if self.c_deg is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
-                self.do_stop(f"state {st.state}: {st.fault}")
+                self.tick_stop(f"state {st.state}: {st.fault}")
         self.c_deg = self.held_deg = None  # (the drives not on: a pending stop's hold is over)
         if self.enabling is not None and (st.state == "fault" or t - self.enabling > ENABLE_TIMEOUT):
             self.note = f"enable failed: {st.state} {st.fault}"

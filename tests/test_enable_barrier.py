@@ -222,7 +222,17 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
 
     live = SimpleNamespace(stops=None, vision=None, session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None)))
     eng = SimpleNamespace(
-        machine="emu:crank", m=machine, clock=SimpleNamespace(now=lambda: 0.0), stop_pending=lambda: False, enabling=None, task=None, held_deg=None, log=lambda *a, **k: None, ramp_deg=None, c_deg=None
+        machine="emu:crank",
+        m=machine,
+        clock=SimpleNamespace(now=lambda: 0.0),
+        stop_pending=lambda: False,
+        enabling=None,
+        task=None,
+        held_deg=None,
+        log=lambda *a, **k: None,
+        ramp_deg=None,
+        c_deg=None,
+        tails=None,
     )
     eng.stopped_since = MethodType(Engine.stopped_since, eng)
     eng.begin_enable = MethodType(Engine.begin_enable, eng)

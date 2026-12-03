@@ -131,6 +131,7 @@ strict = [
     "host/camera/__init__.py",
     "host/contract/__init__.py",
     "host/cranklevel/__init__.py",
+    "host/cranklevel/stoptail.py",
     "host/emu/__init__.py",
     "host/jsonlog.py",
     "host/link/__init__.py",

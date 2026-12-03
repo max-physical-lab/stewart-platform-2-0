@@ -16,6 +16,7 @@ from host.calrun import calwrites
 from host.base.refused import Refused
 from host.cranklevel import rigfold
 from host.cranklevel.rigengine import Engine, fold_zero
+from host.cranklevel.stoptail import TailRunner
 from host.served.realrun import LoopStats
 from tests import calfixtures
 from tests.calfixtures import GOOD
@@ -101,6 +102,7 @@ def engine(tmp_path, m: Machine, c: calmodel.Calib) -> Engine:
     e.zero_deg = np.degrees(c.zero_error)
     e.machine = "stub"
     e.c_deg, e.ramp_deg, e.run, e.enabling, e.recovering = np.zeros(6), None, None, None, None
+    e.tails = TailRunner(lambda err: None)  # (Engine.__init__: the worker that runs a tick's Stop I/O after the lock, #269)
     e.last_stat, e.snap, e.note, e.task, e.rebased = 0.0, {}, "", "idle", 0
     e.runner = SimpleNamespace(period=LoopStats(200.0))
     e.th_now = lambda: e.theta(np.degrees(m.status().q))

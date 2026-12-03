@@ -300,3 +300,50 @@ def test_stop_verb_holds_r_for_its_o1_part(tmp_path, monkeypatch, verb, stall):
     assert e.ramp_deg is None, "the Stop left the trim ramp running"
     if verb == "power":
         assert e.c_deg is None, "the power Stop did not stop the machine"
+
+
+# ---- the tick's own abnormal Stop (#269): a leg reads past its limit, the tick stops the machine under R ----------------------------------
+
+
+@pytest.mark.usefixtures("cal_file")
+@pytest.mark.parametrize("stall", ["reply", "log"])
+def test_tick_abnormal_stop_holds_r_for_its_o1_part(tmp_path, monkeypatch, stall):
+    """The tick's breach (a leg 20 deg off its command, past HOLD_ERR) stops the machine: its state is O(1) under R, and the G474 stop and the
+    event-log lines run on the engine's stop worker after R is released. The tick still sends its held command meanwhile (never a setpoint)."""
+    e = _crank(tmp_path, monkeypatch, "on")
+    e.m.q = np.radians(np.full(6, 20.0))  # the legs read 20 deg, the command is 0: the first tick is a breach
+    del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
+    if stall == "reply":
+        real_power = e.m.power
+
+        def slow_power(action, leg=None):
+            if action == "stop":
+                time.sleep(STOP_STALL_S)
+            return real_power(action, leg)
+
+        e.m.power = slow_power
+    else:
+        real_add = e.s.log.add
+
+        def slow_add(*a, **k):
+            time.sleep(STOP_STALL_S)
+            return real_add(*a, **k)
+
+        e.s.log.add = slow_add
+
+    def lock(new):
+        if new is None:
+            return e.lock
+        e.lock = e.s.runner.lock = new
+        return new
+
+    def run():
+        with e.lock:
+            e.tick(e.clock.now(), e.m.status())
+        assert e.c_deg is None and e.held_deg is not None, "the breach did not stop the machine"
+        assert e.tails is not None and e.tails.wait(10), "the stop's I/O never ran"
+
+    longest, p99, n, takes, _out = _measure(lock, run)
+    _report(f"tick_abnormal_stop_{stall}_stall", longest, p99, n, takes)
+    assert "stop" in e.m.calls, "the G474 stop never went out"
+    assert e.task.startswith("stopped:"), e.task

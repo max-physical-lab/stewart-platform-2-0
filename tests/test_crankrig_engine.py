@@ -148,6 +148,7 @@ def test_a_leg_that_does_not_follow_is_braked_and_held():
             break
         tick(eng, 1, dt=0.005)
     assert eng.c_deg is None and eng.task.startswith("stopped:")
+    assert eng.tails is not None and eng.tails.wait(10), "the stop's I/O never ran (#269)"
     assert ("stop", None) in m.powers  # the machine was told stop (braked and holding), never released
 
 
@@ -236,9 +237,6 @@ def test_the_legs_verbs_are_crank_level_rows_and_a_platform_refuses_them_by_name
     assert str(verbs.allowed(verbs.find({"type": "calrun", "action": "current"}), "real", verbs.PLATFORM)).startswith("not_on_rig")  # the crank rig only
     assert verbs.allowed(verbs.find({"type": "calrun", "action": "trim"}), "real", verbs.PLATFORM) is None  # an increment on either (host/calrun/caltrim.py)
     assert str(verbs.allowed(verbs.find({"type": "power", "action": "recover"}), "real", verbs.PLATFORM)).startswith("not_on_rig")
-
-
-
 
 
 def test_theta_is_not_folded_when_a_leg_crosses_a_turn_boundary():
