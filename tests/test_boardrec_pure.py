@@ -21,16 +21,19 @@ def test_nothing_is_missing_when_the_record_can_start():
     assert boardrec.missing("crank-level", "off", None, 0.5, OK_CAMD, False) == []
 
 
-@pytest.mark.parametrize(("args", "word"), [
-    (("platform", "off", None, 0.5, OK_CAMD, False), "rig: crank-level"),
-    (("crank-level", "fault", None, 0.5, OK_CAMD, False), "state: off, on or stopped"),
-    (("crank-level", "off", "legs [3]: no reply", 0.5, OK_CAMD, False), "fault: legs [3]"),
-    (("crank-level", "off", None, 4.0, OK_CAMD, False), "from pose 0"),
-    (("crank-level", "off", None, None, OK_CAMD, False), "unknown"),
-    (("crank-level", "off", None, 0.5, {"camera": "down"}, False), "camera: down"),
-    (("crank-level", "off", None, 0.5, {"camera": "ok", "profile": "lens"}, False), "camera profile: lens"),
-    (("crank-level", "off", None, 0.5, OK_CAMD, True), "name: already recorded"),
-])
+@pytest.mark.parametrize(
+    ("args", "word"),
+    [
+        (("platform", "off", None, 0.5, OK_CAMD, False), "rig: crank-level"),
+        (("crank-level", "fault", None, 0.5, OK_CAMD, False), "state: off, on or stopped"),
+        (("crank-level", "off", "legs [3]: no reply", 0.5, OK_CAMD, False), "fault: legs [3]"),
+        (("crank-level", "off", None, 4.0, OK_CAMD, False), "from pose 0"),
+        (("crank-level", "off", None, None, OK_CAMD, False), "unknown"),
+        (("crank-level", "off", None, 0.5, {"camera": "down"}, False), "camera: down"),
+        (("crank-level", "off", None, 0.5, {"camera": "ok", "profile": "lens"}, False), "camera profile: lens"),
+        (("crank-level", "off", None, 0.5, OK_CAMD, True), "name: already recorded"),
+    ],
+)
 def test_each_reason_is_named(args, word):
     assert any(word in m for m in boardrec.missing(*args))
 
@@ -61,16 +64,27 @@ class FakeEngine:
     def do_release(self):
         self.calls.append("release")
 
-    def do_stop(self, why):
+    def stop_after_lock(self, why):  # (#270: the record's stops take this; its I/O runs on the stop worker after the lock)
         self.calls.append(("stop", why))
 
 
 def record_on(tmp_path, eng, poses_theta, name="plate1"):
     lock = threading.RLock()
     th = np.array(poses_theta, float)
-    return boardrec.Record(name=name, epoch=0, eng=eng, lock=lock, camd=lambda path: {"ok": True}, th_pose0=th[0],
-                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
-                           rig_sha="abc", dir=tmp_path / name)
+    return boardrec.Record(
+        name=name,
+        epoch=0,
+        eng=eng,
+        lock=lock,
+        camd=lambda path: {"ok": True},
+        th_pose0=th[0],
+        blocks=[th[i : i + PER_RUN] for i in range(0, len(th), PER_RUN)],
+        poses=len(th),
+        scale=0.5,
+        calib_rev=3,
+        rig_sha="abc",
+        dir=tmp_path / name,
+    )
 
 
 def test_a_record_runs_every_block_and_releases_at_pose_0(tmp_path):
@@ -131,9 +145,21 @@ class _Stops:
 
 def _record_with_stops(tmp_path, eng, th, stops, camd):
     lock = threading.RLock()
-    return boardrec.Record(name="plate1", epoch=0, eng=eng, lock=lock, camd=camd, th_pose0=th[0],
-                           blocks=[th[i:i + PER_RUN] for i in range(0, len(th), PER_RUN)], poses=len(th), scale=0.5, calib_rev=3,
-                           rig_sha="abc", dir=tmp_path / "plate1", check_stop=stops.check)
+    return boardrec.Record(
+        name="plate1",
+        epoch=0,
+        eng=eng,
+        lock=lock,
+        camd=camd,
+        th_pose0=th[0],
+        blocks=[th[i : i + PER_RUN] for i in range(0, len(th), PER_RUN)],
+        poses=len(th),
+        scale=0.5,
+        calib_rev=3,
+        rig_sha="abc",
+        dir=tmp_path / "plate1",
+        check_stop=stops.check,
+    )
 
 
 def test_a_stop_while_camd_records_starts_no_run_and_enables_nothing(tmp_path):

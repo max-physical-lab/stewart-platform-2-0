@@ -150,7 +150,7 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     ),
     ("host/cranklevel/rigfold.py", "_persist"): (
         "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
-        (("host/cranklevel/rigfold.py", 42, "def _persist("), ("host/cranklevel/rigfold.py", 47, "eng.persist_zero(eng")),
+        (("host/cranklevel/rigfold.py", 62, "def _persist("), ("host/cranklevel/rigfold.py", 69, "eng.persist_zero(eng")),
     ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",

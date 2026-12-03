@@ -337,12 +337,12 @@ class Engine:
 
     def do_stop(self, why: str) -> None:
         """A stop taken inside the lock with its I/O (a fold, a board record, the close): its state and its I/O together, under the caller's lock.
-        The page's Stops take `stop_state` and run its I/O after the lock (#267); the tick's own abnormal stops take `tick_stop` (#269)."""
+        The page's Stops take `stop_state` and run its I/O after the lock (#267); the tick's own abnormal stops take `stop_after_lock` (#269)."""
         self.stop_state(why)()
 
-    def tick_stop(self, why: str) -> None:
-        """A stop the tick takes itself (a leg past its limit, the drives in a fault): its state under the lock (O(1)), and its I/O (the G474 stop,
-        the event-log lines) run by the stop worker after the lock is released (#269). The tick sends its held command meanwhile."""
+    def stop_after_lock(self, why: str) -> None:
+        """A stop taken under the lock, its I/O (the G474 stop, the log lines) run by the stop worker after the lock is released (#269 the tick's,
+        #270 the fold's and the board record's). The tick sends its held command meanwhile; the fold waits on its I/O (rigfold.fold_zero)."""
         after = self.stop_state(why)
         if self.tails is None:  # no worker (an engine built without a session, in a test): the I/O runs here, as do_stop's
             after()
@@ -412,7 +412,7 @@ class Engine:
         breach = self._first_breach(err, run)
         if breach is not None:
             i, lim = breach
-            self.tick_stop(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
+            self.stop_after_lock(f"leg {i} reads {r[i]:.2f} commanded {c[i]:.2f} (|err| {err[i]:.2f} > {lim})")
         else:
             self._record_tick(t, st, r, c, run, th_cmd)
         return np.radians(c), False  # (a stop: the last command again, whatever the legs read: no step, the drives are told stop)
@@ -468,7 +468,7 @@ class Engine:
     def _tick_off(self, t: float, st, r) -> np.ndarray:
         if self.c_deg is not None:  # (a release we asked for ends in off: not an abnormal exit; a release is the page's own)
             if self.task != "releasing":
-                self.tick_stop(f"state {st.state}: {st.fault}")
+                self.stop_after_lock(f"state {st.state}: {st.fault}")
         self.c_deg = self.held_deg = None  # (the drives not on: a pending stop's hold is over)
         if self.enabling is not None and (st.state == "fault" or t - self.enabling > ENABLE_TIMEOUT):
             self.note = f"enable failed: {st.state} {st.fault}"

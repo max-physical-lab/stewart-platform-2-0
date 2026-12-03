@@ -178,7 +178,7 @@ class Record:
                 if float(np.abs(here - self.th_pose0).max()) <= HOME_TOL:
                     self.eng.do_release()
                 else:
-                    self.eng.do_stop("board record: not at pose 0")
+                    self.eng.stop_after_lock("board record: not at pose 0")
                     self.ended = "away"
         except _Stopped:  # a Stop came: the Stop itself stopped the machine (its own call); nothing more starts
             self.ended = "stopped"
@@ -186,7 +186,7 @@ class Record:
             self.ended = f"error: {type(e).__name__}: {e}"
             with self.lock:
                 if self.eng.c_deg is not None:
-                    self.eng.do_stop("board record failed")
+                    self.eng.stop_after_lock("board record failed")
         finally:
             try:
                 self.camd("/stop")

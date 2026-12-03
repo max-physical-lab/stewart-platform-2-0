@@ -347,3 +347,60 @@ def test_tick_abnormal_stop_holds_r_for_its_o1_part(tmp_path, monkeypatch, stall
     _report(f"tick_abnormal_stop_{stall}_stall", longest, p99, n, takes)
     assert "stop" in e.m.calls, "the G474 stop never went out"
     assert e.task.startswith("stopped:"), e.task
+
+
+# ---- the whole-turn fold's Stop (#270): the tick's fold stops the machine under R, its I/O runs after R, and the relabel waits for that I/O ----
+
+
+@pytest.mark.usefixtures("cal_file")
+@pytest.mark.parametrize("stall", ["reply", "log"])
+def test_fold_stop_holds_r_for_its_o1_part(tmp_path, monkeypatch, stall):
+    """The fold's Stop (its state O(1) under R; the G474 stop and the log lines on the stop worker, #270), then the relabel: it must see the
+    machine stopped, so it runs after the stop's I/O, never before it."""
+    e = _crank(tmp_path, monkeypatch, "on")
+    del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
+    relabel_saw_stop: list[bool] = []
+    real_persist = e.persist_zero
+
+    def persist(eng, legs, theta):
+        relabel_saw_stop.append("stop" in e.m.calls)
+        assert real_persist is not None, "the crank engine has a zero writer (calwrites.fold_zero_apply)"
+        return real_persist(eng, legs, theta)
+
+    e.persist_zero = persist
+    if stall == "reply":
+        real_power = e.m.power
+
+        def slow_power(action, leg=None):
+            if action == "stop":
+                time.sleep(STOP_STALL_S)
+            return real_power(action, leg)
+
+        e.m.power = slow_power
+    else:
+        real_add = e.s.log.add
+
+        def slow_add(*a, **k):
+            time.sleep(STOP_STALL_S)
+            return real_add(*a, **k)
+
+        e.s.log.add = slow_add
+    rev0 = e.s.calib.rev
+
+    def lock(new):
+        if new is None:
+            return e.lock
+        e.lock = e.s.runner.lock = new
+        return new
+
+    def run():
+        with e.lock:
+            rigfold.fold_zero(e, [0])
+        assert e.tails is not None and e.tails.wait(10), "the fold's stop I/O never ran"
+        rigfold.wait(e)
+        return e.s.calib.rev
+
+    longest, p99, n, takes, rev = _measure(lock, run)
+    _report(f"rigfold_fold_stop_{stall}_stall", longest, p99, n, takes)
+    assert relabel_saw_stop == [True], f"the relabel ran before the Stop's I/O went out: {relabel_saw_stop}"
+    assert rev > rev0, f"the fold wrote nothing: rev {rev0} -> {rev}"
