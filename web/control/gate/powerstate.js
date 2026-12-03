@@ -1,9 +1,13 @@
-// The power-state vocabulary: ONE owner on the page. The host reports the machine's state as `host.power.state` (host/emu/world.py
+// The power-state vocabulary: ONE owner on the page. The host reports the machine's state as `host.power.state` (host/link/wiremsg.py
 // POWER_STATES, the firmware's fw_state order); the page reads that value, never display text. A value the page does not know, or a
 // frame that has none, is 'unknown', and 'unknown' is never a stopped state: a row that needs off/stopped or on/stopped locks on it.
 // tests/control_powerstate.test.mjs pins STATES, the Stop set and the need sets to tests/power_states.json (the host's own copy).
 export const STATES = Object.freeze(['booting', 'off', 'enabling', 'on', 'stopped', 'fault', 'clearing']);
 export const UNKNOWN = 'unknown';
+// the names a consumer compares by (never the literal): the states the gate and the confirm table read
+export const ON = 'on';
+export const OFF = 'off';
+export const ENABLING = 'enabling';
 // the states in which a Stop is answered by a frame: the machine is not driving. The enable guard's off and stopped (host/safety/
 // powerrules.py), plus fault: the firmware's STOP on a fault keeps the state fault and brakes the drives (fw_power.c), so a fault frame
 // after a Stop means the machine stopped.
@@ -17,7 +21,7 @@ export const stateValue = (v) => (STATES.includes(v) ? v : UNKNOWN);
 // the state a frame reports: frame.host.power.state (host/session/hostframe.py), or 'unknown' when the frame has none
 export const stateOf = (frame) => stateValue(frame?.host?.power?.state);
 // whether the machine is on (its drives driven): only a frame that says 'on'. A frame with no state is not on: nothing to drive, no target (fail closed)
-export const machineOn = (frame) => stateOf(frame) === 'on';
+export const machineOn = (frame) => stateOf(frame) === ON;
 // whether a row's need admits a state: any admits every state (unknown included); a need the page does not know admits nothing (fail closed)
 export const needKnown = (need) => need === 'any' || Object.hasOwn(NEEDS, need);
 export const needMet = (need, state) => (need === 'any' ? true : Object.hasOwn(NEEDS, need) && NEEDS[need].includes(state));

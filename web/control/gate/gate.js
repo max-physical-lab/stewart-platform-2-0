@@ -22,7 +22,7 @@
 // - calrun.vision.follow is locked by the pause and the lease (the emulator's admit refuses it while paused), not by the power: the host
 //   stops an on machine itself (visionzero), so its row says power any.
 import { gate as modeReadiness } from '../modebar.js';
-import { needKnown, needMet, stateValue, UNKNOWN } from './powerstate.js';
+import { needKnown, needMet, OFF, ON, stateValue, UNKNOWN } from './powerstate.js';
 
 // the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
 export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig' };
@@ -46,10 +46,10 @@ function stateReason(f, row) {
   if (need === 'any') return null;
   if (!needKnown(need)) return `Power state need unknown: ${need}`; // fail closed: a field this page does not know locks (never open by default)
   if (needMet(need, state)) return null;
-  if (need === 'on') return state === 'off' ? WHY.off : `Power is ${state}`;
+  if (need === 'on') return state === OFF ? WHY.off : `Power is ${state}`;
   if (need === 'off') return `Power is ${state}: Release first`;
   if (need === 'off-or-stopped') return `Power is ${state}: Stop first`;
-  return state === 'off' ? WHY.off : `Power is ${state}`; // on-or-stopped
+  return state === OFF ? WHY.off : `Power is ${state}`; // on-or-stopped
 }
 
 // a stop with no row on this machine (the host publishes its row in hello.verbs; a stop is never locked whether or not it is there)

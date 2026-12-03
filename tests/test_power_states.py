@@ -1,5 +1,5 @@
 """The power-state vocabulary, pinned three ways: the firmware's enum (firmware/g474/core/fw_core.h), the host's one tuple
-(host/safety/powerrules.py POWER_STATES, which the emulator reports from), and the page's copy: tests/power_states.json, read by
+(host/link/wiremsg.py POWER_STATES, which the emulator reports from), and the page's copy: tests/power_states.json, read by
 web/control/gate/powerstate.js (tests/control_powerstate.test.mjs). Regenerate: uv run python -m tests.test_power_states."""
 
 from __future__ import annotations

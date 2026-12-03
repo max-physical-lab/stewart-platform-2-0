@@ -5,7 +5,7 @@
 /** The cue text a Stop's lapsed wait gets (stopcue.js: the Power window's cue area). */
 export const STOP_UNANSWERED = 'sent — no answer from the host';
 
-import { stateOf, STOPPED } from '../gate/powerstate.js'; // the power-state vocabulary's one owner (the Stop set: powerstate.js)
+import { ENABLING, OFF, ON, stateOf, STOPPED } from '../gate/powerstate.js'; // the power-state vocabulary's one owner (the Stop set: powerstate.js)
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({
@@ -30,8 +30,8 @@ export const CONFIRM = Object.freeze({
   // until its worker call returns, so the frame shows the cancel's end (frame() waits for it, up to policy.inflight.planning)
   // a frame without host says nothing about the script (undefined: no info, neither shown nor a change of the ask)
   stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host ? !f.host.script && !f.host.certifying : undefined) }, // a repeat is sent (stopRepeat)
-  'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => ['enabling', 'on'].includes(f.host?.power?.state) }, // the drives enabling (or on)
-  'power.release': { by: 'frame', timeout: 'ask', shown: (f) => f.host?.power?.state === 'off' }, // the drives released
+  'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => [ENABLING, ON].includes(stateOf(f)) }, // the drives enabling (or on)
+  'power.release': { by: 'frame', timeout: 'ask', shown: (f) => stateOf(f) === OFF }, // the drives released
   // E-stop: never dropped; a repeat is sent (the host brakes again). Shown when the frame shows the machine stopped (powerstate.js STOPPED).
   'power.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => STOPPED.includes(stateOf(f)) },
   // the calibration job's Stop (the Calibrate card's; the host's calrun job.stop, stop: true): the host's reply (its job view) shows it (panel.js)
