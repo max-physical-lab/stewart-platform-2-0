@@ -122,7 +122,9 @@ def power(live, msg: dict) -> None:
             return
         epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)
         with live.crank.lock:
-            rigverbs.crank_power(live.crank, action, leg, epoch)
+            tail = rigverbs.crank_power(live.crank, action, leg, epoch)
+        if tail is not None:  # a release's I/O, outside R, in order after any Stop's; its refusal raises to the page (#274)
+            live.crank.run_after_lock(tail)
         return
     if action == "stop":
         _platform_stop(live, leg)

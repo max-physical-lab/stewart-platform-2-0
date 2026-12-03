@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 
 from host.calrun import calwrites
+from host.calrun.boardrec import Record
 from host.cranklevel import rigfold
 from host.safety import powerview
 from host.session import powerverb, scriptverb
@@ -404,3 +405,60 @@ def test_fold_stop_holds_r_for_its_o1_part(tmp_path, monkeypatch, stall):
     _report(f"rigfold_fold_stop_{stall}_stall", longest, p99, n, takes)
     assert relabel_saw_stop == [True], f"the relabel ran before the Stop's I/O went out: {relabel_saw_stop}"
     assert rev > rev0, f"the fold wrote nothing: rev {rev0} -> {rev}"
+
+
+# ---- the board record's end (#274): at pose 0 the legs are released, away from it they are stopped (host/calrun/boardrec.py Record.run) ----
+
+
+@pytest.mark.usefixtures("cal_file")
+@pytest.mark.parametrize(("case", "stall"), [("release", "reply"), ("release", "log"), ("stop", "reply"), ("stop", "log")])
+def test_board_record_end_holds_r_for_its_o1_part(tmp_path, monkeypatch, case, stall):
+    """The record's end under its loop lock: a release at pose 0 (its state O(1) under R; the G474 release and the run's end line after R, #274),
+    or a stop away from pose 0 (#270). The release's run end is written only while a run is live, so the release case has one (a stub run)."""
+    e = _crank(tmp_path, monkeypatch, "on")
+    del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
+    if case == "release":
+        e.run = SimpleNamespace(end=lambda *a, **k: True, prog=0, file=None, tape_error=None)  # a live run: its end line is written
+    action = "release" if case == "release" else "stop"
+    if stall == "reply":
+        real_power = e.m.power
+
+        def slow_power(act, leg=None):
+            if act == action:
+                time.sleep(STOP_STALL_S)
+            return real_power(act, leg)
+
+        e.m.power = slow_power
+    else:
+        real_add = e.s.log.add
+
+        def slow_add(*a, **k):
+            time.sleep(STOP_STALL_S)
+            return real_add(*a, **k)
+
+        e.s.log.add = slow_add
+    here = e.th_now()
+    th0 = here.copy() if case == "release" else here + 10.0  # at pose 0 (release), or 10 deg off it (stop)
+
+    def lock(new):
+        if new is None:
+            return e.lock
+        e.lock = e.s.runner.lock = new
+        return new
+
+    def run():
+        rec = Record(
+            name="board", eng=e, lock=e.lock, camd=lambda path: {"ok": True}, th_pose0=th0, blocks=[], poses=0, scale=0.5, calib_rev=None, rig_sha=None, dir=tmp_path / "board" / "board", epoch=0
+        )
+        rec.run()
+        assert e.tails is not None and e.tails.wait(10), "the record's I/O never ran"
+        return rec.ended
+
+    longest, p99, n, takes, ended = _measure(lock, run)
+    _report(f"board_record_{case}_{stall}_stall", longest, p99, n, takes)
+    assert ended == ("done" if case == "release" else "away"), ended
+    assert action in e.m.calls, f"the G474 {action} never went out"
+    if case == "release":
+        assert e.c_deg is None and e.ramp_deg is None, "the release left a command"
+    else:
+        assert e.task.startswith("stopped:"), e.task

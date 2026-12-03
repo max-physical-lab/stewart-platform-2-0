@@ -10,14 +10,12 @@ an exception. A run's file (host/tapes/tape.py) gets every tick; its stat (host/
 
 from __future__ import annotations
 
-import threading
 from collections.abc import Callable
 from typing import Any
 
 import numpy as np
 
 from host.link import calmodel
-from host.tapes import tape as record, tapestat as runstat
 from source import provenance
 
 from host.safety import accel
@@ -37,19 +35,15 @@ from host.base.refused import Refused
 
 from host.cranklevel.rigfold import fold_zero, snapshot  # (the whole-turn fold and the page's block)
 from host.cranklevel.stoptail import TailRunner
-
-
-Tail = Callable[[], None]  # a Stop's I/O (the G474 stop, the event-log lines), run by its caller after the engine's lock is released (#267)
-
-
-def _nothing() -> None:
-    """A Stop with no I/O to run after the lock."""
+from host.cranklevel import stopstate
+from host.cranklevel.stopstate import Tail  # a Stop's or a release's I/O, run after the engine's lock is released (#267, #274)
 
 
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
     settle_error: str | None = None  # why the last Stop's trim zero was not saved (calwrites.settle_trim); None: it was, or there was no trim
     tails: TailRunner | None = None  # the stop worker of a tick's Stop I/O (set by __init__; None: such an engine built outside __init__ runs it inline) (#269)
+    release_pending = False  # a release's G474 call and its log are not out yet (stopstate.release_state): the tick sends reads, no command; Enable waits (#274)
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
@@ -147,31 +141,8 @@ class Engine:
         self.run_end_state(phase, why)()
 
     def run_end_state(self, phase: str, why: str = "") -> Tail:
-        """The run's end: its state under the lock (run.end, O(1): the file's writer takes the end line from a queue). Returns the I/O for the
-        caller to run after the lock is released: the event-log line and the stat's thread (#267). Nothing to run: `_nothing`."""
-        run = self.run
-        if run is None or not run.end(phase, why, self.clock.now(), loop=self.runner.period.window()):
-            return _nothing
-        fields = dict(phase=phase, why=why, prog=run.prog, file=run.file, tape_error=run.tape_error)
-
-        def after() -> None:
-            self.s.log.add("run", **fields)
-            if run.file:  # the delay and the error after it: off the tick (the fit is ~0.1 s of numpy)
-                threading.Thread(target=self._run_stat, args=(run,), daemon=True).start()
-
-        return after
-
-    def _run_stat(self, run: Any) -> None:
-        """runstat.stat of the run's ticks -> run.stat, one {"kind": "stat"} line at the end of its file."""
-        try:
-            res = runstat.stat([b[0] for b in run.buf], [b[1] for b in run.buf], [b[2] for b in run.buf])
-            assert run.file is not None
-            run.settle()  # the writer has the end line down: the stat goes after it
-            record.append_stat(run.file, res)
-            run.stat = res
-        except Exception as e:  # noqa: BLE001 logged, and kept in the run's stat
-            run.stat = {"slow": True, "error": repr(e)}
-            self.log("run stat failed:", repr(e))
+        """The run's end: its state under the lock, the I/O returned for after it (stopstate.run_end_state, #267)."""
+        return stopstate.run_end_state(self, phase, why)
 
     # ---- power (the machine's own actions: a crank-level rig has no platform guard) ----
     def begin_enable(self, epoch: int | None = None) -> None:
@@ -179,8 +150,8 @@ class Engine:
         with `epoch` (the Stop count the command or the fold was admitted under), when a Stop came since: the Enable must not undo a Stop."""
         if self.stop_pending is not None and self.stop_pending():
             raise Refused("a Stop is pending: nothing is enabled until it is applied")
-        if self.tails is not None and self.tails.pending:
-            raise Refused("a Stop is still going out: Enable after it")
+        if self.release_pending or (self.tails is not None and self.tails.pending):
+            raise Refused("a Stop or a release is still going out: Enable after it")
         if epoch is not None and self.check_stop is not None:
             self.check_stop(epoch)  # the final check: from here to the write, no I/O (#242)
         self.m.power("enable")
@@ -200,12 +171,13 @@ class Engine:
             return True
         return False
 
-    def do_release(self) -> None:
-        """Release the legs (limp). The G474 refuses a release over unknown legs; that refusal is raised to the verb's page."""
-        self.run_end("aborted", "release")
-        self.ramp_deg, self.c_deg, self.rebased = None, None, self.rebased + 1  # (the next ticks send the reads: a step, not an acceleration)
-        self.task = "releasing"
-        self.m.power("release")
+    def release_state(self) -> Tail:
+        """A release's state under the lock, O(1); the I/O (the G474 release, the run's end line) for the caller to run after the lock with
+        `run_after_lock`, which raises the G474's refusal (stopstate.release_state, #274)."""
+        return stopstate.release_state(self)
+
+    def run_after_lock(self, tail: Tail) -> None:
+        stopstate.run_after_lock(self, tail)
 
     def stream_target(self, th, epoch: int) -> None:
         """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/rules/setpoint.py: the velocity and the
@@ -261,6 +233,7 @@ class Engine:
         "snap",
         "task",
         "tails",
+        "release_pending",
         "zero_deg",
     )
 
@@ -286,20 +259,8 @@ class Engine:
             raise ValueError(f"Stop: the machine is stopped, but the trim's zero was not saved ({self.settle_error}); the zero in memory is the applied one")
 
     def script_stop_state(self, why: str) -> tuple[bool, Tail]:
-        """stopScript's state under the lock, O(1): whatever drives the legs stops where it is, and the legs hold at the command they have reached
-        (no drive is told stop, no power action): a run ends `stopped`, a move's ramp and a stream are dropped (the tick sends the last command
-        again). Returns (whether anything drove, the I/O to run after the lock is released: the run's end line, #267). False: nothing did."""
-        drove, after = False, _nothing
-        if self.run_live():
-            after = self.run_end_state("stopped", why)
-            drove = True
-        if self.ramp_deg is not None:
-            self.ramp_deg, self.task = None, "stopped: " + why
-            drove = True
-        if self.stream_rad is not None:
-            self.stream_rad = None
-            drove = True
-        return drove, after
+        """stopScript's state under the lock, O(1), and the I/O for after it (stopstate.script_stop_state, #267)."""
+        return stopstate.script_stop_state(self, why)
 
     def script_stop(self, why: str) -> bool:
         """`script_stop_state` with its I/O run at once: for a caller that holds the lock across the whole call (the tests, the tick's own)."""
@@ -308,46 +269,20 @@ class Engine:
         return drove
 
     def request_stop(self, why: str) -> None:
-        """The power stop's bypass (item 5): the G474 is told to stop at once, WITHOUT the engine's lock, so a zero being taken (rezero: its
-        status reads, settles and writes hold the lock for seconds) does not delay the stop. The engine's own state follows under the lock
-        (stop_state; its I/O sends the stop again after the lock: the G474 takes a second one harmlessly). The link serializes its own requests."""
-        try:
-            self.m.power("stop")
-        except Exception as e:  # noqa: BLE001 a refused stop is logged; the locked stop_state follows and says the same
-            self.log("stop request refused:", why, e)
+        """The power stop's bypass (item 5): the G474 is told to stop ahead of the lock (stopstate.request_stop)."""
+        stopstate.request_stop(self, why)
 
     def stop_state(self, why: str) -> Tail:
-        """A power Stop's engine state, under the lock: O(1), no I/O (#267). Returns the Stop's I/O for the caller to run after it releases the
-        lock: the G474 stop (request_stop sent the first ahead of the lock; this one is the fallback), then the run's end line and the STOP line.
-        The state is set first, so from here the tick sends only this hold (`_tick_on`: a pending stop holds its command), never a setpoint."""
-        end = self.run_end_state("aborted", why)
-        self.stream_rad = None  # a stop ends a stream
-        self.held_deg, self.c_deg, self.ramp_deg, self.enabling, self.rebased = self.c_deg, None, None, None, self.rebased + 1
-        self.task = "stopped: " + why
-
-        def after() -> None:
-            try:
-                self.m.power("stop")
-            except Exception as e:  # noqa: BLE001 a refused stop is logged; the state is set either way
-                self.log("stop refused:", e)
-            end()
-            self.log("STOP:", why)
-
-        return after
+        """A power Stop's engine state, under the lock: O(1), no I/O; the Stop's I/O is returned for after the lock (stopstate.stop_state, #267)."""
+        return stopstate.stop_state(self, why)
 
     def do_stop(self, why: str) -> None:
-        """A stop taken inside the lock with its I/O (a fold, a board record, the close): its state and its I/O together, under the caller's lock.
-        The page's Stops take `stop_state` and run its I/O after the lock (#267); the tick's own abnormal stops take `stop_after_lock` (#269)."""
+        """A stop taken inside the lock with its I/O (a fold, a close): its state and its I/O together, under the caller's lock."""
         self.stop_state(why)()
 
     def stop_after_lock(self, why: str) -> None:
-        """A stop taken under the lock, its I/O (the G474 stop, the log lines) run by the stop worker after the lock is released (#269 the tick's,
-        #270 the fold's and the board record's). The tick sends its held command meanwhile; the fold waits on its I/O (rigfold.fold_zero)."""
-        after = self.stop_state(why)
-        if self.tails is None:  # no worker (an engine built without a session, in a test): the I/O runs here, as do_stop's
-            after()
-        else:
-            self.tails.submit(after)
+        """A stop under the lock, its I/O run by the stop worker after the lock is released (stopstate.stop_after_lock, #269, #270)."""
+        stopstate.stop_after_lock(self, why)
 
     # ---- moves (verb legs.move, calrun.trim) ----
     def move_plan(self, legs: list[int], th, speed: float) -> tuple[np.ndarray, np.ndarray, float]:
@@ -392,10 +327,20 @@ class Engine:
         self.refresh_status(st, r)
         return q
 
+    def _gap_command(self, r) -> np.ndarray | None:
+        """The tick's command while it has none of its own (None: it has one). A release's G474 call not out yet: the reads, as a released
+        drive's, no re-seed (#274). A pending Stop: its held command again, never the reads (one a turn off is a jump)."""
+        if self.c_deg is not None:
+            return None
+        if self.release_pending:
+            return np.radians(r)
+        return np.radians(self.held_deg) if self.held_deg is not None else None
+
     def _tick_on(self, t: float, st, r) -> tuple[np.ndarray, bool]:
         """One tick while on: (the angles (rad) to send, whether this tick folded a zero). A fold sends what the legs read."""
-        if self.c_deg is None and self.held_deg is not None:  # a stop pending, the drives on still: its command again, never the reads (one a turn off is a jump)
-            return np.radians(self.held_deg), False
+        gap = self._gap_command(r)
+        if gap is not None:
+            return gap, False
         if self.c_deg is None:
             self._hold_here(r)
         run = self.run

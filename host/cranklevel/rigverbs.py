@@ -122,7 +122,7 @@ def crank_power(eng: Engine, action: str, leg: int | None = None, epoch: int | N
     if action == "enable":
         eng.begin_enable(epoch)
     elif action == "release":
-        eng.do_release()
+        return eng.release_state()  # the release's I/O: the caller runs it after the lock (run_after_lock, #274)
     elif action == "stop":
         return eng.stop_state("operator (page)")
     elif action == "reboot":

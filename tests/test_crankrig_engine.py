@@ -162,8 +162,11 @@ def test_release_is_the_machines_and_its_refusal_reaches_the_caller():
     m = Refusing(state="on")
     eng = engine(m)
     tick(eng, 2)
+    tail = crank.crank_power(eng, "release")  # the state under the lock; its G474 release is the tail
+    assert tail is not None
     with pytest.raises(ValueError, match="no valid position"):
-        crank.crank_power(eng, "release")
+        eng.run_after_lock(tail)  # the refusal reaches the caller, after the lock is released (#274)
+    assert eng.release_pending is False, "the refused release left its flag set"
 
 
 def test_move_is_refused_out_of_range_and_by_state():

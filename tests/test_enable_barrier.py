@@ -228,6 +228,7 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
         ramp_deg=None,
         c_deg=None,
         tails=None,
+        release_pending=False,
     )
     eng.stopped_since = MethodType(Engine.stopped_since, eng)
     eng.begin_enable = MethodType(Engine.begin_enable, eng)

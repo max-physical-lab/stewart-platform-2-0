@@ -173,13 +173,16 @@ class Record:
                 else:
                     self.ended = "aborted"
                     return
-            with self.lock:
+            with self.lock:  # O(1) under R: the release's state, or the stop's (#274, #270)
                 here = self.eng.th_now()
-                if float(np.abs(here - self.th_pose0).max()) <= HOME_TOL:
-                    self.eng.do_release()
-                else:
+                home = float(np.abs(here - self.th_pose0).max()) <= HOME_TOL
+                release = self.eng.release_state() if home else None
+                if not home:
                     self.eng.stop_after_lock("board record: not at pose 0")
-                    self.ended = "away"
+            if release is not None:
+                self.eng.run_after_lock(release)  # the G474 release and the run's end line, outside R; a refusal raises to the record's error
+            else:
+                self.ended = "away"
         except _Stopped:  # a Stop came: the Stop itself stopped the machine (its own call); nothing more starts
             self.ended = "stopped"
         except Exception as e:  # noqa: BLE001 the record's own end: the drives are stopped, the reason is in link JSON

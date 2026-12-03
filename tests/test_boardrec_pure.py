@@ -47,6 +47,7 @@ class FakeEngine:
         self.m = SimpleNamespace(status=lambda: SimpleNamespace(state=state, fault=None))
         self.run = None
         self.c = None
+        self.c_deg = None
         self.calls: list = []
 
     def th_now(self):
@@ -61,8 +62,12 @@ class FakeEngine:
         self.run = SimpleNamespace(phase=phase)
         return "run"
 
-    def do_release(self):
+    def release_state(self):  # (#274: the state under the lock; its I/O is the tail run_after_lock takes)
         self.calls.append("release")
+        return lambda: None
+
+    def run_after_lock(self, tail):
+        tail()
 
     def stop_after_lock(self, why):  # (#270: the record's stops take this; its I/O runs on the stop worker after the lock)
         self.calls.append(("stop", why))
