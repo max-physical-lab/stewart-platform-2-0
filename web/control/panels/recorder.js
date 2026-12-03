@@ -1,4 +1,4 @@
-// The Recorder window (Monitor group): record the session (rec start / rec stop: the host taps every tick, camera frame and event-log line, whatever the
+// The Recorder window (Monitor group; a card: it has controls, and the dark panels' kit buttons are unreadable on their ground): record the session (rec start / rec stop: the host taps every tick, camera frame and event-log line, whatever the
 // machine does, host/served/realsessionrec.py), list the recorded runs (runs list: tape + replay document + manifest, host/served/runbundle.py), play one
 // back in place (the replay page, /replay.html, in the window at its large size: one player for the page and for this window), delete one (to the trash,
 // two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
@@ -55,7 +55,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
         }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
     if (!runs.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
   }
-  win = desk.add({ id: 'recorder', kind: 'panel', title: 'Recorder', sizes: ['m', 'l'], widths: { m: 340, l: 780 }, end: [mini],
+  win = desk.add({ id: 'recorder', kind: 'card', title: 'Recorder', sizes: ['m', 'l'], widths: { m: 340, l: 780 }, end: [mini],
     body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list, player],
     sized: (s) => { large = s === 'l'; paintPlayer(); } });
   win.root.classList.add('rec');
