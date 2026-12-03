@@ -70,20 +70,23 @@ N=$SP2_LANE_SLOTS
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 mkdir -p "$dir/queue"
 me=
-over=0 unreal=0 charged=0 acct_ok=1
+over=0 reg=0 pend=0 unreal=0 charged=0 acct_ok=1
 . "$(dirname "$0")/lane-mem.sh"  # what the running jobs hold, and the watchdog
 
 held() {  # held <lock>: by a job, not by another waiter's probe (two tries 0.2 s apart)
   ! lane_slot_free "$1" && { sleep 0.2; ! lane_slot_free "$1"; }
 }
-scan() {  # free, nfree: this lane's free slots; spare: nfree less what the running jobs hold beyond their -m
+scan() {  # free, nfree: this lane's free slots; spare: nfree less what the running jobs hold beyond their -m and the slots an admitted job has yet to lock
   free= nfree=0 i=0
   while [ $i -lt "$N" ]; do
     lane_slot_free "$dir/$i.lock" && { free="$free $i"; nfree=$((nfree + 1)); }
     i=$((i + 1))
   done
-  spare=$nfree
-  lane_account; spare=$((spare - over))
+  # A job is registered (job_add) inside the admit lock but takes its slots after it (the lockf chain): until then its slots read free. Counting
+  # only free locks admitted a second waiter in that window, and the two raced for the slot (#83: on Linux the flock shim widens the window).
+  # pend = the registered slots no lock holds yet (registered less held, never below 0; a probe's momentary hold only lowers it).
+  lane_account; pend=$((reg - (N - nfree))); [ "$pend" -gt 0 ] || pend=0
+  spare=$((nfree - over - pend))
 }
 ahead() {  # the need of the oldest live waiter queued before this one ($me)
   for t in $(ls "$dir/queue" | sort -t- -k1,1n -k2,2n); do

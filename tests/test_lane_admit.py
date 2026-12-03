@@ -53,6 +53,36 @@ def test_two_waiters_that_each_fit_are_not_both_admitted(tmp_path):
     assert all("slots (1 × 0.5 GB) after" in x for x in errs) and sum("waiting for memory" in x for x in errs) == 1, errs
 
 
+def test_a_job_admitted_but_not_yet_holding_its_slot_keeps_it(tmp_path):
+    """1 slot, memory to spare, two 1-slot jobs: the first is registered inside the admit lock and takes its slot after it (its lockf chain). A
+    lockf that waits 1.5 s before locking (the slot chain only: its -t 1) holds that window open. The second must count the registered job's slot
+    as taken and wait, not be admitted and race for the lock (#83: scan counted only free locks; on Linux the flock shim's window admitted both)."""
+    path = shims(tmp_path)
+    slow = tmp_path / "shims" / "lockf"
+    real = "/usr/bin/lockf" if Path("/usr/bin/lockf").exists() else None
+    then = f'exec {real} "$@"' if real else f'SP2_PLAT_OS=linux exec sh "{TOOLS / "lockf.sh"}" "$@"'
+    slow.write_text(f'#!/bin/sh\ncase " $* " in *" -t 1 "*) sleep 1.5 ;; esac\n{then}\n')
+    slow.chmod(0o755)
+    e = env(tmp_path, 1, SP2_PLAT_AVAIL_GB="10", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", SP2_LANE_GB="0.5", PATH=path)
+    ps, errs_f = [], {}
+    for n in "ab":
+        errs_f[n] = tmp_path / f"err_{n}"
+        with errs_f[n].open("w") as fh:
+            ps.append(subprocess.Popen(["sh", str(LANE), "1", "sh", "-c", hold(tmp_path, n)], env=e, stderr=fh, text=True))
+    try:
+        wait_until(lambda: any((tmp_path / f"hb_{n}").exists() for n in "ab"), 30, "no job was admitted")
+        running = next(n for n in "ab" if (tmp_path / f"hb_{n}").exists())
+        waiting = "b" if running == "a" else "a"
+        wait_until(lambda: "waiting for 1 of 1 slots" in errs_f[waiting].read_text(), 30, f"the waiter {waiting} to wait for the slot")
+        time.sleep(2)  # (a waiter round: an admission in the window would have said so by now)
+        assert "slots (1 × 0.5 GB) after" not in errs_f[waiting].read_text(), ("the waiter was admitted beside the running job", errs_f[waiting].read_text())
+        (tmp_path / "go").touch()
+        assert [p.wait(30) for p in ps] == [0, 0]
+    finally:
+        for p in ps:
+            p.kill()
+
+
 def test_where_lists_every_stopped_job(tmp_path):
     """Two jobs' lockf chains, each under a lane.sh pid with a paused/<pid> record: both rows print (BSD awk -v refused the newline of two
     records and where.sh printed no job at all)."""

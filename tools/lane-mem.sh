@@ -91,16 +91,16 @@ tree_snap() {  # tree_snap <pid> <snapshot>: the descendants of <pid> (not itsel
 }
 registered_pids() { ls "$jobs" 2>/dev/null | tr '\n' ' '; }  # the lane.sh pids with a job entry (the registry as written, not checked against ps)
 
-lane_account() {  # sets over (slots), unreal (GB), charged (GB, the whole charge of the running jobs) and acct_ok (0: unknown, the charge above is 0 and means nothing): see the header
-  over=0 unreal=0 charged=0 acct_ok=1
+lane_account() {  # sets over (slots), reg (slots the registered jobs declared), unreal (GB), charged (GB, the whole charge of the running jobs) and acct_ok (0: unknown, the charge above is 0 and means nothing): see the header
+  over=0 reg=0 unreal=0 charged=0 acct_ok=1
   _snap=$(jobs_snap); _st=$?
   [ "$_st" != 2 ] || { acct_ok=0; return 0; }
   _r=$(printf '%s\n' "$_snap" | awk -v now="$(plat_now)" -v ramp="${SP2_LANE_RAMP_S:-60}" -v pct="${SP2_LANE_RAMP_PCT:-50}" '
     { s = $2; m = $4 / 524288; c = int(m); if (c < m) c++; if (c < s) c = s  # measured in half-GB slots
       if (now - $3 < ramp) { a = int(s * pct / 100); if (a * 100 < s * pct) a++; if (a < 1) a = 1; if (s + a > c) c = s + a }
-      over += c - s; unreal += c / 2 - $4 / 1048576; charged += c / 2 }
-    END { printf "%d %.2f %.2f", over, unreal, charged }')
-  over=${_r%% *} _r=${_r#* } unreal=${_r%% *} charged=${_r#* }
+      over += c - s; reg += s; unreal += c / 2 - $4 / 1048576; charged += c / 2 }
+    END { printf "%d %d %.2f %.2f", over, reg, unreal, charged }')
+  over=${_r%% *} _r=${_r#* } reg=${_r%% *} _r=${_r#* } unreal=${_r%% *} charged=${_r#* }
 }
 
 # A request that can never be admitted: 2026-10-25, felix idle (24/24 slots free, 11.5 GB available), `-m 1.2 8 …` = 9.6 GB = 20 slots + the 2 GB floor
