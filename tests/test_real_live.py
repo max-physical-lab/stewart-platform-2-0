@@ -36,9 +36,16 @@ def session():
 
 def _wait(out, pred, timeout=30.0, since=0):
     """The first message from `since` on that `pred` takes (by position: two refusals may be equal dicts)."""
+
     def find():
         return next((m for m in list(out)[since:] if pred(m)), None)
+
     return first_value(find, timeout, "a matching message")
+
+
+def _wait_stops_applied(live, timeout=30.0):
+    """No Stop is admitted and not yet applied (its token given back by its run)."""
+    first_value(lambda: True if not live.stops.pending() else None, timeout, "the earlier Stops applied")
 
 
 def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
@@ -46,7 +53,12 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     frame = json.loads(json.dumps(_wait(out, lambda m: m.get("type") == "frame")))
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
-    assert {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"]) and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES) and list(hello["scripts"]) == list(realscripts.REGISTRY)
+    assert (
+        {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"])
+        and hello["machine"] == "emu"
+        and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
+        and list(hello["scripts"]) == list(realscripts.REGISTRY)
+    )
     assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == set(modegate.RUNS) and frame["mode"] == "idle"
     q = np.asarray(frame["q"], float)  # the joint vector the pages draw: 6 legs × 6, solved on the host at base.pose
     assert q.shape == (36,) and np.isfinite(q).all() and "joints" not in frame["host"] and "drawn" not in frame["host"]
@@ -97,12 +109,21 @@ def test_a_bad_or_malformed_command_is_answered_to_its_page_and_the_session_goes
     one), nothing taken; the session's threads go on."""
     live, out, lease = session
     lease.take(7, {"type": "claim"})
-    for msg, re, why in (([1, 2], None, "not list"), ({"mode": "stream"}, None, "string type"),
-                         ({"type": ["power"], "action": "stop"}, None, "string type"), ({"type": "teleport"}, "teleport", "unknown command"),
-                         ({"type": "move"}, "move", "want 6 finite numbers"), ({"type": "mode", "mode": "fly"}, "mode", "mode")):
+    # Stops sent by earlier tests (this module's session is shared) are applied on their own threads; a Stop's token is held until its state
+    # is applied, so a drive sent meanwhile is refused as pending. Wait for them before judging this test's commands.
+    _wait_stops_applied(live)
+    for msg, re, why in (
+        ([1, 2], None, "not list"),
+        ({"mode": "stream"}, None, "string type"),
+        ({"type": ["power"], "action": "stop"}, None, "string type"),
+        ({"type": "teleport"}, "teleport", "unknown command"),
+        ({"type": "move"}, "move", "want 6 finite numbers"),
+        ({"type": "mode", "mode": "fly"}, "mode", "mode"),
+    ):
         n = len(out)
         live.command(msg, 7)
-        r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 7, since=n)
+        # the refusal to this page that names this command's type (a refusal an earlier test's Stop sent late is not this command's answer)
+        r = _wait(out, lambda m, re=re: m.get("type") == "refused" and m.get("to") == 7 and m.get("re") == re, since=n)
         assert r["re"] == re and why in r["message"], (msg, r)
     n = len(out)
     assert live.command({"type": "stopScript"}, 7) is True  # nothing running: refused when it runs
