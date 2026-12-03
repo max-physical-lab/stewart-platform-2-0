@@ -84,7 +84,8 @@ def judge_that_sees_a_build_meanwhile(b: Box) -> None:
     (b.t / "judge.sh").write_text(
         f'case "$1" in */repo/web/assets) n=$(cat {b.t}/local-asks 2>/dev/null || echo 0); echo $((n + 1)) > {b.t}/local-asks; '
         '[ "$n" -ge 1 ] && exit 0 ;; esac\n'
-        'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0\n')
+        'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0\n'
+    )
 
 
 def test_a_fresh_local_copy_that_appears_before_the_swap_is_kept(tmp_path):
@@ -212,6 +213,7 @@ def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_pa
     assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and "lane: 2 of" not in r.stderr, (r.stdout, r.stderr)
     assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
 
+
 def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
     """cad/out cannot be moved, so web/assets is rolled back; that take-back is refused, so the placed copy stays in web/assets and the
     replaced copy is kept in the staging dir (the verdict says the copies are kept)."""
@@ -240,8 +242,7 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
-    Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\n'
-              f'case "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n')
+    Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n')
     r = pull(b)
     assert r.returncode == 73 and "did not transfer" in r.stderr and "not judged" in r.stderr and "no built assets" not in r.stderr, (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
@@ -258,8 +259,7 @@ def test_a_peer_without_cad_out_takes_the_local_one_out(tmp_path):
     (b.repo / "cad" / "out" / "old.step").write_text("old\n")  # never judged for this checkout: it goes with the swap
     kept = (b.repo / "design" / "out" / "cad-out.replaced").resolve()
     r = pull(b)
-    assert r.returncode == 0 and "pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at " \
-        f"{kept}" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 0 and f"pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at {kept}" in r.stdout, (r.stdout, r.stderr)
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n" and not (b.repo / "cad" / "out").exists()
     assert (kept / "old.step").read_text() == "old\n"  # the local cad/out is kept, not deleted
     assert staged(b) == []
@@ -327,10 +327,13 @@ def test_a_placed_copy_that_cannot_be_taken_back_keeps_the_replaced_copy_in_stag
     cad = b.repo / "cad" / "out"
     cad.mkdir(parents=True)
     (cad / "local.step").write_text("local\n")
-    Box.write(b.t / "bin" / "mv", r'''case "$*" in *new-cad-out*) echo "mv: take-back refused (test)" >&2; exit 1 ;; esac
+    Box.write(
+        b.t / "bin" / "mv",
+        r"""case "$*" in *new-cad-out*) echo "mv: take-back refused (test)" >&2; exit 1 ;; esac
 case "$*" in *.assets-pull.*/cad/out\ *) /bin/mv "$@" || exit 1; echo "mv: placed, then reported failure (test)" >&2; exit 1 ;; esac
 exec /bin/mv "$@"
-''')
+""",
+    )
     r = pull(b)
     assert r.returncode == 71 and "is in place" in r.stderr and "a rollback move failed" in r.stdout, (r.stdout, r.stderr)
     assert not (cad / "old-cad-out").exists(), sorted(p.name for p in cad.iterdir())
@@ -378,6 +381,27 @@ def test_a_live_job_scan_that_cannot_read_the_process_list_counts_as_busy(tmp_pa
     assert not (b.repo / "cad" / "out").exists() and staged(b) == [], (r.stdout, r.stderr)
 
 
+def test_a_judge_that_crashes_is_no_verdict_so_the_copy_is_not_judged_as_stale(tmp_path):
+    """A judge that exits 2 (crashed) says nothing about freshness: exit 73 (not judged), never 'not fresh' (exit 1)."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    Box.write(b.t / "crash.sh", "echo crashed >&2; exit 2\n")
+    r = pull(b, SP2_ASSETS_JUDGE=f"sh {b.t}/crash.sh")
+    assert r.returncode == 73 and "not judged" in r.stderr and "not fresh" not in r.stdout, (r.stdout, r.stderr)
+    assert is_stale(b) and staged(b) == [] and not (b.repo / "cad" / "out").exists()
+
+
+def test_no_uv_on_path_is_no_verdict_with_exit_73(tmp_path):
+    """The default judge runs with uv run: without uv on PATH the peer's copy is not judged (exit 73, the reason named), not 'not fresh'."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    remote_copy(b)
+    r = pull(b, SP2_ASSETS_JUDGE="", PATH=f"{b.t}/bin:/usr/bin:/bin")  # the default judge (empty override), uv absent
+    assert r.returncode == 73 and "uv is not on PATH" in r.stderr and "not judged" in r.stderr and "not fresh" not in r.stdout, (r.stdout, r.stderr)
+    assert is_stale(b) and staged(b) == []
+
+
 def test_a_placed_copy_that_reports_failure_is_taken_back_out_and_the_pair_is_undone(tmp_path):
     """web/assets is placed, then cad/out is placed and its move reports failure though it went in: the placed cad/out is taken back out, and
     web/assets is undone with it. The local pair is what it was: never the peer's web/assets with the local cad/out, or the reverse."""
@@ -387,9 +411,12 @@ def test_a_placed_copy_that_reports_failure_is_taken_back_out_and_the_pair_is_un
     cad = b.repo / "cad" / "out"
     cad.mkdir(parents=True)
     (cad / "local.step").write_text("local\n")
-    Box.write(b.t / "bin" / "mv", r'''case "$*" in *.assets-pull.*/cad/out\ *) /bin/mv "$@" || exit 1; echo "mv: placed, then reported failure (test)" >&2; exit 1 ;; esac
+    Box.write(
+        b.t / "bin" / "mv",
+        r"""case "$*" in *.assets-pull.*/cad/out\ *) /bin/mv "$@" || exit 1; echo "mv: placed, then reported failure (test)" >&2; exit 1 ;; esac
 exec /bin/mv "$@"
-''')
+""",
+    )
     r = pull(b)
     assert r.returncode == 71 and "could not move cad/out into place" in r.stdout and "local copies are as they were" in r.stdout, (r.stdout, r.stderr)
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "{}\n" and is_stale(b), sorted(p.name for p in (b.repo / "web" / "assets").iterdir())

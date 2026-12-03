@@ -30,7 +30,8 @@
 #   73  the other Mac's copy was NOT judged, for a reason before or outside the judging: the lock could not be taken for a reason other than
 #       busy (lockf's message is printed, no wait); the lock marker could not be created in $TMPDIR; SP2_ASSETS_PULL_WAIT_S is not a
 #       non-negative integer (checked first, so a bad value is refused even when the local copy is fresh); design/out or the staging dir could
-#       not be made; the copy did not transfer or unpack (tools/run.sh refuses the job with this status, here and on a dry run)
+#       not be made; the copy did not transfer or unpack; the judge gave no verdict on it (it crashed, or uv is not on PATH: the judge runs with
+#       uv run). tools/run.sh refuses the job with this status, here and on a dry run
 #   74  the lock is still held by another pull after the wait: nothing is judged or taken, and the other Mac's copy is not judged either
 #       (tools/run.sh refuses the job with this status, here and on a dry run)
 #   75  busy: the other Mac's copy is fresh for this checkout, but a lane job of this checkout runs here, so nothing is taken (tools/run.sh
@@ -58,10 +59,14 @@ lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform 
 dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
 . "$here/lane-mem.sh"  # live_jobs: this Mac's lane's running jobs (dead and recycled pids dropped)
 
-judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), 2 the judge crashed (traceback on stderr); run from this checkout
+judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any other status: no verdict (the judge crashed, its traceback on
+  # stderr; or uv is not on PATH, said on stderr, 73); run from this checkout
   if [ -n "${SP2_ASSETS_JUDGE:-}" ]; then j=$SP2_ASSETS_JUDGE
-  elif [ "$2" = leaf ]; then j="uv run python -m source.assetsfresh"
-  else j="uv run python -m host.tools.assetspair"; fi
+  else
+    command -v uv >/dev/null 2>&1 || { echo "assets: uv is not on PATH, so the judge cannot run" >&2; return 73; }
+    if [ "$2" = leaf ]; then j="uv run python -m source.assetsfresh"
+    else j="uv run python -m host.tools.assetspair"; fi
+  fi
   (cd "$top" && $j "$1" >/dev/null)
 }
 
@@ -159,13 +164,21 @@ fetch() {
   esac
   tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || unjudged "$peer's copy did not unpack: it was not judged"
 }
+# peer_verdict <dir> <leaf|pair> <text>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (exit 1 with <text>); any other status is no
+# verdict (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
+peer_verdict() {
+  judge "$1" "$2"; _j=$?
+  [ "$_j" -eq 0 ] && return 0
+  [ "$_j" -eq 1 ] && fail 1 "$3"
+  unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
+}
 # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
 # motion space's signature inputs (rig, catalog, joint limits, the collision key)); a missing one is left out: the judge then refuses the copy
 fetch '$(for f in stewart.xml motion_space.json provenance.json delivery.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
-judge "$stage/web/assets" leaf || fail 1 "$peer's copy is not fresh for this checkout (refusals above)"
+peer_verdict "$stage/web/assets" leaf "$peer's copy is not fresh for this checkout (refusals above)"
 # step 2: the whole copy (web/assets, and cad/out when felix has one), then the pair check
 fetch 'web/assets $( [ -d cad/out ] && echo cad/out )'
-judge "$stage/web/assets" pair || fail 1 "$peer's copy is not fresh for this checkout (pair check, refusals above)"
+peer_verdict "$stage/web/assets" pair "$peer's copy is not fresh for this checkout (pair check, refusals above)"
 
 # judged again just before the swap: a copy that became fresh meanwhile (a build, another run's pull) is kept, whatever its state was
 if [ -d "$top/web/assets" ] && judge "$top/web/assets" leaf; then echo "assets: fresh here (another run pulled or built them first)"; exit 0; fi
