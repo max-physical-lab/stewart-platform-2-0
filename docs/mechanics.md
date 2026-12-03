@@ -1,6 +1,6 @@
 # 傳動與力學：齒輪箱 × SERVO42D × 平台
 
-> 量測 = CAD 幾何或 bench 數據（確定）；**假設** = 典型值、尚未在本機量測（每一項在 §6 都有對應實驗）。伺服擬合由 `npm run servo` 產生（`web/assets/servo.json`）；平台動力學的模組與測試見 §3。
+> 量測 = CAD 幾何或 bench 數據（確定）；**假設** = 典型值、尚未在本機量測（每一項在 §6 都有對應實驗）。伺服擬合由 `npm run servo` 產生（web/assets/servo.json）；平台動力學的模組與測試見 §3。
 
 ## 1. 齒輪箱（量自 `cad/full_gearbox.step`，`twin/gearbox.py`）
 
@@ -18,7 +18,7 @@
 
 twin 中六組齒輪箱完整安裝（`twin/drive.py`）；viewer 依曲柄角帶動馬達輪（16×）和中間軸（4×），實測轉角誤差 < 1e-12°（[42](process/42-gearbox-leg0-power-path.jpg)、[43](process/43-gearbox-leg1-mirrored-axial.jpg)）。
 
-## 2. SERVO42D 位置模式模型（馬達已定 42D；`mech/servo_bench.py` → `mech/servo_fit.py` → `web/assets/servo.json`）
+## 2. SERVO42D 位置模式模型（馬達已定 42D；`mech/servo_bench.py` → `mech/servo_fit.py` → web/assets/servo.json）
 
 串級的動態（TD、KP、KV）由 bench 步階與正弦串流擬合；轉矩尺度與上限由負載 bench 的原始數據直接算出（`servo_bench`，不擬合、不手填）。
 

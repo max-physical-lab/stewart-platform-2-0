@@ -52,7 +52,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 只有一個 session 類別（`RealLive`）：emu 與 real 共用動詞表（`host/served/realcmd.py`）、frame（`host/served/realframe.py`）與安全。
 - **camd**（`vision/camd.py`）：板上相機的常駐 daemon，在 felix 上由人在 Terminal 啟動一次（macOS 的相機權限只給人允許的行程）。`vision/` 的偵測與 tap 經 camd 的 HTTP 與 socket 提供給主機。主機的相機來源由 `--camera none|emu|emu-marks|usb:<n>|video:<file>|camd` 選（`host/served/realsensor.py`、`vision/cli.py`）；emu 的相機是模擬器行程的 sensor，沒有 camd。
 - **控制模型**：`control/balancer.py`（積分器鏈 LQR，傾斜繞「不拋球」的支點）、`control/estimator.py` + `hw/camera.py` + `host/session/simtrial.py`（觀測與濾波）、`control/envelope.py`（傾斜包絡 → `motion_space.json` 的 `home.balance`）、`kin/crank.py`（姿態 ↔ 曲柄）、`hw/servo.py`（擬合伺服）。
-- **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → `web/assets/servo.json`）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
+- **模型建造**：`twin/`（STEP → 資產與 MJCF）、`space/`（資產 → 動作空間與碰撞）、`mech/`（傳動與剛體模型；伺服擬合 `mech/servo_fit.py` → web/assets/servo.json）、`design/motion/`（軌跡研究，唯一留下的 `design/` 內容）。
 - **仍待使用者決定**：操作誤差 `ERR`（`space/error.py` e 1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）、任務工作空間大小、CAN 位址與腿的對應（校正流程，見 bringup）。
 
 ## 真相源（SoT）
@@ -70,14 +70,14 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 實作零件 | `cad/arm.step`（hub `主體 125 (2)`、外殼 `主體 206 (1)`）；`twin/arm.py` 依重疊體積判定取代哪個零件 | hub 以旋轉複製到 6 腿；外殼取代 `drive/motor_block`（奇數腿鏡像） |
 | 齒輪箱 | `cad/full_gearbox.step`（使用者設計圖） | 齒數、比、軸、軸承由它量；`rig.json` 的 `gearbox` 與 `legs[i].drive` |
 | 軸承 | `cad/608zz.step`（供應商模型）、`twin/bearings.py` | 座孔由 CAD 量；質量以規格 12 g 核對 |
-| 伺服 | `web/assets/servo.json`（`npm run servo`，資料來自 `bench/results/`） | `hw/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
+| 伺服 | web/assets/servo.json（`npm run servo`，資料來自 `bench/results/`） | `hw/servo.py` 與 `mech/servo_fit.py` 同一組方程（1e-9 測試）；JS 軌跡對照讀凍結檔 `tests/fixtures/js/` |
 | 密度、效率 | `twin/materials.json`（唯一讀取者 `twin/materials.py`） | 列印件填充 0.5 是假設值；換量測值見 [`mechanics.md`](mechanics.md) |
 | 轉子慣量 J0 | `servo.json` `fixed.j0` = `twin/massmodel.py` `ASSUMED.rotor_inertia`（測試核對） | 實測範圍 80–165 g·cm² |
-| 關節極限 | `web/assets/joint_limits.json`（`npm run limits`） | `table` 依腿部 CAD（`space/limits.py` 的 `leg_signature(rig)`，JSON 鍵 `signature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |
+| 關節極限 | web/assets/joint_limits.json（`npm run limits`） | `table` 依腿部 CAD（`space/limits.py` 的 `leg_signature(rig)`，JSON 鍵 `signature`）；`partners` 依頂板、頂座與參與碰撞零件的簽章；不符即拒用 |
 | 二維間隙表 | `web/assets/clearance.npz`（`npm run clearance`） | 簽章不符或無檔就不用（少一種證明，不會較不安全） |
 | 碰撞網格 | `web/assets/collision.npz`（`twin/deflection.py`） | 判定用它；`model.glb` 是 0.1 mm 弦差的顯示網格。戳記（`GENERATOR`、OCCT 版本）不符即拒用；網格不變的改動用 `python -m twin.restamp` |
-| 動作空間極值 | `web/assets/motion_space.json`（`npm run space`） | 各軸極值、腿的曲柄包絡（MJCF `ctrlrange`）、`home`、`home.balance`；`spaceSignature` 過期由 `tests/test_space_assets.py` 擋 |
-| 產物來源 | `web/assets/provenance.json`（`source/provenance.py`） | 生成器寫產物時記程式閉包與輸入雜湊；`Plant` 拒用過期的 build |
+| 動作空間極值 | web/assets/motion_space.json（`npm run space`） | 各軸極值、腿的曲柄包絡（MJCF `ctrlrange`）、`home`、`home.balance`；`spaceSignature` 過期由 `tests/test_space_assets.py` 擋 |
+| 產物來源 | web/assets/provenance.json（`source/provenance.py`） | 生成器寫產物時記程式閉包與輸入雜湊；`Plant` 拒用過期的 build |
 | 表面處理 | `twin/catalog.py` 的 `FINISHES` | 顏色一律取 CAD；body 名含 `(transparent)` → `clear` |
 
 ## CAD → 資產管線（`twin/`）
@@ -172,7 +172,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 - **id**（`0-0-5-1-1#2`）= 組件樹的子索引路徑 + leaf 內 solid 索引。build 合成零件用保留前綴：齒輪箱 `100+腿號-…`、曲柄延伸墊片 `200-腿號#0`（只有設計 e 時才有）。換上的 hub 沿用原 hub 的 id，換上的外殼沿用馬達座的 id。它是 GLB node 名，也是所有資產之間的鍵。用 `-`／`#` 因為 GLTFLoader 會刪掉 `. [ ] : /` 與空白。
 - **name**（`legs/leg_0/rod/end_plate_a`）= 人與 agent 用的階層名，由 `catalog.json` 生成。成對零件用 `_a`／`_b`（沿 A 軸由內而外），頂座用 `plate_lower`／`plate_upper`，同類多個用 `_0.._n`。階層名只放 catalog，不放 id。
 - 配件 id 帶命名空間前綴（`cam-0-0#27`），不會撞到主 STEP。
-- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`、`frame/camera/…`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組即運動學剛體；`drive/` 內的輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`kin/placement.js`）。
+- 組織：`frame/…`、`legs/leg_i/drive/{motor/…, motor_block, gearbox/<零件>}`、`frame/camera/…`、`legs/leg_i/{crank, crank_yoke, rod, rod_yoke, fork, mount}/…`、`platform/moving_plate`、`frame/cover`。腿底下的群組即運動學剛體；`drive/` 內的輸出輪隨曲柄轉，馬達輪與中間軸依 `legs[i].drive.groups` 以 16×、4× 曲柄角轉動（`web/shared/kin/placement.js`）。
 
 ## Viewer（唯讀，由 agent 操作）
 
@@ -194,12 +194,12 @@ agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 | 職責 | 擁有者（檔） | 唯一做的事 |
 |---|---|---|
-| 送出 | `proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
-| 進行中 | `proto/inflight.js`（表在 `proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
+| 送出 | `web/control/proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
+| 進行中 | `web/control/proto/inflight.js`（表在 `web/control/proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
 | 閘門 | `web/control/gate/gate.js`（控件綁定 `web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
 | 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫回饋 live region（role `status`／`alert`、aria-live）的地方；其餘靜態 role（`dialog`、`group`、`img`）由各模組設定，不是回饋（守門：`control_notice_ast.test.mjs` 第 1 點）） | 所有回饋的政策（見〈通知〉） |
-| 視窗 | `window/registry.js`（宣告）、`window/defineWindow.js`（契約、`route`）、`window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
-| 頁面狀態 | `state/pageState.js`（store）、`state/modeController.js`、`state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
+| 視窗 | `web/control/window/registry.js`（宣告）、`web/control/window/defineWindow.js`（契約、`route`）、`web/control/window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
+| 頁面狀態 | `web/control/state/pageState.js`（store）、`web/control/state/modeController.js`、`web/control/state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
 | 時間 | `policy.js` | 時間常數一張表；計時器呼叫只在 `policy.js`（`after`／`every`） |
 | 樣式 | `style.js`（`setVar`，唯一的 inline 寫入）、`web/look/geometry.css` | 動態值走 custom property；狀態走 class 或 hidden |
 | 組裝 | `main.js`（9 行）→ `start.js` → `page.js` `build()` | `build()` 接線各窗口；只留 late-bound 的 handle（`ALLOW_BUILD`，見〈守衛〉） |
@@ -227,7 +227,7 @@ host 回應
 
 ### 拒絕路由
 
-- **擁有者**：`route(re, action, widget)`（`window/defineWindow.js`）先比 widget 前綴（`power.reboot` 屬 `power.`），再比 `type.action`，再比 `type`；宣告在 `window/registry.js` 的 `owns`。
+- **擁有者**：`route(re, action, widget)`（`web/control/window/defineWindow.js`）先比 widget 前綴（`power.reboot` 屬 `power.`），再比 `type.action`，再比 `type`；宣告在 `web/control/window/registry.js` 的 `owns`。
 - **顯示**（`refusals.js`）：擁有者的 `refused(text)` 把字句放在它的卡片 note（tone bad，即 role=alert）；擁有者不在桌面上、或無擁有者，字句同時進 Now 面板的 alarm（assertive）。擁有者也會記下，它之後出現時仍在。
 - **模式被拒**：只在 Now 說一次（`consoleRefusal`）；頂列只保留模式鎖的狀態（polite）。
 - **串流被拒**：下一幀再判（頁面已離開 Stream，或剛有模式被拒，就不說）；沒有幀（暫停中）則 `policy.refusals.late`（300 ms）後判。
@@ -248,7 +248,7 @@ host 回應
 
 - **Drag**：工具（指標的一種，拖曳頂板的姿態把手；`pointer.js`，✥）。**Disturb**：工具（對頂板、球、桌面施力；✋）。`M`／`D` 切換，按住暫借。
 - **Move**：模式（主機的 `move`：Go 送目標，認證整條直線後規劃移動），不是工具。**Stream**、**Script**、**Balance** 也是模式。
-- **Push**：擾動的一種（Disturb 的 Push 預設，`disturb/guia.js`），以及投球的 Push 動作（只在 sim）。
+- **Push**：擾動的一種（Disturb 的 Push 預設，`web/control/disturb/guia.js`），以及投球的 Push 動作（只在 sim）。
 - **End loads**：全頁只有一顆，在 console 的 TOOL 列尾（`console.js`），工具有負載在作用時亮起。
 - 工具與模式不混用：Drag、Disturb 指工具；Move、Stream、Script、Balance 指模式與它的指令。
 
@@ -267,25 +267,25 @@ host 回應
 
 ### 窗口與版面
 
-- **桌面**：卡片與面板都是可移動的視窗，右上握把拖曳，Shift 吸附。版面由 `window/registry.js` 的 `layout`（欄、尺寸、最小尺寸、收縮順序）排出（`win/desk.js`、`win/geometry.js`、`plan.js` 只排欄位），使用者動過就記住（localStorage）；Reset layout 回計畫。≤ 640 px 或高 ≤ 520 px 為手機（`win/phone.js`），以分組的 sheet 呈現。
-- **元件三類**（`web/look/kinds.css` 在 hw-console 的 hwc 套件內）：控制（淺色卡：Power、Pose control（含 Script）、Disturb、Pitcher、Legs）、觀測（深色儀表：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、系統（頂列、Show、視角方塊、零件卡）。
+- **桌面**：卡片與面板都是可移動的視窗，右上握把拖曳，Shift 吸附。版面由 `web/control/window/registry.js` 的 `layout`（欄、尺寸、最小尺寸、收縮順序）排出（`web/control/win/desk.js`、`web/control/win/geometry.js`、`plan.js` 只排欄位），使用者動過就記住（localStorage）；Reset layout 回計畫。≤ 640 px 或高 ≤ 520 px 為手機（`web/control/win/phone.js`），以分組的 sheet 呈現。
+- **元件三類**（`hwc/web/look/kinds.css` 在 hw-console 的 hwc 套件內）：控制（淺色卡：Power、Pose control（含 Script）、Disturb、Pitcher、Legs）、觀測（深色儀表：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、系統（頂列、Show、視角方塊、零件卡）。
 
 ### 其餘行為（主機事實，細節在各檔）
 
 - **啟動條**（`loader.js`、`startup.js`）：只依真實訊號前進（頁面程式 → 資產下載 → 解析 GLB → 建場景 → 主機 session 的 `warming` 進度 → 第一幀）。
 - **機台**：實體 = 機器回報的位置（模擬時 `base.pose` 與 `q` 真值；實機是編碼器 FK 與 `host.joints`），半透明 ghost = 目標（`ghost.js`）。同剛體零件合併成一個 mesh。
-- **時間圖表**（`chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史、同一時鐘與時間窗（WINDOW 滑桿，1–60 s，`policy.chart`）。
-- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`console/rate.js`；`host/emu/emutime.py`、`host/emu/emuworld.py`）。
-- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`gate/powerstate.js` 的 `stateOf`；`page.js` 與 `proto/confirm.js` 引用）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
+- **時間圖表**（`web/control/chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史、同一時鐘與時間窗（WINDOW 滑桿，1–60 s，`policy.chart`）。
+- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`web/control/console/rate.js`；`host/emu/emutime.py`、`host/emu/emuworld.py`）。
+- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`web/control/gate/powerstate.js` 的 `stateOf`；`page.js` 與 `web/control/proto/confirm.js` 引用）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
 - **電源**（`power.js`，Power 視窗，每個模式都在）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream、Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
   - **Stream**：滑桿即時送 `stream` 列（pose）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/rules/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
   - **拖曳頂板**（`drag.js`、`dragmath.js`，Drag 工具；Stream 與 Move 模式）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流，放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
   - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `move` 列（target、speed）。主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/rules/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min／T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
-  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/session/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
-- **球**（`catch/pitcher.js`、`catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
-- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`）：`disturb/guia.js` 的預設（Click、Push、Rim、Ball、Table、Weight、Loop），3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在卡片下方。
+  - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/session/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`web/control/catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
+- **球**（`web/control/catch/pitcher.js`、`web/control/catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
+- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`）：`web/control/disturb/guia.js` 的預設（Click、Push、Rim、Ball、Table、Weight、Loop），3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在卡片下方。
 - **碰撞**（Stream、Move）：檢查目標姿態（`POST /api/report`）；放開滑桿後自動檢查，姿態一動就丟掉還在路上的答案。
   - **熱圖**（`POST /api/heat`，`space/heat.py`；頁面 `heat.js` 只上色與畫）：相撞與近距零件依帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃），只取 4 mm 內的面，細分到 1.25 mm（`space/nbrefine.py`，全部零件共用 8 萬面預算）；距離在 `space/nbnear.py`（球樹最近點、角度加權偽法向量）。兩曲面交線畫白線。
   - 清單每一項可點：相機轉到接觸點（報告的 `at`）。
@@ -303,7 +303,7 @@ host 回應
 | `control_cmd_ast.test.mjs` | 頁面模組手寫主機訊息（物件的 `type` 鍵、`.type` 賦值、pair、JSON 字串，含動態鍵） | `TYPE_ALLOW`（同檔，只有 `verbmsg.js` 一項）；`DYNAMIC_ALLOW`（同檔，依檔＋精確原始碼，理由 ≥ 40 字；過期項失敗） | 檔頭「Out of scope BY DESIGN」：data: URL 的 import、字串拼接的成員名、`Object.fromEntries(keys.map…)`、變數裡的計時器字串 | 在 `DYNAMIC_ALLOW` 該檔下加一筆 `'原始碼': '理由'`；訊息仍走 `cmd.run` |
 | `control_inline_style_ast.test.mjs` | 寫 element 的 `style`（賦值、`setProperty`／`removeProperty`、`setAttribute('style')`、別名、builder 的 `style` 屬性、`attributeStyleMap`、`delete`） | `ALLOW`（同檔 line 23，2 項，皆在 `style.js`）；不查過期項 | `OUT_OF_SCOPE`（同檔 line 165，4 項）：經參數傳遞的 style 物件 | 原則上不加；動態值改 `setVar` 的 custom property，狀態改 class／hidden |
 | `control_kit_ast.test.mjs`（掃描 `control_kit_scan.mjs`） | 手寫 hwc ui kit 已取代的控件形式（標題寫入、屬性鍵、on-class、可點擊 div、role、繞過鎖） | `control_kit_allow.mjs` 的 `ALLOW`（30 項，依檔＋kind＋精確文字；行改了是新命中，行不見了是過期項，皆失敗） | 檔頭「Known limits」：動態 tag、spread 屬性、解構寫入、變數裡的 role／style | 在該檔陣列加 `{ kind, text, why }`，`why` 寫成這個節點是什麼（非 kit 控件的理由） |
-| `control_lets_ast.test.mjs` | 模組頂層的 `let`（`ALLOW_MODULE` 為空 Map，0 項） | `ALLOW_BUILD`（同檔 line 17，12 個名稱，各附理由，只給 `page.js` 的 `build()`）；不查過期項 | 無 | 不加模組層 `let`；共享狀態進 store（`state/pageState.js`）或具名 controller 物件 |
+| `control_lets_ast.test.mjs` | 模組頂層的 `let`（`ALLOW_MODULE` 為空 Map，0 項） | `ALLOW_BUILD`（同檔 line 17，12 個名稱，各附理由，只給 `page.js` 的 `build()`）；不查過期項 | 無 | 不加模組層 `let`；共享狀態進 store（`web/control/state/pageState.js`）或具名 controller 物件 |
 | `control_timing_ast.test.mjs` | 字面延遲（`setTimeout(fn, 500)`）；計時常數不在 `policy.js`；`window.setTimeout` 當值用 | `ALLOW`（同檔 line 31，5 項，依檔＋名稱＋理由，理由寫明「不是時間」，如 `GAP` 是寬度比例）；不查過期項 | 檔頭「Limits」：經三層 helper 傳遞的延遲不追蹤 | 時間一律加進 `policy.js` 並附理由；非時間的大寫常數才進 `ALLOW` |
 | `control_notice_ast.test.mjs`（walker `control_notice_walk.mjs`） | `notice/` 以外的 role／aria-live、kit 的 note／progressRow、文字寫入、計時器與延遲回呼寫訊息 | `ALLOW_TIMERS`（18 項，分在 14 個檔，依檔＋函式＋用途，同檔 `const ALLOW_TIMERS`）；`ALLOW_TEXT`（51 項，分在 26 個檔，依函式＋目標表達式，同檔 `const ALLOW_TEXT`，換目標即失敗）；`ALLOW_DEFERRED`（1 項，同檔 `const ALLOW_DEFERRED`）；過期或未登記都失敗 | `OUT_OF_SCOPE`（`control_notice_walk.mjs` line 240，6 項）：刻意的規避（`Reflect.set`、`classList`、`dataset` 等） | 訊息改走 `notice/` 五形式；確有非訊息的文字寫入，在 `ALLOW_TEXT` 登記函式與目標並寫用途 |
 | `knip`（`tools/lint.sh` 的 `knip` 步驟；`knip.json` 的 entries；knip 6.45.1 pinned） | 無任何 import 的 export（`web/`、`tests/`、`tools/`），含 re-export 鏈（#139）；已查：depcruise 無 unused-export 規則，knip 為社群維護的標準工具 | 無 allow 清單；豁免須在 `knip.json` 寫明 | `web/` 內僅被 HTML 載入的入口，列入 entries | 刪 export 或補 importer；行內不留死碼 |

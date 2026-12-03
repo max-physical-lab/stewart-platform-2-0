@@ -6,7 +6,7 @@
 
 - 第二代 Stewart 平台，機構從零重新設計；產出 = Shapr3D STEP → Python CAD pipeline → three.js viewer（agent 唯讀頁、使用者操作頁、回放頁）+ 主機 closed-form IK。MANIFEST `stewart-platform-2-0`：state=dev，managed_on=main（oscar），category=hardware。
 - **跟 1.0 無程式碼相依**（`~/project/max-physical-lab/stewart-platform`，GitHub `MaxChen228/stewart-platform`：ESP32 韌體、Node server、sysid）。**預設不讀 1.0**：知識已搬到 [`docs/hardware/`](docs/hardware/README.md)；查不到才回 1.0，查到補進 2.0 文檔。不照搬 1.0 的程式或常數（6-RSS、曲柄 73 mm；2.0 有減速箱、R-U-S、建置曲柄 108.6 mm，CAD 原為 68.8 mm），幾何從 CAD 量。
-- **瀏覽器 viewer 與 FK 在 hw-console**（`~/project/max-physical-lab/hw-console`，uv 套件 `hwc`，Stewart 與 OpenMicroDuck 共用）：`web/shared` 的通用模組、`web/look` 的樣式與 stage、agent 頁的骨架（`hwc/agent.js`）、回放頁的骨架（`hwc/replay/page.js` `startReplay`、`player.js` 通用內插、`run.js` 檔檢查；錄製檔格式 `hwc.run/1` 在 `hwc/run.py`）、軌道相機（`hwc/operator/camera.js`）、樹狀 FK（`hwc/shared/kin/fk.js`）、舊 rig.json 的 adapter（`rigv1.js`）都在那裡，頁面經 importmap `hwc/` 引入；本 repo 只留 Stewart 的部分（setPose／inspect／simulate、球、頂板、`panes.css`、`gestui.css`、control／replay 的 Stewart 層：`web/replay/main.js` 把球、ghost、eyecam、plot 疊在 `startReplay` 的掛鉤上）。ws 服務骨架（lease、inbox、gate、access、gzip、qos、warming：`hwc.serve`）與 run／replay 格式和頁面（`hwc.run/1`、`hwc/web/replay`）也在 hw-console。改 viewer／FK／服務骨架／run 格式在 hw-console 做（commit＋push），再升 pin（`uv lock --upgrade-package hwc`；lock 只動 hwc 時 `test:changed` 只選宣告 `SELECTED_BY = ("hwc-dependency",)` 的測試）。
+- **瀏覽器 viewer 與 FK 在 hw-console**（`~/project/max-physical-lab/hw-console`，uv 套件 `hwc`，Stewart 與 OpenMicroDuck 共用）：`web/shared` 的通用模組、`web/look` 的樣式與 stage、agent 頁的骨架（`hwc/web/agent.js`）、回放頁的骨架（`hwc/web/replay/page.js` `startReplay`、`player.js` 通用內插、`run.js` 檔檢查；錄製檔格式 `hwc.run/1` 在 `hwc/run.py`）、軌道相機（`hwc/web/operator/camera.js`）、樹狀 FK（`hwc/web/shared/kin/fk.js`）、舊 rig.json 的 adapter（`rigv1.js`）都在那裡，頁面經 importmap `hwc/` 引入；本 repo 只留 Stewart 的部分（setPose／inspect／simulate、球、頂板、`panes.css`、`gestui.css`、control／replay 的 Stewart 層：`web/replay/main.js` 把球、ghost、eyecam、plot 疊在 `startReplay` 的掛鉤上）。ws 服務骨架（lease、inbox、gate、access、gzip、qos、warming：`hwc.serve`）與 run／replay 格式和頁面（`hwc.run/1`、`hwc/web/replay`）也在 hw-console。改 viewer／FK／服務骨架／run 格式在 hw-console 做（commit＋push），再升 pin（`uv lock --upgrade-package hwc`；lock 只動 hwc 時 `test:changed` 只選宣告 `SELECTED_BY = ("hwc-dependency",)` 的測試）。
 - **馬達已定 MKS SERVO42D**（使用者 2026-10-18，不採用 42ES；減速比 16 由 `cad/full_gearbox.step` 定）；模擬一律用 42D 實測擬合模型。
 
 ## 鐵律
@@ -114,7 +114,7 @@
 
 ## 待使用者決定（只有這類才問）
 
-CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（`cad/out/moving_plate.step`）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板安裝方向（4:3 長邊朝向）、操作誤差 E（`space/error.py` `ERR`：1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）。其餘依最佳實踐自己決定，事後簡報。
+CAN 位址 ↔ 腿的對應與方向、任務工作空間的大小（假設 ±25 mm、傾斜 ±15°、yaw ±20°，以零位為中心；要不要改以 home 為中心、連帶重選頂板）、是否把頂板新設計（cad/out/moving_plate.step）匯回 Shapr3D、相機板在 CAD 中沒有固定件（PCB 頂面距 center_ring 底 1.0 mm）、相機鏡頭 102° 是對角還是水平、相機板安裝方向（4:3 長邊朝向）、操作誤差 E（`space/error.py` `ERR`：1.5 mm、ρ 150，取模擬追蹤誤差；實機要加歸零殘差）。其餘依最佳實踐自己決定，事後簡報。
 
 ## 文檔地圖
 

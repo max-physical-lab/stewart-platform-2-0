@@ -40,7 +40,7 @@
 
 ## 未量到的部分
 
-- **Go 的非零長度 plan_home 無法在此樹上執行**：`host/rules/plan.py` 的 `budget()` → `delivery_spread()` 讀 `web/assets/delivery.json`，缺檔即拒絕（`RuntimeError: no assets/delivery.json`）。依 brief 不補檔、不繞過。因此 Go 與 Run 的實際規劃時間未知；表中 Go 列只是「冷建置至拒絕」的時間。
+- **Go 的非零長度 plan_home 無法在此樹上執行**：`host/rules/plan.py` 的 `budget()` → `delivery_spread()` 讀 web/assets/delivery.json，缺檔即拒絕（`RuntimeError: no `assets/delivery.json）。依 brief 不補檔、不繞過。因此 Go 與 Run 的實際規劃時間未知；表中 Go 列只是「冷建置至拒絕」的時間。
 - Run 的 way-home 同樣經 plan_home；量測的起點＝home（零長度）。非零長度的 way home 會遇到同一拒絕。
 - 第一次 script_check 與 plan_home 的 outlier（見上）原因未查。
 

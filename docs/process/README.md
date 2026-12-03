@@ -1,6 +1,6 @@
 # 數位分身建構過程（2026-10-17）
 
-> 依時間排列的建構紀錄（CLAUDE.md 規則 5：影像全保存）；每列的數字屬當時的模型與程式，**不是現行結果**。現行數字與資料：`results.md`ï¼å·²éå½¹ï¼removed in 8dedb6faï¼ç¾è¡æ¸å­è¦åä¸»é¡æä»¶ï¼å¦ `simulation.md`ï¼。
+> 依時間排列的建構紀錄（CLAUDE.md 規則 5：影像全保存）；每列的數字屬當時的模型與程式，**不是現行結果**。現行數字與資料：`results.md`（已退役：removed in 8dedb6fa；現行數字見各主題文件，如 `simulation.md`）。
 
 來源：`cad/simplified.step`（Shapr3D 匯出，212 個 solid）。截圖出自 `web/` 唯讀 viewer（Z-up、mm）；82 起含使用者操作頁 `web/control.html`。
 
@@ -86,7 +86,7 @@
 | 76 | ![](76-sim-fast-pose-r117.5.png) | fast（3 Hz）在定案頂板：誤差 1.13 mm |
 | 77 | ![](77-sim-fast-torque-r117.5.png) | fast 馬達轉矩：碰到上限，1441 RPM（平順上限 1500） |
 | 78 | ![](78-plate-drawing-220-vs-274.4.png) | （後被 81 取代：工廠規格 Ø280）頂板 1:1 切割圖疊圖（灰：使用者手繪的 CAD 頂板 Ø220；黑：定案 Ø274.4）。`twin/drawing.py` 由 CAD 頂板重產手繪圖，18 孔誤差 ≤0.0003 mm（圖面座標 = CAD 轉 −30°；孔位有三重對稱與鏡像對稱，正反面看都一樣）；定案圖的 18 孔與 build 的 STEP、研究用的 `variant()`、rig.json 鎖合結果三方一致（≤1e-5 mm），每組三角形重心 r=117.5、偏離成對軸 ±8.9°、邊長 25.98（＝頂座孔距）；最外孔到板緣肉厚 5.79 mm（原 5.06） |
-| 79 | ![](79-crank-hub-e5-leg5-iso.jpg) | 使用者重畫的 hub（`cad/crank_hub.step`ï¼å·²éå½¹ï¼removed in 1cda97fbï¼，紅）裝在 leg 5：e=5 做在零件裡，齒輪箱側凸台加長 5 mm、4 個 M4 孔加 Ø6 沉頭、頂面兩個 Ø14 側窗；不再有墊片零件 |
+| 79 | ![](79-crank-hub-e5-leg5-iso.jpg) | 使用者重畫的 hub（cad/crank_hub.step（已退役：removed in 1cda97fb），紅）裝在 leg 5：e=5 做在零件裡，齒輪箱側凸台加長 5 mm、4 個 M4 孔加 Ø6 沉頭、頂面兩個 Ø14 側窗；不再有墊片零件 |
 | 80 | ![](80-crank-hub-e5-leg5-side.jpg) | 側視：hub 齒輪箱側端面貼在輸出輪上（沿 A 位置與原 hub 相同到 1e-4 mm），軸孔與曲柄軸（藍）外移 5.000 mm；6 腿量到的 e 全為 5.000，R1 外移 5.000000 mm，關節極限 144 值全部不變 |
 | 81 | ![](81-plate-drawing-220-vs-280.png) | 頂板改為工廠規格 Ø280（孔位不變）：212 條射線 refine 6 與 Ø274.2 最小圓盤逐射線相同（Δs = 0，停止原因 212/212 相同），頂板從不是限制；只有慣量變大：最低固有頻率 53.2 → 52.7 Hz、加速度 −1 % |
 | 82 | ![](82-control-page-pose-sliders-orbit.jpg) | 使用者操作頁 `control.html`（與 agent 的唯讀頁分開，各自一份場景）：滑桿 z 15 mm、roll 8°、yaw −12° 即時解 IK，滑鼠拖曳轉視角；投影中心左移半個面板寬，模型落在面板左側的空白區 |
@@ -110,9 +110,9 @@
 | 100 | ![](100-perf-after.jpg) | 效能（量測於負載高的機器，含 GPU，`gl.finish`）：改前每次 render 6.6 ms（陰影 ~2.5 ms），即時模式每個 frame 畫 2–3 次，`kin.setPose` 同步 render 10.4 ms。改後：一個 frame 最多畫一次；只轉相機不畫陰影 2.2–4.1 ms；模型動了 3–5.7 ms；即時 frame 的主執行緒成本 0.26 ms（靜止時同一姿態不再重算、不重畫）；ghost 合併成每剛體一個 mesh，draw call 557 → 449；儀表只寫有變的 DOM、圖表不再讀版面；熱圖分片繪製，不再卡住頁面 |
 | 101 | ![](101-heat-uniform.jpg) | 熱圖 review 修正後，同一姿態（0,0,-20,0,11,0，19 處碰撞，對焦 L5 rod）：沿長條連續漸層。四分細分保留長條比例（rod 67k 面），改成「切掉長於最長邊一半的邊」＋把錐形長條的梯形部分當作 band 只沿長度對半切（2^k 而非 3^k）；預算改成全域最大面優先，預算吃緊時每個零件同一解析度（23 個零件都到 1.6 mm，舊版 21 個零件停在原始 CAD 面、最長 107 mm）。node 實測 80k 面，瀏覽器分片約 2.8 s；單一碰撞姿態 26k → 9k 面、1.4 → 0.6 s。圖例由同一份色階生成（inside、0–4 mm）|
 | 102 | ![](102-heat-follows-show.jpg) | Show 卡片只顯示 leg 5：其他零件的熱圖跟著隱藏，只剩 leg 5 的接觸區 |
-| 103 | ![](103-method-plate-e5-q-vs-r.png) | 規格驅動的 plate-e5 研究（`design/studies/plate-e5.json`ï¼å·²éå½¹ï¼removed in 92f2ebd1ï¼，`node design/run.mjs`ï¼å·²éå½¹ï¼removed in ce37fe91ï¼）：沿門檻的 Q vs r。空心＝篩選（32 條射線），實心＝認證（212 條、refine 6），灰三角＝認證層 Q 的上界（篩選剛性 × 可達上界，可達上界取篩選 s＋Δs（0.0125）與 212 條射線 IK 停點的較小者）；上界碰到平手帶（最佳 2 % 內）的 6 點才認證。選出 r117.5 β8.9 e5（Q 0.980、J 0.957、s_min 0.522），與 §5 相同 |
-| 104 | ![](104-method-plate-e5-cost.png) | 同一決策兩種射線（合併 main 後的程式碼，各自冷快取、依序跑）：步進射線＋篩選上界（`design/studies/plate-e5-walk.json`ï¼å·²éå½¹ï¼removed in 92f2ebd1ï¼）篩選 12 點、認證 8 點，331 s、CPU 1935 s；根求解射線＋IK 上界（`plate-e5.json`）篩選 11 點、認證 6 點，178 s、CPU 887 s。選出的設計與數值相同。CPU 是行程時間，含 worker 執行緒，與 `time` 一致；牆鐘受機器上其他工作影響 |
-| 105 | ![](105-funnel-legs-6d-trace.png) | 六變數漏斗（`design/studies/legs-6d.json`ï¼å·²éå½¹ï¼removed in 92f2ebd1ï¼：r、e、rod、crank、γ、ρ，β 取最小無碰撞值）每個門檻設計的 Q，依評分順序：代理（淺綠方塊，80 個）→ 網格篩選（藍綠圓，42 個；開頭幾個是各變數端點的校準點）→ 認證（深紫菱形，26 個），紅線＝目前最佳認證 Q。最佳認證 Q 由 1.91 升到 2.33 後，選中設計鄰點的篩選與認證（認證階段後段的藍綠圓）再把它推到 2.39：r117.5 e15 rod185 crank76.8 γ19.0 ρ165.7 β9.1（J 0.789、s_min 0.909），落在 e、rod、crank 的上界 |
+| 103 | ![](103-method-plate-e5-q-vs-r.png) | 規格驅動的 plate-e5 研究（design/studies/plate-e5.json（已退役：removed in 92f2ebd1），`node `design/run.mjs（已退役：removed in ce37fe91））：沿門檻的 Q vs r。空心＝篩選（32 條射線），實心＝認證（212 條、refine 6），灰三角＝認證層 Q 的上界（篩選剛性 × 可達上界，可達上界取篩選 s＋Δs（0.0125）與 212 條射線 IK 停點的較小者）；上界碰到平手帶（最佳 2 % 內）的 6 點才認證。選出 r117.5 β8.9 e5（Q 0.980、J 0.957、s_min 0.522），與 §5 相同 |
+| 104 | ![](104-method-plate-e5-cost.png) | 同一決策兩種射線（合併 main 後的程式碼，各自冷快取、依序跑）：步進射線＋篩選上界（design/studies/plate-e5-walk.json（已退役：removed in 92f2ebd1））篩選 12 點、認證 8 點，331 s、CPU 1935 s；根求解射線＋IK 上界（`plate-e5.json`）篩選 11 點、認證 6 點，178 s、CPU 887 s。選出的設計與數值相同。CPU 是行程時間，含 worker 執行緒，與 `time` 一致；牆鐘受機器上其他工作影響 |
+| 105 | ![](105-funnel-legs-6d-trace.png) | 六變數漏斗（design/studies/legs-6d.json（已退役：removed in 92f2ebd1）：r、e、rod、crank、γ、ρ，β 取最小無碰撞值）每個門檻設計的 Q，依評分順序：代理（淺綠方塊，80 個）→ 網格篩選（藍綠圓，42 個；開頭幾個是各變數端點的校準點）→ 認證（深紫菱形，26 個），紅線＝目前最佳認證 Q。最佳認證 Q 由 1.91 升到 2.33 後，選中設計鄰點的篩選與認證（認證階段後段的藍綠圓）再把它推到 2.39：r117.5 e15 rod185 crank76.8 γ19.0 ρ165.7 β9.1（J 0.789、s_min 0.909），落在 e、rod、crank 的上界 |
 | 106 | ![](106-funnel-legs-6d-proxy-vs-screen.png) | 代理（20 條射線，網格只含 5 組決定性零件對）vs 網格篩選（32 條射線、完整碰撞器），17 個兩層都評分的門檻設計。門檻：兩層都追過的 22 點中 21 點相同（含 5 點兩層都無有效 β；1 點差 0.1°），misses 為空。代理 Q 偏高的 9 點（1.6–37 %）都是篩選多出的射線找到更差的方向，不是碰撞漏判：差最大的點（篩選 1.13、代理 1.55）上，篩選的最差射線（s 0.641，連桿撞馬達座）不在代理的 20 條裡，次差的兩條（0.750、0.773）兩層相同；其餘 8 點差 ≤ 0.4 % |
 | 107 | ![](107-dash-load-full-speed-move.jpg) | Drives 面板改用隨轉速變的上限：每腿負載 = 每個 servo 步的 \|α_cmd\|/ceiling(N·q̇)（扭矩上限，或 ~400 RPM 以上的電壓限制 P/ω），取兩幀之間的峰值。全速計畫移動（15,−10,12,8,−5,10，T 213 ms）面板峰值 79 %，等於 sim `peakLoad` 0.785；舊算法（τ/0.38 N·m）只會顯示 47 % |
 | 108 | ![](108-dash-load-fast-stream.jpg) | 快速 stream（每 250 ms 跳一次滑桿：x ±25、y ±15、yaw ±20）：面板峰值 100 %，是真的飽和。headless 重跑同一序列 peak load 1.000，舊算法也是 1.000，所以不是面板算錯；stream filter 的預算（在 home 算）在遠離 home 的反向跳動時不夠保守 |
@@ -124,7 +124,7 @@
 | 114 | ![](114-camera-eye-combined-pose.jpg) | 複合姿態 [15,−10,10,8,−6,12] 下的相機視角：頂板偏移，下方頂座和連桿進入畫面 |
 | 115 | ![](115-mujoco-combined-pose.jpg) | MuJoCo（`stewart.xml`，offscreen）：伺服跟 web/shared/kin 的曲柄角、複合姿態 [15,−10,10,8,−6,12]、開重力 3 s。腿與平台閉合，rod_yoke/fork 併入後外觀仍連續 |
 | 116 | ![](116-mujoco-eye-combined-pose.jpg) | 同一姿態下 MuJoCo 的 `eye` 相機（1280×960）：頂板和頂座的取景與 viewer 的 #114 一致 → MJCF 相機 = rig.json camera |
-| 117 | ![](117-eyecam-live-z12.jpg) | 使用者頁的即時相機視窗（`control/eyecam.js`ï¼å·²ç§»è³ `web/control/eyeview.js`ï¼）：Stream 把 z 推到 12 mm，視窗裡的頂板與頂座跟著模擬出的平台移動；畫面只有機台本體（ghost、熱圖、底盤不入鏡） |
+| 117 | ![](117-eyecam-live-z12.jpg) | 使用者頁的即時相機視窗（control/eyecam.js（已移至 `web/control/eyeview.js`））：Stream 把 z 推到 12 mm，視窗裡的頂板與頂座跟著模擬出的平台移動；畫面只有機台本體（ghost、熱圖、底盤不入鏡） |
 | 118 | ![](118-eyecam-dragged-over-docks.jpg) | 拖標題移動：視窗浮在儀表面板上（z-index 3），被限制在視窗內（拖到底時停在下緣） |
 | 119 | ![](119-eyecam-collapsed.jpg) | 收合成標題列（`+` 展開）；位置、寬度、開合存在 localStorage，重新整理後還原 |
 | 120 | ![](120-eyecam-widened.jpg) | 右下角拉寬到 447 px：canvas 依 DPR 變成 894×671 裝置像素，4:3 不變；視窗變高後自動移回畫面內 |
@@ -146,12 +146,12 @@
 | 127 | ![](127-fold-closed.jpg) | 同一視窗兩邊都收合：模型停在與 126 相同的畫面位置；底部 Pose 條高度 143 px 前後不變 |
 | 128 | ![](128-bearings-lower-joint.jpg) | 608ZZ 軸承（`cad/608zz.step`，`twin/bearings.py`）裝進 leg 0 下萬向節，其餘零件淡化：Rc 一對同軸（沿曲柄眼孔軸）、R1 一對垂直於它，各自落在 crank_yoke 的 Ø22.2 座孔裡（座深 7.0–7.2 mm、軸承寬 7 mm）。外環＋護蓋/滾珠歸座孔所在剛體，內環歸關節另一側（Rc→crank、R1→rod） |
 | 129 | ![](129-bearings-upper-joint.jpg) | 同一腿上萬向節：R3 一對疊在頂座兩片板裡（頂板下方），R2、Rr 各一對在 rod_yoke；淡化的其他腿可見同樣的 10 顆。每腿 10 顆 × 12 g = 120 g，運動部件總質量 746 → 1628 g（同時列印件改 50 % 填充） |
-| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`plant/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`ï¼å·²éå½¹ï¼removed in f116335dï¼，另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.015 mm、0.0032°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 `web/sim/materials.json`ï¼å·²ç§»è³ `twin/materials.json`ï¼è¦ 0720810eï¼（含 608 軸承、列印件 50 % 填充） |
+| 130 | ![](130-plant-vs-js.png) | 球平衡用的 plant（`plant/plant.py`：MuJoCo + 擬合的 SERVO42D + 齒輪箱反射慣量）與 JS 模擬（`web/sim`（已退役：removed in f116335d），另一套閉鏈動力學）吃同一串 F5：sway 的 x、z 重合；四個情境的最大差 ≤ 0.015 mm、0.0032°，遠小於模擬自身的追蹤誤差（sway ~0.5 mm）。兩邊的質量來自同一份 web/sim/materials.json（已移至 `twin/materials.json`，見 0720810e）（含 608 軸承、列印件 50 % 填充） |
 | 131 | ![](131-ball-roll.png) | 頂板由伺服撐在 roll 5°，球從中心放開：模擬點落在 ½at² 上，a = g(sinθ − c_r cosθ)/(1+k)。乒乓球（薄殼 k≈0.66）0.512 vs 0.511 m/s²（+0.19 %）、高爾夫球（k=0.4）0.605 vs 0.604（+0.08 %） |
 | 132 | ![](132-ball-bounce.png) | 球從 30 mm 落到 home 的頂板：反彈頂點 ≈ e²h（虛線）。乒乓球 e 0.878（設 0.87），高爾夫球 0.783（設 0.80：46 g 的球讓伺服撐住的頂板退讓，吸走一點能量）。接觸用固定 2000 rad/s 的線性彈簧阻尼（solref 直接式），不用 (timeconst, dampratio)：那種寫法剛度 ∝ 1/ζ²，彈性好的球在 1e-4 s 步長下會越彈越高 |
 | 133 | ![](133-fold-midway.jpg) | 三個收合同時進行到 90 ms（`getAnimations()` 暫停後定格）：左側卡片往標題捲起、相機視窗高寬同時縮、Machine 往標題收，皆淡出。高度用 grid 列 1fr↔0fr（各瀏覽器），寬度用 `interpolate-size` 的 fit-content↔0（Chromium；0fr 欄在 shrink-to-fit 宿主裡 Chromium 會直接跳到最小，實測否決）。相機畫面全黑是隱藏窗格 rAF 停擺所致，展開後中心像素為天空灰 |
 | 134 | ![](134-sensing.png) | 主機看到的球（`evals/sensing.py`，頂板 ±1.5° 搖、高爾夫球）：幀晚 20 ms 到（橘點落在真值右側），Kalman 濾波器倒回曝光時刻更新再重播到現在（藍虛線貼著真值）。「現在」的位置 0.115 mm rms，直接用最新一幀 0.74–0.94 mm：延遲補償約 7× |
-| 135 | ![](135-method-plate-e5-q-vs-r.png) | plate-e5 改用逐條收緊的認證上界（`design/method/certify.mjs`ï¼å·²éå½¹ï¼removed in ce37fe91ï¼，3d197f7；對照 103）：空心＝篩選，實心＝認證，灰實心三角＝點的上界 B* = max(B(β_k), B(β_k+1)) 在任何認證射線之前（β_k+1 多半只有 home 與 IK 停點可用，所以 1.15–1.41；r 112.5 的 β_k+1 篩選過，1.01），灰空心三角＝被剪掉時的 B*（r 105、112.5、122.5、132.5 各跑 9／36／18／9 條認證射線）。篩選 7 點、認證 3 點（舊版 11、6），選出的設計與數值與 103 相同（r117.5 β8.9 e5，Q 0.980）|
+| 135 | ![](135-method-plate-e5-q-vs-r.png) | plate-e5 改用逐條收緊的認證上界（design/method/certify.mjs（已退役：removed in ce37fe91），3d197f7；對照 103）：空心＝篩選，實心＝認證，灰實心三角＝點的上界 B* = max(B(β_k), B(β_k+1)) 在任何認證射線之前（β_k+1 多半只有 home 與 IK 停點可用，所以 1.15–1.41；r 112.5 的 β_k+1 篩選過，1.01），灰空心三角＝被剪掉時的 B*（r 105、112.5、122.5、132.5 各跑 9／36／18／9 條認證射線）。篩選 7 點、認證 3 點（舊版 11、6），選出的設計與數值與 103 相同（r117.5 β8.9 e5，Q 0.980）|
 | 136 | ![](136-cert-legs-6d-bound.png) | legs-6d 的 42 個篩選點，B*／剪枝門檻 (1 − tie)·Q_max 對該點跑過的認證射線數（對數軸，0 畫在 0.7）。灰＝被剪掉（× 是離開處；x = 0.7 的 8 點一條認證射線都沒跑），深紫＝認證（線尾是認證 Q）。認證點的 B*／門檻一直停在 ~1.45：它們的 B(β_k) 直到最後幾條射線都還在平手帶內，所以 β_k+1 從沒跑，B* 要等 β_k 證明有效後才變成認證 Q。紅三角＝839f60e 的篩選上界，那一版認證 26 點，上界是門檻的 0.98–1.08 倍（低於 1 的 3 點是在最佳值確定之前認證的） |
 | 137 | ![](137-cert-legs-6d-cost.png) | legs-6d 各階段牆鐘：839f60e（篩選上界）vs 3d197f7（certify.mjs 上界），各自冷快取、接在 plate-e5 之後依序跑。CPU 4933 → 2068 s，認證 26 → 5 點，認證射線 8632 → 1632 條（另沿用篩選射線 1437 條）。校準與代理兩層工作幾乎相同（射線數差 < 4 %），牆鐘卻差 1.6／2.1 倍：機器負載不同，所以認證的比較以射線數為準 |
 | 138 | ![](138-balance-scenarios.png) | 平衡器（`evals/scenarios.py`，高爾夫球）對五種擾動：偏置放開、彈 400 mm/s、推、30 mm 落下皆在 0.7–0.9 s 內收斂（5 mm 內且貼板）、最後 0.05–0.11 mm rms，θ̈ ≤ 0.5·g/s 的上限讓球不再離板（跳 ≤ 0.01 mm；落下的跳是球自己反彈）。水平誤差那條停在 2.1 mm：主機用指令姿態反投影，頂板實際偏 1.8°，相機看不出來 |
@@ -197,7 +197,7 @@
 | 179 | ![](179-release-yaw38.jpg) | yaw 38.75° 斷電：頂板邊沉邊扭（t 0.24 s z −47.8、yaw 51.9），0.73 s 靜止在 z −46.51、yaw 49.4°，曲柄 −69°/−59.9° 交替；黃色是接觸中的代理：奇數腿 end_plate_a 抵自己的馬達座、相鄰兩腿 rod_yoke 互抵（代理間隙 0.19、0.08 mm，無穿透） |
 | 180 | ![](180-release-home-legs012.jpg) | home 只放開 0、1、2 腿（3、4、5 保持）：頂板向放開側塌、扭 −19.7°，1.32 s 停在 (48.64, 16.96, −13.66 mm, −12.03°, −19.04°, −19.66°)；接觸 rod_yoke0×rod_yoke1、頂板的一塊 × rod_yoke2 |
 | 181 | ![](181-release-x-corner.jpg) | 動作空間 +x 角落（98.7, −5, 0）斷電：塌到 z −51 後仍在擺（被動關節阻尼是佔位 1e-4），3 s 時 rod_yoke2 靠在 mount_lower2 上（0.14 mm）。這類 6 種到 3 s 未靜止，放開測試只要求不穿透、迴路不開 |
-| 182 | ![](182-catching-oracle.png) | 落下梯子 0.01–20 m（含阻力），不動板 vs oracle 接球（數字 = touch 數）：不動板彈 6 mm–5.7 m；oracle 全 32 階落定，hop 0.97–2.94 mm，touch 0–6（`docs/catching.md`ï¼å·²éå½¹ï¼removed in 802723a6ï¼ §2.2） |
+| 182 | ![](182-catching-oracle.png) | 落下梯子 0.01–20 m（含阻力），不動板 vs oracle 接球（數字 = touch 數）：不動板彈 6 mm–5.7 m；oracle 全 32 階落定，hop 0.97–2.94 mm，touch 0–6（docs/catching.md（已退役：removed in 802723a6） §2.2） |
 | 183 | ![](183-catching-force.png) | 首觸峰值力 vs 落高：Hertz 估計（線）與 plant（點，接觸剛性佔位）；高爾夫的 Hertz 線（板以 0.8 m/s 下行）在 ~1.6 m 穿過 6 mm PMMA 的 877 N；oracle 實際首觸較慢，1.5 m 已 897 N，乒乓到終端速度只有 62 N |
 | 184 | ![](184-catching-trace-golf-1m.png) | 高爾夫 1 m 落下：4 次 touch（反彈 310 → 225 → 150 mm），第 2、3 次在 z 85–92（V(z) 小）只以 34、99 mm/s 下行、幾乎是不動板反彈；第 5 段飛行 dock（黑虛線）後 ease 到靜止；板高 4.6–92.4 mm |
 | 185 | ![](185-catching-capability.png) | 能力地圖（H 0.3 m，D × α，三種相機）：板下相機乒乓 21/44、高爾夫 14/46；擋住的多是相機（C），其次切向（T），高爾夫還有壓克力（V）；外部立體 29/44、21/46 |
@@ -236,7 +236,7 @@
 | 256 | ![](256-phone-landscape-paused.jpg) | 橫向（844×390）：視圖在左、視窗欄在右（min(360px, 46vw)）、view cube 移到左下。修正：取景加上頂欄高度（原本頂板跑到頂欄下） |
 | 257 | ![](257-phone-landscape.jpg) | 橫向執行中：Resume 後徽章消失，頂欄回 ⏸ |
 | 258 | ![](258-desktop-unchanged.jpg) | 桌面 1440×900：版面與改版前相同（無 ⋯、無 sheet；body.phone 只在 (max-width: 640px), (max-height: 520px) 生效） |
-| 259 | ![](259-machine-sim-sway-torque.png) | `npm run sim -- sway:rate=800,skew=1`ï¼å·²éå½¹ï¼script removed in 92f2ebd1ï¼ 改走 `mech/sim.py`ï¼å·²éå½¹ï¼removed in 92f2ebd1ï¼（主機腳本跑在模擬機器上：MuJoCo plant、時脈化驅動器、G474、USB；felix 1653823），每 1 ms 的轉矩包絡（逐 plant 步讀）：抖動到 ±0.3 N·m、峰值碰到 0.38 上限，JS 剛體模型同情境 0.140。拆解（mechanics.md §4 第 2 點）：驅動器 0.995 ms tick 對 1.25 ms F5 的拍頻 + USB 抖動；把兩者拿掉，plant 與 JS 的誤差同到 1 %、峰值轉矩 2 %（sway）／9 %（fast） |
+| 259 | ![](259-machine-sim-sway-torque.png) | `npm run sim -- sway:rate=800,skew=1`（已退役：script removed in 92f2ebd1） 改走 mech/sim.py（已退役：removed in 92f2ebd1）（主機腳本跑在模擬機器上：MuJoCo plant、時脈化驅動器、G474、USB；felix 1653823），每 1 ms 的轉矩包絡（逐 plant 步讀）：抖動到 ±0.3 N·m、峰值碰到 0.38 上限，JS 剛體模型同情境 0.140。拆解（mechanics.md §4 第 2 點）：驅動器 0.995 ms tick 對 1.25 ms F5 的拍頻 + USB 抖動；把兩者拿掉，plant 與 JS 的誤差同到 1 %、峰值轉矩 2 %（sway）／9 %（fast） |
 | 260 | ![](260-machine-sim-fast-torque.png) | 同上，fast（z 15 mm、roll 8°、3 Hz）：抖動整段頂到 ±0.38 N·m（驅動負載 1.0），姿態誤差最大 2.02 mm（JS 1.18） |
 | 261 | ![](261-felix-move-from-collapse-merged.jpg) | 816f47a（move-fix + 手機版面 + step-kernel 合併後部署 felix）：冷開機塌在 z −50.3，Enable → Move → Home → Go：arrived，T 545 ms，碰撞檢查 clearance > margin everywhere；頂欄 1.0×（max 2.4×，felix 同時跑測試套件） |
 | 262 | ![](262-walls-bands-at-home.jpg) | Stream 在 home，主機回 ranges（oscar 首次約 14 s：含子行程啟動與 JIT；之後約 5 s）：每根滑桿畫出牆內區（綠）、離牆 2 mm／1° 的軟限區（琥珀）、牆外斜線；z、yaw 的牆在軌道外，整條綠、無軟限區（`why` 為 null 即畫到軌道端，不畫琥珀） |
@@ -245,11 +245,11 @@
 | 265 | ![](265-hostik-agent-inspect-via-place.jpg) | agent 頁 `await twin.inspect([0,0,−50,0,0,45])`：先 `twin.setPose` 問主機 `/api/place`（從上一個姿態 (−30,20,−10,−5,6,−40) 走過去出 reach → 自動改從零位解），畫出後主機 report：9 個碰撞、min clearance 0.00（與 `tests/test_host_inspect.py` 的 CLASH 計數相同）；setPose 兩次往返 4.3 ms（本機） |
 | 266 | ![](266-hostik-agent-sim-joints.jpg) | agent 頁 `twin.simulate('heave')` 的 t 0.99 s 幀：每幀帶 `joints`（host/session/simulate.py），頁面依關節畫；頂座正好接在頂板上（z 49.98，對 setpoint −0.016 mm） |
 | 267 | ![](267-hostik-replay-joints.jpg) | 回放頁 golf-flick t 1.227 s（tilt 6.7°）：機台由錄製的 `joints`、ghost 由 `setpoint_joints`（主機沿整段 run 追蹤分支解、時間上 unwrap）內插畫出；新錄製檔 143 → 566 kB |
-| 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（`web/control/ghostlat.js`ï¼å·²ç§»è³ `tools/ghostlat.mjs`ï¼è¦ 6f66cf6cï¼），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（`tests/test_ik_parity.py`ï¼å·²éå½¹ï¼removed in f4a4b872ï¼ 釘到 space/ik.py，1e-9 rad） |
+| 268 | ![](268-hostik-ghost-preview-yaw25.jpg) | 控制頁 Move，yaw 滑桿以 16 ms 一步拖到 25°：ghost（Target 預覽）仍用頁面自己的 closed-form IK 即時跟手——同一拖曳問 felix 主機（WiFi）p50 26–43 ms、p90 71–139 ms、尖峰 1.3–3.9 s（web/control/ghostlat.js（已移至 `tools/ghostlat.mjs`，見 6f66cf6c）），超過 50 ms 門檻，所以這是瀏覽器裡唯一保留的 IK（tests/test_ik_parity.py（已退役：removed in f4a4b872） 釘到 space/ik.py，1e-9 rad） |
 | 269 | ![](269-hostik-move-arrived-joints.jpg) | Go 之後 arrived（T 420 ms）：實體機台（MuJoCo 關節）與 ghost（頁面 IK）在 yaw 25° 重合，兩條路徑畫出同一台機器 |
 | 270 | ![](270-target-span-z-reach.jpg) | Stream、home 起把 z 欄輸入 61.98（滑桿右端 = motion_space.json extents 的 z max 91.99 − home 30）：Target 夾在牆內 58.61（絕對 z 88.61，含 2 mm 軟帶），機台到位、碰撞檢查無碰撞——滑桿端點是機器的最遠可達，不再是寫死的 ±40 |
 | 271 | ![](271-startup-before-loading.jpg) | 改前：felix 控制頁啟動時只有漸層背景與底部一行 `loading…`，看不出在等什麼（實測：頁面程式 0.3–2.2 s、model.glb gzip 15.8 MB／解壓 37.1 MB 1.6–4.7 s、主機冷建 session 3.0–4.6 s，部署後每次都有） |
-| 272 | ![](272-startup-cold-bytes-host-build.jpg) | 改後、冷載入（felix-serve 新埠＝無快取）：總條依實測時長加權；下載與主機建 session 同時進行（/ws 一開就連）——`model + rig 11.9 / 37.4 MB · 3/4 files`（解壓位元組對 X-Decoded-Length）與 `live session · building: falling onto the stops (3/6)`（主機 host/warming.pyï¼å·²éå½¹ï¼removed in c4a3d68bï¼ 逐步回報）並列 |
+| 272 | ![](272-startup-cold-bytes-host-build.jpg) | 改後、冷載入（felix-serve 新埠＝無快取）：總條依實測時長加權；下載與主機建 session 同時進行（/ws 一開就連）——`model + rig 11.9 / 37.4 MB · 3/4 files`（解壓位元組對 X-Decoded-Length）與 `live session · building: falling onto the stops (3/6)`（主機 host/warming.py（已退役：removed in c4a3d68b） 逐步回報）並列 |
 | 273 | ![](273-startup-host-motion-space-loaded-felix.jpg) | felix 負載 23–37（其他 session 的整套測試＋mediaanalysisd 164 %）時：主機冷建卡在 `motion space (6/6)` 共 31–34 s，條直接說出是哪一步在慢，而不是停在 loading…；無進度 15 s 轉琥珀色、失敗轉紅並停在該階段 |
 | 274 | ![](274-one-mono-face-charts.jpg) | 啟動完成的控制頁；全站只剩 JetBrains Mono 一種字體（圖表軸 `0.05 mm`、`100 %` 也是），Computer Modern 的 CSS 與字型請求為 0（document.fonts 只有 JetBrains Mono 400/600） |
 | 275 | ![](275-startup-local-cold-waiting-model-glb.jpg) | 本機預覽（oscar，新埠＝冷快取、冷 gzip、冷 session）：主機第一次請求 model.glb 要先 gzip（1–3 s 沒有第一個位元組），下載階段明說 `3/4 files · waiting for model.glb`，不是停在一個沒有總數的位元組；同時主機建 session 在 `falling onto the stops` |
@@ -272,8 +272,8 @@
 | 292 | ![](292-pitcher-lob-bounced-off.jpg) | 同一球：撞上傾斜 11.9° 的頂板、彈到 x −1.9 m、1.9 m 高，頁面判 LOST；投球器不問主機接不接得住，彈開、失手都照物理發生 |
 | 293 | ![](293-pitcher-phone-sheet.jpg) | 手機（375 px）：投球器在底部抽屜裡，高度、距離（對數滑桿）、發射方式、主機的預覽讀數與 Throw 都在；墊子在上方（捲動） |
 | 294 | ![](294-pitcher-throws-vs-prediction.png) | 通電、零位的 plant 上三投（高爾夫；側視，沿投球方向）：主機預測的自由飛行（虛線，`host/world/pitch.py` describe：阻力、自轉）對 MuJoCo plant（實線）。lob（手在 3 m 外、1 m 高、頂點 3 m）：碰板前最大偏差 0.75 mm、頂點 3.21 m（頂面 0.19 m + 3 m），第一個碰到的是 plate，以 e≈0.8 彈起 1.9 m、再落到桌面；平飛 15 m/s 從 1.5 m 外打 0 號腿（rod 高度）：先撞上 `px_crank_yoke_b0`（同腿在 rod 前面），被斜面彈上 3.6 m、往回飛 12 m，1.83 s 落桌停放；瞄準離中心 450 mm（緣外 310 mm）：預測 onPlate false（0.96 s 穿過頂面高度），plant 不碰任何零件，1.00 s 碰桌即停放（`hits[2]`）。→ 投球器的預測與 plant 是同一個飛行模型；碰撞、彈開、落空都照物理，主機不擋（Plant + pitch.release／describe，逐 plant 步讀接觸） |
-| 295 | ![](295-delivery-locked-sway-live.jpg) | 控制頁（本機 oscar、RTF 0.36×）：G474 改成每顆驅動器鎖自己的 tick 送 F5（`host/fwsend.py`ï¼å·²éå½¹ï¼removed in 3f31b2b5ï¼，5 tick 送 4、目標取主機軌跡在保持中點的值）後，冷開機 → Enable → 走出擋塊 → sway 循環：六顆負載 3 %、追蹤 to target 0.03 mm、lag 峰 ~1 mm，伺服器沒有錯誤——即時 session（USB 帶時間標籤、snapshot、Way out）在新送達下照常運作；平順度數字見 `docs/hardware/g474-delivery.md` §6 |
-| 296 | ![](296-delivery-snapshot-restored-sway.jpg) | 同一 session 在 t 38.94 s 按 Pause（寫快照）→ 重啟伺服器 → log「live session restored at t 38.942 s」→ Resume → Run sway：照常串流（負載 5–30 %、lag 峰 ~0.8 mm），沒有錯誤。修之前（6f76102）送達的每匯流排狀態以 `id(bus)` 當 key，快照還原出新物件，第一個送出就 KeyError（`tests/test_host_snapshot.py`ï¼å·²éå½¹ï¼removed in c4a3d68bï¼ 抓到）；現在以匯流排物件本身當 key（e651675） |
+| 295 | ![](295-delivery-locked-sway-live.jpg) | 控制頁（本機 oscar、RTF 0.36×）：G474 改成每顆驅動器鎖自己的 tick 送 F5（host/fwsend.py（已退役：removed in 3f31b2b5），5 tick 送 4、目標取主機軌跡在保持中點的值）後，冷開機 → Enable → 走出擋塊 → sway 循環：六顆負載 3 %、追蹤 to target 0.03 mm、lag 峰 ~1 mm，伺服器沒有錯誤——即時 session（USB 帶時間標籤、snapshot、Way out）在新送達下照常運作；平順度數字見 `docs/hardware/g474-delivery.md` §6 |
+| 296 | ![](296-delivery-snapshot-restored-sway.jpg) | 同一 session 在 t 38.94 s 按 Pause（寫快照）→ 重啟伺服器 → log「live session restored at t 38.942 s」→ Resume → Run sway：照常串流（負載 5–30 %、lag 峰 ~0.8 mm），沒有錯誤。修之前（6f76102）送達的每匯流排狀態以 `id(bus)` 當 key，快照還原出新物件，第一個送出就 KeyError（tests/test_host_snapshot.py（已退役：removed in c4a3d68b） 抓到）；現在以匯流排物件本身當 key（e651675） |
 | 297 | ![](297-space-8f4908f6-crank-envelope.jpg) | 控制頁接上 8f4908f6（每項自己來源的比值 + 帳篷，SEARCH 7）的動作空間：Cranks 面板的極限帶是 +95.2／−150（4b465f53 是 +95.1／−152.0），hello 的 `balance.tiltMax` 11.88°（golf；舊 11.89）、home (0, 0, 30)：主機讀的是新空間 |
 | 298 | ![](298-proxy-rod-yoke-mount-pitch-min.jpg) | SEARCH 7 空間的 pitch 最小點（29.0, −38.1, 28.0, 6.0, −40.1, 19.2），L2 的 `rod_yoke` 夾板 a（紅）、b（藍）與 `mount/plate_lower`（綠）：頂座的凸緣伸進兩片夾板圍出的 U 內角；網格相距 0.469／0.345 mm，夾板的凸包卻只距 0.015／0.004 mm（凸包填滿內角），代理再長大 PAD 後互穿 0.2 mm |
 | 299 | ![](299-proxy-rod-yoke-mount-pitch-min-side.jpg) | 同一姿態另一側：每片夾板是 L 形（底座 + 帶軸承孔的臂），內角正是凸緣經過處——代理要分片，不是縮動作空間 |
@@ -291,7 +291,7 @@
 | 311 | ![](311-drag-on-target-contract-adopted.jpg) | 合入 no-browser-ik（頁面不跑 IK）後，Stream 裡把頂板往 +x 拖到 (80.6, −18.8)：拖曳每個指標姿態都 `follow` 並自己串流，主機在這個低處沿牆走到 x 0.3（AT THE LIMIT），放開後 Target 窗接手主機停的那一點（x 0.3、y −0.2） |
 | 312 | ![](312-catch-mode-waiting.jpg) | 控制頁 Catch 模式（本機預覽）：認證的路回 home，再升到等待高度 z 85（home + 55），Now 顯示 WAITING；相機面板是板下看到的空板 |
 | 313 | ![](313-catch-mode-watching.jpg) | Pitcher Drop（高爾夫）、時間 1/8：估測器看到球（WATCHING，Ball 面板 7 mm in the air），還沒滿 3 幀與 σ_vz ≤ 80 mm/s，尚未規劃 |
-| 314 | ![](314-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（`catching/machine.py`ï¼å·²éå½¹ï¼removed in 3417ee79ï¼ SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
+| 314 | ![](314-catch-dock-at-f5-cap-saturates.jpg) | DOCK PLANNED，但規劃速度上限 = F5 速度欄位（2500 RPM）：六顆驅動 100 % 負載、追隨 4.65 mm、平台歪 x −2 mm／roll 0.7° → 規劃只用欄位的 0.8（catching/machine.py（已退役：removed in 3417ee79） SPEED_SHARE），試驗改用即時機器的時脈、F5 欄位與 USB |
 | 315 | ![](315-catch-hold-planned.jpg) | 改成 0.8 之後重來：先 HOLD PLANNED（板子停住讓球彈一次）|
 | 316 | ![](316-catch-dock-at-0.8-cap.jpg) | 同一球的 DOCK：負載 28–68 %、追隨 0.43 mm（對照 314 的 100 %、4.65 mm）|
 | 317 | ![](317-catch-touch-planned.jpg) | dock 沒接穩（估測誤差）、球又起跳 9.9 mm：重規劃成 TOUCH，板子下到 home − 25 |
@@ -344,10 +344,10 @@
 | 384 | ![](384-proxy-motor-block-slot.jpg) | leg 0 在 roll −35° 極值（j13 動作空間）：motor_block（藍）兩端牆沿 A 伸出 ~12 mm，中段只到 x≈68，桿（紅）從兩牆之間的槽穿過；整塊一個 hull（虛線）填滿此槽，★ 處 px_rod0×px_motor_block0 重疊 1.26 mm，網格實距 2.0 mm（hull 面離 block 網格 6.6 mm）。修法：motor_block 沿 A 依台階切 10 片（同 4c93b06 的 rod_yoke）。 |
 | 385 | ![](385-legs-crossed-overview.jpg) | 使用者回報「兩隻腳在上面交叉」：即時分身（冷開機、斷電，使用者以 60 N 拖平台數秒）的 plant 關節（`twin.simFrame`，無 IK），leg 4 紅、leg 5 藍：兩腿的連桿交叉、上萬向節疊在一起。精確網格（`space/trajectory.py` Walker）：曲柄、曲柄叉、連桿、端板、rod_yoke clamp_a 全部 d = 0；這些代理對都沒宣告（`evals/contacts.py` 只宣告放開掃描見過的對）。 |
 | 386 | ![](386-legs-crossed-crank-yokes.jpg) | 同一狀態近看兩腿的曲柄叉：紅藍同佔一處（互穿），連桿從對方的叉中穿過。 |
-| 391 | ![](391-rally-ball-rising-to-wall.jpg) | Wall rally 回放（`rally/record.py`ï¼å·²éå½¹ï¼removed in 3417ee79ï¼ → `/replay.html?run=tennis-rally`，D 0.30 m、H 0.8 m、方位 270°，8 擊到上限）：網球剛被擊出、往牆上升；牆是半透明面（`run.wall`），右側的球高曲線每 0.77 s 一個週期。 |
+| 391 | ![](391-rally-ball-rising-to-wall.jpg) | Wall rally 回放（rally/record.py（已退役：removed in 3417ee79） → `/replay.html?run=tennis-rally`，D 0.30 m、H 0.8 m、方位 270°，8 擊到上限）：網球剛被擊出、往牆上升；牆是半透明面（`run.wall`），右側的球高曲線每 0.77 s 一個週期。 |
 | 392 | ![](392-rally-ball-at-wall.jpg) | 同一回放，側視：球在牆面瞄準高度附近（擊出後 ~0.33 s 撞牆），板維持 9.3° 打擊傾角回 home。 |
 | 393 | ![](393-rally-strike.jpg) | 俯視擊球瞬間：球落回板心附近（下一次接觸偏差 rms 16 mm），陡下降讓整段牆→板在板下相機的視錐內。 |
-| 394 | ![](394-rally-live-wall.jpg) | 控制頁 Rally 模式（live session，`host/rallylive.py`ï¼å·²éå½¹ï¼removed in 3417ee79ï¼；Pitcher 選 tennis → Enable → Rally → Serve）：Rally 卡（牆距 300／方位 270／高 800／tape error 0 的滑桿、Serve、hits 5／best 5、contact off 1.4 mm、wall +0.1 ±1.3 mm (5)、e_w 0.740）；場景是 host 相信的牆面（半透明含邊框）、瞄準環（H 0.8 m）與飛向牆的網球（牆面是 `web/control/ret/rally.js`ï¼å·²éå½¹ï¼removed in 3417ee79ï¼ 加進場景的網格，不可點選，共用模組沒動）。 |
+| 394 | ![](394-rally-live-wall.jpg) | 控制頁 Rally 模式（live session，host/rallylive.py（已退役：removed in 3417ee79）；Pitcher 選 tennis → Enable → Rally → Serve）：Rally 卡（牆距 300／方位 270／高 800／tape error 0 的滑桿、Serve、hits 5／best 5、contact off 1.4 mm、wall +0.1 ±1.3 mm (5)、e_w 0.740）；場景是 host 相信的牆面（半透明含邊框）、瞄準環（H 0.8 m）與飛向牆的網球（牆面是 web/control/ret/rally.js（已退役：removed in 3417ee79） 加進場景的網格，不可點選，共用模組沒動）。 |
 | 395 | ![](395-rally-live-wall-learned.jpg) | 同一頁、tape error 設 8 mm（模擬世界的真牆比捲尺量的近 8 mm，host 不知道）：35 擊後 host 學到 wall +8.1 ±0.5 mm (35)、e_w 0.757，contact off 6.4 mm；同一回合在 live session 連續 200+ 擊沒掉（模型 planner，RTF ~0.95）。 |
 | 396 | ![](396-rally-replay-36-hits.jpg) | 原以 `host.record tennis/rally --hits 36` 錄製（rally 錄製已不在現行 `evals.record`，其場景為 `<ball>/<scenario>`）的回放（`/replay.html?run=tennis-rally`，t 20.55 s）：36 擊到上限、5518 個樣本、peak tilt 11.1°；牆面與瞄準環是 `run.wall`，球在回牆的路上。 |
 | 397 | ![](397-hwc-p1-before-home.jpg) | hwc P1 搬遷**前**（origin/main 25a84a75）：agent 頁 `?pose=0,0,0,0,0,0&view=-60,25,900` 的 home 姿態（`host.server` 的 app，無 live session 預建；`/api/place` 解 pose）。 |
@@ -411,26 +411,26 @@
 
 | 指標（計畫 §4 或 §3 的目標） | 之前 | 之後 | 量測命令／方法 | 結果 |
 |---|---|---|---|---|
-| 手寫 `{type:…}` 送出 | 25 | 0 | ad hoc：`Property` 鍵為 `type` 的物件，`web/control/**/*.js`；之後的 2 處是 `verbmsg.js` 建構子與 `calibrate/vision.js` 的 Blob MIME 參數（非訊息） | 達成 |
-| 進行中實作 | 4 | 1 | `grep -rn 'pending(' web/control \| wc -l`（只量到 `pending()` 一套；其餘三套未單獨計數） | 達成（以 `proto/inflight.js` 為唯一 store） |
+| 手寫 `{type:…}` 送出 | 25 | 0 | ad hoc：`Property` 鍵為 `type` 的物件，`web/control/**/*.js`；之後的 2 處是 `verbmsg.js` 建構子與 `web/control/calibrate/vision.js` 的 Blob MIME 參數（非訊息） | 達成 |
+| 進行中實作 | 4 | 1 | `grep -rn 'pending(' web/control \| wc -l`（只量到 `pending()` 一套；其餘三套未單獨計數） | 達成（以 `web/control/proto/inflight.js` 為唯一 store） |
 | 回饋機制 | 17 | 5 | 之前：計畫盤點，未重量；之後：`grep -n 'FORMS = ' web/control/notice/index.js` | 達成（形式數） |
 | 拒絕路由表 | 2 | 0 | `grep -rnE '^const (ROUTE\|WIDGET)' web/control \| wc -l` | 達成 |
-| 視窗 API 變體 | ≥ 8 | 1 契約 | 之前：計畫盤點，未重量；之後：`MEMBERS = gate, refused, cancel, status`（`window/defineWindow.js`） | 達成（契約） |
+| 視窗 API 變體 | ≥ 8 | 1 契約 | 之前：計畫盤點，未重量；之後：`MEMBERS = gate, refused, cancel, status`（`web/control/window/defineWindow.js`） | 達成（契約） |
 | 「可按但被拒」控件類 | 6 | 未量測 | 需執行期掃描，靜態無法計數；代理：`why(` 呼叫 18（之前 `whyNot(` 9） | **未量測** |
 | `main.js` 行數 | 294 | 9 | `wc -l web/control/main.js` | 達成（≤ 90） |
 | 模組層 `let` | 3 | 0 | `grep -rnE '^let ' web/control \| wc -l` | 達成 |
 | `build()` 頂層 `let` | 6 行（main.js） | 5 行（page.js） | `grep -cE '^  let '`；12 個名稱列於 `tests/control_lets_ast.test.mjs` `ALLOW_BUILD`，各附理由 | 達成（有理由者留）；「閉包變數 ≥ 10」的之前數字未逐一重量 |
 | 重複 verb 控件 | End loads 3 處；Hand 1；Move 工具 1 | End loads 1 處；Hand 0；Move 工具 0（工具改名 Drag） | `grep -rn "'End loads'" web/control`、`grep -rn "'Hand'"`、`grep -rn "'Move'"` | 達成 |
-| `fake_dom` 測試 | 43 檔參照 | 0（`tests/fake_dom.mjs` 已刪） | `grep -rl fake_dom tests \| wc -l` | 達成（計畫寫 41，量得 43） |
+| `fake_dom` 測試 | 43 檔參照 | 0（tests/fake_dom.mjs 已刪） | `grep -rl fake_dom tests \| wc -l` | 達成（計畫寫 41，量得 43） |
 | ≥ 150 行檔（js＋css，`wc -l`） | 13（js 11、css 2）；有 Size 說明 0 | 12（js 11、css 1）；有 Size 說明 12 | `find web/control -name '*.js'`、`find web/look -name '*.css'` 逐檔 `wc -l`；Size 說明看檔頭前 3 行；守門 `tests/control_size_notes.test.mjs`（缺說明、行數偏離 ±5、over/under 不符皆失敗） | **未達**：12 ＞ 目標 ≤ 4；12 個皆有 Size 說明 |
-| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度預設不播報（`notice/progress.js:9` 的 `live = false`；全頁 0 處傳 `live: true`，里程碑無播報） | `grep -rnE 'progress\(\{ ?live' web/control`（僅定義，0 呼叫）；回饋 live region 的 role 只由 `notice/role.js` 寫（守門：`control_notice_ast.test.mjs`） | 部分達成（進度預設不播報，屬設計；無里程碑播報） |
+| 螢幕閱讀器會播報的回饋 | 2 種（計畫盤點） | 拒絕全部播報；進度預設不播報（`web/control/notice/progress.js``:9` 的 `live = false`；全頁 0 處傳 `live: true`，里程碑無播報） | `grep -rnE 'progress\(\{ ?live' web/control`（僅定義，0 呼叫）；回饋 live region 的 role 只由 `web/control/notice/role.js` 寫（守門：`control_notice_ast.test.mjs`） | 部分達成（進度預設不播報，屬設計；無里程碑播報） |
 | 計時器呼叫（`setTimeout`／`setInterval`） | 17 | 2（皆在 `policy.js`） | `grep -rnE 'set(Timeout\|Interval)\(' web/control \| wc -l` | 達成（Phase 7） |
 | inline style 寫入（`.style.x =`） | 39 | 0（唯一寫入者 `style.js` 用 `setProperty`） | `grep -rnE '\.style\.[a-zA-Z]+ = ' web/control \| wc -l` | 達成（Phase 7） |
 | 色碼字面量（js） | 7 | 0 | `grep -rhoE '#[0-9a-fA-F]{6}\b\|#[0-9a-fA-F]{3}\b' web/control --include='*.js' \| wc -l` | 達成（Phase 7） |
 
 **未達與未量測的說明**
-- ≥ 150 行檔（2026-12-03 重量，`wc -l`）：12 個（js 11、css 1），目標 ≤ 4；12 個皆有 Size 說明，皆為「經檢查、保留完整」。原表漏列 `disturb/draw.js`（164）、`calibrate/vision.js`（160）、`chart/timechart.js`（158）三個無說明的檔，已補真實說明（各為單一閉包或單一畫圖器，拆開需跨模組傳狀態）；其餘說明的行數多處過期（page、inflight、desk、arrange、panes.css、console.css），已改為實際行數。`disturb/gesture.js` 的說明移到檔首第一行（守門只看前三行）；行數 240（原記 228）。
-- 修正（2026-12-02 拆分批次）：原表 10 個含 `console.css`（180 行），拆為 `console.css` 140／`viewmenu.css` 14／`console-phone.css` 30 後降為 9；`catch/pitcher.js` 171→165 行，仍 ＞150，保留完整（單一閉包）。本段之後 `web/control` 與 `tests/control_*` 已有變更，表內數字是 b6eb0cbe 的量測，以本修正為準。
+- ≥ 150 行檔（2026-12-03 重量，`wc -l`）：12 個（js 11、css 1），目標 ≤ 4；12 個皆有 Size 說明，皆為「經檢查、保留完整」。原表漏列 `web/control/disturb/draw.js`（164）、`web/control/calibrate/vision.js`（160）、`web/control/chart/timechart.js`（158）三個無說明的檔，已補真實說明（各為單一閉包或單一畫圖器，拆開需跨模組傳狀態）；其餘說明的行數多處過期（page、inflight、desk、arrange、panes.css、console.css），已改為實際行數。`web/control/disturb/gesture.js` 的說明移到檔首第一行（守門只看前三行）；行數 240（原記 228）。
+- 修正（2026-12-02 拆分批次）：原表 10 個含 `console.css`（180 行），拆為 `console.css` 140／`viewmenu.css` 14／`console-phone.css` 30 後降為 9；`web/control/catch/pitcher.js` 171→165 行，仍 ＞150，保留完整（單一閉包）。本段之後 `web/control` 與 `tests/control_*` 已有變更，表內數字是 b6eb0cbe 的量測，以本修正為準。
 - 「可按但被拒」控件：沒有靜態量法，未量測，只能靠 `tests/control_gate_table.test.mjs` 的表格式測試保證 gate 規則。
 - 「之前」欄標註「計畫盤點」的三列（回饋 17、視窗 API ≥ 8、螢幕閱讀器 2）是 2026-12-02 計畫的盤點數字，當時未重新量測。
 | 451 | ![](451-playground-desk-1440-light.jpg) | Playground 1440×900 light（p10-visual，commit 1c794e36，本機 emu 主機 :8720，乾淨狀態，Script 模式）：右上 console、左欄 POWER／POSE、Pitcher、Disturb、Now、Pose·Cranks 圖表。**缺陷**：「PLAYGROUND · LOADING／first frame · waiting for the host」載入列仍覆蓋桌面中央（截圖時 ≥ 5 s 無進度）。 |

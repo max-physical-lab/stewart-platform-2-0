@@ -16,7 +16,7 @@ uv run python -m ident.geomstudy plots doc
 | 檔案 | 內容 |
 |---|---|
 | `records/geom-1201X/stills.jsonl` | 第一行 `{header}`：錄製時 store 的 rev、零點、圈數、種子、train／test 數、`rho`（區域錄製）；之後一行一張靜照：`k`、`tag`（train／test／home）、`target`（主機的姿態，mm、deg）、`pre`（低 2° 的進場姿態）、`q`（六腿編碼器角，rad，含主機的校準零點）、`ids`、`px`（角點像素）、`frames`、`mono`、`at` |
-| `records/geom-1201X/link.json` | 錄製怎麼結束（`ended`）與標頭 |
+| records/geom-1201X/link.json | 錄製怎麼結束（`ended`）與標頭 |
 | `records/geom-1201d/scan-*.jsonl` | 受控掃描：一腿的負載沿 13 步直線穿過換邊；`leg`、`s`（路徑參數）、`pose`、`tau`（當時算的負載）、`q`、`ids`、`px`、`e`（當時 66 參數模型的誤差，僅供參考：`ident/geomstudy` 以模型 B 重算） |
 | `records/geom-1201t/`、`records/geom-1201u/` | 腿 0–2、腿 3–5 的受控掃描（rev 92，`geomrec scan --legs 0,1,2`、`--legs 3,4,5`）：home，然後每腿一條經過 home 的直線，負載從 −10 走到 +10（15 張），每腿之間回 home；掃描列 `tag` scan，並帶 `leg`、`s`；其餘欄位同上 |
 | `records/pilot-1201/` | 試行（rev 86）：`pilot.jsonl` 每張靜照的多幀偵測（`dets`）與編碼器角 `q1`、`q2`；`tags.json`、`poses.json` 是 train／test 分組與目標姿態；`calibration.json` 是當時的 store |

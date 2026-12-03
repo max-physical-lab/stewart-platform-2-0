@@ -1,6 +1,6 @@
 # 機構與運動學
 
-所有數值都由 `twin/rig.py` 從 `cad/simplified.step` 抽出（`web/assets/rig.json`）。CAD 改了就重新 build，**不要在這裡手改數字**；本頁只記錄結構、慣例，以及 2026-10-17 那版 CAD 的量測值，方便對照。
+所有數值都由 `twin/rig.py` 從 `cad/simplified.step` 抽出（web/assets/rig.json）。CAD 改了就重新 build，**不要在這裡手改數字**；本頁只記錄結構、慣例，以及 2026-10-17 那版 CAD 的量測值，方便對照。
 
 ## 拓撲：6 × R-U-S（等效 RUS）
 
@@ -100,7 +100,7 @@ CAD 檔裡的頂座只是順著連桿擺著，**沒有組裝到頂板**。真正
 
 ## 頂板（現行設計，`cad/plate_design.json`）
 
-upper 半徑 r = 117.5 mm、成對半角 β = 8.9°、曲柄延伸 e = 5 mm（`web/assets/rig.json` `crank_extension`）。β 取門檻（0.1°）上最小的無碰撞值（剛性最高）；再在近似設計間用 Q = J·s_min² 選：r 117.5／β 8.9（Q 0.981）與 r 115／β 9.1（Q 0.986）差在 2 % 內，取較剛者。剛性 ×7、κ 2.8、最差方向工作空間 s = 0.52（212 條射線）。過程圖 `docs/process/36-study-coverage-vs-beta.png`、`37-study-stability-vs-beta.png`；頂板數字見 [`mechanics.md`](mechanics.md) §5。
+upper 半徑 r = 117.5 mm、成對半角 β = 8.9°、曲柄延伸 e = 5 mm（web/assets/rig.json `crank_extension`）。β 取門檻（0.1°）上最小的無碰撞值（剛性最高）；再在近似設計間用 Q = J·s_min² 選：r 117.5／β 8.9（Q 0.981）與 r 115／β 9.1（Q 0.986）差在 2 % 內，取較剛者。剛性 ×7、κ 2.8、最差方向工作空間 s = 0.52（212 條射線）。過程圖 `docs/process/36-study-coverage-vs-beta.png`、`37-study-stability-vs-beta.png`；頂板數字見 [`mechanics.md`](mechanics.md) §5。
 
 ## 已知的機構特性
 

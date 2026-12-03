@@ -23,7 +23,7 @@
 
 - **日期**：2026-10-27 起（`ea09f10b` 把 G474 交付核心 C 化並與 Python 模型逐位元比對）；2026-12-01 文件統一（`2dcfd83c`）
 - **狀態**：已接受
-- **脈絡**：早期的模擬用 Python 鏡像 `host/firmware.py` 對照 C 移植（`ea09f10b` 的比對對象）。
+- **脈絡**：早期的模擬用 Python 鏡像（已於 `3f31b2b5` 移除的 host/firmware.py）對照 C 移植（`ea09f10b` 的比對對象）。
 - **決定**：模擬器（`host/emu/`）載入 `firmware/g474/core` 編出的 `libg474sim`，即 emu 機器的韌體就是實機的 C 核心。
 - **理由**：`2dcfd83c`：「the simulated machine is the C firmware in every doc」，並移除 Python 的對應模組；`test_one_implementation` 的 TICK 與 READ_HZ 已不再有 Python 擁有者。`ea09f10b` 的說明是 C 移植與 Python 模型逐位元比對（parity）。
 - **後果**：模擬器停住時的時間行為與實機不同（[`architecture.md`](architecture.md)〈主機端時間〉），韌體改動要重跑 C 測試與交付檢查。
@@ -53,7 +53,7 @@
 - **脈絡**：只靠運動學關節表會放行連桿穿入馬達座（`architecture.md`〈為何需要網格牆〉）。
 - **決定**：主機的每個指令姿態先由 `host/safety/guard.py` 在動作空間內認證，才執行；碰撞判定用精確網格（`space/`），FAST 牆只用下界判。
 - **理由**：[`architecture.md`](architecture.md)〈為何需要網格牆〉：「只靠運動學表會放行連桿穿入馬達座 2.7 mm」。
-- **後果**：判定依姿態本身而非查詢歷史，結果可重現（同一條）；產物過期時 `Plant` 拒用 build（`web/assets/provenance.json`）。
+- **後果**：判定依姿態本身而非查詢歷史，結果可重現（同一條）；產物過期時 `Plant` 拒用 build（web/assets/provenance.json）。
 
 ## ADR-0007 馬達選 MKS SERVO42D，不採用 42ES
 
@@ -71,7 +71,7 @@
 - **脈絡**：減速比決定馬達圈數與編碼器定位方式。
 - **決定**：N = 16，由 `cad/full_gearbox.step` 定義。
 - **理由**：未記錄。文件中的推論是：馬達 = 16 × 曲柄，任務盒內曲柄 ±34° 換算成馬達 ±1.5 圈（[`mechanics.md`](mechanics.md)「開機定位」條目）。這是後果，不是選擇此值的理由。
-- **後果**：開機定位的硬約束（見 ADR-0007）；釋放時平台靠齒輪箱摩擦撐住，因此 Release 不設位姿守衛（ADR-0016）。
+- **後果**：開機定位的硬約束（見 ADR-0007）；釋放時平台靠齒輪箱摩擦撐住，因此 Release 不設位姿守衛（ADR-0015）。
 
 ## ADR-0009 CAN 位址 = 腿號 + 1；兩條匯流排各三顆（腿 0–2 在 FDCAN2，腿 3–5 在 FDCAN1）
 

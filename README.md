@@ -9,6 +9,8 @@
 
 ## 快速開始
 
+前置需求：`uv`（管理 Python 3.13 與 venv）、Node（`npm ci`）、`jq`（`tools/felix-lib.sh` 必需，缺它會 exit 2）、C 編譯器（`make -C firmware/g474 test`），以及能讀取私有 repo `hw-console`（`uv sync` 以 git rev 取得 hwc）。
+
 ```bash
 npm run bootstrap      # 一條指令：uv sync --frozen + npm ci + 生成物（先從公開 release `products` 下載、sha256 驗證、判定新鮮；再從 felix 取；取不到就印出要跑的建置指令）；tools/bootstrap.sh，發布見 `.github/workflows/products.yml`
 uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 不解析新版本
@@ -16,9 +18,17 @@ npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 pack
 make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）
 npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO 6.1.19 由 uvx 取得，平台與工具鏈版本鎖在 platformio.ini；tools/pio.sh）；燒錄見 firmware/g474/flash.sh
 npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
-npm run test:changed   # 推送閘：node 全部 + 距離 1 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
+npm run test:changed   # 推送閘：node 全部 + 距離 2 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/（agent 的唯讀頁）
 ```
+
+其他入口（指令全表見 [`docs/workflow.md`](docs/workflow.md)）：
+
+- **Balance**：`uv run python -m evals.scenarios`（五種擾動）、`uv run python -m evals.montecarlo -n 200`（隨機擾動；[`docs/balance-limits.md`](docs/balance-limits.md)）。
+- **動作空間認證**：`npm run space`（`motion_space.json`；認證規則見 [`docs/decisions.md`](docs/decisions.md) ADR-0006）。
+- **F5 送達**：`npm run delivery`（模擬機器上量抖動 → web/assets/delivery.json（生成物）；韌體規格 [`docs/hardware/g474-delivery.md`](docs/hardware/g474-delivery.md)）。
+- **找球（相機）**：`vision/detect.py`（[`docs/hardware/camera.md`](docs/hardware/camera.md)）。
+- **崩潰回報**：`deploy/crashreport.sh`，由 `deploy/sp2-host.sh` 在非停止的異常結束時呼叫（[`docs/entrypoints.md`](docs/entrypoints.md)）。
 
 三個頁面，操作分開，各自一份場景：
 
@@ -80,9 +90,9 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `kin/` | 運動學：姿態 ↔ 曲柄角（`CrankIK`、FK）與其 numba 核心 | [`mechanism.md`](docs/mechanism.md) |
 | `control/` | 平衡控制律（積分器鏈 LQR、估測器、傾斜包絡） | [`architecture.md`](docs/architecture.md)（控制模型）、[`balance-limits.md`](docs/balance-limits.md) |
 | `plant/` | MuJoCo 世界：球的剛體、視線遮擋、關節讀取、接觸代理、衝擊事件 | [`simulation.md`](docs/simulation.md) |
-| `hw/` | 實體機器的事實：SERVO42D 模型與驅動、CAN、相機針孔、球與砝碼規格 | [`hardware/servo42d-model.md`](docs/hardware/servo42d-model.md)、[`architecture.md`](docs/architecture.md)（分層） |
-| `mech/` | 傳動與剛體模型、伺服擬合（`mech/servo_fit.py` → `web/assets/servo.json`） | [`mechanics.md`](docs/mechanics.md) |
-| `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
+| `hw/` | 實體機器的事實：SERVO42D 模型與驅動、CAN、相機針孔、球與砝碼規格 | [`docs/hardware/servo42d-model.md`](docs/hardware/servo42d-model.md)、[`architecture.md`](docs/architecture.md)（分層） |
+| `mech/` | 傳動與剛體模型、伺服擬合（`mech/servo_fit.py` → web/assets/servo.json） | [`mechanics.md`](docs/mechanics.md) |
+| `vision/` | 板上相機 `camd`（常駐 daemon）、偵測、tap、UDS／HTTP 介面 | [`docs/hardware/camera.md`](docs/hardware/camera.md)、[`entrypoints.md`](docs/entrypoints.md)（camd） |
 | `ident/` | 實機系統鑑別，先在模擬機上驗證 | [`bringup.md`](docs/bringup.md) |
 | `core/` | 所有層共用的底層：角度、旋轉、運動曲線、物理常數、路徑（`core/paths.py`），不 import 上層 | [`architecture.md`](docs/architecture.md)（分層） |
 | `source/` | 專案自身來源的索引：模組閉包、numba 快取鍵、產物新鮮度判定（`source/assetsfresh.py`）、測試選擇（`source/affected.py`） | [`workflow.md`](docs/workflow.md)（推送閘）、[`pitfalls.md`](docs/pitfalls.md)（numba） |
@@ -90,7 +100,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `design/` | 軌跡研究（`design/motion/`，唯一留下的設計內容） | [`architecture.md`](docs/architecture.md)（模型建造）、`design/motion/README.md` |
 | `cad/` | Shapr3D 匯出的 STEP 與設計參數（`simplified.step`、`full_gearbox.step`、`plate_design.json`、`hardware.json`）；只能重新匯出，不手改 | [`architecture.md`](docs/architecture.md)（真相源） |
 | `bench/` | 台架量測的腳本與結果（`bench/results/<日期>-<研究>/`） | [`bringup.md`](docs/bringup.md)、[`geometric-identification.md`](docs/geometric-identification.md)、[`entrypoints.md`](docs/entrypoints.md)（bench/） |
-| `firmware/` | G474 控制板韌體：C 核心（`firmware/g474/core`，模擬器與主機單元測試共用）、PlatformIO 建置、燒錄 | [`hardware/controller-g474.md`](docs/hardware/controller-g474.md)、[`simulation.md`](docs/simulation.md) |
+| `firmware/` | G474 控制板韌體：C 核心（`firmware/g474/core`，模擬器與主機單元測試共用）、PlatformIO 建置、燒錄 | [`docs/hardware/controller-g474.md`](docs/hardware/controller-g474.md)、[`simulation.md`](docs/simulation.md) |
 | `deploy/` | felix 部署與常駐服務：`deploy-felix.sh`、`sp2-host.sh`、`install.sh`、launchd 模板（`launchd/`）、雲端批次（`cloud/`） | [`entrypoints.md`](docs/entrypoints.md)、[`compute.md`](docs/compute.md)（雲端） |
 | `tools/` | 建置與排程腳本：`run.sh`（重運算送 felix）、`lane.sh`、`lint.sh`（推送閘）、`test-changed.sh`、`node-test.sh` | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `tests/` | pytest（Python）與 node test（JS）；守衛與規則測試也在這裡 | [`workflow.md`](docs/workflow.md)（測試與推送閘） |
@@ -105,6 +115,9 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | `.claude/` | 專案層 Claude Code 設定（`launch.json`：`twin` 預覽埠 8710） | [`workflow.md`](docs/workflow.md)（伺服器、預覽） |
 | `knip.json` | knip 的入口清單：未使用 export 檢查的 entry 點 | [`architecture.md`](docs/architecture.md)（守衛表）、[`workflow.md`](docs/workflow.md)（推送閘） |
 | `tsconfig.json` | 前端 JS 的型別檢查設定（`checkJs`、`noEmit`） | [`workflow.md`](docs/workflow.md) |
+| `tsconfig.strict.json` | web/ 的 strict 型別閘：列出的模組必須 strict 乾淨（`tools/strict_gate_js.py`，#160） | [`workflow.md`](docs/workflow.md)（推送閘） |
+| `.test_durations` | pytest-split 的測試耗時表（`least_duration` 分片）；hosted 跑的 JUnit 時間更新（#155） | [`workflow.md`](docs/workflow.md)（推送閘、CI） |
+| `eslint.config.mjs`、`eslint-suppressions.json` | web/ 的函式大小與圈複雜度閘（ESLint flat config）；既有超標記在 suppressions，只准縮，不准加（`tools/lint.sh`） | [`workflow.md`](docs/workflow.md)（推送閘） |
 | `package.json`、`package-lock.json` | npm 腳本（`build`、`assets`、`space`、`lint`、`test:changed`、`serve` 等）與前端依賴的鎖定檔 | [`workflow.md`](docs/workflow.md)（指令全表） |
 | `pyproject.toml`、`uv.lock` | Python 專案定義、套件分層（importlinter）、basedpyright 設定、依賴鎖定（hwc 以 git rev 釘住） | [`workflow.md`](docs/workflow.md) |
 | `AGENTS.md` | `CLAUDE.md` 的符號連結（同一份守則） | `CLAUDE.md` |

@@ -28,7 +28,7 @@ gearbox and torque-share criteria.
   pitch −20), home.
 - Sampling 1 ms; poses → crank by IK; torque from the model at each sample (`common.sample_metrics`).
 
-## 3. Baseline: min-jerk (`out/b1_minjerk.json`)
+## 3. Baseline: min-jerk (out/b1_minjerk.json)
 
 | motion | duration (s) | torque share (max) | peak crank (rad/s) | peak jerk (rad/s³) | 10–20 Hz jerk band |
 |---|---|---|---|---|---|
@@ -49,7 +49,7 @@ near 4.2 rad/s, where the chatter term takes the drive ceiling (`v* = min(a_max/
 - **z −19.** Not a formulation error: the scale sensitivity above, plus grid discretisation. min-jerk satisfies every grid
   constraint on z −19 at speed 1 and 250 (`validate_grid.py`, zero violations).
 
-## 5. Relaxed time-optimal bound (`out/relaxed_bound.json`, `out/topp_share.json`)
+## 5. Relaxed time-optimal bound (out/relaxed_bound.json, out/topp_share.json)
 
 Relaxed = torque cap a_max/per_torque, no power ceiling, no chatter. 12 roundtrips = 24 legs, all solved.
 
@@ -62,7 +62,7 @@ Relaxed = torque cap a_max/per_torque, no power ceiling, no chatter. 12 roundtri
 The relaxed model drops the power ceiling p_max/(N|q̇|), so at speed 1 and 250 its profiles run the torque cap where the drive cannot
 deliver it. Only 60 deg/s is admissible, and there the profile saturates the budget.
 
-**14-waypoint sequence** (relaxed caps; `out/sequence_bound.json`), one-way stops: min-jerk 0.596 / 1.356 / 5.651 s; TOPP-RA with
+**14-waypoint sequence** (relaxed caps; out/sequence_bound.json), one-way stops: min-jerk 0.596 / 1.356 / 5.651 s; TOPP-RA with
 stops 0.485 / 0.814 / 3.070 s (−18.7 / −40.0 / −45.7 %). The blended TOPP-RA path is a different path (the cubic spline through the
 waypoints is 38 % longer and overshoots about 3 mm in z); a fair blended test needs corner rounding at the joins (open item 3).
 
@@ -73,7 +73,7 @@ waypoints is 38 % longer and overshoots about 3 mm in z); a fair blended test ne
 
 A time-optimal profile is bang-bang in acceleration: every switch is a torque step, which the 10–20 Hz gearbox band sees directly.
 
-## 6. S-curve candidate (`out/scurve.json`)
+## 6. S-curve candidate (out/scurve.json)
 
 Ruckig 1 DoF on s: ṡ_max = min over the path of cap/max|q′|; s̈_max = min over the path of (τ_cap − max|g, b ṡ_max² + g|)/|a|
 (conservative); s⃛_max = s̈_max/t_j. t_j is a free choice: this formulation has no torque-rate bound. Swept 0.02–1.0 s; zero velocity
@@ -90,13 +90,13 @@ and torque violations on the grid at every t_j.
 
 No t_j is both no slower and no more exciting than min-jerk.
 
-## 7. Ruckig smoothing of the TOPP-RA reference (`out/smooth.json`)
+## 7. Ruckig smoothing of the TOPP-RA reference (out/smooth.json)
 
 MoveIt pattern: one jerk-limited Ruckig segment per 10 ms waypoint, 6 DoF; limits 4× the reference peaks. At 1.5× Ruckig refuses the
 reference as "inevitably undercut". Duration 1.9–6.4× the TOPP-RA profile; crank speed 1.08–1.50× the cap; tracking error up to
 1.16 rad; torque share up to 26 at speed 1; peak jerk ~5× below TOPP-RA, still ~25× min-jerk at 250. Not viable.
 
-## 8. Stream: Ruckig against the setpoint filter (`out/b2_streams.json`)
+## 8. Stream: Ruckig against the setpoint filter (out/b2_streams.json)
 
 800 Hz, 4 s, the `StreamFilter` kernel run offline on one `StreamBudget`; Ruckig 6 DoF in pose space. Ruckig fixed = uniform
 workspace bounds (v 18.3, a 3856, j 77 127; row-sum, conservative). Ruckig adaptive = the same row-sum bounds at the current pose from
@@ -154,12 +154,12 @@ admissible at ≥ 250 deg/s; at 60 deg/s the relaxed profile is inside the budge
 ## Files
 
 - `common.py`: model, budget, motion sets, metrics (the stored-spread patch is here).
-- `b1_minjerk.py` → `out/b1_minjerk.json`: the baseline.
+- `b1_minjerk.py` → out/b1_minjerk.json: the baseline.
 - `topp.py`, `grid.py`, `b1.py`, `b1_grid.py`: the TOPP-RA and grid attempts (did not converge; kept to reproduce the failure).
-- `relaxed.py` → `out/relaxed_bound.json`: relaxed TOPP-RA vs min-jerk; `solve_scaled`, `interval_torque`, `path_terms`.
-- `sequence.py` → `out/sequence_bound.json`: the 14-waypoint sequence, stops and blended.
+- `relaxed.py` → out/relaxed_bound.json: relaxed TOPP-RA vs min-jerk; `solve_scaled`, `interval_torque`, `path_terms`.
+- `sequence.py` → out/sequence_bound.json: the 14-waypoint sequence, stops and blended.
 - `validate_grid.py`: min-jerk on the grid and two pytest tests (`pytest -q`).
-- `topp_share.py` → `out/topp_share.json`: the budget share of every relaxed TOPP profile.
-- `scurve.py` → `out/scurve.json`: the S-curve candidate (Ruckig 1-DoF on s), t_j swept.
-- `smooth.py` → `out/smooth.json`: TOPP-RA then Ruckig tracking.
-- `b2_streams.py` → `out/b2_streams.json`: the stream filter vs Ruckig on four streams.
+- `topp_share.py` → out/topp_share.json: the budget share of every relaxed TOPP profile.
+- `scurve.py` → out/scurve.json: the S-curve candidate (Ruckig 1-DoF on s), t_j swept.
+- `smooth.py` → out/smooth.json: TOPP-RA then Ruckig tracking.
+- `b2_streams.py` → out/b2_streams.json: the stream filter vs Ruckig on four streams.

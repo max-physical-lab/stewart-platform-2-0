@@ -1,4 +1,5 @@
-"""The comment-citation guard's logic: a file reference in a code comment or docstring must land on a file the reader can open.
+"""The file-citation guard's logic: a file reference in a code comment or docstring, or in a backticked span of a Markdown doc,
+must land on a file the reader can open.
 
 A cite resolves when it is (1) a path from the repo root, (2) a path from the citing file's directory, (3) for a bare name (no
 directory part), the one file of that name in the repo or in the installed hwc package, or (4) for `hwc/...`, a file of the
@@ -17,9 +18,12 @@ from collections import defaultdict
 from collections.abc import Iterable
 
 # A cite: an optional ../ chain, optional directories, a name with a known extension. Not preceded by a path or URL character.
-PATH_CITE = re.compile(r"(?<![\w./:@+-])((?:\.\./)*(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|js|mjs|c|h|sh|json|md|html|css|step|"
-                       r"toml|txt|csv|yaml|yml|ts|stl|glb|xml|plist|service|pyi)(?:\.gz|\.in)?)(?![\w/])")
+PATH_CITE = re.compile(
+    r"(?<![\w./:@+-])((?:\.\./)*(?:[A-Za-z0-9_.\-]+/)*[A-Za-z0-9_.\-]+\.(?:py|js|mjs|c|h|sh|json|md|html|css|step|"
+    r"toml|txt|csv|yaml|yml|ts|stl|glb|xml|plist|service|pyi)(?:\.gz|\.in)?)(?![\w/])"
+)
 CODE_SUFFIXES = (".py", ".js", ".mjs", ".c", ".h", ".sh")
+DOC_SUFFIXES = (".md",)  # a Markdown doc: its backticked paths are cites (see _md_spans)
 
 
 class Index:
@@ -55,10 +59,18 @@ def stale_in(sources: Iterable[tuple[str, str]], index: Index) -> list[str]:
 
 
 def comments_of(f: str, src: str) -> list[tuple[int, str]]:
-    """(line, text) of the comments and docstrings of one code file, by its language."""
+    """(line, text) of the comments and docstrings of one code file, by its language; of a Markdown doc, its backticked spans."""
+    if f.endswith(".md"):
+        return _md_spans(src)
     if f.endswith(".py"):
         return _py_comments(src)
     return _sh_comments(src) if f.endswith(".sh") else _c_like_comments(src)
+
+
+def _md_spans(src: str) -> list[tuple[int, str]]:
+    """(line, text) of each backticked path in a Markdown doc: one word with a directory part. Not checked: a bare file name
+    (shorthand for prose; many files share one), a span with spaces (a quote), a template with `<...>` and a glob with `*`."""
+    return [(n, m.group(1)) for n, ln in enumerate(src.splitlines(), 1) for m in re.finditer(r"`([^`\n]+)`", ln) if "/" in m.group(1) and not re.search(r"[\s<*]", m.group(1))]
 
 
 def _c_like_comments(src: str) -> list[tuple[int, str]]:
@@ -97,9 +109,13 @@ def _py_comments(src: str) -> list[tuple[int, str]]:
     """(line, text) of each # comment and each docstring (module, class, function)."""
     out = [(t.start[0], t.string) for t in tokenize.generate_tokens(io.StringIO(src).readline) if t.type == tokenize.COMMENT]
     for node in ast.walk(ast.parse(src)):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body \
-                and isinstance(node.body[0], ast.Expr) and isinstance(node.body[0].value, ast.Constant) \
-                and isinstance(node.body[0].value.value, str):
+        if (
+            isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+            and isinstance(node.body[0].value.value, str)
+        ):
             out.append((node.body[0].lineno, node.body[0].value.value))
     return out
 
