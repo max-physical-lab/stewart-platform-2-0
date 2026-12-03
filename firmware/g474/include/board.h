@@ -41,6 +41,14 @@
 #define BOARD_CONSOLE_UART USART2 /* PA2 TX, PA3 RX, AF7, 115200 8N1 */
 #define BOARD_CONSOLE_BAUD 115200U
 
+/* ---- the ESP32-C3 link (fw_aux.h, firmware/esp32c3-link): header B10 TX -> ESP GPIO4, B11 RX <- ESP GPIO10, 3V3 logic ---- */
+#define BOARD_AUX_UART USART3 /* PB10 TX, PB11 RX, AF7, 115200 8N1 */
+#define BOARD_AUX_PORT GPIOB
+#define BOARD_AUX_PINS (GPIO_PIN_10 | GPIO_PIN_11)
+#define BOARD_AUX_AF GPIO_AF7_USART3
+#define BOARD_AUX_IRQ USART3_IRQn
+#define BOARD_AUX_BAUD 115200U
+
 /* ---- the user LED (LED1, PC0: the pin the factory demo toggles; also header C0): heartbeat; steady in fault ---- */
 #define BOARD_LED_PORT GPIOC
 #define BOARD_LED_PIN GPIO_PIN_0

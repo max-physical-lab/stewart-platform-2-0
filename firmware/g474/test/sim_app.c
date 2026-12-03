@@ -22,8 +22,9 @@ size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
 /* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
- * giveups (FW_N each); ec = tec[2], rec[2]. */
-size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc) {
+ * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms. */
+size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc,
+                 const uint32_t *aux) {
     fw_health_t h;
     memset(&h, 0, sizeof h);
     h.f5_deferred = c[0]; h.f5_clipped = c[1]; h.stray = c[2]; h.bad_crc = c[3]; h.tx_refused = c[4];
@@ -35,6 +36,8 @@ size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, in
     h.reset = (uint8_t)reset; h.up_ms = up_ms;
     for (int i = 0; i < FW_N; i++) h.turns[i] = turns[i];
     h.turns_crc = turns_crc;
+    h.aux_bytes = aux[0]; h.aux_good = aux[1]; h.aux_bad = aux[2]; h.aux_uart_err = aux[3]; h.aux_gaps = aux[4];
+    h.aux_last_seq = aux[5]; h.aux_age_ms = aux[6];
     return fw_wire_health(out, (uint16_t)seq, &h);
 }
 

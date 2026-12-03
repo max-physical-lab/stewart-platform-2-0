@@ -56,19 +56,42 @@ def _msg(f: dict):
     if kind == "power":
         return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
     if kind == "config":
-        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]),
-                              tuple(f["q_ref"]) if "q_ref" in f else None)
+        return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]), tuple(f["q_ref"]) if "q_ref" in f else None)
     if kind == "reply":
         return wire.Reply(f["seq"], f["ok"], f["text"])
     if kind == "origin":
         return wire.OriginCmd(f["seq"], tuple(f["turns"]))
     if kind == "health":
-        return wire.HealthMsg(f["seq"], f["f5_deferred"], f["f5_clipped"], f["stray"], f["bad_crc"], f["tx_refused"], tuple(f["tec"]), tuple(f["rec"]),
-                              tuple(f["asks"]), tuple(f["misses"]), tuple(f["skips"]), tuple(f["slips"]), tuple(f["giveups"]), f["reset"], f["up_ms"],
-                              tuple(f["turns"]), f["turns_crc"])
-    st = Status(np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]), np.array([_nan(x) for x in f["q"]]), f["state"],
-                tuple(f["drives"]), f["fault"], f["clearable"], _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
-                _nan(None if f["off_us"] is None else f["off_us"] * 1e-6))
+        return wire.HealthMsg(
+            f["seq"],
+            f["f5_deferred"],
+            f["f5_clipped"],
+            f["stray"],
+            f["bad_crc"],
+            f["tx_refused"],
+            tuple(f["tec"]),
+            tuple(f["rec"]),
+            tuple(f["asks"]),
+            tuple(f["misses"]),
+            tuple(f["skips"]),
+            tuple(f["slips"]),
+            tuple(f["giveups"]),
+            f["reset"],
+            f["up_ms"],
+            tuple(f["turns"]),
+            f["turns_crc"],
+            tuple(f["aux"]),
+        )
+    st = Status(
+        np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]),
+        np.array([_nan(x) for x in f["q"]]),
+        f["state"],
+        tuple(f["drives"]),
+        f["fault"],
+        f["clearable"],
+        _nan(None if f["now_us"] is None else f["now_us"] * 1e-6),
+        _nan(None if f["off_us"] is None else f["off_us"] * 1e-6),
+    )
     return wire.StatusMsg(f["seq"], st, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"])
 
 
@@ -98,7 +121,7 @@ def test_health_decodes_field_by_field_to_the_golden_fields():
     (m,) = wire.Decoder().feed(raw)
     scalars = ("seq", "f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused", "reset", "up_ms", "turns_crc")
     assert {k: getattr(m, k) for k in scalars} == {k: f[k] for k in scalars}
-    tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns")
+    tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns", "aux")
     assert {k: getattr(m, k) for k in tuples} == {k: tuple(f[k]) for k in tuples}
 
 

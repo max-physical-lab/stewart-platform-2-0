@@ -54,9 +54,22 @@ void fw_app_report(fw_app *a) {
         h.up_ms = (uint32_t)((a->core.now - a->t_boot) * 1000.0);
         for (int i = 0; i < FW_N; i++) h.turns[i] = (int16_t)a->core.picked[i];
         h.turns_crc = fw_picked_crc(&a->core);
+        h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;
+        h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }
+    if (a->io.aux_write && ++a->aux_div >= FW_AUX_TICKS) {
+        a->aux_div = 0;
+        char line[NMEA_MAX + 4];
+        size_t ln = fw_aux_line(&a->aux, line, sizeof line);
+        if (ln) a->io.aux_write(a->io.ctx, line, ln);
+    }
+}
+
+void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t uart_err) {
+    a->aux.uart_err += uart_err;
+    for (size_t i = 0; i < n; i++) fw_aux_rx(&a->aux, now, p[i]);
 }
 
 static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {

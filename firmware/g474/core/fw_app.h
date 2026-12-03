@@ -3,6 +3,7 @@
 #ifndef FW_APP_H
 #define FW_APP_H
 #include "fw_core.h"
+#include "fw_aux.h"
 #include "fw_wire.h"
 
 typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOWPOWER } fw_reset;
@@ -16,6 +17,8 @@ typedef struct {
     void (*console)(void *ctx, const char *line); /* may be NULL */
     /* the bus' FDCAN error counters (TEC, REC) for a HEALTH frame: the G474 reads its ECR, the simulation its set values */
     void (*can_ec)(void *ctx, int bus, uint8_t *tec, uint8_t *rec);
+    /* bytes to the ESP32-C3 on USART3 (fw_aux.h; the 1 Hz `$G474` line): may be NULL (no link), may drop them when busy */
+    void (*aux_write)(void *ctx, const char *p, size_t n);
 } fw_app_port;
 
 typedef struct {
@@ -32,8 +35,11 @@ typedef struct {
     uint32_t health_sent;
     uint8_t reset;                        /* fw_reset: why the chip came up, sent in every HEALTH */
     double t_boot;                        /* the core's clock at fw_app_init: HEALTH's up_ms counts from it */
+    fw_aux aux;                           /* the ESP32-C3 link's counts (HEALTH aux_*) */
+    uint32_t aux_div;                     /* STATUS ticks since the last `$G474` line */
 } fw_app;
 
+#define FW_AUX_TICKS 800 /* STATUS ticks per `$G474` line: 1 Hz (fw_aux.h) */
 #define FW_HEALTH_TICKS 80 /* STATUS ticks per HEALTH frame: 10 Hz at the 800 Hz tick (the diagnostic frame, host/link/wire.py HealthMsg) */
 
 /* `reset`: why the chip came up. Console log only: no reset flag says the drives lost their power (NRST and every
@@ -42,4 +48,5 @@ typedef struct {
 void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset reset, double now);
 void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n);  /* bytes from the PC */
 void fw_app_report(fw_app *a);                                       /* the F5 timer ticked: one STATUS up (fw_port.report) */
+void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t uart_err); /* bytes from the ESP, and new receive errors */
 #endif

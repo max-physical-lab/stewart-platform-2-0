@@ -67,9 +67,38 @@ import numpy as np
 
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
-    ACTIONS, CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN, DRIVES, LEG_ACTIONS, MAX_TEXT, N, NO_TURN, NONE_US, QOK_ALL, QREF_MAX, RESETS, STATES, T_CONFIG,
-    T_HEALTH, T_ORIGIN, T_POWER, T_REPLY, T_STATUS, T_TARGET, CONFIG_WIRING, ConfigCmd, HealthMsg, OriginCmd, PowerCmd, Reply, StatusMsg, Target,
-    Status, config_crc,
+    ACTIONS,
+    AUX_NEVER,
+    CURRENT_DEFAULT,
+    CURRENT_MAX,
+    CURRENT_MIN,
+    DRIVES,
+    LEG_ACTIONS,
+    MAX_TEXT,
+    N,
+    NO_TURN,
+    NONE_US,
+    QOK_ALL,
+    QREF_MAX,
+    RESETS,
+    STATES,
+    T_CONFIG,
+    T_HEALTH,
+    T_ORIGIN,
+    T_POWER,
+    T_REPLY,
+    T_STATUS,
+    T_TARGET,
+    CONFIG_WIRING,
+    ConfigCmd,
+    HealthMsg,
+    OriginCmd,
+    PowerCmd,
+    Reply,
+    StatusMsg,
+    Target,
+    Status,
+    config_crc,
 )
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
@@ -85,6 +114,7 @@ _STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
 _HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
 _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
 _HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
+_HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
 _REPLY = struct.Struct("<HB")  # seq, ok
 
 
@@ -106,8 +136,7 @@ def _read_text(b: bytes, at: int) -> tuple[str, int]:
     if at >= len(b) or at + 1 + b[at] > len(b):
         raise WireError("text runs past the frame")
     n = b[at]
-    return b[at + 1:at + 1 + n].decode("utf-8", "replace"), at + 1 + n
-
+    return b[at + 1 : at + 1 + n].decode("utf-8", "replace"), at + 1 + n
 
 
 # ---- encode ----
@@ -137,12 +166,13 @@ def _encode(msg) -> bytes:
 
 
 def _encode_health(msg: HealthMsg) -> bytes:
-    body = _HEALTH.pack(msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused,
-                        *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
+    body = _HEALTH.pack(msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused, *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
     if msg.reset is not None and msg.up_ms is not None:
         body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
         if msg.turns is not None and msg.turns_crc is not None:
             body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
+            if msg.aux is not None:
+                body += _HEALTH_AUX.pack(*msg.aux)
     return frame(T_HEALTH, body)
 
 
@@ -222,7 +252,7 @@ def _decode_target(p: bytes) -> Target:
 
 
 def _decode_power(p: bytes) -> PowerCmd:
-    seq, code = _POWER.unpack(p[:_POWER.size])
+    seq, code = _POWER.unpack(p[: _POWER.size])
     if not 1 <= code <= len(ACTIONS):
         raise WireError(f"power action code {code}")
     action = ACTIONS[code - 1]
@@ -239,8 +269,8 @@ def _decode_config(p: bytes) -> ConfigCmd:
     n0 = _SEQ.size + CONFIG_WIRING.size
     if len(p) not in (n0, n0 + _CONFIG_REF.size):
         raise WireError(f"config: {len(p)} bytes of payload")
-    (seq,) = _SEQ.unpack(p[:_SEQ.size])
-    rest = CONFIG_WIRING.unpack(p[_SEQ.size:n0])
+    (seq,) = _SEQ.unpack(p[: _SEQ.size])
+    rest = CONFIG_WIRING.unpack(p[_SEQ.size : n0])
     ref = None
     if len(p) > n0:
         mask, *qs = _CONFIG_REF.unpack(p[n0:])
@@ -263,36 +293,54 @@ def _decode_status(p: bytes) -> StatusMsg:
     if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
         raise WireError("status fields out of range")
 
-    st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state],
-                tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
+    st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state], tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
     return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
 
 
 def _decode_health(p: bytes) -> HealthMsg:
     base = _HEALTH.size
     tail_reset = base + _HEALTH_RESET.size
-    if len(p) not in (base, tail_reset, tail_reset + _HEALTH_TURNS.size):
-        raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms; each read with None for what it lacks)
+    tail_turns = tail_reset + _HEALTH_TURNS.size
+    if len(p) not in (base, tail_reset, tail_turns, tail_turns + _HEALTH_AUX.size):
+        raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms, + turns; each read with None for what it lacks)
     v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
     reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
-    tail = _HEALTH_TURNS.unpack(p[tail_reset:]) if len(p) > tail_reset else None
-    if reset is not None and reset >= len(RESETS): raise WireError("health: reset cause out of range")
+    tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
+    aux = _HEALTH_AUX.unpack(p[tail_turns:]) if len(p) > tail_turns else None
+    if reset is not None and reset >= len(RESETS):
+        raise WireError("health: reset cause out of range")
     f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
-    return HealthMsg(v[0], f5_deferred, f5_clipped, stray, bad_crc, tx_refused, v[36:38], v[38:40], v[6:12], v[12:18], v[18:24], v[24:30], v[30:36],
-                     reset, up_ms, None if tail is None else tail[:6], None if tail is None else tail[6])
+    return HealthMsg(
+        v[0],
+        f5_deferred,
+        f5_clipped,
+        stray,
+        bad_crc,
+        tx_refused,
+        v[36:38],
+        v[38:40],
+        v[6:12],
+        v[12:18],
+        v[18:24],
+        v[24:30],
+        v[30:36],
+        reset,
+        up_ms,
+        None if tail is None else tail[:6],
+        None if tail is None else tail[6],
+        aux,
+    )
 
 
 def _decode_reply(p: bytes) -> Reply:
-    seq, ok = _REPLY.unpack(p[:_REPLY.size])
+    seq, ok = _REPLY.unpack(p[: _REPLY.size])
     text, end = _read_text(p, _REPLY.size)
     if end != len(p):
         raise WireError("reply: trailing bytes")
     return Reply(seq, bool(ok), text)
 
 
-_DECODERS = {T_TARGET: _decode_target, T_POWER: _decode_power, T_CONFIG: _decode_config,
-             T_ORIGIN: _decode_origin, T_STATUS: _decode_status, T_HEALTH: _decode_health,
-             T_REPLY: _decode_reply}
+_DECODERS = {T_TARGET: _decode_target, T_POWER: _decode_power, T_CONFIG: _decode_config, T_ORIGIN: _decode_origin, T_STATUS: _decode_status, T_HEALTH: _decode_health, T_REPLY: _decode_reply}
 
 
 class Decoder:

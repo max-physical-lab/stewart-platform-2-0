@@ -56,6 +56,9 @@ typedef struct {
     uint32_t up_ms;                        /* ms since boot (wraps at 49 d): a value lower than the last HEALTH's is a reboot the link never saw */
     int16_t turns[FW_N];                   /* the whole turns each leg's last origin took (fw_t.picked: a continuity pick may differ from CONFIG's) */
     uint32_t turns_crc;                    /* the CONFIG CRC with those turns: the STATUS CRC once the host makes them its own (ORIGIN); == it while none differs */
+    /* the ESP32-C3 link on USART3 (fw_aux.h): bytes, good and bad lines, UART receive errors, missed ESP lines, the last ESP seq,
+     * ms since its last good line (FW_AUX_NEVER: none since boot) */
+    uint32_t aux_bytes, aux_good, aux_bad, aux_uart_err, aux_gaps, aux_last_seq, aux_age_ms;
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

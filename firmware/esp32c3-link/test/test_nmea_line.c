@@ -1,9 +1,9 @@
-/* Host test of src/nmea_line.h: make -C firmware/esp32c3-link test */
+/* Host test of firmware/common/nmea_line.h: make -C firmware/esp32c3-link test */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
-#include "../src/nmea_line.h"
+#include "nmea_line.h"
 
 static int feed(nmea_rx *r, const char *s) {
     int got = 0;

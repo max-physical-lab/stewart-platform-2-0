@@ -39,13 +39,14 @@ int main(void) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
-    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec};
+    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write};
     hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);
     crash_report();
     hal_can_init();
     hal_usb_init();
+    hal_aux_init();
     watchdog_init();
     __disable_irq(); /* the one pump from thread level: hal_ticks() is not re-entrant, the timer interrupt is live by now */
     hal_pump();

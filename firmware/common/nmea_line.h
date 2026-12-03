@@ -1,6 +1,6 @@
 /* One checksummed text line, the NMEA 0183 style: `$<body>*HH\r\n`, HH = two uppercase hex digits of the XOR of every byte of
- * <body> (between `$` and `*`, both excluded). Plain C, no Arduino: the host test (test/test_nmea_line.c) compiles it as is.
- * The G474 side (firmware/g474/core) speaks the same format. */
+ * <body> (between `$` and `*`, both excluded). Plain C99, no Arduino or HAL: the one parser of both ends of the ESP32-C3 link,
+ * firmware/esp32c3-link (src/main.cpp) and the G474 (firmware/g474/core/fw_aux.c); host-tested by firmware/esp32c3-link/test/test_nmea_line.c. */
 #ifndef NMEA_LINE_H
 #define NMEA_LINE_H
 
@@ -14,6 +14,10 @@ static inline uint8_t nmea_xor(const char *s, size_t n) {
     uint8_t x = 0;
     for (size_t i = 0; i < n; i++) x ^= (uint8_t)s[i];
     return x;
+}
+
+static inline int nmea_hex(char c) { /* an uppercase hex digit's value, else -1 */
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
 }
 
 /* `$<body>*HH\r\n` into out (size cap); the length written, 0 if it does not fit. */
@@ -49,9 +53,8 @@ static inline int nmea_feed(nmea_rx *r, char c) {
     }
     r->on = 0;
     if (r->overlong || r->n < 3 || r->buf[r->n - 3] != '*') return r->bad++, 0;
-    unsigned hh;
-    char hex[3] = {r->buf[r->n - 2], r->buf[r->n - 1], 0};
-    if (sscanf(hex, "%2X", &hh) != 1 || hh != nmea_xor(r->buf, r->n - 3)) return r->bad++, 0;
+    int hi = nmea_hex(r->buf[r->n - 2]), lo = nmea_hex(r->buf[r->n - 1]);
+    if (hi < 0 || lo < 0 || (uint8_t)(hi << 4 | lo) != nmea_xor(r->buf, r->n - 3)) return r->bad++, 0;
     r->buf[r->n - 3] = 0;
     r->good++;
     return 1;

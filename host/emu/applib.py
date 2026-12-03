@@ -20,35 +20,58 @@ vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
 
 
 class Msg(C.Structure):
-    _fields_ = [("type", C.c_int32), ("seq", C.c_int32), ("action", C.c_int32), ("leg", C.c_int32), ("tag_us", C.c_int64), ("q", C.c_float * N),
-                ("addr", C.c_uint8 * N), ("sign", C.c_int8 * N), ("turns", C.c_int16 * N), ("current", C.c_uint16 * N),
-                ("ref_mask", C.c_uint8), ("q_ref", C.c_float * N)]
+    _fields_ = [
+        ("type", C.c_int32),
+        ("seq", C.c_int32),
+        ("action", C.c_int32),
+        ("leg", C.c_int32),
+        ("tag_us", C.c_int64),
+        ("q", C.c_float * N),
+        ("addr", C.c_uint8 * N),
+        ("sign", C.c_int8 * N),
+        ("turns", C.c_int16 * N),
+        ("current", C.c_uint16 * N),
+        ("ref_mask", C.c_uint8),
+        ("q_ref", C.c_float * N),
+    ]
 
 
 class BitTime(C.Structure):
-    _fields_ = [("presc", C.c_uint16), ("seg1", C.c_uint16), ("seg2", C.c_uint8), ("sjw", C.c_uint8), ("tq", C.c_uint8),
-                ("sample", C.c_double)]
+    _fields_ = [("presc", C.c_uint16), ("seg1", C.c_uint16), ("seg2", C.c_uint8), ("sjw", C.c_uint8), ("tq", C.c_uint8), ("sample", C.c_double)]
 
 
 _SIG = {
-    "fw_crc16": (C.c_uint16, [u8p, C.c_size_t]), "fw_crc32": (C.c_uint32, [u8p, C.c_size_t]),
+    "fw_crc16": (C.c_uint16, [u8p, C.c_size_t]),
+    "fw_crc32": (C.c_uint32, [u8p, C.c_size_t]),
     "fw_cobs_encode": (C.c_size_t, [u8p, C.c_size_t, u8p]),
     "fw_cobs_decode": (C.c_size_t, [u8p, C.c_size_t, u8p, C.POINTER(C.c_bool)]),
     "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
-    "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int,
-                               u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
+    "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int, u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
-    "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32]),
+    "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32)]),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
-    "sa_new": (vp, [dp, C.c_double, C.c_int]), "sa_free": (None, [vp]), "sa_set_cal": (None, [vp, dp, dp]),
-    "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]), "sa_run": (None, [vp, C.c_double]),
-    "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]), "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
-    "sa_set_busy": (None, [vp, C.c_int]), "sa_set_room": (None, [vp, C.c_int]), "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]), "sa_next_wake": (C.c_double, [vp]), "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
-    "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]), "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
-    "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]), "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
-    "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]), "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
-    "sa_state_size": (C.c_size_t, []), "sa_save": (None, [vp, u8p]), "sa_load": (None, [vp, u8p]),
+    "sa_new": (vp, [dp, C.c_double, C.c_int]),
+    "sa_free": (None, [vp]),
+    "sa_set_cal": (None, [vp, dp, dp]),
+    "sa_rx": (None, [vp, C.c_double, u8p, C.c_size_t]),
+    "sa_run": (None, [vp, C.c_double]),
+    "sa_can_rx": (None, [vp, C.c_double, C.c_int, u8p, C.c_int, C.c_double]),
+    "sa_bus_busy": (None, [vp, C.c_int, C.c_double]),
+    "sa_set_busy": (None, [vp, C.c_int]),
+    "sa_set_room": (None, [vp, C.c_int]),
+    "sa_set_ec": (None, [vp, C.c_int, C.c_int, C.c_int]),
+    "sa_next_wake": (C.c_double, [vp]),
+    "sa_tx_done": (None, [vp, C.c_int, C.c_double]),
+    "sa_pop": (C.c_int, [vp, C.POINTER(lib.Out)]),
+    "sa_up": (C.c_size_t, [vp, u8p, C.c_size_t]),
+    "sa_console": (C.c_size_t, [vp, u8p, C.c_size_t]),
+    "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
+    "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]),
+    "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
+    "sa_state_size": (C.c_size_t, []),
+    "sa_save": (None, [vp, u8p]),
+    "sa_load": (None, [vp, u8p]),
 }
 
 
@@ -97,8 +120,7 @@ def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0,
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
     fault = (st.fault or "").encode()
-    n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state,
-                    (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack, qok)
+    n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state, (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack, qok)
     return out.raw[:n]
 
 
@@ -106,8 +128,9 @@ def health_bytes(m) -> bytes:
     """What the C encoder (fw_wire_health) makes of host/link/wiremsg.py HealthMsg `m`, a layout with its tail."""
     counts = [m.f5_deferred, m.f5_clipped, m.stray, m.bad_crc, m.tx_refused, *m.asks, *m.misses, *m.skips, *m.slips, *m.giveups]
     out = C.create_string_buffer(wire.MAX_FRAME)
-    n = L.sw_health(out, m.seq, (C.c_uint32 * len(counts))(*counts), bytes([*m.tec, *m.rec]), m.reset or 0, m.up_ms or 0,
-                    (C.c_int16 * N)(*m.turns), m.turns_crc or 0)
+    n = L.sw_health(
+        out, m.seq, (C.c_uint32 * len(counts))(*counts), bytes([*m.tec, *m.rec]), m.reset or 0, m.up_ms or 0, (C.c_int16 * N)(*m.turns), m.turns_crc or 0, (C.c_uint32 * 7)(*(m.aux or (0,) * 7))
+    )
     return out.raw[:n]
 
 
@@ -140,8 +163,9 @@ def decode(stream: bytes, cap: int = 4096) -> Decoded:
 class AppC:
     """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
 
-    def __init__(self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3,
-                 tim=(1 / FIRMWARE_HZ, 0.0), isr_margin=1e-4, hardened=False, fifo=0, lib=None):
+    def __init__(
+        self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0), isr_margin=1e-4, hardened=False, fifo=0, lib=None
+    ):
         """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
         lib: another build of the core (a mutant), bound with `bind`."""
         self.L, self.fifo = lib or L, fifo
@@ -232,5 +256,15 @@ class AppC:
     def status(self, now: float) -> dict:
         v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
         self.L.sa_core_status(self.h, now, v, fault, 256)
-        return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
-                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]), "qok": int(v[23]), "fault": fault.value.decode()}
+        return {
+            "t": np.array(v[0:6]),
+            "q": np.array(v[6:12]),
+            "now": v[12],
+            "off": v[13],
+            "state": int(v[14]),
+            "clearable": bool(v[15]),
+            "drives": [int(x) for x in v[16:22]],
+            "has_fault": bool(v[22]),
+            "qok": int(v[23]),
+            "fault": fault.value.decode(),
+        }

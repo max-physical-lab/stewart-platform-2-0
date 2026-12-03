@@ -165,6 +165,13 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->up_ms);
     for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->turns[i]);
     p = u32(p, h->turns_crc);
+    p = u32(p, h->aux_bytes);
+    p = u32(p, h->aux_good);
+    p = u32(p, h->aux_bad);
+    p = u32(p, h->aux_uart_err);
+    p = u32(p, h->aux_gaps);
+    p = u32(p, h->aux_last_seq);
+    p = u32(p, h->aux_age_ms);
     return frame(body, (size_t)(p - body), out);
 }
 

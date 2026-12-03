@@ -22,13 +22,15 @@
 #define RP_OK 3
 #define RP_LEN 4
 #define RP_TEXT 5
-/* HEALTH body offsets (fw_wire_health): type, seq, five u32 counters, six x five per-leg u32 arrays, tec[2], rec[2], reset, up_ms, turns[6], turns_crc */
+/* HEALTH body offsets (fw_wire_health): type, seq, five u32 counters, six x five per-leg u32 arrays, tec[2], rec[2], reset, up_ms, turns[6], turns_crc,
+ * then the ESP link's seven u32 (bytes, good, bad, uart_err, gaps, last_seq, age_ms) */
 #define HE_SEQ 1
 #define HE_TEC 143
 #define HE_REC 145
 #define HE_RESET 147
 #define HE_UP 148
-#define HE_LEN 168
+#define HE_AUX 168
+#define HE_LEN 196
 
 #define OUT_MAX 256
 
@@ -47,6 +49,8 @@ typedef struct {
     int ec_calls;
     char lines[8][64];
     int nlines;
+    char aux[80];                   /* the last line written to the ESP */
+    int naux;
 } rig;
 
 static rig r;
@@ -81,13 +85,19 @@ static void can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
     *rec = x->rec[bus];
 }
 
+static void aux_write(void *ctx, const char *p, size_t n) {
+    rig *x = ctx;
+    if (n < sizeof x->aux) memcpy(x->aux, p, n), x->aux[n] = 0;
+    x->naux++;
+}
+
 static void start(fw_reset reset, bool with_console) {
     memset(&r, 0, sizeof r);
     r.accept = true;
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = TEST_FW_ID;
-    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec};
+    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, aux_write};
     fw_app_init(&r.a, &cfg, &io, reset, 10.0); /* booted at t = 10 s */
 }
 
@@ -245,6 +255,41 @@ static void health_up_ms_counts_from_the_boot_on_the_core_clock(void) {
     CHECK(up(FW_HEALTH_TICKS, b, &n) && b[0] == WT_HEALTH && rd32(b + HE_UP) == 2500);
 }
 
+static void esp_line(double now, uint32_t seq) {
+    char body[32], line[80];
+    snprintf(body, sizeof body, "ESP,%lu,%lu", (unsigned long)seq, (unsigned long)(seq * 20U));
+    size_t n = nmea_format(line, sizeof line, body);
+    fw_app_aux_rx(&r.a, now, (const uint8_t *)line, n, 0);
+}
+
+static void the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second(void) {
+    uint8_t b[FW_WIRE_OUT];
+    size_t n;
+    start(FW_RESET_POWER, false);
+    for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a);
+    CHECK(up(FW_HEALTH_TICKS, b, &n) && n == HE_LEN && rd32(b + HE_AUX) == 0 && rd32(b + HE_AUX + 24) == FW_AUX_NEVER); /* nothing yet: age never */
+    esp_line(10.0, 5);
+    esp_line(10.02, 6);
+    esp_line(10.08, 9);                                            /* 7 and 8 lost: two gaps */
+    const char *noise = "$ESP,1,2*00\r\n$G474,3*";              /* a bad checksum, and a line cut short by the next */
+    fw_app_aux_rx(&r.a, 10.09, (const uint8_t *)noise, strlen(noise), 2);
+    esp_line(10.1, 10);
+    uint32_t bytes = r.a.aux.bytes;
+    r.a.core.now = 10.35;                                          /* the core's clock: 250 ms after the last good line */
+    r.nout = 0;
+    for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a);
+    CHECK(up(FW_HEALTH_TICKS, b, &n) && n == HE_LEN);
+    CHECK(rd32(b + HE_AUX) == bytes && rd32(b + HE_AUX + 4) == 4 && rd32(b + HE_AUX + 8) == 2 && rd32(b + HE_AUX + 12) == 2);
+    CHECK(rd32(b + HE_AUX + 16) == 2 && rd32(b + HE_AUX + 20) == 10 && rd32(b + HE_AUX + 24) == 250);
+    CHECK(r.naux == 0);
+    for (int i = 2 * FW_HEALTH_TICKS; i < FW_AUX_TICKS; i++) fw_app_report(&r.a);
+    CHECK(r.naux == 1 && strcmp(r.aux, "$G474,0*6C\r\n") == 0);   /* the 800th tick: the G474's first line */
+    nmea_rx back = {0};
+    int good = 0;
+    for (const char *p = r.aux; *p; p++) good += nmea_feed(&back, *p);
+    CHECK(good == 1 && strcmp(back.buf, "G474,0") == 0);
+}
+
 static void a_power_command_the_core_refuses_is_answered_with_its_reason_and_acked(void) {
     uint8_t body[8], b[FW_WIRE_OUT];
     size_t n;
@@ -356,6 +401,7 @@ void ut_app(void) {
     status_the_port_refuses_is_counted_as_dropped();
     health_goes_out_every_80_status_ticks_and_is_not_droppable();
     health_up_ms_counts_from_the_boot_on_the_core_clock();
+    the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second();
     a_power_command_the_core_refuses_is_answered_with_its_reason_and_acked();
     config_with_a_duplicate_address_is_refused_and_no_crc_is_set();
     a_valid_config_is_taken_and_its_crc_reaches_status();

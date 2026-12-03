@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from .fwcfg import QOK_ALL, const, enum
+from .fwcfg import CORE, QOK_ALL, const, enum
 
 
 @dataclass(frozen=True)
@@ -27,15 +27,17 @@ class Status:
 
 
 N = 6
-NONE_US = -(2 ** 63)  # "none": a time that is not known (Status NaN)
+NONE_US = -(2**63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
 T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health"))
-NO_TURN = -(2 ** 15)  # ORIGIN: this leg's turn is left as it is
+NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
+
 RESETS = tuple(n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_"))  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
+AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
 MAX_TURNS = int(const("MAX_TURNS"))  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
 RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
 QREF_MAX = (MAX_TURNS + 1) * 2 * math.pi / RATIO  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
@@ -102,6 +104,7 @@ class StatusMsg:
 @dataclass(frozen=True)
 class HealthMsg:
     """The G474's health counters (10 Hz, fw_wire_health): lifetime since boot, low 32 bits; tec / rec: each CAN bus's TEC / REC now."""
+
     seq: int
     f5_deferred: int
     f5_clipped: int
@@ -119,6 +122,9 @@ class HealthMsg:
     up_ms: int | None = None  # ms since boot (wraps at 49 d); a value below the last frame's is a reboot
     turns: tuple | None = None  # the whole turns each leg's last origin took (a continuity pick may differ from CONFIG's); None: an older layout
     turns_crc: int | None = None  # config_crc with those turns: what STATUS.cfg becomes once the host makes them its own (ORIGIN)
+    # the ESP32-C3 link on USART3 (firmware/g474/core/fw_aux.h): (bytes, good, bad, uart_err, gaps, last_seq, age_ms), age_ms
+    # AUX_NEVER when no good ESP line came since boot; None: an older layout
+    aux: tuple | None = None
 
 
 @dataclass(frozen=True)
@@ -126,7 +132,6 @@ class Reply:
     seq: int
     ok: bool
     text: str = ""
-
 
 
 CONFIG_WIRING = struct.Struct("<6B6b6h6H")  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)

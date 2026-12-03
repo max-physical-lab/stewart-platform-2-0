@@ -12,7 +12,7 @@
 #include "fw_canbits.h"
 #include "stm32g4xx_hal.h"
 
-#define HAL_PRIO_CORE 1U     /* TIM2 wake, the FDCANs, USB, the console UART */
+#define HAL_PRIO_CORE 1U     /* TIM2 wake, the FDCANs, USB, the console UART, the ESP link's UART */
 
 /* time (hal_time.c): TIM2 counts BOARD_TICK_HZ, extended to 64 bits; call from core-level interrupts only */
 void hal_time_init(void);
@@ -42,6 +42,10 @@ void hal_can_init(void);
 bool hal_can_tx(void *ctx, int bus, const fw_frame *fr); /* false: the frame is not queued (FIFO full) */
 void hal_can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec); /* the bus' FDCAN error counters (ECR: TEC 0-7, REC 8-14) */
 void hal_can_watch(double now);                        /* once a wake: stuck TX frames, the once-a-second S lines */
+
+/* the ESP32-C3 link (hal_aux.c): USART3, received bytes into the core at HAL_PRIO_CORE (fw_app_aux_rx), the 1 Hz line out */
+void hal_aux_init(void);
+void hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write: drops the line if the last is still going out */
 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);

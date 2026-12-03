@@ -23,10 +23,16 @@ NAN = math.nan
 
 def status(rng: random.Random, **kw) -> Status:
     f = lambda: rng.choice([NAN, rng.uniform(-3, 3), 0.0, 1e-7, 12345.678901])
-    base = dict(t=np.array([rng.choice([NAN, rng.uniform(0, 900)]) for _ in range(6)]), q=np.array([f() for _ in range(6)]),
-                state=rng.choice(wire.STATES), drives=tuple(rng.choice(wire.DRIVES) for _ in range(6)),
-                fault=rng.choice([None, "x", "legs [1, 2]: no reply 3× 150 ms", "a; b"]),
-                clearable=rng.random() < 0.5, now=rng.choice([NAN, rng.uniform(0, 900)]), off=rng.choice([NAN, rng.uniform(-9, 9)]))
+    base = dict(
+        t=np.array([rng.choice([NAN, rng.uniform(0, 900)]) for _ in range(6)]),
+        q=np.array([f() for _ in range(6)]),
+        state=rng.choice(wire.STATES),
+        drives=tuple(rng.choice(wire.DRIVES) for _ in range(6)),
+        fault=rng.choice([None, "x", "legs [1, 2]: no reply 3× 150 ms", "a; b"]),
+        clearable=rng.random() < 0.5,
+        now=rng.choice([NAN, rng.uniform(0, 900)]),
+        off=rng.choice([NAN, rng.uniform(-9, 9)]),
+    )
     return Status(**{**base, **kw})
 
 
@@ -117,13 +123,11 @@ def test_other_frames_are_dropped_and_counted_not_half_parsed():
     stop_extra = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 3, 0))  # only reboot carries a leg
     unknown = wire.frame(0x55, b"\x00\x00")
     up = wire.frame(wire.T_STATUS, b"\x00" * 10)  # an uplink type the G474 does not take
-    got = A.decode(short + action0 + action6 + reboot_no_leg + reboot_leg6 + stop_extra + unknown + up
-                   + wire.encode(wire.PowerCmd(2, "stop")) + wire.encode(wire.PowerCmd(3, "reboot", 5)))
+    got = A.decode(short + action0 + action6 + reboot_no_leg + reboot_leg6 + stop_extra + unknown + up + wire.encode(wire.PowerCmd(2, "stop")) + wire.encode(wire.PowerCmd(3, "reboot", 5)))
     assert got.bad == 8 and got.frames == 2 and got.msgs[0].action == 2 and (got.msgs[1].action, got.msgs[1].leg) == (4, 5)
 
 
-@pytest.mark.parametrize(("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)),
-                                            (80_000_000, (8, 15, 4, 4, 20)), (160_000_000, (16, 15, 4, 4, 20))])
+@pytest.mark.parametrize(("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)), (80_000_000, (8, 15, 4, 4, 20)), (160_000_000, (16, 15, 4, 4, 20))])
 def test_bit_timing_hits_500k_and_the_80_percent_sample_point(clk, want):
     bt = A.bittime(clk)
     assert bt is not None and (bt.presc, bt.seg1, bt.seg2, bt.sjw, bt.tq) == want
@@ -185,8 +189,7 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
 
 
 def _health(**kw):
-    return wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)),
-                          tuple(range(24, 30)), **kw)
+    return wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)), tuple(range(24, 30)), **kw)
 
 
 def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
@@ -197,6 +200,10 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     assert back.turns is None and back.turns_crc is None  # (the layout before the turns tail)
     t = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF)
     assert wire.decode(wire.encode(t)[:-1]) == t  # the turns each origin took and their CRC (fw_turn.c, 2026-11-28)
+    assert wire.decode(wire.encode(t)[:-1]).aux is None  # (the layout before the ESP link's tail)
+    a = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER))
+    assert wire.decode(wire.encode(a)[:-1]) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
+    assert A.health_bytes(a) == wire.encode(a)  # the C encoder agrees, byte for byte
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():
@@ -204,11 +211,16 @@ def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_a
     assert isinstance(back, wire.HealthMsg) and back.reset is None and back.up_ms is None and back.giveups == (24, 25, 26, 27, 28, 29)
     older = struct.pack("<H5I24I4B", 9, 1, 2, 3, 4, 5, *range(24), 37, 200, 5, 127)  # before the giveups
     full = struct.pack("<H5I30I4BBI6hI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0, 1, *range(6), 0)
-    for bad in (older, wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00", struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0),
-                full[:-1], full + b"\x00"):
+    for bad in (
+        older,
+        wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00",
+        struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0),
+        full[:-1],
+        full + b"\x00",
+        full + bytes(27),
+        full + bytes(29),
+    ):
         with pytest.raises(wire.WireError):
             wire._decode(wire.T_HEALTH, bad)
     with pytest.raises(wire.WireError, match="out of range"):
         wire._decode(wire.T_HEALTH, struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(wire.RESETS), 0))
-
-
