@@ -252,7 +252,7 @@ def test_the_delivery_terms_are_read_from_the_judged_directory(monkeypatch, tmp_
 
 def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):
     """tools/assets-pull.sh judges a peer's copy from a few fetched files (its step 1) before taking the rest: the judge's verdict on those
-    files alone is its verdict on the whole built assets. A product the judge reads but step 1 does not fetch (ball_lag.json, #293) made
+    files alone is its verdict on the whole built assets. A product the judge reads but step 1 does not fetch (the ball lag, #293) made
     every fresh copy read as stale."""
     import re
     import shutil
