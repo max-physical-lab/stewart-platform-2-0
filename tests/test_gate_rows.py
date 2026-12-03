@@ -79,7 +79,7 @@ def _probe_current(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calmod, "store_write")
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state))
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
         eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock())
         calwrites.current(cast(Any, eng), [1000.0] * 6)
 
@@ -90,7 +90,7 @@ def _probe_zero(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites.rezero, "rezero")  # _zero: the state check, then the rezero (both rigs)
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state))
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state))
         calwrites.zero_from_truth(s, [0], [0.0] * 6, 1, False, "manual", 0.0)
 
     return fn
@@ -100,7 +100,7 @@ def _probe_crank_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, calwrites, "save_zero")  # the crank rig's trim: on, and the rig's theta known (move_plan)
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), geom=None)
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), geom=None)
         eng = SimpleNamespace(s=s, m=_machine(state), lock=threading.Lock(), c_deg=np.zeros(6), zero_deg=np.zeros(6), run_live=lambda: False, ramp_deg=None)
         calwrites.trim(cast(Any, eng), 0, 1.0)
 
@@ -111,7 +111,7 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
+        s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
         live = SimpleNamespace(session=s)
         live.stops = stops_for(live)
         caltrim.trim(live, 0, 1.0)
