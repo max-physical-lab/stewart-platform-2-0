@@ -63,7 +63,10 @@ def test_a_waiter_writes_its_ticket_only_inside_the_admit_lock(tmp_path):
         ticket = tmp_path / "lane" / "queue" / queued(lab, waiter.pid)["ticket"]
         # another critical section (prio's rename, a withdrawal) holds the admit lock: the waiter must not touch its ticket meanwhile
         locker = subprocess.Popen(
-            ["perl", "-e", 'open F, ">>", shift; use Fcntl ":flock"; flock(F, LOCK_EX) or die; print "locked\\n"; sleep 600', str(tmp_path / "lane" / "admit.lock")], stdout=subprocess.PIPE, text=True
+            # $| = 1: "locked" must leave the pipe now; block-buffered, it sat in perl until the sleep ended and readline hung (Linux perl)
+            ["perl", "-e", '$| = 1; open F, ">>", shift; use Fcntl ":flock"; flock(F, LOCK_EX) or die; print "locked\\n"; sleep 600', str(tmp_path / "lane" / "admit.lock")],
+            stdout=subprocess.PIPE,
+            text=True,
         )
         assert locker.stdout is not None
         assert locker.stdout.readline().strip() == "locked"
