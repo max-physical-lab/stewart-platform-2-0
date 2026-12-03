@@ -1,5 +1,5 @@
 #!/bin/sh
-# sh tools/vendor-three.sh: web/vendor/three = the three.js files the pages load, copied from node_modules/three (the pin in
+# sh tools/vendor-three.sh: web/vendor/three = the three library files the pages load, copied from node_modules/three (the pin in
 # package.json's dependencies) with SHA256SUMS beside them. The pages' importmap points at /vendor/three/, so the viewer ships
 # exactly the bytes git holds and `npm audit` audits the same version (package.json). After a pin bump: npm install, then this,
 # then commit web/vendor/three. tests/test_vendor_three.py checks the copy, the sums and the pin.

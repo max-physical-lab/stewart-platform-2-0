@@ -33,7 +33,7 @@ def listed() -> list[str]:
 def all_modules() -> list[str]:
     return sorted(
         p.relative_to(ROOT).as_posix() for p in (ROOT / "web").rglob("*.js") if not {"assets", "vendor"} & set(p.parts)
-    )  # web/assets: build output; web/vendor: vendored three.js (tools/vendor-three.sh)
+    )  # web/assets: build output; web/vendor: vendored three library (tools/vendor-three.sh)
 
 
 def tsc(config: str) -> list[str]:

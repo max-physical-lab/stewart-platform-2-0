@@ -43,9 +43,13 @@ def hwc_web() -> Path:
     return Path(out.strip())
 
 
+VENDORED = "web/vendor/"  # third-party code copied verbatim (tools/vendor-three.sh, hashed in SHA256SUMS): not ours to split or cite-check
+
+
 def tracked(*suffixes: str) -> list[str]:
+    """The repo's own files with these suffixes (vendored code excluded)."""
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-    return [f for f in out.splitlines() if f.endswith(suffixes) and (ROOT / f).is_file()]
+    return [f for f in out.splitlines() if f.endswith(suffixes) and not f.startswith(VENDORED) and (ROOT / f).is_file()]
 
 
 def lines(path: str) -> int:

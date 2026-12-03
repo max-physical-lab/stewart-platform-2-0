@@ -1,4 +1,4 @@
-"""The three.js the pages load is the vendored copy web/vendor/three: pinned, hashed, and no page loads a script from a CDN.
+"""The three library the pages load is the vendored copy web/vendor/three: pinned, hashed, and no page loads a script from a CDN.
 
 The control page holds /ws control of the machine; a CDN script with no integrity check runs whatever the CDN serves. The
 dependency audit (deps.yml, `npm audit`) sees three only because it is a runtime dependency, and the bytes that ship are the
