@@ -361,7 +361,9 @@ test('the stopped states are the host\'s enable guard plus fault (a deliberate, 
   const power = readFileSync(new URL('firmware/g474/core/fw_power.c', root), 'utf8');
   // a Stop is taken from fault (stop_from) and every Stop brakes (power_stop), so a Stop from fault brakes
   assert.match(power, /static bool stop_from\([^)]*\) \{[^}]*s == FW_FAULT/, 'the firmware takes a Stop from fault (the basis of the decision)');
-  assert.match(power, /static bool power_stop\([^)]*\) \{[\s\S]{0,400}?f->braked = true/, 'every Stop the firmware takes brakes');
+  // the body of power_stop, up to its closing brace at column 0 (a fixed character window broke when the body grew, #276)
+  const stopBody = power.match(/static bool power_stop\([^)]*\) \{([\s\S]*?)\n\}/)?.[1] ?? '';
+  assert.match(stopBody, /f->braked = true;/, 'every Stop the firmware takes brakes (power_stop sets braked)');
   assert.match(power, /FW_POWER_STOP && stop_from\(f, s\)\) return power_stop\(/, 'fw_power routes a Stop through stop_from to power_stop');
 });
 
