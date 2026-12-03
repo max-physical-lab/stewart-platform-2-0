@@ -20,7 +20,7 @@ function build(table) {
   cmd.setRefusalSink(() => {});
   const sent = [];
   let grown = 0;
-  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.body ?? [])); return { root, size: 'm', grow: { click: () => { grown += 1; } }, show() {} }; } };
+  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.body ?? [])); const g = document.createElement('button'); g.className = 'grow'; g.addEventListener('click', () => { grown += 1; o.sized?.('l'); }); root.append(g); return { root, body: root, size: () => 'm', show() {} }; } }; // (the desk's own return: root, body, size(), show; its ⤢ steps the window up)
   const gate = gateOf();
   const panel = recorderPanel(desk, (m) => { sent.push(m); return true; }, gate);
   const root = panel.win.root;

@@ -38,7 +38,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   };
   function play(n) {
     playing = n;
-    if (win && win.size !== 'l') win.grow.click(); // the player is the large size: the window steps up (its sized() then shows it)
+    if (!large) win?.root.querySelector('.grow')?.click(); // the player is the large size: the window's own ⤢ steps it up (its sized() then shows it)
     paintPlayer();
     draw();
   }
