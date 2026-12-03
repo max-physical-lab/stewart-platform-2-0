@@ -41,6 +41,7 @@ import subprocess
 import sys
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from . import closure
 from . import float_env
@@ -260,7 +261,7 @@ TERMS = {  # product -> "module:function" giving its terms now: the module that 
 ASSET_TERMS = frozenset({"delivery.json"})  # terms that read the product's own built inputs: taken from the directory judged (`assets`)
 
 
-def terms_now(product: str, assets: Path | None = None):
+def terms_now(product: str, assets: Path | None = None) -> dict[str, Any] | None:
     """The terms `product` depends on now (TERMS), or None when it has none. `assets`: the built assets directory a product's own inputs
     are read from (ASSET_TERMS): a peer's copy is judged by its own files, not this checkout's. A term whose built input is missing
     (a fresh clone) is absent, not an error: {"absent <file>": True}, which differs from any record, so the product reads stale (#167)."""

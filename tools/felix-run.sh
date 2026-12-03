@@ -331,7 +331,7 @@ assets_() {
   mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
   there=$(ssh_ "$target" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" 2>/dev/null) || there=
   if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
-    ssh_ "$target" "mkdir -p $run/web $run/cad && ln -s ~/$repo/web/assets $run/web/assets && ln -s ~/$repo/cad/out $run/cad/out"
+    ssh_ "$target" "mkdir -p $run/web $run/cad && ln -sfn ~/$repo/web/assets $run/web/assets && ln -sfn ~/$repo/cad/out $run/cad/out"  # (-n: a link already there is replaced, never followed: a plain -s made main's web/assets/assets)
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
     # Shipping: only assets built from this checkout's inputs (host/tools/assetspair.py: the leaf judge and the pair; the record is source/provenance.py's). A stale or

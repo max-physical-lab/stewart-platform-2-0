@@ -1,4 +1,4 @@
-"""The checked readers of joint_limits.json: a file swept under other terms (source/provenance.py) is refused here.
+"""The checked readers of the built joint-limits table: a file swept under other terms (source/provenance.py) is refused here.
 
 The check lives outside space/limits.py on purpose: the clearance tables (space/cleartables.py) import limits for fnv, and their
 code term (space/clearstamp.py) fingerprints that whole import closure, so a provenance edit would make the ~10-minute tables

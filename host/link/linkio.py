@@ -331,7 +331,7 @@ class SerialTransport:
             if self.port.write(data) != len(data):
                 raise LinkClosed(f"{self.device}: short write")
         except TypeError as e:  # pyserial's write selects on `fd`: None means the port was closed under the write (#273), a dead link. Any other TypeError is a bug
-            if getattr(self.port, "fd", 0) is not None:
+            if self.port.fd is not None:
                 raise
             raise LinkClosed(f"{self.device}: closed under the write") from e
         except (OSError, ValueError, self._serial.SerialException) as e:

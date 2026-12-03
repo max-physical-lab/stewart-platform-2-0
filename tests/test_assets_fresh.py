@@ -207,7 +207,7 @@ def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch,
     monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
     (tmp_path / "provenance.json").write_text("{}")
     (tmp_path / "stewart.xml").write_text("<mujoco/>")
-    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.0}')  # no servo.json beside it: the timing term is absent
+    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.0}')  # no servo fit beside it: the timing term is absent
 
     assert assetsfresh.run(lambda: assetsfresh.refusals(tmp_path), "fresh") == 1
     err = capsys.readouterr().err

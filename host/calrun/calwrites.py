@@ -375,8 +375,9 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore"))
         sess = live.session
         sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
-        if getattr(sess.machine, "calib", None) is not None:
-            sess.machine.calib = sess.calib
+        m = sess.machine
+        if m is not None and hasattr(m, "calib"):  # (as caltrim's publish: a machine that holds a calibration takes the file's)
+            m.calib = sess.calib
         return doc
 
     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)
