@@ -212,7 +212,7 @@ def rezero(
         raise ValueError(f"rezero: legs within 0-{N - 1}, got {legs!r}")
     truth = np.asarray(truth, float)
     m = session.machine
-    _admitted(stops, epoch)
+    admitted(stops, epoch)
     settle_for_zero(session)
     base = m.calib
     store = CalStore(path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout)  # (the session's own file: a SIM session never writes the hub's)
@@ -267,7 +267,7 @@ def settle_for_zero(session) -> None:
         raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
-def _admitted(stops, epoch: int | None) -> None:
+def admitted(stops, epoch: int | None) -> None:
     """The Stop check before this operation writes or moves anything (ValueError: a Stop was admitted since the command). Brief: the admission
     lock alone (StopAdmission.lock); None: no check (a caller with no command: the tests, the fold)."""
     if stops is not None:
@@ -286,13 +286,13 @@ def zero_round(
         have = q + m.calib.zero_error
         want = have + np.round((truth - have) / TURN) * TURN
     k_of, new = plan(m.calib, q, want, legs)
-    _admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
+    admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
     doc = store.begin(
         "rezero", ACTOR, _payload(legs, k_of, want, new, floor0), expect_rev=base.rev, op_id=op.op_id, seed=None if store.path.exists() else base.to_json(), origin=origin
     )  # (the file's first version: the base, as it was)
     op_id = doc["pending"]["id"]
     op.op_id = op_id
-    _admitted(stops, epoch)  # (a Stop after the journal, before the relabel: the undo closes the journal; nothing moved)
+    admitted(stops, epoch)  # (a Stop after the journal, before the relabel: the undo closes the journal; nothing moved)
     try:
         m.origin(k_of, origin=origin)
     except ValueError:  # refused by the G474: this round moved nothing (an earlier one may have)

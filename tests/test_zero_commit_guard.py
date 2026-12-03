@@ -24,7 +24,7 @@ def _fake_rezero(monkeypatch, commit_log: list, *, during=None):
 
     def fake(session, truth, legs, **kw):
         def commit():
-            rezero._admitted(kw.get("stops"), kw.get("epoch"))  # (the admission rezero makes before its first move and before its publish)
+            rezero.admitted(kw.get("stops"), kw.get("epoch"))  # (the admission rezero makes before its first move and before its publish)
             if during is not None:
                 during()  # (a Stop admitted during the commit comes after the check: it waits for the lock the commit holds)
             commit_log.append("commit")
