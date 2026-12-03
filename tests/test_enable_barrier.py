@@ -67,7 +67,7 @@ def _platform(monkeypatch, events, after_check=None, after_view=None):
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
 
-    def view(host, machine_, failed=None, lock=None):  # the read: I/O, under R
+    def view(host, _machine, failed=None, lock=None):  # the read: I/O, under R
         events.append(("view",))
         if after_view is not None:
             after_view()
@@ -234,8 +234,8 @@ def _crank(monkeypatch, events, after_check=None, after_write=None):
     eng.check_stop = check_stop
     live.stops = stops
     eng.epoch = stops.epoch
-    monkeypatch.setattr(rigverbs.powerview, "crank", lambda e, now: events.append(("view",)))
-    monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
+    monkeypatch.setattr(rigverbs.powerview, "crank", lambda e, _now: events.append(("view",)))
+    monkeypatch.setattr(powerrules, "check", lambda *a, **_k: None)
     if after_write is not None:
         machine.hook = after_write
     return eng, live, machine
