@@ -75,7 +75,7 @@ def rig_json() -> Path:
 
 
 def joint_limits_json() -> Path:
-    """The swept joint ranges (space/limits.py Limits.from_assets reads them)."""
+    """The swept joint ranges (space/limits_load.py from_assets reads them)."""
     return ASSETS / "joint_limits.json"
 
 
@@ -108,8 +108,10 @@ def _service(name: str) -> dict:
 def deployable() -> tuple[str, ...]:
     """The names deploy/endpoints.sh accepts (sp2_services): the services with a launchd label, in table order. Its jq test is
     truthiness, where only null and false are false: the same test here."""
+
     def has_label(s: dict) -> bool:
         return s.get("label") is not None and s.get("label") is not False
+
     return tuple(n for n, s in endpoints()["services"].items() if has_label(s))
 
 
@@ -139,8 +141,7 @@ def ssh(host: str) -> str:
 
 
 def table() -> str:
-    rows = [f"{n:<10} {s['host']:<6} {s['bind']:<8} {url(n):<30} {s.get('page', '')}"
-            for n, s in endpoints()["services"].items()]
+    rows = [f"{n:<10} {s['host']:<6} {s['bind']:<8} {url(n):<30} {s.get('page', '')}" for n, s in endpoints()["services"].items()]
     return "\n".join(rows)
 
 
@@ -148,12 +149,18 @@ def main(argv: list[str]) -> int:
     """python -m core.paths url sim | port camd | bind camd | ssh felix | state | table"""
     try:
         match argv:
-            case ["url", s]: print(url(s))
-            case ["port", s]: print(port(s))
-            case ["bind", s]: print(bind_addr(s))
-            case ["ssh", h]: print(ssh(h))
-            case ["state"]: print(state_dir())
-            case ["table"]: print(table())
+            case ["url", s]:
+                print(url(s))
+            case ["port", s]:
+                print(port(s))
+            case ["bind", s]:
+                print(bind_addr(s))
+            case ["ssh", h]:
+                print(ssh(h))
+            case ["state"]:
+                print(state_dir())
+            case ["table"]:
+                print(table())
             case _:
                 print(main.__doc__, file=sys.stderr)
                 return 2

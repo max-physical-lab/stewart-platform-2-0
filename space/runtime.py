@@ -39,6 +39,7 @@ from space.cleartables import require
 from space.collide import CLEAR, Collider
 from space.error import ERR
 from space.stops import stop_text
+from space import limits_load
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from space.tracked_platform import Platform
@@ -61,6 +62,7 @@ Stop = dict[str, object]
 
 class Pair(TypedDict):
     """A pair of parts closer than the margin (or in contact): d mm, the meshes' slack at the pair."""
+
     a: str
     b: str
     d: float
@@ -69,6 +71,7 @@ class Pair(TypedDict):
 
 class Joint(TypedDict):
     """A joint past its swept range: deg past it (joint: its name, e.g. R1)."""
+
     leg: int
     joint: str
     past: float
@@ -76,17 +79,20 @@ class Joint(TypedDict):
 
 class Report(TypedDict):
     """The nominal geometry at a pose that closes (Space.report)."""
+
     pairs: list[Pair]
     joints: list[Joint]
 
 
 class Reach(TypedDict):
     """A pose the legs do not close at (Space.report): the legs that cannot reach it."""
+
     reach: list[int]
 
 
 class Bound(TypedDict):
     """One end of a feasible interval along an axis (Space.slice): its value and what stops it."""
+
     value: float
     stop: Stop | None
 
@@ -112,7 +118,7 @@ class SpaceState:
         scene = load_scene()
         file = json.loads(joint_limits_json().read_text())
         try:
-            limits = Limits(file, scene.rig, scene.catalog)
+            limits = Limits(limits_load.checked(file), scene.rig, scene.catalog)
             require(scene, CLEAR)
         except ValueError as e:  # stale tables
             raise SpaceError(str(e)) from None
@@ -213,12 +219,10 @@ class Space:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
             rep = coll.check(st := coll.placement.pose_state(r), margin=sp.margin)  # the meshes, no tables
             joints = limits.violations(r.q, partners=False)
-            pairs: list[Pair] = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]}
-                                 for c in rep["collisions"]]
+            pairs: list[Pair] = [{"a": c["a"], "b": c["b"], "d": -coll.depth(st, c["a"], c["b"]), "slack": c["slack"]} for c in rep["collisions"]]
         near: list[Pair] = [{"a": n["a"], "b": n["b"], "d": float(n["d"]), "slack": n["slack"]} for n in rep["near"]]
         pairs += near
-        out: Report = {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])}
-                                                  for j in joints]}
+        out: Report = {"pairs": pairs, "joints": [{"leg": j["leg"], "joint": j["joint"], "past": abs(j["qDeg"] - j["limitDeg"])} for j in joints]}
         return out
 
     def segment(self, to: ArrayLike, meshes: Meshes = True) -> Walk:
@@ -263,6 +267,7 @@ class Space:
         """`pose` inside the motion space as the machine is, from zero: it closes, every joint and partner range holds, and no two
         parts come closer than the margin (the meshes). No operational error ball: that is `check`'s, for where a command may go."""
         from space.stops import kinematic  # the engine's process only
+
         sp = self.srv.space
         if sp.collider is None:  # SpaceState builds the full space
             raise RuntimeError("the space is not built: no collider")

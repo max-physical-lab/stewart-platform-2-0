@@ -35,7 +35,7 @@ from .error import ERR, Err, extremes
 from kin.crank import euler_of
 from .legkin import pose_T
 from core.angle import wrap
-from .limits import Limits
+from . import limits_load
 from .scene import load_scene
 from .space import Space
 from core.rot import rot
@@ -47,7 +47,7 @@ WALK = 1.0  # mm / deg: the IK walked in steps this long between them
 
 def fib(n: int) -> np.ndarray:
     i = np.arange(n) + 0.5
-    phi, th = np.arccos(1 - 2 * i / n), np.pi * (1 + 5 ** 0.5) * i
+    phi, th = np.arccos(1 - 2 * i / n), np.pi * (1 + 5**0.5) * i
     return np.stack([np.cos(th) * np.sin(phi), np.sin(th) * np.sin(phi), np.cos(phi)], 1)
 
 
@@ -83,6 +83,7 @@ def certified(doc: dict, tasks: dict) -> list:
     """The motion space's claims as (label, polyline from zero): every point
     of every segment certified."""
     from kin.tilt import tilt_pose
+
     home = np.array(doc["home"]["pose"], float)
     z = np.zeros(6)
     out = [(t["task"], [np.asarray(q, float) for q in t["path"]]) for t in tasks["tasks"]]
@@ -102,7 +103,7 @@ def certified(doc: dict, tasks: dict) -> list:
 class Oracle:
     def __init__(self, err: Err = ERR):
         scene = load_scene()
-        self.limits = Limits.from_assets(scene.rig, scene.catalog)
+        self.limits = limits_load.from_assets(scene.rig, scene.catalog)
         self.C = Collider(scene)
         self.space = Space(scene.rig, self.C, self.limits, err=err)
         self.err: Err = err
@@ -118,9 +119,13 @@ class Oracle:
             rep = self.C.check(self.C.placement.pose_state(r), CLEAR, self.limits)
             if rep["collisions"] or rep["near"]:
                 x_ = (rep["collisions"] or rep["near"])[0]
-                what = f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm" if "d" in x_ else \
-                    f"L{x_['leg']} {x_['joint']} {x_['qDeg']:.4f}° past its table's {x_['limitDeg']:.4f}° " \
-                    f"({x_.get('a', '')} × {x_.get('b', '')})" if "joint" in x_ else f"{x_.get('a')} × {x_.get('b')} touching"
+                what = (
+                    f"{x_['a']} × {x_['b']} {x_['d']:.3f} mm"
+                    if "d" in x_
+                    else f"L{x_['leg']} {x_['joint']} {x_['qDeg']:.4f}° past its table's {x_['limitDeg']:.4f}° ({x_.get('a', '')} × {x_.get('b', '')})"
+                    if "joint" in x_
+                    else f"{x_.get('a')} × {x_.get('b')} touching"
+                )
                 return f"{tag}: {what}", min(worst, rep["min_clearance"]), k + 1
             worst = min(worst, rep["min_clearance"])
         return None, worst, len(X)

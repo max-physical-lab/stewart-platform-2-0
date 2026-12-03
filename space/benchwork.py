@@ -13,6 +13,7 @@ from .collide import CLEAR, Collider
 from .error import ERR
 from .home import tilt
 from .stops import stop_text
+from . import limits_load
 from .limits import Limits, sweep_limits, sweep_partners
 from .scene import load_scene
 from .space import Space, run, space_signature
@@ -30,7 +31,7 @@ class Py:
         self.scene = load_scene()
         self.C = Collider(self.scene)
         self.file = json.loads(joint_limits_json().read_text())
-        L = Limits(self.file, self.scene.rig, self.scene.catalog)
+        L = Limits(limits_load.checked(self.file), self.scene.rig, self.scene.catalog)
         self.spaces = {"design": Space(self.scene.rig, self.C, L), "machine": Space(self.scene.rig, self.C, L, err=ERR)}
         self.P = self.spaces["design"].platform()
         for sp in self.spaces.values():  # warm-up
@@ -63,8 +64,7 @@ class Py:
                 out.append(None)
                 continue
             rep = self.C.check(self.C.placement.pose_state(r))
-            out.append({"collisions": [{k: c[k] for k in ("a", "b", "kind")} for c in rep["collisions"]],
-                        "near": [{k: c[k] for k in ("a", "b", "kind", "d")} for c in rep["near"]]})
+            out.append({"collisions": [{k: c[k] for k in ("a", "b", "kind")} for c in rep["collisions"]], "near": [{k: c[k] for k in ("a", "b", "kind", "d")} for c in rep["near"]]})
         return out
 
     def check(self, poses, space):
@@ -76,8 +76,7 @@ class Py:
         return out
 
     def limits(self):
-        return {"table": sweep_limits(self.C), "partners": {"margin": CLEAR, "table": sweep_partners(
-            self.C, self.spaces["design"].platform(), CLEAR)}}
+        return {"table": sweep_limits(self.C), "partners": {"margin": CLEAR, "table": sweep_partners(self.C, self.spaces["design"].platform(), CLEAR)}}
 
     def reach(self, targets, space):
         sp, out = self.spaces[space], []
@@ -98,17 +97,18 @@ class Py:
         for to in targets:
             r = sp.segment(sp.platform(), to)
             w.append({"pose": r["pose"].tolist(), "u": r["u"], "stop": _stop(r["stop"])})
-        s = [{y["pass"]: {"value": y["value"], "stop": _stop(y["stop"])} for y in sp.slice(sp.platform(), a, sg)
-              if "value" in y} for a, sg in slices]
+        s = [{y["pass"]: {"value": y["value"], "stop": _stop(y["stop"])} for y in sp.slice(sp.platform(), a, sg) if "value" in y} for a, sg in slices]
         return {"walks": w, "slices": s}
 
     def home(self, z0s, space):
         sp, out = self.spaces[space], []
         for z0 in z0s:
             r = run(tilt(sp, sp.platform(), z0))
-            out.append({"z0": z0, "stop": _stop(r["stop"])} if "stop" in r else {
-                "z0": z0, "cone": r["cone"], "area": r["area"], "reach": r["reach"],
-                "worst": {"phi": r["worst"]["phi"], "stop": _stop(r["worst"]["stop"])}})
+            out.append(
+                {"z0": z0, "stop": _stop(r["stop"])}
+                if "stop" in r
+                else {"z0": z0, "cone": r["cone"], "area": r["area"], "reach": r["reach"], "worst": {"phi": r["worst"]["phi"], "stop": _stop(r["worst"]["stop"])}}
+            )
         return out
 
 

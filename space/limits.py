@@ -19,28 +19,26 @@ stringify: its byte format is frozen, so the stored files' signatures hold.
 
 from __future__ import annotations
 
-import json
 import math
 import struct
 from pathlib import Path
 
 import numpy as np
 
-from source import provenance
 from source.jitcache import fresh
 
 from . import terms
-from .terms import SLACK_RULE, STEP, TOL, limits_terms  # (space/terms.py: the sweep's constants, read by the judge without this module)
+from .terms import SLACK_RULE, STEP, TOL  # (space/terms.py: the sweep's constants, read by the judge without this module)
 from .ik import njit
 from .jsjson import fixed, stringify
 from .legkin import compose, farthest, screw
 from kin.crank import ZERO
-from core import paths
 from core.angle import DEG
 from .pairs import decider
 from .scene import mesh_key
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
+
 
 def fnv(s: str) -> str:
     """FNV-1a over UTF-16 code units, as the JS limits module fnv (hex, no padding)."""
@@ -58,8 +56,7 @@ def _fixed(a, d: int = 6) -> list:
 
 def leg_signature(rig: dict) -> str:
     """What the sweep depends on: each leg's joint axes and body membership."""
-    return fnv(stringify([[[_fixed([*j["point"], *j["dir"]]) for j in g["joints"]],
-                           [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
+    return fnv(stringify([[[_fixed([*j["point"], *j["dir"]]) for j in g["joints"]], [g["bodies"][b] for b in rig["bodies"]]] for g in rig["legs"]]))
 
 
 def slacked(assets: Path | None = None) -> list:
@@ -72,12 +69,21 @@ def partner_signature(rig: dict, catalog: dict, assets: Path | None = None) -> s
     """The partner sweep also depends on the plate, the mounts' bolted placement,
     every collidable part (id, name, volume, centroid, bounding box) and the
     meshes' clearance slack (space/terms.py SLACK; the meshes of `assets`, default the built assets)."""
-    shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
-              for e in catalog["parts"] if e.get("collide") is not False]
+    shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))] for e in catalog["parts"] if e.get("collide") is not False]
     p = rig["platform"]
-    return fnv(stringify([leg_signature(rig), p["ids"], _fixed(p["center"]), *slacked(assets),
-                          _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
-                          [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]], shapes]))
+    return fnv(
+        stringify(
+            [
+                leg_signature(rig),
+                p["ids"],
+                _fixed(p["center"]),
+                *slacked(assets),
+                _fixed([*np.ravel(p["home"]["R"]), *p["home"]["t"]]),
+                [_fixed([*np.ravel(g["mount"]["R"]), *g["mount"]["t"]]) for g in rig["legs"]],
+                shapes,
+            ]
+        )
+    )
 
 
 def partner_joints(rig: dict) -> list:
@@ -147,10 +153,8 @@ def sweep_limits(C, log=lambda leg, r: None, which=lambda leg, j: True) -> list:
             if not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg
-                           and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
-            hit = lambda q, leg=leg, j=j, sub=sub: (
-                C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None])[0]
+            sub = C.subset(lambda A, B, kind, leg=leg, j=j: A["m"].leg == leg == B["m"].leg and sorted((A["m"].chain, B["m"].chain)) == [j, j + 1])
+            hit = lambda q, leg=leg, j=j, sub=sub: (C.check(swept_state(C.placement, rig, leg, j, q), subset=sub)["collisions"] or [None])[0]
             if hit(0):
                 raise RuntimeError(f"leg {leg} joint {name} collides at its CAD angle")
             r = {"joint": name, "min": march(hit, 0.0, -1), "max": march(hit, 0.0, +1)}
@@ -176,20 +180,18 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
             if j not in joints or not which(leg, j):
                 row.append(None)
                 continue
-            sub = C.subset(lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg
-                                                                              and d[1] == j))(decider(A["m"], B["m"], rig)))
+            sub = C.subset(lambda A, B, kind, leg=leg, j=j: (lambda d: bool(d and not d[2] and d[0] == leg and d[1] == j))(decider(A["m"], B["m"], rig)))
 
             def hit(q, sub=sub, j=j, leg=leg):
                 rep = C.check(partner_state(rig, zero, leg, j, q), margin=margin, subset=sub)
                 return (rep["collisions"] or rep["near"] or [None])[0]
+
             q0 = zero.leg_q[leg][j] / DEG
             if hit(q0):
-                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero "
-                                   f"(+ each pair's slack on the meshes, ≤ {terms.SLACK:g})")
+                raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero (+ each pair's slack on the meshes, ≤ {terms.SLACK:g})")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
-            radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]),
-                              J["point"], J["dir"])  # the partners' farthest vertex from the joint's axis (CAD)
+            radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]), J["point"], J["dir"])  # the partners' farthest vertex from the joint's axis (CAD)
             step = 180 / math.ceil(180 / min(STEP, (margin / radius) / DEG))
             res = {"joint": name, "center": q0, "min": march(hit, q0, -1, step), "max": march(hit, q0, +1, step)}
             log(leg, res)
@@ -205,24 +207,16 @@ class Limits:
     pairs stay on the meshes), and only at the margin they were swept with."""
 
     def __init__(self, data: dict, rig: dict, catalog: dict | None = None):
-        provenance.check("joint_limits.json", terms=limits_terms())  # swept under other terms: refused
         if data["signature"] != leg_signature(rig):
-            raise ValueError("joint_limits.json was swept for different leg geometry: run `npm run space` "
-                             "(it sweeps the limits first)")
+            raise ValueError("joint_limits.json was swept for different leg geometry: run `npm run space` (it sweeps the limits first)")
         self.table, self.extra = data["table"], None
         if catalog is not None and data.get("partners"):
             if data["partners"]["signature"] != partner_signature(rig, catalog):
-                raise ValueError("joint_limits.json partners were swept for another assembly: run `npm run space` "
-                                 "(it sweeps the limits first)")
+                raise ValueError("joint_limits.json partners were swept for another assembly: run `npm run space` (it sweeps the limits first)")
             self.extra = data["partners"]["table"]
         self.partners = self.extra is not None
         self.margin = data["partners"]["margin"] if self.partners else None
         self._rows = _pack(self.table, self.extra)
-
-    @classmethod
-    def from_assets(cls, rig: dict, catalog: dict | None = None) -> "Limits":
-        """The Limits of the built assets (core.paths.joint_limits_json): every production reader takes its ranges here."""
-        return cls(json.loads(paths.joint_limits_json().read_text()), rig, catalog)
 
     @staticmethod
     def _past(row, x, s):
@@ -264,12 +258,10 @@ class Limits:
                 row = self.table[leg][j]
                 lim = self._past(row, d, s)
                 if lim:
-                    out.append({"kind": "joint", "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": lim["q"],
-                                "slackDeg": s, "a": lim["a"], "b": lim["b"]})
+                    out.append({"kind": "joint", "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": lim["q"], "slackDeg": s, "a": lim["a"], "b": lim["b"]})
                 far = partners and self.extra and self._past(self.extra[leg][j], d, s)
                 if far:
-                    out.append({"kind": "joint", "partner": True, "leg": leg, "joint": row["joint"], "qDeg": d,
-                                "limitDeg": far["q"], "slackDeg": s, "a": far["a"], "b": far["b"]})
+                    out.append({"kind": "joint", "partner": True, "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": far["q"], "slackDeg": s, "a": far["a"], "b": far["b"]})
         return out
 
 

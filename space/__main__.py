@@ -106,9 +106,9 @@ def reach(args: list) -> None:
         sys.exit("usage: python -m space reach x,y,z,roll,pitch,yaw [--kinematic] [--no-err]")
     kin_only, err = "--kinematic" in args, None if "--no-err" in args else ERR
     scene = load_scene()
-    from .limits import Limits
+    from . import limits_load
 
-    limits = Limits.from_assets(scene.rig, scene.catalog)
+    limits = limits_load.from_assets(scene.rig, scene.catalog)
     sp = Space(scene.rig, None if kin_only else Collider(scene), limits, err=err)
     P, f = sp.platform(), lambda x: fixed(x, 3)
     t = time.perf_counter()

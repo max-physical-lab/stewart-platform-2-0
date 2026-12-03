@@ -33,7 +33,7 @@ def _doc(x) -> str:
 
 
 INPUTS = {
-    "servo": lambda: _doc(json.loads(SERVO_FROZEN.read_text())["params"]),  # the frozen one: what the JS ran on, not the refit
+    "servo": lambda: _doc(json.loads(SERVO_FROZEN.read_text())["params"])  # the frozen one: what the JS ran on, not the refit
 }
 
 
@@ -52,8 +52,11 @@ def load(name: str, *names: str, **extra):
         raise ValueError(f"{path.name}: recorded on {sorted(doc['key'])}, asked for {sorted(now)}")
     changed = sorted(k for k in now if now[k] != doc["key"][k])
     if changed:
-        pytest.fail(f"JS parity: {', '.join(changed)} changed since the JS was frozen at {doc['commit']} ({path.name}); "
-                    "the JS is deleted, so it cannot be recorded again: put the input back or retire the test", pytrace=False)
+        pytest.fail(
+            f"JS parity: {', '.join(changed)} changed since the JS was frozen at {doc['commit']} ({path.name}); "
+            "the JS is deleted, so it cannot be recorded again: put the input back or retire the test",
+            pytrace=False,
+        )
     return doc["data"]
 
 
@@ -64,7 +67,8 @@ def js_meshes():
     (space/limits.py slacked). A generator for a module-scoped fixture
     (tests/conftest.py js_meshes)."""
     from space import limits, scene, terms
-    built, swept = limits.slacked(), limits.limits_terms()
+
+    built, swept = limits.slacked(), terms.limits_terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(terms, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda assets=None: built)  # (the built assets' key, whichever directory asks)

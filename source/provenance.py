@@ -25,7 +25,7 @@ the bytes still match (the same content, re-expressed), so the note can then cha
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        plant/plant.py Plant refuses it stale (masses built from other materials)
     joint_limits JSON  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
-                       STEP, TOL); Limits refuses it swept under others (the geometry: its signatures)
+                       STEP, TOL); space/limits_load.py refuses it swept under others (Limits checks the geometry: its signatures)
     delivery JSON      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
                        source/assetsfresh.py delivery_check()
 """

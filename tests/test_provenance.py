@@ -49,13 +49,32 @@ def test_repo_inputs_are_named_and_read_from_this_checkout():
     assert list(names) == ["twin/materials.json"] and h.startswith(provenance.SEMANTIC) and len(h) == len(provenance.SEMANTIC) + 16
 
 
-def test_limits_swept_under_other_terms_are_refused(at, monkeypatch):
+def _stale_limits_record():
     from space import limits
     from space.terms import limits_terms
 
     provenance.record("joint_limits.json", "space limits", "npm run limits", ["space/limits.py"], [], {**limits_terms(), "step": limits.STEP / 2})
+
+
+def test_limits_swept_under_other_terms_are_refused(at):
+    from space import limits_load
+
+    _stale_limits_record()
     with pytest.raises(RuntimeError, match=r"joint_limits.json is stale \(term step"):
-        limits.Limits({"signature": "", "table": []}, {})
+        limits_load.checked({"signature": "", "table": []})
+
+
+def test_assets_limits_swept_under_other_terms_are_refused(at, tmp_path, monkeypatch):
+    """from_assets (the built file every production reader loads) refuses a stale record too."""
+    from space import limits_load
+    from core import paths
+
+    _stale_limits_record()
+    f = tmp_path / "joint_limits.json"
+    f.write_text('{"signature": "", "table": []}')
+    monkeypatch.setattr(paths, "joint_limits_json", lambda: f)
+    with pytest.raises(RuntimeError, match=r"joint_limits.json is stale"):
+        limits_load.from_assets({}, None)
 
 
 def test_assets_linked_from_another_checkout_keep_their_names(tmp_path, monkeypatch):
