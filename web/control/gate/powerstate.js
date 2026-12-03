@@ -17,8 +17,8 @@ export const UNKNOWN = 'unknown';
 // after a Stop means the machine stopped.
 export const STOPPED = Object.freeze([OFF, STOPPED_STATE, FAULT]);
 // the states a verb row's `power` need admits (host/contract/verbs.py: any | on | off | off-or-stopped | on-or-stopped); `any` has no set
-const NEEDS = Object.freeze({ on: Object.freeze(['on']), off: Object.freeze(['off']), 'off-or-stopped': Object.freeze(['off', 'stopped']),
-  'on-or-stopped': Object.freeze(['on', 'stopped']) });
+const NEEDS = Object.freeze({ on: Object.freeze([ON]), off: Object.freeze([OFF]), 'off-or-stopped': Object.freeze([OFF, STOPPED_STATE]),
+  'on-or-stopped': Object.freeze([ON, STOPPED_STATE]) });
 
 // a state value as the host sent it: one of STATES, or 'unknown' (garbage, a missing value)
 export const stateValue = (v) => (STATES.includes(v) ? v : UNKNOWN);
