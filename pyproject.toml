@@ -218,7 +218,7 @@ min_confidence = 80
 ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "cls"]
 
 [tool.uv.sources]
-# hwc (hw-console, the shared browser toolset; a private repo): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
+# hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
 hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "daaf4aeb65aefa5da7536f1178c585d473bcd3b5" }
 
 [tool.importlinter]
