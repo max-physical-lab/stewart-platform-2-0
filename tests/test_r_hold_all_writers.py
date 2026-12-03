@@ -1,0 +1,233 @@
+"""Every writer and tick-side path of the calibration and the re-zero holds the runner's lock R only for its O(1) part (#230, round 22).
+
+The writers, each measured on its own run: the longest single R hold must stay under HOLD_MAX_S (50 ms: a tick stall over that faults the
+G474), and the 800 Hz tick, taking R once a millisecond while the writer runs, must wait under the same bound at p99.
+
+Platform (the emulator): platform zero (calwrites.platform_zero), landing zero (calwrites.zero_from_truth), vision apply (visionzero),
+platform trim and its save (caltrim.trim), the re-zero (rezero.rezero), the zero check (zerocheck.run).
+Crank (the engine stub, the store write slowed to a disk stall): trim, current, settle (calwrites.settle_trim, the Stop's writer), the skip
+path (calwrites.zero_apply with source skip, the write skipapply.apply ends in), the whole-turn fold (rigfold.fold_zero).
+
+Not measured here: the board record (host/calrun/boardrec.py). It writes no calibration state; its R holds are the engine's calls under its
+own loop lock, which the record's tests cover. Setup for a writer (a zero to check, a ramp to settle) runs before the recorder is installed,
+so only the writer's own holds are counted."""
+
+from __future__ import annotations
+
+import math
+import os
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from host.calrun import calwrites
+from host.cranklevel import rigfold
+from host.cal import calib as calibio
+from host.cal.calstore import CalStore
+from host.calrun import zerocheck
+from host.calrun.zerocheck import pending
+from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank writers use)
+from tests.test_calwrites import Machine, engine
+from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, _FakeVC, _live, _platform_trim, _platform_zero, _rezero_direct, _vision_apply, emu  # noqa: F401 (emu: the fixture)
+
+CRANK_STALL_S = 0.3  # a disk stall of the store write (as the file lock's p99 under load: host/cal/calstore.py)
+
+
+def _measure(lock_setter, run) -> tuple[float, float, int, int, object]:
+    """Run `run()` with a recorder on the runner's lock and a tick taking it every millisecond: (longest R hold, tick wait p99, ticks,
+    the writer's own R takes, what run() returned). The writer's takes are the holds beyond the tick's own: a writer that never takes R
+    proves nothing about R, so it fails."""
+    rec = Measured(lock_setter(None))
+    lock_setter(rec)
+    waits: list[float] = []
+    done = threading.Event()
+
+    def tick() -> None:
+        for _ in range(TICKS):
+            t0 = time.perf_counter()
+            with rec:
+                pass
+            waits.append(time.perf_counter() - t0)
+            time.sleep(0.001)
+        done.set()
+
+    th = threading.Thread(target=tick, daemon=True)
+    th.start()
+    out = None
+    try:
+        out = run()
+    finally:
+        done.wait(60)
+        th.join(timeout=30)
+        lock_setter(rec.inner)
+    longest = max(rec.holds or [0.0])
+    p99 = float(np.percentile(waits, 99)) if waits else math.inf
+    return longest, p99, len(waits), len(rec.holds) - len(waits), out
+
+
+def _report(name: str, longest: float, p99: float, n: int, takes: int) -> None:
+    print(f"\n{name}: longest R hold {longest * 1000:.1f} ms, tick wait p99 {p99 * 1000:.1f} ms, n={n}, writer takes of R={takes}")
+    assert takes >= 1, f"{name} never took R: the measure proves nothing"
+    assert longest < HOLD_MAX_S, f"{name} holds R for {longest * 1000:.0f} ms (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    assert p99 < HOLD_MAX_S, f"{name}: the tick waited {p99 * 1000:.0f} ms at p99 for R"
+
+
+# ---- platform ------------------------------------------------------------------------------------------------------------------------------
+
+
+def _noop(s, live) -> None:
+    pass
+
+
+def _landing_zero(s, live):
+    return calwrites.zero_from_truth(s, [0], None, s.calib.rev, False, "landing", 10.0, None, stops=live.stops, epoch=live.stops.epoch)
+
+
+def _check_setup(s, live) -> None:
+    """A zero to check: the platform zero makes one unverified; the check must find it pending (else the measure proves nothing)."""
+    _platform_zero(s, live)
+    assert pending(CalStore(Path(os.environ["SP2_CALIBRATION"])).read()) is not None, "no zero pending its check"
+
+
+def _zero_check(s, live):
+    return zerocheck.run(_FakeVC(live, 0.0))
+
+
+PLATFORM = {
+    "platform_zero": (_noop, _platform_zero),
+    "landing_zero": (_noop, _landing_zero),
+    "vision_apply": (_noop, _vision_apply),
+    "platform_trim": (_noop, _platform_trim),
+    "rezero_direct": (_noop, _rezero_direct),
+    "zero_check": (_check_setup, _zero_check),
+}
+
+
+@pytest.mark.parametrize("name", sorted(PLATFORM))
+def test_platform_writer_holds_r_for_its_o1_part(emu, name):  # noqa: F811 (emu: the fixture)
+    s = emu
+    live = _live(s)
+    setup, run = PLATFORM[name]
+    setup(s, live)
+
+    def lock(new):
+        if new is None:
+            return s.runner.lock
+        s.runner.lock = new
+        return new
+
+    longest, p99, n, takes, _out = _measure(lock, lambda: run(s, live))
+    _report(name, longest, p99, n, takes)
+
+
+# ---- crank ----------------------------------------------------------------------------------------------------------------------------------
+
+
+class _Machine(Machine):
+    """The stub G474 with the ORIGIN relabel the re-zero writes (rezero: m.origin(k, origin=...)); the relabel moves nothing."""
+
+    def __init__(self, state="on"):
+        super().__init__(state=state)
+        self.origins: list[dict] = []
+        self.clock = None  # (set with the engine's clock, in _crank)
+
+    def origin(self, k_of, origin=None):
+        self.origins.append(dict(k_of))
+
+    def status(self):
+        self.clock.sleep(0.01)  # the G474's clock moves with each status it sends (rezero.read_after judges a reading by it)
+        st = super().status()
+        st.now = self.clock.now()
+        return st
+
+
+def _crank(tmp_path, monkeypatch, machine_state: str):
+    real = calibio.store_write
+
+    def slow(*a, **k):
+        time.sleep(CRANK_STALL_S)
+        return real(*a, **k)
+
+    monkeypatch.setattr(calibio, "store_write", slow)
+    c = calibio.load(Path(os.environ["SP2_CALIBRATION"]))
+    m = _Machine(state=machine_state)
+    e = engine(tmp_path, m, c)
+    m.clock = e.clock
+    e.stop_epoch, e.stop_pending, e.check_stop = None, None, None  # (the Stop hooks Engine.__init__ wires to the admission: none here)
+    e.s.calib_path = os.environ["SP2_CALIBRATION"]  # (the session's own calibration file: realsession sets it at open)
+    e.s.clock = e.clock  # (the session's clock: the one the engine's writes stamp with)
+    e.s.keeper = None  # (the session's keeper: the host's standing hold of the machine; none in this stub)
+    return e
+
+
+def _crank_trim_setup(e) -> None:
+    calwrites.trim(e, 0, 2.0)  # a trim leaves a ramp for the Stop to settle
+
+
+def _skip_truth(e) -> list[float]:
+    """A skip's truth: the engine's theta with leg 0 moved 0.2 degrees, as calrun.zero.apply's `skip` carries it."""
+    th = [float(x) for x in e.th_now()]
+    th[0] += 0.2
+    return th
+
+
+def _crank_skip(e):
+    return calwrites.zero_apply(e, [0], _skip_truth(e), e.s.calib.rev, False, source="skip", origin={"source": "skip"})
+
+
+def _crank_settle(e):
+    """The Stop's settle runs under the engine's lock, taken by the Stop (powerverb._stop_state): the caller takes it, as the Stop does."""
+    with e.lock:
+        return calwrites.settle_trim(e)
+
+
+def _crank_fold(e):
+    """The whole-turn fold runs on the tick, under the engine's lock (rigfold.fold_zero's docstring): the tick takes it, as it does. Returns
+    the calibration rev it left, so the test can see that the fold wrote."""
+    with e.lock:
+        rigfold.fold_zero(e, [0])
+    return e.s.calib.rev
+
+
+CRANK = {
+    "crank_trim": ("on", None, lambda e: calwrites.trim(e, 0, 2.0)),
+    "crank_current": ("off", None, lambda e: calwrites.current(e, [1000.0] * 6)),
+    "crank_settle": ("on", _crank_trim_setup, _crank_settle),
+    "crank_skip": ("stopped", None, _crank_skip),  # (the skip is judged at rest: zero_apply refuses an Enabled machine)
+    "rigfold_fold": ("on", None, _crank_fold),
+}
+
+
+# The two writers over the bound, measured and filed (not fixed here: each moves a file write out of R, which changes the Stop's and the
+# fold's ordering and needs its own review). The settle is strictly over (326 to 370 ms); the fold straddles the bound, so its mark is not
+# strict. A fixed writer XPASSes: the settle's mark is strict, so it then fails the run until the mark is removed.
+OVER_BOUND = {
+    "crank_settle": "#254: the Stop's settle writes the zero under R (341 ms with the 0.3 s store stall)",
+    "rigfold_fold": "#255: the whole-turn fold's journal file locks run under R (39 to 60 ms across runs, 12 fcntl round-trips): at the bound",
+}
+
+
+@pytest.mark.usefixtures("cal_file")
+@pytest.mark.parametrize("name", [pytest.param(n, marks=pytest.mark.xfail(strict=n == "crank_settle", reason=OVER_BOUND[n])) if n in OVER_BOUND else n for n in sorted(CRANK)])
+def test_crank_writer_holds_r_for_its_o1_part(tmp_path, monkeypatch, name):
+    state, setup, run = CRANK[name]
+    e = _crank(tmp_path, monkeypatch, state)
+    if setup is not None:
+        setup(e)
+
+    def lock(new):
+        if new is None:
+            return e.lock
+        e.lock = e.s.runner.lock = new
+        return new
+
+    rev0 = e.s.calib.rev
+    longest, p99, n, takes, out = _measure(lock, lambda: run(e))
+    _report(name, longest, p99, n, takes)
+    if name == "crank_settle":
+        assert out is True, f"the settle found no trim ramp under way: {out!r}"
+    if name == "rigfold_fold":
+        assert out > rev0, f"the fold wrote nothing: rev {rev0} -> {out}"
