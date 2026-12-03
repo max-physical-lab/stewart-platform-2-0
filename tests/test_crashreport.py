@@ -180,6 +180,14 @@ def test_a_status_above_128_is_a_stop_by_signal_and_not_filed(world):
     assert not (world["state"] / "crashes" / "real.crashes").exists()  # not even counted
 
 
+@pytest.mark.parametrize("status", [134, 139])  # SIGABRT, SIGSEGV: crash signals, not stop signals
+def test_a_crash_signal_status_is_filed_as_a_crash(world, status):
+    r = report(world, status=status)
+    assert r.returncode == 0, r.stderr
+    assert "stopped by signal" not in r.stderr, r.stderr
+    assert [c for c in calls(world) if c.startswith("gh issue create")], calls(world)
+
+
 def test_a_plain_exit_1_is_still_filed_as_a_crash(world):
     r = report(world, status=1)
     assert r.returncode == 0, r.stderr
