@@ -132,8 +132,6 @@ class Plant:
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/legkin.py q[0] = 0)
-        if lash is not None and mech is None:
-            raise ValueError("lash is the identified machine's: give mech too")
         self._lash: LashIK | None = None  # (its offset is the drives' backlash at a pose)
         if lash is not None:
             assert isinstance(self.host_ik, LashIK)  # (mech given: kin/mech.py `identified` wraps it)
