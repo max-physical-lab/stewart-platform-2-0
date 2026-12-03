@@ -35,7 +35,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from hw.ball import BALLS
+from hw.ball import BALLS, Ball
 from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
 from plant.ballbody import pivot
@@ -58,6 +58,31 @@ NAMED = {
     "drop": {"kind": "drop", "xy": [30, 20], "height": 30, "v": [150, -80]},
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
+
+
+def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
+    """The case's ball and disturbance on the warmed-up trial (flick, push scheduled from t0); the time it starts at, s."""
+    kind = case["kind"]
+    start = 0.0
+    if kind == "offset":
+        p.place_ball(case["xy"])
+    elif kind == "drop":
+        p.place_ball(case["xy"], case["height"], [*case["v"], 0])
+    else:
+        p.place_ball((0, 0))
+    u = np.array([np.cos(np.radians(case.get("angle", 0))), np.sin(np.radians(case.get("angle", 0)))])
+    if kind == "flick":
+        start = 0.5
+        trial.runner.at(t0 + start, lambda q: q.kick(case["speed"] * u))
+    elif kind == "push":
+        start = 0.5
+        R, _ = p.plate_frame()
+        d = R @ [*u, 0]
+        d[2] = 0  # horizontal, along the plate's start direction
+        force = truth.mass * (1 + truth.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
+        trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
+        trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
+    return start
 
 
 def run(
@@ -108,29 +133,11 @@ def run(
     if attach is not None:  # a policy that reads the host's frames itself
         attach(trial.mode)
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
-    kind, t0 = case["kind"], p.t
-    start = 0.0
-    if kind == "offset":
-        p.place_ball(case["xy"])
-    elif kind == "drop":
-        p.place_ball(case["xy"], case["height"], [*case["v"], 0])
-    else:
-        p.place_ball((0, 0))
-    u = np.array([np.cos(np.radians(case.get("angle", 0))), np.sin(np.radians(case.get("angle", 0)))])
-    if kind == "flick":
-        start = 0.5
-        trial.runner.at(t0 + start, lambda q: q.kick(case["speed"] * u))
-    elif kind == "push":
-        start = 0.5
-        R, _ = p.plate_frame()
-        d = R @ [*u, 0]
-        d[2] = 0  # horizontal, along the plate's start direction
-        force = truth.mass * (1 + truth.k) * case["accel"] * 1e-3 * d / np.linalg.norm(d)
-        trial.runner.at(t0 + start, lambda q: q.push.__setitem__(slice(None), force))
-        trial.runner.at(t0 + start + case["hold"], lambda q: q.push.__setitem__(slice(None), 0.0))
+    t0 = p.t
+    start = _stage(trial, p, truth, case, t0)
     log = trial.run(duration)
     log["t"], log["t0"] = log["t"] - t0, t0
-    return metrics(log, p, start, landing=LAND if kind == "drop" else 0.0, target=control.target), log
+    return metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=control.target), log
 
 
 def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0, 0.0)) -> dict:
