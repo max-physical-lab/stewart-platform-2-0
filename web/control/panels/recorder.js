@@ -43,7 +43,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     draw();
   }
   function draw() {
-    for (const b of list.querySelectorAll('button')) unbindLock(b); // the rows about to go: their gate subscriptions go with them (gate/bind.js)
+    for (const b of list.querySelectorAll('button')) unbindLock(b); // the rows about to go: their gate subscriptions go with them (web/control/gate/bind.js)
     list.replaceChildren(...runs.map((r) => el('li', { class: 'rec-run', ...(r.name === playing ? { 'aria-current': 'true' } : {}) },
       el('div', { class: 'rec-what' }, el('strong', {}, r.label && r.label !== r.name ? r.label : r.name), el('span', { class: 'muted' }, r.label && r.label !== r.name ? ` ${r.name}` : ''),
         el('div', { class: 'muted' }, facts(r))),
