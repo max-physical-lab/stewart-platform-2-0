@@ -43,7 +43,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   const refuse = (action) => (r) => { refusals.delete(action); refusals.set(action, r.message); showOn(sinkOf(action)); };
   const forget = () => { refusals.clear(); manualSink.say(''); vision.say(''); };
   const vision = visionCal({ send, onRefuse: refuse('vision'), gate });
-  const wiring = wiringCard({ send, onRefuse: refuse('wiring') });
+  const wiring = wiringCard({ send, gate, onRefuse: refuse('wiring') });
   const manual = el('section', { class: 'cal-manual' }, said.root, wiring.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
     { id: 'manual', label: 'Manual', title: 'the calibration file: zero, turns, current, trims, its history', attrs: { 'data-mode': 'manual' } },
