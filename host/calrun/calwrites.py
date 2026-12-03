@@ -111,7 +111,7 @@ def _stage_trim(eng: Engine, leg: int, deg: float):
     held = eng.ramp_deg.get("theta_deg") if eng.ramp_deg and eng.ramp_deg.get("trim") else None
     theta0 = held if held is not None else eng.zero_deg + eng.c_deg  # the reading a trim ramp holds (settle_trim; a composed trim keeps it)
     return SimpleNamespace(
-        base=s.calib, z=z, dq=dq, leg=leg, deg=deg, c_deg=eng.c_deg.copy(), theta0=theta0, prev_zero=eng.zero_deg.copy(), zero_seen=eng.zero_deg.copy(), reason=f"trim id{leg + 1} {deg:+g}"
+        base=s.calib, z=z, dq=dq, leg=leg, deg=deg, c_deg=eng.c_deg.copy(), theta0=theta0, prev_zero=tuple(float(z) for z in s.calib.zero), zero_seen=eng.zero_deg.copy(), reason=f"trim id{leg + 1} {deg:+g}"
     )
 
 
@@ -140,12 +140,12 @@ def _publish_trim(eng: Engine, st, new: calmodel.Calib) -> None:
     eng.log("trim leg", leg, st.deg, "raw", round(dq, 3), "zero now", round(float(st.z[leg]), 3))
 
 
-def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_deg, origin: dict) -> None:
-    """The file's zero goes back to `prev_zero_deg` (crank deg) after a trim was voided: a store write of its own (the rev moved twice), and the
+def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin: dict) -> None:
+    """The file's zero goes back to `prev_zero_rad` (crank deg) after a trim was voided: a store write of its own (the rev moved twice), and the
     session adopts the rolled-back calibration, so the next write does not conflict with the one it made."""
     s = eng.s
     try:
-        rolled = save_zero(written, tuple(float(x) for x in np.radians(prev_zero_deg)), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin)
+        rolled = save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin)
     except Conflict as e:
         raise _conflict(e) from e
     with eng.lock:
