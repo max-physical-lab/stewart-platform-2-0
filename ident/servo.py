@@ -25,7 +25,7 @@ from hw.servo import MACHINE_VDC, RPM, load, with_vdc
 from host.rules.excite import T_MULTI
 
 from host.cal.calibrate import HOME
-from .cascade import simulate
+from .cascade import HOLD, simulate
 from hw.params import drive
 from hw.servo import RPM_MAX
 
@@ -60,8 +60,8 @@ def scaled(P0: np.ndarray, kp: float, kv: float, c_acc: float, c_brk: float) -> 
     P = P0.copy()
     n = int(P[NDQ])
     P[KP], P[KV], P[AMAX] = kp, kv, P0[AMAX] * c_acc
-    P[NP:NP + n] *= c_acc
-    P[NP + n:NP + 2 * n] *= c_brk
+    P[NP : NP + n] *= c_acc
+    P[NP + n : NP + 2 * n] *= c_brk
     return P
 
 
@@ -70,6 +70,7 @@ def effective(rig: dict, run, pose=HOME) -> float:
     the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. What the ceilings
     meet is this, not a leg's own diagonal: six legs moving together share the plate."""
     from host.rules.dynamics import Dynamics  # lazy: defers coal/mujoco/numba/scipy
+
     d = drive(rig, load()[1]["j0"])
     M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
     dq = np.diff(run.sent, axis=0)
@@ -103,8 +104,7 @@ class Problem:
 
     def raw(self, x) -> np.ndarray:
         n, P = self.n, scaled(self.P0, *x[:4])
-        return np.concatenate([simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out) - y
-                               for i, (tr, y, xc, out) in enumerate(self.legs)])
+        return np.concatenate([simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y for i, (tr, y, xc, out) in enumerate(self.legs)])
 
     def res(self, x) -> np.ndarray:
         return self.w * self.raw(x)
@@ -112,6 +112,7 @@ class Problem:
 
 def _solve(pr: Problem, x: np.ndarray, free: np.ndarray):
     """Least squares over the entries `free` of x (the rest held); (x, sd of the free entries, residual vector)."""
+
     def f(z):
         y = x.copy()
         y[free] = z
@@ -143,8 +144,7 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
     kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
-    return Fit(kp, kv, c_acc, c_brk, x[4:4 + n], x[4 + n:],
-               {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2:2 + n], "gamma": sd2[2 + n:]}, rms)
+    return Fit(kp, kv, c_acc, c_brk, x[4 : 4 + n], x[4 + n :], {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2 : 2 + n], "gamma": sd2[2 + n :]}, rms)
 
 
 # What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
@@ -160,6 +160,7 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
     kp and kv_eff and the ceilings' J0 are priors; then td, γ are refitted with the stiffness held (kp and td trade in the
     multisine alone)."""
     from . import tapfit  # lazy: defers cv2/numba
+
     f0 = fit(run, ratio, vdc, rpm)
     p, fixed = load()
     j0n, jr = fixed["j0"], effective(rig, run)
@@ -179,8 +180,7 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
         kp, kv, j0 = np.exp(z)
         rho = j0 * j0n / (j0 * j0n + jr)
         w = tapfit.profiled(data, trace(z), scale)[0] / SD_WAVE
-        return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE,
-                     np.log(j0 * j0n / j0_c) / SD_J0]
+        return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE, np.log(j0 * j0n / j0_c) / SD_J0]
 
     x0 = np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n])  # (kv_eff = kv·J0/(J0 + Jr))
     sol = least_squares(res, x0, x_scale=0.1, diff_step=0.02, max_nfev=12)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
@@ -192,5 +192,4 @@ def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE
     x, sd, r = _solve(pr, x, np.arange(4, 4 + 2 * n))
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
-    return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4:4 + n], x[4 + n:],
-               {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)
+    return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4 : 4 + n], x[4 + n :], {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)
