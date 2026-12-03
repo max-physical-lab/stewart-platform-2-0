@@ -103,6 +103,21 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     assert hwcrun.check(made, robotjson.robot_of(rig)) == []
 
 
+def test_a_repeated_tick_time_is_no_sample(tmp_path, monkeypatch):
+    """A loop catching up under load ticks twice at one host time (felix, load 30): the document's times stay strictly increasing."""
+    from hwc import run as hwcrun
+
+    from host.rules import robotjson
+    from core.rig import rig_of
+
+    rig = rig_of()
+    run = _served_run(1000)
+    k = np.arange(0, 1000, 5)  # a repeat at every sampled index (the sample stride at 200 Hz is 5)
+    run.tick_t[k[1:]] = run.tick_t[k[1:] - 1]
+    doc = tape_export.script_document(rig, run, None, "dup", "dup", {})
+    assert np.all(np.diff(doc["t"]) > 0) and hwcrun.check(doc, robotjson.robot_of(rig)) == []
+
+
 def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     """The served recording's whole meta reaches the document through the tape: the trial's mode, stage and scale, script_t0, and the
     keys the pre-tape writer put in meta (git, calibration_sha, kind, trim, loop, rate, fw, cfg, ended, script, params, machine) are all

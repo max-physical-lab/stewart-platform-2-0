@@ -143,9 +143,11 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     from host.session.hostframe import Aim  # lazy: defers coal/mujoco/numba/scipy
 
     sent = run.sent_log if sent is None else sent
-    dt = float(np.median(np.diff(run.tick_t)))
+    d = np.diff(run.tick_t)
+    dt = float(np.median(d[d > 0]))  # (a loop catching up under load ticks twice at one host time: no time passed, so none in the median)
     step = max(1, round(1 / FPS / dt))
     idx = np.arange(0, len(run.tick_t), step)
+    idx = idx[np.concatenate([[True], np.diff(run.tick_t[idx]) > 0])]  # (a document's samples are strictly later: the repeat of a time is no sample)
     ref, aim = Host(rig), Aim(rig)
     trim = np.zeros(6) if trim is None else np.asarray(trim, float)
     pose, last = [], ZERO.copy()
