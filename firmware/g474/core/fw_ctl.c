@@ -33,13 +33,33 @@ void fw_send_ctl(fw_t *f, int i, int code, bool on) {
     fw_ctl_push(f, i, &fr);
 }
 
-/* a frame that must get out (and in order): now if its bus can take it, else when it can */
+static int oldest_f5(const fw_t *f) {
+    for (int k = 0; k < f->nctl; k++)
+        if (f->ctl[k].d[0] == 0xF5) return k;
+    return -1;
+}
+
+/* a frame that must get out (and in order): now if its bus can take it, else when it can. A Stop again while the F7 to that drive
+ * still waits adds nothing (the same frame, once: a stopped link repeats Stop, and a Stop repeated in FAULT, where it does not
+ * leave STOPPED, queued 6 F7s each time: 3 of them filled the queue, ut_ctl.c). A full queue sheds an F5 first,
+ * the heartbeat the next tick sends again, so no frame that must go is lost to it and a Stop is always queued. Only a queue of
+ * nothing but F3/0x92/0x3D (commands the state machine issues once each) is still a fault. */
 void fw_ctl_push(fw_t *f, int i, const fw_frame *frp) {
     fw_frame fr = *frp;
     if (!waiting_on(f, fw_bus_of(f, i)) && (fr.d[0] == 0xF7 || !fw_reply_hazard(f, i)) && fw_tx(f, i, &fr)) return; /* (a Stop does not wait for a reply) */ /* (behind the frames already waiting on its bus, else order is lost) */
-    if (f->nctl == FW_CTL_MAX) { /* never in practice: a handful of commands in a recovery of 53 ms */
-        fw_fail(f, "internal: the control-frame queue is full", false, true);
-        return;
+    if (fr.d[0] == 0xF7 && (fw_ctl_pending(f, 0xF7) >> i & 1)) return;
+    if (f->nctl == FW_CTL_MAX) {
+        if (fr.d[0] == 0xF5) { /* the heartbeat: its successor goes next tick */
+            f->f5_dropped++;
+            return;
+        }
+        int k = oldest_f5(f);
+        if (k < 0) {
+            fw_fail(f, "internal: the control-frame queue is full", false, true);
+            return;
+        }
+        remove_at(f, k);
+        f->f5_dropped++;
     }
     f->ctl[f->nctl] = fr;
     f->ctl_leg[f->nctl++] = (uint8_t)i;

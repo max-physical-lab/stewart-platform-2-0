@@ -25,6 +25,7 @@ int main(void) {
     ut_playout();
     ut_diag();
     ut_app();
+    ut_ctl();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }
