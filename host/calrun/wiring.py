@@ -175,9 +175,59 @@ def _bus_error_lines(buses: list[dict], frames: list) -> list[dict]:
     return lines
 
 
-def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS) -> list[dict]:
+def landing_of(doc: dict) -> dict | None:
+    """The rest pose the bring-up recorded (calibration.json `homing`: host q in deg, and its spread), or None while the section lacks it."""
+    h = doc.get("homing") or {}
+    if "landing_deg" not in h:
+        return None
+    return {"deg": [float(x) for x in h["landing_deg"]], "spread": float(h.get("landing_spread_deg", 0.0))}
+
+
+def qs_of(samples: list) -> np.ndarray:
+    return np.array([st.q for st, _ in samples], float)
+
+
+def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], qs: np.ndarray) -> list[dict]:
+    """Each leg's crank against the recorded landing, with the drives off and still. A leg off its landing by more than the tolerance
+    (max of H5_PASS, the owner's bound on a repeatable landing, and twice the recorded spread) names its ID: two drives swapped (their
+    magnets' zeros differ) or a plate not on its blocks. The motion tier is what tells which. No section: one warning."""
+    if landing is None:
+        return [
+            line(
+                "rest pose vs landing",
+                True,
+                "not checked",
+                "the calibration's homing.landing_deg",
+                "the calibration holds no landing reference: a swap of two drives is not seen here, the motion tier (legmap) is",
+                warn=True,
+            )
+        ]
+    if st.state != "off":
+        return [line("rest pose vs landing", True, f"not checked: {st.state}", "the drives off", "the landing is compared with the drives off", warn=True)]
+    from ident.step_can import H5_PASS  # the owner's bound on a repeatable landing (lazy: ident imports the simulation)
+
+    tol = max(H5_PASS, 2 * landing["spread"])
+    q = np.degrees(qs[-1])
+    out = []
+    for i in range(N):
+        d = abs(float(q[i]) - landing["deg"][i])
+        bus = _bus_of(buses, ids[i])
+        out.append(
+            line(
+                f"ID {ids[i]} (leg {i}) at landing",
+                d <= tol,
+                f"{d:.2f} deg off (tol {tol:.2f})",
+                f"within {tol:.2f} deg",
+                f"two drives swapped on {bus['inst']} (their magnets' zeros differ), or the plate is not on its blocks; the motion tier proves which" if d > tol else "",
+            )
+        )
+    return out
+
+
+def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, landing: dict | None = None) -> list[dict]:
     """The wiring lines of `machine` against `calib` (the calibration the host would send: its legmap, sign, turns, current, and the
-    firmware hash it pins). `wait(dt)` lets time pass (the clock's sleep, or the simulation's advance). Writes nothing."""
+    firmware hash it pins). `wait(dt)` lets time pass (the clock's sleep, or the simulation's advance). `landing`: landing_of(the file), the
+    rest pose the cranks are compared with when the drives are off. Writes nothing."""
     if machine.lost is not None:
         return [line("link up", False, machine.lost, "the link is up", "the USB cable, or the host process that holds the pipe")]
     if not machine.has_firmware:
@@ -193,16 +243,7 @@ def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS) -
         if silent[i] is not None:
             lines.append(_drive_line(i, ids[i], _bus_of(buses, ids[i]), silent[i], msg1, frames, tripped, seconds))
     lines += _bus_error_lines(buses, frames)
-    lines.append(
-        line(
-            "rest pose vs landing",
-            True,
-            "not checked",
-            "landing cranks from the calibration",
-            "the calibration holds no landing reference: a swap of two drives is not seen here, the motion tier (legmap) is",
-            warn=True,
-        )
-    )
+    lines += landing_lines(landing, st1, buses, ids, qs_of(samples))
     return lines
 
 

@@ -94,3 +94,51 @@ def test_the_check_writes_nothing(tmp_path):
     m.boot()
     _run(m)
     assert path.read_bytes() == before
+
+
+def _cold(addr=None):
+    """A cold machine lying on its stops (ident/step_can.py `cold`'s recipe), configured, its drives off: the rest pose the file records."""
+    from plant.plant import Plant  # lazy: defers the MuJoCo model
+
+    p = Plant(None, powered=False)
+    p.advance(1.5)
+    m = CMachine(plant=p, booted=False, addr=addr)
+    m.configure()
+    return m
+
+
+def _check_cold(m, landing):
+    def wait(dt):
+        t = m.plant.t + dt
+        while m.plant.t < t:
+            m.step()
+
+    return W.check(m, m.calib, wait, landing=landing)
+
+
+def test_a_cold_machine_at_its_recorded_landing_passes_every_leg():
+    import numpy as np
+
+    ref = _cold()
+    lines = _check_cold(ref, W.landing_of({"homing": {"landing_deg": np.degrees(ref.status().q).tolist(), "landing_spread_deg": 0.1}}))
+    assert W.passed(lines), [(x["name"], x["value"]) for x in lines if not x["ok"]]
+    assert sum(x["name"].endswith("at landing") for x in lines) == 6
+
+
+def test_two_swapped_drives_fail_their_landing_lines_by_id():
+    """IDs 4 and 5 exchanged on legs 3 and 4 against the identity machine's landing: those two legs fail, named by ID."""
+    import numpy as np
+
+    ref = _cold()
+    landing = W.landing_of({"homing": {"landing_deg": np.degrees(ref.status().q).tolist(), "landing_spread_deg": 0.1}})
+    swapped = _cold(addr=[1, 2, 3, 5, 4, 6])
+    bad = {x["name"] for x in _check_cold(swapped, landing) if not x["ok"]}
+    assert {"ID 4 (leg 3) at landing", "ID 5 (leg 4) at landing"} <= bad, sorted(bad)
+    assert "ID 1 (leg 0) at landing" not in bad
+
+
+def test_no_landing_section_is_a_warning_not_a_pass_or_a_fail():
+    ref = _cold()
+    lines = _check_cold(ref, W.landing_of({}))
+    landing_line = next(x for x in lines if x["name"] == "rest pose vs landing")
+    assert landing_line["ok"] and landing_line["warn"]
