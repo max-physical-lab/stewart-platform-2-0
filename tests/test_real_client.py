@@ -68,13 +68,25 @@ def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
         async with emu_server() as (c, hub, live):
             a = await off_loop(hc.Client, client_url(c))
             b = await off_loop(hc.Client, client_url(c))
+            taken = []  # the server's takes of a's page: its claim, then each renewal (the lease is taken or renewed by a take)
+            take = hub.lease.take
+
+            def counted(page, msg):
+                take(page, msg)
+                if page == a.you:
+                    taken.append(page)
+
+            hub.lease.take = counted
             try:
                 await off_loop(a.claim)
                 with pytest.raises(hc.Refused):
                     await off_loop(b.claim)
                 hub.lease.last -= hwc_lease.LEASE - 1.5  # 1.5 s short of the lease running out: only a's renewal moves it on
-                stale = hub.lease.last
-                assert await off_loop(holds_within, lambda: hub.lease.last > stale, 3.0)  # a's renewal lands whatever the phase
+                seen = len(taken)
+                # Two renewals reach the server: one every ~1.3 s (a.renew 1.0 s + the 0.3 s settle in host/client/api.py `_renew`). The bound
+                # is the lease's own: a live page silent for LEASE s has lost it (hwc.serve.lease), so this waits for what the lease
+                # promises, not for a phase the loop may be slower than on a loaded computer.
+                assert await off_loop(holds_within, lambda: len(taken) >= seen + 2, hwc_lease.LEASE)
                 assert hub.lease.holder == a.you and a.lost is None
                 await off_loop(a.close)  # leaves: b takes it
                 await off_loop(b.claim)
