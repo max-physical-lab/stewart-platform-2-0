@@ -22,6 +22,7 @@ from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the sa
 from host.calrun.runfiles import need_camera, runs_dir, session_of, write_run
 from core.rig import rig_of
 from host.rules import excite
+from host.session.powerverb import energize_locked  # the one energizing helper: the Stop check and the G474 send under R (#228)
 
 CAN_ADDRESSES = tuple(range(1, 7))  # the six drives' CAN ids (ident/step_can.py record_can)
 REST_S = 1.0  # s the plate must hold still before a landing is read
@@ -54,6 +55,7 @@ RECORDABLE: dict[str, Step] = {
 class Hub(NamedTuple):
     """What the served recorders drive on the served machine, passed in by its registry (host/served/realcmd.py): a script with `record`
     (its name, params and the tape it writes), a balance trial (host/served/realmodes.py start), and a recording's tape path."""
+
     script: Callable[[Any, Any, dict], Any]
     mode: Callable[[Any, Any, dict], Any]
     tape_path: Callable[[str], Path]
@@ -130,8 +132,6 @@ def h5(live, page, msg: dict) -> dict:
     """One repeat of the H5 back-drive test (ident/step_can.py RECIPE_H5): plate at home, drives on, read home, release, read the landing once
     it rests. Each call is one repeat and appends to the run's h5 JSON; the analyser reads the file once H5_REPEATS are in (ident/step_can.py)."""
     import numpy as np
-
-    from host.session.powerverb import energize_locked  # (the one energizing helper: the Stop check and the G474 send under R, #228)
 
     epoch = live.admitted_epoch()  # (a Stop admitted after this command voids its Enable)
     s = session_of(live)
@@ -245,8 +245,7 @@ def latency(live, page, msg: dict, hub: Hub | None) -> dict:
     if msg.get("collect") is True:
         return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
     need_camera(live)
-    hub.script(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS,
-                            "taper": 1.0, "record": name})
+    hub.script(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS, "taper": 1.0, "record": name})
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 
@@ -278,5 +277,12 @@ def _plain(recorder: Callable[[Any, Any, dict], dict]):
 
 
 RECORDERS: dict[str, Callable[[Any, Any, dict, Hub | None], dict]] = {
-    "can": _plain(can), "h5": _plain(h5), "homing": _plain(homing), "servo": servo, "level": level, "camera": camera,
-    "latency": latency, "legmap": legmap}
+    "can": _plain(can),
+    "h5": _plain(h5),
+    "homing": _plain(homing),
+    "servo": servo,
+    "level": level,
+    "camera": camera,
+    "latency": latency,
+    "legmap": legmap,
+}

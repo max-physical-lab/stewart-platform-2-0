@@ -18,6 +18,7 @@ def ok(monkeypatch):
     monkeypatch.setattr(provenance, "check", lambda product, path=None, **k: None)
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
+    monkeypatch.setattr(assetsfresh, "lag_check", lambda path=None: {})
 
 
 def test_fresh_passes(ok):
@@ -51,6 +52,17 @@ def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):
     monkeypatch.setattr(assetsfresh, "delivery_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: delivery") and "npm run delivery" in line and "\n" not in line
+
+
+def test_ball_lag_refusal_names_the_check_and_the_command(ok, monkeypatch):
+    """A missing or stale ball lag product refuses the delivery: the real path reads its lag from it and fits nothing (#293)."""
+
+    def refuse(path=None):
+        raise RuntimeError("no assets/ball_lag.json: run `npm run lag`")
+
+    monkeypatch.setattr(assetsfresh, "lag_check", refuse)
+    line = assetsfresh.stale() or ""
+    assert line.startswith("stale assets (check: ball lag") and "npm run lag" in line and "\n" not in line
 
 
 def test_the_runtime_order_is_kept(ok, monkeypatch):

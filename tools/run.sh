@@ -182,7 +182,7 @@ case $ap in
   0) ;;
   75) busy_peer="a lane job of this checkout runs here" ;;
   71) busy_peer="it could not be moved into place here (see the assets line above)" ;;
-  73) refuse "$peer's copy was not judged (the lock, its marker, SP2_ASSETS_PULL_WAIT_S or the copy's transfer failed: see the assets line above), and the job is not run on this checkout's stale products" 73 ;;
+  73) refuse "$peer's copy was not judged (the lock, its marker, SP2_ASSETS_PULL_WAIT_S, the copy's transfer, or a judge that gave no verdict (uv missing or crashed): see the assets line above), and the job is not run on this checkout's stale products" 73 ;;
   74) refuse "the checkout's assets lock is still held by another pull after its wait; $peer's copy was not judged, and the job is not run on this checkout's stale products" 74 ;;
   *) go_local "assets stale here, no fresh copy on $peer to take" ;;
 esac

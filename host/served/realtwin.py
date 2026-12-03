@@ -5,13 +5,13 @@ build product (host/machine/balllag.py), never fitted here."""
 from __future__ import annotations
 import logging
 from host import jsonlog
+from host.machine.balllag import ball_lag
 
 
 def twin_of(ball: str):
     """(Plant, Safety): the twin's facts (the ball, home, the motion space; no simulated machine is stepped), and a check that the ball's
     default lag is there to read (host/machine/balllag.py: the build product `npm run lag` wrote). Balance reads it at its start."""
     from plant.plant import Plant  # lazy: defers coal/mujoco/numba/scipy
-    from host.machine.balllag import ball_lag
 
     from ..safety.guard import Safety  # lazy: defers coal/numba/scipy
 

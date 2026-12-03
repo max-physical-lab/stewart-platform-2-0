@@ -31,6 +31,7 @@ def make_engine(calls: list) -> Engine:
     eng.c_deg = np.full(6, 0.5)
     eng.ramp_deg = {"trim": True, "theta_deg": np.full(6, 2.0), "c0_deg": np.zeros(6), "dq_deg": np.zeros(6), "T": 1.0, "t0": None, "legs": [], "th_deg": None}
     eng.stream_rad, eng.task, eng.enabling, eng.rebased, eng.held_deg = None, None, None, 0, None
+    eng.run = None  # no run under way (the Stop's run-end reads it: host/cranklevel/stopstate.py)
     eng.run_live = lambda: False
     eng.run_end_state = lambda *a, **k: lambda: None  # (no run to end: the Stop's run-end I/O is none)
     return cast(Engine, eng)
