@@ -68,20 +68,31 @@ from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
 from core.units import MM
 
+
 def macro_steps() -> int:
     """DT steps per MuJoCo step: SP2_MACRO, else MACRO_DEFAULT (read when a plant is made: no environment read at import, tests/test_jitcache_guard.py)."""
     return int(os.environ.get("SP2_MACRO", MACRO_DEFAULT))  # SP2_MACRO=1: single-rate
-
-
 
 
 class Plant:
     """The machine's plant. It composes its collaborators: `reads` (plant/reads.py: the poses, the ball's state) and
     `world` (plant/ballworld.py: the ball's contact state and its writes). It keeps the stepping, the clock and the drives."""
 
-    def __init__(self, ball: Ball | str | None = "golf", xml: Path = ASSETS / "stewart.xml", powered: bool = True, abs0=None,
-                 clocks=None, fast=True, vdc: float | None = MACHINE_VDC, macro: int | None = None, servo: dict | None = None,
-                 mech: np.ndarray | None = None, lash: np.ndarray | None = None, gating: bool = True):
+    def __init__(
+        self,
+        ball: Ball | str | None = "golf",
+        xml: Path = ASSETS / "stewart.xml",
+        powered: bool = True,
+        abs0=None,
+        clocks=None,
+        fast=True,
+        vdc: float | None = MACHINE_VDC,
+        macro: int | None = None,
+        servo: dict | None = None,
+        mech: np.ndarray | None = None,
+        lash: np.ndarray | None = None,
+        gating: bool = True,
+    ):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
         `self.off` at the plate's pose (`_sync_backlash`). None: CAD's. `self.encoder0`: the encoders' angles at pose 0, no backlash
@@ -155,8 +166,17 @@ class Plant:
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
         self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
-        self._stepper = Stepper(self, self.bank, (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
-                                macro=macro_steps() if macro is None else macro, gating=gating) if fast else None  # step_py: every DT
+        self._stepper = (
+            Stepper(
+                self,
+                self.bank,
+                (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
+                macro=macro_steps() if macro is None else macro,
+                gating=gating,
+            )
+            if fast
+            else None
+        )  # step_py: every DT
         self.mr = self._stepper.mr if self._stepper else Macro(self.n, 1, 0.0, dt)  # plant/macro.py
         self.reads = Reads(self.m, self.d, self.mr, self._plate, self.center, self.plate_top, self.ball)
         self._forward()
@@ -322,13 +342,13 @@ class Plant:
         if self._lash is None:
             return
         pa = self.m.jnt_qposadr[self.m.joint("plate").id]
-        R = Rotation.from_quat(self.d.qpos[pa + 3:pa + 7], scalar_first=True).as_matrix()
+        R = Rotation.from_quat(self.d.qpos[pa + 3 : pa + 7], scalar_first=True).as_matrix()
         try:
-            self.off = self._lash.offset(pose_of(R, self.d.qpos[pa:pa + 3] * 1e3 - self.center))
+            self.off = self._lash.offset(pose_of(R, self.d.qpos[pa : pa + 3] * 1e3 - self.center))
         except ValueError:
             pass  # (held: see above)
         if self._stepper is not None:
-            self._stepper.G[Q0:Q0 + self.n] = self.q0 + self.off
+            self._stepper.G[Q0 : Q0 + self.n] = self.q0 + self.off
 
     def step_py(self) -> None:
         """Plant STEP in Python: the reference plant/stepper.py is checked against (fast=False)."""
@@ -348,8 +368,7 @@ class Plant:
         k, dg = 1, self._drag  # plant/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:
             B, HB, fb = *self.world.consts, self._fb
-            k = hit.before(hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype,
-                           self.m.body_contype, B, HB, *self.world.px, self._dt, self.push, fb)
+            k = hit.before(hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype, self.m.body_contype, B, HB, *self.world.px, self._dt, self.push, fb)
             d.xfrc_applied[dg.body, :3] = fb[:3]
         d.qfrc_applied[:], d.xfrc_applied[self._plate], x = 0, 0.0, self.ext
         if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):  # the world's loads
@@ -362,8 +381,7 @@ class Plant:
                 if j and dg:  # (j > 0 only with a drag: k = 1 without)
                     hit.sub_air(hits, d.qpos, d.qvel, B, HB, self.push, fb[6:])
                     d.xfrc_applied[dg.body, :3] = fb[6:9]
-                fired = dg and impact.strike(hits, d.qpos, d.qvel, self.m.geom_condim,
-                                             d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
+                fired = dg and impact.strike(hits, d.qpos, d.qvel, self.m.geom_condim, d.xfrc_applied[self._plate], B, HB, self._dt / k, fb[9:15])
                 mujoco.mj_step(self.m, d)
                 if fired:  # the plate's reaction was this step's only (plant/impact.py)
                     d.xfrc_applied[self._plate] -= fb[9:15]
