@@ -18,7 +18,7 @@ from tests.livestub import real_live
 
 def _live():
     host = SimpleNamespace(mode=None, setpoint=np.zeros(6), trim_frozen=False, cal=None, trim=None)
-    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7), geom=None, log=None)
+    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7, zero=np.zeros(6)), geom=None, log=None)
     live = real_live(session, lambda m: None)
     live.session, live.vision = session, None
     return live, host
@@ -62,7 +62,7 @@ def test_a_stop_admitted_during_the_crank_trims_write_completes_the_trim_and_its
     from host.calrun import calwrites
 
     live, host = _live()
-    live.session.calib = SimpleNamespace(rev=7)
+    live.session.calib = SimpleNamespace(rev=7, zero=np.zeros(6))
     eng: Any = SimpleNamespace(
         lock=threading.RLock(),
         s=live.session,
