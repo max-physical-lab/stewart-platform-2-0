@@ -1,5 +1,5 @@
 """The ball lag product (`npm run lag`): `uv run python -m host.session.balllag` fits each ball's default tilt lag on its simulated machine
-(host/session/simtrial.py fit_lag at host/machine/balllag.py PROTOCOL) and writes web/assets/ball_lag.json, recorded in the provenance
+(host/session/simtrial.py fit_lag at host/machine/balllag.py PROTOCOL) and writes the built assets' ball lag JSON, recorded in the provenance
 JSON (source/provenance.py). The real path reads it (host/machine/balllag.py ball_lag) and fits nothing."""
 
 from __future__ import annotations

@@ -1,5 +1,5 @@
 """The ball lag the real path balances with, read as data: each ball's default tilt lag (s), fitted once on its simulated machine by
-`npm run lag` (host/session/balllag.py, which runs host/session/simtrial.py fit_lag at PROTOCOL) into web/assets/ball_lag.json and
+`npm run lag` (host/session/balllag.py, which runs host/session/simtrial.py fit_lag at PROTOCOL) into the built assets (the ball lag JSON) and
 recorded in the provenance JSON. ball_lag() reads it and steps no simulated machine. Pure: it loads no simulator (no MuJoCo, no coal),
 so the real hub can judge it (source/assetsfresh.py lag_check)."""
 
