@@ -84,21 +84,32 @@ GEARBOX = STEP.parent / "full_gearbox.step"
 
 
 @pytest.fixture(scope="module")
-def geared(parts, catalog):
+def gearbox_loaded():
+    from twin import gearbox
+
+    return gearbox.load(GEARBOX)
+
+
+@pytest.fixture(scope="module")
+def gearbox_spec(gearbox_loaded):
+    return gearbox_loaded[1]
+
+
+@pytest.fixture(scope="module")
+def geared(parts, catalog, gearbox_loaded):
     import copy
 
-    from twin import gearbox
     from twin.drive import install
 
-    gparts, spec = gearbox.load(GEARBOX)
+    gparts, spec = gearbox_loaded
     cat = copy.deepcopy(catalog)
     out = install(parts, cat, gparts, spec)
     return spec, out, cat, build_rig(out, cat)
 
 
-def test_gearbox_measured_ratio(geared):
+def test_gearbox_measured_ratio(gearbox_spec):
     """Two GT2 stages 20T -> 80T at 60 mm: 1:16, as designed."""
-    spec = geared[0]
+    spec = gearbox_spec
     assert spec["ratio"] == pytest.approx(16.0)
     for s in spec["stages"]:
         assert (s["z_drive"], s["z_driven"]) == (20, 80)
@@ -158,11 +169,14 @@ def test_built_hub_bolts_flush_and_carries_e(parts, catalog, built_parts):
     assert not any(names[p.id].endswith("/crank/extension") for p in out)
 
 
-@pytest.mark.parametrize("move, gate", [
-    ("along", "gearbox-side face"),  # 0.5 mm off the output pulley's face
-    ("across", "bolt pattern"),  # 1 mm sideways: face and arm bore still fit
-    ("turn", "bolt pattern"),  # 5° about A
-])
+@pytest.mark.parametrize(
+    "move, gate",
+    [
+        ("along", "gearbox-side face"),  # 0.5 mm off the output pulley's face
+        ("across", "bolt pattern"),  # 1 mm sideways: face and arm bore still fit
+        ("turn", "bolt pattern"),  # 5° about A
+    ],
+)
 def test_a_misplaced_crank_hub_is_refused(parts, catalog, built_parts, move, gate):
     from dataclasses import replace
 
@@ -178,8 +192,7 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, built_parts, move, gat
     hub = replace(built_parts["crank/hub"], solid=_translated(built_parts["crank/hub"].solid, -a_k * at))  # flush
     c = hub.solid.center()
     names = {pid: x["name"] for pid, x in catalog["parts"].items()}
-    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub")
-                                     .solid.center() - c).length)
+    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub").solid.center() - c).length)
     a_pt, a_dir = (np.asarray(v, float) for v in catalog["legs"][k]["A"])
     tr = gp_Trsf()
     if move == "turn":
@@ -238,8 +251,7 @@ def test_camera_static_under_the_cover(parts, catalog, rig):
     small transparent cover, its board level."""
     by_name = {catalog["parts"][p.id]["name"]: p for p in parts}
     cam = [p for n, p in by_name.items() if n.startswith("frame/camera/")]
-    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == \
-        ["board", "header_2pin", "header_5pin", "screw_0", "screw_1", "set_screw"]
+    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == ["board", "header_2pin", "header_5pin", "screw_0", "screw_1", "set_screw"]
     assert {p.id for p in cam} <= set(rig["frame"])
     cover = by_name["frame/cover"].solid.bounding_box()
     ring = by_name["frame/center_ring"].solid.bounding_box()
@@ -267,6 +279,7 @@ def test_camera_optics_through_acrylic(rig):
 
 def test_flat_slab_optics():
     from twin.camera import reach, slab_shift
+
     assert reach(0.0, 0, [(10, 16)], 30) == 0
     assert abs(reach(np.radians(45), 0, [], 30) - 30) < 1e-12
     assert reach(np.radians(45), 0, [(10, 16)], 30) < 30  # refraction bends inward
