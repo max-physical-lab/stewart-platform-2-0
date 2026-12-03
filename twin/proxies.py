@@ -107,13 +107,17 @@ RULES = {
     "end_plate_a": Rule(["rod/end_plate_a"], "hull", split=3),
     # hull 2.40× the part, kept: over zero, home and the 37 certified poses ≥ 0.212 mm from every proxy it collides
     # with (leg 1's motor block, cert pose 14; split it if a space reaches closer; unpowered: evals/contacts.py)
-    "end_plate_b": Rule(["rod/end_plate_b"], "hull", fat_ok="2.40x the part; >= 0.212 mm from every proxy at the certified poses"),
+    # 3 slabs (a hull was 2.40× the part and met leg 1's motor block 1.07 mm into it): over zero, home and the 40 poses
+    # (zero, home, certified) ≥ 0.685 mm from every proxy it collides with (leg 3's motor block)
+    "end_plate_b": Rule(["rod/end_plate_b"], "hull", split=3),
     # each half an L along the rod: one hull filled the step its mount's flange passes (0.004 mm off, SEARCH 7)
     "rod_yoke_a": Rule(["rod_yoke/clamp_a"], "planes"),
     "rod_yoke_b": Rule(["rod_yoke/clamp_b"], "planes"),
     "fork_a": Rule(["fork/half_a"], "hull"),
     "fork_b": Rule(["fork/half_b"], "hull"),
-    "mount_lower": Rule(["mount/plate_lower"], "decomp"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
+    # planes (was decomp: 48 pieces bridged the clamp slot, the overlap 0.48 mm): 0.33 mm worst overlap with a same-leg clamp
+    # over the certified poses, still open (xfail in tests/test_contacts.py)
+    "mount_lower": Rule(["mount/plate_lower"], "planes"),  # the yoke's clamps reach its underside; a hull was 1.82x (1.38x in pieces)
     # uncovered until the 108.6 mm crank: leg 1's crank_yoke/clamp_b met leg 2's mount/core (contacts.py, a drag at
     # the plate's edge). Hulls 1.21× and 1.82× the parts (under FAT): every part of the mount has a proxy
     "mount_core": Rule(["mount/core"], "hull"),

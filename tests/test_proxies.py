@@ -202,4 +202,4 @@ def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
             continue
         seen += 1
         assert (fatness(*tessellation(part)) > FAT) == bool(rule.fat_ok), role
-    assert seen >= 6
+    assert seen >= 5  # end_plate_a and end_plate_b are split: five unsplit hulls remain

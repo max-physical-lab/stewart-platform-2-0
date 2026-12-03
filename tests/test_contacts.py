@@ -63,7 +63,7 @@ def outside(model, geom, pts) -> np.ndarray:
         return np.maximum(np.linalg.norm(local[:, :2], axis=1) - g.size[0], np.abs(local[:, 2]) - g.size[1])
     assert g.type[0] == mujoco.mjtGeom.mjGEOM_MESH, g.name
     k = model.geom_dataid[g.id]
-    hull = ConvexHull(model.mesh_vert[model.mesh_vertadr[k]:model.mesh_vertadr[k] + model.mesh_vertnum[k]])
+    hull = ConvexHull(model.mesh_vert[model.mesh_vertadr[k] : model.mesh_vertadr[k] + model.mesh_vertnum[k]])
     return (local @ hull.equations[:, :3].T + hull.equations[:, 3]).max(1)
 
 
@@ -123,6 +123,7 @@ def _set(model, d, rig, at) -> None:
 def test_a_build_without_a_rule_s_proxy_is_refused_before_the_survey(mjcf_path, monkeypatch, tmp_path):
     def ran(*_):
         raise AssertionError("the survey started")
+
     monkeypatch.setattr(contacts, "scenarios", ran)
     root = ET.fromstring(mjcf_path.read_text())
     for parent in root.iter():
@@ -163,12 +164,13 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                     stem = covering(names[pid])
                     assert stem is not None
                     px = pieces(stem, geoms)  # one per half: px_rod_yoke_a<i>.<k>, …
-                    assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() \
-                        <= TOL_MM * MM, (i, names[pid])
+                    assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() <= TOL_MM * MM, (i, names[pid])
 
 
-SAME_LEG_PROXY_REASON = ("same-leg rod_yoke/clamp_a x mount/plate_lower proxies, each grown by PAD+TOL, "
-                           "meet where the meshes are 0.365 mm apart")
+SAME_LEG_PROXY_REASON = (
+    "same-leg rod_yoke/clamp_a|b x mount/plate_lower proxies overlap by up to 0.33 mm at certified poses "
+    "(mount_lower as planes; decomp: 0.48 mm), and crank_yoke/clamp_a x motor_block overlaps 0.18 mm on leg 4"
+)
 
 
 @pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)
@@ -183,8 +185,7 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion
     for pose, at in zip(poses, place(poses), strict=True):
         assert at["ok"], pose
         _set(model, d, rig_json, at)
-        names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM)
-                 for c in range(d.ncon)]
+        names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM) for c in range(d.ncon)]
         assert not [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")], (pose, names)
 
 
@@ -213,8 +214,10 @@ def _rests_on_its_stops(plant, f, seen):
     for c in range(d.ncon):
         con = d.contact[c]
         assert con.dist >= -SOFT_MM * MM, (m.geom(con.geom1).name, m.geom(con.geom2).name, con.dist / MM)
-    print(f"rests at {np.round(f.poses[-1], 2)} after {f.t[-1]:.2f} s, cranks {np.round(f.cranks[-1], 1)}; "
-          f"contacts {sorted({(m.geom(d.contact[c].geom1).name, m.geom(d.contact[c].geom2).name) for c in range(d.ncon)})}")
+    print(
+        f"rests at {np.round(f.poses[-1], 2)} after {f.t[-1]:.2f} s, cranks {np.round(f.cranks[-1], 1)}; "
+        f"contacts {sorted({(m.geom(d.contact[c].geom1).name, m.geom(d.contact[c].geom2).name) for c in range(d.ncon)})}"
+    )
 
 
 def r1_vertex(joint_limits_json) -> float:
@@ -247,7 +250,9 @@ def test_released_at_zero_it_lies_on_the_r1_vertex(released, joint_limits_json):
     assert limited == {f"R1{i}" for i in range(6)}
 
 
-@pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)
-@pytest.mark.parametrize("case", ["0, 1, 2", "yaw"])
+@pytest.mark.parametrize(
+    "case",
+    [pytest.param("0, 1, 2", marks=pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)), "yaw"],  # yaw rests on its stops now
+)
 def test_released_anyhow_it_rests_on_its_stops(released, case):
     _rests_on_its_stops(*released[case])
