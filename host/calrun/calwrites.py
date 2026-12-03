@@ -327,12 +327,17 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
     s = store()
     if int(msg["expect_rev"]) != s.rev():
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
+
+    def write() -> dict:  # (under the runner's lock: the file's new rev is adopted with the write, so the background trim saves at this rev, #210)
+        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore"))
+        sess = live.session
+        sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
+        if getattr(sess.machine, "calib", None) is not None:
+            sess.machine.calib = sess.calib
+        return doc
+
     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)
-        doc = live.stops.commit(
-            live.admitted_epoch(),
-            live.session.runner.lock,
-            lambda: s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore")),
-        )
+        doc = live.stops.commit(live.admitted_epoch(), live.session.runner.lock, write)
     except (Conflict, KeyError) as e:
         raise ValueError(str(e)) from e
     return {"rev": doc.get("rev")}

@@ -81,17 +81,26 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     section under the lock), the snapshot is stale and is written again with the newer zero. Bounded: RETRIES attempts, then the error says so.
     A Stop mid-stage needs no discard: a Stop changes no zero (it holds the machine; the trim freeze is in trim's admission), so the value the
     publish compares is still the running zero and the write it makes is the one the file should hold."""
+    file_rev = None  # the rev of this save's own last write (None: the memory's rev, until a write of this save lands)
     for _ in range(RETRIES):
         with s.runner.lock:  # (the snapshot: the running zero and the rev it belongs to, together)
             cal = None if s.host.cal is None else [float(z) for z in s.host.cal]
-            rev = s.calib.rev
+            mem_rev = s.calib.rev
         if cal is None:  # (the host dropped its calibration: no closed pose; nothing of it to keep)
             raise ValueError("no running zero: the host dropped its calibration")
         path, geom = _calib.default_path(), s.geom
         put = _calib.trim_put(cal, calhist.now())
-        doc = _update_with_retry(path, geom, put, reason, origin)  # (unconditional on the file's rev: a writer since the snapshot is caught by the compare below, and written again)
-        with s.runner.lock:  # compare-and-publish: the zero and the rev the file now holds are still the running ones
-            if s.host.cal is not None and [float(z) for z in s.host.cal] == cal and s.calib.rev == rev:
+        try:
+            doc = _update_with_retry(path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev)  # (conditional on the rev the file holds before this write: #210)
+        except Conflict as e:
+            if e.kind != "rev":
+                raise
+            file_rev = None  # the file moved (an operator's zero): wait for its publish, then snapshot again at the memory's rev
+            time.sleep(RETRY_S)
+            continue
+        file_rev = doc["rev"]
+        with s.runner.lock:  # compare-and-publish: the zero and the rev the memory holds are still the running ones
+            if s.host.cal is not None and [float(z) for z in s.host.cal] == cal and s.calib.rev == mem_rev:
                 s.calib = _calib.adopt(s.calib, doc, cal)
                 m = s.machine
                 if m is not None and hasattr(m, "calib"):
@@ -100,12 +109,14 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
     raise Conflict("the running zero kept changing during the save: not published", kind="busy")
 
 
-def _update_with_retry(path, geom, put, reason: str, origin: dict) -> dict:
-    """The store write, retried while its file lock is busy. Not conditional on the rev: a writer that changed the file since the snapshot
-    (a re-zero's zero) makes the caller's compare-and-publish fail, and the running zero is written again. Called WITHOUT the runner's lock."""
+def _update_with_retry(path, geom, put, reason: str, origin: dict, rev: int | None) -> dict:
+    """The store write, retried while its file lock is busy. Conditional on `rev` (the rev the snapshot was taken at), guarded on the zero: a
+    zero written to the file since (a zero.apply's publish is still pending) raises Conflict(`rev`) to the caller, which snapshots again (#210:
+    a stale snapshot never overwrites a newer zero). Other keys (a current, say) do not conflict: the trim writes only the zero.
+    Called WITHOUT the runner's lock."""
     for k in range(RETRIES):
         try:
-            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, origin=origin)
+            return CalStore(path, geom, lock_timeout=LOCK_WAIT_S).update("host:trim", reason, put, expect_rev=rev, guard=("zero",), origin=origin)
         except Conflict as e:
             if e.kind != "locked" or k == RETRIES - 1:
                 raise
