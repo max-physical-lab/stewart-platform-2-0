@@ -27,7 +27,7 @@ class Numpy(CrankIK):
         u = self.upper @ R.T + t - self.pivot
         a, b = np.einsum("ij,ij->i", u, self.e1), np.einsum("ij,ij->i", u, self.e2)
         h = np.hypot(a, b)
-        k = (np.einsum("ij,ij->i", u, u) + self.c ** 2 - self.rod ** 2) / (2 * self.c)
+        k = (np.einsum("ij,ij->i", u, u) + self.c**2 - self.rod**2) / (2 * self.c)
         ok = np.abs(k) <= h
         base, d = np.arctan2(b, a), np.arccos(np.clip(k / h, -1, 1))
         return _wrap(np.stack([base - d, base + d])), ok
@@ -93,6 +93,34 @@ def _same_chord(out, a, b) -> bool:
     return (a is None) == (b is None) and (a is None or np.shape(a) == np.shape(b))
 
 
+def _is_fold(ik, q, out) -> bool:
+    """`out` = (pose, the legs off their pose-0 branch) is a fold of q: every leg's crank on its nearest branch at
+    the pose reaches q within NEAR, and the legs off pose 0's branch are the ones listed."""
+    x, off = out
+    cands, ok = ik.candidates(x)
+    if not ok.all():
+        return False
+    branch = np.abs(_wrap(cands - q)).argmin(0)
+    return bool(np.abs(_wrap(q - cands[branch, np.arange(ik.n)])).max() < NEAR) and [int(i) for i in np.flatnonzero(branch != ik.branch)] == off
+
+
+def _same_fold(ik, q, a, b) -> bool:
+    """`folded` on both sides. Off Accelerate's order, a q far off the path has several folds, and the damped
+    Newton picks each step's branch by the nearest candidate: a last-bit tie sends the two sides to different
+    folds (linux-aarch64-openblas, seed 5: one leg off vs two). Then each result must be a fold of q (_is_fold)
+    and both must agree that one exists; elsewhere bit for bit."""
+    if mirrors_accelerate() or _same(a, b) or not (isinstance(a, tuple) and isinstance(b, tuple)):
+        return _same(a, b)
+    return _is_fold(ik, q, a) and _is_fold(ik, q, b)
+
+
+def _same_fold_chord(fa, fb, a, b) -> bool:
+    """The chord `folded` leaves: bit for bit when the folds are; after two different folds, only its presence."""
+    if mirrors_accelerate() or _same(fa, fb):
+        return _same(a, b)
+    return (a is None) == (b is None)
+
+
 def _sync(new, ref) -> None:
     """Off Accelerate's order, the kernel's state set to the reference's before each call: one solve from the
     same state per comparison. Else two Newton exits a tolerance apart become the next guesses, and the
@@ -131,8 +159,7 @@ def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json, seed):
     rng = np.random.default_rng(seed)
     pose, x, errors, folded = np.zeros(6), ZERO.copy(), 0, 0
     for _ in range(1500):
-        pose = (np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7
-                else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5]))
+        pose = np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7 else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5])
         q = _call(ref, "solve", pose, np.zeros(6))
         q = np.zeros(6) if isinstance(q, tuple) else q
         q = q + rng.normal(size=6) * rng.choice([0, 0, 0, 0.05, 0.8])
@@ -146,7 +173,7 @@ def test_forward_folded_and_the_jacobian_are_numpy_bit_for_bit(rig_json, seed):
         if rng.random() < 0.3:
             _sync(new, ref)
             fa, fb = _call(ref, "folded", q, (x, ZERO)), _call(new, "folded", q, (x, ZERO))
-            assert _same(fa, fb) and _same(ref.fold_chord, new.fold_chord), (q, fa, fb)
+            assert _same_fold(ref, q, fa, fb) and _same_fold_chord(fa, fb, ref.fold_chord, new.fold_chord), (q, fa, fb)
             folded += fa is not None and not isinstance(fa, type)
         if rng.random() < 0.1:
             assert _same(_call(ref, "jacobian", pose, q), _call(new, "jacobian", pose, q))
@@ -172,6 +199,7 @@ def test_numpy_sums_the_way_the_kernel_reproduces(rig_json):
     """R·c plain; upper·Rᵀ a fused multiply-add chain along k; einsum fma(a2, b2, a0·b0) + a1·b1: Accelerate's
     orders, exact where mirrors_accelerate(); elsewhere the kernel's sums are within the forward-error bound."""
     import math
+
     rng = np.random.default_rng(2)
     fma = math.fma
     for _ in range(300):
@@ -189,6 +217,7 @@ def test_sin_and_cos_stay_two_libm_calls():
     """LLVM fuses sin(x), cos(x) into Darwin's __sincos_stret, 1 ulp off in sin (0.35 % of the arguments):
     not in the solve (compiled afresh here: a cached kernel cannot be inspected)."""
     from numba import njit
+
     core = njit(error_model="numpy")(kinkernel.fill_candidates.py_func)
     core.compile("(float64[::1], float64[::1], float64[:, ::1], float64[:, ::1], boolean[::1])")
     asm = core.inspect_asm(core.signatures[0])
