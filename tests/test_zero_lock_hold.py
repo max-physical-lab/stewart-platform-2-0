@@ -192,6 +192,35 @@ def test_crank_writers_hold_the_engine_lock_for_o1_only(tmp_path, monkeypatch):
     assert all(v < HOLD_MAX_S for v in holds.values()), holds
 
 
+class _StalledKeeper:
+    """The keeper's reference (the last-pose file) with a disk stall of its write (0.3 s, as the file lock's p99 under load)."""
+
+    def __init__(self):
+        self.seeds: list[int] = []
+
+    def seed(self, calib, rev) -> None:
+        time.sleep(0.3)
+        self.seeds.append(rev)
+
+
+def test_rezero_seed_of_the_reference_holds_r_for_o1_only(emu):
+    """#263: a re-zero's publish is O(1) under R; the reference's file write (the keeper's seed) runs after R is released."""
+    s = emu
+    keeper = s.keeper
+    s.keeper = _StalledKeeper()
+    lock = Measured(s.runner.lock)
+    s.runner.lock = lock
+    try:
+        rezero_direct(s, make_live(s))
+    finally:
+        s.runner.lock = lock.inner
+        seeded, s.keeper = s.keeper.seeds, keeper
+    longest = max(lock.holds or [0.0])
+    print(f"\nrezero seed: longest R hold {longest * 1000:.1f} ms, seeds={len(seeded)}")
+    assert seeded, "the re-zero did not seed the reference"
+    assert longest < HOLD_MAX_S, f"the re-zero holds R for {longest * 1000:.0f} ms while the reference is written (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+
+
 TRIM_DEG = 0.5  # a trim on leg 0, the leg the re-zero makes read its truth
 PHASES = ("before", "stage", "publish")
 

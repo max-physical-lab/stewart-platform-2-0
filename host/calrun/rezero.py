@@ -354,6 +354,8 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
     except Exception:  # (a Stop since the command refuses the publish: ValueError; any other failure of the publish is reverted the same way)
         _revert_published(session, store, base, legs, floor0, origin, op_id, op)  # nothing is published, the file and the G474 go back
         raise
+    if session.keeper is not None:  # the commit's own reference (and the one exit from a continuity hold: host/safety/lastpose.py): a file write, so after R (#263)
+        session.keeper.seed(replace(new, rev=doc["rev"]), doc["rev"])
     return doc
 
 
@@ -366,13 +368,12 @@ def _snapshot(session) -> _Prior:
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     """The committed calibration in memory (under R; O(1)): the session's and the machine's calibration take `new` at the file's rev, and the
     host's running zero becomes `new`'s zero plus every trim that landed on top of the file's zero since the stage (`host.cal` less `base`'s
-    zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (#230)."""
+    zero, per leg), so an operator's trim is neither lost nor overwritten by the re-zero (#230). The keeper's reference is written after R is
+    released (`_commit_zero`, #263)."""
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = m.calib = replace(new, rev=doc["rev"])
     m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
-    if session.keeper is not None:  # (the commit's own reference, and the one exit from a continuity hold: host/safety/lastpose.py)
-        session.keeper.seed(session.calib, doc["rev"])
     host.cal = running if np.abs(running).max() > 0 else None
 
 
