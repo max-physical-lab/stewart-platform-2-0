@@ -226,3 +226,36 @@ def test_a_consumer_that_asks_without_pause_gets_max_fps_not_every_frame():
     n = d.detections()["head"] - head
     src.close()
     assert 10 <= n <= 17, n  # 1.5 s at 10/s (the camera gives 50/s)
+
+
+def raw_call(server, method: str, path: str, headers: dict) -> int:
+    """A request with its own Host and Origin (urllib sets Host itself): the host rule sees exactly these."""
+    import http.client
+
+    conn = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=5)
+    conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+    for k, v in headers.items():
+        conn.putheader(k, v)
+    conn.endheaders()
+    status = conn.getresponse().status
+    conn.close()
+    return status
+
+
+def test_http_host_and_origin_rule(out):
+    """camd binds loopback, but a page in the browser on this machine can still send a cross-site POST (no preflight), and a
+    DNS-rebound page names a host of its own: both are refused (hwc/serve/access.py's rule), before any camera action."""
+    d = camd.Camd(lambda p: FakeSrc(), Target())
+    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(d, threading.Semaphore(2)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    own = f"127.0.0.1:{server.server_address[1]}"
+    try:
+        assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own, "Origin": "http://evil.example"}) == 403
+        assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": "evil.example"}) == 403
+        assert raw_call(server, "GET", "/status", {"Host": "evil.example"}) == 403  # a DNS-rebound read is refused too
+        assert raw_call(server, "POST", "/record?name=x1&mode=plate&seconds=60", {"Host": own}) == 201  # refusals did not record
+        assert raw_call(server, "POST", "/stop", {"Host": own, "Origin": f"http://{own}"}) == 200  # its own page's origin is let in
+        assert raw_call(server, "POST", "/stop", {"Host": own, "Origin": "null"}) == 403  # sandboxed or opaque origins are not its own
+    finally:
+        server.shutdown()
+        d.src.close()

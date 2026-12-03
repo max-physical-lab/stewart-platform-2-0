@@ -1,7 +1,8 @@
 """camd's HTTP face (vision/camd.py holds the daemon). GET /status /frame /snap /stream; POST /record /stop /profile.
 
-Status codes: 200 ok; 400 the request is wrong (bad name, seconds, mode, profile, fps, w); 404 an unknown path; 405 the path
-exists with the other method; 409 busy (a recording, a name taken, the stream limit); 503 the camera is down or has no frame yet.
+Status codes: 200 ok; 400 the request is wrong (bad name, seconds, mode, profile, fps, w); 403 the Host or Origin is not this
+computer's (a cross-site or DNS-rebound page: refusal(), the host rule); 404 an unknown path; 405 the path exists with the other
+method; 409 busy (a recording, a name taken, the stream limit); 503 the camera is down or has no frame yet.
 """
 
 from __future__ import annotations
@@ -11,12 +12,13 @@ import threading
 import time
 from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlsplit, urlparse
 
 import cv2
 
 from .camd import BadRequest, Busy, Camd, Unavailable
 
+LOCAL_NAMES = {"127.0.0.1", "localhost", "::1"}  # the names this computer's own pages reach camd by (hwc/serve/access.py LOCAL)
 GET_PATHS = ("/status", "/detections", "/snap", "/stream")
 WAIT_DEFAULT = 0.0  # s: a /detections call without wait= answers at once
 POST_PATHS = ("/record", "/stop", "/profile")
@@ -44,6 +46,40 @@ def _jpeg(img) -> bytes:
     return cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, STREAM_Q])[1].tobytes()
 
 
+def refusal(host: str | None, origin: str | None) -> str | None:
+    """The host rule (hw-console hwc/serve/access.py guard, same test): Host must name this computer (a DNS-rebound page names
+    a host of its own), and an Origin, when a browser sends one, must be this server's own. A cross-site page fails the second."""
+    try:
+        name = urlsplit(f"//{host or ''}").hostname
+    except ValueError:
+        return f"host {host!r} is not a host name"
+    if name not in LOCAL_NAMES:
+        return f"host {host} is not this computer"
+    if origin is not None and urlsplit(origin).netloc != host:
+        return f"origin {origin} is not this server's"
+    return None
+
+
+class _Base(BaseHTTPRequestHandler):
+    """Every request passes the host rule in parse_request, before any do_GET/do_POST (a 403 names the refusal)."""
+
+    def parse_request(self) -> bool:
+        if not super().parse_request():
+            return False
+        if why := refusal(self.headers.get("Host"), self.headers.get("Origin")):
+            self._send(403, {"ok": False, "msg": why})
+            return False
+        return True
+
+    def _send(self, code: int, body, ctype: str = "application/json") -> None:
+        data = body if isinstance(body, bytes) else json.dumps(body, indent=1).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype if isinstance(body, bytes) else "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
 def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPRequestHandler]:
     def stream(fps: float) -> Generator[bytes, None, None]:
         """multipart/x-mixed-replace frames of the newest image, at most `fps` a second: one tap for this client only."""
@@ -60,7 +96,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
             camd.untap(tap)
             streams.release()
 
-    class Handler(BaseHTTPRequestHandler):
+    class Handler(_Base):
         def do_GET(self):
             u = urlparse(self.path)
             if u.path in POST_PATHS:
@@ -125,14 +161,6 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
             finally:
                 gen.close()
 
-        def _send(self, code: int, body, ctype: str = "application/json") -> None:
-            data = body if isinstance(body, bytes) else json.dumps(body, indent=1).encode()
-            self.send_response(code)
-            self.send_header("Content-Type", ctype if isinstance(body, bytes) else "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-
         def log_message(self, *a):
             pass
 
@@ -142,4 +170,3 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
 def serve(camd: Camd, bind: str, port: int) -> None:
     streams = threading.Semaphore(STREAM_MAX)
     ThreadingHTTPServer((bind, port), make_handler(camd, streams)).serve_forever()
-
