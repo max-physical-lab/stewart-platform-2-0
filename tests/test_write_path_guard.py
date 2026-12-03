@@ -138,53 +138,61 @@ PROVEN = {
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
     ("host/tools/calcli.py", "cmd_trim_discard"): "offline",
 }
-PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirms each cited line exists and contains its token (the call or
-    # name the reason relies on); the reason itself is not proven by an AST fact. PENDING may only shrink.
+PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
+    # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
+    # an insertion above must not turn the guard red. PENDING may only shrink.
     ("host/machine/realmachine.py", "set_calib"): (
         "the G474's calibration expectation (the link's CONFIG check): its only caller is calwrites.current's publish, which runs under the Stop check (stops.commit)",
-        (("host/machine/realmachine.py", 269, "def set_calib("), ("host/calrun/calwrites.py", 221, "m.set_calib(new)")),
+        (("host/machine/realmachine.py", "set_calib", "def set_calib("), ("host/calrun/calwrites.py", "current", "m.set_calib(new)")),
     ),
     ("host/rules/applied.py", "trim"): (
         "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
-        (("host/rules/applied.py", 110, "def trim("), ("host/rules/applied.py", 112, "host.cal = self.zero.copy()")),
+        (("host/rules/applied.py", "trim", "def trim("), ("host/rules/applied.py", "trim", "host.cal = self.zero.copy()")),
     ),
     ("host/cranklevel/rigfold.py", "_persist"): (
         "the fold's worker (fold_zero starts it on the tick, #255): it calls the injected persist_zero (a writer by name) and then begin_enable under the lock with the fold's start epoch",
-        (("host/cranklevel/rigfold.py", 62, "def _persist("), ("host/cranklevel/rigfold.py", 69, "eng.persist_zero(eng")),
+        (("host/cranklevel/rigfold.py", "_persist", "def _persist("), ("host/cranklevel/rigfold.py", "_persist", "eng.persist_zero(eng")),
     ),
     ("host/calrun/zerocheck.py", "run"): (
         "runs on the vision thread (visioncal.py:236), moves no leg; its only store write is _mark",
-        (("host/camera/visioncal.py", 236, "zerocheck.run(self)"), ("host/calrun/zerocheck.py", 74, "_mark(store")),
+        (("host/camera/visioncal.py", "_run", "zerocheck.run(self)"), ("host/calrun/zerocheck.py", "run", "_mark(store")),
     ),
     ("host/calrun/zerocheck.py", "_mark"): (
         "writes only the zeros' verified marker (doc['zeros'] only), rev-guarded by Conflict; no zero or current key",
-        (("host/calrun/zerocheck.py", 84, "raise Conflict("), ("host/calrun/zerocheck.py", 86, "store.update(")),
+        (("host/calrun/zerocheck.py", "_mark", "raise Conflict("), ("host/calrun/zerocheck.py", "_mark", "store.update(")),
     ),
     ("host/calrun/rezero.py", "_hold"): (
         "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
-        (("host/calrun/rezero.py", 246, "_hold(m, store"), ("host/calrun/rezero.py", 463, "_hold(machine, store"), ("host/served/realsession.py", 112, "rezero.reconcile(")),
+        (("host/calrun/rezero.py", "rezero", "_hold(m, store"), ("host/calrun/rezero.py", "reconcile", "_hold(machine, store"), ("host/served/realsession.py", "open", "rezero.reconcile(")),
     ),
-    ("host/calrun/rezero.py", "reconcile"): ("startup recovery: realsession.py:112 runs it before anything else may move the machine", (("host/served/realsession.py", 112, "rezero.reconcile("),)),
+    ("host/calrun/rezero.py", "reconcile"): ("startup recovery: realsession.py:112 runs it before anything else may move the machine", (("host/served/realsession.py", "open", "rezero.reconcile("),)),
     ("host/cal/calfile.py", "record"): (
         "bring-up writer: no host/ call of record or set_section (grep), run by hand",
-        (("host/cal/calfile.py", 184, "def record("), ("host/cal/calfile.py", 202, "self._write(")),
+        (("host/cal/calfile.py", "record", "def record("), ("host/cal/calfile.py", "record", "self._write(")),
     ),
-    ("host/cal/calfile.py", "set_section"): ("bring-up writer: no host/ call (grep), run by hand", (("host/cal/calfile.py", 204, "def set_section("), ("host/cal/calfile.py", 208, "self._write("))),
+    ("host/cal/calfile.py", "set_section"): (
+        "bring-up writer: no host/ call (grep), run by hand",
+        (("host/cal/calfile.py", "set_section", "def set_section("), ("host/cal/calfile.py", "set_section", "self._write(")),
+    ),
     ("host/cal/calfile.py", "_write"): (
         "the bring-up file's store path, reached only from record and set_section",
-        (("host/cal/calfile.py", 160, "def _write("), ("host/cal/calfile.py", 202, "self._write("), ("host/cal/calfile.py", 208, "self._write(")),
+        (("host/cal/calfile.py", "_write", "def _write("), ("host/cal/calfile.py", "record", "self._write("), ("host/cal/calfile.py", "set_section", "self._write(")),
     ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are calwrites' three store writes",
-        (("host/calrun/calwrites.py", 39, "calibio.store_write("), ("host/calrun/calwrites.py", 212, "calibio.store_write("), ("host/calrun/calwrites.py", 242, "calibio.store_write(")),
+        (
+            ("host/calrun/calwrites.py", "save_zero", "calibio.store_write("),
+            ("host/calrun/calwrites.py", "current", "calibio.store_write("),
+            ("host/calrun/calwrites.py", "_roll_back_current", "calibio.store_write("),
+        ),
     ),
     ("host/cal/calib.py", "write_host"): (
         "no host/ caller: a test-facing host write (store_write under the hood); its callers are the tests named here",
-        (("tests/test_calstore.py", 76, "calib.write_host("), ("tests/test_calgeom.py", 45, "calib.write_host(")),
+        (("tests/test_calstore.py", "test_guarded_conflict_names_the_writer", "calib.write_host("), ("tests/test_calgeom.py", "test_a_writer_with_no_rig_drops_the_stamp", "calib.write_host(")),
     ),
     ("host/cal/geomstore.py", "write"): (
         "written by the geometry fit's child process (caljobs FIT_MODULE), which a Stop kills",
-        (("host/cal/geomfit.py", 345, "GS.write(store"), ("host/calrun/caljobs.py", 231, "host.cal.geomfit")),
+        (("host/cal/geomfit.py", "main", "GS.write(store"), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
     ),
 }
 
@@ -204,10 +212,8 @@ def test_every_exemption_has_a_machine_checked_reason_or_is_pending():
     for key, (reason, refs) in PENDING.items():
         assert not any(gp.proven(k, *key, guarded, done) for k in ("locked", "guarded", "offline", "publish", "delegates", "non_machine")), f"{key} now has a proof: move it from PENDING to PROVEN"
         assert reason and refs, f"{key}: a pending entry needs a reason and at least one cited check"
-        for path, line, token in refs:
-            lines = (ROOT / path).read_text().splitlines()
-            assert 1 <= line <= len(lines), f"{key}: {path}:{line} is not a line of the file"
-            assert token in lines[line - 1], f"{key}: {path}:{line} does not contain {token!r} (the call or name the reason cites)"
+        for path, unit, token in refs:
+            assert any(token in src for src in unit_sources(path, unit)), f"{key}: {path} {unit} does not contain {token!r} (the call or name the reason cites)"
 
 
 def writers_by_unit() -> dict[tuple[str, str], bool]:
@@ -327,6 +333,18 @@ def unit_defs(tree: ast.Module):
             for sub in node.body:
                 if isinstance(sub, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     yield sub
+
+
+def unit_sources(path: str, unit: str) -> list[str]:
+    """The source of each unit named `unit` in `path`: a top-level function or class method (unit_defs), or a top-level assignment to that
+    name (a module constant). Empty when the file has no such unit, which the caller reports as a failure."""
+    src = (ROOT / path).read_text()
+    tree = ast.parse(src)
+    segments = [ast.get_source_segment(src, n) or "" for n in unit_defs(tree) if n.name == unit]
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == unit for t in node.targets):
+            segments.append(ast.get_source_segment(src, node) or "")
+    return segments
 
 
 def test_every_writer_goes_through_the_admission_helper_or_says_why_not():
