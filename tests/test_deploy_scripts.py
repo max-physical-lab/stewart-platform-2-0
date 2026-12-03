@@ -273,6 +273,7 @@ def felix_deploy(
     dirty: bool = False,
     args: tuple[str, ...] = (),
     reject_push: bool = False,
+    prev_answers: bool = False,
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
@@ -308,9 +309,18 @@ def felix_deploy(
     )
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     answer = sha12 if answers is True else answers or None
-    body = f'echo \'{{"sha": "{answer}"}}\'' if answer else "exit 7"
     probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/endpoints.json probe)
-    curl = f'case "$*" in *"{probe}"*) {body};; *) exit 7;; esac'
+    # what answers follows the symlink: the new version while it points at the new checkout (or nowhere: the simsha query), else the previous
+    # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
+    new_ans = f"'{answer}'" if answer else "''"
+    prev_ans = f'"$(git -C "{deploys}/$cur" rev-parse --short=12 HEAD)"' if prev_answers else "''"
+    curl = (
+        f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
+        f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
+        f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans};; esac\n'
+        'test -n "$s" || exit 7\n'
+        'echo "{\\"sha\\": \\"$s\\"}"'
+    )
     env = {
         **shims(tmp, uv=uv, launchctl=lc, curl=curl),
         "HOME": str(tmp),
@@ -349,7 +359,7 @@ def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
 
 
 def test_a_deploy_that_rolls_back_makes_no_tag(tmp_path):
-    r, _, _ = felix_deploy(tmp_path)
+    r, _, _ = felix_deploy(tmp_path, prev_answers=True)
     assert r.returncode == 6, r.stdout + r.stderr
     assert git_out(tmp_path / "repo", "tag", "-l", "deploy/*") == ""
     assert git_out(tmp_path, "--git-dir", str(tmp_path / "origin.git"), "tag", "-l") == ""
@@ -371,7 +381,7 @@ def log_lines(tmp: Path) -> list[dict]:
 
 
 def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
-    r, deploys, sha12 = felix_deploy(tmp_path)
+    r, deploys, sha12 = felix_deploy(tmp_path, prev_answers=True)  # the twin's checkout answers its own sha: the rollback is live
     assert r.returncode == 6, r.stdout + r.stderr
     assert os.readlink(deploys / "sim") == "sp2-live"  # the switch went back: the twin's checkout serves again
     assert "kickstart -k gui/" in (tmp_path / "calls").read_text()
@@ -379,6 +389,7 @@ def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
     assert (
         last["phase"] == "rolled_back"
         and last["to"] == "sp2-live"
+        and last["live"] is True
         and last["prev"] == subprocess.run(["git", "-C", str(deploys / "sp2-live"), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
     )
 
@@ -388,7 +399,19 @@ def test_first_deploy_with_nothing_before_stops_the_failed_version(tmp_path):
     assert r.returncode == 6, r.stdout + r.stderr
     assert "bootout gui/" in (tmp_path / "calls").read_text()  # no version to go back to: the failed one is stopped, not left serving
     last = log_lines(tmp_path)[-1]
-    assert last["phase"] == "rolled_back" and last["to"] == "none"
+    assert last["phase"] == "rolled_back" and last["to"] == "none" and last["live"] is False
+
+
+def test_a_rollback_to_a_version_that_does_not_answer_is_not_reported_live(tmp_path):
+    """audit-5: the restored version is polled like the new one. The previous checkout does not answer: exit 8, logged live false,
+    and the symlink points at it (nothing serves the sha it was asked to)."""
+    r, deploys, sha12 = felix_deploy(tmp_path)  # the twin's checkout (prev_answers unset) answers nothing
+    assert r.returncode == 8, r.stdout + r.stderr
+    assert "does not answer" in r.stdout and "nothing is serving" in r.stdout
+    assert os.readlink(deploys / "sim") == "sp2-live"
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "rolled_back" and last["to"] == "sp2-live" and last["live"] is False
+    assert git_out(tmp_path / "repo", "tag", "-l", "deploy/*") == ""
 
 
 def test_a_switch_whose_rollback_target_is_gone_is_refused_before_it(tmp_path):

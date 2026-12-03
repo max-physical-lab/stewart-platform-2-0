@@ -41,7 +41,7 @@
 - **發佈標籤**：每次切換成功（`live`）時，`deploy-felix.sh` 在主 checkout 建一個附註標籤 `deploy/<UTC 時間>-<sha12>`，並推到 origin；標籤名同時記在 `~/sp2-state/deploy.log` 的 `live` 行（`tag` 欄，推送失敗則為 `"none"`，部署本身仍為 live）。`git tag -l 'deploy/*'` 列出全部。
 - **回滾（一行）**：把前一個版本的 sha 或標籤名當 `<ref>` 重跑部署，例如 `sh deploy/deploy-felix.sh sim deploy/20261203T101500Z-0123456789ab`（`sim` 換成 `real`／`camd`）。腳本重用既有的 `~/deploy/sp2-<sha12>` worktree、切符號連結、重啟、等它回答新的 sha；成功即 `live` 並再打一個新標籤。`real` 回滾時仍受「不得領先 sim」的閘門限制，先回滾 sim。
   - 回滾會在第 4 步重新判定產物新鮮度：舊版本的 `web/assets` 若已過期，回傳 exit 4 並印出原因；這時要 `--build-assets`（背景建置，完成後再跑一次）。
-  - 不存在的 `<ref>`（打錯或標籤已刪）回傳 exit 64；切換後等待超時仍會自動切回切換前的目錄（exit 6）。
+  - 不存在的 `<ref>`（打錯或標籤已刪）回傳 exit 64；切換後等待超時仍會自動切回切換前的目錄；切回的版本會被同樣輪詢，它答不出自己的 sha 則 exit 8（log 的 `rolled_back` 行 `live` 為 false，沒有東西在跑），答得出則 exit 6（`live` 為 true）。
   - 查前一個版本：`git -C ~/project/max-physical-lab/stewart-platform-2-0 tag -l 'deploy/*' --sort=-creatordate | head`，或 `grep '"phase":"live"' ~/sp2-state/deploy.log`。
 - **camd**：相機的 TCC 授權只給 Terminal，launchd 拿不到（`camd.plist.in` 註解；app-bundle 變體尚未實作）。現行 `deploy/camd.command`（登入項目）在 Terminal 中 `cd ~/deploy/real && sh deploy/sp2-host.sh camd`，迴圈重啟。
 - **崩潰回報**（#154）：服務殼 `sp2-host.sh` 以子行程跑 host（不再 exec），非零結束（非 launchd 的停止）即呼叫 `deploy/crashreport.sh`：同一服務 1 小時滾動視窗內計數，第 1 次與每第 10 次，以崩潰簽章（致命行去掉數字）在 GitHub 開 issue 或留言（`crash`＋`severity:high`，`gh issue list --search` 去重）；內容含致命行（`"event": "fatal"`）、最後 50 行 log、host sha、機器。`gh` 不在或連不上時寫 `~/sp2-state/crashes/report-<utc>-<svc>.md` 並在 launchd 的 err log 說明。退出碼仍原樣交給 launchd 重啟。

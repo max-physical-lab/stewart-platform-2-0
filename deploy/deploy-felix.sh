@@ -17,9 +17,10 @@
 #   7 gate again (real), just before the switch; the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
 #   8 poll the service's probe (endpoints.json `probe`: /api/deploy, camd /status; curl -f, so a 503 is no answer) until it answers with
 #     the new sha (SP2_POLL_S, 90 s); then tag it (deploy/<UTC>-<sha12>, pushed; a failed tag is
-#     logged as tag "none" and the deploy stays live); otherwise roll back: to prev_dir and kickstart, or
-#     with no prev_dir stop the label (bootout: a failed first version is not left serving); exit 6
-# Exit: 0 live (or staged, not installed) | 2 refused by the gate or no rollback target | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 64 usage
+#     logged as tag "none" and the deploy stays live); otherwise roll back: to prev_dir and kickstart, polled for the previous sha
+#     the same way (logged as live true|false); with no prev_dir stop the label (bootout: a failed first version is not left serving)
+#     exit 6 (the previous version answers, or there is none); exit 8 when the previous version does not answer either
+# Exit: 0 live (or staged, not installed) | 2 refused by the gate or no rollback target | 4 stale assets | 5 check failed | 6 rolled back | 7 dirty | 8 rolled back, but the previous version does not answer | 64 usage
 # The first sim deploy: prev_dir is sp2-live (the twin's checkout, which the new label runs as well). Rollback is a symlink, never a
 # name computed from a sha, so no alias has to exist.
 set -u
@@ -193,30 +194,41 @@ launchctl kickstart -k "gui/$(id -u)/$label" || say "kickstart failed (launchd w
 # 8
 url=$(cd "$staging" && uv run --frozen python -m core.paths url "$svc")
 probe=$(sp2_probe "$here/endpoints.json" "$svc")
-end=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
-while [ "$(date +%s)" -lt "$end" ]; do
-  got=$(curl -sf -m 3 "$url$probe" | jq -r '.sha // empty' 2>/dev/null)
-  if [ "$got" = "$sha12" ]; then
-    tag="deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha12"  # the name a rollback takes (docs/entrypoints.md)
-    if git -C "$repo" tag -a "$tag" -m "$svc: $sha12 (replaces ${prev:-nothing})" "$sha" && git -C "$repo" push -q origin "$tag"; then
-      log live tag "\"$tag\""
-      say "live: $url answers $sha12; tagged $tag"
-    else
-      log live tag '"none"'
-      say "live: $url answers $sha12; the tag $tag was not made or pushed (git -C $repo push origin $tag)"
-    fi
-    exit 0
+answers() {  # answers <sha12>: poll $url$probe until it reports <sha12> (SP2_POLL_S); 0 when it does, 1 at the deadline (no sha: 1 at once)
+  [ -n "$1" ] || return 1
+  until_t=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
+  while [ "$(date +%s)" -lt "$until_t" ]; do
+    got=$(curl -sf -m 3 "$url$probe" | jq -r '.sha // empty' 2>/dev/null)
+    [ "$got" = "$1" ] && return 0
+    sleep 2
+  done
+  return 1
+}
+if answers "$sha12"; then
+  tag="deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha12"  # the name a rollback takes (docs/entrypoints.md)
+  if git -C "$repo" tag -a "$tag" -m "$svc: $sha12 (replaces ${prev:-nothing})" "$sha" && git -C "$repo" push -q origin "$tag"; then
+    log live tag "\"$tag\""
+    say "live: $url answers $sha12; tagged $tag"
+  else
+    log live tag '"none"'
+    say "live: $url answers $sha12; the tag $tag was not made or pushed (git -C $repo push origin $tag)"
   fi
-  sleep 2
-done
+  exit 0
+fi
 say "$url did not answer $sha12 within ${SP2_POLL_S:-90} s: rolling back to ${prev_dir:-nothing}"
 if [ -n "$prev_dir" ]; then
   ln -sfn "$prev_dir" "$deploys/$svc"
   launchctl kickstart -k "gui/$(id -u)/$label" || say "rollback: kickstart failed (launchd will retry)"
-  log rolled_back to "\"$prev_dir\""
-else
-  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || say "rollback: $label was not loaded"
-  say "no previous version: stopped $label (nothing to restore)"
-  log rolled_back to '"none"'
+  if answers "$prev"; then  # the restored version is checked like the new one: a rollback is live only when it answers
+    log rolled_back to "\"$prev_dir\"" live true
+    say "rolled back: $url answers $prev (the previous version)"
+    exit 6
+  fi
+  log rolled_back to "\"$prev_dir\"" live false
+  say "rolled back to $prev_dir, but $url does not answer $prev either: nothing is serving"
+  exit 8
 fi
+launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || say "rollback: $label was not loaded"
+say "no previous version: stopped $label (nothing to restore)"
+log rolled_back to '"none"' live false
 exit 6
