@@ -183,3 +183,10 @@
 - admit → G474 stop 送出：crank p50 0.08 / p99 0.15 / max 0.20 ms；platform p50 0.07 / p99 0.15 / max 0.34 ms（保護邊界，必須 < 50 ms p99：達標）。
 - admit → 狀態套用（hold）與 admit → token 歸還：兩 rig 皆 p50 ≈ 43–45 ms、p99 ≈ 90–93 ms、max ≈ 130–148 ms。這段等待 R（`_stop_state` / `_platform_stop_hold` 執行緒），G474 已在前一步停止，所以只延後狀態套用，不影響保護。
 - 持鎖者長於 hold 的等待上界：R 被寫入者連續持有時，hold 執行緒可能落後數百 ms（未量到上界；寫入者間隔 0 時會飢餓）。
+
+## 能量化動作的 ON 視窗（round 22 #242）
+- 規則：energizing 動作（enable、clear、reboot、H5 錄製的 enable；平台 `host/session/powerverb.py energize_locked`，crank `host/cranklevel/rigengine.py begin_enable`）在 R 下依序：所有讀取（View、規則）→ 最終 Stop 檢查 → 唯一的寫入 → 寫入後檢查 Stop 計數，若有 Stop 進來則在同一臨界區內 **inline** 送 G474 stop（不經佇列、不經執行緒）。
+- 最終檢查到寫入之間不得有 I/O；寫入後的 `came_since` 只讀 S 鎖。
+- ON 視窗上界＝一次序列寫入的延遲（寫入後 inline stop 的寫入），不是佇列或執行緒跳轉。Stop 本身不取 R（G474 stop 先送），所以只有這一段可能在 stop 之後仍 ON。
+- 量測：ON 視窗的實測數字（G474 序列寫入延遲）尚未量到；測試 double 無延遲，不能當作上界的數字。需在 felix 模擬器（real 路徑）上量寫入往返時間後回填此處。
+- 測試：`tests/test_enable_barrier.py`（Stop 在檢查後、寫入後、命令路徑、crank 直接路徑；寫入端記錄呼叫者，inline stop 的呼叫者必須是 energize_locked／begin_enable，不是 _commands 的 re-Stop）。

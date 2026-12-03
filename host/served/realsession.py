@@ -172,11 +172,21 @@ class Session:
         return False
 
     def drive_power(self, action: str, leg: int | None = None) -> None:
-        """The power verb on the platform: the one rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py), then the
-        machine's action (the G474 confirms a release over unknown legs itself); `leg`: reboot's."""
-        if action != "stop":  # a Stop is never refused (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)
+        """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
+        halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242)."""
+        self.power_rules(action, leg)
+        self.send_power(action, leg)
+
+    def power_rules(self, action: str, leg: int | None = None) -> None:
+        """The reads and the rule set (host/safety/powerrules.py) on the View the reads give (host/safety/powerview.py): Refused unless the rules
+        let `action` go. This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
+        (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
+        if action != "stop":
             powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock),
                              powerrules.Ctx("real", leg=leg))
+
+    def send_power(self, action: str, leg: int | None = None) -> None:
+        """The machine's action: the one write of a power verb, no reads before it."""
         self.machine.power(action, leg)
         if action in ("release", "stop", "clear"):
             self.mode = "idle"

@@ -66,6 +66,12 @@ class FakeSession:
     def ready(self):
         return (SimpleNamespace(home=self.home),)
 
+    def power_rules(self, action, leg=None):  # (the energizing halves: the rules have no read here)
+        pass
+
+    def send_power(self, action, leg=None):
+        self.drive_power(action, leg)
+
     def drive_power(self, action, leg=None):
         if action == "release":
             self.state = "off"
@@ -79,7 +85,7 @@ class FakeSession:
 
 def live_of(sess):
     # (no Stop count: a command admitted with none checks nothing; the H5 Enable goes through the Stop check, `stops.check`)
-    return SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None))
+    return SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False))
 
 
 def test_the_table_covers_every_bring_up_step_once():

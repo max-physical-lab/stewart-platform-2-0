@@ -132,6 +132,11 @@ class StopAdmission:
         was admitted voids it. None (a thread that runs no command): the current count."""
         return self.epoch if command_epoch is None else command_epoch
 
+    def came_since(self, epoch: int | None) -> bool:
+        """Whether a Stop was admitted since the Stop count `epoch` (a brief read under the admission lock; None: nothing to compare)."""
+        with self.lock:
+            return epoch is not None and epoch != self.epoch
+
     def check(self, epoch: int | None) -> None:
         """A mode certified since the Stop count was `epoch` (taken before the certification): ValueError if a Stop came since, even one
         followed by an Enable (DV6). None: nothing to check. Callers hold the tick's lock, where the mode is installed."""

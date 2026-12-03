@@ -132,9 +132,14 @@ ENERGIZING = ("enable", "reboot", "clear")
 
 
 def energize_locked(live, action: str, leg, epoch: int) -> None:
-    """The shared helper of every energizing platform verb (the power verbs here, the H5 Enable in host/calrun/calrecord.py): the Stop check and the G474 send in one critical section under the runner's lock
-    (R). A Stop admitted after `epoch` is seen here, whether or not its state was applied: its admission bumped the count before its G474
-    stop went out, so an Enable behind it is refused without a send. The Stop's hold waits for R, so the order is the Stop's, not the wait's."""
-    with live.session.runner.lock:
-        live.stops.check(epoch)
-        live.session.drive_power(action, leg=leg)
+    """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot; the H5 record's enable): under the runner's
+    lock (R), all reads first (the View, the rules: `power_rules`), then the final Stop check, then the one write, with nothing between the check
+    and the write but the write (#242). A Stop admitted during the write (its G474 stop is never queued behind R, so it may go out before this
+    write) is answered inline here, under R: the drives are on for one serial write at most, never a queue or thread hop away from the stop."""
+    s = live.session
+    with s.runner.lock:
+        s.power_rules(action, leg)  # I/O: every read comes before the final check
+        live.stops.check(epoch)  # the final check; from here to the write, no I/O
+        s.send_power(action, leg)  # the write
+        if live.stops.came_since(epoch):  # (a brief admission-lock read: no I/O)
+            s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)

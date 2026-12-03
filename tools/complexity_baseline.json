@@ -55,10 +55,6 @@
   "cc": 19,
   "stmts": 65
  },
- "host/calrun/calwrites.py::trim": {
-  "cc": 16,
-  "stmts": 0
- },
  "host/contract/verbs.py::hello_verbs": {
   "cc": 20,
   "stmts": 0
