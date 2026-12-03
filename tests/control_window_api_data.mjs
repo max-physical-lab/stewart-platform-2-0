@@ -383,9 +383,9 @@ export const UNITS = {
   'refit': [],
   'return': [
     'bus.hello',
+    'recorder.refresh',
     'bus.frame',
     'store.setLink',
-    'recorder.refresh',
     'move.planned',
     'pose.ranges',
     'catcher.thrown',

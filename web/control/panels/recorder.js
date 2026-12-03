@@ -3,13 +3,14 @@
 // back in place (the replay page, /replay.html, in the window at its large size: one player for the page and for this window), delete one (to the trash,
 // two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
 // (host.recording: {name, kind, t}) and the catalogue in `runs` messages; a `recorded` message (a file written) asks for the catalogue again.
-import { bindLock } from '../gate/bind.js';
+import { bindLock, unbindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { arming, button, el, num, put, tag, textField } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
 
 const MB = 1e6;
+const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden = !on; };
 const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
 const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : `${r.kind ?? '?'} · ${num(r.duration_s ?? 0, 1)} s · ${r.ended ?? '?'} · ${r.events ?? 0} events · ${size(r)}`);
@@ -42,6 +43,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     draw();
   }
   function draw() {
+    for (const b of list.querySelectorAll('button')) unbindLock(b); // the rows about to go: their gate subscriptions go with them (gate/bind.js)
     list.replaceChildren(...runs.map((r) => el('li', { class: 'rec-run', ...(r.name === playing ? { 'aria-current': 'true' } : {}) },
       el('div', { class: 'rec-what' }, el('strong', {}, r.label && r.label !== r.name ? r.label : r.name), el('span', { class: 'muted' }, r.label && r.label !== r.name ? ` ${r.name}` : ''),
         el('div', { class: 'muted' }, facts(r))),
@@ -49,7 +51,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
         button('Play', () => play(r.name), { size: 'sm', variant: 'quiet' }),
         bindLock(tag(button('Delete', () => { // two presses (arming): the first says what it will do, the second (within a few seconds) asks the host
           if (!arm.press(r.name)) { say.set(`press Delete again to move ${r.name} to the trash`, 'warn'); return; }
-          if (cmd.run(send, 'runs', 'delete', { name: r.name }, refuse) && playing === r.name) { playing = null; paintPlayer(); }
+          cmd.run(send, 'runs', 'delete', { name: r.name }, refuse); // the player lets go of it when the catalogue says it is gone (runs())
         }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
     if (!runs.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
   }
@@ -66,7 +68,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     /** a frame's host block: host.recording {name, kind, t} | null */
     update(host) {
       const r = host.recording ?? null;
-      start.hidden = r != null; end.hidden = r?.kind !== 'session';
+      show(start, r == null); show(end, r?.kind === 'session'); // a control the rig lacks stays hidden (bindLock marks it absent)
       put(clock, r ? `${r.kind} ${r.name} · ${num(r.t, 1)} s` : '');
       put(mini, r ? `● ${num(r.t, 0)} s` : 'idle');
     },
@@ -74,6 +76,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     runs(m) {
       runs = m.runs ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
+      if (playing && !runs.some((r) => r.name === playing)) { playing = null; paintPlayer(); }
       draw();
     },
     /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */

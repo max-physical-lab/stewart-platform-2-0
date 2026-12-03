@@ -255,9 +255,9 @@ export function build(app, link, first) {
   const bus = busFrom(BUS, steps); // the order and stages: BUS (window/registry.js)
 
   return {
-    hello: (m) => bus.hello(m), // every (re)connect: the session may be new, or another page's
+    hello: (m) => { bus.hello(m); recorder.refresh(); }, // every (re)connect: the session may be new, or another page's; the runs' catalogue is asked with it
     frame: (f) => bus.frame(f),
-    linkUp: () => { store.setLink(true); recorder.refresh(); }, // the line is back (start.js): the gate's locks follow, the runs' catalogue is asked again
+    linkUp: () => store.setLink(true), // the line is back (start.js): the gate's locks follow
     planned: (p) => move.planned(p), // this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
     thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc

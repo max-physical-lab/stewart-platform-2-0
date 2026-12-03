@@ -162,6 +162,8 @@ export const kindOf = (run) => run?.meta?.kind ?? 'sim-ball';
 const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)] : generic);
 
 export function loadRun(run, ctx, p) {
+  p.state.events?.box.remove(); // the session kind's event list belongs to its run: another run (of any kind) starts without it
+  p.state.events = null;
   try {
     return kindFor(run).load(run, ctx, p);
   } catch (e) {
