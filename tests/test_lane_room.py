@@ -91,6 +91,7 @@ def fake_top(tmp: Path, rows: str) -> dict:
     (tmp / "bin").mkdir(exist_ok=True)
     (tmp / "bin" / "top").write_text(f"#!/bin/sh\necho x >> {tmp}/top-calls\ncat {tmp}/top-out\n")
     (tmp / "bin" / "top").chmod(0o755)
+    (tmp / "top-calls").touch()  # created here, so a count of zero is a real zero (no top has run), not a missing file
     (tmp / "top-out").write_text(rows)
     lockf_shim(tmp / "bin")  # SP2_PLAT_OS=darwin below makes the lane name lockf(1)
     return {"PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_OS": "darwin"}
@@ -113,8 +114,7 @@ def test_the_lane_reads_the_footprint_once_for_all_its_scans_within_the_ttl(tmp_
     (tmp_path / "lane" / "foot.snap").unlink(missing_ok=True)
 
     def calls() -> int:
-        f = tmp_path / "top-calls"  # (absent until the first top: none yet is zero, as on Linux where the start reads no top)
-        return f.read_text().count("x") if f.exists() else 0
+        return (tmp_path / "top-calls").read_text().count("x")  # one "x" per top run (fake_top creates the file)
 
     before = calls()
     for _ in range(3):

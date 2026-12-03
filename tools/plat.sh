@@ -37,6 +37,9 @@ case ${SP2_PLAT_OS:-$(uname -s)} in
   Darwin|darwin) _plat=darwin ;;
   *) _plat=linux ;;
 esac
+# The stat flavour is probed from the tool that is here, not taken from the OS branch: SP2_PLAT_OS=darwin on a GNU host (tests) must still read
+# mtimes (BSD `stat -f` on GNU prints the filesystem, not the file). GNU stat takes -c; BSD stat rejects it.
+if stat -c %Y / >/dev/null 2>&1; then _stat_gnu=1; else _stat_gnu=; fi
 plat_os() { echo "$_plat"; }
 plat_ncpu() {
   if [ "$_plat" = darwin ]; then sysctl -n hw.ncpu; else nproc --all; fi
@@ -128,11 +131,11 @@ plat_loadavg() {
 }
 plat_mtime() {
   [ -e "$1" ] || { echo 0; return; }
-  if [ "$_plat" = darwin ]; then stat -f %m "$1"; else stat -c %Y "$1"; fi
+  if [ -n "$_stat_gnu" ]; then stat -c %Y "$1"; else stat -f %m "$1"; fi
 }
 plat_size() {
   [ -e "$1" ] || { echo 0; return; }
-  if [ "$_plat" = darwin ]; then stat -f %z "$1"; else stat -c %s "$1"; fi
+  if [ -n "$_stat_gnu" ]; then stat -c %s "$1"; else stat -f %z "$1"; fi
 }
 plat_sha256() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
