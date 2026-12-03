@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from tests.lane_harness import env as lane_env, ram_gb, stderr
+from tests.helpers import stderr
+from tests.lane_harness import env as lane_env, ram_gb
 
 env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
 from tests.waiting import path_appears, wait_until

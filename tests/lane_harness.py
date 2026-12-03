@@ -1,4 +1,4 @@
-"""The helpers the tests/test_lane*.py share: a lane's stderr, a poll for a file a job made, and the reaper of what a test's lane left."""
+"""The helpers the tests/test_lane*.py share: a poll for a file a job made, and the reaper of what a test's lane left."""
 
 import os
 import shutil
@@ -69,11 +69,6 @@ def reaped(tmp_path):
     while _OPEN:
         _OPEN.pop().close()
     reap(tmp_path)
-
-
-def stderr(p: subprocess.Popen[str]) -> str:
-    assert p.stderr is not None
-    return p.stderr.read()
 
 
 def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:

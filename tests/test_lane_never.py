@@ -7,19 +7,20 @@ import subprocess
 import time
 from pathlib import Path
 
-from tests.lane_harness import env as lane_env, queued, reaped, rounds, stderr  # noqa: F401 — reaped: autouse, the lanes are torn down at the end
+from tests.helpers import stderr
+from tests.lane_harness import env as lane_env, queued, reaped, rounds  # noqa: F401 — reaped: autouse, the lanes are torn down at the end
 from tests.waiting import path_appears
 
 
 def env(tmp: Path, slots: str = "8", **extra: str) -> dict:
     """The lane base, with this test's availability file (read at each look: the test writes the free memory into it)."""
-    return lane_env(tmp, slots, SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_WATCH_IDLE_S="2",
-                    SP2_LANE_NEVER_S="0") | extra
+    return lane_env(tmp, slots, SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_PLAT_SWAPUSED_MB="0", SP2_LANE_WATCH_IDLE_S="2", SP2_LANE_NEVER_S="0") | extra
+
+
 from tests.test_lane_place import FITS, Box, place
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
-
 
 
 def avail(tmp: Path, gb: str) -> None:

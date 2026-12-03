@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 
 from tests.waiting import wait_until
-from tests.lane_harness import env as lane_env, stderr
+from tests.helpers import stderr
+from tests.lane_harness import env as lane_env
 from tests.waiting import path_appears
 
 env = partial(

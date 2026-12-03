@@ -7,7 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from tests.lane_harness import env as lane_env, reaped, stderr  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
+from tests.helpers import stderr
+from tests.lane_harness import env as lane_env, reaped  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
 from tests.test_lane_mem_watchdog import ROOT, job_pids, log, ps_probe, running, snapshots, start, stopped, waiter
 from tests.waiting import wait_until
 
