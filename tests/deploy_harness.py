@@ -1,0 +1,153 @@
+"""The deploy scripts' harness: PATH shims, a harvest run, and deploy-felix.sh against a throwaway checkout, bare remote and twin (no
+launchd, nothing started). Shared by tests/test_deploy_scripts.py and tests/test_deploy_felix.py."""
+
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DEPLOY = ROOT / "deploy"
+
+
+def shims(tmp: Path, **scripts: str) -> dict:
+    """PATH with these commands first (each a sh script body); every call is appended to tmp/calls."""
+    b = tmp / "bin"
+    b.mkdir(exist_ok=True)
+    for name, body in scripts.items():
+        f = b / name
+        f.write_text(f'#!/bin/sh\necho "{name} $*" >> {tmp}/calls\n{body}\n')
+        f.chmod(0o755)
+        parsed = subprocess.run(["sh", "-n", str(f)], capture_output=True, text=True)  # a stub that does not parse fails here, not as a deploy's exit code
+        if parsed.returncode != 0:
+            raise AssertionError(f"stub {name} does not parse: {parsed.stderr.strip()}")
+    return {**os.environ, "PATH": f"{b}:{os.environ['PATH']}"}
+
+
+def harvest(tmp: Path, out: str = "", rc: int = 0, linked: bool = False):
+    """out, rc: what source.assetsfresh answers (its stderr and exit code). linked: the lane's build products are links to another checkout's (a felix-run lane dir links the main checkout's)."""
+    lane, dep = tmp / "lane", tmp / "deploy" / "sp2-abcdef123456"
+    src = tmp / "main" if linked else lane
+    (src / "web/assets").mkdir(parents=True)
+    (src / "web/assets/rig.json").write_text("{}")
+    (src / "cad/out").mkdir(parents=True)
+    if linked:
+        (lane / "web").mkdir(parents=True)
+        (lane / "cad").mkdir()
+        (lane / "web/assets").symlink_to(src / "web/assets")
+        (lane / "cad/out").symlink_to(src / "cad/out")
+    (dep / "web").mkdir(parents=True)
+    (dep / "cad").mkdir()
+    uv = f"case \"$*\" in *assetsfresh*) echo '{out}' >&2; exit {rc};; esac\nexit 0"
+    env = {**shims(tmp, uv=uv), "SP2_STATE_DIR": str(tmp / "s"), "SP2_DEPLOY_DIR": str(tmp / "deploy")}
+    return subprocess.run(["sh", str(DEPLOY / "harvest-assets.sh"), str(lane), "abcdef123456"], env=env, capture_output=True, text=True, timeout=30), dep
+
+
+def _twin_checkout(twin: Path, git: tuple[str, ...]) -> None:
+    """The twin's sp2-live: a checkout of its own with built products."""
+    (twin / "web/assets").mkdir(parents=True)
+    (twin / "web/assets/rig.json").write_text("{}")
+    subprocess.run([*git, "init", "-q", str(twin)], check=True)
+    subprocess.run([*git, "-C", str(twin), "add", "-A"], check=True)
+    subprocess.run([*git, "-C", str(twin), "commit", "-qm", "the twin's checkout"], check=True)
+
+
+def _bare_remote(tmp: Path, git: tuple[str, ...], reject_push: bool) -> Path:
+    """A bare remote: the deploy's tag push lands there (reject_push: its hook refuses every push)."""
+    origin = tmp / "origin.git"
+    subprocess.run([*git, "init", "-q", "--bare", str(origin)], check=True)
+    if reject_push:
+        hook = origin / "hooks/pre-receive"
+        hook.write_text("#!/bin/sh\necho refused by the test remote >&2\nexit 1\n")
+        hook.chmod(0o755)
+    return origin
+
+
+def felix_deploy(
+    tmp: Path,
+    *,
+    svc: str = "sim",
+    installed: bool = True,
+    live: bool = True,
+    link: str | None = None,
+    fresh_rc: int = 0,
+    answers: bool | str = False,
+    fresh_msg: str = "stale assets (check: contacts): fixture",
+    env_file: str | None = "SP2_MACHINE=emu\n",
+    dirty: bool = False,
+    args: tuple[str, ...] = (),
+    reject_push: bool = False,
+    prev_answers: bool = False,
+) -> tuple[subprocess.CompletedProcess, Path, str]:
+    """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
+    an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
+    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on the path the service's probe names:
+    the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
+    git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
+    repo, deploys = tmp / "repo", tmp / "deploy"
+    (repo / "web/assets").mkdir(parents=True)
+    (repo / "web/assets/rig.json").write_text("{}")
+    (repo / "deploy").mkdir()  # the staged checkout has the deploy tools it runs: the environment helper and the endpoint table
+    for f in ("svc-env.sh", "endpoints.json"):
+        shutil.copy(DEPLOY / f, repo / "deploy" / f)
+    subprocess.run([*git, "init", "-q", str(repo)], check=True)
+    subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
+    subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
+    subprocess.run([*git, "-C", str(repo), "remote", "add", "origin", str(_bare_remote(tmp, git, reject_push))], check=True)
+    sha12 = subprocess.run(["git", "-C", str(repo), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    deploys.mkdir()
+    if live:
+        _twin_checkout(deploys / "sp2-live", git)
+    if link:
+        (deploys / svc).symlink_to(link)
+    if env_file is not None and not (tmp / f"state/env/{svc}.env").exists():  # the service's environment file (sp2-host.sh needs it)
+        (tmp / "state/env").mkdir(parents=True, exist_ok=True)
+        (tmp / f"state/env/{svc}.env").write_text(env_file)
+    stray = 'echo stray > "$PWD/stray.txt"' if dirty else ":"  # an untracked file in the staged checkout: git status is not clean
+    uv = (
+        f'case "$1" in sync) {stray}; exit 0;; esac\n'
+        f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
+        'case "$*" in *" -c "*) exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+        f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
+        "exit 0"
+    )
+    lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
+    answer = sha12 if answers is True else answers or None
+    probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/endpoints.json probe)
+    # what answers follows the symlink: the new version while it points at the new checkout (or nowhere: the simsha query), else the previous
+    # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
+    new_ans = f"'{answer}'" if answer else "''"
+    prev_ans = f'"$(git -C "{deploys}/$cur" rev-parse --short=12 HEAD)"' if prev_answers else "''"
+    curl = (
+        f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
+        f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
+        f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans};; esac\n'
+        'test -n "$s" || exit 7\n'
+        'echo "{\\"sha\\": \\"$s\\"}"'
+    )
+    env = {
+        **shims(tmp, uv=uv, launchctl=lc, curl=curl),
+        "HOME": str(tmp),
+        "SP2_STATE_DIR": str(tmp / "state"),
+        "SP2_DEPLOY_DIR": str(deploys),
+        "SP2_REPO": str(repo),
+        "SP2_DEPLOY_LOCKED": "1",
+        "SP2_POLL_S": "1",
+        "SP2_PLAT_MACHINE": "felix",
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+    }
+    r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), svc, "HEAD", *args], env=env, capture_output=True, text=True, timeout=120, cwd=repo)
+    return r, deploys, sha12
+
+
+def git_out(repo: Path, *args: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
+
+
+def log_lines(tmp: Path) -> list[dict]:
+    import json
+
+    return [json.loads(ln) for ln in (tmp / "state/deploy.log").read_text().splitlines()]

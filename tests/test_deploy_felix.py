@@ -1,0 +1,182 @@
+"""deploy/deploy-felix.sh end to end (tests/deploy_harness.py): a live switch is tagged and its tag pushed, a failed one rolls back to a
+version that answers or stops the failed one, and stale assets, a missing environment, a dirty checkout or a refused harvest stop the
+deploy before the switch."""
+
+import os
+import re
+import subprocess
+
+import pytest
+
+from tests.deploy_harness import felix_deploy, git_out, harvest, log_lines
+
+
+def test_harvest_and_deploy_refuse_the_same_stale_assets(tmp_path):
+    """Behaviour, not text: when source.assetsfresh says stale, harvest and the deploy both refuse with exit 4."""
+    (tmp_path / "h").mkdir()
+    (tmp_path / "d").mkdir()
+    r_harvest, _ = harvest(tmp_path / "h", "motion_space.json  stale: rig.json", rc=1)
+    r_deploy, deploys, _ = felix_deploy(tmp_path / "d", fresh_rc=1, fresh_msg="motion_space.json  stale: rig.json")
+    assert r_harvest.returncode == 4 and r_deploy.returncode == 4, (r_harvest.stderr, r_deploy.stdout)
+    assert not (deploys / "sim").exists()
+
+
+def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
+    """#170: a switch that answers makes an annotated deploy/<UTC>-<sha12> tag on the deployed commit, pushed to origin, and logs its name."""
+    r, _, sha12 = felix_deploy(tmp_path, answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    repo = tmp_path / "repo"
+    tags = git_out(repo, "tag", "-l", "deploy/*").split()
+    assert len(tags) == 1 and re.fullmatch(rf"deploy/\d{{8}}T\d{{6}}Z-{sha12}", tags[0]), tags
+    assert git_out(repo, "cat-file", "-t", tags[0]) == "tag"  # annotated, not a lightweight ref
+    assert git_out(repo, "rev-parse", f"{tags[0]}^{{commit}}") == git_out(repo, "rev-parse", "HEAD")
+    assert tags[0] in git_out(tmp_path, "--git-dir", str(tmp_path / "origin.git"), "tag", "-l").split()  # pushed
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "live" and last["tag"] == tags[0]
+    assert f"tagged {tags[0]}" in r.stdout
+
+
+def test_a_deploy_that_rolls_back_makes_no_tag(tmp_path):
+    r, _, _ = felix_deploy(tmp_path, prev_answers=True)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert git_out(tmp_path / "repo", "tag", "-l", "deploy/*") == ""
+    assert git_out(tmp_path, "--git-dir", str(tmp_path / "origin.git"), "tag", "-l") == ""
+
+
+def test_a_refused_tag_push_leaves_the_deploy_live_and_says_so(tmp_path):
+    """The switch is live and answered: a tag that cannot be pushed is logged as none and named in the message, exit stays 0."""
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, reject_push=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == f"sp2-{sha12}"
+    assert log_lines(tmp_path)[-1]["phase"] == "live" and log_lines(tmp_path)[-1]["tag"] == "none"
+    assert "the tag deploy/" in r.stdout and "was not made or pushed" in r.stdout
+
+
+def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
+    r, deploys, sha12 = felix_deploy(tmp_path, prev_answers=True)  # the twin's checkout answers its own sha: the rollback is live
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == "sp2-live"  # the switch went back: the twin's checkout serves again
+    assert "kickstart -k gui/" in (tmp_path / "calls").read_text()
+    last = log_lines(tmp_path)[-1]
+    assert (
+        last["phase"] == "rolled_back"
+        and last["to"] == "sp2-live"
+        and last["live"] is True
+        and last["prev"] == subprocess.run(["git", "-C", str(deploys / "sp2-live"), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+    )
+
+
+def test_first_deploy_with_nothing_before_stops_the_failed_version(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, live=False)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert "bootout gui/" in (tmp_path / "calls").read_text()  # no version to go back to: the failed one is stopped, not left serving
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "rolled_back" and last["to"] == "none" and last["live"] is False
+
+
+def test_a_rollback_to_a_version_that_does_not_answer_is_not_reported_live(tmp_path):
+    """audit-5: the restored version is polled like the new one. The previous checkout does not answer: exit 8, logged live false,
+    and the symlink points at it (nothing serves the sha it was asked to)."""
+    r, deploys, sha12 = felix_deploy(tmp_path)  # the twin's checkout (prev_answers unset) answers nothing
+    assert r.returncode == 8, r.stdout + r.stderr
+    assert "does not answer" in r.stdout and "nothing is serving" in r.stdout
+    assert os.readlink(deploys / "sim") == "sp2-live"
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "rolled_back" and last["to"] == "sp2-live" and last["live"] is False
+    assert git_out(tmp_path / "repo", "tag", "-l", "deploy/*") == ""
+
+
+def test_a_switch_whose_rollback_target_is_gone_is_refused_before_it(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, link="sp2-gone")
+    assert r.returncode == 2 and "is gone" in r.stdout, r.stdout + r.stderr
+    assert os.readlink(deploys / "sim") == "sp2-gone"  # nothing switched
+    calls = (tmp_path / "calls").read_text()
+    assert "kickstart" not in calls and "bootout" not in calls
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "refused" and last["gate"]["code"] == "no_rollback_target"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path, svc):
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1)
+    assert r.returncode == 4 and "stale assets" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_the_check_sees_the_environment_the_service_gets(tmp_path):
+    """The check runs under the service's environment (deploy/svc-env.sh, as sp2-host.sh reads it): the file's rig, machine and camera;
+    a stray echo in the file is not part of a value; the state dir is the one the service would use."""
+    (tmp_path / "state/env").mkdir(parents=True)
+    (tmp_path / "state/env/sim.env").write_text('export SP2_RIG=crank-level\nexport SP2_MACHINE="real:/dev/x"\nexport SP2_CAMERA=usb:1\necho noise\n')
+    felix_deploy(tmp_path, env_file=None)
+    assert "--check --machine real:/dev/x --camera usb:1" in (tmp_path / "calls").read_text()
+    assert (tmp_path / "check-env").read_text().strip() == f"rig=crank-level machine=real:/dev/x camera=usb:1 state={tmp_path / 'state' / 'sim'}"
+
+
+def test_a_service_without_its_environment_file_is_refused_before_the_switch(tmp_path):
+    r, deploys, _ = felix_deploy(tmp_path, env_file=None)
+    assert r.returncode == 5 and "no environment for sim" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "sim").exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_an_empty_stale_verdict_still_refuses(tmp_path, svc):
+    """A judge that exits 1 with no output is a stale verdict, not a pass."""
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="")
+    assert r.returncode == 4 and "without output" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists()
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_crashed_freshness_judge_stops_the_deploy_without_calling_it_stale(tmp_path, svc):
+    """A crash (exit 2) is the judge failing, not a stale product: exit 1, nothing switched, the log says it crashed."""
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=2, fresh_msg="Traceback (most recent call last): boom")
+    assert r.returncode == 1 and "freshness check failed" in r.stdout and "not a stale product" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert log_lines(tmp_path)[-1]["gate"]["code"] == "freshness_check_failed"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_deploy_that_answers_goes_live(tmp_path, svc):
+    r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert os.readlink(deploys / svc) == f"sp2-{sha12}"
+    assert log_lines(tmp_path)[-1]["phase"] == "live"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_dirty_staged_checkout_is_refused_with_exit_7_before_the_switch(tmp_path, svc):
+    """A staged checkout with a stray file would serve a -dirty commit: exit 7, nothing switched, nothing started."""
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, dirty=True)
+    assert r.returncode == 7 and "is not clean" in r.stdout and "stray.txt" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+
+
+def test_real_refuses_a_sim_that_does_not_serve_an_ancestor(tmp_path):
+    """real may lag sim, never lead it: the sim hub serves a commit HEAD is not an ancestor of, so real is refused before anything is staged."""
+    r, deploys, _ = felix_deploy(tmp_path, svc="real", answers="ffffffffffff")
+    assert r.returncode == 2 and "deploy sim first" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / "real").exists() and log_lines(tmp_path)[-1]["gate"]["code"] == "real_ahead_of_sim"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_a_refused_harvest_stops_the_deploy_and_says_so(tmp_path, svc):
+    """--assets-from a lane whose products the staged checkout judges stale: the harvest's own exit (4) is the deploy's, logged as harvest_refused."""
+    lane = tmp_path / "lane"
+    (lane / "web/assets").mkdir(parents=True)
+    (lane / "web/assets/rig.json").write_text("{}")
+    r, deploys, _ = felix_deploy(tmp_path, svc=svc, answers=True, fresh_rc=1, fresh_msg="motion_space.json  stale: rig.json", args=("--assets-from", str(lane)))
+    assert r.returncode == 4 and "stale for" in r.stderr, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    last = log_lines(tmp_path)[-1]
+    assert last["phase"] == "refused" and last["gate"]["code"] == "harvest_refused"
+
+
+@pytest.mark.parametrize("svc", ["sim", "real", "camd"])
+def test_build_assets_starts_the_build_in_the_background_and_switches_nothing(tmp_path, svc):
+    """--build-assets: npm run assets in the staged checkout under the lane, logged as building; the deploy returns at once, before the switch."""
+    r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True, args=("--build-assets",))
+    assert r.returncode == 0 and "npm run assets in the background" in r.stdout, r.stdout + r.stderr
+    assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
+    assert log_lines(tmp_path)[-1]["phase"] == "building"
+    assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
