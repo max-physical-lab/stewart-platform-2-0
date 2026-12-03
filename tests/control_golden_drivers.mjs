@@ -38,6 +38,7 @@ const { jobCard } = await import('../web/control/calibrate/job.js');
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 const { historyCard } = await import('../web/control/calibrate/history.js');
 const { visionCal } = await import('../web/control/calibrate/vision.js');
+const { wiringCard } = await import('../web/control/calibrate/wiring.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
 const { makeFeed } = await import('../web/control/chart/timechart.js');
 const { disturbCard } = await import('../web/control/disturb/card.js');
@@ -446,6 +447,7 @@ export const drivers = {
   'cal.history': () => calibrateDriver((send) => historyCard({ send, rev: () => REV }).root, (r) => click(r, 'Reload')),
   'cal.diff': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 4, keys: [] }, { rev: 5, keys: [] }]); return h.root; }, (r) => click(r, 'rev 5')),
   'cal.restore': () => calibrateDriver((send) => { const h = historyCard({ send, rev: () => REV }); h.set([{ rev: 5, keys: [] }]); return h.root; }, (r) => { click(r, 'Restore'); click(r, 'Confirm'); }),
+  'cal.wiring': () => calibrateDriver((send) => wiringCard({ send }).root, (r) => click(r, 'Check wiring')),
   'cal.vision-live': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Live')),
   'cal.vision-follow': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Follow')),
   'cal.vision-measure': () => calibrateDriver((send) => visionCal({ send }).root, (r) => click(r, 'Measure')),

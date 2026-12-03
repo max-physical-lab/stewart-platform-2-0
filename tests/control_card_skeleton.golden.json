@@ -1110,6 +1110,79 @@
       {
        "tag": "section",
        "attrs": {
+        "class": "cal-wiring-card"
+       },
+       "disabled": null,
+       "title": null,
+       "kids": [
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-h"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "h3",
+           "attrs": {},
+           "disabled": null,
+           "title": null,
+           "kids": [
+            "Wiring"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "div",
+         "attrs": {
+          "class": "cal-row"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": [
+          {
+           "tag": "p",
+           "attrs": {
+            "class": "note keep1"
+           },
+           "disabled": null,
+           "title": "not checked yet",
+           "kids": [
+            "not checked yet"
+           ]
+          },
+          {
+           "tag": "button",
+           "attrs": {
+            "class": "btn sm",
+            "data-verb": "cal.wiring",
+            "data-widget": "cal-wiring",
+            "type": "button"
+           },
+           "disabled": false,
+           "title": "read every drive and bus for a second: nothing moves, nothing is written",
+           "kids": [
+            "Check wiring"
+           ]
+          }
+         ]
+        },
+        {
+         "tag": "ul",
+         "attrs": {
+          "class": "cal-wiring-lines"
+         },
+         "disabled": null,
+         "title": null,
+         "kids": []
+        }
+       ]
+      },
+      {
+       "tag": "section",
+       "attrs": {
         "class": "cal-legs"
        },
        "disabled": null,
