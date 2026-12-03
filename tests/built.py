@@ -57,7 +57,7 @@ def rig() -> dict:
 
 
 def fresh_rig() -> dict:
-    """A fresh copy of the built rig.json (rig() is cached and shared: a test that edits its dict gets its own here)."""
+    """A fresh copy of the built rig (its JSON) (rig() is cached and shared: a test that edits its dict gets its own here)."""
     return _json("rig.json")
 
 
