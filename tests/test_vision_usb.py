@@ -23,6 +23,7 @@ def test_stamp_map_never_puts_a_stamp_after_its_arrival():
 
 class FakeCap:
     """cv2.VideoCapture, by hand: answers each set() with what `modes` allows, frames with a driver stamp or none."""
+
     sets: list
 
     def __init__(self, index, modes=((1280, 960),), stamps=True, die_after=None):
@@ -39,10 +40,13 @@ class FakeCap:
         return True
 
     def get(self, prop):
-        return {cv2.CAP_PROP_FRAME_WIDTH: self.size[0] if self.size in self.modes else 640,
-                cv2.CAP_PROP_FRAME_HEIGHT: self.size[1] if self.size in self.modes else 480,
-                cv2.CAP_PROP_FPS: 120.0, cv2.CAP_PROP_FOURCC: float(cv2.VideoWriter.fourcc(*"MJPG")),
-                cv2.CAP_PROP_POS_MSEC: 1000.0 + self.k * 1000 / 120 if self.stamps else 0.0}.get(prop, 0.0)
+        return {
+            cv2.CAP_PROP_FRAME_WIDTH: self.size[0] if self.size in self.modes else 640,
+            cv2.CAP_PROP_FRAME_HEIGHT: self.size[1] if self.size in self.modes else 480,
+            cv2.CAP_PROP_FPS: 120.0,
+            cv2.CAP_PROP_FOURCC: float(cv2.VideoWriter.fourcc(*"MJPG")),
+            cv2.CAP_PROP_POS_MSEC: 1000.0 + self.k * 1000 / 120 if self.stamps else 0.0,
+        }.get(prop, 0.0)
 
     def grab(self):
         self.k += 1
@@ -83,7 +87,7 @@ def test_usb_source_stamps_from_the_driver_when_it_has_them_else_from_the_host(m
     assert b is not None and b.t_capture is None
 
 
-def test_a_usb_camera_that_stops_delivering_is_an_error_at_the_next_update_not_a_ball_never_seen(monkeypatch, cam):  # noqa: F811
+def test_a_usb_camera_that_stops_delivering_is_an_error_at_the_next_update_not_a_ball_never_seen(monkeypatch, cam):  # noqa: F811 cam is the fixture imported above, requested as this test's argument
     monkeypatch.setattr(cv2, "VideoCapture", lambda i: FakeCap(i, die_after=6))  # unplugged after 6 frames
     s = VisionSensor(UsbSource(0), cam)
     s.ended.wait(5)

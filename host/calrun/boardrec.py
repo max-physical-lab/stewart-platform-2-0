@@ -17,7 +17,7 @@ import threading
 import time
 import urllib.request
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -113,12 +113,9 @@ class Record:
     dir: Path
     epoch: int  # the Stop count the record was admitted under: its runs' installs thaw a Stop's freeze only if none came since (Engine.installed)
     ended: str = ""
-    runs: list = None  # type: ignore[assignment]
+    runs: list = field(default_factory=list)  # the runs' install records, appended as they run (boardcal reads it)
     _thread: threading.Thread | None = None
     check_stop: Callable[[], None] | None = None  # raises ValueError once a Stop came after the record was admitted (live.check_stop)
-
-    def __post_init__(self):
-        self.runs = []
 
     def _admitted(self) -> None:
         """Before anything is enabled or run, under the loop's lock: a Stop admitted since the record was (`check_stop`) ends it, stopped."""

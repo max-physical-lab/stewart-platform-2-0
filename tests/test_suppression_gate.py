@@ -32,3 +32,17 @@ def test_a_blanket_or_unexplained_suppression_fails(tmp_path, monkeypatch):
 
 def test_a_suppression_inside_a_string_is_not_read(tmp_path, monkeypatch):
     assert _problems(tmp_path, monkeypatch, 's = "# type: ignore"') == []
+
+
+def test_a_noqa_with_its_code_and_reason_passes(tmp_path, monkeypatch):
+    assert _problems(tmp_path, monkeypatch, "x = f()  # noqa: BLE001 the camera's fault, surfaced as fault") == []
+    assert _problems(tmp_path, monkeypatch, "x = f()  # noqa: E402 run mode only") == []
+
+
+def test_a_bare_or_blanket_noqa_fails(tmp_path, monkeypatch):
+    assert "no reason" in _problems(tmp_path, monkeypatch, "x = f()  # noqa: BLE001")[0]
+    assert "names no rule" in _problems(tmp_path, monkeypatch, "x = f()  # noqa")[0]
+
+
+def test_the_pending_list_is_empty():
+    assert gate.PENDING == set()

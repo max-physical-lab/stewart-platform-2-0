@@ -78,25 +78,32 @@ def check_spec(spec: str, machine_kind: str) -> None:
     cli.parse(spec)
 
 
-def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None,
-                theta: Callable[[], float] | None = None, options: dict | None = None) -> RealSensor | None:
-    """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's ClockSync theta); `usb:<i>` | `video:<file>` → the
-    VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
-    if spec == "none":
-        return None
-    if spec in ("emu", "emu-marks") and (fd is None or theta is None):
-        raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
+def _emu_sensor(spec: str, rig: dict, fd: int, theta: Callable[[], float], clock: Callable[[], float]) -> RealSensor:
+    """The emulator's camera on its pipe `fd` (`emu-marks`: the marker rows). Only the emulator's machine loads these modules."""
     from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
 
     cam = Camera(rig)
     if spec == "emu-marks":
         from host.emu.emumarkcam import EmuMarkCam  # the emulator's marker rows; a real machine never loads it  # lazy: defers cv2/numba
 
-        return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
-    if spec == "emu":
-        from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it  # lazy: defers numba
+        return RealSensor(EmuMarkCam(fd, cam, theta, clock), cam, clock)
+    from host.emu.emucam import EmuCam  # the simulator's camera pipe reader; a real machine never loads it  # lazy: defers numba
 
-        return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)  # pyright: ignore[reportArgumentType]
+    return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)
+
+
+def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None, theta: Callable[[], float] | None = None, options: dict | None = None) -> RealSensor | None:
+    """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's ClockSync theta); `usb:<i>` | `video:<file>` → the
+    VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
+    if spec == "none":
+        return None
+    if spec in ("emu", "emu-marks"):
+        if fd is None or theta is None:
+            raise ValueError(f"camera {spec}: needs the emulator's pipe (fd) and the host's clock theta")
+        return _emu_sensor(spec, rig, fd, theta, clock)
+    from hw.camera import Camera  # the simulator's camera model (hw/camera.py), on the camera's own path only  # lazy: defers numba
+
+    cam = Camera(rig)
     from vision import cli  # a video or UVC source loads OpenCV; a camera-less session does not  # lazy: defers cv2/numba
 
     return RealSensor(cli.sensor(spec, cam, clock=clock, **(options or {})), cam, clock)

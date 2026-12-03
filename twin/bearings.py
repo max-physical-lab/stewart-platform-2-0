@@ -37,9 +37,7 @@ BORE_R = (11.0, 11.25)  # seat radius window: Ø22 + print clearance
 SEAT_LEN = (6.95, 7.4)  # mm: a seat holds one 7 mm bearing
 PARALLEL, COAXIAL_MM, TOUCH_MM = 0.9999, 0.05, 0.01
 # joint -> (housing body, the part whose axis names it, or None, child body)
-JOINTS = {"Rc": ("crank_yoke", "crank/shaft", "crank"), "R1": ("crank_yoke", None, "rod"),
-          "Rr": ("rod_yoke", "rod/rod", "rod"), "R2": ("rod_yoke", None, "fork"),
-          "R3": ("mount", None, "fork")}
+JOINTS = {"Rc": ("crank_yoke", "crank/shaft", "crank"), "R1": ("crank_yoke", None, "rod"), "Rr": ("rod_yoke", "rod/rod", "rod"), "R2": ("rod_yoke", None, "fork"), "R3": ("mount", None, "fork")}
 PER_AXIS = 2
 
 
@@ -50,8 +48,7 @@ def load() -> dict[str, Part]:
         raise ValueError(f"{STEP.name}: expected Outer/Inner/Cage solids, got {sorted(parts)}")
     bb = parts["outer"].solid.bounding_box()
     size = np.array([bb.size.X, bb.size.Y, bb.size.Z])
-    if not np.allclose(size, [OD, WIDTH, OD], atol=0.01) or not np.allclose(
-            [bb.center().X, bb.center().Y, bb.center().Z], 0, atol=0.01):
+    if not np.allclose(size, [OD, WIDTH, OD], atol=0.01) or not np.allclose([bb.center().X, bb.center().Y, bb.center().Z], 0, atol=0.01):
         raise ValueError(f"{STEP.name}: outer ring {size} not a 608 about +Y at the origin")
     grams = sum(p.solid.volume for p in parts.values()) * density("bearing") * 1e-3
     if abs(grams / MASS_G - 1) > MASS_TOL:
@@ -106,8 +103,7 @@ def _placed(p: Part, d: np.ndarray, center: np.ndarray, idx: tuple) -> Part:
     x /= np.linalg.norm(x)
     r = np.column_stack([x, d, np.cross(x, d)])
     tr = gp_Trsf()
-    tr.SetValues(r[0, 0], r[0, 1], r[0, 2], center[0], r[1, 0], r[1, 1], r[1, 2], center[1],
-                 r[2, 0], r[2, 1], r[2, 2], center[2])
+    tr.SetValues(r[0, 0], r[0, 1], r[0, 2], center[0], r[1, 0], r[1, 1], r[1, 2], center[1], r[2, 0], r[2, 1], r[2, 2], center[2])
     shape = p.solid.wrapped  # bake its STEP instance location in: the GLB wants CAD coordinates
     tr.Multiply(shape.Location().Transformation())
     moved = BRepBuilderAPI_Transform(shape.Located(TopLoc_Location()), tr, True).Shape()
@@ -121,13 +117,12 @@ def install(parts: list[Part], catalog: dict) -> list[Part]:
     out = list(parts)
     for i in range(len(catalog["legs"])):
         root = f"legs/leg_{i}"
-        body = lambda b: [p for p in parts if names[p.id].startswith(f"{root}/{b}/")]  # noqa: B023
+        body = lambda b: [p for p in parts if names[p.id].startswith(f"{root}/{b}/")]  # noqa: B023 body is called in this iteration of i only (line 131), so root is the current leg
         named = {n: p for p in parts if (n := names[p.id]).startswith(root)}
         found: dict[str, list[dict]] = {}
         for housing in dict.fromkeys(h for h, _, _ in JOINTS.values()):
             joints = [j for j, (h, _, _) in JOINTS.items() if h == housing]
-            ref = {j: cylinder_axes(named[f"{root}/{JOINTS[j][1]}"].solid)[0]
-                   for j in joints if JOINTS[j][1]}
+            ref = {j: cylinder_axes(named[f"{root}/{JOINTS[j][1]}"].solid)[0] for j in joints if JOINTS[j][1]}
             for s in _seats(_bores(body(housing))):
                 j = next((j for j, a in ref.items() if abs(a["dir"] @ s["dir"]) > PARALLEL), None)
                 j = j or next(j for j in joints if j not in ref)
@@ -145,7 +140,5 @@ def install(parts: list[Part], catalog: dict) -> list[Part]:
                     q = _placed(p, s["dir"], center, (i, jk, k))
                     on = child if role == "inner" else housing
                     out.append(q)
-                    catalog["parts"][q.id] = {
-                        "name": f"{root}/{on}/bearing_{j}_{k + 1}_{role}", "color": _srgb(p.color),
-                        "cad_body": p.body, "finish": "bearing", "collide": False}
+                    catalog["parts"][q.id] = {"name": f"{root}/{on}/bearing_{j}_{k + 1}_{role}", "color": _srgb(p.color), "cad_body": p.body, "finish": "bearing", "collide": False}
     return out

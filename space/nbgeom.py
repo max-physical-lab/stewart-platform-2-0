@@ -49,7 +49,8 @@ def spin(R, f, g, h, rr):
         A, B = R[s], R[0]
 
         def m(a, b):  # (A·Bᵀ)[a, b]; called in this iteration only (numba inlines it)
-            return A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]  # noqa: B023
+            return A[a, 0] * B[b, 0] + A[a, 1] * B[b, 1] + A[a, 2] * B[b, 2]  # noqa: B023 m is called only within this iteration of s (A, B rebind each pass; numba inlines it)
+
         v0, v1, v2 = m(2, 1) - m(1, 2), m(0, 2) - m(2, 0), m(1, 0) - m(0, 1)
         sn = math.sqrt(v0 * v0 + v1 * v1 + v2 * v2) / 2
         k = math.atan2(sn, (m(0, 0) + m(1, 1) + m(2, 2) - 1) / 2) / (2 * sn) if sn > 1e-12 else 0.5
@@ -153,9 +154,23 @@ def support(H, lo, hi, n0, n1, n2):
 @njit()
 def work():
     """Scratch for lowest_w and within_w: allocating it per call costs ~50 ns an array."""
-    return (np.empty((NS, 3)), np.empty(NS), np.empty(NS), np.empty(6), np.empty(6), np.empty((2, 3)), np.empty(3),
-            np.empty(27), np.empty(27), np.empty(5), np.empty(5), np.empty((NS, 3)), np.empty((6, 3)),
-            np.empty((6, 3)), np.empty(3))
+    return (
+        np.empty((NS, 3)),
+        np.empty(NS),
+        np.empty(NS),
+        np.empty(6),
+        np.empty(6),
+        np.empty((2, 3)),
+        np.empty(3),
+        np.empty(27),
+        np.empty(27),
+        np.empty(5),
+        np.empty(5),
+        np.empty((NS, 3)),
+        np.empty((6, 3)),
+        np.empty((6, 3)),
+        np.empty(3),
+    )
 
 
 @njit()
@@ -297,10 +312,8 @@ def winding(p, V, F, out):
             ax, ay, az = V[F[f, 0], 0] - p[n, 0], V[F[f, 0], 1] - p[n, 1], V[F[f, 0], 2] - p[n, 2]
             bx, by, bz = V[F[f, 1], 0] - p[n, 0], V[F[f, 1], 1] - p[n, 1], V[F[f, 1], 2] - p[n, 2]
             cx, cy, cz = V[F[f, 2], 0] - p[n, 0], V[F[f, 2], 1] - p[n, 1], V[F[f, 2], 2] - p[n, 2]
-            la, lb, lc = math.sqrt(ax * ax + ay * ay + az * az), math.sqrt(bx * bx + by * by + bz * bz), \
-                math.sqrt(cx * cx + cy * cy + cz * cz)
+            la, lb, lc = math.sqrt(ax * ax + ay * ay + az * az), math.sqrt(bx * bx + by * by + bz * bz), math.sqrt(cx * cx + cy * cy + cz * cz)
             num = ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx)
-            den = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (ax * cx + ay * cy + az * cz) * lb \
-                + (bx * cx + by * cy + bz * cz) * la
+            den = la * lb * lc + (ax * bx + ay * by + az * bz) * lc + (ax * cx + ay * cy + az * cz) * lb + (bx * cx + by * cy + bz * cz) * la
             w += math.atan2(num, den)
         out[n] = w / (2 * math.pi)
