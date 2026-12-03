@@ -40,8 +40,9 @@ def test_a_platform_zero_admitted_after_a_stop_writes(monkeypatch):
     assert len(wrote) == 1
 
 
-def test_the_platform_zero_check_and_its_write_both_run_under_the_runner_lock(monkeypatch):
-    """#200: the Stop check and the write are one step under the runner's lock (the check moved outside it would pass the other tests)."""
+def test_the_platform_zero_check_is_under_the_runner_lock_and_precedes_its_write(monkeypatch):
+    """The Stop precheck (`_precheck`, the admission lock S) runs before the re-zero's first write, and neither runs under R: the write's journal,
+    ORIGIN and store write take no R (#230); the publish takes R through stops.commit, which checks again."""
     seen: list = []
     live = _platform(admitted=0)
     rec = Recorder()
@@ -50,4 +51,4 @@ def test_the_platform_zero_check_and_its_write_both_run_under_the_runner_lock(mo
     live.stops.check = lambda epoch: seen.append(("check", "R" in rec.stack())) or check(epoch)
     monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: seen.append(("write", "R" in rec.stack())) or {"turns": [0] * 6, "rev": 2})
     calwrites.crank_write(live, "zero.apply", dict(MSG), None, None, None)
-    assert seen == [("check", True), ("write", True)], f"the check or the write ran outside the runner's lock: {seen}"
+    assert seen == [("check", False), ("write", False)], f"the precheck did not precede the write, or a step ran under R (#230): {seen}"

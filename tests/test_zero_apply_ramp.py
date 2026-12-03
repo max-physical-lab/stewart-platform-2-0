@@ -13,6 +13,7 @@ import pytest
 
 from host.calrun import calwrites
 from host.cranklevel.rigengine import Engine
+from tests.livestub import stops_for
 
 
 def _engine() -> Any:
@@ -43,14 +44,9 @@ def test_a_zero_apply_admitted_before_a_stop_writes_nothing(monkeypatch):
     wrote: list = []
     monkeypatch.setattr(calwrites, "zero_from_truth", lambda *a, **k: wrote.append(a) or {"turns": [0] * 6})
     e = _engine()
-    stop_epoch = [0]
-
-    def check(epoch):  # (the Stop check the crank path makes under eng.lock: live.stops.check)
-        if epoch != stop_epoch[0]:
-            raise ValueError("a Stop came")
-
-    live = SimpleNamespace(crank=e, admitted_epoch=lambda: 0, stops=SimpleNamespace(check=check))
-    stop_epoch[0] = 1  # a Stop came after the zero.apply was admitted (epoch 0)
+    stops = stops_for(SimpleNamespace(vision=None, session=None))
+    live = SimpleNamespace(crank=e, admitted_epoch=lambda: 0, stops=stops)
+    stops.epoch += 1  # a Stop came after the zero.apply was admitted (epoch 0)
     with pytest.raises(ValueError, match="Stop came"):
         calwrites.crank_write(live, "zero.apply", {"type": "calrun", "legs": [0], "source": "manual", "truth_deg": None}, None, None, None)
     assert wrote == [], "a zero was written by a zero.apply a Stop voided"

@@ -271,6 +271,7 @@ def zero_apply(
     one, or one lost; host/safety/lastpose.py seed).
     Staged (#230): the re-zero runs outside the engine's lock (the tick's); its publish takes the lock, and so does the engine's zero (the
     reference the tick reads) and the trim ramp's drop, in that same section (`_crank_zero_published`)."""
+    _precheck(stops, epoch)  # (before the re-zero's journal, outside R: a zero a Stop voided writes nothing; precheck takes S itself)
     out = zero_from_truth(
         eng.s,
         legs,
@@ -314,6 +315,7 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
     from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
 
     legs = legs_of(msg["legs"])
+    _precheck(live.stops, epoch)  # (before anything is written: a zero a Stop voided writes nothing)
     out = zero_from_truth(
         live.session,
         legs,

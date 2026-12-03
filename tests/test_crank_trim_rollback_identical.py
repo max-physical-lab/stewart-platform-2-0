@@ -25,12 +25,13 @@ def test_a_voided_crank_trim_rolls_the_file_zero_back_byte_for_byte(tmp_path, ca
     def write(base, zero, reason, geom=None, origin=None):
         calls.append(reason)
         doc = real(base, zero, reason, geom, origin)
-        if len(calls) == 1:  # the trim's write: a Stop is admitted while it runs
+        if len(calls) == 1:  # the trim's write: a Stop is admitted DURING it (after the precheck, before the publish, #264)
             stop = {"type": "power", "action": "stop"}
             stops.admit(id(stop), "stop", True, stop, frozenset())
         return doc
 
     monkeypatch.setattr(calwrites, "save_zero", write)
-    res = verb(calwrites.trim, e, 5, 2.0, None, stops, stops.epoch - 1)
+    epoch = stops.epoch  # (the trim is admitted now: the Stop above comes after it, during its write)
+    res = verb(calwrites.trim, e, 5, 2.0, None, stops, epoch)
     assert res["ok"] is False and len(calls) == 2, (res, calls)  # the trim's write, then its undo
     assert calib.load(cal_file).zero == before, "the rollback did not write the zero the file held before the trim"

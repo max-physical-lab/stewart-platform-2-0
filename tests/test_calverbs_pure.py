@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.cal import calib as calibio
 from host.calrun import calreads, calwrites
 from host.contract import verbs
 from host.served import realcmd
@@ -19,9 +20,10 @@ from tests.livestub import session_stub, stops_for
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)
 
 
-def live_in(state: str, out: list):
+def live_in(state: str, out: list, cal=None):
+    """A live for the verbs: the session's machine in `state`, and `cal` (the calibration the session holds: restore adopts into it)."""
     machine = SimpleNamespace(status=lambda: SimpleNamespace(state=state))
-    live = SimpleNamespace(session=session_stub(machine=machine), _out=out.append, crank=None)
+    live = SimpleNamespace(session=session_stub(machine=machine, calib=cal), _out=out.append, crank=None)
     live.stops = stops_for(live)  # the Stop admission the restore's commit reads (a real one, as RealLive builds it)
     live.admitted_epoch = lambda: live.stops.epoch
     return live
@@ -60,11 +62,12 @@ def test_a_read_answers_the_page_with_its_id_and_ok(cal_file):
 def test_restore_is_off_only_and_at_the_rev_the_page_saw(cal_file):
     CalStore(cal_file).update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
     out: list = []
+    held = calibio.load(cal_file)  # (the calibration the session holds: restore adopts the file's rev into it)
     with pytest.raises(ValueError, match="not off"):
-        calwrites.restore(live_in("on", out), {"rev": 1, "expect_rev": 2})
+        calwrites.restore(live_in("on", out, held), {"rev": 1, "expect_rev": 2})
     with pytest.raises(ValueError, match="reload"):
-        calwrites.restore(live_in("off", out), {"rev": 1, "expect_rev": 1})
-    calwrites.restore(live_in("off", out), {"rev": 1, "expect_rev": 2})
+        calwrites.restore(live_in("off", out, held), {"rev": 1, "expect_rev": 1})
+    calwrites.restore(live_in("off", out, held), {"rev": 1, "expect_rev": 2})
     assert CalStore(cal_file).rev() == 3 and CalStore(cal_file).read()["current_ma"] == [1000] * 6
 
 
