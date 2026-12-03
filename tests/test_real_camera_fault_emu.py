@@ -41,6 +41,7 @@ def test_frames_arrive_on_the_tick_from_the_emulators_camera(cam):
 def _unplug(s) -> None:
     """The camera's read fails from now on, and the tick has seen it: each test that needs the fault makes it (xdist's `load` spreads a
     module's tests over workers, each with its own session, so no test may lean on another having run first)."""
+
     def unplugged():
         raise OSError("camera unplugged")
 
@@ -66,7 +67,7 @@ def test_balance_is_refused_while_the_camera_is_down(cam):
     _unplug(cam)
     if cam.status().state != "on":
         on_again(cam)  # (braked at connect: on, so the refusal is the camera's, not power's)
-    live = SimpleNamespace(spec=machsel.parse("emu"), session=cam, rig_kind="platform")
+    live = SimpleNamespace(spec=machsel.parse("emu"), session=cam, rig_kind="platform", stage_max=None)
     with pytest.raises(ValueError, match="camera"):
         realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
     assert cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None  # the link answers: the session is alive (braked at connect: stopped)
