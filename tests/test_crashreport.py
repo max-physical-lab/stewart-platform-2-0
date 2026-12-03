@@ -111,7 +111,11 @@ def test_no_gh_on_the_path_writes_the_report(world):
     only = world["tmp"] / "onlyjq"
     only.mkdir()
     (only / "jq").symlink_to(jq)
-    world["env"]["PATH"] = f"{only}:/usr/bin:/bin"
+    for d in ("/usr/bin", "/bin"):  # the reporter's other tools, every one but gh (the Linux runner has gh in /usr/bin)
+        for entry in os.scandir(d):
+            if entry.name != "gh" and not (only / entry.name).exists():
+                (only / entry.name).symlink_to(entry.path)
+    world["env"]["PATH"] = str(only)
     r = report(world)
     assert r.returncode == 0 and len(reports(world)) == 1, r.stderr
     assert "gh is not on PATH" in r.stderr

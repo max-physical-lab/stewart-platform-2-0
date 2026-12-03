@@ -37,8 +37,14 @@ class Fake:
         bin_dir.mkdir()
         (bin_dir / "aws").write_text(FAKE_AWS)
         (bin_dir / "aws").chmod(0o755)
-        self.env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "FAKE_AWS_DIR": str(self.dir),
-                    "FAKE_AWS_LOG": str(self.log), "SP2_CLOUD_ALERT_EMAIL": "alert@example.invalid"}
+        self.env = {
+            **os.environ,
+            "PATH": f"{bin_dir}:{os.environ['PATH']}",
+            "FAKE_AWS_DIR": str(self.dir),
+            "FAKE_AWS_LOG": str(self.log),
+            "SP2_CLOUD_ALERT_EMAIL": "alert@example.invalid",
+            "SP2_CLOUD_CREDIT_BALANCE_USD": "100",
+        }  # up.sh has no default: the test names its own
 
     def answer(self, key: str, text: str, rc: int | None = None) -> None:
         (self.dir / f"{key}.out").write_text(text)
@@ -50,7 +56,7 @@ class Fake:
         return [r.splitlines() for r in recs if r.strip()]
 
     def find(self, *prefix: str) -> list[list[str]]:
-        return [c for c in self.calls() if c[:len(prefix)] == list(prefix)]
+        return [c for c in self.calls() if c[: len(prefix)] == list(prefix)]
 
 
 def sh(f: Fake, script: str, *args: str, extra: dict | None = None) -> subprocess.CompletedProcess[str]:
@@ -72,6 +78,7 @@ def deploy_overrides(f: Fake) -> list[str]:
 
 
 # -- the park/unpark owner: the template parameter ------------------------------------------------------------------------------
+
 
 def test_down_parks_by_the_maxvcpus_parameter_not_out_of_band(tmp_path):
     f = Fake(tmp_path)
@@ -100,32 +107,44 @@ def test_up_refuses_without_the_alert_address(tmp_path):
 
 # -- the template: job role and spend guard -----------------------------------------------------------------------------------
 
+
 def _template() -> str:
     return (CLOUD / "batch.yaml").read_text()
 
 
 def test_job_role_writes_runs_only_and_reads_bundles_only():
     t = _template()
-    role = t[t.index("  JobRole:"):t.index("  SecurityGroup:")]
+    role = t[t.index("  JobRole:") : t.index("  SecurityGroup:")]
     assert re.search(r"Action: s3:GetObject\n\s+Resource: !Sub \$\{Bucket\.Arn\}/bundles/\*", role), role
     assert re.search(r"Action: s3:PutObject\n\s+Resource: !Sub \$\{Bucket\.Arn\}/runs/\*", role), role
     assert "s3:ListBucket" not in role, "the job never lists the bucket"
     assert "/*\n" not in role.replace("/bundles/*", "").replace("/runs/*", "")
 
 
+def _resource(t: str, name: str) -> str:
+    """The template's resource `name`: its header up to the next resource's header (two-space indent, then the logical id)."""
+    start = t.index(f"\n  {name}:\n") + 1
+    end = re.search(r"\n  [A-Za-z]\w*:\n", t[start:])
+    return t[start:] if end is None else t[start : start + end.start()]
+
+
 def test_spend_guard_is_a_budget_action_on_the_existing_budget():
+    """Two budget actions on the stack's own credit budget: ACTUAL at the guard threshold, FORECASTED at 100 %. Both attach the spend-guard policy."""
     t = _template()
-    action = t[t.index("  SpendGuard:"):t.index("\nOutputs:")]
-    assert "Type: AWS::Budgets::BudgetsAction" in action
-    assert "BudgetName: sp2-monthly-30usd" in action
-    assert "ActionType: APPLY_IAM_POLICY" in action and "ApprovalModel: AUTOMATIC" in action
-    assert "NotificationType: ACTUAL" in action
-    assert "ActionThreshold:\n        Type: PERCENTAGE\n        Value: 100" in action
-    deny = t[t.index("  SpendGuardPolicy:"):t.index("  BudgetActionRole:")]
+    assert "BudgetName: mpl-credit-guard" in _resource(t, "CreditBudget")
+    for name, notification, threshold in (("SpendGuardActionActual", "ACTUAL", "!Ref GuardThresholdPercent"), ("SpendGuardActionForecast", "FORECASTED", "100")):
+        action = _resource(t, name)
+        assert "Type: AWS::Budgets::BudgetsAction" in action, name
+        assert "BudgetName: !Ref CreditBudget" in action, name
+        assert "ActionType: APPLY_IAM_POLICY" in action and "ApprovalModel: AUTOMATIC" in action, name
+        assert f"NotificationType: {notification}" in action, name
+        assert f"ActionThresholdValue: {threshold}" in action, name
+    deny = t[t.index("  SpendGuardPolicy:") : t.index("  BudgetActionRole:")]
     assert "Effect: Deny" in deny and "ec2:RunInstances" in deny and "batch:SubmitJob" in deny
 
 
 # -- fetch: refuse what is not a finished job's complete output ------------------------------------------------------------------
+
 
 def cloud_fetch(f: Fake, repo: Path) -> subprocess.CompletedProcess[str]:
     env = {**f.env, "SP2_CLOUD_REPO": str(repo)}
@@ -140,9 +159,17 @@ def fetch_repo(tmp: Path) -> Path:
 
 
 def stack_answers(f: Fake) -> None:
-    f.answer("cloudformation_describe-stacks", json.dumps([
-        {"OutputKey": "BucketName", "OutputValue": "b"}, {"OutputKey": "JobQueue", "OutputValue": "q"},
-        {"OutputKey": "JobDefinition", "OutputValue": "d"}, {"OutputKey": "ComputeEnvironment", "OutputValue": "ce"}]))
+    f.answer(
+        "cloudformation_describe-stacks",
+        json.dumps(
+            [
+                {"OutputKey": "BucketName", "OutputValue": "b"},
+                {"OutputKey": "JobQueue", "OutputValue": "q"},
+                {"OutputKey": "JobDefinition", "OutputValue": "d"},
+                {"OutputKey": "ComputeEnvironment", "OutputValue": "ce"},
+            ]
+        ),
+    )
 
 
 @pytest.mark.parametrize("status", ["RUNNING", "RUNNABLE", "STARTING"])

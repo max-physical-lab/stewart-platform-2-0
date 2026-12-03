@@ -7,7 +7,7 @@ import time
 from functools import partial
 from pathlib import Path
 
-from tests.lane_harness import env as lane_env
+from tests.lane_harness import env as lane_env, lockf_shim
 from tests.waiting import path_appears
 from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 
@@ -19,7 +19,6 @@ PLAT = ROOT / "tools" / "plat.sh"
 KB_GB = 1048576
 
 
-
 def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:
     out = subprocess.run(["sh", str(LANE), "--room", "-m", gb, str(n)], env=e, capture_output=True, text=True, timeout=30).stdout.split()
     keys = ("fit", "score", "p", "gb", "n", "N", "spare", "queued", "unreal", "avail", "swapping")
@@ -28,8 +27,7 @@ def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:
 
 
 def job(tmp: Path, e: dict, n: int = 1, gb: str = "0.25") -> subprocess.Popen[str]:
-    p = subprocess.Popen(["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"], env=e,
-                         stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"], env=e, stderr=subprocess.PIPE, text=True)
     path_appears(tmp / f"up{n}", 20)
     return p
 
@@ -94,6 +92,7 @@ def fake_top(tmp: Path, rows: str) -> dict:
     (tmp / "bin" / "top").write_text(f"#!/bin/sh\necho x >> {tmp}/top-calls\ncat {tmp}/top-out\n")
     (tmp / "bin" / "top").chmod(0o755)
     (tmp / "top-out").write_text(rows)
+    lockf_shim(tmp / "bin")  # SP2_PLAT_OS=darwin below makes the lane name lockf(1)
     return {"PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_OS": "darwin"}
 
 
@@ -156,7 +155,7 @@ def test_an_unreadable_process_list_is_fit_3_score_99_and_run_sh_reads_and_names
         for name in ("room", "shortof"):  # the two functions as the file has them (run.sh itself is not sourceable: it places the job)
             start_i = next(i for i, line in enumerate(run_sh) if line.startswith(f"{name}() {{"))
             end_i = run_sh.index("}", start_i + 1)  # (a function's closing brace is its own line)
-            funcs.append("\n".join(run_sh[start_i:end_i + 1]))
+            funcs.append("\n".join(run_sh[start_i : end_i + 1]))
         script = "\n".join(funcs) + '\nroom l "$RAW"; echo "$l_fit|$l_score|$l_gb"; shortof "$l_fit" "$l_score"\n'
         out = subprocess.run(["bash", "-c", script], env=os.environ | {"RAW": raw}, capture_output=True, text=True, timeout=30).stdout
         fit_score_gb, phrase = out.strip().splitlines()[0], out.strip().splitlines()[-1]

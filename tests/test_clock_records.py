@@ -13,6 +13,7 @@ import pytest
 
 from host.link import clockfile
 from host.link.clockfile import Records
+from tests.waiting import wait_until
 
 
 def _file(tmp_path, n: int = 8) -> str:
@@ -27,27 +28,31 @@ def test_a_reader_never_sees_a_writers_record_torn(tmp_path):
     writer, reader = Records(path, 8), Records(path, 8)
     stop = threading.Event()
     failures: list = []
+    counts = {"written": 0, "refused": 0, "checked": 0}  # a refused write is the contract (write returns False past its wait): counted, not a failure
 
     def write() -> None:
         k = 0
         while not stop.is_set():
             k += 1
-            if not writer.write(4, (float(k), 2.0 * k, 3.0 * k)):
-                failures.append("write refused")
+            counts["written" if writer.write(4, (float(k), 2.0 * k, 3.0 * k)) else "refused"] += 1
 
     def read() -> None:
         while not stop.is_set():
             _, a, b, c = reader.read(4)  # (a = k, b = 2k, c = 3k for the k of one write)
-            if a and (b != 2.0 * a or c != 3.0 * a):
-                failures.append((a, b, c))
+            if a:
+                counts["checked"] += 1
+                if b != 2.0 * a or c != 3.0 * a:
+                    failures.append((a, b, c))
 
     threads = [threading.Thread(target=write), threading.Thread(target=read)]
     for t in threads:
         t.start()
-    time.sleep(1.0)
-    stop.set()
-    for t in threads:
-        t.join()
+    try:
+        wait_until(lambda: counts["written"] >= 2000 and counts["checked"] >= 2000 and not failures, 120, "2000 writes and 2000 checked reads (a hang guard: the loop ends on the counts)")
+    finally:
+        stop.set()
+        for t in threads:
+            t.join()
     assert not failures, failures[:5]
 
 

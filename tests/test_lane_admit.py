@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.lane_harness import lockf_shim
 from tests.test_lane_mem_watchdog import LANE, ROOT, WHERE, env, hold, job_pids
 from tests.waiting import wait_until
 
@@ -23,6 +24,7 @@ def shims(tmp: Path) -> str:
     d.mkdir()
     (d / "sysctl").write_text("#!/bin/sh\necho 1\n")
     (d / "vm_stat").write_text("#!/bin/sh\necho 'Swapouts: 0.'\n")
+    lockf_shim(d)  # SP2_PLAT_OS=darwin makes the lane name lockf(1)
     for f in d.iterdir():
         f.chmod(0o755)
     return f"{d}:{os.environ['PATH']}"
@@ -32,8 +34,9 @@ def test_two_waiters_that_each_fit_are_not_both_admitted(tmp_path):
     """8 slots, two 1-slot jobs: each fits the slots, and 2.7 GB available less its 0.5 GB stays over the 2 GB floor; both together would not
     (the first's 0.5 GB is charged, not held yet). Started together, one runs and the other waits for it: without the admission lock both
     scanned, both slept in plat_swapping, both passed."""
-    e = env(tmp_path, 8, SP2_PLAT_AVAIL_GB="2.7", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", SP2_LANE_GB="0.5",
-            PATH=shims(tmp_path))  # (0.5 GB a process: lane.sh's default is 1 GB when the checkout has plant/visual.py, which fits nothing here)
+    e = env(
+        tmp_path, 8, SP2_PLAT_AVAIL_GB="2.7", SP2_PLAT_SWAPPING="", SP2_PLAT_OS="darwin", SP2_LANE_FLOOR_GB="2", SP2_LANE_GB="0.5", PATH=shims(tmp_path)
+    )  # (0.5 GB a process: lane.sh's default is 1 GB when the checkout has plant/visual.py, which fits nothing here)
     ps, errs_f = [], {}
     for n in "ab":  # (stderr to a file: the waiter's own scan says it waited, and that is what is waited for below)
         errs_f[n] = tmp_path / f"err_{n}"

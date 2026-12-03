@@ -28,6 +28,7 @@ def make():
         g = FakeG474(**kw)
         made.append(g)
         return g
+
     yield make
     for g in made:
         g.close()
@@ -65,8 +66,7 @@ def test_a_silent_g474_is_a_loss_within_a_few_timeouts(make):
 @pytest.fixture
 def g474_process():
     """A scripted G474 in its own process (it does not share this process's GIL, as the real one does not): its pty device."""
-    proc = subprocess.Popen([sys.executable, "-m", "tests.fake_g474_proc", "800"], stdout=subprocess.PIPE, text=True,
-                            cwd=Path(__file__).resolve().parent.parent)
+    proc = subprocess.Popen([sys.executable, "-m", "tests.fake_g474_proc", "800"], stdout=subprocess.PIPE, text=True, cwd=Path(__file__).resolve().parent.parent)
     assert proc.stdout is not None
     device = proc.stdout.readline().strip()
     assert device.startswith("/dev/"), device
@@ -80,8 +80,7 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
     to 0.5 ms for this; the reader gets the GIL back that fast, so the 50 ms timeout holds and no write sticks."""
     clock = Clock()
     device = g474_process
-    m = RealMachine(lambda: FdTransport(os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)), IDENTITY, clock,
-                    EventLog(clock=clock), link_timeout=LINK_TIMEOUT).open()
+    m = RealMachine(lambda: FdTransport(os.open(device, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)), IDENTITY, clock, EventLog(clock=clock), link_timeout=LINK_TIMEOUT).open()
     old = sys.getswitchinterval()
     sys.setswitchinterval(5e-4)
     stop = threading.Event()
@@ -91,6 +90,7 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
         while not stop.is_set():
             for i in range(20000):
                 x += i * i
+
     burners = [threading.Thread(target=burn, daemon=True) for _ in range(2)]
     try:
         m.power("enable")
@@ -98,8 +98,8 @@ def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g4
         with Sender(m) as snd:
             for b in burners:
                 b.start()
-            end, faults = time.monotonic() + 3.0, 0
-            while time.monotonic() < end:
+            faults, end = 0, time.monotonic() + 120  # a hang guard: the loop ends on the count, not on a clock (a slow runner sends fewer in 3 s)
+            while m.stats["sent"] <= 1500 and time.monotonic() < end:
                 faults += m.status().state == "fault"
                 time.sleep(0.001)
         stop.set()

@@ -20,6 +20,8 @@ def reply(gate, kind):
     for m in gate.poll():
         if m[0] == kind:
             return m
+        if m[:2] == ("error", "wall"):  # the warm-bound note (a first walk slower than the test's 0.5 s bound): said, not a failure
+            continue
         if m[0] == "error":
             raise AssertionError(m)
     return None
@@ -79,7 +81,7 @@ def test_a_child_that_stops_answering_is_killed_and_said_and_the_next_start_is_a
         pid = child.pid
         os.kill(pid, signal.SIGSTOP)
         g.stream([5, -3, 34, 2, -1, 3])
-        err = first_value(lambda: next((m for m in g.poll() if m[0] == "error"), None), 30, "the hung child's error")
+        err = first_value(lambda: next((m for m in g.poll() if m[:2] == ("error", "gate")), None), 30, "the hung child's error")
         assert err[:2] == ("error", "gate") and "did not answer" in err[2], err
         assert g.proc is None and not g.walking
         with pytest.raises(ProcessLookupError):  # reaped: no child left stopped

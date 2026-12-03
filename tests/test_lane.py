@@ -10,26 +10,24 @@ from pathlib import Path
 
 import pytest
 
-from tests.lane_harness import env as lane_env, stderr
+from tests.lane_harness import env as lane_env, ram_gb, stderr
 
 env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
-from tests.waiting import path_appears
+from tests.waiting import path_appears, wait_until
 from tests.lane_harness import queued, reaped, rounds  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE = ROOT / "tools" / "lane.sh"
 
 
-
 def lane(tmp: Path, slots: int, n: int, cmd: str, **kw) -> subprocess.Popen[str]:
     """n processes of half a GB: n slots."""
-    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots, SP2_LANE_GB="0.5"),
-                            stderr=subprocess.PIPE, text=True, **kw)
+    return subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", cmd], env=env(tmp, slots, SP2_LANE_GB="0.5"), stderr=subprocess.PIPE, text=True, **kw)
 
 
 def test_a_narrow_job_runs_beside_a_wide_one_and_a_wide_one_waits(tmp_path):
     go = tmp_path / "go"
-    wide = lane(tmp_path, 3, 2, f'echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done')
+    wide = lane(tmp_path, 3, 2, f"echo $SP2_WORKERS > {tmp_path}/w1; while [ ! -e {go} ]; do sleep 0.05; done")
     path_appears(tmp_path / "w1", 10)
     narrow = lane(tmp_path, 3, 1, f"echo $SP2_WORKERS > {tmp_path}/n1")
     assert narrow.wait(10) == 0, stderr(narrow)  # the third slot: no wait behind the wide job
@@ -46,8 +44,7 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     """Queued first, a 2-slot job gets the slots as they free; a 1-slot job queued later does not
     take the one slot that frees first."""
     go1, go2 = tmp_path / "go1", tmp_path / "go2"
-    held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"),
-            lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
+    held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"), lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
     path_appears(tmp_path / "a", 10)
     path_appears(tmp_path / "b", 10)
     wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
@@ -62,12 +59,16 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     assert (tmp_path / "x").exists() and not list((tmp_path / "lane" / "queue").iterdir())
 
 
-@pytest.mark.parametrize(("args", "slots", "label"), [
-    (["-m", "1.5", "1"], 3, "1 × 1.5 GB"), (["-m", "0.75", "1"], 2, "1 × 0.75 GB"),  # rounded up
-    (["-m", "2", "3"], 12, "3 × 2 GB")])
+@pytest.mark.parametrize(
+    ("args", "slots", "label"),
+    [
+        (["-m", "1.5", "1"], 3, "1 × 1.5 GB"),
+        (["-m", "0.75", "1"], 2, "1 × 0.75 GB"),  # rounded up
+        (["-m", "2", "3"], 12, "3 × 2 GB"),
+    ],
+)
 def test_gb_per_process_sets_the_slots(tmp_path, args, slots, label):
-    r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=env(tmp_path, 20),
-                       capture_output=True, text=True)
+    r = subprocess.run(["sh", str(LANE), *args, "sh", "-c", "echo $SP2_WORKERS"], env=env(tmp_path, 20), capture_output=True, text=True)
     assert r.returncode == 0 and r.stdout.strip() == args[2], r.stderr
     assert f"lane: {slots} of 20 slots ({label})" in r.stderr
 
@@ -86,8 +87,7 @@ def test_the_callers_checkout_sets_the_default(tmp_path):
     bare.mkdir()
     has = subprocess.run(["git", "cat-file", "-e", "HEAD:plant/visual.py"], cwd=ROOT).returncode == 0
     for cwd, gb in ((ROOT, 1 if has else 3), (old, 3), (bare, 3)):
-        r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20), cwd=cwd,
-                           capture_output=True, text=True)
+        r = subprocess.run(["sh", str(LANE), "2", "true"], env=env(tmp_path, 20), cwd=cwd, capture_output=True, text=True)
         assert r.returncode == 0 and f"lane: {4 * gb} of 20 slots (2 × {gb} GB)" in r.stderr, (cwd, r.stderr)
 
 
@@ -99,7 +99,7 @@ def test_the_jobs_exit_status(tmp_path, code, want):
 @pytest.mark.parametrize("reserve", [None, "6", "10"])
 def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
     """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap (oscar's own cap, SP2_OSCAR_SLOTS, is lifted)."""
-    ram = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True).stdout) // 2**30
+    ram = ram_gb()
     want = max(2 * (ram - int(reserve or 4)), 2)
     e = {k: v for k, v in env(tmp_path, 0, SP2_LANE_GB="0.5").items() if k != "SP2_LANE_SLOTS"} | {"SP2_OSCAR_UNCAPPED": "1"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
     r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
@@ -120,8 +120,7 @@ def test_a_lane_inside_a_lane_job_runs_in_its_grant_with_no_second_admission(tmp
     a job (SP2_LANE_HELD) lane.sh runs at once, clamped to the parent's slots: here the lane is full (the parent holds all 4)."""
     inner = f"sh {LANE} -m 2.9 2 sh -c 'echo inner $SP2_WORKERS $SP2_LANE_HELD'"
     e = env(tmp_path, 4)
-    r = subprocess.run(["sh", str(LANE), "-m", "1", "2", "sh", "-c", f"echo outer $SP2_LANE_HELD; {inner}"], env=e, capture_output=True,
-                       text=True, timeout=60)
+    r = subprocess.run(["sh", str(LANE), "-m", "1", "2", "sh", "-c", f"echo outer $SP2_LANE_HELD; {inner}"], env=e, capture_output=True, text=True, timeout=60)
     assert r.returncode == 0 and r.stdout.split("\n")[:2] == ["outer 4", "inner 1 4"], (r.stdout, r.stderr)
     assert "inside a lane job's grant (4 slots)" in r.stderr and "waiting" not in r.stderr
 
@@ -139,18 +138,19 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
     avail = tmp_path / "avail"
     avail.write_text("2.5\n")
-    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail),
-                                   "SP2_LANE_MEMHINT_S": "1"}  # the long-wait hint after 1 s (300)
-    job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e,
-                                     stderr=subprocess.PIPE, text=True)
+    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail), "SP2_LANE_MEMHINT_S": "1"}  # the long-wait hint after 1 s (300)
+    job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e, stderr=subprocess.PIPE, text=True)
     one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
     assert one.wait(10) == 0 and (tmp_path / "ran1").exists(), stderr(one)
-    two = job(2)
-    rounds(queued(tmp_path, two, 2))  # a few looks at the memory
+    # stderr to a file: the hint is waited for, not counted in rounds (a round that admits the job would race the hint's own round)
+    err_file = tmp_path / "err2"
+    two = subprocess.Popen(["sh", str(LANE), "2", "sh", "-c", f"touch {tmp_path}/ran2"], env=e, stderr=err_file.open("w"), text=True)
+    queued(tmp_path, two, 2)
+    wait_until(lambda: "still waiting for memory after" in err_file.read_text(), 30, "the memory hint, one round past the 1 s hint interval")
     assert two.poll() is None and not (tmp_path / "ran2").exists(), "admitted with 2.5 GB available and a 2 GB floor"
     avail.write_text("3.0\n")
     assert two.wait(10) == 0 and (tmp_path / "ran2").exists()
-    err = stderr(two)
+    err = err_file.read_text()
     assert err.count("lane: waiting for memory") == 1 and "2.5 GB available" in err, err
     assert err.count("still waiting for memory after") == 1 and "/usr/bin/time -l" in err, err  # once, with how to measure -m
     assert not list((tmp_path / "lane" / "queue").iterdir())
@@ -171,8 +171,7 @@ def test_a_job_waits_while_the_machine_pages_whatever_is_available(tmp_path):
     assert err.count("the machine is paging") == 1, err
 
 
-@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"],
-                                  ["-m", "1"], ["-m", "x", "1", "true"], ["-m", "0", "1", "true"]])
+@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"], ["-m", "0", "1", "true"]])
 def test_usage(tmp_path, args):
     """Bad arguments."""
     r = subprocess.run(["sh", str(LANE), *args], env=env(tmp_path, 2, SP2_LANE_GB="1"), capture_output=True)

@@ -12,7 +12,7 @@ import threading
 import time
 from pathlib import Path
 
-from tests.lane_harness import env as lane_env, reaped  # noqa: F401 — autouse: lanes torn down at the end
+from tests.lane_harness import env as lane_env, lockf_shim, reaped  # noqa: F401 — autouse: lanes torn down at the end
 
 ROOT = Path(__file__).resolve().parent.parent
 FELIX_RUN = ROOT / "tools" / "felix-run.sh"
@@ -27,7 +27,7 @@ case $last in *"-- 'start'"*) if [ -e "$FAKE_SSH_DROP_START" ]; then sh -c "$las
 cd "$HOME" || exit 1  # a remote shell starts in the home directory
 exec sh -c "$last"
 """
-TICKS = 'i=1; while [ $i -le {n} ]; do echo tick $i; sleep 0.2; i=$((i+1)); done'
+TICKS = "i=1; while [ $i -le {n} ]; do echo tick $i; sleep 0.2; i=$((i+1)); done"
 
 
 class Sandbox:
@@ -43,12 +43,21 @@ class Sandbox:
             subprocess.run(["git", "clone", "-q", "--local", str(ROOT), str(dest)], check=True)
         (self.bin / "ssh").write_text(SSH_STUB)
         (self.bin / "ssh").chmod(0o755)
+        lockf_shim(self.bin)  # the fake felix's lockf(1) (felix-lib.sh takes the job's lock with it)
         (tmp / "avail").write_text("12.0\n")
-        self.env = lane_env(tmp, "8", SP2_PLAT_AVAIL_FILE=str(tmp / "avail"), SP2_FELIX_HEARTBEAT_S="100000",
-                            SP2_ATTACH_GIVEUP_S="20", TMPDIR=str(tmp / "tmp"), HOME=str(self.home),
-                            PATH=f"{self.bin}:{os.environ['PATH']}", FAKE_VENV=str(tmp / "venv"),
-                            FAKE_SSH_DOWN=str(tmp / "ssh-down"),
-                            FAKE_SSH_DROP_START=str(tmp / "drop-start"))
+        self.env = lane_env(
+            tmp,
+            "8",
+            SP2_PLAT_AVAIL_FILE=str(tmp / "avail"),
+            SP2_FELIX_HEARTBEAT_S="100000",
+            SP2_ATTACH_GIVEUP_S="20",
+            TMPDIR=str(tmp / "tmp"),
+            HOME=str(self.home),
+            PATH=f"{self.bin}:{os.environ['PATH']}",
+            FAKE_VENV=str(tmp / "venv"),
+            FAKE_SSH_DOWN=str(tmp / "ssh-down"),
+            FAKE_SSH_DROP_START=str(tmp / "drop-start"),
+        )
 
     def records(self) -> list[Path]:
         return sorted((self.home / "sp2-state" / "runs").glob("*"))
@@ -81,8 +90,7 @@ def until(pred, t: float = 60.0) -> None:
 
 
 def start_client(s: Sandbox, cmd: str) -> tuple[subprocess.Popen, Out]:
-    p = subprocess.Popen(["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env,
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    p = subprocess.Popen(["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     return p, Out(p)
 
 
@@ -126,7 +134,7 @@ def test_sigterm_to_the_client_kills_the_job_group_and_its_worktree(tmp_path):
     p, _out = start_client(s, TICKS.format(n=300))
     until(lambda: mirror_has(s, b"tick 3\n"))
     p.send_signal(signal.SIGTERM)
-    assert p.wait(60) == 143, (p.stderr.read() if p.stderr else "")
+    assert p.wait(60) == 143, p.stderr.read() if p.stderr else ""
     (rec,) = s.records()
     assert (rec / "rc").read_text().strip() == "143"
     assert (rec / "collected").exists()
@@ -162,7 +170,8 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
     home = tmp_path / "home"
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
     env = {**os.environ, "HOME": str(home)}
-    subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "",
-                    cmd, "true", "", ""], check=True, env=env, capture_output=True, text=True)
+    subprocess.run(
+        ["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "", cmd, "true", "", ""], check=True, env=env, capture_output=True, text=True
+    )
     meta = subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"], check=True, env=env, capture_output=True, text=True).stdout
     assert json.loads(meta)["cmd"] == cmd

@@ -1,6 +1,7 @@
 """The helpers the tests/test_lane*.py share: a lane's stderr, a poll for a file a job made, and the reaper of what a test's lane left."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -10,6 +11,24 @@ from tests.waiting import first_value, wait_until
 
 ROOT = Path(__file__).resolve().parent.parent
 LANE_LIB = ROOT / "tools" / "lane-lib.sh"
+PLAT = ROOT / "tools" / "plat.sh"
+LOCKF = ROOT / "tools" / "lockf.sh"
+
+
+def lockf_shim(bin_dir: Path) -> None:
+    """Puts a lockf(1) in `bin_dir` when the host has none (the Linux runner): tools/lockf.sh's Linux branch, the lock every tool takes
+    where it names lockf. A host with its own lockf(1) keeps it: nothing is written there. The tests that fake a Darwin host
+    (SP2_PLAT_OS=darwin) or a remote felix need it; the Linux branch is forced here so the shim cannot call itself."""
+    if shutil.which("lockf") is not None:
+        return
+    shim = bin_dir / "lockf"
+    shim.write_text(f'#!/bin/sh\nSP2_PLAT_OS=linux exec sh "{LOCKF}" "$@"\n')
+    shim.chmod(0o755)
+
+
+def ram_gb() -> int:
+    """This host's RAM in whole GB, read the way the lane reads it (tools/plat.sh plat_memgb: sysctl on a Mac, /proc/meminfo on Linux)."""
+    return int(subprocess.run(["sh", "-c", f'. "{PLAT}"; plat_memgb'], capture_output=True, text=True, check=True).stdout)
 
 
 def run_marker() -> str:
@@ -27,8 +46,7 @@ def env(tmp: Path, slots: int | str | None = None, **extra: str) -> dict:
     """The environment of a lane.sh run under `tmp`, the base of every lane test (`extra` wins). It runs THIS lane.sh
     (MAIN), with its lane dir under `tmp`; the machine is not swapping (the real memory gate has its own tests); the
     lane does not ramp (its tests do not wait for one)."""
-    e = inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_PLAT_SWAPPING": "0",
-                           "SP2_LANE_RAMP_S": "0"}
+    e = inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_PLAT_SWAPPING": "0", "SP2_LANE_RAMP_S": "0"}
     if slots is not None:
         e["SP2_LANE_SLOTS"] = str(slots)
     return e | extra
@@ -60,8 +78,7 @@ def stderr(p: subprocess.Popen[str]) -> str:
 
 def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:
     """The queue ticket of lane job `p` (asking for `n` slots), once it is queued: lane.sh names it <key>-<pid>-<n>."""
-    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10,
-                       f"job {p.pid} to queue")
+    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10, f"job {p.pid} to queue")
 
 
 def _mtime(t: Path):
