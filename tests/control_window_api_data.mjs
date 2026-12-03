@@ -41,7 +41,7 @@ export const SNAPSHOT = {
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
-  'script': ['cancel:function', 'configure:function', 'failed:function', 'frame:function', 'mini:object', 'root:object'],
+  'script': ['cancel:function', 'configure:function', 'failed:function', 'forget:function', 'frame:function', 'mini:object', 'root:object'],
   'shadow': ['status:object', 'frame:function', 'hello:function', 'refused:function', 'sample:function'],
   'sw': ['lock:function', 'retitle:function', 'root:object', 'show:function'],
   'timeline': ['home:function', 'limits:function', 'update:function'],
@@ -284,6 +284,7 @@ export const UNITS = {
     'refusals.forget',
     'inflight.clear',
     'now.alert',
+    'clearStatus',
     'script.configure',
     'pose.home',
     'timeline.home',
@@ -381,9 +382,15 @@ export const UNITS = {
     'now.alert',
   ],
   'refit': [],
+  'clearStatus': [
+    'W.values',
+    'w.status.clear',
+    'script.forget',
+  ],
   'forgetHost': [
     'lease.forget',
     'power.forget',
+    'clearStatus',
     'store.setLease',
   ],
   'return': [

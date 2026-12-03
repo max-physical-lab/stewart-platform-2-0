@@ -80,6 +80,8 @@ export function scriptCard(send, gate = openGate(), reason) {
       }
     },
     failed, // this page's Run or Stop, refused
+    // a host went away or a new session said hello: the Run this page started is the old session's, and its refusal is stale (#241)
+    forget: () => { mine = null; status.set(''); },
     // a mode change: nothing runs
     cancel: () => { mine = null; inflight.drop('script'); status.set(''); },
   };

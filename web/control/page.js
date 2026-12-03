@@ -1,4 +1,4 @@
-// Size: 283 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 285 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -190,8 +190,10 @@ export function build(app, link, first) {
   const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() }); refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
   // The page's per-host state, cleared in one place: when the line goes away (down) the lease and the power are the last session's, not
-  // the next host's (#245). Each hello then sets them from its own message (the bus's lease and power steps).
-  const forgetHost = () => { lease.forget(); power.forget(); store.setLease(null); };
+  // the next host's, and no window keeps a status line (a refusal, a thrown ValueError) from the old session (#245, #241). Each hello
+  // then sets the lease and the power from its own message (the bus's lease and power steps), and the forget step clears the rest.
+  const clearStatus = () => { for (const w of W.values()) w.status.clear(); script.forget(); };
+  const forgetHost = () => { lease.forget(); power.forget(); clearStatus(); store.setLease(null); };
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
@@ -205,7 +207,7 @@ export function build(app, link, first) {
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
     pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
     tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow }) }, // Components
-    forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); } }, // a stopped session's alarm ends with the new one
+    forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); clearStatus(); } }, // a stopped session's alarm ends with the new one
     stage: { hello: (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
     'sim-windows': { hello: (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode

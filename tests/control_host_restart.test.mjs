@@ -17,6 +17,8 @@ const { makeLink } = await import('../web/control/link.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
 const { createGate } = await import('../web/control/gate/gate.js');
+const { scriptCard } = await import('../web/control/scriptcard.js');
+const { reasonSlot } = await import('../web/control/notice/index.js');
 const F = (holder, ttl = 5, who = null) => ({ lease: { holder, who, ttl } });
 const isClaim = (m) => m.type === 'claim';
 
@@ -75,3 +77,12 @@ test('the power card: a host restart clears the state the old session showed unt
   assert.equal(word(), 'off');
 });
 
+test('the Script card: a refusal of the old session is forgotten at the restart', () => {
+  const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));
+  const card = scriptCard(() => {}, gate, reasonSlot().lane(2, { visible: () => true }));
+  card.configure({ sway: 'Sway' });
+  card.failed('ValueError: the old host');
+  assert.match(card.root.textContent, /ValueError: the old host/);
+  card.forget();
+  assert.doesNotMatch(card.root.textContent, /ValueError/);
+});
