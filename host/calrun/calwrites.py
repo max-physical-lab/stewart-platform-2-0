@@ -11,6 +11,7 @@ The bounds of a verb's numbers (|deg| <= 2, the working current's range) are the
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from functools import partial
 from types import SimpleNamespace
 
@@ -163,7 +164,7 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
 UNDO_TRIES, UNDO_WAIT = 40, 0.25  # an undo waits for the store's lock as a write does (~10 s in all)
 
 
-def _undo(eng: Engine, what: str, write) -> calmodel.Calib:
+def _undo[T](eng: Engine, what: str, write: Callable[[], T]) -> T:
     """The undo of a write a Stop voided (#209): a store write of its own, retried while the store's lock is busy. When it cannot be written,
     the file keeps the voided value: the machine is held (Enable refused until the calibration is reloaded) and the answer says so. It never
     answers 'retry': the voided value is on disk, and a retry of the command would stack on it."""

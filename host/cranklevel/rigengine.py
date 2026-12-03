@@ -203,7 +203,7 @@ class Engine:
     on_install = None  # the served rig's install hook (realbuild.attach: the Stop's freeze thaws through it); None: nothing thaws
     # The Stop admission, as the served rig wires it (realbuild.attach): an Enable checks it (round 19 #219). None: no served admission (tests).
     stop_epoch: Callable[[], int] | None = None  # () -> int: the Stop count now
-    check_stop = None  # (epoch) -> None: ValueError if a Stop came since that count
+    check_stop: Callable[[int], None] | None = None  # (epoch) -> None: ValueError if a Stop came since that count
     stop_pending: Callable[[], bool] | None = None  # () -> bool: a Stop is admitted but not yet applied
     # The attributes an Engine owns, declared here so a new one is a decision (tests/test_crank_install_choke.py checks every write under host/ against
     # these two lists). DRIVE_STATE: an install writes a value into these, a stop or a release clears them; each write goes through an enumerated
