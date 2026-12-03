@@ -41,7 +41,7 @@ class Fit:
     c_brk: float
     td: np.ndarray  # (6,) s
     gamma: np.ndarray  # (6,) rad/s²
-    sd: dict  # 1σ of kp, kv, c_acc, c_brk (and td, gamma arrays)
+    sd: dict  # 1σ of kp, kv, c_acc (and td, gamma arrays); c_brk is held, so it has none
     rms: np.ndarray  # (6,) rad (motor): each leg's residual
 
     def j0(self, j0_nom: float, jr: float) -> float:
@@ -134,12 +134,13 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     """All six legs of a Run (host/tapes/runlog.py) of the `excite` stream; ratio: the gear ratio N. Two stages, because the big
     squares' transients (ceilings, speed cap) are modelled to ~0.07 rad of motor while the multisine's linear response is
     to 0.002: fitted together, kp and kv are bent to the big squares (kv 3–4× off). (1) kp, kv, td, γ on the multisine
-    only (the ceilings are not reached: c = 1); (2) the ceilings' scales c_acc, c_brk (and td, γ) on the whole stream,
-    kp and kv held."""
+    only (the ceilings are not reached: c = 1); (2) the acceleration ceiling's scale c_acc (and td, γ) on the whole stream,
+    kp and kv held. c_brk is held at its nominal 1.0: its column of the Jacobian is singular (the sd is NaN), and on identical
+    data the free fit wandered 0.45–4.1 between two machines, which moved c_acc and so J0 by 1.4 % (#307)."""
     pr = Problem(run, ratio, vdc, rpm, start)
     n = pr.n
     lin = np.r_[0, 1, np.arange(4, 4 + 2 * n)]
-    ceil = np.r_[2, 3, np.arange(4, 4 + 2 * n)]
+    ceil = np.r_[2, np.arange(4, 4 + 2 * n)]
     pr.w = (pr.t - run.tick_t[0] < T_MULTI).astype(float)
     x, sd1, _ = _solve(pr, pr.x0, lin)
     pr.w = np.ones(len(pr.t))
@@ -147,7 +148,7 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
     cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
     rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
     kp, kv, c_acc, c_brk = (float(v) for v in x[:4])
-    return Fit(kp, kv, c_acc, c_brk, x[4 : 4 + n], x[4 + n :], {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "c_brk": sd2[1], "td": sd2[2 : 2 + n], "gamma": sd2[2 + n :]}, rms)
+    return Fit(kp, kv, c_acc, c_brk, x[4 : 4 + n], x[4 + n :], {"kp": sd1[0], "kv": sd1[1], "c_acc": sd2[0], "td": sd2[1 : 1 + n], "gamma": sd2[1 + n :]}, rms)
 
 
 # What the joint fit allows each source for (log-sd, relative): the multisine's kp, kv_eff carry a model bias the tap does not
@@ -156,43 +157,57 @@ def fit(run, ratio: float, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP, start
 SD_MULTISINE, SD_J0, SD_WAVE = 0.10, 0.06, 0.02
 
 
-def fit_joint(run, ratio: float, tap_run, model, rig: dict, vdc: float = MACHINE_VDC, rpm: float = RPM_CAP) -> Fit:
-    """`fit`, then (kp, kv, J0) re-solved against the tap too: `tap_run` (a Run of a hammer tap, ident/sim.py `tap`) is matched
-    by `model(kp, kv, j0)` -> (t, cranks): the simulated machine's own trace of that hammer for a drive scaled by those off
-    the fitted one (ident/tapfit.py; sim.tap_trace behind it). The tap pins the stiffness and damping directly, the multisine's
-    kp and kv_eff and the ceilings' J0 are priors; then td, γ are refitted with the stiffness held (kp and td trade in the
-    multisine alone)."""
-    from . import tapfit  # lazy: defers cv2/numba
+def params(f: Fit, rig: dict, run) -> np.ndarray:
+    """A fit as the parameter vector of indirect inference: [kp, kv (the plant's, at the fit's J0), J0 (kg·m²), td (s, the leg mean: host
+    tick → shaft starts)]."""
+    j0n, jr = load()[1]["j0"], effective(rig, run)
+    j0 = f.j0(j0n, jr)
+    return np.array([f.kp, f.kv * (j0 + jr) / j0, j0, float(f.td.mean())])
 
-    f0 = fit(run, ratio, vdc, rpm)
-    p, fixed = load()
-    j0n, jr = fixed["j0"], effective(rig, run)
-    j0_c = f0.j0(j0n, jr)
-    onset, data = tapfit.window(tap_run)
-    scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
-    cache: dict = {}
 
-    def trace(z):
-        key = tuple(np.round(z, 9))
-        if key not in cache:
-            cache[key] = model(*np.exp(z))
-        return cache[key]
+def indirect(run, ratio: float, rig: dict, plant, sims: int = 6, tol: float = 1e-3, cap: float = 0.1) -> tuple[np.ndarray, Fit, list]:
+    """Indirect inference (Gouriéroux, Monfort & Renault 1993): the decoupled fit `fit` (the auxiliary estimator) is biased on the
+    simulated machine by a smooth map f, and f(θ_true) = θ̂ exactly when the simulator reproduces the measured run's process. So θ*
+    solves g(θ) = f(θ) − θ̂ = 0, found by Broyden's good method in scaled coordinates u = (log J0, log kp, log kv, td / θ̂.td).
+    f ≈ θ + bias, so ∂g/∂u ≈ I: B_0 = I, one simulation per evaluation (`plant(kp, kv, j0, td) -> stream Run`, the candidate world),
+    each step clipped to `cap` per component and halved while ‖g‖ grows. Stops when every component of g is below `tol`, or after
+    `sims` simulations (the first at θ̂).
+    -> (θ of the smallest ‖g‖ seen, the measured run's fit, the history of (θ, f(θ), ‖g‖) per simulation)."""
+    f_hat = fit(run, ratio)
+    th_hat = params(f_hat, rig, run)
+    td_s = th_hat[3]
 
-    def res(x):
-        z = x
-        kp, kv, j0 = np.exp(z)
-        rho = j0 * j0n / (j0 * j0n + jr)
-        w = tapfit.profiled(data, trace(z), scale)[0] / SD_WAVE
-        return np.r_[w / np.sqrt(len(w)), np.log(kp * p["kp"] / f0.kp) / SD_MULTISINE, np.log(kv * p["kv"] * rho / f0.kv) / SD_MULTISINE, np.log(j0 * j0n / j0_c) / SD_J0]
+    def to_u(th):
+        return np.array([np.log(th[2]), np.log(th[0]), np.log(th[1]), th[3] / td_s])
 
-    x0 = np.log([f0.kp / p["kp"], f0.kv * (j0_c + jr) / j0_c / p["kv"], j0_c / j0n])  # (kv_eff = kv·J0/(J0 + Jr))
-    sol = least_squares(res, x0, x_scale=0.1, diff_step=0.02, max_nfev=12)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
-    kp, kv, j0 = np.exp(sol.x) * np.array([p["kp"], p["kv"], j0n])
-    kv_eff, c_acc = kv * j0 / (j0 + jr), j0n / (j0 + jr)
-    pr = Problem(run, ratio, vdc, rpm)
-    n = pr.n
-    x = np.r_[kp, kv_eff, c_acc, f0.c_brk, f0.td, f0.gamma]
-    x, sd, r = _solve(pr, x, np.arange(4, 4 + 2 * n))
-    cuts = np.cumsum([0] + [len(y) for _, y, _, _ in pr.legs])
-    rms = np.array([np.sqrt(np.mean(r[a:b] ** 2)) for a, b in pairwise(cuts)])
-    return Fit(float(kp), float(kv_eff), float(c_acc), f0.c_brk, x[4 : 4 + n], x[4 + n :], {**f0.sd, "td": sd[:n], "gamma": sd[n:]}, rms)
+    def to_th(u):
+        return np.array([np.exp(u[1]), np.exp(u[2]), np.exp(u[0]), u[3] * td_s])
+
+    u_hat = to_u(th_hat)
+    hist: list = []
+
+    def evaluate(u):  # one simulation: g in u coordinates, θ, f(θ)
+        th = to_th(u)
+        s_run = plant(*th)
+        f = params(fit(s_run, ratio), rig, s_run)
+        g = to_u(f) - u_hat
+        hist.append((th.copy(), f.copy(), float(np.linalg.norm(g))))
+        return g, th
+
+    u = u_hat.copy()
+    g, _ = evaluate(u)  # θ_0 = θ̂
+    B = np.eye(4)
+    while len(hist) < sims and np.max(np.abs(g)) >= tol:
+        du = np.clip(-np.linalg.solve(B, g), -cap, cap)
+        lam = 1.0
+        g_new, _ = evaluate(u + du)
+        while np.linalg.norm(g_new) > np.linalg.norm(g) and len(hist) < sims:
+            lam /= 2
+            g_new, _ = evaluate(u + lam * du)
+        if np.linalg.norm(g_new) > np.linalg.norm(g):
+            break  # no decrease within the budget
+        s, y = lam * du, g_new - g
+        B = B + np.outer(y - B @ s, s) / (s @ s)  # Broyden's good update
+        u, g = u + s, g_new
+    best = min(range(len(hist)), key=lambda k: hist[k][2])
+    return hist[best][0], f_hat, hist

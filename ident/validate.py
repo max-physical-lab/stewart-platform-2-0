@@ -29,41 +29,61 @@ from host.cal.calstore import CalStore
 from hw.params import drive
 from hw.servo import load
 
-POINTS_AT = {"crank_rms_deg": "§3 servo (kp, kv, td, J0)", "crank_max_deg": "§3 servo", "speed_peak": "§3 servo (ceilings, J0)",
-             "plate_rms_mm": "§2 level / §4 camera", "plate_rms_deg": "§2 level / §4 camera",
-             "settle": "§3 servo, §4 latency", "max_r": "§4 latency, §5 ball", "final_rms": "§2 level, §4 camera noise",
-             "peak_tilt": "§2 level, §3 servo", "hop": "§5 ball",
-             "misfit": "§3 servo (kp, kv, J0: the tap off the fit's point), or redo the tap"}
+POINTS_AT = {
+    "crank_rms_deg": "§3 servo (kp, kv, td, J0)",
+    "crank_max_deg": "§3 servo",
+    "speed_peak": "§3 servo (ceilings, J0)",
+    "plate_rms_mm": "§2 level / §4 camera",
+    "plate_rms_deg": "§2 level / §4 camera",
+    "settle": "§3 servo, §4 latency",
+    "max_r": "§4 latency, §5 ball",
+    "final_rms": "§2 level, §4 camera noise",
+    "peak_tilt": "§2 level, §3 servo",
+    "hop": "§5 ball",
+    "misfit": "§3 servo (kp, kv, J0: the tap off the fit's point), or redo the tap",
+}
 
 
 def _env():
     from hw.camera import Camera  # lazy: defers numba
     from kin.crank import CrankIK  # lazy: defers numba
+
     rig = rig_of()
     j0 = load()[1]["j0"]
     return rig, CrankIK(rig), Camera(rig), drive(rig, j0)["ratio"], j0
 
 
 def analyse_servo(d: Dossier) -> dict:
-    """Step 3 from its dossier files (servo.npz, tap.npz): the fitted drive and J0 (and the legs' td, the ceilings' scales). `td_fit`
-    (and `td_legs`): the fit's, host tick → the shaft starts; `td`: the drive's own, the plant's (the fit's less sim.chain_delay, what
-    the simulated machine's G474 and buses add themselves)."""
+    """Step 3 from its dossier files (servo.npz, tap.npz): the drive's kp, kv, J0 and the legs' td by indirect inference on the
+    decoupled fit (ident/servo.py `indirect`: the simulated machine at the candidate, refitted the same way). `td_fit` (and `td_legs`):
+    host tick → the shaft starts; `td`: the drive's own, the plant's (the fit's less sim.chain_delay). `c_acc`: the decoupled
+    fit's acceleration-ceiling scale (recorded only; nothing applies it). c_brk is held at 1.0 (unidentified, ident/servo.py `fit`), so it is not reported."""
     rig, _, _, ratio, j0n = _env()
     run = d.run("servo")
 
-    from .sim import World, chain_delay, tap_trace  # lazy: defers coal/mujoco/numba/scipy
+    from host.rules import excite as stream  # lazy: defers mujoco/numba
+    from .sim import World, chain_delay, stream as sim_stream  # lazy: defers coal/mujoco/numba/scipy
+
     p, fixed = load()
 
-    def model(kp, kv, j0):
-        return tap_trace(World(servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv}, j0=fixed["j0"] * j0, seed=1))
+    def plant(kp, kv, j0, td):
+        return sim_stream(World(servo={"kp": kp, "kv": kv, "td": td - chain_delay()}, j0=j0, seed=1), stream.excite, stream.T_END + 0.5)
 
-    f = servo.fit_joint(run, ratio, d.run("tap"), model, rig)
-    jr = servo.effective(rig, run)
-    j0 = f.j0(j0n, jr)
-    return {"kp": f.kp, "kv": f.kv * (j0 + jr) / j0, "td": float(f.td.mean()) - chain_delay(), "td_fit": float(f.td.mean()),
-            "j0": float(j0), "j0_nominal": j0n,
-            "rms_motor_rad": float(f.rms.mean()), "td_legs": f.td.tolist(), "c_acc": f.c_acc, "c_brk": f.c_brk, "jr": float(jr),
-            "kp_nominal": p["kp"], "kv_nominal": p["kv"]}
+    th, f, hist = servo.indirect(run, ratio, rig, plant)
+    return {
+        "kp": float(th[0]),
+        "kv": float(th[1]),
+        "td": float(th[3]) - chain_delay(),
+        "td_fit": float(th[3]),
+        "j0": float(th[2]),
+        "j0_nominal": j0n,
+        "iterations": len(hist),
+        "rms_motor_rad": float(f.rms.mean()),
+        "td_legs": f.td.tolist(),
+        "c_acc": f.c_acc,
+        "kp_nominal": p["kp"],
+        "kv_nominal": p["kv"],
+    }
 
 
 def analyse_latency(d: Dossier) -> dict:
@@ -106,14 +126,19 @@ def show(rep: dict) -> str:
     rows = ["%-16s %-14s %10s %10s %9s  %s" % ("case", "metric", "sim", "real", "tol", "")]
     for case, r in rep.items():
         for m, v in sorted(r.items()):
-            rows.append("%-16s %-14s %10.3f %10.3f %9.3f  %s" % (case, m, v["sim"], v["real"], v["tol"],
-                        "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?")))
+            rows.append("%-16s %-14s %10.3f %10.3f %9.3f  %s" % (case, m, v["sim"], v["real"], v["tol"], "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?")))
     return "\n".join(rows)
 
 
 # the stand-ins for the real machine, as scales on the fitted drive: kp, kv, extra td (s), J0
-CASES = {"mix": (0.85, 1.0, 0.7e-3, 1.3), "kp1.25": (1.25, 1.0, 0.0, 1.0), "kv0.8": (1.0, 0.8, 0.0, 1.0),
-         "j0x1.6": (1.0, 1.0, 0.0, 1.6), "j0x0.7": (1.0, 1.0, 0.0, 0.7), "slow": (0.7, 0.7, 2.0e-3, 1.5)}
+CASES = {
+    "mix": (0.85, 1.0, 0.7e-3, 1.3),
+    "kp1.25": (1.25, 1.0, 0.0, 1.0),
+    "kv0.8": (1.0, 0.8, 0.0, 1.0),
+    "j0x1.6": (1.0, 1.0, 0.0, 1.6),
+    "j0x0.7": (1.0, 1.0, 0.0, 0.7),
+    "slow": (0.7, 0.7, 2.0e-3, 1.5),
+}
 
 
 def hidden(case: str = "mix", seed: int = 0):
@@ -121,11 +146,11 @@ def hidden(case: str = "mix", seed: int = 0):
     from hw.camera import CameraSpec  # lazy: defers numba
 
     from .sim import World  # lazy: defers coal/mujoco/numba/scipy
+
     p, fixed = load()
     kp, kv, td, j0 = CASES[case]
     rng = np.random.default_rng(100 + seed)
-    return World(zero=rng.normal(0, 0.02, 6), seed=seed, camera=CameraSpec(latency=0.025),
-                 servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td}, j0=fixed["j0"] * j0)
+    return World(zero=rng.normal(0, 0.02, 6), seed=seed, camera=CameraSpec(latency=0.025), servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td}, j0=fixed["j0"] * j0)
 
 
 def refit_world(a: dict, perturb: dict | None = None):
@@ -134,13 +159,14 @@ def refit_world(a: dict, perturb: dict | None = None):
     from hw.camera import CameraSpec  # lazy: defers numba
 
     from .sim import World  # lazy: defers coal/mujoco/numba/scipy
+
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}
-    return World(servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"],
-                 camera=CameraSpec(latency=a["tau"]), seed=1)
+    return World(servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"], camera=CameraSpec(latency=a["tau"]), seed=1)
 
 
 def main() -> None:
     from .record import record  # lazy: defers coal/cv2/mujoco/numba/scipy
+
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--real", type=Path)
@@ -159,14 +185,15 @@ def main() -> None:
         print("estimates:", json.dumps({k: round(v, 6) for k, v in est.items()}))
         sim = record(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), a.out / "sim", pool, ik, calibrated=False)
     from .sim import tap_trace  # lazy: defers coal/mujoco/numba/scipy
+
     trace = tap_trace(refit_world(est, {k: float(v) for k, v in (x.split("=") for x in a.perturb)}), **HOLDOUT)
     rep, ok = report(measure(sim, est["td_fit"], est["tau"], trace), measure(real, est["td_fit"], est["tau"], trace))
     durable.replace_file(a.out / "report.json", json.dumps({"estimates": est, "compare": rep, "ok": ok}, default=float, indent=1).encode())
     print(show(rep))
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone
-        verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"),
-                   "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+
+        verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"), "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))
     print("PASS" if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
