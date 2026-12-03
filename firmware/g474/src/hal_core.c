@@ -71,6 +71,7 @@ void hal_tick_event(void) {
     }
 #endif
     fw_run(&g_app.core, now);
+    hal_aux_drain(now);
 #ifdef HAL_TRACE
     { /* (what the next wake is made of, 'E' on bus 2 with id 200 + term: 0..5 a leg's send_at, 6 the F5 timer, 7..8 a bus's acquiring, 9 the control queue, 10 a timed step, 11 the host's silence, 12 a request's no-reply; d0..1 = its us from now) */
         const fw_t *c = &g_app.core;
