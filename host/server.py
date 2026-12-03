@@ -108,7 +108,8 @@ def serve(app: web.Application, host: str, port: int) -> None:
     loop = asyncio.new_event_loop()
     for sig in STOP_SIGNALS:
         loop.add_signal_handler(sig, on_signal, sig)
-    run_app(app, host=host, port=port, print=None, loop=loop, handle_signals=False)
+    # no access log: its INFO lines are not failures, and the crash reporter would take them for the signature (#246)
+    run_app(app, host=host, port=port, print=None, loop=loop, handle_signals=False, access_log=None)
     if received:
         sys.exit(SIGNAL_EXIT + received[0])
 

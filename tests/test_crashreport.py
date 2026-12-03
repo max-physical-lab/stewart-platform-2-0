@@ -201,3 +201,53 @@ def test_a_signal_exit_reaching_the_wrapper_is_not_filed(world):
     assert r.returncode == 129, r.stderr
     assert "stopped by signal HUP (status 129)" in r.stderr, r.stderr
     assert not reports(world) and not [c for c in calls(world) if c.startswith("gh ")]
+
+
+# ---- the signature's basis and the public report (#246: aiohttp's access lines are no failure) ----
+
+ACCESS = '100.118.39.104 - - [03/Dec/2026:10:00:01 +0000] "GET /api/state HTTP/1.1" 200 512 "-" "agent"'
+EXC_RECORD = r'{"ts": "2026-12-03T10:00:00.000+00:00", "level": "ERROR", "event": "unhandled", "logger": "host.server", "msg": "handler failed", "exc": "Traceback (most recent call last):\n  File \"a.py\", line 1, in f\nValueError: bad value 42"}'
+ERROR_RECORD = '{"ts": "2026-12-03T10:00:00.000+00:00", "level": "ERROR", "event": "pump", "logger": "host.link", "msg": "the drive 3 went silent at 40.0 ms"}'
+
+
+def test_the_basis_is_the_exception_line_never_an_access_line(world):
+    (world["state"] / "logs" / "real.err.log").write_text(f"{ACCESS}\n{EXC_RECORD}\n{ACCESS}\n")
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    assert "the basis with its numbers taken out: `ValueError: bad value #`" in reports(world)[0].read_text()
+
+
+def test_without_an_exception_the_last_error_record_is_the_basis(world):
+    (world["state"] / "logs" / "real.err.log").write_text(f"{ACCESS}\n{ERROR_RECORD}\n{ACCESS}\n")
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    assert "the basis with its numbers taken out: `the drive # went silent at # ms`" in reports(world)[0].read_text()
+
+
+def test_with_only_access_lines_the_status_is_the_basis(world):
+    (world["state"] / "logs" / "real.err.log").write_text(f"{ACCESS}\n{ACCESS}\n")
+    r = report(world, status=75)
+    assert r.returncode == 0, r.stderr
+    assert "the basis with its numbers taken out: `real exit #`" in reports(world)[0].read_text()
+
+
+def test_the_home_directory_is_not_published(world):
+    home = world["tmp"] / "home" / "someone"
+    world["env"]["HOME"] = str(home)
+    (world["state"] / "logs" / "real.err.log").write_text(FATAL.format(msg=f"cannot read {home}/cfg.json") + "\n")
+    r = report(world)
+    assert r.returncode == 0, r.stderr
+    text = reports(world)[0].read_text()
+    assert str(home) not in text and "~/cfg.json" in text
+
+
+def test_the_server_keeps_aiohttp_access_log_off(monkeypatch):
+    """aiohttp's access log is one INFO line per request: not a failure, and the reporter must not take it for the signature (#246)."""
+    from aiohttp import web
+
+    from host import server
+
+    seen: dict = {}
+    monkeypatch.setattr(server, "run_app", lambda app, **kw: seen.update(kw))
+    server.serve(web.Application(), "127.0.0.1", 0)
+    assert seen.get("access_log", "unset") is None, seen

@@ -32,11 +32,19 @@ now=$(date +%s)
 utc=$(date -u +%Y%m%dT%H%M%SZ)
 machine="$(hostname -s 2>/dev/null || echo unknown)/${SP2_MACHINE:-?}"
 sha=$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
+# the issue is public: the account's home directory is written as ~ (the checkout path, the log's lines)
+redact() { case $HOME in ''|/) cat ;; *) sed "s|$HOME|~|g" ;; esac; }
 
 fatal=$(grep -F '"event": "fatal"' "$errlog" 2>/dev/null | tail -n 1)
+# the basis, most specific first: the fatal line's message; the last exception line of a traceback (a JSON record's "exc", or a raw
+# traceback the interpreter wrote); the last ERROR or CRITICAL record; else the status. Never the raw tail: aiohttp's access lines are
+# INFO records, no failure (#246), and would be the signature.
 basis=$(printf '%s\n' "$fatal" | jq -r '.msg // empty' 2>/dev/null)
-[ -n "$basis" ] || basis=$(tail -n 1 "$errlog" 2>/dev/null)
-[ -n "$basis" ] || basis="exit status $rc"
+[ -n "$basis" ] || basis=$(grep -F '"exc": "' "$errlog" 2>/dev/null | tail -n 1 | jq -r '.exc | split("\n") | last // empty' 2>/dev/null)
+[ -n "$basis" ] || basis=$(awk '/^Traceback \(most recent call last\):/ {t = 1; next} t && /^[^ \t]/ {last = $0; t = 0} END {print last}' "$errlog" 2>/dev/null)
+[ -n "$basis" ] || basis=$(grep -E '"level": "(ERROR|CRITICAL)"' "$errlog" 2>/dev/null | tail -n 1 | jq -r '.msg // empty' 2>/dev/null)
+[ -n "$basis" ] || basis="$svc exit $rc"
+basis=$(printf '%s\n' "$basis" | redact)
 norm=$(printf '%s' "$basis" | sed 's/[0-9][0-9.e+-]*/#/g')
 if command -v shasum >/dev/null 2>&1; then hash="shasum -a 256"; else hash="sha256sum"; fi
 sig=$(printf '%s %s\n' "$svc" "$norm" | $hash | cut -c1-12)
@@ -52,7 +60,7 @@ if [ "$n" -ne 1 ] && [ $((n % 10)) -ne 0 ]; then
 fi
 
 report="$dir/report-$utc-$svc.md"
-{
+{  # the report is public (the issue body): every path in it is redacted below
   printf '<!-- crash-signature: %s -->\n' "$sig"
   printf 'Service `%s` on `%s` exited with status %s: crash %s in the last %s s.\n\n' "$svc" "$machine" "$rc" "$n" "$window"
   printf -- '- signature: `%s` (the basis with its numbers taken out: `%s`)\n' "$sig" "$norm"
@@ -61,7 +69,7 @@ report="$dir/report-$utc-$svc.md"
   printf 'Last 50 lines of %s:\n```\n' "$errlog"
   tail -n 50 "$errlog" 2>/dev/null
   printf '```\n'
-} > "$report"
+} | redact > "$report"
 title="host crash: $svc: $(printf '%s' "$basis" | cut -c1-90)"
 
 offline=
