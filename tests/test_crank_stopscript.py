@@ -66,7 +66,7 @@ def test_a_trim_admitted_before_a_stop_writes_nothing_and_moves_nothing(monkeypa
     monkeypatch.setattr(calwrites, "save_zero", no_save)
     e = _engine([10.0] * 6)
     e.m = SimpleNamespace(status=lambda: SimpleNamespace(state="on"))
-    e.s = SimpleNamespace(calib=SimpleNamespace(rev=1))
+    e.s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6))  # (the staging reads the file's zero: calwrites._stage_trim, #268)
     e.log = lambda *a: None
     e.lock = threading.RLock()
     from tests.livestub import stops_for
