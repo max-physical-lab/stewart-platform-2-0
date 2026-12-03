@@ -95,10 +95,13 @@ jobs:
 
       - name: Summary
         if: ${{ always() }}
+        env:
+          FRESH: ${{ steps.judge.outputs.fresh }}
+          REF: ${{ github.ref }}
         run: |
-          if [ "${{ steps.judge.outputs.fresh }}" = 1 ] && [ "${{ github.ref }}" = refs/heads/main ]; then
+          if [ "$FRESH" = 1 ] && [ "$REF" = refs/heads/main ]; then
             echo "products published for ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ steps.judge.outputs.fresh }}" = 1 ]; then
+          elif [ "$FRESH" = 1 ]; then
             echo "products fresh for ${GITHUB_SHA:0:7} but not published: the ref is not main" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "products not published for ${GITHUB_SHA:0:7}: stale or absent on felix (see the warning)" >> "$GITHUB_STEP_SUMMARY"
