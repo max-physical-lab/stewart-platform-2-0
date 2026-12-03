@@ -11,6 +11,7 @@
     "bootstrap": "sh tools/bootstrap.sh",
     "servo": "uv run python tools/stages.py exec servo -- uv run python -m mech.servo_fit",
     "delivery": "uv run python tools/stages.py exec delivery -- uv run python -m host.session.delivery",
+    "lag": "uv run python tools/stages.py exec lag -- uv run python -m host.session.balllag",
     "test": "uv run python tools/stages.py run test",
     "test:changed": "sh tools/test-changed.sh",
     "fw:test": "uv run python tools/stages.py run fw-test",

@@ -6,7 +6,8 @@ A Plant refuses, in this order (plant/plant.py Plant.__init__ asks plant/fresh.p
   3. the motion space's signature: signature_check(xml, signature) — the space the rig, catalog and joint tables define now;
 and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
   4. the delivery: delivery JSON measured on this timing model (host/machine/timing.py; `npm run delivery`);
-plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
+plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints). The ball lag (lag_check) is
+read by Balance alone (host/machine/balllag.py ball_lag), not by a Plant or a move.
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
@@ -89,6 +90,19 @@ def delivery_check(path: Path | None = None) -> float:
     if js["timing"] != json.loads(json.dumps(now)):
         raise RuntimeError(f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`")
     return js["spread"]
+
+
+def lag_check(path: Path | None = None) -> dict:
+    """{ball: tau (s)} of the ball lag product (host/session/balllag.py); RuntimeError when it is missing, has no provenance record, or is
+    stale: its input files, or its terms (the fit's protocol, the ball set) changed since it was made (source/provenance.py)."""
+    path = paths.ASSETS / "ball_lag.json" if path is None else Path(path)
+    if not path.is_file():
+        raise RuntimeError(f"no {path.parent.name}/{path.name}: run `npm run lag`")
+    prov = path.parent / "provenance.json"
+    if "ball_lag.json" not in provenance.read(prov):
+        raise RuntimeError(f"{path.parent.name}/{path.name} has no provenance record: run `npm run lag`")
+    provenance.check("ball_lag.json", terms=provenance.terms_now("ball_lag.json"), path=prov)
+    return json.loads(path.read_text())
 
 
 def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:

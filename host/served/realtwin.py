@@ -1,5 +1,6 @@
 """The twin's facts a real session plans on (host/served/realsession.py drives; this is what it plans with): the Plant and Safety Balance
-needs (nothing simulated)."""
+needs. The real path loads MuJoCo models for planning (Plant), lazily, and steps no simulated machine: the ball lag is read from its
+build product (host/machine/balllag.py), never fitted here."""
 
 from __future__ import annotations
 import logging
@@ -7,19 +8,17 @@ from host import jsonlog
 
 
 def twin_of(ball: str):
-    """(Plant, Safety): the twin's facts only (the ball, home, the motion space; nothing is simulated), and the ball's lag fit
-    (evals/scenarios.py, kept): seconds of compute, done before the link is up or while the machine is not driven."""
+    """(Plant, Safety): the twin's facts (the ball, home, the motion space; no simulated machine is stepped), and a check that the ball's
+    default lag is there to read (host/machine/balllag.py: the build product `npm run lag` wrote). Balance reads it at its start."""
     from plant.plant import Plant  # lazy: defers coal/mujoco/numba/scipy
-    from host.session.simtrial import lag  # lazy: defers coal/mujoco/numba/scipy
+    from host.machine.balllag import ball_lag
 
     from ..safety.guard import Safety  # lazy: defers coal/numba/scipy
 
     plant = Plant(ball)
     safety = Safety(plant.signature, background=True)  # the stream walks and the sliders' ranges in the wall's child (host/served/realwall.py)
     try:
-        lag(ball)
-    except (
-        RuntimeError
-    ) as e:  # the simulated plant it is fitted on is not stamped for these assets (npm run space unfinished): moves do not need it; Balance asks for it and is refused with this reason
+        ball_lag(ball)
+    except RuntimeError as e:  # the product is missing or stale for these assets (`npm run lag` unfinished): moves do not need it; Balance reads it and is refused with this reason
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "ball_lag_not_fitted", f"ball lag not fitted ({e}): Balance is unavailable until it is")
     return plant, safety

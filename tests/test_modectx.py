@@ -41,7 +41,8 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     from hw import camera as camera_mod
     from plant import ballbody as ball_mod
     from host.rules import dynamics
-    from host.session import modectx, simtrial
+    from host.machine import balllag
+    from host.session import modectx
     from host.served import realrecord  # noqa: F401  (realrecord: the record names are its)
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
@@ -49,7 +50,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     live = SimpleNamespace(session=sess, spec=SimpleNamespace(kind="real"))
     monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
-    monkeypatch.setattr(simtrial, "lag", lambda name: 0.05)
+    monkeypatch.setattr(balllag, "ball_lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     _fake_applied(monkeypatch, lambda: None)
     ctx = modectx.from_real(live, 0.25)
@@ -69,7 +70,8 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
     from hw import camera as camera_mod
     from plant import ballbody as ball_mod
     from host.rules import dynamics
-    from host.session import modectx, simtrial
+    from host.machine import balllag
+    from host.session import modectx
 
     plant = SimpleNamespace(home=np.zeros(6), rig={"id": "platform"}, tilt_cap=3.0)
     live = SimpleNamespace(session=SimpleNamespace(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=0.0)))
@@ -86,7 +88,7 @@ def test_from_real_takes_the_measured_camera_noise_into_the_balance_filter(monke
 
     monkeypatch.setattr(ball_mod, "pivot", lambda p: np.zeros(3))
     monkeypatch.setattr(camera_mod, "Camera", lambda rig: "cam")
-    monkeypatch.setattr(simtrial, "lag", lambda name: 0.05)
+    monkeypatch.setattr(balllag, "ball_lag", lambda name: 0.05)
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     _fake_applied(monkeypatch, lambda: Cal())
     measured = modectx.from_real(live, 1.0).kf

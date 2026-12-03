@@ -54,6 +54,7 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
     "uv run python -m space space",
     "uv run python -m space.constrain",
     "uv run python -m control.envelope",
+    "npm run lag",  # the ball lag product: the built stewart XML and the motion space's stamp it is fitted on
 ]
 PIPELINES = {
     "space": SPACE,

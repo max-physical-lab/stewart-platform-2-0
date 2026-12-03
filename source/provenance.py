@@ -254,6 +254,7 @@ def upgrade(path: Path | None = None) -> list[str]:
 TERMS = {  # product -> "module:function" giving its terms now: the module that owns them, imported where they are asked for
     "joint_limits.json": "space.terms:limits_terms",
     "delivery.json": "host.machine.timing:timing",
+    "ball_lag.json": "host.machine.balllag:lag_terms",  # the fit's protocol and ball set (host/session/balllag.py)
     "clearance.npz": "space.clearstamp:clearance_terms",  # the code its tables were made by (#216)
 }
 

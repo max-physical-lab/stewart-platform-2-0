@@ -44,7 +44,7 @@ def from_real(live, scale: float) -> ModeContext:
     from hw.camera import Camera
     from control.balancer import ControlSpec
     from plant.ballbody import pivot
-    from host.session.simtrial import lag
+    from host.machine.balllag import ball_lag
 
     from host.rules.dynamics import model_for
 
@@ -59,7 +59,11 @@ def from_real(live, scale: float) -> ModeContext:
     applied = applied_fit()
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
     ball = BALLS[ball_name]
-    tau = lag(ball_name) if applied is None else applied.lag(lag(ball_name))
+    try:
+        default = ball_lag(ball_name)  # the build product's (host/machine/balllag.py): no simulated machine is stepped here
+    except RuntimeError as e:
+        raise ValueError(f"ball lag: {e}") from e  # Balance is refused with the reason (nothing started)
+    tau = default if applied is None else applied.lag(default)
     noise = None if applied is None else applied.kf_noise(cam)  # the camera step's measured noise, or None: the nominal filter
     kf = KF if noise is None else replace(KF, meas_mm=noise.meas_mm)
     return ModeContext(

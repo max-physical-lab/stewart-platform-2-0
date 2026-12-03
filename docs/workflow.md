@@ -12,6 +12,7 @@
 - `npm run limits` — ~15 s（`python -m space limits`）：每個關節單獨掃出幾何極限，加上 A、R3 的夥伴範圍（1.5 mm 間隙）→ web/assets/joint_limits.json（過期會被拒用）。
 - `npm run clearance` — 背景跑：每個相對自由度 2 的零件對的二維間隙表（兩關節角的四分樹）→ web/assets/clearance.npz（FAST 牆與網格測試的第一個證明；主機的引擎與 space 搜尋要它，過期或沒有就拒絕）。簽章（輸入、程式閉包、庫版本）沒變就保留舊檔、秒回；要重做就刪檔。
 - `npm run delivery` — 背景跑：模擬機器上量 F5 送達造成的抖動（3 組驅動器時脈 × 16 個 G474 相位）→ web/assets/delivery.json。主機的抖動預算讀它；時序、CAN、驅動器、G474 韌體核心（`firmware/g474/core`）、量測協定、伺服參數或 plant 的檔（stewart.xml、rig.json、servo.json、twin/materials.json）改了要重跑，過期會被拒用。
+- `npm run lag` — 背景跑（`space` 流程的最後一段）：每顆球在模擬機器上擬合預設的傾斜 lag → web/assets/ball_lag.json（含 provenance）。Balance 讀它；缺或過期時 Balance 拒絕、移動照常。
 - `uv run python -m twin.drawing [plate.step] [-o out.pdf]` — 頂板 1:1 切割圖（build 會自動輸出 cad/out/moving_plate.pdf）。
 
 ## 動作空間與碰撞

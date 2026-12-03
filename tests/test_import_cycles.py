@@ -15,19 +15,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add an import; the packages come from pyproject.toml
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
-CYCLES: frozenset[tuple[str, ...]] = frozenset({  # the strongly connected groups of modules (sorted names), measured at the audit-3 base
-    ("control.cone", "control.envelope"),
-    ("host.contract.verbs", "host.contract.verbtable"),
-    ("host.cranklevel.rigengine", "host.cranklevel.rigfold"),
-    ("host.link.linkio", "host.link.linklog"),
-    ("host.rules.dynamics", "host.rules.plan"),
-    ("host.served.realbuild", "host.served.reallive"),
-    ("host.session.modectx", "host.session.modes", "host.session.simtrial"),
-    ("plant.bank", "plant.bankview"),
-    ("space.project", "space.space"),
-    ("twin.fat", "twin.planes", "twin.proxies"),
-    ("vision.camd", "vision.camd_http", "vision.camd_uds"),
-})
+CYCLES: frozenset[tuple[str, ...]] = frozenset(
+    {  # the strongly connected groups of modules (sorted names), measured at the audit-3 base
+        ("control.cone", "control.envelope"),
+        ("host.contract.verbs", "host.contract.verbtable"),
+        ("host.cranklevel.rigengine", "host.cranklevel.rigfold"),
+        ("host.link.linkio", "host.link.linklog"),
+        ("host.rules.dynamics", "host.rules.plan"),
+        ("host.served.realbuild", "host.served.reallive"),
+        ("plant.bank", "plant.bankview"),
+        ("space.project", "space.space"),
+        ("twin.fat", "twin.planes", "twin.proxies"),
+        ("vision.camd", "vision.camd_http", "vision.camd_uds"),
+    }
+)
 
 
 def _module_name(path: Path) -> str:
@@ -81,8 +82,9 @@ def _is_import_call(node: ast.AST) -> bool:
     if not isinstance(node, ast.Call):
         return False
     f = node.func
-    return (isinstance(f, ast.Name) and f.id in {"import_module", "__import__"}) or \
-        (isinstance(f, ast.Attribute) and f.attr == "import_module" and isinstance(f.value, ast.Name) and f.value.id == "importlib")
+    return (isinstance(f, ast.Name) and f.id in {"import_module", "__import__"}) or (
+        isinstance(f, ast.Attribute) and f.attr == "import_module" and isinstance(f.value, ast.Name) and f.value.id == "importlib"
+    )
 
 
 def _literal_name(node: ast.AST) -> str | None:
@@ -158,8 +160,9 @@ def test_no_import_cycle_beyond_the_measured_ones():
     found = cycles(import_graph())
     new = sorted(found - CYCLES)
     gone = sorted(CYCLES - found)
-    assert not new, ("new import cycle(s) among first-party modules (function-level imports count): break them at their owner, "
-                     f"or list each with its reason in tests/test_import_cycles.py CYCLES: {new}")
+    assert not new, (
+        f"new import cycle(s) among first-party modules (function-level imports count): break them at their owner, or list each with its reason in tests/test_import_cycles.py CYCLES: {new}"
+    )
     assert not gone, f"a listed cycle is broken: remove it from CYCLES in tests/test_import_cycles.py (the list only shrinks): {gone}"
 
 
