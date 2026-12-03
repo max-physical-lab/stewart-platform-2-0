@@ -165,13 +165,14 @@ def test_the_raw_log_of_a_live_run_holds_every_target_sent_and_the_status_stream
     m = machine(g, link_timeout=0.5, log=clock_log).open()
     try:
         with Sender(m):
-            time.sleep(0.5)
+            assert holds_within(lambda: m.stats["sent"] > 100, 60)  # wait on the count, not a window: a stalled host sends less per second
         sent = m.stats["sent"]
+        failed = sum(1 for e in m.log.events("lost") if e["why"].startswith("write:"))  # a TARGET whose write failed is in the raw log, not in sent
     finally:
         m.close()
     got = list(replay(tmp_path / "link.jsonl.raw"))
     downs = [x for _, d, x in got if d == DOWN]
     ups = [x for _, d, x in got if d == UP]
-    assert sum(isinstance(x, wire.Target) for x in downs) == sent > 100
+    assert sum(isinstance(x, wire.Target) for x in downs) == sent + failed and sent > 100
     assert any(isinstance(x, wire.ConfigCmd) for x in downs)  # (the fake starts with another CRC: the CONFIG is in the log, too)
     assert sum(isinstance(x, wire.StatusMsg) for x in ups) == m.stats["status"] > 100
