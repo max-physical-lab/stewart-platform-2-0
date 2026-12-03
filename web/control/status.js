@@ -12,7 +12,7 @@
 //   settle: hello.judge.settle).
 import { num, show } from 'hwc/ui/format.js';
 import { words } from './hostwords.js';
-import { powerView } from './power.js';
+import { powerView } from './power/view.js';
 import { ang, dist } from './units.js';
 import { WHY } from './gate/gate.js';
 import { BOOTING, machineOn, stateOf } from './gate/powerstate.js';

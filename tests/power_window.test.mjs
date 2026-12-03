@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { powerView } from '../web/control/power.js';
+import { powerView } from '../web/control/power/view.js';
 
 // look/: this machine's own sheets (gestui, panes) and hwc's (components...: HWC_WEB, set by tools/node-test.sh)
 const css = (path) => readFileSync(path === 'gestui.css' || path === 'panes.css' ? new URL(`../web/look/${path}`, import.meta.url)
