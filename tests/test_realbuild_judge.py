@@ -46,6 +46,7 @@ class _Session:
         self.applied = SimpleNamespace(geom=None)  # (the served session always has its applied calibration; the warm-up reads it)
         self.log = SimpleNamespace(add=lambda *a, **k: None)  # (the served session's event log: the readiness push records into it)
         self.host = None  # (no trim to bind)
+        self.calib_path, self.geom = None, None  # (the served session's own calibration file and stamp: None reads the environment default, as an emu session)
 
     def close(self, stop):
         self.closes.append(stop)
