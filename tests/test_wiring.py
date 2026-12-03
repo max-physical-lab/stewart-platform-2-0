@@ -142,3 +142,23 @@ def test_no_landing_section_is_a_warning_not_a_pass_or_a_fail():
     lines = _check_cold(ref, W.landing_of({}))
     landing_line = next(x for x in lines if x["name"] == "rest pose vs landing")
     assert landing_line["ok"] and landing_line["warn"]
+
+
+def test_a_turn_in_the_calibration_is_not_a_landing_failure_but_a_residue_is():
+    """The CONFIG's turns count moves a leg's reading by whole crank turns (22.5 deg at ratio 16): a leg one turn off its landing's frame
+    passes, as after bring-up or a rezero that moves turns; a residue of a few degrees does not."""
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    ref = _cold()
+    q0 = np.asarray(ref.status().q)
+    landing = W.landing_of({"homing": {"landing_deg": np.degrees(q0).tolist(), "landing_spread_deg": 0.1}})
+    turned = q0.copy()
+    turned[2] += np.radians(W.TURN_DEG)
+    residue = q0.copy()
+    residue[4] += np.radians(5.0)
+    lines = W.landing_lines(landing, SimpleNamespace(state="off"), W._buses(), [1, 2, 3, 4, 5, 6], np.array([turned, residue]))
+    bad = {x["name"] for x in lines if not x["ok"]}
+    assert "ID 3 (leg 2) at landing" not in bad, bad
+    assert bad == {"ID 5 (leg 4) at landing"}, bad

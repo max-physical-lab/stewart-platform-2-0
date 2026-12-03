@@ -19,7 +19,7 @@ import numpy as np
 from host.cal.bringup_steps import H5_PASS
 from host.calrun.canpoll import STILL_DEG
 from host.link.fwcfg import const, drive_can_buses
-from host.link.wiremsg import N
+from host.link.wiremsg import N, RATIO
 
 WINDOW_S = 1.0  # s the check reads over (the no-motion test: a machine at rest shows no encoder change beyond STILL_DEG)
 POLLS = 10  # reads over the window: one HEALTH frame (10 Hz) is seen by at least one of them
@@ -74,7 +74,10 @@ def _status_lines(samples: list, calib) -> tuple[list[dict], np.ndarray]:
     st1, msg1 = samples[-1]
     ts = np.array([st.t for st, _ in samples], float)  # (polls+1, N): each drive's last read time (G474 s)
     qs = np.array([st.q for st, _ in samples], float)
-    advanced = np.array([bool(np.isfinite(ts[:, i]).any() and np.nanmax(ts[:, i]) > np.nanmin(ts[:, i])) for i in range(N)])
+    # read advancing in the window's second half: a read still in flight from before the window (a drive just muted answers once more,
+    # as its request left) is not a live drive
+    late = ts[len(ts) // 2 :]
+    advanced = np.array([bool(np.isfinite(late[:, i]).any() and np.nanmax(late[:, i]) > np.nanmin(late[:, i])) for i in range(N)])
     lines = [
         line(
             "STATUS advancing",
@@ -188,10 +191,21 @@ def qs_of(samples: list) -> np.ndarray:
     return np.array([st.q for st, _ in samples], float)
 
 
+# one crank turn in degrees: the turns count in CONFIG moves a leg's reading by whole crank turns (the gearbox's 360/ratio per motor turn),
+# so the landing is compared modulo this period
+TURN_DEG = 360.0 / RATIO
+
+
+def wrapped_deg(d: float) -> float:
+    """The distance d (deg) modulo one crank turn, to the nearest: a leg whose turns count differs from the landing's by k shows 0."""
+    return abs((d + TURN_DEG / 2) % TURN_DEG - TURN_DEG / 2)
+
+
 def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], qs: np.ndarray) -> list[dict]:
-    """Each leg's crank against the recorded landing, with the drives off and still. A leg off its landing by more than the tolerance
+    """Each leg's crank against the recorded landing, with the drives off and still, modulo one crank turn (wrapped_deg: the CONFIG's turns
+    count is not part of the landing, and a later rezero moves it). A leg off its landing by more than the tolerance
     (max of H5_PASS, the owner's bound on a repeatable landing, and twice the recorded spread) names its ID: two drives swapped (their
-    magnets' zeros differ) or a plate not on its blocks. The motion tier is what tells which. No section: one warning."""
+    magnets' zeros differ, a residue mod one turn) or a plate not on its blocks. The motion tier is what tells which. No section: one warning."""
     if landing is None:
         return [
             line(
@@ -209,7 +223,7 @@ def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], q
     q = np.degrees(qs[-1])
     out = []
     for i in range(N):
-        d = abs(float(q[i]) - landing["deg"][i])
+        d = wrapped_deg(float(q[i]) - landing["deg"][i])
         bus = _bus_of(buses, ids[i])
         out.append(
             line(
