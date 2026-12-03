@@ -66,12 +66,12 @@ def js_meshes():
     SLACK) off for the decisions, the signatures kept as the assets were built
     (space/limits.py slacked). A generator for a module-scoped fixture
     (tests/conftest.py js_meshes)."""
-    from space import limits, scene, terms
+    from space import limits, limits_load, scene, terms
 
     built, swept = limits.slacked(), terms.limits_terms()
     with pytest.MonkeyPatch.context() as m:
         m.setattr(terms, "SLACK", 0.0)
         m.setattr(limits, "slacked", lambda assets=None: built)  # (the built assets' key, whichever directory asks)
-        m.setattr(limits, "limits_terms", lambda: swept)  # the tables' provenance as they were swept
+        m.setattr(limits_load, "limits_terms", lambda: swept)  # the tables' provenance as they were swept (the check: space/limits_load.py)
         m.setattr(scene, "MESHES", "render")
         yield

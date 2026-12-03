@@ -72,6 +72,6 @@ def test_a_second_stop_signal_during_shutdown_is_logged_not_raised(monkeypatch, 
 
     monkeypatch.setattr(server, "received", [])
     with pytest.raises(GracefulExit):
-        server._on_signal(signal.SIGTERM)
-    server._on_signal(signal.SIGINT)  # no raise
+        server.on_signal(signal.SIGTERM)
+    server.on_signal(signal.SIGINT)  # no raise
     assert server.received == [signal.SIGTERM, signal.SIGINT]

@@ -113,7 +113,8 @@ def test_the_lane_reads_the_footprint_once_for_all_its_scans_within_the_ttl(tmp_
     (tmp_path / "lane" / "foot.snap").unlink(missing_ok=True)
 
     def calls() -> int:
-        return (tmp_path / "top-calls").read_text().count("x")
+        f = tmp_path / "top-calls"  # (absent until the first top: none yet is zero, as on Linux where the start reads no top)
+        return f.read_text().count("x") if f.exists() else 0
 
     before = calls()
     for _ in range(3):

@@ -92,7 +92,7 @@ STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # SIGHUP ends the
 received: list[signal.Signals] = []  # the stop signals this process got, in order
 
 
-def _on_signal(sig: signal.Signals) -> None:
+def on_signal(sig: signal.Signals) -> None:
     """The first stop signal ends the server (GracefulExit: run_app closes the session, the drives are told stop). A later one, during
     that close, is only logged: raised again there it would escape run_app and exit 1 silently (the old ambiguous status)."""
     first = not received
@@ -107,7 +107,7 @@ def serve(app: web.Application, host: str, port: int) -> None:
     handlers at cleanup (a signal then would end the process unlogged). Exits SIGNAL_EXIT + N when the first stop signal was N."""
     loop = asyncio.new_event_loop()
     for sig in STOP_SIGNALS:
-        loop.add_signal_handler(sig, _on_signal, sig)
+        loop.add_signal_handler(sig, on_signal, sig)
     run_app(app, host=host, port=port, print=None, loop=loop, handle_signals=False)
     if received:
         sys.exit(SIGNAL_EXIT + received[0])

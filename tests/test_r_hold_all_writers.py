@@ -31,7 +31,7 @@ from host.calrun import zerocheck
 from host.calrun.zerocheck import pending
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank writers use)
 from tests.test_calwrites import Machine, engine
-from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, _FakeVC, _live, _platform_trim, _platform_zero, _rezero_direct, _vision_apply, emu  # noqa: F401 (emu: the fixture)
+from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, FakeVC, make_live, platform_trim, platform_zero, rezero_direct, vision_apply, emu  # noqa: F401 (emu: the fixture)
 
 CRANK_STALL_S = 0.3  # a disk stall of the store write (as the file lock's p99 under load: host/cal/calstore.py)
 
@@ -88,20 +88,20 @@ def _landing_zero(s, live):
 
 def _check_setup(s, live) -> None:
     """A zero to check: the platform zero makes one unverified; the check must find it pending (else the measure proves nothing)."""
-    _platform_zero(s, live)
+    platform_zero(s, live)
     assert pending(CalStore(Path(os.environ["SP2_CALIBRATION"])).read()) is not None, "no zero pending its check"
 
 
 def _zero_check(s, live):
-    return zerocheck.run(_FakeVC(live, 0.0))
+    return zerocheck.run(FakeVC(live, 0.0))
 
 
 PLATFORM = {
-    "platform_zero": (_noop, _platform_zero),
+    "platform_zero": (_noop, platform_zero),
     "landing_zero": (_noop, _landing_zero),
-    "vision_apply": (_noop, _vision_apply),
-    "platform_trim": (_noop, _platform_trim),
-    "rezero_direct": (_noop, _rezero_direct),
+    "vision_apply": (_noop, vision_apply),
+    "platform_trim": (_noop, platform_trim),
+    "rezero_direct": (_noop, rezero_direct),
     "zero_check": (_check_setup, _zero_check),
 }
 
@@ -109,7 +109,7 @@ PLATFORM = {
 @pytest.mark.parametrize("name", sorted(PLATFORM))
 def test_platform_writer_holds_r_for_its_o1_part(emu, name):  # noqa: F811 (emu: the fixture)
     s = emu
-    live = _live(s)
+    live = make_live(s)
     setup, run = PLATFORM[name]
     setup(s, live)
 

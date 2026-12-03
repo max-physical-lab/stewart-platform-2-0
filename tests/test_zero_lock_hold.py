@@ -64,7 +64,7 @@ class Measured:
         self.release()
 
 
-def _live(s) -> SimpleNamespace:
+def make_live(s) -> SimpleNamespace:
     live = SimpleNamespace(session=s, vision=None, crank=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda m: None, answer=lambda *a: None, start=lambda f: None)
     return live
@@ -88,7 +88,7 @@ def emu(tmp_path, monkeypatch):
         s.close()
 
 
-class _FakeVC:
+class FakeVC:
     """The vision thread's surface that visionzero's calibrate uses: two trusted stills with leg 0 off by `err` degrees; each still takes
     0.3 s, as a camera still does."""
 
@@ -112,32 +112,32 @@ class _FakeVC:
         return {"ok": True, "trusted": True, "why": None, "rms_px": 0.1, "e_deg": e, "read_deg": read}
 
 
-def _platform_zero(s, live):
+def platform_zero(s, live):
     return calwrites.platform_zero(live, {"type": "calrun", "source": "landing", "legs": [0], "expect_rev": s.calib.rev, "keep_fraction": True})
 
 
-def _vision_apply(s, live):
-    out = visionzero.calibrate(_FakeVC(live, 2.0), epoch=None)
+def vision_apply(s, live):
+    out = visionzero.calibrate(FakeVC(live, 2.0), epoch=None)
     assert "re-zeroed legs [0]" in out["msg"], out
     return out
 
 
-def _platform_trim(s, live):
+def platform_trim(s, live):
     return caltrim.trim(live, 2, 0.5, epoch=None)
 
 
-def _rezero_direct(s, live):
+def rezero_direct(s, live):
     before = s.machine.status().q + s.calib.zero_error
     return rezero.rezero(s, before, [1])
 
 
-PLATFORM_WRITERS = {"platform_zero": _platform_zero, "vision_apply": _vision_apply, "platform_trim": _platform_trim, "rezero_direct": _rezero_direct}
+PLATFORM_WRITERS = {"platform_zero": platform_zero, "vision_apply": vision_apply, "platform_trim": platform_trim, "rezero_direct": rezero_direct}
 
 
 @pytest.mark.parametrize("name", sorted(PLATFORM_WRITERS))
 def test_platform_writer_holds_the_runner_lock_for_o1_only(emu, name):
     s = emu
-    live = _live(s)
+    live = make_live(s)
     lock = Measured(s.runner.lock)
     s.runner.lock = lock
     waits: list[float] = []
@@ -225,7 +225,7 @@ def _phase(monkeypatch, phase: str, action) -> None:
 @pytest.mark.parametrize("phase", PHASES)
 def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, phase):
     s = emu
-    live = _live(s)
+    live = make_live(s)
     monkeypatch.setattr(caltrim, "post_job", lambda job: None)  # the trim stays unsaved (its save is the background thread's): an input the stage cannot see
     trims = []
 
@@ -245,7 +245,7 @@ def test_operator_trim_landing_in_the_staged_phase_is_kept(emu, monkeypatch, pha
 
 def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
     s = emu
-    live = _live(s)
+    live = make_live(s)
     before = _cal_path().read_bytes()
     held = getattr(s.machine, "hold_enable", None)  # (the emulator has no last-pose reference: its Enable hold is there before any Stop)
     msg = {"type": "power", "action": "stop"}
@@ -262,7 +262,7 @@ def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
 
 def test_stop_between_origin_and_publish_rolls_the_machine_and_the_file_back(emu, monkeypatch):
     s = emu
-    live = _live(s)
+    live = make_live(s)
     before = CalStore(_cal_path()).read()  # the file as it was (the fixture's session and file agree)
     held = getattr(s.machine, "hold_enable", None)
     msg = {"type": "power", "action": "stop"}
