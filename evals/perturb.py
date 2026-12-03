@@ -8,7 +8,7 @@ balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the
   cam_mm cam_deg the host's camera calibration: its eye shifted along the plate's x (mm), its axis tilted about its right axis (deg)
   stamp_ms       the camera's exposure stamps off by this much (the host's clock against the camera's)
   lash           every drive's backlash beta (deg; kin/lash.py): the plant has it (each encoder reads its crank less beta/2 on its load's side),
-                 the host plans through CAD's legs and does not know it: the machine as it is today (12-01 measured 0.7-2.1 deg a leg)
+                 the host plans through CAD's legs and does not know it: the machine as it is today (12-01 measured 0.69-1.24 deg a leg)
 """
 
 from __future__ import annotations
@@ -36,6 +36,7 @@ class Perturb:
     cam_deg: float = 0.0
     stamp_ms: float = 0.0
     lash: float = 0.0
+    lash_known: float = 0.0  # 1: the host knows the backlash (its trim target carries the offset, host/session/host.py use_ik): the compensated machine
 
 
 def parse(text: str) -> Perturb:

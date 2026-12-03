@@ -102,6 +102,8 @@ def run(
         host_ball=nominal,
         host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None,
     )
+    if pt.lash_known and pt.lash:
+        trial.host.use_ik(p.host_ik)  # (before the first tick)
     attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
     if attach is not None:  # a policy that reads the host's frames itself
         attach(trial.mode)
