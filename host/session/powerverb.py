@@ -22,16 +22,21 @@ STOP_WAIT_S = 0.2
 
 
 def _settle_then_stop(eng, leg):
-    """The Stop's settle and the stop itself, the stop never skipped: the settle never raises, and the power stop runs in the finally (round 7 P5).
-    Returns the settle to save after the caller releases the engine's lock (`_save_settle`, #254)."""
+    """The Stop's settle and the stop's state, both under the engine's lock, the stop never skipped: the settle never raises, and the power stop's
+    state runs in the finally (round 7 P5). Returns (the settle to save, the stop's I/O): both run by `_after_release`, after the caller releases
+    the lock (#254, #267)."""
     try:
-        return eng.settle_trim()
+        pend = eng.settle_trim()
     finally:
-        rigverbs.crank_power(eng, "stop", leg)
+        tail = rigverbs.crank_power(eng, "stop", leg)
+    return pend, tail
 
 
-def _save_settle(eng, pend) -> None:
-    """The trim's zero is written with the engine's lock released: the file write never holds R (#254). A Stop's own settle, never refused."""
+def _after_release(eng, pend, tail) -> None:
+    """The Stop's I/O, with the engine's lock released (#254, #267): the G474 stop and the event-log lines (the tail), then the trim's zero is
+    written (the settle). A Stop's own I/O: never refused, and it never holds R."""
+    if tail is not None:
+        tail()
     if pend:
         pend.save()
 
@@ -42,8 +47,8 @@ def _stop_state(live, leg) -> None:
     (`take_stop_token`) is given back once the state is applied (round 9 BLOCK 3, BLOCK 2)."""
     try:
         with live.crank.lock:
-            pend = _settle_then_stop(live.crank, leg)
-        _save_settle(live.crank, pend)
+            pend, tail = _settle_then_stop(live.crank, leg)
+        _after_release(live.crank, pend, tail)
         live.crank.settle_refusal()
     except ValueError as e:
         live._out({"type": "error", "message": str(e)})
@@ -109,10 +114,10 @@ def power(live, msg: dict) -> None:
                     raise
                 return
             try:
-                pend = _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
+                pend, tail = _settle_then_stop(live.crank, leg)  # the trim's zero settles to what the machine applied, in the Stop's own lock section
             finally:
                 live.crank.lock.release()
-            _save_settle(live.crank, pend)  # its file write, outside R (#254)
+            _after_release(live.crank, pend, tail)  # the G474 stop and the log, then the trim's file write: outside R (#254, #267)
             live.crank.settle_refusal()  # a zero that was not saved: said after the machine is stopped
             return
         epoch = live.admitted_epoch()  # (the Stop count this command was admitted under: an Enable behind a later Stop is refused, #229)

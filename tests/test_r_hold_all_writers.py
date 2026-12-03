@@ -19,12 +19,15 @@ import os
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from host.calrun import calwrites
 from host.cranklevel import rigfold
+from host.safety import powerview
+from host.session import powerverb, scriptverb
 from host.cal import calib as calibio
 from host.cal.calstore import CalStore
 from host.calrun import zerocheck
@@ -232,3 +235,68 @@ def test_crank_writer_holds_r_for_its_o1_part(tmp_path, monkeypatch, name):
         assert out is True, f"the settle found no trim ramp under way: {out!r}"
     if name == "rigfold_fold":
         assert out > rev0, f"the fold wrote nothing: rev {rev0} -> {out}"
+
+
+# ---- the Stop verbs (#267): the power Stop and the script Stop, through their real handlers (host/session/powerverb.py, scriptverb.py) ----
+
+STOP_STALL_S = 0.3  # a slow G474 reply (REPLY_TIMEOUT is 0.5 s) or a stalled log file, each for this long
+
+
+def _stop_live(e):
+    """What the Stop verbs read of the served session on the crank rig: the engine (`crank`). The admission and the end are not reached when
+    the lock is free (the verbs' fast path)."""
+    return SimpleNamespace(crank=e, stops=None, end=None, _out=lambda msg: None)
+
+
+@pytest.mark.usefixtures("cal_file")
+@pytest.mark.parametrize(("verb", "stall"), [("power", "reply"), ("power", "log"), ("script", "log")])
+def test_stop_verb_holds_r_for_its_o1_part(tmp_path, monkeypatch, verb, stall):
+    """A Stop's state is O(1) under R; the G474 stop (its reply wait) and every event-log line run after R is released (#267). A trim ramp is
+    under way, so the Stop also settles a zero: its store write and its log are outside R too (#254)."""
+    e = _crank(tmp_path, monkeypatch, "on")
+    e.settle = calwrites.settle_trim  # (the hub's injection, realbuild)
+    calwrites.trim(e, 0, 2.0)  # a trim ramp under way, half way: the command has moved off the reading the trim started from
+    with e.lock:
+        e.tick(e.clock.now(), e.m.status())  # the ramp's first tick starts its clock
+        ramp = e.ramp_deg
+        assert ramp is not None, "the trim ramp is under way"
+        ramp["t0"] -= ramp["T"] / 2
+        e.tick(e.clock.now(), e.m.status())
+    del e.log  # (the stub's no-op: the real Engine.log writes the event log, which is what stalls)
+    monkeypatch.setattr(powerview, "crank", lambda eng, now: powerview.View("on", (), False, 0))  # (the power rules' view: a machine on, none failed)
+    if stall == "reply":
+        real_power = e.m.power
+
+        def slow_power(action, leg=None):
+            if action == "stop":
+                time.sleep(STOP_STALL_S)
+            return real_power(action, leg)
+
+        e.m.power = slow_power
+    else:
+        real_add = e.s.log.add
+
+        def slow_add(*a, **k):
+            time.sleep(STOP_STALL_S)
+            return real_add(*a, **k)
+
+        e.s.log.add = slow_add
+    monkeypatch.setattr(powerverb, "rig_kind_of", lambda live: "crank-level")
+    live = _stop_live(e)
+
+    def lock(new):
+        if new is None:
+            return e.lock
+        e.lock = e.s.runner.lock = new
+        return new
+
+    def run():
+        if verb == "power":
+            return powerverb.power(live, {"type": "power", "action": "stop"})
+        return scriptverb.stop_script(live, None, {})
+
+    longest, p99, n, takes, _out = _measure(lock, run)
+    _report(f"{verb}_stop_{stall}_stall", longest, p99, n, takes)
+    assert e.ramp_deg is None, "the Stop left the trim ramp running"
+    if verb == "power":
+        assert e.c_deg is None, "the power Stop did not stop the machine"

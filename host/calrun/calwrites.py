@@ -425,26 +425,30 @@ class Settle:
         self.eng, self.base, self.applied, self.write = eng, base, applied, write
 
     def save(self) -> None:
-        """Outside eng.lock: the store write of the applied zero, then the publish under the lock. The publish is taken only when the
-        calibration is still the one the settle wrote from; otherwise the file's zero is not adopted and the Stop says so (settle_error).
-        Never raises: a failed save is recorded in `eng.settle_error` (refused after the Stop, Engine.settle_refusal); the memory zero settled
-        in `settle_trim` either way (round 7 P5)."""
+        """Outside eng.lock (#254, #267): the event-log line of the settle, the store write of the applied zero, then the publish under the lock
+        (O(1)). The publish is taken only when the calibration is still the one the settle wrote from; otherwise the file's zero is not adopted
+        and the Stop says so (settle_error). Never raises: a failed save is recorded in `eng.settle_error` (refused after the Stop,
+        Engine.settle_refusal); the memory zero settled in `settle_trim` either way (round 7 P5)."""
         if not self.write:
             return
         eng, s = self.eng, self.eng.s
+        eng.log("stop: trim settled, zero", np.round(self.applied, 3).tolist())
         try:
             new = save_zero(self.base, tuple(float(x) for x in np.radians(self.applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
         except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
+            msg = f"{type(e).__name__}: {e}"
             with eng.lock:
-                eng.settle_error = f"{type(e).__name__}: {e}"
-                eng.log("stop: the trim's zero was not saved; the memory zero settles", eng.settle_error)
+                eng.settle_error = msg
+            eng.log("stop: the trim's zero was not saved; the memory zero settles", msg)
             return
         with eng.lock:  # O(1): the calibration the file took is adopted when nothing published since the stage
-            if s.calib is self.base:
+            adopted = s.calib is self.base
+            if adopted:
                 s.calib = eng.m.calib = new
             else:
                 eng.settle_error = "the calibration changed while the trim's zero was being saved: the file's zero is not the applied one"
-                eng.log("stop: the trim's zero was saved over a newer calibration; not adopted", eng.settle_error)
+        if not adopted:
+            eng.log("stop: the trim's zero was saved over a newer calibration; not adopted", eng.settle_error)
 
 
 def settle_trim(eng: Engine) -> Settle | None:
@@ -460,6 +464,5 @@ def settle_trim(eng: Engine) -> Settle | None:
     applied = np.asarray(r["theta_deg"], float) - eng.c_deg
     if np.allclose(applied, eng.zero_deg, atol=1e-9):
         return Settle(eng, eng.s.calib, applied, write=False)
-    eng.zero_deg = applied
-    eng.log("stop: trim settled, zero", np.round(applied, 3).tolist())
+    eng.zero_deg = applied  # (its log line goes with the store write: Settle.save, outside R)
     return Settle(eng, eng.s.calib, applied, write=True)

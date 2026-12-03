@@ -77,11 +77,21 @@ def test_platform_reboot_needs_a_leg_and_is_refused_on_a_running_machine():
 def engine(machine_text="real:dev", state="off") -> tuple[Any, Machine]:
     calls = []
     m = Machine(state=state)
+
+    def stop_state(why):  # (the Stop's state, taken under the lock; its I/O is a no-op here)
+        calls.append(("stop", why))
+        return lambda: None
+
     return SimpleNamespace(
-        machine=machine_text, m=m, runner=SimpleNamespace(failed=None), calls=calls,
-        last_t=None, clock=SimpleNamespace(now=lambda: 0.0),
-        begin_enable=lambda epoch=None: calls.append("begin_enable"), do_release=lambda: calls.append("release"),
-        do_stop=lambda why: calls.append(("stop", why)),
+        machine=machine_text,
+        m=m,
+        runner=SimpleNamespace(failed=None),
+        calls=calls,
+        last_t=None,
+        clock=SimpleNamespace(now=lambda: 0.0),
+        begin_enable=lambda epoch=None: calls.append("begin_enable"),
+        do_release=lambda: calls.append("release"),
+        stop_state=stop_state,
     ), m
 
 

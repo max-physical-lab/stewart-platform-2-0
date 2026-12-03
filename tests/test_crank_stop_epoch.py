@@ -41,9 +41,9 @@ class FakeCrank:
     def installed(self, epoch):  # (the crank choke: the fake installs nothing)
         return None
 
-    def script_stop(self, why):
+    def script_stop_state(self, why):
         self.calls.append(("stop",))
-        return True  # (something drove: the Stop is answered, not refused)
+        return True, (lambda: None)  # (something drove: the Stop is answered, not refused; no I/O here)
 
 
 def _live(crank):

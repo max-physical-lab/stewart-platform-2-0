@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.safety import powerrules, powerview, recover
-from host.cranklevel.rigengine import Engine
+from host.cranklevel.rigengine import Engine, Tail
 from host.base.refused import Refused
 from host.base.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
 
@@ -112,11 +112,11 @@ def run(eng: Engine, action: str | None, args: dict, epoch: int) -> str:
     raise Refused(f"no legs action {action!r}")
 
 
-def crank_power(eng: Engine, action: str, leg: int | None = None, epoch: int | None = None) -> None:
+def crank_power(eng: Engine, action: str, leg: int | None = None, epoch: int | None = None) -> Tail | None:
     """A power verb on the crank-level rig: the one rule set (host/safety/powerrules.py, rig CRANK) on the View of this rig's machine
     (host/safety/powerview.py; the caller holds the engine's lock), then the engine's own enable / release / stop or the machine's reboot / clear.
     `epoch`: the Stop count the command was admitted under: an Enable admitted before a Stop that came since is refused under the lock, so it
-    never reaches the G474 (#229)."""
+    never reaches the G474 (#229). A stop returns its I/O (Engine.stop_state, #267): the caller runs it after the lock is released."""
     kind = "emu" if eng.machine.startswith("emu") else "real"
     powerrules.check(action, powerview.crank(eng, eng.clock.now()), powerrules.Ctx(kind, powerrules.CRANK, leg=leg))
     if action == "enable":
@@ -124,8 +124,9 @@ def crank_power(eng: Engine, action: str, leg: int | None = None, epoch: int | N
     elif action == "release":
         eng.do_release()
     elif action == "stop":
-        eng.do_stop("operator (page)")
+        return eng.stop_state("operator (page)")
     elif action == "reboot":
         eng.m.power("reboot", leg)
     elif action == "clear":
         eng.m.power("clear")
+    return None
