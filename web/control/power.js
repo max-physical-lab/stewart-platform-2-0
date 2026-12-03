@@ -1,4 +1,4 @@
-// Size: 142 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// Size: 149 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
 // wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
 // card's sender, gate and two-press arming as parameters. powerView, the pure part, sits above the card.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
@@ -86,6 +86,17 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
 
+  // the state as the card shows it: the word, its say-line, a cell and a dot per drive (none without a state: p null)
+  function showState(p) {
+    const v = p ? powerView(p) : { text: '–', tone: '', say: '' };
+    stateWord(word, v.text);
+    word.className = `pword ${v.tone}`;
+    word.title = say.title = v.say; stateWord(say, v.say);
+    const drives = p?.drives ?? [];
+    cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
+    dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
+  }
+
   function paint() {
     const clearing = !!can && can.clear === null; // a tripped drive the host would clear: Clear in Enable's place
     enable.hidden = clearing;
@@ -119,6 +130,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       paint();
     },
     hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); paint(); },
+    // the host went away or a new session said hello: the state shown is the last session's, so it goes until a frame says it (#245)
+    forget() { last = ''; p0 = null; can = null; status.set(''); showState(null); paint(); },
     // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;
@@ -127,13 +140,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       if (key === last) { paint(); return; }
       last = key;
       status.set(''); // the state moved on: a refusal said why the state would not take the command is no longer the news
-      const v = p0 ? powerView(p0) : { text: '–', tone: '', say: '' };
-      stateWord(word, v.text);
-      word.className = `pword ${v.tone}`;
-      word.title = say.title = v.say; stateWord(say, v.say);
-      const drives = p0?.drives ?? [];
-      cells.replaceChildren(...drives.map((d, i) => el('span', { class: `legcell ${d}`, title: d }, `L${i}`)));
-      dots.replaceChildren(...drives.map((d, i) => el('i', { class: d, title: `L${i} ${d}` })));
+      showState(p0);
       paint();
     },
     status, // the window's one status line (window/defineWindow.js)

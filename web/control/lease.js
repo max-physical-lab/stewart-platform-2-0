@@ -71,6 +71,8 @@ export function makeLease({ send, up = () => true, visible = () => document.visi
       // and wait a whole interval more)
       timer = every(renew, renewMs / policy.lease.ticksPerRenewal);
     },
+    // the line went away: the holder the last session named is not this session's, and no renewal may claim on it before the next hello (#245)
+    forget() { you = null; view = leaseView(null, null); policy.clear(timer); paint(); },
     frame(f) { view = leaseView(f, you); paint(); renew(); },
     renew,
   };

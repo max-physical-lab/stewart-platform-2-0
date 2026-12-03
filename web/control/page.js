@@ -1,4 +1,4 @@
-// Size: 279 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 283 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -189,6 +189,10 @@ export function build(app, link, first) {
   let refit = () => {};
   const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() }); refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
+  // The page's per-host state, cleared in one place: when the line goes away (down) the lease and the power are the last session's, not
+  // the next host's (#245). Each hello then sets them from its own message (the bus's lease and power steps).
+  const forgetHost = () => { lease.forget(); power.forget(); store.setLease(null); };
+
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
     reload: { hello: (m) => reload.hello(m.build) },
@@ -273,7 +277,7 @@ export function build(app, link, first) {
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);
       if (e.restarted) built.restarted(); // its first frame is the new machine's: rebuilt()
     },
-    down: (m) => { now.reset('offline'); if (!now.sticky()) now.alert(m); store.setLink(false); },
+    down: (m) => { forgetHost(); now.reset('offline'); if (!now.sticky()) now.alert(m); store.setLink(false); },
   };
 }
 
