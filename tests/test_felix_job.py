@@ -40,7 +40,9 @@ class Sandbox:
         self.bin.mkdir()
         (tmp / "tmp").mkdir()
         for dest in (self.repo, self.client):
-            subprocess.run(["git", "clone", "-q", "--local", str(ROOT), str(dest)], check=True)
+            # --no-hardlinks: the repo and tmp_path may sit on different filesystems (a CI container's bind mount); --local would hardlink
+            # the objects and fail with EXDEV there. The job path itself makes worktrees, never this clone.
+            subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), str(dest)], check=True)
         (self.bin / "ssh").write_text(SSH_STUB)
         (self.bin / "ssh").chmod(0o755)
         lockf_shim(self.bin)  # the fake felix's lockf(1) (felix-lib.sh takes the job's lock with it)
