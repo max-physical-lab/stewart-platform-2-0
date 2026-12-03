@@ -28,6 +28,7 @@ void fw_boot_finished(fw_t *f) {
 /* into fault (`trip`: a stall trip, which clear can undo); during a fault or clearing the cause is added */
 void fw_fail(fw_t *f, const char *why, bool trip, bool hold_target) {
     f->reboot_mask = 0; /* a fault stops a reboot under way as it stops a boot */
+    f->stop_settles = false; /* a new cause after a Stop: the fault stands until a Stop of its own */
     if (f->state == FW_FAULT || f->state == FW_CLEARING) {
         fw_say(f, why);
         f->trip_only = f->trip_only && trip;

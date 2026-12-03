@@ -129,8 +129,21 @@ static bool power_stop(fw_t *f, fw_state s) {
     for (int i = 0; i < FW_N; i++)
         if (f->leg[i].drive == DV_ON || f->leg[i].adopted) fw_send_ctl(f, i, 0xF7, false); /* queued if its bus cannot take it now: fw_ctl.c */
     if (s == FW_ON || s == FW_ENABLING) f->state = FW_STOPPED;
+    else if (s == FW_FAULT && !f->trip_only && !fw_legs_where(f, 0) && f->booted_mask == FW_ALL_LEGS) f->stop_settles = true; /* a non-trip fault: see fw_stop_settle */
     f->braked = true;
+    fw_stop_settle(f);
     return true;
+}
+
+/* Issue #276: a host silence (or a leg that stopped answering) is a fault that holds the drives; the host's Stop is the only way out a link
+ * can take, and it must land whichever came first (a loss's Stop reaching a stalled-then-resumed emulator after the firmware's own 250 ms
+ * fault). A Stop taken in a fault that trips nothing (no clear to undo, no boot unfinished) settles it to stopped, the braked, holding
+ * state the Stop asks for, once every F7 is on the wire: until then the status says so. A trip stays a fault (Clear undoes it). */
+void fw_stop_settle(fw_t *f) {
+    if (!f->stop_settles || f->state != FW_FAULT || fw_ctl_pending(f, 0xF7)) return;
+    f->stop_settles = false;
+    f->state = FW_STOPPED;
+    f->has_fault = false;
 }
 
 // true when every drive is either tripped or on: the fault is a stall trip the platform can hold through

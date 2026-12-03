@@ -114,6 +114,7 @@ void fw_run(fw_t *f, double t) {
         fw_due_run(f, &d);
     }
     fw_ctl_flush(f); /* the control frames a bus could not take earlier (fw_ctl.c) */
+    fw_stop_settle(f); /* a Stop's F7s that have just gone out (fw_power.c) */
     if (f->state == FW_ON && t - f->usb_t > FW_USB_FAULT) {
         char m[48];
         snprintf(m, sizeof m, "host silent for %.0f ms", FW_USB_FAULT * 1e3);

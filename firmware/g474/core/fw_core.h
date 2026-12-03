@@ -107,6 +107,7 @@ typedef struct fw {
     fw_state state;
     char fault[FW_FAULT_LEN];
     bool has_fault, trip_only, relapse, braked;
+    bool stop_settles;                 /* a host Stop taken in a non-trip fault: the fault settles to stopped once every F7 is on the wire (fw_power.c) */
     int en_tries;                      /* F3 1 asked again so far this Enable (fw_steps.c enabled_step) */
     fw_state clear_to;
     unsigned booted_mask;              /* legs whose boot is done (an origin found, or the drive adopted) */
@@ -163,6 +164,7 @@ int fw_leg_of(const fw_t *f, int bus, unsigned id); /* the leg whose drive has t
 uint32_t fw_crc32(const uint8_t *p, size_t n);
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged); /* true: counted in STATUS tgt (fw_admit.c) */
 bool fw_power(fw_t *f, double now, int action);   /* false: refused, f->err says why (the Python's ValueError) */
+void fw_stop_settle(fw_t *f);                    /* a Stop's fault settles to stopped once no F7 waits (fw_power.c) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end);
 void fw_tx_done(fw_t *f, int bus, double t_end);  /* the port: a frame left the bus (TX complete) */
 void fw_bus_busy(fw_t *f, int bus, double until); /* the port: a drive's frame holds the wire until then */

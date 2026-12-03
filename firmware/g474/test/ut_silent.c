@@ -169,9 +169,49 @@ static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
     CHECK(w.f.state == FW_ON);
 }
 
+/* Issue #276: a host silence is a fault that holds the drives (no release, no enable). The host's Stop after it lands even when the silence
+ * fault came first (a loss's Stop reaches a stalled-then-resumed emulator after the firmware's own 250 ms fault), and settles the fault to
+ * `stopped` (braked, holding, no latch) once every F7 is on the wire. */
+static void a_stop_after_a_host_silence_settles_to_stopped(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    ud_run(&w, &b, w.now + 0.4); /* the host is silent past FW_USB_FAULT: the core faults and holds */
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "host silent") != NULL && !fw_legs_where(&w.f, 0));
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].drive == DV_ON); /* held on, by design */
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP)); /* the reconnected host's Stop: accepted in fault */
+    ud_run(&w, &b, w.now + 0.01);
+    fw_status_t s;
+    fw_status(&w.f, w.now, &s);
+    CHECK(w.f.state == FW_STOPPED && w.f.braked && !w.f.has_fault && !s.has_fault && s.state == FW_STOPPED);
+    int at = w.n;
+    ud_run(&w, &b, w.now + 1.0); /* stopped: nothing re-enables, nothing resumes, no fault comes back by itself */
+    CHECK(w.f.state == FW_STOPPED && !w.f.has_fault);
+    CHECK(count_from(at, 0xF3, 0) == 0 && count_from(at, 0xF5, 0) == 0);
+}
+
+/* the same Stop while the port cannot take its F7s: the fault stands (the frames are not out, and the status says so) and settles to
+ * stopped only when the last F7 leaves the queue */
+static void a_stop_in_silence_fault_settles_when_its_f7s_are_out(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_FAULT);
+    w.refuse = true;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    ud_run(&w, &b, w.now + 0.05);
+    fw_status_t s;
+    fw_status(&w.f, w.now, &s);
+    CHECK(w.f.state == FW_FAULT && w.f.nctl > 0 && s.has_fault && strstr(s.fault, "stop: F7 not yet on the wire") != NULL);
+    w.refuse = false;
+    ud_run(&w, &b, w.now + 0.05);
+    CHECK(w.f.nctl == 0 && w.f.state == FW_STOPPED && !w.f.has_fault);
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_silent(void) {
+    RUN(a_stop_after_a_host_silence_settles_to_stopped);
+    RUN(a_stop_in_silence_fault_settles_when_its_f7s_are_out);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);
