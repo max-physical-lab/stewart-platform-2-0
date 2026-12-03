@@ -71,10 +71,10 @@ class Supervisor:
         try:
             self._handshake()
         except (LinkClosed, LinkError) as e:
-            link._drop_pipe()
+            link.drop_pipe()
             link.log.add("connect_refused", why=str(e))
             raise (e if isinstance(e, LinkError) else LinkError(str(e))) from e
-        link._mark_up()
+        link.mark_up()
         link.log.add("up", fw=link.fw, cfg=link.expect)
 
     def _wait(self, what, done) -> None:
@@ -103,8 +103,7 @@ class Supervisor:
 
     def _handshake(self) -> None:
         link = self.link
-        self._wait(lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})"
-                                                                  if link.dec.bad else ""), lambda: link.conn_status > 0)
+        self._wait(lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""), lambda: link.conn_status > 0)
         msg = link.msg
         assert msg is not None
         st = msg.status
@@ -112,20 +111,24 @@ class Supervisor:
             raise LinkError(f"the G474 runs firmware {msg.fw:#010x}, the calibration expects {link.expect_fw:#010x}: not driven")
         if msg.cfg != link.expect and msg.cfg not in link.adoptable:  # (an adoptable CRC is the G474 keeps: no CONFIG over an unsettled ORIGIN)
             if st.state not in CONFIG_STATES or "on" in st.drives:  # (booting with drives it found on is powered too: 04 P1.1 Q2)
-                raise LinkError(f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "
-                                f"{link.expect:#010x}: a config is not changed under power (a leg would jump a turn, or turn the wrong "
-                                "way). Stop and release the drives (plate low, a hand on it), or power-cycle the G474, then connect")
+                raise LinkError(
+                    f"the G474 is {st.state} (drives {list(st.drives)}) and holds config {msg.cfg:#010x}, ours is "
+                    f"{link.expect:#010x}: a config is not changed under power (a leg would jump a turn, or turn the wrong "
+                    "way). Stop and release the drives (plate low, a hand on it), or power-cycle the G474, then connect"
+                )
             seq = link._send_config()
             rep = self._reply(seq, "CONFIG")
             if not rep.ok:
                 raise LinkError(f"the G474 refused our config: {rep.text or 'no reason given'}")
-            self._wait(lambda: f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}"
-                       if link.msg else "no STATUS after our config", lambda: link.msg is not None and link.msg.cfg == link.expect)
+            self._wait(
+                lambda: f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}" if link.msg else "no STATUS after our config",
+                lambda: link.msg is not None and link.msg.cfg == link.expect,
+            )
         st = link.msg.status if link.msg else st
         if running(link.msg):  # found powered (a short loss, a host that was killed): brake and hold it; never resume
             seq = link._next()
             link._mark_waiting(seq)
-            link._write(wire.PowerCmd(seq, "stop"), resync=True)
+            link.write(wire.PowerCmd(seq, "stop"), resync=True)
             link.log.add("stop", why=f"found {st.state} at connect")
             rep = self._reply(seq, "stop")
             if not rep.ok and st.state in RUNNING:
@@ -218,7 +221,7 @@ class Supervisor:
         due, stop_err = self.stop_due(msg, force_stop) and not self.closing, None
         if due:
             try:
-                link._write(wire.PowerCmd(link._next(), "stop"), resync=True)
+                link.write(wire.PowerCmd(link._next(), "stop"), resync=True)
             except (LinkClosed, LinkError) as e:
                 stop_err = e
         try:
@@ -229,6 +232,6 @@ class Supervisor:
         finally:  # (whatever the log does, the pipe is let go: an exclusive serial fd that leaks fails every reconnect)
             if due and stop_err is None:
                 link.clock.sleep(0.01)  # (a CDC write is on the bus before the port closes)
-            link._drop_pipe()
+            link.drop_pipe()
             with link.cond:
                 link.cond.notify_all()

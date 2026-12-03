@@ -47,7 +47,7 @@ def test_the_old_constant_keeps_its_meaning_for_everything_else():
 def test_a_10_ms_stall_on_the_real_port_is_counted_and_is_not_a_fault():
     pipe = StubPipe(write_delay=0.010)  # the write takes 10 ms and goes
     core = _core(pipe)
-    core._write(wire.Target(1.0, np.zeros(6)))  # no raise: not a dead link
+    core.write(wire.Target(1.0, np.zeros(6)))  # no raise: not a dead link
     assert len(pipe.written) == 1
     assert core.stats["write_stall_n"] == 1
     assert 9.0 <= core.stats["write_stall_max_ms"] < 80.0
@@ -58,14 +58,14 @@ def test_a_stall_past_the_budget_is_a_dead_link():
     pipe = StubPipe(write_delay=0.100, fail_writes=True)  # the write cannot finish inside the budget: the port raises
     core = _core(pipe)
     with pytest.raises(LinkClosed):
-        core._write(wire.Target(1.0, np.zeros(6)))
+        core.write(wire.Target(1.0, np.zeros(6)))
     assert core.stats["write_stall_n"] == 0 and "write_stall" not in _kinds(core)  # a write that failed is a fault, not a counted stall
 
 
 def test_a_write_under_the_old_five_ms_is_not_counted():
     pipe = StubPipe()
     core = _core(pipe)
-    core._write(wire.Target(1.0, np.zeros(6)))
+    core.write(wire.Target(1.0, np.zeros(6)))
     assert core.stats["write_stall_n"] == 0 and core.stats["write_stall_max_ms"] == 0.0
 
 
@@ -103,7 +103,7 @@ def _live(pipe: StubPipe) -> RealMachine:
     clock = Clock()
     m = RealMachine(lambda: pipe, IDENTITY, clock, EventLog(clock=clock), link_timeout=0.5)
     m.link.tp = pipe
-    m.link._mark_up()
+    m.link.mark_up()
     now = clock.now()
     st = Status(np.full(6, now), np.zeros(6), "off", ("off",) * 6, None, False, now, math.nan)
     m.link.msg = wire.StatusMsg(1, st, 0xF00D, IDENTITY_CRC, 0, 0, wire.QOK_ALL)

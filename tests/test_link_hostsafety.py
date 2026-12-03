@@ -137,7 +137,7 @@ def test_a_stop_after_a_partial_target_is_decoded_on_the_far_side():
 def test_close_and_the_operators_loss_stop_resync_too():
     m, pipe = primed("on", pipe=StubPipe(partial=20))
     with pytest.raises(Exception, match="stub"):
-        m.link._write(wire.Target(1.0, np.zeros(6)))  # (a stuck write that left a prefix)
+        m.link.write(wire.Target(1.0, np.zeros(6)))  # (a stuck write that left a prefix)
     m.close()
     assert len(stops(pipe)) == 1 and pipe.written[-1][0] == 0
     m2, pipe2 = primed("on")

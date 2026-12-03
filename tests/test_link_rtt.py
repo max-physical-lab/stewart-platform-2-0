@@ -43,7 +43,7 @@ def test_a_known_processing_delay_is_recovered_within_one_status_period():
 
 def test_a_target_is_not_a_round_trip_sample_and_is_not_counted():
     core = _core()
-    core._write(wire.Target(1.0, np.zeros(6)))
+    core.write(wire.Target(1.0, np.zeros(6)))
     assert core.rtt.ack._pending == {} and core.rtt.ack.summary()["n"] == 0
     assert not hasattr(core.rtt, "tgt")  # the count-based source is gone
 

@@ -119,7 +119,7 @@ class LinkCore:
             self.sent_times.clear()
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
 
-    def _mark_up(self) -> None:
+    def mark_up(self) -> None:
         """The handshake is through: the link is up and its runtime rules apply."""
         with self.lock:
             self.lost, self.up = None, True
@@ -137,7 +137,7 @@ class LinkCore:
                 self.stats["losses"] += 1
             return True, self.msg, opened
 
-    def _drop_pipe(self) -> None:
+    def drop_pipe(self) -> None:
         """Let the pipe go. Under the write lock: a write in flight (the tick's TARGET, the stop worker's G474 stop) finishes or fails
         first, so the port is never closed under it (#273: pyserial then raised a TypeError from select on a None fd). A write holds the
         lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (_write)."""
@@ -205,7 +205,7 @@ class LinkCore:
         with self.cond:
             return list(self.health_rx)
 
-    def _write(self, msg, resync: bool = False) -> None:
+    def write(self, msg, resync: bool = False) -> None:
         """One frame down the pipe, then the raw log (queued: the pipe never waits for a disk). `resync`: a 0x00 goes first, so a
         frame cut short by an earlier write that timed out (a prefix stays in the pipe) ends there and this one is read whole
         (both decoders skip the empty frame): the stop that loss, close and the handshake write is never swallowed."""
@@ -217,9 +217,11 @@ class LinkCore:
             data = b"\x00" + data
         if not self.wlock.acquire(timeout=self.lock_wait):
             raise LinkBusy(f"write lock held past {self.lock_wait * 1e3:.0f} ms")
-        if self.tp is not tp:  # the pipe was let go (a loss or a close) while this frame waited for the lock: never write to a closed port
+        if self.tp is not tp:  # the pipe changed while this frame waited for the lock: never write to a closed port (#273)
             self.wlock.release()
-            raise LinkClosed("pipe let go before the write")
+            if self.tp is None:  # let go (a loss or a close): the link is down
+                raise LinkClosed("pipe let go before the write")
+            raise LinkBusy("the pipe was replaced while this frame waited: not sent")  # a new connection is up: not a loss of it
         rtt_seq = msg.seq if isinstance(msg, (wire.PowerCmd, wire.ConfigCmd, wire.OriginCmd)) else None  # X47b: the seq the ack will name
         # X47b: both sources record a write BEFORE it is written. A G474 that applies it can answer in a STATUS the reader handles before
         # this thread returns: recorded after, that STATUS counts a TARGET the meter has not seen (a false reset, measured on the logs).
@@ -253,7 +255,7 @@ class LinkCore:
         self.cfg_sent, self.cfg_seq = self.clock.now(), seq
         if wait:
             self.waiting.add(seq)
-        self._write(self.calib.config(seq))
+        self.write(self.calib.config(seq))
         self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign), turns=list(self.calib.turns))
         return seq
 

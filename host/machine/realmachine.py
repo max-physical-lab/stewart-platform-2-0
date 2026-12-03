@@ -45,8 +45,7 @@ class DiagRefused(ValueError):
 
 
 class RealMachine:
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None,
-                 log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
+    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
@@ -79,7 +78,7 @@ class RealMachine:
             self.supervisor._connect()
         except BaseException as e:
             self.supervisor.closing = True
-            link._drop_pipe()
+            link.drop_pipe()
             link.log.add("open_failed", why=str(e))
             link.log.close()
             raise
@@ -93,7 +92,7 @@ class RealMachine:
         msg = link.msg
         if stop and link.tp is not None and (running(msg) or link.enable_seq is not None):  # (before `closing`: a loss that
             try:  # the reader declares meanwhile skips its own stop once `closing` is set, and the pipe would be dropped unstopped)
-                link._write(wire.PowerCmd(link._next(), "stop"), resync=True)
+                link.write(wire.PowerCmd(link._next(), "stop"), resync=True)
                 link.clock.sleep(0.01)  # (the write is on the bus before the port closes)
                 link.log.add("stop", why="close")
             except (LinkClosed, LinkBusy) as e:
@@ -101,7 +100,7 @@ class RealMachine:
         self.supervisor.closing = True
         if self.thread is not None:
             self.thread.join(2.0)
-        link._drop_pipe()
+        link.drop_pipe()
         link.log.add("closed", **link.stats, **link.log.health())
         link.log.close()
 
@@ -206,7 +205,7 @@ class RealMachine:
             link._count("dropped")  # (a stale status: the host's follow-the-encoders angles are extrapolated from reads that stopped)
             return
         try:
-            link._write(wire.Target(now if t is None else t, q))
+            link.write(wire.Target(now if t is None else t, q))
             link._target_sent(now)
         except LinkBusy:  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
             link._count("dropped")
@@ -225,8 +224,7 @@ class RealMachine:
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if not link.holds(msg.cfg):
-            return replace(st, state="fault", clearable=False,
-                           fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again")
+            return replace(st, state="fault", clearable=False, fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again")
         return st
 
     @staticmethod
@@ -260,8 +258,10 @@ class RealMachine:
         msg = self.link.msg
         assert msg is not None
         if action == "enable" and msg.qok != wire.QOK_ALL:
-            raise ValueError(f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
-                             "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
+            raise ValueError(
+                f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
+                "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs"
+            )
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
@@ -288,7 +288,7 @@ class RealMachine:
         link._begin_origin(seq, new, old)
         ok = False
         try:
-            link._write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
+            link.write(wire.OriginCmd(seq, tuple(turns.get(i, wire.NO_TURN) for i in range(wire.N))))
             link.log.add("origin", seq=seq, turns=dict(turns), cfg=link.expect, **(origin or {}))  # (origin: who asked, host/cal/calstore.py origin_of)
             rep = link._await_reply(seq)
             link.log.add("reply", action="origin", seq=seq, ok=rep.ok, text=rep.text)
@@ -328,7 +328,7 @@ class RealMachine:
         if action == "enable":
             link._set_enable_pending(seq)  # (until a STATUS acknowledges it: a loss before that stops, whatever the state last said)
         try:
-            link._write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
+            link.write(wire.PowerCmd(seq, action, leg), resync=action == "stop")
         except LinkBusy as e:  # not sent, and the pipe is not known to have failed
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
@@ -364,7 +364,7 @@ class RealMachine:
             return
         seq = link._next()
         try:
-            link._write(wire.PowerCmd(seq, "stop"), resync=True)
+            link.write(wire.PowerCmd(seq, "stop"), resync=True)
         except LinkClosed as e:
             raise LinkError(f"power stop: {e}") from e
         except LinkBusy as e:  # (the loss in progress holds the line: it writes its own stop and lets the pipe go)

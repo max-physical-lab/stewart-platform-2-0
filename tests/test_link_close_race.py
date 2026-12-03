@@ -50,8 +50,7 @@ def test_a_port_closed_under_a_write_is_link_loss_not_a_type_error():
     """Before the fix: the TypeError from select(..., [None]) escapes SerialTransport.write. After: LinkClosed, the loss path."""
     holder: dict[str, Any] = {}
     port = PySerialLike(between=lambda: holder["tp"].port.close())
-    tp: SerialTransport = SerialTransport.__new__(SerialTransport)  # no device: the port is the stub
-    tp._serial, tp.port, tp.device, tp._wrote = serial, port, "/dev/stub", time.monotonic()  # pyright: ignore[reportAttributeAccessIssue] — a stub port stands in for serial.Serial (as in test_realport_budget.py)
+    tp = SerialTransport.over(port, "/dev/stub")  # (no device: the port is the stub)
     holder["tp"] = tp
     with pytest.raises(LinkClosed, match="closed"):
         tp.write(b"\x00" * 8)
@@ -108,12 +107,12 @@ def _live_with(pipe: GatedPipe) -> RealMachine:
     clock = Clock()
     m = RealMachine(lambda: pipe, IDENTITY, clock, EventLog(clock=clock), link_timeout=0.5)
     m.link.tp = pipe
-    m.link._mark_up()
+    m.link.mark_up()
     return m
 
 
 def _drop_later(m: RealMachine) -> threading.Thread:
-    t = threading.Thread(target=m.link._drop_pipe, daemon=True)
+    t = threading.Thread(target=m.link.drop_pipe, daemon=True)
     t.start()
     return t
 
@@ -123,7 +122,7 @@ def test_a_pipe_is_not_closed_under_a_write_in_flight_on_the_tick():
     serialises them), so the port is never closed under the write."""
     pipe = GatedPipe()
     m = _live_with(pipe)
-    writer = threading.Thread(target=lambda: m.link._write(wire.Target(1.0, np.zeros(6))), daemon=True)
+    writer = threading.Thread(target=lambda: m.link.write(wire.Target(1.0, np.zeros(6))), daemon=True)
     writer.start()
     assert pipe.in_write.wait(2)
     dropper = _drop_later(m)
@@ -136,7 +135,7 @@ def test_a_pipe_is_not_closed_under_a_write_in_flight_on_the_tick():
 
 
 def test_the_stop_worker_write_is_serialised_with_the_close_too():
-    """The stop worker (host/cranklevel/stoptail.py) sends its G474 stop through RealMachine.power -> _stop -> LinkCore._write: during a
+    """The stop worker (host/cranklevel/stoptail.py) sends its G474 stop through RealMachine.power -> _stop -> LinkCore.write: during a
     loss in progress that is the `_write` path, so the same close race applies to it."""
     pipe = GatedPipe()
     m = _live_with(pipe)
@@ -151,3 +150,35 @@ def test_the_stop_worker_write_is_serialised_with_the_close_too():
     stop.join(2)
     dropper.join(2)
     assert len(pipe.written) == 1 and pipe.closed and not pipe.closed_during_write
+
+
+def test_a_frame_that_waited_while_the_pipe_was_replaced_is_not_sent_and_is_no_loss():
+    """The pipe was let go and a NEW one connected while this frame waited for the write lock: the frame was prepared for the old pipe, so it
+    is not sent (LinkBusy: the next tick sends the next frame), and it is not a loss — LinkClosed there would make the caller drop the
+    healthy new connection."""
+    from host.link.linkio import LinkBusy
+
+    old, new = GatedPipe(), GatedPipe()
+    new.release.set()
+    m = _live_with(old)
+    holder = threading.Thread(target=lambda: m.link.write(wire.Target(1.0, np.zeros(6))), daemon=True)
+    holder.start()
+    assert old.in_write.wait(2)  # the first write holds the lock
+    out: dict = {}
+
+    def waiter():
+        try:
+            m.link.write(wire.Target(2.0, np.zeros(6)))
+            out["r"] = "sent"
+        except Exception as e:  # (the outcome is the assertion)
+            out["r"] = e
+
+    w = threading.Thread(target=waiter, daemon=True)
+    w.start()
+    time.sleep(0.05)  # the second frame now waits for the lock, holding the old pipe
+    m.link.tp = new  # a reconnect replaced the pipe meanwhile
+    old.release.set()
+    holder.join(2)
+    w.join(2)
+    assert isinstance(out.get("r"), LinkBusy), out
+    assert new.written == [] and not new.closed, "the frame for the old pipe reached the new one, or the new pipe was dropped"

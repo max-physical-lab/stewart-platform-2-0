@@ -303,6 +303,16 @@ class SerialTransport:
         self.device = device
         self._wrote = time.monotonic()
 
+    @classmethod
+    def over(cls, port, device: str) -> "SerialTransport":
+        """A transport over a port already open (a pyserial.Serial, or a stand-in with its read/write/close): what the constructor does after it
+        opens the device."""
+        import serial
+
+        tp = cls.__new__(cls)
+        tp._serial, tp.port, tp.device, tp._wrote = serial, port, device, time.monotonic()
+        return tp
+
     def read(self, timeout: float) -> bytes:
         try:
             ready, _, _ = select.select([self.port.fileno()], [], [], max(timeout, 0.0))
