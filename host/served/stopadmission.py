@@ -151,6 +151,13 @@ class StopAdmission:
         if self._trim.frozen():
             raise ValueError("calrun.trim: a Stop froze the trim: a new drive must start before a trim moves a leg")
 
+    def precheck(self, epoch: int | None, *, trim: bool = False) -> None:
+        """The Stop check BEFORE a durable write (#264, #262): a write that is not yet in the file must not reach it when a Stop admitted since
+        `epoch` has voided its command. The same check `commit` makes under the writer's lock, taken under `lock` alone, so a write that
+        does not hold the writer's lock (the store write runs outside it, #230) is refused before it starts. Raises ValueError (the Stop's words)."""
+        with self.lock:
+            (self.trim_check if trim else self.check)(epoch)
+
     def commit(self, epoch: int | None, writer_lock, write: Callable[[], Any], *, trim: bool = False) -> Any:
         """THE one helper every machine-state write admitted under Stop count `epoch` goes through (calwrites zero/restore/current/trim,
         caltrim, rezero's round, Follow). It takes `writer_lock` itself (the runner's R, which is the engine's lock on the crank rig), then

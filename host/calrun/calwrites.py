@@ -55,6 +55,16 @@ def _no_file() -> Refused:
     return Refused("no calibration file behind this session (the emulator): trim and current need the real machine")
 
 
+def _precheck(stops, epoch: int | None, *, trim: bool = False) -> None:
+    """The Stop check before a durable write (StopAdmission.precheck): a command a Stop has voided writes nothing (#262, #264). None: no admission."""
+    if stops is None:
+        return
+    try:
+        stops.precheck(epoch, trim=trim)
+    except ValueError as e:
+        raise Refused(str(e)) from e
+
+
 _STAGE_TRIES = 3  # a zero that moved under the stage (a fold's settle, a Stop's) is staged again, this many times at most
 
 
@@ -74,6 +84,7 @@ def trim(eng: Engine, leg: int, deg: float, origin: dict | None = None, stops=No
     for _ in range(_STAGE_TRIES):
         with eng.lock:
             st = _stage_trim(eng, leg, deg)
+        _precheck(stops, epoch, trim=True)  # (#264: a Stop admitted since the command voids it before the file is written)
         try:
             new = save_zero(st.base, tuple(float(x) for x in np.radians(st.z)), st.reason, s.geom, org)
         except Conflict as e:

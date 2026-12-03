@@ -137,7 +137,7 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     # name the reason relies on); the reason itself is not proven by an AST fact. PENDING may only shrink.
     ("host/machine/realmachine.py", "set_calib"): (
         "the G474's calibration expectation (the link's CONFIG check): its only caller is calwrites.current's publish, which runs under the Stop check (stops.commit)",
-        (("host/machine/realmachine.py", 269, "def set_calib("), ("host/calrun/calwrites.py", 209, "m.set_calib(new)")),
+        (("host/machine/realmachine.py", 269, "def set_calib("), ("host/calrun/calwrites.py", 220, "m.set_calib(new)")),
     ),
     ("host/rules/applied.py", "trim"): (
         "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",
@@ -150,9 +150,9 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     ("host/calrun/calwrites.py", "save_zero"): (
         "callers: trim (a commit; its store write runs outside eng.lock by design, #230), the trim's rollback, and settle_trim, which runs under the crank lock the Stop takes",
         (
-            ("host/calrun/calwrites.py", 78, "save_zero("),
-            ("host/calrun/calwrites.py", 159, "save_zero("),
-            ("host/calrun/calwrites.py", 424, "save_zero("),
+            ("host/calrun/calwrites.py", 89, "save_zero("),
+            ("host/calrun/calwrites.py", 170, "save_zero("),
+            ("host/calrun/calwrites.py", 435, "save_zero("),
             ("host/session/powerverb.py", 37, "crank.lock:"),
         ),
     ),
@@ -189,7 +189,7 @@ PENDING = {  # key: (reason, ((path, line, token), ...)). The test below confirm
     ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are calwrites' three store writes",
-        (("host/calrun/calwrites.py", 39, "calibio.store_write("), ("host/calrun/calwrites.py", 200, "calibio.store_write("), ("host/calrun/calwrites.py", 230, "calibio.store_write(")),
+        (("host/calrun/calwrites.py", 39, "calibio.store_write("), ("host/calrun/calwrites.py", 211, "calibio.store_write("), ("host/calrun/calwrites.py", 241, "calibio.store_write(")),
     ),
     ("host/cal/calib.py", "write_host"): (
         "no host/ caller: a test-facing host write (store_write under the hood); its callers are the tests named here",
