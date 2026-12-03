@@ -24,7 +24,9 @@ from host.link import usb as usb_m
 from host.link.usb import Link
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from host.link.wiremsg import Status
+from collections import deque
+
+from host.link.wiremsg import HealthMsg, Status, StatusMsg
 from host.machine.machine import machine_clocks
 
 from hw.drive import REPLY_LATE
@@ -39,11 +41,10 @@ BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.
 
 
 class CMachine:
-    has_firmware = False  # (its HEALTH frames are not served yet: health() is empty)
+    has_firmware = True  # the C firmware writes its HEALTH frames (fw_app.c, 10 Hz); health() hands them over as the link does
     hold_enable: str | None = None  # (no calibration journal in the simulation: nothing holds Enable)
 
-    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None,
-                 usb: bool = False, keep: int | None = None, **plant_kw):
+    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None, usb: bool = False, keep: int | None = None, addr=None, **plant_kw):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
@@ -67,12 +68,13 @@ class CMachine:
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
-        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
+        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, addr=addr, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
         self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
         self.jitter = np.random.default_rng(rng.integers(2**63)) if usb else None  # the PC tick's σ (usb.TICK_JITTER)
         self.boot_on, self.configured = booted, False  # (`_up`: booted on at the first call that needs the firmware)
+        self._health: deque = deque(maxlen=4096)  # (host s, HealthMsg) the C firmware wrote, handed over by _messages (health())
 
     def _calib(self) -> Calib:
         """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
@@ -183,7 +185,7 @@ class CMachine:
         seq = self._seq()
         self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg)))
         self.world._emit()
-        for m in self.app.messages():
+        for m in self._messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
                 raise ValueError(m.text)
 
@@ -195,11 +197,27 @@ class CMachine:
     def status(self) -> Status:
         self._up()
         st = self.app.status(self.plant.t)
-        return Status(st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None,
-                      st["clearable"], st["now"], st["off"])
+        return Status(st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None, st["clearable"], st["now"], st["off"])
+
+    @property
+    def msg(self) -> StatusMsg:
+        """The latest STATUS as the link keeps it (host/link/wiremsg.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
+        self._up()
+        return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, ack=self.app.ack, qok=self.qok)
 
     def health(self) -> list:
-        return []
+        """[(host s, HealthMsg)] the firmware's HEALTH frames, oldest first. They are handed over when read: the firmware's TX buffer is
+        bounded (64 KiB, sim_app.c SA_UP), so a caller reading over a long window reads at least every few tenths of a second."""
+        self._messages()
+        return list(self._health)
+
+    def _messages(self) -> list:
+        """The firmware's written messages since the last read; the HEALTH frames are kept for health()."""
+        out = self.app.messages()
+        for m in out:
+            if isinstance(m, HealthMsg):
+                self._health.append((self.plant.t, m))
+        return out
 
     def take_load(self) -> np.ndarray:
         return self.plant.take_load()

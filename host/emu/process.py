@@ -130,19 +130,34 @@ def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
                 pass
 
 
-def launch(ball: str = "golf", seed: int = 0, booted: bool = False, timescale: float = 1.0, plant: str = "mujoco",
-           camera_fd: int | None = None, camera_truth: bool = False, camera_marks: bool = False, clock: str | None = None) -> EmuProcess:
+def launch(
+    ball: str = "golf",
+    seed: int = 0,
+    booted: bool = False,
+    timescale: float = 1.0,
+    plant: str = "mujoco",
+    camera_fd: int | None = None,
+    camera_truth: bool = False,
+    camera_marks: bool = False,
+    clock: str | None = None,
+    addr: list | None = None,
+) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
     host's shared clock file (host/link/linkio.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
     owned = None if clock is not None else Clock(timescale, path=shared_clock())  # no host clock: this process makes the child's, so the caller's time is the emulator's
     clock = clock if owned is None else owned.path
-    cmd = [sys.executable, "-m", "host.emu.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant,
-           *(["--clock", clock] if clock else [])]
-    cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []),
-                                        *(["--camera-marks"] if camera_marks else [])]
-    proc = subprocess.Popen(cmd + (["--booted"] if booted else []) + cam, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
-                            cwd=Path(__file__).resolve().parents[2], pass_fds=() if camera_fd is None else (camera_fd,))
+    cmd = [sys.executable, "-m", "host.emu.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant, *(["--clock", clock] if clock else [])]
+    addr_arg = [] if addr is None else ["--addr", ",".join(str(x) for x in addr)]
+    cam = [] if camera_fd is None else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []), *(["--camera-marks"] if camera_marks else [])]
+    proc = subprocess.Popen(
+        cmd + (["--booted"] if booted else []) + addr_arg + cam,
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+        cwd=Path(__file__).resolve().parents[2],
+        pass_fds=() if camera_fd is None else (camera_fd,),
+    )
     _CHILDREN.add(proc)
     box: list = []
 

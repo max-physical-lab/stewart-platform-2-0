@@ -26,7 +26,7 @@ from .plants import CrudePlant, MujocoPlant
 from .settings import SettingsWorld
 from .record import record
 
-LANDING = 1.5  # s a cold machine is left to fall onto its stops 
+LANDING = 1.5  # s a cold machine is left to fall onto its stops
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
@@ -59,8 +59,19 @@ class Board:
         self.world.sent.clear()
 
 
-def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str = "golf", fifo: int = FIFO, lib=None, jitter: tuple[float, float] | None = REPLY_LATE,
-          mech: np.ndarray | None = None, lash: np.ndarray | None = None, keep: int | None = None) -> Board:
+def build(
+    seed: int = 0,
+    plant: str = "mujoco",
+    booted: bool = False,
+    ball: str = "golf",
+    fifo: int = FIFO,
+    lib=None,
+    jitter: tuple[float, float] | None = REPLY_LATE,
+    mech: np.ndarray | None = None,
+    lash: np.ndarray | None = None,
+    keep: int | None = None,
+    addr: list | None = None,
+) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
     lateness (host/emu/world.py `_late`; None: none). `mech`: the identified legs (kin/mech.py, 66; the mujoco plant only) and `lash` their
@@ -84,7 +95,7 @@ def build(seed: int = 0, plant: str = "mujoco", booted: bool = False, ball: str 
     calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True)))  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
-    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep), app, calib, err, None, kw)
+    board = Board(SettingsWorld(abs0, None, None, clocks, fw=app, plant=lambda _: p, log=log, jitter=jitter, seed=seed, keep=keep, addr=addr), app, calib, err, None, kw)
     if booted:
         bring_up(board)
     return board

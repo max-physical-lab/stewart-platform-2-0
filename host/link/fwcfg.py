@@ -82,3 +82,19 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
 
 
 QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
+
+
+BOARD = CORE.parent / "include" / "board.h"
+
+
+@functools.cache
+def drive_can_buses(path: Path | None = None) -> tuple[tuple[str, str, str], ...]:
+    """The drive buses of BOARD_DRIVE_CAN_LIST (board.h) in the core's bus order: (FDCAN instance, rx pin, tx pin), e.g.
+    ("FDCAN2", "PB5", "PB6"). The bus index is the list position (bus 0 carries drive IDs 1-3). Read, never copied (a rewired
+    board is one edit in board.h). KeyError: no such list."""
+    text = re.sub(r"/\*.*?\*/", " ", (path or BOARD).read_text(), flags=re.S)
+    m = re.search(r"#define\s+BOARD_DRIVE_CAN_LIST\b([^\n]*\\\n(?:[^\n]*\\\n)*[^\n]*)", text)
+    if m is None:
+        raise KeyError(f"no BOARD_DRIVE_CAN_LIST in {BOARD.name}")
+    rows = re.findall(r"X\((\w+),\s*GPIO(\w),\s*GPIO_PIN_(\d+),\s*GPIO(\w),\s*GPIO_PIN_(\d+)", m.group(1))
+    return tuple((inst, f"P{rx_port}{rx_pin}", f"P{tx_port}{tx_pin}") for inst, rx_port, rx_pin, tx_port, tx_pin in rows)

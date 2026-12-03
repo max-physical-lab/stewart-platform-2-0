@@ -95,7 +95,9 @@ class World:
         def served(ts):
             body = payload() if callable(payload) else payload
             frame = c.make(self.addr[leg], body)
-            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, leg, frame, tr))
+            # the firmware takes a reply by the ID it came from: under its CONFIG's identity legmap (ID k = its leg k-1) that ID is the leg
+            # the reply is for, so a swapped `addr` makes the reply name the wrong leg, as the bench's would
+            bus.send(ts + self._late(), self.addr[leg], frame, lambda tr: self.fw.can_rx(self.now, self.addr[leg] - 1, frame, tr))
             # (no bus_busy here: the board learns of a reply only at its last bit, in can_rx; the wire's busy mark is the core's to set)
 
         return served

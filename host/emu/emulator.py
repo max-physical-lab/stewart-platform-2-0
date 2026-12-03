@@ -13,13 +13,13 @@ when the host's CONFIG comes); `--booted`: on at pose 0.
 
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
-`fault <leg> mute|frozen_f5|trip|lose_enable [off]`, and `reboot <cause>` (the firmware powers up again, the drives as they were).
+`fault <leg> mute|frozen_f5|trip|lose_enable [off]`, `ec <bus> <tec> <rec>` (the bus's error counters, as its ECR would read), and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
 frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py) are each answered by one
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
-bus-off and error frames (the buses are hw/can.py's), a wiring other than the identity one."""
+bus-off and error frames (the buses are hw/can.py's); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's)."""
 
 from __future__ import annotations
 
@@ -110,6 +110,8 @@ class Emulator:
             self.board.world.fault(int(a[1]), "turn", k=int(a[3]))
         elif a[0] == "fault":
             self.board.world.fault(int(a[1]), a[2], len(a) < 4 or a[3] != "off")
+        elif a[0] == "ec":  # a bus's error counters (the mock of the G474's ECR): ec <bus> <tec> <rec>
+            self.board.app.set_ec(int(a[1]), int(a[2]), int(a[3]))
         elif a[0] == "reboot":
             self.board.reboot(int(a[1]))
         elif a[0] == "ball":  # one EMU_BALL line answers it on stdout (EmuProcess.ball waits for it): what it let go, or why not
@@ -126,7 +128,7 @@ class Emulator:
             reply = {"refused": "the crude plant has no world to disturb (--plant mujoco)"} if self.world is None else self.world.command(msg)
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
-            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>")
+            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>")
 
     def _plant_now(self) -> float:
         """The plant s the segment's line is at (where the world should be). Uncapped on purpose: a world that the cap holds back still paces
@@ -303,6 +305,7 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument("--plant", default="mujoco", choices=("mujoco", "crude"))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
+    ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
     ap.add_argument("--clock", default=None, help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses")
     ap.add_argument("--camera-fd", type=int, default=None, help="write the camera's frames to this fd (host/emu/camwire.py; mujoco plant)")
@@ -324,7 +327,9 @@ def main(argv=None) -> None:
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
     jsonlog.event(logging.getLogger(__name__), logging.INFO, "geometry", f"emulator geometry: {'identified' if mech is not None else 'CAD'}{'' if lash is None else ', with the drives backlash'}")
-    board = B.build(args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash, keep=KEEP)  # runs for days: bounded records
+    board = B.build(
+        args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash, keep=KEEP, addr=None if args.addr is None else [int(x) for x in args.addr.split(",")]
+    )  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
     cam = None
     plant = board.world.p
