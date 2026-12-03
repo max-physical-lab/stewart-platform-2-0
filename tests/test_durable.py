@@ -65,8 +65,7 @@ def _rename_calls(tree: ast.AST):
                 yield n
             elif recv in modules and _is_move(modules[recv], f.attr):
                 yield n
-            elif f.attr == "replace" and recv != "dataclasses" and (any(k.arg == "target" for k in n.keywords)
-                                                                     or (len(n.args) == 1 and not n.keywords)):
+            elif f.attr == "replace" and recv != "dataclasses" and (any(k.arg == "target" for k in n.keywords) or (len(n.args) == 1 and not n.keywords)):
                 yield n
         elif isinstance(f, ast.Name):
             if f.id in names and _is_move(*names[f.id]):
@@ -89,26 +88,25 @@ def test_one_atomic_replace_implementation():
     assert hits == [], "rename over a file outside core/durable.py (use durable.replace_file / write_file / AtomicWriter): " + ", ".join(hits)
 
 
-@pytest.mark.parametrize("src", [
-    "import os as o\no.replace(a, b)",
-    "from os import replace as r\nr(a, b)",
-    "from os import *\nreplace(a, b)",
-    "import shutil as sh\nsh.move(a, b)",
-    "from shutil import move\nmove(a, b)",
-    "getattr(os, 'replace')(a, b)",
-    "p.replace(target=q)",
-    "p.replace(q)",
-    "p.rename(q)",
-])
+@pytest.mark.parametrize(
+    "src",
+    [
+        "import os as o\no.replace(a, b)",
+        "from os import replace as r\nr(a, b)",
+        "from os import *\nreplace(a, b)",
+        "import shutil as sh\nsh.move(a, b)",
+        "from shutil import move\nmove(a, b)",
+        "getattr(os, 'replace')(a, b)",
+        "p.replace(target=q)",
+        "p.replace(q)",
+        "p.rename(q)",
+    ],
+)
 def test_the_guard_catches_every_spelling_of_a_rename(src):
     assert len(list(_rename_calls(ast.parse(src)))) == 1, src
 
 
-@pytest.mark.parametrize("src", [
-    "s.replace('a', 'b')",
-    "dataclasses.replace(obj, x=1)",
-    "os.path.join(a, b)",
-])
+@pytest.mark.parametrize("src", ["s.replace('a', 'b')", "dataclasses.replace(obj, x=1)", "os.path.join(a, b)"])
 def test_the_guard_leaves_string_and_dataclass_replace_alone(src):
     assert list(_rename_calls(ast.parse(src))) == [], src
 
@@ -183,12 +181,22 @@ def test_a_refused_full_sync_falls_back_to_fsync(tmp_path, monkeypatch):
 
 
 def test_any_other_full_sync_failure_raises_and_is_not_papered_over(tmp_path, monkeypatch):
+    # The F_FULLFSYNC branch, on every platform: Linux has no such constant, so the test supplies one (the value is never sent to a real fcntl).
+    monkeypatch.setattr(durable.fcntl, "F_FULLFSYNC", 51, raising=False)
     calls = []
     monkeypatch.setattr(durable.fcntl, "fcntl", lambda fd, cmd: (_ for _ in ()).throw(OSError(errno.EIO, "disk gone")))
     monkeypatch.setattr(durable.os, "fsync", lambda fd: calls.append(fd))
     with pytest.raises(OSError):
         durable.fsync_dir(tmp_path)
     assert calls == []
+
+
+def test_a_failed_fsync_raises_where_fullfsync_does_not_exist(tmp_path, monkeypatch):
+    """The plain-fsync branch (Linux, or a filesystem that refuses F_FULLFSYNC with ENOTSUP): an fsync failure surfaces, it is not swallowed."""
+    monkeypatch.delattr(durable.fcntl, "F_FULLFSYNC", raising=False)
+    monkeypatch.setattr(durable.os, "fsync", lambda fd: (_ for _ in ()).throw(OSError(errno.EIO, "disk gone")))
+    with pytest.raises(OSError, match="disk gone"):
+        durable.fsync_dir(tmp_path)
 
 
 def test_a_failed_start_leaves_neither_the_descriptor_nor_the_temporary(tmp_path, monkeypatch):
