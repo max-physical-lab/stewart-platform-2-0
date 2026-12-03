@@ -390,6 +390,11 @@
   "args": {}
  },
  {
+  "verb": "cal.wiring",
+  "widget": "cal-wiring",
+  "args": {}
+ },
+ {
   "verb": "cal.next",
   "widget": null,
   "args": {

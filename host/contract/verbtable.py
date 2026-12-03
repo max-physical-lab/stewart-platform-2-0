@@ -193,6 +193,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         lease="free",
         cli="cal wiring",
+        widget="cal-wiring",
         summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)",
     ),
     Verb(

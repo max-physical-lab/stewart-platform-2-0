@@ -399,6 +399,21 @@
   },
   {
     "type": "cal",
+    "action": "wiring",
+    "lease": "free",
+    "urgent": false,
+    "widget": "cal-wiring",
+    "cli": "cal wiring",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {},
+    "summary": "the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)"
+  },
+  {
+    "type": "cal",
     "action": "next",
     "lease": "free",
     "urgent": false,

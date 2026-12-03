@@ -18,6 +18,7 @@ import { historyCard } from './history.js';
 import { jobCard } from './job.js';
 import { legsCard } from './legs.js';
 import { visionCal } from './vision.js';
+import { wiringCard } from './wiring.js';
 
 const KEY = 'stewart.calibrate.mode';
 
@@ -42,7 +43,8 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
   const refuse = (action) => (r) => { refusals.delete(action); refusals.set(action, r.message); showOn(sinkOf(action)); };
   const forget = () => { refusals.clear(); manualSink.say(''); vision.say(''); };
   const vision = visionCal({ send, onRefuse: refuse('vision'), gate });
-  const manual = el('section', { class: 'cal-manual' }, said.root, legs.root, hist.root, jobs.root);
+  const wiring = wiringCard({ send, onRefuse: refuse('wiring') });
+  const manual = el('section', { class: 'cal-manual' }, said.root, wiring.root, legs.root, hist.root, jobs.root);
   const modes = seg({ options: [
     { id: 'manual', label: 'Manual', title: 'the calibration file: zero, turns, current, trims, its history', attrs: { 'data-mode': 'manual' } },
     { id: 'vision', label: 'Vision', title: 'the camera against each leg\'s reading: Live or a measurement', attrs: { 'data-mode': 'vision' } }],
@@ -81,6 +83,14 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
     paint();
     poll();
   }
+  // the cal reads' replies by action (the registry's reads): each takes its data
+  const onCal = {
+    status: (d) => { st = d; legs.update(st); },
+    job: (d) => { job = d; jobs.update(job); },
+    history: (d) => hist.set(d),
+    diff: (d) => hist.diff(d),
+    wiring: (d) => wiring.show(d),
+  };
   paint();
   return {
     /** hello: whether this machine has the vision calibration (hello.verbs: cal.vision) */
@@ -106,10 +116,7 @@ export function calibratePanel(desk, { send, gate = openGate() }) {
       replyStop(m);
       if (m.type === 'cal' && refusals.has(m.action)) { const s = sinkOf(m.action); refusals.delete(m.action); showOn(s); }
       if (m.type === 'cal' && String(m.action).startsWith('vision')) vision.update(m.data);
-      else if (m.type === 'cal' && m.action === 'status') { st = m.data; legs.update(st); }
-      else if (m.type === 'cal' && m.action === 'job') { job = m.data; jobs.update(job); }
-      else if (m.type === 'cal' && m.action === 'history') hist.set(m.data);
-      else if (m.type === 'cal' && m.action === 'diff') hist.diff(m.data);
+      else if (m.type === 'cal' && onCal[m.action]) onCal[m.action](m.data);
       else if (m.type === 'calrun' && on) poll();
     },
   };
