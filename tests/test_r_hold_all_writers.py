@@ -138,6 +138,7 @@ class _Machine(Machine):
         self.origins.append(dict(k_of))
 
     def status(self):
+        assert self.clock is not None, "_crank sets the engine's clock before the first status"
         self.clock.sleep(0.01)  # the G474's clock moves with each status it sends (rezero.read_after judges a reading by it)
         st = super().status()
         st.now = self.clock.now()
