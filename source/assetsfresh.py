@@ -6,8 +6,9 @@ A Plant refuses, in this order (plant/plant.py Plant.__init__ asks plant/fresh.p
   3. the motion space's signature: signature_check(xml, signature) — the space the rig, catalog and joint tables define now;
 and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
   4. the delivery: delivery JSON measured on this timing model (host/machine/timing.py; `npm run delivery`);
-plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints). The ball lag (lag_check) is
-read by Balance alone (host/machine/balllag.py ball_lag), not by a Plant or a move.
+  5. the ball lag: ball lag JSON fitted on these inputs and this protocol (host/machine/balllag.py; `npm run lag`), judged with the
+     delivery: Balance alone reads it (ball_lag), so a Plant or a move never waits on it, but a deploy refuses assets without it;
+plus the provenance's own stale products (source/provenance.py report(): the lines `npm run assets` prints).
 This asks the same functions, so the gate trips exactly when the test would, and it names which check refused and its command.
 No mtime anywhere: a checkout that touches files without changing them is not stale.
 
@@ -128,6 +129,10 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
             delivery_check(xml.parent / "delivery.json")
         except RuntimeError as e:
             return f"stale assets (check: delivery, host/machine/timing.py; `npm run delivery`, or sh tools/run.sh 4 npm run delivery on felix): {e}"
+        try:
+            lag_check(xml.parent / "ball_lag.json")
+        except RuntimeError as e:
+            return f"stale assets (check: ball lag, host/machine/balllag.py; `npm run lag`): {e}"
     return None
 
 

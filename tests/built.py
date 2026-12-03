@@ -20,6 +20,7 @@ MADE_BY = {
     "servo.json": "npm run servo",
     "clearance.npz": "npm run clearance",
     "joint_limits.json": "npm run limits",
+    "ball_lag.json": "npm run lag",
 }
 # The products the freshness judge vouches for (source/assetsfresh.py stale()): a test that loads one refuses with the judge's line when
 # the built model is stale, the refusal a Plant gives (its checks: the motion space, the build, the signature; not the delivery, which
@@ -74,3 +75,7 @@ def servo() -> tuple[dict, dict]:
 
     _built("servo.json")
     return load()
+
+
+def ball_lag_path() -> Path:
+    return _built("ball_lag.json")

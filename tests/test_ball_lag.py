@@ -9,7 +9,6 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from core import paths
 from host.machine import balllag
 from source import provenance
 
@@ -94,9 +93,10 @@ def test_the_judge_refuses_a_product_without_a_record(tmp_path, monkeypatch):
         assetsfresh.lag_check(out)
 
 
-@pytest.mark.skipif(not (paths.ASSETS / "ball_lag.json").is_file(), reason="needs the built assets (npm run lag, felix)")
 def test_the_product_is_the_fitted_lag_of_each_ball():
     from host.session.simtrial import fit_lag
+    from tests.built import ball_lag_path
 
+    ball_lag_path()  # a missing product fails, never skips (tests/built.py)
     golf = fit_lag("golf", **balllag.PROTOCOL)["tau"]
     assert balllag.ball_lag("golf") == pytest.approx(golf, abs=1e-9)
