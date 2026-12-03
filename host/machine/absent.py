@@ -22,6 +22,7 @@ class AbsentMachine:
     hold_enable: str | None = None
     has_firmware = False  # (no G474 answers: there are no HEALTH frames)
     zeros_unverified: str | None = None  # (set by the session once the machine is up: RealMachine)
+    zeros_accuracy: str | None = None
     clock = None  # (RealMachine's link clock: none while no device is there)
     adoptable: frozenset = frozenset()
     expect = 0

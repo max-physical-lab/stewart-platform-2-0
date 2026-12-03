@@ -65,6 +65,7 @@ class Machine:
         self.calib: calmodel.Calib | None = None
         self.expect, self.cfg_sent = 0, 0.0
         self.zeros_unverified: str | None = None  # (RealMachine's field: a re-zero's publish snapshots it, host/calrun/rezero.py)
+        self.zeros_accuracy: str | None = None  # (RealMachine's field: the same snapshot)
 
     def status(self):
         drives = ("on",) * 6 if self.state == "on" else ("off",) * 6

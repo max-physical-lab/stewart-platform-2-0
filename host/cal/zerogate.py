@@ -1,5 +1,7 @@
-"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros are unverified after a
-re-zero (host/calrun/zerocheck.py verifies them). The check is asked for from the vision thread when camd is up."""
+"""The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros may have a whole turn wrong
+(`zeros_unverified`, the safety bound of host/calrun/zerocheck.py). A zero that is safe but not yet verified to its accuracy
+(`zeros_accuracy`) is not refused: the check is asked for, and the flag shows until a near-home still clears it. The check is asked for from the
+vision thread when camd is up."""
 
 from __future__ import annotations
 
@@ -7,8 +9,10 @@ from __future__ import annotations
 def gate(live) -> str | None:
     """Why a zero-dependent act (enable, a move that drives, a script) is refused now, or None. Asks for the check when camd is up; the
     refusal names what is missing when it is not."""
-    why = live.session.machine.zeros_unverified
+    m = live.session.machine
+    why = m.zeros_unverified
     if why is None:
+        kick(live)
         return None
     kick(live)
     if live.vision is None:
@@ -17,9 +21,10 @@ def gate(live) -> str | None:
 
 
 def kick(live) -> None:
-    """Ask the vision thread for the check when the machine is unverified; a busy thread takes the next ask."""
+    """Ask the vision thread for the check while either flag holds; a busy thread takes the next ask."""
     vc = live.vision
-    if vc is None or live.session.machine.zeros_unverified is None:
+    m = live.session.machine
+    if vc is None or (m.zeros_unverified is None and m.zeros_accuracy is None):
         return
     try:
         vc.check_zeros()

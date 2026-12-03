@@ -69,9 +69,21 @@ class Session:
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
 
     @classmethod
-    def open(cls, spec: machsel.MachineSpec, scale: float = 1.0, calib_path=None, log_path=None, emu: dict | None = None,
-             rate: float = HOST_HZ, ball: str = "golf", prepare: bool = True, link_timeout: float | None = None,
-             ready_timeout: float | None = READY_TIMEOUT, continuity: bool | None = None, camera: str = "none") -> Session:
+    def open(
+        cls,
+        spec: machsel.MachineSpec,
+        scale: float = 1.0,
+        calib_path=None,
+        log_path=None,
+        emu: dict | None = None,
+        rate: float = HOST_HZ,
+        ball: str = "golf",
+        prepare: bool = True,
+        link_timeout: float | None = None,
+        ready_timeout: float | None = READY_TIMEOUT,
+        continuity: bool | None = None,
+        camera: str = "none",
+    ) -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/session/ready.py: every leg's read valid and the
         clock fitted; LinkError naming what is missing after `ready_timeout` link s; None: return at once). MachineRefused / LinkError say
         why not. `prepare`: build what Balance needs (the twin's facts, the motion space, the ball's lag fit: seconds of compute that would
@@ -110,10 +122,7 @@ class Session:
         try:
             if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
                 calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
-                try:  # a re-zero whose zeros no still has checked yet (a restart does not forget it: host/calrun/zerocheck.py)
-                    machine.zeros_unverified = zerocheck.pending_reason(CalStore(calib_path, geom=geom))
-                except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
-                    machine.zeros_unverified = f"zeros unknown: the calibration file cannot be read ({e})"
+                zerocheck.restore_flags(machine, lambda: CalStore(calib_path, geom=geom))  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
                 if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                     machine.adoptable = frozenset()
             s = cls(machine, calib, clock, log, emulator, rate, ball)
@@ -124,7 +133,7 @@ class Session:
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik)
-            if (real if continuity is None else continuity):  # (the real machine by default; emu opts in)
+            if real if continuity is None else continuity:  # (the real machine by default; emu opts in)
                 s.keeper = Keeper(machine, str(paths.state_dir() / "last_pose.json"), log)
             log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
             s.runner.start()
@@ -154,8 +163,7 @@ class Session:
     def opened(cls, spec: machsel.MachineSpec, o: Opening) -> Session:
         """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not)."""
         emu = spec.kind == "emu"
-        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera,
-                        emu={"ball": o.ball, "booted": o.booted} if emu else None)
+        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera, emu={"ball": o.ball, "booted": o.booted} if emu else None)
 
     # ---- operator ----
     def status(self):
@@ -182,8 +190,7 @@ class Session:
         let `action` go. This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
         (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
         if action != "stop":
-            powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock),
-                             powerrules.Ctx("real", leg=leg))
+            powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real", leg=leg))
 
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
@@ -297,13 +304,22 @@ class Session:
         st = self.machine.status()
         with self.runner.lock:
             pose = self.host.measured()
-        return {"t": round(self.clock.now(), 3), "state": st.state, "drives": list(st.drives), "fault": st.fault,
-                "clearable": st.clearable, "mode": self.mode if self.runner.sensor_fault is None else "idle",
-                "pose": np.round(pose, 3).tolist(), "lost": self.host.lost,
-                "q_deg": np.round(np.degrees(st.q), 3).tolist(), "link": dict(self.machine.stats),
-                "tick": self.runner.jitter(), "failed": self.runner.failed,
-                "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
-                "camera_fault": self.runner.sensor_fault}
+        return {
+            "t": round(self.clock.now(), 3),
+            "state": st.state,
+            "drives": list(st.drives),
+            "fault": st.fault,
+            "clearable": st.clearable,
+            "mode": self.mode if self.runner.sensor_fault is None else "idle",
+            "pose": np.round(pose, 3).tolist(),
+            "lost": self.host.lost,
+            "q_deg": np.round(np.degrees(st.q), 3).tolist(),
+            "link": dict(self.machine.stats),
+            "tick": self.runner.jitter(),
+            "failed": self.runner.failed,
+            "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
+            "camera_fault": self.runner.sensor_fault,
+        }
 
     @classmethod
     def absent(cls, why: str) -> Session:

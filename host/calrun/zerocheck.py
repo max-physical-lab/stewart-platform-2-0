@@ -1,60 +1,100 @@
-"""The zeros check: a re-zero leaves the machine's zeros unverified, and nothing that drives or enables on them runs until a still taken
-AFTER that re-zero reads every leg within the threshold of the camera (camera minus read, the crank's degrees).
+"""The zeros check: a re-zero leaves the machine's zeros unverified, and two separate bounds clear them. Each is judged on a still the hub takes
+itself (the vision thread: visioncal's `zerocheck` job; nothing waits for a person).
 
-The state is in the calibration file (`zeros`: the rev the re-zero made, and `checked`), so a hub restart reads it back (realsession open).
-The check is the hub's own: the vision thread takes one trusted still when camd is up (visioncal `zerocheck` job); nothing waits for a person.
-The store is the session's own calibration file (realsession `calib_path`), never the environment default.
+Safety (`safe`, Enable and driving): every leg's camera-minus-read within SAFE_DEG. A crank turn is TURN_DEG (the gearbox, host/link/calmodel).
+A correct zero reads at most MODEL_ERR_OFF_HOME_DEG (plus noise) at any pose; a zero wrong by a whole turn reads TURN_DEG − that or more. The
+half turn is the midpoint between the two, so it needs no pose and it does not deadlock a correct zero taken off home.
 
-The threshold is derived in threshold(): the camera model's own per-leg residual plus the noise of one still, rounded up."""
+Accuracy (`checked`, the zero is right to threshold()): a still near home (NEAR_HOME_RHO, the accepted region of
+docs/geometric-identification.md §7), from a pose other than the re-zero's own truth source (a still at that pose agrees with itself).
+Until then the zero is flagged (`zeros_accuracy`), not refused.
+
+The state is in the calibration file (`zeros`: the rev the re-zero made, `pose_deg` (the raw crank read at its truth), `safe`, `checked`), so a
+hub restart reads it back (realsession open). The store is the session's own calibration file (realsession `calib_path`)."""
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 
 import numpy as np
 
 from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun.trusted import trusted_still
-from host.cal.camnoise import SIGMA_STILL_DEG
+from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.calrun import calreads
+from host.link.calmodel import TURN
 
 ACTOR = "host:zerocheck"
-# The store camera's residual: the largest |camera − read| a correctly zeroed leg shows on a verification still, measured at rev 92 with the
-# drives off (docs/geometric-identification.md §9: leg 5 at pose 0, +2.0°). It is the model's error, not the zero's, so a check that
-# requires less than this fails a correct zero forever (the deadlock the check must not have).
+TURN_DEG = math.degrees(TURN)  # one crank turn: the motor's turn through the 1:16 gearbox (host/link/wiremsg.py RATIO), 22.5°
+# Safety. The camera model's own crank error off home: 2–4.4° per leg (docs/geometric-identification.md §1, the worst measured). A correct
+# zero reads within 4.4° + noise at any pose; a whole-turn error reads at least TURN_DEG − 4.4° = 18.1°. SAFE_DEG is their midpoint: a half turn.
+MODEL_ERR_OFF_HOME_DEG = 4.4
+SAFE_DEG = TURN_DEG / 2  # 11.25°
+# Accuracy. The residual at pose 0 (rev 92, §9: leg 5, +2.0°). Inside the near-home window the held-out worst tip error is 2.57 mm (§7, ρ ≤ 0.75),
+# which is 1.35° at 1° ≈ 1.9 mm (§0): inside the 2.0° the pose-0 residual gives. The window: ρ ≤ 0.75 of the recorder box's half widths.
 MODEL_RESIDUAL_DEG = 2.0
+NEAR_HOME_RHO = 0.75
 
 
 def threshold() -> float:
-    """The bound per leg, deg: the model's residual (MODEL_RESIDUAL_DEG) plus three noise sd of one still (3 × 0.16° = 0.48°), rounded up
-    to 0.1°: 2.5°. The incident's errors are 17.5° and 63.1° (7× and 25× over it), and a whole turn, 22.5°, is 9× over it. A zero the
-    camera merely sees within noise and the model's own error passes; a wrong whole turn cannot."""
+    """The accuracy bound per leg, deg: the model's residual (MODEL_RESIDUAL_DEG) plus three noise sd of one still (3 × 0.16° = 0.48°), rounded up
+    to 0.1°: 2.5°. A zero the camera sees within noise and the model's own error passes; a zero off by a few degrees does not."""
     return math.ceil((MODEL_RESIDUAL_DEG + 3 * SIGMA_STILL_DEG) * 10) / 10
 
 
-def reason(z: dict) -> str:
-    return f"zeros rev {z['rev']} unverified: a still taken after the re-zero must read every leg within {threshold():g}° of the camera"
+def near_home(plate) -> bool:
+    """The still's plate pose (mm, deg; the judge's `plate`) within NEAR_HOME_RHO of home: the largest axis's distance from home over the box's
+    half width (the measure docs/geometric-identification.md §7 uses). No plate: not near home."""
+    if plate is None:
+        return False
+    from host.cal.geomsolve import BOX_HI, BOX_LO  # (the solver's box: scipy and kin, loaded here, not at import)
+    from space.scene import home_pose
+
+    half = (BOX_HI - BOX_LO) / 2
+    return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
+
+
+def same_pose(read_deg, z: dict) -> bool:
+    """The still's raw crank read is the re-zero's own truth pose (within what a still at rest reads: STILL). A marker with no recorded pose
+    (written before the pose was kept) cannot show a still is from another pose, so it counts as the same."""
+    pose = z.get("pose_deg")
+    if pose is None:
+        return True
+    return bool(np.abs(np.asarray(read_deg, float) - np.asarray(pose, float)).max() < math.degrees(STILL))
+
+
+def flags(z: dict | None) -> tuple[str | None, str | None]:
+    """The machine's two flags for the file's zeros marker: (safety refusal, accuracy flag); None each when there is nothing to check."""
+    if not isinstance(z, dict) or z.get("checked") is not False:
+        return None, None
+    safety = None if z.get("safe") else (f"zeros rev {z['rev']} unverified: a still must read every leg within {SAFE_DEG:g}° of the camera before Enable and driving (a whole turn is {TURN_DEG:g}°)")
+    return safety, f"zeros rev {z['rev']} not verified to {threshold():g}°: a still near home, from another pose, must agree"
 
 
 def pending(doc: dict) -> dict | None:
-    """The `zeros` a re-zero left unchecked, or None (nothing to check)."""
+    """The `zeros` a re-zero left unverified for accuracy, or None (nothing to check)."""
     z = doc.get("zeros")
     return z if isinstance(z, dict) and z.get("checked") is False else None
 
 
-def pending_reason(store: CalStore) -> str | None:
-    z = pending(store.read())
-    return None if z is None else reason(z)
+def restore_flags(machine, store_of: Callable[[], CalStore]) -> None:
+    """At open: the machine's flags from the file's marker (a restart does not forget an unverified zero). A file that cannot be read leaves the
+    zeros refused: they are not known to be checked."""
+    try:
+        machine.zeros_unverified, machine.zeros_accuracy = flags(store_of().read().get("zeros"))
+    except Exception as e:  # noqa: BLE001 (an unreadable file: the zeros are not known to be checked)
+        machine.zeros_unverified, machine.zeros_accuracy = f"zeros unknown: the calibration file cannot be read ({e})", None
 
 
 def frame_block(live) -> dict:
-    why = live.session.machine.zeros_unverified
-    return {"unverified": why is not None, "reason": why}
+    m = live.session.machine
+    return {"unverified": m.zeros_unverified is not None, "reason": m.zeros_unverified, "accuracy": m.zeros_accuracy}
 
 
 def run(vc) -> dict:
-    """The check, on the vision thread: one trusted still taken now, its camera-minus-read per leg against the threshold. Verified: the file's
-    zeros are checked (for the rev they name) and the machine is free. Never raises."""
+    """The check, on the vision thread: one trusted still taken now. Safety first (a leg a half turn off refuses it); then accuracy (near home,
+    not the re-zero's pose, within threshold()). Never raises."""
     s = vc.live.session
     store = calreads.store(s)
     z = pending(store.read())
@@ -65,22 +105,43 @@ def run(vc) -> dict:
     except ValueError as e:
         return {"ok": False, "rev": z["rev"], "msg": f"zero check: {e}"}
     e = np.asarray(row["e_deg"], float)
-    lim = threshold()
-    off = [i for i in range(len(e)) if abs(e[i]) >= lim]
-    if off:
-        return {"ok": False, "rev": z["rev"], "legs": off, "e_deg": [round(float(x), 3) for x in e],
-                "msg": f"legs {off} read {lim:g}° or more off the camera: the zeros stay unverified"}
-    try:
-        _mark(store, z["rev"], e)
-    except Conflict as err:  # (a newer re-zero came since this still: its own check runs)
-        return {"ok": False, "rev": z["rev"], "msg": f"a newer re-zero came since this check: {err}"}
+    if off := [i for i in range(len(e)) if abs(e[i]) >= SAFE_DEG]:
+        return {
+            "ok": False,
+            "rev": z["rev"],
+            "legs": off,
+            "e_deg": [round(float(x), 3) for x in e],
+            "msg": f"legs {off} read {SAFE_DEG:g}° or more off the camera: a whole turn is wrong, the zeros stay unverified",
+        }
+    why = _accuracy_refusal(row, z, e)
+    if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
+        try:
+            _mark(store, z["rev"], e, accurate=why is None)
+        except Conflict as err:  # (a newer re-zero came since this still: its own check runs)
+            return {"ok": False, "rev": z["rev"], "msg": f"a newer re-zero came since this check: {err}"}
     s.machine.zeros_unverified = None
-    return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": "zeros verified against the camera"}
+    s.machine.zeros_accuracy = None if why is None else flags(z)[1]
+    msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"
+    return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": msg, "accurate": why is None}
 
 
-def _mark(store: CalStore, rev: int, e) -> None:
+def _accuracy_refusal(row: dict, z: dict, e) -> str | None:
+    """Why this still does not verify the zero's accuracy, or None when it does."""
+    if not near_home(row.get("plate")):
+        return "the still is not near home"
+    if same_pose(row["read_deg"], z):
+        return "the still is at the re-zero's own pose (it would agree with itself)"
+    if (worst := float(np.abs(e).max())) >= threshold():
+        return f"a leg reads {worst:.2f}° off the camera (threshold {threshold():g}°)"
+    return None
+
+
+def _mark(store: CalStore, rev: int, e, accurate: bool) -> None:
     def fn(doc: dict) -> None:
-        if (doc.get("zeros") or {}).get("rev") != rev:
+        z = doc.get("zeros") or {}
+        if z.get("rev") != rev:
             raise Conflict(f"the file's zeros are not rev {rev}", "rev")
-        doc["zeros"] = {"rev": rev, "checked": True, "e_deg": [round(float(x), 4) for x in e]}
-    store.update(ACTOR, f"zeros rev {rev} verified by a still", fn, origin=origin_of("zerocheck", verb="zero.check"))
+        doc["zeros"] = {**z, "safe": True, "checked": accurate, "e_deg": [round(float(x), 4) for x in e]}
+
+    what = "verified by a still" if accurate else "safe: no whole turn is wrong (accuracy still unverified)"
+    store.update(ACTOR, f"zeros rev {rev} {what}", fn, origin=origin_of("zerocheck", verb="zero.check"))

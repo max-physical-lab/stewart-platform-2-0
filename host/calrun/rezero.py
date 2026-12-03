@@ -121,16 +121,17 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
     return "not_landed", None
 
 
-def _set_legs(legs, new: Calib):
+def _set_legs(legs, new: Calib, raw):
     """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. The zeros it makes
-    are unverified until a still checks them (`zeros`: the rev this write will be, host/calrun/zerocheck.py)."""
+    are unverified until a still checks them (`zeros`: the rev this write will be, and `raw`: the crank read every leg showed right after ORIGIN,
+    the pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
 
     def apply(doc: dict) -> None:
         turns, zero = list(doc["turns"]), list(doc["zero"])
         for i in legs:
             turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
         doc["turns"], doc["zero"] = turns, zero
-        doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "checked": False}
+        doc["zeros"] = {"rev": int(doc.get("rev", 0)) + 1, "checked": False, "pose_deg": None if raw is None else [round(math.degrees(float(x)), 4) for x in raw]}
 
     return apply
 
@@ -179,6 +180,7 @@ class _Prior:
     calib: Calib
     machine_calib: Calib
     zeros_unverified: str | None
+    zeros_accuracy: str | None
     host_cal: np.ndarray | None
 
 
@@ -319,17 +321,19 @@ def zero_round(
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
-    doc = _commit_zero(session, store, op, op_id, legs, new, origin, base, floor0, stops, epoch)
+    doc = _commit_zero(session, store, op, op_id, legs, new, read - new.zero_error, origin, base, floor0, stops, epoch)
     return {"legs": legs, "turns": {i: new.turns[i] for i in legs}, "zero": {i: new.zero[i] for i in legs}, "read": read[legs], "rev": doc["rev"]}, miss
 
 
-def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, origin: dict, base: Calib, floor0: dict[int, int], stops=None, epoch: int | None = None) -> dict:
+def _commit_zero(
+    session, store: CalStore, op: _Operation, op_id: str, legs: list[int], new: Calib, raw, origin: dict, base: Calib, floor0: dict[int, int], stops=None, epoch: int | None = None
+) -> dict:
     """Commit the operation to the file (a store write, outside R), then publish it in memory under R (`_publish`, through the Stop check).
     A commit that raised is settled by what the file holds (_landed): done when it landed, held when unknown, raised when it did not. A Stop
     that came since the command was admitted voids a committed operation that is not yet published: `_revert_published` puts it back."""
     op.zeros_before = store.read().get("zeros")  # (the marker the file held: a revert puts it back, not a fresh "unverified")
     try:
-        doc = store.commit(op_id, ACTOR, _set_legs(legs, new), f"rezero legs {legs}", origin=origin)
+        doc = store.commit(op_id, ACTOR, _set_legs(legs, new, raw), f"rezero legs {legs}", origin=origin)
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
         state, landed = _landed(store, op_id)
         if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the caller's handler)
@@ -362,7 +366,7 @@ def _commit_zero(session, store: CalStore, op: _Operation, op_id: str, legs: lis
 def _snapshot(session) -> _Prior:
     """The in-memory state a publish is about to replace (taken under R, right before the publish writes)."""
     m = session.machine
-    return _Prior(session.calib, m.calib, m.zeros_unverified, session.host.cal)
+    return _Prior(session.calib, m.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal)
 
 
 def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
@@ -373,14 +377,14 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
     m, host = session.machine, session.host
     running = new.zero_error if host.cal is None else new.zero_error + (np.asarray(host.cal, float) - base.zero_error)
     session.calib = m.calib = replace(new, rev=doc["rev"])
-    m.zeros_unverified = zerocheck.reason(doc["zeros"])  # (the check is the hub's: see host/calrun/zerocheck.py)
+    m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc["zeros"])  # (the checks are the hub's: see host/calrun/zerocheck.py)
     host.cal = running if np.abs(running).max() > 0 else None
 
 
 def _restore_legs(legs: list[int], base: Calib, zeros_before: dict | None):
     """The store's apply of a revert: the legs back to `base`, and the file's zeros marker back to what it was before the commit (not a
     fresh unverified one: the re-zero made no check that a revert could have lost)."""
-    apply = _set_legs(legs, base)
+    apply = _set_legs(legs, base, None)  # (a revert's marker is put back below: no truth pose of its own)
 
     def restore(doc: dict) -> None:
         apply(doc)
@@ -420,13 +424,12 @@ def _restore_memory(session, base: Calib, prior: _Prior | None, doc: dict | None
     `base`'s); with the file's `doc` the calibration adopts its rev and `zeros_unverified` is what the restored file says."""
     m = session.machine
     if prior is not None:
-        session.calib, m.calib, m.zeros_unverified, session.host.cal = prior.calib, prior.machine_calib, prior.zeros_unverified, prior.host_cal
+        session.calib, m.calib, m.zeros_unverified, m.zeros_accuracy, session.host.cal = prior.calib, prior.machine_calib, prior.zeros_unverified, prior.zeros_accuracy, prior.host_cal
     else:
         m.calib = replace(m.calib, zero=base.zero)
     if doc is not None:
         session.calib = m.calib = replace(base, rev=doc["rev"])
-        z = zerocheck.pending(doc)
-        m.zeros_unverified = None if z is None else zerocheck.reason(z)
+        m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))
 
 
 def _valid(machine) -> bool:
@@ -473,10 +476,10 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         if machine.adopt(new):
             read = machine.status().q + new.zero_error
             if np.all(np.abs(read - np.asarray(pend["want"], float))[legs] < TOLERANCE):
-                doc = store.commit(oid, RECONCILE, _set_legs(legs, new), "reconcile rezero", origin=ro)
+                doc = store.commit(oid, RECONCILE, _set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro)
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
-                machine.zeros_unverified = zerocheck.reason(doc["zeros"])
+                machine.zeros_unverified, machine.zeros_accuracy = zerocheck.flags(doc["zeros"])
                 _note(log, op=pend.get("op"), id=oid, branch="committed", rev=doc["rev"])
                 return out
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)

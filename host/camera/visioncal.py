@@ -186,6 +186,7 @@ class VisionCal:
     def calibrate(self, who: str | None = None, client: str | None = None, epoch: int | None = None) -> None:
         """The legs the camera sees off re-zeroed to where it sees them (host/camera/visionzero.py), on the thread; ValueError while it is busy.
         `who`/`client`: the page that asked (the write records it). `epoch`: the Stop count the command was admitted under (a Stop since cancels it)."""
+
         def arm() -> None:  # (before the thread is woken: it reads them the moment it wakes)
             self.issuer, self.epoch = (who, client), epoch
 
@@ -262,6 +263,7 @@ class VisionCal:
             "read_deg": [round(float(np.degrees(x)), 4) for x in v["q_rad"]],
             "rms_deg": round(float(np.sqrt(np.mean(np.square(e_deg)))), 4),
             "rms_px": round(float(v["rms_px"]), 3),
+            "plate": v.get("plate"),
             "corners": int(v["corners"]),
             "trusted": float(v["rms_px"]) <= TRUST_PX,
         }

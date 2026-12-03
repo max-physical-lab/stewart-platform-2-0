@@ -25,6 +25,7 @@ class _Machine:
         self.calib = calib_
         self.hold_enable = None
         self.zeros_unverified = None
+        self.zeros_accuracy = None
         self.origins: list = []
         self.q = np.zeros(6)
         self.on_origin = None
@@ -154,10 +155,11 @@ def test_a_stop_voided_zero_commit_holds_no_enable_and_leaves_the_journal_closed
 
 
 def _file_zeros_pending(cal_path) -> str | None:
-    """The reason the file leaves a zero unchecked (zerocheck.pending_reason), or None."""
+    """The reason the file leaves a zero unchecked (zerocheck.flags: the safety refusal, else the accuracy flag), or None."""
     from host.calrun import zerocheck
 
-    return zerocheck.pending_reason(CalStore(cal_path))
+    safety, accuracy = zerocheck.flags(CalStore(cal_path).read().get("zeros"))
+    return safety or accuracy
 
 
 def test_repro_207_a_stop_voiding_a_committed_zero_restores_host_cal_and_zeros(cal_file, monkeypatch):
