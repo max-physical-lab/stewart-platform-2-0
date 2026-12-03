@@ -95,14 +95,15 @@ class Plant:
     ):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
-        `self.off` at the plate's pose (`_sync_backlash`). None: CAD's. `self.encoder0`: the encoders' angles at pose 0, no backlash
+        `self.off` at the plate's pose (`_sync_backlash`). None: none (lash without mech: CAD's legs with it). `self.encoder0`: the encoders' angles at pose 0, no backlash
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
         without its gate (plant/gate.py), the ungated reference its bits are checked against."""
-        if lash is not None and mech is None:
-            raise ValueError("lash: the drives' backlash belongs to the identified legs (mech), and none is given")
         rig_cad = rig_of(xml.parent)
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
-        self.host_ik = CrankIK(rig_cad) if mech is None else MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
+        if mech is None:  # CAD's legs; a backlash on them (lash alone) is in the encoders' readings, the host's IK stays CAD's reach
+            self.host_ik = CrankIK(rig_cad) if lash is None else LashIK(CrankIK(rig_cad), lash)
+        else:
+            self.host_ik = MK.identified(CrankIK(rig_cad), {"legs": mech, "lash": lash})
         rig = rig_cad if mech is None else MK.identified_rig(rig_cad, mech)
         self.signature, self.home, envelope = admit(xml)  # home: mm, deg, about pose 0; refused when the assets are stale (plant/fresh.py)
         p, fixed = load()  # vdc: the dq motor's ceiling at this supply; None: the bench's fitted P/|ω|

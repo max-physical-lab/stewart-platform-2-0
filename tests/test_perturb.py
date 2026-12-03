@@ -30,3 +30,11 @@ def test_the_hosts_camera_is_the_truths_shifted_and_tilted(rig_json):
     assert h.eye - cam.eye == pytest.approx([3.0, 0.0, 0.0])
     assert np.degrees(np.arccos(h.dir @ cam.dir)) == pytest.approx(1.0) and abs(h.dir @ h.up) < 1e-12
     assert cam.eye is not h.eye and set(f.name for f in fields(Perturb)) >= {"kp", "kv", "td", "j0"}
+
+
+def test_the_truths_backlash_is_beta_on_every_drive_of_cads_legs():
+    from evals.perturb import plant_kwargs
+
+    assert plant_kwargs(Perturb()) == {}
+    kw = plant_kwargs(Perturb(lash=1.5))
+    assert set(kw) == {"lash"} and kw["lash"] == pytest.approx(np.full(6, np.radians(1.5)))

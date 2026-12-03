@@ -142,11 +142,14 @@ def test_identified_file_is_the_store_s_accepted_fit_and_refused_for_another_cad
     assert not (tmp_path / "rejected.json").exists()
 
 
-def test_backlash_without_identified_legs_is_refused():
+def test_backlash_on_cads_legs_is_the_lash_ik_of_cads_reach():
     from plant.plant import Plant
 
-    with pytest.raises(ValueError, match="belongs to the identified legs"):
-        Plant(None, lash=np.radians(np.ones(6)))
+    beta = np.radians(np.ones(6))
+    plant = Plant(None, lash=beta)
+    assert np.array_equal(plant.encoder0, np.zeros(6))
+    assert isinstance(plant.host_ik, LA.LashIK) and np.array_equal(plant.host_ik.beta, beta)
+    assert Plant(None).host_ik.__class__ is CrankIK
 
 
 def test_crude_plant_with_identified_legs_is_refused():

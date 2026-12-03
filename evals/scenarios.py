@@ -41,7 +41,7 @@ from control.balancer import Balancer, ControlSpec
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.session.simtrial import Trial, lag
-from evals.perturb import Perturb, apply_plant, host_camera, tilt_cap, truth_ball
+from evals.perturb import Perturb, apply_plant, draw_magnets, host_camera, plant_kwargs, tilt_cap, truth_ball
 from plant.plant import Plant
 from hw.camera import CameraSpec
 from hw.drop import DWELL, LANDED_MM, SETTLE_MM, drop_case  # noqa: F401 (drop_case: evals/montecarlo.py imports it from here)
@@ -59,17 +59,29 @@ NAMED = {
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
 
-def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KFSpec = KFSpec(),
-        control: ControlSpec = ControlSpec(), seed: int = 0, duration: float = DURATION,
-        belief: str = "lagged", perturb: Perturb | None = None, policy=None, servo: dict | None = None,
-        j0: float | None = None) -> tuple[dict, dict]:
+
+def run(
+    case: dict,
+    ball: str = "golf",
+    camera: CameraSpec | None = None,
+    kf: KFSpec = KFSpec(),
+    control: ControlSpec = ControlSpec(),
+    seed: int = 0,
+    duration: float = DURATION,
+    belief: str = "lagged",
+    perturb: Perturb | None = None,
+    policy=None,
+    servo: dict | None = None,
+    j0: float | None = None,
+) -> tuple[dict, dict]:
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
     (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
     nominal = BALLS[ball]
     truth = truth_ball(nominal, pt)
-    p = Plant(truth, servo=servo)
+    p = Plant(truth, servo=servo, **plant_kwargs(pt))
+    draw_magnets(p, pt, seed)
     if j0 is not None:
         set_j0(p, j0)
     apply_plant(p, pt)
@@ -77,9 +89,19 @@ def run(case: dict, ball: str = "golf", camera: CameraSpec | None = None, kf: KF
     control = replace(control, tilt_max=control.tilt_max if cap is None else min(control.tilt_max, cap))  # certified at home, per ball
     camera = replace(CameraSpec() if camera is None else camera, stamp=pt.stamp_ms * 1e-3)
     law = Balancer(nominal.k, pivot(p), control) if policy is None else policy(nominal, p, control)
-    trial = Trial(p, law, camera=camera, kf=kf, lag=lag(ball, servo, j0),
-                  seed=seed, level=tuple(case.get("level", (0.0, 0.0))), base=tuple(p.home), belief=belief,
-                  host_ball=nominal, host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None)
+    trial = Trial(
+        p,
+        law,
+        camera=camera,
+        kf=kf,
+        lag=lag(ball, servo, j0),
+        seed=seed,
+        level=tuple(case.get("level", (0.0, 0.0))),
+        base=tuple(p.home),
+        belief=belief,
+        host_ball=nominal,
+        host_cam=host_camera(Camera(p.rig), pt) if pt.cam_mm or pt.cam_deg else None,
+    )
     attach = getattr(law, "attach", None)  # (c) a policy from outside may read the host's frames itself: most do not
     if attach is not None:  # a policy that reads the host's frames itself
         attach(trial.mode)
@@ -121,9 +143,14 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
     lost = bool(np.hypot(*log["pos"][-1]) > edge or log["gap"][-1] < -5)
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     last = t >= t[-1] - 0.5
-    return {"settle": settle, "max_r": float(r[after].max()), "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
-            "peak_tilt": float(tilt[after].max()), "hop": float(log["gap"][t >= start + landing].max()),
-            "lost": lost}
+    return {
+        "settle": settle,
+        "max_r": float(r[after].max()),
+        "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),
+        "peak_tilt": float(tilt[after].max()),
+        "hop": float(log["gap"][t >= start + landing].max()),
+        "lost": lost,
+    }
 
 
 def main() -> None:
@@ -135,14 +162,17 @@ def main() -> None:
     for ball in ("golf", "pingpong"):
         for name, case in NAMED.items():
             m, log = run(case, ball, seed=1)
-            res[f"{ball}/{name}"] = {"case": case, **m, "target": list(ControlSpec().target), "trace": {
-                "t": log["t"][::2].tolist(), "pos": log["pos"][::2].tolist(), "est": log["est_pos"][::2].tolist(),
-                "tilt": log["cmd"][::2, 3:5].tolist(), "gap": log["gap"][::2].tolist()}}
+            res[f"{ball}/{name}"] = {
+                "case": case,
+                **m,
+                "target": list(ControlSpec().target),
+                "trace": {"t": log["t"][::2].tolist(), "pos": log["pos"][::2].tolist(), "est": log["est_pos"][::2].tolist(), "tilt": log["cmd"][::2, 3:5].tolist(), "gap": log["gap"][::2].tolist()},
+            }
             s = "never" if m["settle"] is None else f"{m['settle']:.2f} s"
-            print(f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  "
-                  f"tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}")
+            print(f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}")
     (args.out / "scenarios.json").write_text(json.dumps(res))
     from evals.plots import scenario_figure  # lazy: defers matplotlib
+
     scenario_figure(res, args.out)
     print(f"-> {args.out}")
 

@@ -7,6 +7,8 @@ balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the
   ball_k         × the ball's inertia ratio k (the host's balancer keeps the nominal), ball_mass × its mass, roll × its rolling resistance
   cam_mm cam_deg the host's camera calibration: its eye shifted along the plate's x (mm), its axis tilted about its right axis (deg)
   stamp_ms       the camera's exposure stamps off by this much (the host's clock against the camera's)
+  lash           every drive's backlash beta (deg; kin/lash.py): the plant has it (each encoder reads its crank less beta/2 on its load's side),
+                 the host plans through CAD's legs and does not know it: the machine as it is today (12-01 measured 0.7-2.1 deg a leg)
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ class Perturb:
     cam_mm: float = 0.0
     cam_deg: float = 0.0
     stamp_ms: float = 0.0
+    lash: float = 0.0
 
 
 def parse(text: str) -> Perturb:
@@ -53,9 +56,17 @@ def truth_ball(ball: Ball, pt: Perturb) -> Ball:
     return replace(ball, k=ball.k * pt.ball_k, mass=ball.mass * pt.ball_mass, roll=ball.roll * pt.roll)
 
 
+def plant_kwargs(pt: Perturb) -> dict:
+    """Plant(**) for the truth's backlash: CAD's legs with beta on every drive; nothing when none."""
+    if not pt.lash:
+        return {}
+    return {"lash": np.full(6, math.radians(pt.lash))}
+
+
 def apply_plant(plant, pt: Perturb) -> None:
     """The drives the plant has (at rest at pose 0)."""
     from plant.whatif import set_servo  # lazy: defers mujoco/numba
+
     if (pt.kp, pt.kv, pt.td) != (1.0, 1.0, 1.0):
         set_servo(plant, pt.kp, pt.kv, pt.td)
     if pt.j0 != 1.0:
@@ -83,3 +94,12 @@ def tilt_cap(plant, nominal: Ball) -> float | None:
         return plant.tilt_cap
     finally:
         plant.ball = truth
+
+
+def draw_magnets(plant, pt: Perturb, seed: int) -> None:
+    """With a backlash the drives' magnets are drawn as a real machine's are: a plant's are all 0, which parks pose 0's encoders on the single-turn
+    wrap, where a backlash's offset (or any tiny negative landing) flips a homing turn and the plate flies off (issue 306). Without one: as they are
+    (the documented baselines keep their numbers)."""
+    if pt.lash:
+        for dv, a in zip(plant.drives, np.random.default_rng(seed).uniform(0, 2 * math.pi, 6), strict=True):
+            dv.abs0 = float(a)
