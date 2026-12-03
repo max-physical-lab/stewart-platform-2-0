@@ -162,6 +162,15 @@ def commit() -> str | None:
     return out.stdout.strip() or None
 
 
+DESCRIBE = re.compile(r"(?:g)?([0-9a-f]{12})(-dirty)?$")
+
+
+def parse_describe(text: str | None) -> tuple[str | None, bool]:
+    """`git describe --always --dirty --abbrev=12` -> (the commit's 12 hex digits, dirty); (None, False) without one."""
+    m = DESCRIBE.search(text or "")
+    return (m.group(1), m.group(2) is not None) if m else (None, False)
+
+
 def _plain(x):
     return json.loads(json.dumps(x))
 

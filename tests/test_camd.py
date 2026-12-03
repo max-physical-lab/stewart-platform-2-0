@@ -2,6 +2,7 @@
 
 import json
 import math
+import subprocess
 import threading
 import time
 import urllib.error
@@ -121,6 +122,14 @@ def test_profile_switch_refused_while_recording(out):
     d.record("busy", "plate", 60)
     with pytest.raises(camd.Busy):
         d.set_profile("ball")
+    d.stop()
+
+
+def test_status_names_the_commit_it_runs(out):
+    """deploy-felix.sh polls camd's /status for the sha it staged (endpoints.json probe /status): the 12 hex digits of HEAD, as the host reports."""
+    d = camd.Camd(lambda p: FakeSrc(), Target())
+    head = subprocess.run(["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    assert d.health()["sha"] == head
     d.stop()
 
 

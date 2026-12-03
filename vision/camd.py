@@ -9,6 +9,7 @@ detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame 
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import math
 import os
@@ -73,6 +74,15 @@ def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
         except CameraError as e:
             errs.append(f"{i}: {e}")
     raise CameraError("no 1280x960 camera (is it plugged into felix, and was Allow clicked?): " + "; ".join(errs))
+
+
+@functools.cache
+def _sha() -> str | None:
+    """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (endpoints.json probe). The host's
+    /api/deploy reads the same parse (source/provenance.py parse_describe)."""
+    from source import provenance  # lazy: importing source installs its recorder, which the daemon does not need at start
+
+    return provenance.parse_describe(provenance.commit())[0]
 
 
 class Camd:
@@ -161,8 +171,7 @@ class Camd:
                 ids, px = detect(self.target, img, self.det)
                 with self.cv:
                     self.seq += 1
-                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": time.time() - (time.monotonic() - g.t_recv),
-                                      "ids": ids, "px": px})
+                    self.dets.append({"seq": self.seq, "mono": g.t_recv, "wall": time.time() - (time.monotonic() - g.t_recv), "ids": ids, "px": px})
                     self.cv.notify_all()
                 self._log(img, g.t_recv, ids, px)
             except Exception:  # noqa: BLE001 a detector exception is counted; the head carries on
@@ -187,8 +196,7 @@ class Camd:
                 cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
                 r["last_img"] = t
             wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
-            row = {"k": k, "mono": round(t, 6), "t": round(t - self.t0, 4), "wall": round(wall, 4), "ids": ids.tolist(),
-                   "px": np.round(px, 3).tolist(), "img": name}
+            row = {"k": k, "mono": round(t, 6), "t": round(t - self.t0, 4), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
             r["fh"].write(json.dumps(row) + "\n")
             r["count"] = k + 1
 
@@ -208,11 +216,9 @@ class Camd:
             if d.exists():
                 raise Busy(f"{d} exists: choose another name (recordings are never overwritten)")
             d.mkdir(parents=True)
-            info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"),
-                    "camera": self.src.info, "target": asdict(self.target)}
+            info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "camera": self.src.info, "target": asdict(self.target)}
             durable.replace_file(d / "info.json", json.dumps(info, indent=1).encode())
-            self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9,
-                        "until": time.monotonic() + seconds}
+            self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9, "until": time.monotonic() + seconds}
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}
 
     def stop(self) -> dict:
@@ -245,13 +251,23 @@ class Camd:
         return {"ok": True, "msg": f"profile {name}"}
 
     def health(self) -> dict:
+        sha = _sha()  # a subprocess, once per process: outside the lock
         with self.lock:
             corners = len(self.dets[-1]["ids"]) if self.dets else 0
-            return {"camera": "dead" if self.dead else "ok", "error": self.dead, "profile": self.profile,
-                    "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1), "frames": self.n,
-                    "corners": corners, "of": len(self.target.corners()), "errors": self.errors, "detections": self.seq,
-                    "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
-                    "subscribers": sum(t is not self.board_tap for t in self.taps)}
+            return {
+                "camera": "dead" if self.dead else "ok",
+                "error": self.dead,
+                "profile": self.profile,
+                "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
+                "frames": self.n,
+                "corners": corners,
+                "of": len(self.target.corners()),
+                "errors": self.errors,
+                "detections": self.seq,
+                "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
+                "subscribers": sum(t is not self.board_tap for t in self.taps),
+                "sha": sha,
+            }
 
     def detections(self, since: int | None = None, wait: float = 0.0) -> dict:
         """The detections after number `since` (oldest first), each {seq, mono, wall, ids, px}; `head` is the newest number.
@@ -275,8 +291,11 @@ class Camd:
                 raise BadRequest(f"since {since} is past the head {head}")
             kept = [d for d in self.dets if d["seq"] > since]
             gap = max(0, (kept[0]["seq"] if kept else head + 1) - since - 1)
-        return {"head": head, "gap": gap, "dets": [{"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4),
-                                                    "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()} for d in kept]}
+        return {
+            "head": head,
+            "gap": gap,
+            "dets": [{"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4), "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()} for d in kept],
+        }
 
     def snap(self) -> bytes:
         with self.lock:
@@ -308,8 +327,7 @@ def main() -> None:
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
     camd = Camd(lambda p: open_camera(a.exposure_ms, rates[p]), Target(square=a.square), a.max_fps)
-    print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status",
-          flush=True)
+    print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it
         while True:

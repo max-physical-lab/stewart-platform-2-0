@@ -13,7 +13,6 @@ import asyncio
 import hashlib
 import json
 import os
-import re
 import time
 from collections.abc import Awaitable, Callable
 
@@ -24,14 +23,7 @@ from core.rig import rig_of
 from host.rules import robotjson
 
 SCHEMA = "sp2.deploy/1"
-DESCRIBE = re.compile(r"(?:g)?([0-9a-f]{12})(-dirty)?$")
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
-
-
-def parse_describe(text: str | None) -> tuple[str | None, bool]:
-    """`git describe --always --dirty --abbrev=12` -> (the commit's 12 hex digits, dirty); (None, False) without one."""
-    m = DESCRIBE.search(text or "")
-    return (m.group(1), m.group(2) is not None) if m else (None, False)
 
 
 def describe(spec, rig: str | None = None) -> dict:
@@ -74,10 +66,21 @@ def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
     from source import provenance  # lazy: importing source installs its recorder
 
     git = provenance.commit()
-    sha, dirty = parse_describe(git)
-    return {"schema": SCHEMA, "service": os.environ.get(SERVICE_ENV, "dev"), "pid": os.getpid(),
-            "started": time.time() if started is None else started, "git": git, "sha": sha, "dirty": dirty, "cwd": str(paths.ROOT),
-            "machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets(), "state_dir": str(paths.state_dir())}
+    sha, dirty = provenance.parse_describe(git)  # the one parse (source/provenance.py)
+    return {
+        "schema": SCHEMA,
+        "service": os.environ.get(SERVICE_ENV, "dev"),
+        "pid": os.getpid(),
+        "started": time.time() if started is None else started,
+        "git": git,
+        "sha": sha,
+        "dirty": dirty,
+        "cwd": str(paths.ROOT),
+        "machine": describe(spec, rig),
+        "calibration": calibration(spec),
+        "assets": assets(),
+        "state_dir": str(paths.state_dir()),
+    }
 
 
 DRIVING = ("on", "tripped", "clearing")  # drives that may hold power (a tripped one counts as running: firmware/g474/core/fw_power.c)

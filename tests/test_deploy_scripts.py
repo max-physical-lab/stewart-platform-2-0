@@ -276,8 +276,8 @@ def felix_deploy(
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
-    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing: the sim hub's /api/deploy and the
-    poll both). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
+    (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on the path the service's probe names:
+    the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
@@ -308,7 +308,9 @@ def felix_deploy(
     )
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     answer = sha12 if answers is True else answers or None
-    curl = f'echo \'{{"sha": "{answer}"}}\'' if answer else "exit 7"
+    body = f'echo \'{{"sha": "{answer}"}}\'' if answer else "exit 7"
+    probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/endpoints.json probe)
+    curl = f'case "$*" in *"{probe}"*) {body};; *) exit 7;; esac'
     env = {
         **shims(tmp, uv=uv, launchctl=lc, curl=curl),
         "HOME": str(tmp),

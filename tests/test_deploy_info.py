@@ -8,19 +8,23 @@ import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.tools import deployinfo
+from source import provenance
 from host.session import machsel
 from host.server import make_app
 
 
-@pytest.mark.parametrize(("text", "sha", "dirty"), [
-    ("archive/rl-round1/main-docs-742-g3ba6e4174bd5", "3ba6e4174bd5", False),
-    ("archive/rl-round1/main-docs-742-g3ba6e4174bd5-dirty", "3ba6e4174bd5", True),
-    ("3ba6e4174bd5", "3ba6e4174bd5", False),
-    ("3ba6e4174bd5-dirty", "3ba6e4174bd5", True),
-    (None, None, False),
-])
+@pytest.mark.parametrize(
+    ("text", "sha", "dirty"),
+    [
+        ("archive/rl-round1/main-docs-742-g3ba6e4174bd5", "3ba6e4174bd5", False),
+        ("archive/rl-round1/main-docs-742-g3ba6e4174bd5-dirty", "3ba6e4174bd5", True),
+        ("3ba6e4174bd5", "3ba6e4174bd5", False),
+        ("3ba6e4174bd5-dirty", "3ba6e4174bd5", True),
+        (None, None, False),
+    ],
+)
 def test_sha_parsed_from_describe(text, sha, dirty):
-    assert deployinfo.parse_describe(text) == (sha, dirty)
+    assert provenance.parse_describe(text) == (sha, dirty)
 
 
 def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):
@@ -37,6 +41,7 @@ def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):
             assert d["state_dir"] == str(tmp_path) and d["uptime_s"] >= 0
             assert d["sha"] is None or (len(d["sha"]) == 12 and d["sha"] in d["git"])
             assert isinstance(d["assets"]["stale"], list)
+
     asyncio.run(go())
 
 
@@ -47,6 +52,7 @@ def test_api_deploy_is_access_guarded():
             assert r.status == 403
             r = await c.get("/api/deploy", headers={"Origin": "http://evil.example"})
             assert r.status == 403
+
     asyncio.run(go())
 
 
@@ -66,16 +72,19 @@ def test_power_read_from_a_real_session_only():
     assert deployinfo.power_info(_Live()) == {"state": "off", "drives": ["off"] * 6}
 
 
-@pytest.mark.parametrize(("state", "drives", "energized"), [
-    ("off", ["off"] * 6, False),
-    ("fault", ["off"] * 6, False),  # a fault with every drive off holds no power
-    ("fault", ["off", "tripped", "off", "off", "off", "off"], True),  # a tripped leg counts as running (fw_power.c)
-    ("on", ["off"] * 6, True),  # the state wins over the drives
-    ("stopped", ["off"] * 6, True),  # a stopped crank still holds power
-    ("enabling", ["off"] * 6, True),
-    ("off", ["off", "on", "off", "off", "off", "off"], True),  # a drive on wins over the state
-    ("booting", ["off"] * 6, True),  # not known to be off: energized
-])
+@pytest.mark.parametrize(
+    ("state", "drives", "energized"),
+    [
+        ("off", ["off"] * 6, False),
+        ("fault", ["off"] * 6, False),  # a fault with every drive off holds no power
+        ("fault", ["off", "tripped", "off", "off", "off", "off"], True),  # a tripped leg counts as running (fw_power.c)
+        ("on", ["off"] * 6, True),  # the state wins over the drives
+        ("stopped", ["off"] * 6, True),  # a stopped crank still holds power
+        ("enabling", ["off"] * 6, True),
+        ("off", ["off", "on", "off", "off", "off", "off"], True),  # a drive on wins over the state
+        ("booting", ["off"] * 6, True),  # not known to be off: energized
+    ],
+)
 def test_the_one_energized_predicate(state, drives, energized):
     assert deployinfo.energized(state, drives) is energized
 
@@ -102,4 +111,5 @@ def test_api_deploy_emu_reports_power_off():
             assert d["machine"]["kind"] == "emu" and d["power"]["state"] in ("off", "fault")
             assert d["energized"] is False  # served with the power, from the same predicate
             assert len(d["power"]["drives"]) == 6
+
     run(go())
