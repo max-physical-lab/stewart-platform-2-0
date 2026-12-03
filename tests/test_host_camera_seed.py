@@ -172,7 +172,9 @@ def _live(s, monkeypatch):
     monkeypatch.setattr(realmove, "ask", ask)
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
-    live = SimpleNamespace(session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append, drive=lambda page, mode, rec, since, epoch: driven.append((mode, np.asarray(since, float).copy())))
+    live = SimpleNamespace(
+        session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append, drive=lambda page, mode, rec, since, epoch, label=None: driven.append((mode, np.asarray(since, float).copy()))
+    )
     asked["driven"] = driven
     return live, asked, told
 
