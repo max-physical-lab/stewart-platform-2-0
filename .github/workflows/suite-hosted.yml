@@ -210,6 +210,14 @@ jobs:
       - name: Install the locked environment
         run: uv sync --frozen
 
+      # The scene test (tests/test_web_scene.py) imports three from node_modules: without this step the shard has no node packages
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Install the node packages
+        run: npm ci
+
       - name: Pytest, shard ${{ matrix.group }} of ${{ needs.plan.outputs.count }}
         env:
           GROUP: ${{ matrix.group }}
