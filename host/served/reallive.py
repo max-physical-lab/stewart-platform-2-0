@@ -412,8 +412,9 @@ class RealLive:
                     self._out(realcmd.refused(msg, "a Stop came after it was admitted: not run", page))
                     continue
                 self.run_command(page, msg, epoch)
-                if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") != "stop":
-                    # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again
+                if self.stops.epoch != before and msg.get("type") == "power" and msg.get("action") not in ("stop", "enable"):
+                    # a Stop came while this power action was on its way out: it may have gone out after the Stop, so the Stop is said again.
+                    # Not an Enable: energize_locked / begin_enable say it inline under the lock after their write (#242), the one owner
                     stop = {"type": "power", "action": "stop"}
                     self.stops.take_token()
                     self.stops.submit_stop(self.policy.key(stop), None, stop)
