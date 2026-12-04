@@ -172,10 +172,7 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(f"skipwatch: {e}") from None
         basis = BS.basis_of(doc)
-        target = plate_target(a.square)
-        for d in a.recs:
-            BC.check_board(d, target)
-        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], target, report=BC.progress)
+        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], BC.checked_board(plate_target(a.square), a.recs), report=BC.progress)
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         model = {
             "cam": bl.cam,

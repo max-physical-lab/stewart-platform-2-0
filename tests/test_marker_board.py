@@ -32,7 +32,7 @@ def test_observe_keeps_only_the_corners_in_the_image(rig_json):
     assert 7 not in ids and len(ids) == M.N_IDS - 1
     assert np.allclose(seen, px[ids])  # no noise: the pixels as they are
     ids, _ = M.observe(px, cam, 0.0, np.random.default_rng(0), M.USABLE)  # the printed ones only
-    assert set(ids) == set(np.flatnonzero(M.USABLE)) - {7} and not set(ids) & set(np.flatnonzero(~M.USABLE))
+    assert set(ids.tolist()) == set(np.flatnonzero(M.USABLE).tolist()) - {7}
 
 
 def test_a_frame_of_another_board_is_named_not_an_index_error():

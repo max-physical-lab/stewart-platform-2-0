@@ -158,7 +158,7 @@ def test_a_scaled_print_keeps_its_printed_squares_and_scales_its_geometry():
     t = P.plate_target(15.15)
     assert Target(**json.loads(json.dumps(asdict(t)))) == t  # a store round trip (host/calrun/boardcal.py writes every field)
     d = t.design()
-    assert d.square == P.SQUARE and d.plate is None and abs(d.marker - P.MARKER_RATIO * P.SQUARE) < 1e-12
+    assert d.square == P.SQUARE and d.plate is None and d.marker is not None and abs(d.marker - P.MARKER_RATIO * P.SQUARE) < 1e-12
     ink = np.array(P.ink(t))
     assert abs(ink[:, 2].max() - 15.15) < 1e-9 and len(ink) == len(P.ink(P.PLATE_TARGET))  # the same squares and markers, 1 % bigger
     assert (P.texture(t, 4.0) == 255).sum() > 0 and P.texture(t, 4.0).shape[0] == round(t.size()[0] * 4.0)

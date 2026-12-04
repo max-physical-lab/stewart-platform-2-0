@@ -51,6 +51,13 @@ from host.cal.calstore import CalStore, Conflict
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
 
 
+def checked_board(target: Target, recs) -> Target:
+    """`target`, after every recording in `recs` agrees with it (check_board)."""
+    for r in recs:
+        check_board(Path(r), target)
+    return target
+
+
 def check_board(rec: Path, target: Target) -> None:
     """SystemExit when camd recorded `rec` with another board than the one the fit assumes (its info.json: camd's `target`): a --square that
     differs from the camd's, or a recording of the paper board, would otherwise fit with the wrong layout and say nothing."""
@@ -183,9 +190,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args(argv)
-    target = plate_target(a.square)  # the plate's board at the measured square, its marker the plate's ratio (the same as vision/camd.py's)
-    for r in a.recs:
-        check_board(r, target)
+    target = checked_board(plate_target(a.square), a.recs)  # the plate's board at the measured square, its marker the plate's ratio (the same as vision/camd.py's)
     store = CalStore(a.calib)
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.step == "lens":
