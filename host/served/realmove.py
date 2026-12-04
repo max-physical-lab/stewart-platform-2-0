@@ -28,6 +28,8 @@ class Go:
     tick's lock, and on a loaded host that took ~20 ms (12-01, felix under the lanes' load): a 0.1 s approach move then began 8 % along
     its path, a 0.16 deg step in one tick, and the runtime guard (host/safety/accel.py) stopped the host."""
 
+    frame = None  # (takes no camera frames: Host.frame reads it on every frame, #345)
+
     def __init__(self, plan, t0: float | None = None):
         self.plan, self.t0 = plan, t0
 
