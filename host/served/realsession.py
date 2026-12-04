@@ -45,6 +45,7 @@ from host.session.homeplan import home_plan  # the certified, planned way home (
 from .realtwin import twin_of
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
 from .realsensor import open_sensor
+from host.session.brake import stop_mode
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
@@ -260,7 +261,7 @@ class Session:
             raise ValueError(f"mode {mode!r}: a ball mode is a trial (host/served/realmodes.py start); this session sets 'idle'")
         self.require_on()
         with self.runner.lock:
-            self.host.mode = Hold(self.host.setpoint)
+            self.host.mode = stop_mode(self.host)
             self.mode = "idle"
         self.log.add("mode", mode="idle")
 

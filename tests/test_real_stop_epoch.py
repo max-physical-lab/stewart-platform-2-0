@@ -30,7 +30,7 @@ HOME = np.asarray(stream_home(), float)
 
 
 def _session():
-    host = SimpleNamespace(mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False)  # (a Host's)
+    host = SimpleNamespace(ticks=(), mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False)  # (a Host's)
     runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}, sensor_fault=None)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)

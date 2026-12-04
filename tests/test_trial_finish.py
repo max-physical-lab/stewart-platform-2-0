@@ -16,7 +16,7 @@ from tests.livestub import real_live
 
 
 def _live(emitted: list, since=None) -> Any:
-    host = SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None)
+    host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
     runner = SimpleNamespace(lock=threading.RLock(), since=since or (lambda mark: {"overruns": 0, "ticks": 1}), mark=lambda: 0)
     live: Any = real_live(None, emitted.append)
     live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))

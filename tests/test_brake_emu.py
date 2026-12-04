@@ -1,0 +1,93 @@
+"""#347 on the emulated G474 (real host tick, its runtime accel guard): a stop installed while the host drives the cranks at tens of deg/s.
+Hold(setpoint) (the old stop) drops the command's speed to 0 in one tick and the guard kills the tick; stop_mode (host/session/brake.py)
+brakes from the command's velocity within the cap, and the tick lives, the guard's largest reading under A_LIM, the host at rest after."""
+
+import math
+
+import numpy as np
+import pytest
+
+from host.safety.accel import A_LIM
+from host.served.realsession import Session
+from host.session import machsel
+from host.session.brake import Brake, stop_mode
+from host.session.host import Follow, Hold
+
+
+@pytest.fixture
+def emu(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
+    s = Session.open(machsel.parse("emu"), scale=0.25, emu={"seed": 3}, prepare=False)
+    try:
+        yield s
+    finally:
+        s.close()
+
+
+def _readings(s) -> list[float]:
+    """The guard's reading of every tick from here (deg/s²), by wrapping its push."""
+    got: list[float] = []
+    g = s.runner.accel
+    push = g.push
+
+    def watched(t, q):
+        if g.n >= 2 and t > g.prev_t:
+            dq = np.degrees(np.asarray(q, float)) - g.prev_q
+            dt = t - g.prev_t
+            got.append(float((np.abs(dq / dt - g.prev_v) / ((dt + g.prev_dt) / 2)).max()))
+        return push(t, q)
+
+    g.push = watched  # (a test's tap on the guard)
+    return got
+
+
+def _drive(s) -> None:
+    """On, then a roll swing from where it holds (12 deg peak to peak at 0.8 Hz, from rest: the cranks at tens of deg/s, its acceleration far
+    under the cap) for a quarter period."""
+    s.clock.sleep(3.0)
+    s.drive_power("enable")
+    assert s.wait("on", 10.0)
+    with s.runner.lock:
+        x0 = np.array(s.host.setpoint, float)
+        s.host.mode = Follow(lambda u: x0 + np.array([0, 0, 0, 6 * (1 - math.cos(2 * math.pi * 0.8 * u)), 0, 0]))
+    s.clock.sleep(0.31)  # (its fastest: a quarter period)
+
+
+def test_the_old_stop_dropped_the_speed_in_one_tick_and_the_guard_killed_the_tick(emu):
+    s = emu
+    _drive(s)
+    with s.runner.lock:
+        s.host.mode = Hold(s.host.setpoint)
+    s.clock.sleep(0.3)
+    assert s.runner.failed is not None and "accelerates" in s.runner.failed, s.runner.failed
+
+
+def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):
+    s = emu
+    _drive(s)
+    got = _readings(s)
+    with s.runner.lock:
+        m = stop_mode(s.host)
+        s.host.mode = m
+    assert isinstance(m, Brake) and m.T > 0
+    s.clock.sleep(0.5)
+    assert s.runner.failed is None, s.runner.failed
+    assert got and max(got) < A_LIM, max(got)
+    with s.runner.lock:
+        assert stop_mode(s.host) is m  # a second stop keeps the brake (its end does not move)
+        a, b = s.host.ticks[-2][1], s.host.ticks[-1][1]
+    assert np.abs(np.asarray(a) - np.asarray(b)).max() < 1e-9  # at rest
+    s.drive_power("stop")
+    assert s.wait("stopped", 10.0)
+
+
+def test_a_still_host_is_held_not_braked(emu):
+    s = emu
+    s.clock.sleep(3.0)
+    s.drive_power("enable")
+    assert s.wait("on", 10.0)
+    s.clock.sleep(0.3)
+    with s.runner.lock:
+        m = stop_mode(s.host)
+    assert type(m) is Hold

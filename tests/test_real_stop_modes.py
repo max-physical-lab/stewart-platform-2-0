@@ -151,7 +151,7 @@ def test_a_stream_retarget_admitted_before_a_stop_is_voided_even_while_the_strea
     wall_stream: list = []
     stream_mode = object.__new__(Stream)
     wall = SimpleNamespace(mode=stream_mode, stream=wall_stream.append)
-    host = SimpleNamespace(mode=stream_mode, setpoint=None)
+    host = SimpleNamespace(ticks=(), mode=stream_mode, setpoint=None)
     cmd = CommandEpoch()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.wall, live.session = wall, SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.RLock()))

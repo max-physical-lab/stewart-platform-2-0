@@ -5,7 +5,7 @@ under the 500-line rule."""
 
 from __future__ import annotations
 
-from host.session.host import Hold
+from host.session.brake import stop_mode
 from host.session.scriptrun import ScriptRun
 from . import realmodes, realrecord
 
@@ -27,7 +27,7 @@ def locked(live, why: str | None, stopped: bool):
     trim = None if s.host.trim is None else s.host.trim.copy()
     if ht is not None:
         ht.detach()
-    s.host.mode, live.started_by = Hold(s.host.setpoint), None
+    s.host.mode, live.started_by = stop_mode(s.host), None  # (braked to rest from the command's velocity: #347)
     rec, live.recording = live.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
@@ -47,8 +47,7 @@ def after(live, end, why: str | None, keep_label: bool) -> None:
         overrun = loop["overruns"] / max(1, loop["ticks"])
         # The finish (judge, the Ladder's F_FULLFSYNC: up to ~260 ms measured, the level hold's file) runs on its own thread, so a Stop that
         # called hold (on the StopQueue thread) is not delayed by it. Its evidence message follows when it is written.
-        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done),
-                                                     "trial-finish"))
+        realmodes.start_finisher(live, live.end.guarded(lambda: realmodes.finish_trial(live, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done), "trial-finish"))
     if rec is not None:
         realrecord.save_soon(live, rec, "done" if done else why or "stopped")
     if why is not None:

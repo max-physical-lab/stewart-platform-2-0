@@ -26,10 +26,11 @@ from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
 from ..safety.accel import AccelGuard
-from host.session.host import Hold, Host
+from host.session.host import Host
 from ..link.fwcfg import const
 from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
 from host.base.rate import HOST_HZ
+from host.session.brake import stop_mode
 
 SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
@@ -197,7 +198,7 @@ class RealRunner:
         if sensor.fault is not None and self.sensor_fault is None:
             self.sensor_fault = sensor.fault
             if self.host.mode is not None and self.host.mode.frame is not None:  # (the crank rig's Engine has no mode: it takes no frames)
-                self.host.mode = Hold(self.host.setpoint)
+                self.host.mode = stop_mode(self.host)
             if self.log is not None:
                 self.log.add("camera_fault", why=self.sensor_fault)
 

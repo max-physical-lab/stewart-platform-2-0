@@ -26,7 +26,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
 
     monkeypatch.setattr(realmodes, "finish", slow_finish)
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
-    host = SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None)
+    host = SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None)
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, emitted.append)  # the constructor's own fields (no lagging fixture: tests/livestub.py)
     live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
@@ -53,7 +53,7 @@ def test_after_the_shutdown_closes_the_finishers_a_trial_ending_is_finished_on_t
     monkeypatch.setattr(realmodes, "finish_trial", lambda live_, tr, mt, ended, sig, kind, overrun, ht, trim, trial_done: ran_on.append(threading.current_thread()))
     runner = SimpleNamespace(lock=threading.RLock(), since=lambda mark: {"overruns": 0, "ticks": 1}, mark=lambda: 0)
     live: Any = real_live(None, lambda m: None)
-    live.session = SimpleNamespace(host=SimpleNamespace(mode=None, setpoint=None, t=1.0, trim=None), runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = SimpleNamespace(ticks=(), host=SimpleNamespace(ticks=(), mode=None, setpoint=None, t=1.0, trim=None), runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
     live.spec = SimpleNamespace(kind="real")
 
     def trial_ends():

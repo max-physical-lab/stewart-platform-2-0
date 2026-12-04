@@ -52,9 +52,8 @@ class Mode:
 
 def _live(safety):
     out = []
-    host = SimpleNamespace(mode=None, setpoint=np.zeros(6))
-    session = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), machine=object(), _twin=(None, safety),
-                              ready=lambda: (None, safety))
+    host = SimpleNamespace(ticks=(), mode=None, setpoint=np.zeros(6))
+    session = SimpleNamespace(host=host, runner=SimpleNamespace(lock=threading.Lock()), machine=object(), _twin=(None, safety), ready=lambda: (None, safety))
     return SimpleNamespace(session=session, _out=out.append), out
 
 
