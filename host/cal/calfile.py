@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 
 from host.cal.calstore import HOST_KEYS, CalStore, Conflict
+
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
 from host.link.calmodel import CALIB_VERSION
@@ -38,6 +39,7 @@ from host.link.calmodel import CalibrationError, validate
 @dataclass
 class Check:
     """One line of a gate: `value` against `limit` (`ok`), a hard gate or a warning (`warn`: reported, does not fail)."""
+
     name: str
     value: float | str | None
     limit: str
@@ -50,6 +52,7 @@ class Check:
 class Outcome:
     """What a step's analysis gives: its checks, its numbers (stored under steps.<id>.values), the data sections it fills
     (merged into the file's top level) and what the human does next."""
+
     checks: list[Check] = field(default_factory=list)
     values: dict = field(default_factory=dict)
     sections: dict = field(default_factory=dict)
@@ -81,8 +84,7 @@ def version() -> str:
     """The estimators' version: the repo's commit (+dirty) the analysis ran from."""
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "ident", "host", "balance"], capture_output=True, text=True,
-                               timeout=5).stdout.strip()
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "ident", "host", "balance"], capture_output=True, text=True, timeout=5).stdout.strip()
         return f"ident@{sha or 'unknown'}{'+dirty' if dirty else ''}"
     except (OSError, subprocess.SubprocessError):
         return "ident@unknown"
@@ -102,8 +104,7 @@ def _plain(x):
 
 def _derived(sections: dict) -> tuple[str, ...]:
     """The host keys `derive_host` takes from these sections (what the write must not overwrite behind another writer's back)."""
-    return (*(("legmap", "sign") if sections.get("leg_map") else ()), *(("turns",) if "turns" in sections.get("homing", {}) else ()),
-            *(("zero",) if "zero" in sections else ()))
+    return (*(("legmap", "sign") if sections.get("leg_map") else ()), *(("turns",) if "turns" in sections.get("homing", {}) else ()), *(("zero",) if "zero" in sections else ()))
 
 
 def _measured(d: dict, *keys: str) -> None:
@@ -144,8 +145,7 @@ class CalFile:
     def __init__(self, path, kind: str, geom: dict | None = None) -> None:
         self.path = Path(path)
         self.store = CalStore(self.path, geom)
-        self.data: dict = self.store.read() or {"version": CALIB_VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind},
-                                                "steps": {}, "seq": 0}
+        self.data: dict = self.store.read() or {"version": CALIB_VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind}, "steps": {}, "seq": 0}
         self.rev: int = self.data.get("rev", 0)
         # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
         # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
@@ -154,18 +154,21 @@ class CalFile:
             raise ValueError(f"{self.path}: not a bring-up calibration (version {self.data.get('version')!r}, this code reads {CALIB_VERSION})")
         if "steps" not in self.data:  # (the version is this code's: the file is missing its steps, the record of each bring-up step; issue #239)
             raise ValueError(f"{self.path}: not a bring-up calibration (no 'steps' key: the file has no bring-up steps)")
-        if self.data["kind"] != kind:
-            raise ValueError(f"{self.path} is a {self.data['kind']} calibration, this is a --{kind} run: one file never mixes them")
+        # a stated kind other than this run's is refused; a file that states none (the host's writers, calstore, never set it: issue #312) claims nothing
+        if (have := self.data.get("kind", kind)) != kind:
+            raise ValueError(f"{self.path} is a {have} calibration, this is a --{kind} run: one file never mixes them")
 
     def _write(self, actor: str, reason: str, fn, *, guard=(), geom: dict | None = None) -> None:
         """One store update. A file that is not there yet starts from this object's own document (whatever was set in memory is in it).
         `guard` = the host keys fn writes: Conflict if another writer changed one of them since this object last saw them; with none
         there is nothing to conflict on (the store's flock still keeps the write from losing another one)."""
+
         def seeded(d: dict) -> None:
             if not d:
                 d.update(copy.deepcopy(self.data))
             self._guard(d, guard)
             fn(d)
+
         store = self.store if geom is None else CalStore(self.path, geom)
         self.data = store.update(actor, reason, seeded, create=True)
         self.rev = self.data["rev"]
@@ -178,8 +181,7 @@ class CalFile:
         hit = [k for k in keys if hw.get(k, {}).get("rev", 0) > self.seen.get(k, 0)]
         if hit:
             by = hw[hit[0]]["actor"]
-            raise Conflict(f"calibration changed on disk by {by} (now rev {d.get('rev', 0)}; this writer loaded rev {self.rev}; "
-                           f"{', '.join(hit)})", "rev", d.get("rev", 0), self.rev, hit, by)
+            raise Conflict(f"calibration changed on disk by {by} (now rev {d.get('rev', 0)}; this writer loaded rev {self.rev}; {', '.join(hit)})", "rev", d.get("rev", 0), self.rev, hit, by)
 
     def record(self, step: str, out: Outcome, mode: str, geom: dict | None = None) -> None:
         """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections. The host's four fields come
@@ -195,16 +197,29 @@ class CalFile:
                     d.clear()
                     d.update(snapshot)
             d["seq"] = d.get("seq", 0) + 1
-            d["steps"][step] = _plain({"status": "done" if out.ok else "failed", "seq": d["seq"], "at": _now(), "mode": mode,
-                                       "runs": out.runs, "estimator": version(), "values": out.values,
-                                       "gate": {"ok": out.ok, "checks": [asdict(c) for c in out.checks]},
-                                       "rev": d.get("rev", 0) + 1, "input_rev": self.rev})
+            d["steps"][step] = _plain(
+                {
+                    "status": "done" if out.ok else "failed",
+                    "seq": d["seq"],
+                    "at": _now(),
+                    "mode": mode,
+                    "runs": out.runs,
+                    "estimator": version(),
+                    "values": out.values,
+                    "gate": {"ok": out.ok, "checks": [asdict(c) for c in out.checks]},
+                    "rev": d.get("rev", 0) + 1,
+                    "input_rev": self.rev,
+                }
+            )
+
         self._write(f"bringup:{step}", f"record {step}", fn, guard=_derived(sections), geom=geom)
 
     def set_section(self, key: str, value: Any, actor_suffix: str) -> None:
         """Replace one bring-up section that is not a step's record (the servo's dry runs), through the store."""
+
         def fn(d: dict) -> None:
             d[key] = _plain(value)
+
         self._write(f"bringup:{actor_suffix}", f"set {key}", fn)
 
     def status(self, step: str) -> str:
