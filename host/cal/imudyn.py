@@ -40,10 +40,12 @@ HOLD_RATE = np.radians(0.3)  # rad/s: the plate is still below this (the encoder
 HOLD_MIN = 1.0  # s: a still at least this long
 
 
-def unwrap(stamp: np.ndarray, wrap: float = 100.0) -> np.ndarray:
-    """The ESP's stamps (s mod `wrap`, in their arrival order) made monotonic: each step back by more than half the wrap is a wrap."""
+def unwrap(stamp: np.ndarray, arrive: np.ndarray, wrap: float = 100.0) -> np.ndarray:
+    """The ESP's stamps (s mod `wrap`, in their arrival order) made monotonic: the wraps between two samples are the ones their arrivals'
+    step says (a step back alone misses the whole wraps of a gap: the 2026-12-04 campaign's link loss left one of 23 s and more)."""
     s = np.asarray(stamp, float)
-    return s + wrap * np.concatenate([[0], np.cumsum(np.diff(s) < -wrap / 2)])
+    k = np.rint((np.diff(np.asarray(arrive, float)) - np.diff(s)) / wrap)
+    return s + wrap * np.concatenate([[0], np.cumsum(k)])
 
 
 def lower_line(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
@@ -72,7 +74,7 @@ def lower_line(x: np.ndarray, y: np.ndarray) -> tuple[float, float]:
 
 def host_times(stamp: np.ndarray, arrive: np.ndarray, wrap: float = 100.0) -> np.ndarray:
     """The host time of each IMU sample: its ESP stamp (mod `wrap`) unwrapped and mapped by the least arrival delay (`lower_line`)."""
-    e = unwrap(stamp, wrap)
+    e = unwrap(stamp, arrive, wrap)
     c, s = lower_line(e, np.asarray(arrive, float) - e)
     return e * (1 + s) + c
 
@@ -239,6 +241,9 @@ def hold_means(m: Motion, t: np.ndarray, f: np.ndarray, tau: float, spans: list)
     return np.array(R).reshape(-1, 3, 3), np.array(fm).reshape(-1, 3)
 
 
+K_TOL = 0.03  # the accelerometer's sensitivity, its initial tolerance (MPU-6500 datasheet: ±3%)
+
+
 def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray) -> StaticFit:
     """Level, sensitivity and bias from the holds: f = k ⊙ (Aᵀ Rᵀ v) + b (A the gyro's: one die; a mount of its own would be bias to
     first order at rest: a turn of the vertical in the sensor's frame). Level is told from bias only as the plate turns: the vertical
@@ -247,18 +252,21 @@ def fit_static(R: np.ndarray, f: np.ndarray, A: np.ndarray) -> StaticFit:
     def vert(lv):
         return Rotation.from_rotvec([lv[0], lv[1], 0.0]).apply(EZ)
 
-    def resid(p):
+    def resid(p, w=0.0):
         up = np.einsum("nji,j->ni", R, vert(p[0:2]))
-        return (p[2:5] * (up @ A) + p[5:8] - f).ravel()
+        return np.concatenate([(p[2:5] * (up @ A) + p[5:8] - f).ravel(), w * (p[2:5] - 1.0) / K_TOL])
 
-    res = least_squares(resid, np.concatenate([np.zeros(2), np.ones(3), np.zeros(3)]))
+    p0 = np.concatenate([np.zeros(2), np.ones(3), np.zeros(3)])
+    first = least_squares(resid, p0)
+    w = float(np.sqrt(np.mean(first.fun**2)))  # (the datasheet's prior on k, in the holds' own residual: the axis gravity stays along,
+    res = least_squares(lambda p: resid(p, w), first.x)  # the board's x up, varies by 1 − cos 15° = 3%: its k and b are one at these tilts)
     lv, k, b = res.x[0:2], res.x[2:5], res.x[5:8]
     sd = _sigma(res)
     up = np.einsum("nji,j->ni", R, vert(lv))
     seen = ((f - b) / k) @ A.T  # the vertical the IMU reads, in the plate's frame
     seen /= np.linalg.norm(seen, axis=1, keepdims=True)
     tilt = np.arccos(np.clip(np.einsum("ij,ij->i", seen, up), -1, 1))
-    return StaticFit(lv, k, b, float(np.sqrt(np.mean(res.fun**2))), {"level": sd[0:2], "k": sd[2:5], "b": sd[5:8]}, tilt, len(f))
+    return StaticFit(lv, k, b, float(np.sqrt(np.mean(res.fun[: f.size] ** 2))), {"level": sd[0:2], "k": sd[2:5], "b": sd[5:8]}, tilt, len(f))
 
 
 def _cross(v: np.ndarray) -> np.ndarray:

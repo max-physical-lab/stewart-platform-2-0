@@ -24,7 +24,7 @@ class Truth:
     level: np.ndarray = field(default_factory=lambda: np.radians([0.3, -0.2]))
     kg: np.ndarray = field(default_factory=lambda: np.array([1.02, 0.98, 1.01]))
     bg: np.ndarray = field(default_factory=lambda: np.radians([0.8, -1.5, 0.4]))  # rad/s
-    ka: np.ndarray = field(default_factory=lambda: np.array([0.90, 0.93, 0.95]))  # (the 2.0's |a| read 0.897 g at rest)
+    ka: np.ndarray = field(default_factory=lambda: np.array([0.98, 1.03, 0.99]))  # (within the datasheet's ±3%: the bench 12-04, c1204e, 0.99 1.04 0.99)
     ba: np.ndarray = field(default_factory=lambda: np.array([0.02, -0.03, 0.05]))  # g
     lag: float = 0.004  # s: the sensor's (its filter, the I2C read) behind its stamp
     esp0: float = 1234.567  # s: the ESP's clock at host 0

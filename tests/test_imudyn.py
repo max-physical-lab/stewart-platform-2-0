@@ -67,6 +67,9 @@ def test_the_esp_clock_maps_through_its_wrap_and_drift_by_the_least_delay():
     arrive = host + 0.003 + rng.exponential(0.004, host.size)
     t = D.host_times(np.mod(esp, 100.0), arrive)
     assert np.abs(t - (host + 0.003)).max() < 2e-4  # (the least delay is left in: τ takes it)
+    keep = (host < 100) | (host > 245)  # a gap of 145 s (the bench's link losses): a wrap and more inside it, no step back to see
+    t = D.host_times(np.mod(esp, 100.0)[keep], arrive[keep])
+    assert np.abs(t - (host + 0.003)[keep]).max() < 2e-4
 
 
 def test_the_gyro_gives_the_lag_the_mount_its_sensitivity_and_bias(campaign):
