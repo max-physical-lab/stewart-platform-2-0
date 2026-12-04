@@ -23,8 +23,8 @@ from host.machine.timing import DELIVERY, VERSION
 from source.closure import code_fingerprint, imports
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-03: VERSION replaces the per-file code term; 12-04: the
-# ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept.
-PIN = (1, "101eb87084fb0f5d")
+# ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept; 12-04: kin/crank.py forward goes analytic (#326: the same pose within its tol, no chord history), delivery.json regenerated on felix with it (c1692b42): VERSION kept.
+PIN = (1, "4f608ead68630960")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
