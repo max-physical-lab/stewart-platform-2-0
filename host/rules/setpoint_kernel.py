@@ -34,6 +34,14 @@ from source.jitcache import fresh
 fresh(__file__)
 
 BRAKE_MIN = 0.1  # of the room
+# `over` = the fastest crank rate / W, from the clamped v of the last tick: 1 ± a few ulp at the cap, because the non-braking branch
+# scales v to exactly W. Brake only above 1 + OVER_EPS, so the branch never depends on the last bit of a sum (issue #331). Derivation,
+# measured on tests/kernel_inputs.py setpoint_run (216 near-cap ticks): the sum-order noise of `over` is at most 5·2⁻⁵²·max(Σ|J_ik v_k|/|d_i|)
+# = 5·2⁻⁵²·1.15 ≈ 1.3e-15 (the worst observed difference between numpy's, reversed and exact sums: 4.4e-16 = 2 ulp), and the histogram of
+# |over − 1| has no tick between 1e-15 and 1e-10. 1e-12 sits in that empty band, ~800× above the noise bound. An overshoot of 1e-12 is
+# below every quantity the filter acts on: 1e-12·W rate units (4e-11 at W 40), 1e-12·C of brake room (C 1 mm), and the speed the
+# non-braking branch keeps is within W(1 + OVER_EPS) either way. The smallest real tolerance is the budget's own drift, 2 % per REFRESH.
+OVER_EPS = 1e-12
 SHAPE = 0.8  # of the acceleration the room allows along the error: the share the shaped approach (shape_accel) decelerates at, the
 # rest left for the velocity loop's own catch-up. Swept 11-30 (synthetic room 2000/200, steps 3–100 mm, ωn 50/75): at 1.0 it runs
 # past the target (0.03–2.0 mm), at 0.9 and 0.8 never; 0.9 is < 1 % faster, so 0.8 keeps the margin (tests/test_setpoint_reversal.py)
@@ -46,16 +54,17 @@ SCRATCH = 30
 
 def pack(J, A, VA, V, room) -> np.ndarray:
     """A Local's arrays as the kernels read them."""
-    return np.concatenate([np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(),
-                           np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room])
+    return np.concatenate([np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(), np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room])
 
 
 @intrinsic
 def _fma_intrinsic(typingctx, x, y, z):
     """x·y + z with one rounding (numba has no math.fma)."""
+
     def codegen(context, builder, signature, args):
         f64 = ir.DoubleType()
         return builder.call(builder.module.declare_intrinsic("llvm.fma", [f64], ir.FunctionType(f64, [f64, f64, f64])), args)
+
     return numba.float64(numba.float64, numba.float64, numba.float64), codegen
 
 
@@ -147,7 +156,7 @@ def shape_accel(x, v, target, P, y, AC, w2, tw, a, pk, c, u):
         for i in range(N):
             u[i] = u[i] / n
         _peak(P, y, u, pk, c)
-        A = SHAPE * _fit(P, u, AC, _cap(pk, P[R0:R0 + N], np.inf), c)
+        A = SHAPE * _fit(P, u, AC, _cap(pk, P[R0 : R0 + N], np.inf), c)
         p = tw * 0.25
         lin = A / (p * p)
         if n > lin:
@@ -170,19 +179,19 @@ def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
         return
     a, pk, c, vn = S[0:6], S[6:12], S[12:18], S[18:24]
     over = 1 / _fit(P, v, W, np.inf, a)  # the fastest crank rate, in W
-    if over > 1 or braking:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
+    hot = over > 1 + OVER_EPS  # at the cap (within OVER_EPS) is not over: the clamp leaves v exactly there (OVER_EPS)
+    if hot or braking:  # brake: dv = −s·v·dt with A·(s·v) at what the chatter leaves, stopping at W
         # (or, braking, to a stop: the room of the servo's peak, never through zero)
         _peak(P, y, v, pk, c)
         left = S[24:30]
-        excess = (over - 1) * C if over > 1 else 0.0
+        excess = (over - 1) * C if hot else 0.0
         for i in range(N):
             lo, hi = BRAKE_MIN * P[R0 + i], P[R0 + i] - excess
             left[i] = lo if lo >= hi else hi
         s = _fit(P, v, AC, _cap(pk, left, np.inf), c)  # the crank's cap on the brake's J·(s·v)
         f = 1 - s * dt
-        if over > 1:
-            g = 1 / over
-            f = g if g > f else f
+        if hot:
+            f = max(f, 1 / over)  # (the larger: f on a tie, as before)
         elif f < 0:
             f = 0.0
         for i in range(N):
@@ -191,7 +200,7 @@ def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
         return
     shape_accel(x, v, target, P, y, AC, w2, tw, a, pk, c, vn)
     _peak(P, y, a, pk, c)
-    s = _fit(P, a, AC, _cap(pk, P[R0:R0 + N], 1.0), c)  # the room, then the crank's cap
+    s = _fit(P, a, AC, _cap(pk, P[R0 : R0 + N], 1.0), c)  # the room, then the crank's cap
     for i in range(N):
         vn[i] = v[i] + s * a[i] * dt
     f = _fit(P, vn, W, 1.0, pk)
@@ -202,7 +211,7 @@ def step(x, v, target, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking):
         for i in range(N):
             a[i] = (vn[i] - v[i]) / dt
         _peak(P, y, a, pk, c)
-        s = _fit(P, a, AC, _cap(pk, P[R0:R0 + N], 1.0), c)  # the room, then the crank's cap
+        s = _fit(P, a, AC, _cap(pk, P[R0 : R0 + N], 1.0), c)  # the room, then the crank's cap
         for i in range(N):
             vn[i] = v[i] + s * a[i] * dt
     moving = False

@@ -260,7 +260,7 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
 # ---------------------------------------------------------------- host/rules/setpoint_kernel.py
 
 
-def _sp_pack(m: Mix, J=None):
+def sp_pack(m: Mix, J=None):
     """A budget pack (J, A, VA, Vᵀ, room) with a plausible spread; J given: that J scaled by 1 ± 2 % (a refreshed budget)."""
     from host.rules import setpoint_kernel as kern
 
@@ -276,7 +276,7 @@ def _sp_pack(m: Mix, J=None):
     return J, kern.pack(J, A, VA, V, room), (A, V, VA, room)
 
 
-def _sp_catch_up(m: Mix, k: int = 600):
+def sp_catch_up(m: Mix, k: int = 600):
     """The servo's catch-up y(t) (k × 6): a polynomial that rises to 1 with an overshoot, no exp or cos."""
     sh = [m.span(0.1, 0.4) for _ in range(6)]
     return np.array([[1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)] for s in (t / (k - 1) for t in range(k))])
@@ -308,30 +308,33 @@ def _sp_check(twin, j: int, got, args) -> None:
     _same_bits(got[1], vr, f"v, tick {j}")
 
 
-def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None) -> dict:
+def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None, probe=None) -> dict:
     """host/rules/setpoint_kernel.py `step` ticked `ticks` times along targets that change every ~150 ticks (a flip sets `braking`
     as StreamFilter.set does), the budget refreshed every ~7 ticks. Stats: ticks whose speed was over the cap (the braking
-    branch), ticks on the brake threshold (|over − 1| < 1e-9, `over` from `_sp_over`: the coin the summation order flips), ticks flagged braking.
+    branch, over > 1 + OVER_EPS), ticks at the cap (|over − 1| < 1e-9, `over` from `_sp_over`: the band the clamp leaves v in),
+    ticks flagged braking. `probe(j, v, J, over)` is called before each tick's step (the brake decision's inputs, `over` as the kernel sums it).
     `twin(x, v, target, J, (A, V, VA, room), y, dt, braking)` -> (x, v) in numpy (tests/test_setpoint_kernel.py, given only where it
     is exact: mirrors_accelerate) must give the same bits as the kernel on every tick."""
     from host.rules import setpoint_kernel as kern
 
     N, m = 6, Mix(seed)
-    J, P, parts = _sp_pack(m)
-    y = _sp_catch_up(m)
+    J, P, parts = sp_pack(m)
+    y = sp_catch_up(m)
     x, v, tgt = np.zeros(N), np.zeros(N), np.zeros(N)
     S = np.empty(kern.SCRATCH)
-    out, digests, stats, braking = [], [], {"over": 0, "knife": 0, "braking": 0}, False
+    out, digests, stats, braking = [], [], {"over": 0, "at_cap": 0, "braking": 0}, False
     for j in range(ticks):
         if j % 150 == 0:
             tgt, braking = _sp_retarget(m, x, v, braking)
         if j % 7 == 0:
-            J, P, parts = _sp_pack(m, J)
+            J, P, parts = sp_pack(m, J)
         dt = 1.0 / 800.0 if m.u() < 0.8 else m.span(1e-4, 1e-2)
         over = _sp_over(J, v)
-        stats["over"] += over > 1.0
-        stats["knife"] += abs(over - 1.0) < 1e-9
+        stats["over"] += over > 1.0 + kern.OVER_EPS
+        stats["at_cap"] += abs(over - 1.0) < 1e-9
         stats["braking"] += braking
+        if probe is not None:
+            probe(j, v, J, over)
         nx, nv = np.empty(N), np.empty(N)
         kern.step(x, v, tgt, P, y, SP_W, SP_C, SP_AC, 50.0 * 50.0, 2.0 * 50.0, dt, nx, nv, S, braking)
         if twin is not None:

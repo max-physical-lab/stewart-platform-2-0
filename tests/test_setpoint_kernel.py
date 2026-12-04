@@ -6,8 +6,8 @@ the hand-written sums copy Accelerate's order, so where source.float_env.mirrors
 bit for bit; on another BLAS (OpenBLAS orders its sums differently) the primitives are within the forward-error
 bound n·eps·Σ|terms| and each filter tick within TRAJ of numpy's from the SAME state (_run hands numpy's filter
 the kernel's x and v before every tick: free-running, a one-ulp difference crosses a branch, the brake or a cap, and
-the two trajectories part by 1e-2 within 100 ticks, measured on the AWS box); a tick whose brake decision is
-an ulp's coin (`over` within 1e-9 of 1: the filter clamps v to the cap exactly) is not compared."""
+the two trajectories part by 1e-2 within 100 ticks, measured on the AWS box). The brake threshold is 1 + kern.OVER_EPS, so
+the clamp's ulp at the cap cannot pick a branch (issue #331): a tick is skipped only within NOISE of that threshold."""
 
 import copy
 from typing import cast
@@ -26,6 +26,7 @@ from tests.kernel_inputs import SP_AC, SP_C, SP_W, setpoint_run
 
 RATE = 800
 TRAJ = 1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
+NOISE = 1e-14  # on `over`: ~8× the sum-order bound 5·2⁻⁵²·1.15 ≈ 1.3e-15 (kern.OVER_EPS's derivation); the band a tick may still flip in
 
 
 def _cap(d, cap, s_max=1.0):
@@ -59,13 +60,14 @@ class Numpy(StreamFilter):
         J, room = self.local.J, self.local.room
         w_cap = np.full(6, self.budget.W)
         over = 1 / _fit(J, self.v, w_cap, np.inf)
-        if over > 1 or self.braking:  # (braking = a target flipped behind the moving stream, StreamFilter.set)
+        hot = over > 1 + kern.OVER_EPS  # (the kernel's predicate: at the cap within OVER_EPS is not over)
+        if hot or self.braking:  # (braking = a target flipped behind the moving stream, StreamFilter.set)
             self.braked += 1
-            excess = (over - 1) * self.budget.C if over > 1 else 0.0
+            excess = (over - 1) * self.budget.C if hot else 0.0
             left = np.maximum(BRAKE_MIN * room, room - excess)
             s = _fit(J, self.v, np.full(6, self.budget.a_crank), _cap(self.local.peak(self.v), left, np.inf))
             f = 1 - s * dt
-            self.v *= max(f, 1 / over) if over > 1 else max(f, 0.0)
+            self.v *= max(f, 1 / over) if hot else max(f, 0.0)
             self.x = self.x + self.v * dt
             if self.braking and not self.moving():
                 self.braking = False
@@ -153,16 +155,16 @@ def _run(ref, new, ticks, commands, times=None):
             same(x_new, x_ref, what=f"tick {j}")
             _same(ref, new)
             continue
-        # The filter clamps v to the speed cap exactly, so the next tick's `over` is 1 ± an ulp and whether it
-        # brakes is a coin the summation order flips (the two branches differ by tens of percent of a state):
-        # such a tick is not comparable; every other tick is, to TRAJ.
+        # The brake threshold is 1 + OVER_EPS (issue #331): the clamp's 1 ± ulp no longer decides the branch. A tick
+        # whose `over` lies within NOISE of the threshold itself could still differ across BLAS sum orders (the
+        # noise is ~1e-15, measured), so only that band is skipped: none on the synthetic run.
         over = 1 / _fit(ref.local.J, v0, np.full(6, ref.budget.W), np.inf)
-        if abs(over - 1) < 1e-9:
+        if abs(over - (1 + kern.OVER_EPS)) < NOISE:
             knife += 1
             continue
         _same(ref, new)
         same(x_new, x_ref, _traj(x_ref), f"tick {j}")
-    assert knife <= ticks // 2, f"{knife} of {ticks} ticks sat on the brake threshold: the comparison would be mostly skipped"
+    assert knife == 0, f"{knife} of {ticks} ticks sat on the brake threshold within {NOISE}: the sum order decides their branch"
 
 
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
@@ -276,5 +278,61 @@ def test_the_kernel_is_pinned_on_every_platform(golden):
     """The kernel's ticks are one record for every platform (the kernel calls no libm); where numpy is exact it agrees on each tick first.
     The numpy twin and the tolerance branch above are untouched: the filter is live and safety-relevant, and numpy is its independent second version."""
     got = setpoint_run(twin=_numpy_tick if mirrors_accelerate() else None)
-    assert got["over"] > 100 and got["braking"] > 100 and got["knife"] > 50  # the braking branch ran in both of its ways, and ticks sat on its threshold
+    assert got["over"] > 100 and got["braking"] > 100 and got["at_cap"] > 50  # the braking branch ran in both of its ways, and ticks sat at the cap
     golden("setpoint", got, shared=True)
+
+
+def _over_in_order(J, v, order) -> float:
+    """The kernel's `over` (1/(W/max|J·v|)) with J·v summed left to right in `order`: one of the sum orders the platforms' BLAS may use."""
+    m = 0.0
+    for i in range(6):
+        s = 0.0
+        for k in order:
+            s += J[i][k] * v[k]
+        m = max(m, abs(s))
+    return m / SP_W  # (m 0 at rest: the kernel's over is 0 there too)
+
+
+def test_the_brake_decision_is_the_same_under_any_sum_order():
+    """At every tick of setpoint_run: the branch (over > 1 + OVER_EPS) that the kernel's own sum picks is the one every other summation
+    order picks: reversed, eight shuffles, and the kernel's over perturbed by ±4 ulp (issue #331). Before the threshold was 1 + OVER_EPS,
+    the clamp's ulp decided 19 ticks of this run."""
+    rng = np.random.default_rng(9)
+    orders = [list(range(6))[::-1]] + [list(rng.permutation(6)) for _ in range(8)]
+    checked, mismatches = [0], []
+
+    def probe(j, v, J, over_k):
+        hot = over_k > 1 + kern.OVER_EPS
+        Jl, vl = J.tolist(), v.tolist()
+        alts = [_over_in_order(Jl, vl, o) for o in orders]
+        alts += [over_k * (1 + s * 4 * np.finfo(float).eps) for s in (-1.0, 1.0)]
+        for alt in alts:
+            if (alt > 1 + kern.OVER_EPS) != hot:
+                mismatches.append((j, over_k, alt))
+        checked[0] += 1
+
+    got = setpoint_run(probe=probe)
+    assert checked[0] == got["n"] and not mismatches, f"{len(mismatches)} ticks' brake decision depends on the sum order: {mismatches[:3]}"
+
+
+def test_braking_still_triggers_for_a_real_overshoot_and_not_for_the_cap():
+    """The brake is the branch that scales v uniformly (nv ∝ v); the spring branch does not. Over the cap by 1e-6 (a real overshoot)
+    and by 10·OVER_EPS it brakes; within OVER_EPS of the cap (1e-13, what the clamp leaves) it does not."""
+    from tests.kernel_inputs import Mix, sp_catch_up, sp_pack
+
+    J, P, _ = sp_pack(Mix(5))
+    y = sp_catch_up(Mix(5))
+    S = np.empty(kern.SCRATCH)
+    target = np.full(6, 0.3)
+
+    def braked(delta):
+        v = np.array([1.0, -0.5, 0.25, 0.0, 0.7, -0.2])
+        d = np.abs(J @ v).max()
+        v = v * (SP_W * (1 + delta) / d)  # the crank rate at 1 + delta of the ceiling
+        nx, nv = np.empty(6), np.empty(6)
+        kern.step(np.zeros(6), v, target, P, y, SP_W, SP_C, SP_AC, 50.0 * 50.0, 2.0 * 50.0, 1 / RATE, nx, nv, S, False)
+        ratio = nv[np.abs(v) > 0] / v[np.abs(v) > 0]
+        return bool(np.ptp(ratio) < 1e-9)  # nv ∝ v: the brake
+
+    assert braked(1e-6) and braked(10 * kern.OVER_EPS)
+    assert not braked(1e-13)
