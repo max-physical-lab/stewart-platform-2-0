@@ -1,6 +1,6 @@
 #!/bin/bash
 # deploy/backup.sh: ~/sp2-state -> the cold drive, daily (com.stewart2.backup, launched through uv: it holds the Full Disk Access a
-# launchd /bin/bash lacks for a removable volume; ~/butler/docs/cold-drive-access.md). Three jobs:
+# launchd /bin/bash lacks for a removable volume; ~/butler/docs/cold-drive-access.md). Three jobs (old deploys: deploy/prune-deploys.sh, run by each deploy):
 #   1. the mirror: rsync -rt (local to local: macOS's openrsync copies locally, it cannot push to a host) of everything but run/
 #      (owner files, sockets) and *.part, to "$SP2_BACKUP_DEST" (/Volumes/TOSHIBA EXT/sp2-state); MANIFEST.sha256 in the state dir
 #      is brought up to date first (files changed since the last one are hashed again; gone ones dropped) and goes with it;
@@ -9,13 +9,14 @@
 #      manifest follows) and counted in backup.log. openrsync reports each such source as one "rsync(PID): error: SRC: open (2) in CWD:
 #      No such file or directory" line and exits 23; GNU rsync (Linux) prints `file has vanished: "SRC"` per source, its summary
 #      `rsync warning: some files vanished …` and exits 24. Both wordings count; the run fails on any other error line, and on any other exit code;
+#   3. after a mirror that held: the raw link records (links/*.raw.N, *.pinN.M: 32 MiB each, 25 GB by 12-05, #349) last written over
+#      SP2_LINKS_LOCAL_H (24) h ago leave the state dir once their drive copy hashes to the manifest's line; the line goes on to
+#      links/ARCHIVED.sha256 (mirrored too), so the hash of every record outlives its local copy. The records stay on the drive.
 #   2. logs over 100 MB (logs/*.log) are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds them open with O_APPEND);
-#   3. old deploys: ~/deploy/sp2-* that no ~/deploy/<svc> symlink points at, beyond the newest 3, are removed (git worktree remove).
 # A missing cold drive is exit 3 (nothing is written); every run appends one line to deploy.log's sibling backup.log.
 set -u
 state=${SP2_STATE_DIR:-$HOME/sp2-state}
 dest=${SP2_BACKUP_DEST:-/Volumes/TOSHIBA EXT/sp2-state}
-deploys=${SP2_DEPLOY_DIR:-$HOME/deploy}
 here=$(cd "$(dirname "$0")" && pwd)
 . "$here/../tools/plat.sh"
 t0=$(date +%s)
@@ -103,17 +104,20 @@ else
   note mirrored "$state -> $dest; $vanished file(s) vanished during the copy, not mirrored (rsync exited $rc, list in run/backup.vanished)"
 fi
 
-# 3. old deploys
-if [ -d "$deploys" ]; then
-  live=$(for l in "$deploys"/*; do [ -L "$l" ] && readlink "$l" | sed 's|.*/||'; done)
-  ls -dt "$deploys"/sp2-* 2>/dev/null | while IFS= read -r d; do
-    name=${d##*/}
-    [ "$name" != sp2-live ] || continue  # com.stewart2.twin's rollback (removed by hand once sim has run 7 days)
-    printf '%s\n' "$live" | grep -qxF "$name" && continue
-    echo "$d"
-  done | tail -n +4 | while IFS= read -r d; do
-    repo=$(git -C "$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
-    if [ -n "$repo" ] && git -C "$repo" worktree remove --force "$d"; then note pruned "${d##*/}"; else note failed "could not remove $d"; fi
-  done
-fi
+# 3. closed raw link records: their drive copy is checked against the manifest, then the local copy goes
+archived=0 kept=0
+cutoff=$(( $(date +%s) - ${SP2_LINKS_LOCAL_H:-24} * 3600 ))
+for f in "$state"/links/*.raw.* "$state"/links/*.pin*; do
+  [ -f "$f" ] || continue
+  rel=${f#"$state"/}
+  [ "$(plat_mtime "$f")" -lt "$cutoff" ] || continue
+  line=$(awk -v p="$rel" 'substr($0, 67) == p { print; exit }' "$man")  # "<64 hex>  <path>": the path field, matched whole
+  [ -n "$line" ] || { kept=$((kept + 1)); continue; }
+  if [ "$(plat_sha256 "$dest/$rel" 2>/dev/null | cut -d' ' -f1)" = "${line%%  *}" ]; then
+    printf '%s\n' "$line" >> "$state/links/ARCHIVED.sha256" && rm -f "$f" && archived=$((archived + 1))
+  else
+    kept=$((kept + 1))
+  fi
+done
+[ "$archived" -eq 0 ] && [ "$kept" -eq 0 ] || note links "$archived raw record(s) archived to $dest/links (hash checked), $kept kept"
 note done ok

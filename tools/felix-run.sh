@@ -126,6 +126,7 @@ main() {
     exit 1
   }
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >&2 || :  # the venvs no run has used for 2 days (#349)
 
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
   job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"

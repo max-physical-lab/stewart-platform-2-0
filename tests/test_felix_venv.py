@@ -24,8 +24,7 @@ def _env(tmp: Path, rc: int = 0) -> dict:
     uv = fake / "uv"
     uv.write_text(FAKE_UV)
     uv.chmod(uv.stat().st_mode | stat.S_IXUSR)
-    return {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "FAKE_UV_LOG": str(tmp / "uv.log"), "FAKE_UV_RC": str(rc),
-            "SP2_FELIX_SYNC_S": "30"}
+    return {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "FAKE_UV_LOG": str(tmp / "uv.log"), "FAKE_UV_RC": str(rc), "SP2_FELIX_SYNC_S": "30"}
 
 
 def _checkout(tmp: Path, lock: str = "version = 1\n") -> Path:
@@ -96,15 +95,24 @@ def test_a_new_lock_is_a_new_venv_and_the_old_one_is_kept(tmp_path):
     old = Path(_run(["ensure", str(cache)], co, env).stdout.strip())
     (co / "uv.lock").write_text("version = 9\n")
     new = Path(_run(["ensure", str(cache)], co, env).stdout.strip())
-    assert old != new and (old / ".sp2-stamp").exists() and (new / ".sp2-stamp").exists()  # no delete: the old one waits for gc
+    assert old != new and (old / ".sp2-stamp").exists() and (new / ".sp2-stamp").exists()  # no delete: the old one waits for gc (felix-run runs it)
 
 
-def test_gc_reports_old_idle_venvs_and_deletes_nothing(tmp_path):
+def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothing(tmp_path):
+    """#349: a report-only gc let 27 venvs fill felix. An old idle venv goes (with its log), one `ensure` used recently stays, and --report
+    (felix-state's read-only dump) names the old one and removes nothing."""
     cache = tmp_path / "cache"
-    old = cache / ("a" * 64)
-    old.mkdir(parents=True)
-    past = 1_000_000_000  # 2001: far older than 7 days
+    old, used = cache / ("a" * 64), cache / ("b" * 64)
+    for v in (old, used):
+        v.mkdir(parents=True)
+    (cache / f"{'a' * 64}.log").write_text("build log")
+    past = 1_000_000_000  # 2001
     os.utime(old, (past, past))
-    out = _run(["gc", str(cache), "7"], tmp_path, _env(tmp_path))
-    assert out.returncode == 0 and str(old) in out.stdout and "report only" in out.stdout
+    os.utime(used, (past, past))
+    (used / ".sp2-used").write_text("")  # used now: its directory is old, its last use is not
+    out = _run(["gc", str(cache), "2", "--report"], tmp_path, _env(tmp_path))
+    assert out.returncode == 0 and str(old) in out.stdout and "would be removed" in out.stdout and str(used) not in out.stdout
     assert old.exists()
+    out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
+    assert out.returncode == 0 and f"removed {old}" in out.stdout
+    assert not old.exists() and not (cache / f"{'a' * 64}.log").exists() and used.exists()

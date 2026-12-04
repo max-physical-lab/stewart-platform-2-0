@@ -6,8 +6,9 @@
 #                                                            A stamp that is missing or names another key means a rebuild; a partial build
 #                                                            (no stamp) is removed first. Prints the venv path on stdout; "present" or
 #                                                            "built in N s" on stderr. Exit 1 with the log's tail when the build fails.
-# sh tools/felix-venv.sh gc <cache dir> [<days>]            — report only (never deletes): venvs older than <days> (default 7) with no
-#                                                            process running from them.
+# sh tools/felix-venv.sh gc <cache dir> [<days>] [--report] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
+#                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock;
+#                                                            --report only names them (#349: a report-only gc let 27 venvs fill felix).
 #
 # The wedge surface: every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
@@ -52,22 +53,26 @@ ensure() {  # ensure <cache dir>: this checkout's venv, built if need be; prints
   key=$(key_of uv.lock)
   venv=$cache/$key
   mkdir -p "$cache"
-  if stamp_ok "$venv" "$key"; then echo "venv $key: present" >&2; echo "$venv"; return 0; fi
+  if stamp_ok "$venv" "$key"; then echo "venv $key: present" >&2; : >"$venv/.sp2-used"; echo "$venv"; return 0; fi
   build "$venv" "$key" || return 1
   stamp_ok "$venv" "$key" || { echo "venv $key: no stamp after the build" >&2; return 1; }
+  : >"$venv/.sp2-used"  # the last use: what gc ages a venv by (its directory's mtime is its build)
   echo "$venv"
 }
-gc() {  # gc <cache dir> [<days>]: REPORT ONLY. A venv older than <days>, with no process running from it, is named; nothing is removed.
-  cache=$1 days=${2:-7}
+gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and idle go (or, with --report, are named)
+  cache=$1 days=${2:-2} report=${3:-}
   [ -d "$cache" ] || { echo "venv gc: no $cache"; return 0; }
   now=$(date +%s)
   for v in "$cache"/*/; do
     [ -d "$v" ] || continue
     v=${v%/}
-    mt=$(plat_mtime "$v")
+    if [ -e "$v/.sp2-used" ]; then mt=$(plat_mtime "$v/.sp2-used"); else mt=$(plat_mtime "$v"); fi
     age=$(( (now - mt) / 86400 ))
-    if pgrep -f "$v" >/dev/null 2>&1; then use=in-use; else use=idle; fi
-    [ "$age" -lt "$days" ] || echo "venv gc: $v is $age days old, $use (report only: remove by hand if you mean to)"
+    [ "$age" -ge "$days" ] || continue
+    if pgrep -f "$v" >/dev/null 2>&1; then echo "venv gc: $v is $age days unused but in use: kept"; continue; fi
+    if ! $lockf_cmd -k -s -t 0 "$v.build.lock" true 2>/dev/null; then echo "venv gc: $v is being built: kept"; continue; fi
+    if [ "$report" = --report ]; then echo "venv gc: $v is $age days unused, idle (would be removed)"; continue; fi
+    rm -rf "$v" "$v.log" "$v.build.lock" && echo "venv gc: removed $v ($age days unused)"
   done
   return 0
 }

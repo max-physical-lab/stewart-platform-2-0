@@ -15,7 +15,8 @@
 # (plat_availgb, tools/plat.sh) less n/2 GB stays at or above SP2_LANE_FLOOR_GB (default 2);
 # otherwise it waits in the queue like a slot wait, and says why once. A request that would not be admitted even with every lane job ended
 # (available + what the running jobs are charged < n/2 GB + the floor) is not queued for ever: after SP2_LANE_NEVER_S s (60) of that, exit 76 with
-# the numbers and the largest -m / n that fits (tools/lane-mem.sh never_gate). What a RUNNING job holds is measured, not
+# the numbers and the largest -m / n that fits (tools/lane-mem.sh never_gate). Under SP2_LANE_DISK_FLOOR_GB (10) free on $HOME's volume, a job is
+# refused at once (exit 77, #349): one that fills the disk dies writing and is lost. What a RUNNING job holds is measured, not
 # taken from its -m (2026-10-24: 4 jobs declared 2.5 GB, held 3.3 GB, all admitted, oscar at load 128 / 8.9 GB swap):
 # tools/lane-mem.sh charges max(declared, RSS of its process tree), a young job its declared size plus a ramp
 # allowance, and `--memguard`, a watchdog started beside each lane, SIGSTOPs the newest job's tree when the machine
@@ -146,6 +147,11 @@ case "$*" in *space.bench* | *"pytest -m timing"*)  # a niced job sits on the ef
   echo "lane: hint: this looks like a timing measurement; use 'sh tools/rtf.sh <cmd>' (exclusive, not niced, waits for a quiet machine)" >&2 ;;
 esac
 floor=${SP2_LANE_FLOOR_GB:-2}
+disk=$(plat_diskgb "$HOME")  # a job that fills the disk dies writing (ENOSPC lost a test:changed job on felix, 12-05, #349): refused before it starts
+if [ -n "$disk" ] && [ "$disk" -lt "${SP2_LANE_DISK_FLOOR_GB:-10}" ]; then
+  echo "lane: refused (exit 77, disk): $disk GB free on the volume of $HOME, under the ${SP2_LANE_DISK_FLOOR_GB:-10} GB floor (SP2_LANE_DISK_FLOOR_GB); free space first (old deploys: deploy/prune-deploys.sh; venvs: tools/felix-venv.sh gc; link records: deploy/backup.sh)" >&2
+  exit 77
+fi
 admit_lock() {  # the scan through job_add is one critical section: two waiters that each fit alone must not both pass (plat_swapping sleeps ~1 s between a scan and the admission); fd 7, flock(2) by perl (lockf(1) cannot wrap shell functions), gone with the process
   exec 7>"$dir/admit.lock"
   perl -e 'open F, "<&=7"; use Fcntl ":flock"; my $t = shift; alarm($t < 1 ? 1 : $t); exit(flock(F, LOCK_EX) ? 0 : 1)' "${SP2_LANE_ADMIT_S:-5}" || { exec 7>&-; return 1; }

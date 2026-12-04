@@ -217,6 +217,7 @@ if answers "$sha12"; then
     log live tag '"none"'
     say "live: $url answers $sha12; the tag $tag was not made or pushed (git -C $repo push origin $tag)"
   fi
+  sh "$here/prune-deploys.sh" "$deploys" | while IFS= read -r line; do say "$line"; done  # the releases this one leaves behind (#349)
   exit 0
 fi
 say "$url did not answer $sha12 within ${SP2_POLL_S:-90} s: rolling back to ${prev_dir:-nothing}"

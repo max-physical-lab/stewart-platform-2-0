@@ -187,3 +187,13 @@ def test_oscar_the_laptop_in_use_has_a_small_lane(tmp_path):
         assert r.returncode == 0, r.stderr
         slots = int(r.stderr.split("lane: ")[1].split(" of ")[1].split(" slots")[0])
         assert (slots == want) if want else (slots > 4), (machine, r.stderr)
+
+
+def test_a_job_is_refused_before_it_starts_when_the_disk_is_under_the_floor(tmp_path):
+    """#349: a job that fills the disk dies writing (ENOSPC) and is lost; under SP2_LANE_DISK_FLOOR_GB free it is refused at once, saying so."""
+    mark = tmp_path / "ran"
+    e = {**env(tmp_path, 20), "SP2_LANE_DISK_FLOOR_GB": "100000000"}  # more than any disk: always under it
+    r = subprocess.run(["sh", str(LANE), "1", "touch", str(mark)], env=e, capture_output=True, text=True)
+    assert r.returncode == 77 and "refused (exit 77, disk)" in r.stderr and not mark.exists(), r.stderr
+    r = subprocess.run(["sh", str(LANE), "1", "touch", str(mark)], env={**e, "SP2_LANE_DISK_FLOOR_GB": "0"}, capture_output=True, text=True)
+    assert r.returncode == 0 and mark.exists(), r.stderr

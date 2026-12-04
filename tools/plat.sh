@@ -126,6 +126,9 @@ plat_laneslots() {  # the lane's half-GB slots (tools/lane.sh): 2·(RAM − SP2_
   [ -n "${SP2_OSCAR_UNCAPPED:-}" ] || [ "$(plat_machine)" != oscar ] || cap=${SP2_OSCAR_SLOTS:-4}
   awk -v m="$(plat_memgb)" -v r="${SP2_LANE_RESERVE:-4}" -v c="$cap" 'BEGIN { x = int(2 * (m - r)); if (x < 2) x = 2; if (c != "" && x > c) x = c; print x }'
 }
+plat_diskgb() {  # free GB (whole) on the volume holding <path> (default .): df -k's "Available" column, the same on Darwin and Linux
+  df -k "${1:-.}" | awk 'NR == 2 { print int($4 / 1048576) }'
+}
 plat_loadavg() {
   if [ "$_plat" = darwin ]; then sysctl -n vm.loadavg | awk '{ print $2 }'; else awk '{ print $1 }' /proc/loadavg; fi
 }
