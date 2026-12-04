@@ -46,7 +46,6 @@ CAP = 4.0  # mm: a cell's loss the meshes are asked at (a wider margin costs coa
 EPS = 1e-6  # mm: a CLEAR cell's distance above base
 SHORT, CLEAR = -1, -2  # leaves: some point of the cell may be closer than base / none is
 IDENTITY = coal.Transform3s(np.eye(3), np.zeros(3))
-VERSION = 1  # the build's rules: cleartables.py signs the tables with it (a change re-derives them); SEARCH does not read it, so a change that moves the motion space bumps SEARCH too
 
 Frame = tuple[NDArray[np.float64], NDArray[np.float64]]  # (R 3×3, t 3)
 Screw = tuple[int, int, int]  # (leg, joint, sign)
@@ -75,8 +74,7 @@ def chain(place, rig, part, side) -> list[Factor] | None:
     if 2 <= s < 38:
         leg, k = divmod(s - 2, 6)
         m = M[leg]["mount"]
-        return [("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float)),
-                *(("S", leg, j, -1) for j in range(5, k, -1))]
+        return [("C", np.array(m["R"], float).reshape(3, 3), np.array(m["t"], float)), *(("S", leg, j, -1) for j in range(5, k, -1))]
     return None
 
 
@@ -108,8 +106,7 @@ def relative(place, rig, a, b) -> Form | None:
         S = [n for n, f in enumerate(red) if f[0] == "S"]
         if len(S) != 2 or red[S[0]][1:3] == red[S[1]][1:3]:
             continue
-        return (_const(red[:S[0]]), _screw(red[S[0]]), _const(red[S[0] + 1:S[1]]), _screw(red[S[1]]),
-                _const(red[S[1] + 1:]))
+        return (_const(red[: S[0]]), _screw(red[S[0]]), _const(red[S[0] + 1 : S[1]]), _screw(red[S[1]]), _const(red[S[1] + 1 :]))
     return None
 
 
@@ -150,13 +147,11 @@ class Spec:
 
     def T(self, qa, qb) -> Frame:
         R, t = np.empty((3, 3)), np.empty(3)
-        nbclear.place(*self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb),
-                      float(qb), *self.C2, *self._scratch, R, t)
+        nbclear.place(*self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb), float(qb), *self.C2, *self._scratch, R, t)
         return R, t
 
     def La(self, qb):
-        return nbclear.radius(self.X, self.pb, self.wb, float(self.sb), float(qb), *self.C1, self.pa, self.wa,
-                              self._scratch[0])
+        return nbclear.radius(self.X, self.pb, self.wb, float(self.sb), float(qb), *self.C1, self.pa, self.wa, self._scratch[0])
 
 
 def _axis_dist(X, p, w):
@@ -176,14 +171,14 @@ def specs(C, margin):
         form = relative(place, rig, A, B)
         if form is None:
             continue
-        out.append(Spec(rig, n, form, hull_points(B["V"]), float(C.bases(margin)[n]),
-                        (_sphere(A["V"]), _sphere(B["V"]))))
+        out.append(Spec(rig, n, form, hull_points(B["V"]), float(C.bases(margin)[n]), (_sphere(A["V"]), _sphere(B["V"]))))
     return out
 
 
 def reach_box(rig, seed=0):
     """Per joint (6×6 rad, lo and hi) the angles IK samples reach in BOX, widened by WIDEN (clipped to ±π)."""
     from .tracked_platform import Platform
+
     P = Platform(rig)
     rng = np.random.default_rng(seed)
     poses = rng.uniform(-1, 1, (SAMPLES, 6)) * BOX
@@ -215,7 +210,7 @@ def build(C, spec: Spec, inner):
     down to DEPTH (elsewhere OUTER)."""
     i, k = C.pairs[spec.n][:2]
     bi, bk, b = C.parts[i]["bvh"], C.parts[k]["bvh"], spec.base
-    g, short, queries = 2 * math.pi / 2 ** DEPTH, {}, [0]
+    g, short, queries = 2 * math.pi / 2**DEPTH, {}, [0]
 
     def ask(qa, qb, margin):
         queries[0] += 1
@@ -225,6 +220,7 @@ def build(C, spec: Spec, inner):
         if (ia, ib) not in short:
             short[ia, ib] = ask(-math.pi + ia * g, -math.pi + ib * g, b)
         return short[ia, ib]
+
     child = [SHORT]
     stack = [(0, 0, 0, 0)]  # node, low corner on the finest grid, depth
     while stack:
@@ -237,8 +233,7 @@ def build(C, spec: Spec, inner):
         last = depth >= (DEPTH if inside else OUTER)
         loss = h * (spec.La(qb) + h * spec.Lb) + h * spec.Lb
         R, t = spec.T(qa, qb)
-        if np.linalg.norm(spec.ci - R @ spec.ck - t) - spec.ri - spec.rk - loss > b + EPS or \
-                (loss <= CAP or last) and not ask(qa, qb, b + loss + EPS):
+        if np.linalg.norm(spec.ci - R @ spec.ck - t) - spec.ri - spec.rk - loss > b + EPS or (loss <= CAP or last) and not ask(qa, qb, b + loss + EPS):
             child[node] = CLEAR
             continue
         if last or all(bad(ia + x, ib + y) for x, y in ((n // 2, n // 2), (0, 0), (0, n), (n, 0), (n, n))):

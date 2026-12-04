@@ -1,5 +1,10 @@
-"""#216: the clearance tables' provenance term is the code their signature hashes, so the freshness judge refuses tables whose code
-changed (space/cleartables.py require refuses them at runtime), without the judge importing the tables' code."""
+"""The clearance tables' version (space/clearstamp.py VERSION, #352): the tables are signed with their inputs and VERSION, not with a
+hash of their code (that threw the ~10-minute tables away on any edit in their import closure). This pins VERSION with a fingerprint of
+that code: every repo module space/cleartables.py imports, transitively (source/closure.py), comments, docstrings and annotations out.
+An edit there fails this until one of:
+  - the tables change (a rule, a tolerance, the pair walk): bump VERSION, run `npm run clearance` (~10 min on felix), then pin the new pair;
+  - they do not (a refactor, a constructor, a rename): pin the new fingerprint with VERSION unchanged, and say why in the commit.
+The judge (#216) reads the version as a provenance term without importing the tables' code."""
 
 from __future__ import annotations
 
@@ -8,15 +13,30 @@ import sys
 from pathlib import Path
 
 from source import provenance
-from space import cleartables, clearstamp
+from source.closure import code_fingerprint, imports
+from space import clearstamp
 from space.terms import CLEAR
+
+SELECTED_BY = ("core/*.py", "source/*.py", "space/*.py")  # space/cleartables.py's import closure (43 files on 12-05)
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the version the tables were signed with
+# beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula).
+PIN = (1, "f5e339ec63439e8d")
 
-def test_the_term_is_the_code_the_tables_signature_hashes():
-    assert clearstamp.clearance_terms()["code"] == cleartables.code()
-    assert clearstamp.clearance_terms()["clear"] == CLEAR
+
+def test_the_tables_are_versioned_with_the_code_that_makes_them():
+    files = sorted(imports([clearstamp.ROOT]))
+    got = (clearstamp.VERSION, code_fingerprint(files))
+    assert got == PIN, (
+        f"the clearance tables' code changed (closure of {clearstamp.ROOT}, {len(files)} files): {PIN} -> {got}. If the tables change, "
+        "bump VERSION (space/clearstamp.py) and run `npm run clearance`; either way, pin (VERSION, fingerprint) in tests/test_clearstamp.py PIN"
+    )
+
+
+def test_the_judge_reads_the_version_and_the_margin():
+    assert clearstamp.clearance_terms() == {"version": clearstamp.VERSION, "clear": CLEAR}
 
 
 def test_the_judge_reads_the_term_from_the_registry():
@@ -24,9 +44,13 @@ def test_the_judge_reads_the_term_from_the_registry():
 
 
 def test_a_recorded_term_that_no_longer_holds_is_stale(tmp_path):
+    """The broken variant: tables recorded under another version are refused; the same version is not."""
     path = tmp_path / "web" / "assets" / "provenance.json"
-    provenance.record("clearance.npz", "space clearance", "npm run clearance", [clearstamp.ROOT], [], {"code": "0" * 16, "clear": CLEAR}, path=path)
-    assert provenance.stale("clearance.npz", None, clearstamp.clearance_terms(), path) == ["term code"]
+    terms = clearstamp.clearance_terms()
+    provenance.record("clearance.npz", "space clearance", "npm run clearance", [clearstamp.ROOT], [], {**terms, "version": terms["version"] - 1}, path=path)
+    assert provenance.stale("clearance.npz", None, terms, path) == ["term version"]
+    provenance.record("clearance.npz", "space clearance", "npm run clearance", [clearstamp.ROOT], [], terms, path=path)
+    assert provenance.stale("clearance.npz", None, terms, path) == []
 
 
 def test_the_term_loads_no_collision_library():

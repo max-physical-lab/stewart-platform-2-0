@@ -1,8 +1,8 @@
 """The checked readers of the built joint-limits table: a file swept under other terms (source/provenance.py) is refused here.
 
 The check lives outside space/limits.py on purpose: the clearance tables (space/cleartables.py) import limits for fnv, and their
-code term (space/clearstamp.py) fingerprints that whole import closure, so a provenance edit would make the ~10-minute tables
-stale though their content cannot change. Every production reader of the limits takes them through this module: `checked` on a
+version (space/clearstamp.py) is pinned to that whole import closure (tests/test_clearstamp.py), so a provenance edit there would
+fail the pin though the tables' content cannot change. Every production reader of the limits takes them through this module: `checked` on a
 JSON already read, `from_assets` for the built file. Limits itself checks only the geometry (its signatures).
 """
 

@@ -16,15 +16,14 @@ from __future__ import annotations
 
 import time
 import zipfile
-from functools import cache
 from importlib.metadata import version
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from core import procpool
-from source import closure
 from . import clearance as cl
+from .clearstamp import VERSION
 from .jsjson import stringify
 from .limits import fnv
 from .scene import ASSETS, load_scene, mesh_key
@@ -36,20 +35,13 @@ FILE = "clearance.npz"
 _work: tuple[Collider, list[cl.Spec], tuple[np.ndarray, np.ndarray]] | None = None
 
 
-@cache
-def code() -> str:
-    """The code that makes the tables: the repo modules this file imports, transitively, as syntax trees (a comment, a
-    docstring or an annotation is no change; a constant or a line of logic is)."""
-    return closure.code_fingerprint(sorted(closure.imports([closure.relative(__file__)])))
-
-
 def signature(rig, catalog, margin) -> str:
     """What the tables are made of, so that equal signatures mean equal tables: the rig and the catalog as read (the
     geometry of every part and joint, the placement, the names the pairs are keyed by), the collision meshes (mesh_key:
-    their vertices, faces, slack and certificates), the margin, the build's rules (space/clearance.py VERSION, DEPTH,
-    OUTER; its other constants are in code), the code (code) and the versions of the libraries that compute the
+    their vertices, faces, slack and certificates), the margin, the tables' rules (space/clearstamp.py VERSION,
+    space/clearance.py DEPTH and OUTER; tests/test_clearstamp.py pins VERSION to this code, #352) and the versions of the libraries that compute the
     distances (coal) and the frames (numpy)."""
-    return fnv(stringify([rig, catalog, mesh_key(), margin, cl.VERSION, cl.DEPTH, cl.OUTER, code(), version("coal"), version("numpy")]))
+    return fnv(stringify([rig, catalog, mesh_key(), margin, VERSION, cl.DEPTH, cl.OUTER, version("coal"), version("numpy")]))
 
 
 def _stored(path) -> tuple[str, float, int] | None:
