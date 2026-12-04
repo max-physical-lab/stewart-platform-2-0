@@ -228,7 +228,10 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
     elif kind in ("cal", "calrun", "fw", "esp"):  # (they answer: the reply's data is the command's output; fw log: the console text)
-        print(json.dumps(c.ask(msg, timeout)))
+        from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
+
+        label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
+        print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, timeout))))
     else:
         c.command(msg)
 

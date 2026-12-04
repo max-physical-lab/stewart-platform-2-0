@@ -58,6 +58,8 @@ label=com.stewart2.$svc
 t0=$(date +%s)
 who=agent
 [ -z "$force" ] || who=human
+asset_flag=; [ "$build" = 1 ] && asset_flag=--assets
+(cd "$here/.." && uv run python tools/estimate.py deploy --svc "$svc" $asset_flag) >&2 2>/dev/null || true  # the time to expect (tools/estimate.py; best effort)
 prev_dir=$(readlink "$deploys/$svc" 2>/dev/null | sed 's|.*/||')  # the version the switch replaces, by its directory
 if [ -z "$prev_dir" ] && [ "$svc" = sim ] && [ -d "$deploys/sp2-live" ]; then  # the first sim deploy replaces com.stewart2.twin's checkout
   prev_dir=sp2-live

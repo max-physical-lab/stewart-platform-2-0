@@ -19,8 +19,27 @@ import numpy as np
 import pytest
 
 from tests.built import _built, model_path
+from tools import estimate  # the time estimates (tools/estimate.py): a line per pytest run, the run recorded
 
 ROOT = Path(__file__).resolve().parent.parent
+_EST: dict[str, float] = {}
+
+
+def pytest_report_header(config):
+    """The estimate for this run, before it starts. Under tools/stages.py the stage already printed it: nothing here."""
+    if os.environ.get("SP2_STAGED"):
+        return None
+    return estimate.pytest_header(list(config.invocation_params.args))
+
+
+def pytest_sessionstart(session) -> None:
+    _EST["t0"] = time.time()
+
+
+def pytest_sessionfinish(session, exitstatus) -> None:
+    """The run's wall time into the history. A stage's run is recorded by the stage (SP2_STAGED), so it is never counted twice."""
+    if not os.environ.get("SP2_STAGED") and "t0" in _EST:
+        estimate.pytest_finished(list(session.config.invocation_params.args), _EST["t0"], int(exitstatus))
 
 
 def _uses_plant(args: list[str]) -> bool:

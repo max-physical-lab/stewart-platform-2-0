@@ -23,9 +23,9 @@
     "reach": "uv run python -m space reach",
     "collide": "uv run python -m space collide",
     "labctl": "uv run python tools/labctl.py",
-    "lint": "sh tools/lint.sh",
+    "lint": "uv run python tools/stages.py exec lint -- sh tools/lint.sh",
     "vendor:three": "sh tools/vendor-three.sh",
-    "lint:all": "sh tools/lint.sh --all",
+    "lint:all": "uv run python tools/stages.py exec lint-all -- sh tools/lint.sh --all",
     "test:smoke": "node tests/browser/smoke.mjs"
   },
   "devDependencies": {

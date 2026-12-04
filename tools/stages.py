@@ -47,6 +47,8 @@ PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is d
 from core.proc import group_alive, kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
 import jobrec
+import estimate
+import estimate_history
 
 SPACE = [  # the motion space and what is derived from it (was `npm run space`, one && chain)
     "npm run limits",
@@ -386,6 +388,12 @@ def run(
     return rc
 
 
+def _pipeline_estimate(name: str, todo: list[dict]) -> None:
+    """The pipeline's total when more than one stage is left (each stage then says its own estimate as it starts; tools/estimate.py)."""
+    if len(todo) > 1:
+        say(f"[{name}] {estimate.pipeline_line(name, [s['cmd'] for s in todo])}")
+
+
 def run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT, rec: dict | None = None, carry: list[dict] | None = None) -> int:
     name = st.data["name"]
     if carry is not None:  # a resume keeps the stages its record finished at rc 0 (jobrec.carried)
@@ -396,11 +404,15 @@ def run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, 
         for s, o in zip(st.data["stages"][: first - 1], old["stages"], strict=False):
             s.update({k: v for k, v in o.items() if k not in ("n", "cmd", "log")})
     st.save()
-    for s in st.data["stages"][first - 1 :]:
+    todo = st.data["stages"][first - 1 :]
+    _pipeline_estimate(name, todo)
+    for s in todo:
         t0 = time.time()
         jobrec.progress(rec, st.data["stages"], s["n"])
+        say(f"[{name}] {s['n']}/{len(cmds)} {estimate.line(s['cmd'])}")
         rc = run_stage(st, s, out, tick, stall_min * 60, cwd)
         s.update(rc=rc, ended=_now(), elapsed_s=round(time.time() - t0, 1))
+        estimate_history.record_stage(name, s, os.environ.get("SP2_LANE_REQUEST"))
         if s["state"] == "running":
             s["state"] = "done" if rc == 0 else "failed"
         if rc != 0 or s["elapsed_s"] > 60 or len(cmds) > 1:  # (a quick one-command job says nothing)
@@ -426,6 +438,8 @@ def show(name: str, out: Path) -> int:
     for s in d["stages"]:
         extra = f"  out {s.get('bytes', 0)}B cpu {s.get('cpu_s', 0)}s silent {s.get('silent_s', 0)}s" if s["state"] == "running" else ""
         print(f"  {s['n']:>2} {s['state']:<11} {s.get('elapsed_s', 0):>8.0f}s  {s['cmd']}{extra}")
+        if s["state"] == "running" and "started" in s:
+            print(f"      {estimate.progress(s['cmd'], time.time() - s['started'])}")
     return 0
 
 

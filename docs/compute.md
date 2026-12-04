@@ -108,3 +108,10 @@ oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，f
 
 - `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
 - 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。
+
+## 估時（`tools/estimate.py`，`tools/estimate_history.py`）
+
+- 每個 stage（`stages.py` 的 run/exec，含 `npm run build／space／lag／delivery／lint`）開始前印一行 `est. ~12 min (p90 18, 9 runs on felix)`；pytest 的 header 與 `host.client` 的 cal 動詞同樣印；`lane.sh` 排隊時印 `queue: est.`；`deploy-felix.sh` 開頭印部署時間；`stages.py status` 對照估計顯示進度。
+- 來源：每次跑完寫一筆 `design/out/estimates/runs/*.json`（主 checkout 的 design/out，worktree 與 felix 的 /tmp 執行都寫到那裡）；另一台的紀錄 `mirror/<peer>/` 由 `pull` 背景拉（每 15 min）。每台只寫自己跑的，不會重複計算。
+- 算法：同指令（去掉 wrapper、`-n`、`-q`、repo 路徑）、同台、最近 30 次成功執行的 median 與 p90；同台不足 3 次時退到另一台，再退到同類（每個 pytest 檔案一類）並在行內註明；行內寫 `rough` 表示樣本少。
+- 量測與回測：`uv run python tools/estimate.py show`（各指令的 n／median／p90）、`backtest`（每筆用它之前的紀錄預測，回報實測誤差）、`backfill`（把既有的 stage 紀錄轉成 runs，可重跑）。

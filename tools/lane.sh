@@ -211,6 +211,7 @@ while :; do
       fi
     elif [ -z "$said" ]; then
       echo "lane: waiting for $n of $N slots ($p × $gb GB; $spare free$([ "$over" -eq 0 ] || echo ", counting $over slots the running jobs hold beyond what they declared"))" >&2
+      q=$(uv run python "$(dirname "$0")/estimate.py" queue --dir "$dir" 2>/dev/null) && [ -n "$q" ] && echo "lane: $q" >&2  # the wait, from the holders' typical run (tools/estimate.py; best effort)
       said=1
     fi
     if [ $fit -eq 1 ]; then  # registered before it leaves the queue (no round in which it is neither), inside the critical section
