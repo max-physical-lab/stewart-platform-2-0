@@ -3,9 +3,9 @@
     check()     at open and before every Enable: the G474's angles against the file, in the calibration's frame. A leg that is a whole
                 turn away (flipped), or between two turns (ambiguous), or no file (or another frame): Enable is held until a rezero.
     housekeep() on the housekeeping thread, never the control tick: the periodic writes (paced, <= 0.5 Hz) and the write at a clean stop.
-                A write follows the live reads while no relabel came since the last sample (the link's `jumps`: every STATUS is judged
-                against the one before, 1.25 ms apart), so a crank that moves, however fast, keeps its reference current; the file is
-                judged against the reads only before the first sample.
+                A write follows the live reads while no relabel came since the last sample (the link's `jumps`: each leg's read is judged
+                against its own last one, by their G474 stamps: a step the crank cannot make in that time), so a crank that moves, however
+                fast, keeps its reference current, across lost STATUS too; the file is judged against the reads only before the first sample.
     seed()      a rezero commit (host/calrun/rezero.py, host/served/realsession.py at open): the reference becomes the G474's angles in the frame that
                 commit made, and it is the only exit from a continuity hold.
 

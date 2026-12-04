@@ -15,6 +15,7 @@ from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper, Pacer
 
 from host.calrun.rezero import TURN  # one crank turn (the single definition, host/calrun/rezero.py)
+
 FRAME: c.Frame = {"sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "cal_rev": 3}
 GOOD: dict[str, Any] = dict(linked=True, state="off", qok=0x3F, q=[0.1] * 6, age_s=0.05, reference_ok=True)
 
@@ -24,12 +25,27 @@ def kinds(delta_turns, n=1):
     return [v.kind for v in c.classify(last, [0.5 + delta_turns * TURN] * n, TURN)]
 
 
-@pytest.mark.parametrize("d,kind,k", [
-    (0, "ok", 0), (0.2, "ok", 0), (-0.2, "ok", 0), (0.24, "ok", 0),
-    (1, "flipped", 1), (-1, "flipped", -1), (1.2, "flipped", 1), (-1.2, "flipped", -1), (2, "flipped", 2), (-2, "flipped", -2),
-    (0.3, "ambiguous", 0), (-0.3, "ambiguous", 0), (0.5, "ambiguous", 0), (1.4, "ambiguous", 0), (-1.5, "ambiguous", 0),
-    (math.nan, "no_data", 0),
-])
+@pytest.mark.parametrize(
+    "d,kind,k",
+    [
+        (0, "ok", 0),
+        (0.2, "ok", 0),
+        (-0.2, "ok", 0),
+        (0.24, "ok", 0),
+        (1, "flipped", 1),
+        (-1, "flipped", -1),
+        (1.2, "flipped", 1),
+        (-1.2, "flipped", -1),
+        (2, "flipped", 2),
+        (-2, "flipped", -2),
+        (0.3, "ambiguous", 0),
+        (-0.3, "ambiguous", 0),
+        (0.5, "ambiguous", 0),
+        (1.4, "ambiguous", 0),
+        (-1.5, "ambiguous", 0),
+        (math.nan, "no_data", 0),
+    ],
+)
 def test_classify_table(d, kind, k):
     (v,) = c.classify([0.5], [0.5 + d * TURN], TURN)
     assert (v.kind, v.k) == (kind, k)
@@ -110,10 +126,9 @@ def test_no_last_q_is_unknown(tmp_path):
     assert c.read_last_pose(str(p)) is not None  # no frame given: parse only
 
 
-@pytest.mark.parametrize("bad", [
-    dict(linked=False), dict(state="fault"), dict(qok=0x37), dict(qok=0), dict(age_s=0.26), dict(q=[0.1, math.nan, 0, 0, 0, 0]),
-    dict(q=[math.inf] + [0.0] * 5), dict(reference_ok=False),
-])
+@pytest.mark.parametrize(
+    "bad", [dict(linked=False), dict(state="fault"), dict(qok=0x37), dict(qok=0), dict(age_s=0.26), dict(q=[0.1, math.nan, 0, 0, 0, 0]), dict(q=[math.inf] + [0.0] * 5), dict(reference_ok=False)]
+)
 def test_write_discipline_conditions(bad: dict[str, Any]):
     assert c.may_write(**GOOD)
     assert not c.may_write(**{**GOOD, **bad})
@@ -175,16 +190,19 @@ def test_write_refuses_a_non_finite_value_before_any_file(tmp_path):
     assert os.listdir(tmp_path) == []  # no tmp made, nothing replaced
 
 
-@pytest.mark.parametrize("body", [
-    {"v": 1, "t": 0, "seq": 1e400, "frame": FRAME, "q_rad": [0.0] * 6},  # json reads 1e400 as inf: int(inf) is an OverflowError
-    {"v": 1, "t": 0, "seq": 0, "frame": FRAME, "q_rad": [0.0] * 5},  # fewer q than sign / turns
-    {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "sign": [1] * 5}, "q_rad": [0.0] * 6},
-    {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "turns": [0] * 7}, "q_rad": [0.0] * 6},
-    {"v": 1, "t": 0, "seq": 0, "frame": None, "q_rad": [0.0] * 6},  # not a mapping: fail closed, never an AttributeError
-    {"v": 1, "t": 0, "seq": 0, "frame": 5, "q_rad": [0.0] * 6},
-    {"v": 1, "t": 0, "seq": 0, "frame": "abc", "q_rad": [0.0] * 6},
-    {"v": 1, "t": 0, "seq": 0, "frame": [["sign", [1] * 6], ["turns", [0] * 6]], "q_rad": [0.0] * 6},  # a list of pairs is never written
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"v": 1, "t": 0, "seq": 1e400, "frame": FRAME, "q_rad": [0.0] * 6},  # json reads 1e400 as inf: int(inf) is an OverflowError
+        {"v": 1, "t": 0, "seq": 0, "frame": FRAME, "q_rad": [0.0] * 5},  # fewer q than sign / turns
+        {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "sign": [1] * 5}, "q_rad": [0.0] * 6},
+        {"v": 1, "t": 0, "seq": 0, "frame": {**FRAME, "turns": [0] * 7}, "q_rad": [0.0] * 6},
+        {"v": 1, "t": 0, "seq": 0, "frame": None, "q_rad": [0.0] * 6},  # not a mapping: fail closed, never an AttributeError
+        {"v": 1, "t": 0, "seq": 0, "frame": 5, "q_rad": [0.0] * 6},
+        {"v": 1, "t": 0, "seq": 0, "frame": "abc", "q_rad": [0.0] * 6},
+        {"v": 1, "t": 0, "seq": 0, "frame": [["sign", [1] * 6], ["turns", [0] * 6]], "q_rad": [0.0] * 6},  # a list of pairs is never written
+    ],
+)
 def test_a_malformed_file_is_unknown(tmp_path, body):
     p = tmp_path / "last_pose.json"
     p.write_text(json.dumps(body))
@@ -242,8 +260,7 @@ class _Clock:
 
 def _stub(clock):
     """The machine a Keeper reads: its clock, the link up, a STATUS whose q the test sets."""
-    m = SimpleNamespace(clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None, jumps=0,
-                        calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0))
+    m = SimpleNamespace(clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None, jumps=0, calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0))
     m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
     return cast(Any, m)  # a test double: the Keeper's machine, duck-typed
 
@@ -390,23 +407,50 @@ def test_a_seed_never_lands_inside_a_pass_write(tmp_path, monkeypatch):
     assert _file_q(p, k)[0] == pytest.approx(1.0)
 
 
-def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_less():
+def _core() -> Any:
     from host.link import wire
     from host.link.linkcore import LinkCore
 
     core = object.__new__(LinkCore)
-    core.jumps, core._turn_q = 0, None
+    core.jumps, core._turn_q, core._turn_gap = 0, [None] * wire.N, [False] * wire.N
     core.log = cast(Any, SimpleNamespace(add=lambda *a, **k: None))
+    return core
 
-    def status(q, qok=0x3F) -> Any:
-        return SimpleNamespace(qok=qok, status=SimpleNamespace(q=list(q)))
 
-    q = [0.0] * 6
+def _status(q, t, qok=0x3F) -> Any:
+    return SimpleNamespace(qok=qok, status=SimpleNamespace(q=list(q), t=[t] * 6))
+
+
+def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_less():
+    from host.link import wire
+
+    core, q, t = _core(), [0.0] * 6, 0.0
     for _ in range(100):  # 1.25 ms apart at the F5 field's top speed: 1.4 deg a STATUS
-        q = [q[0] + math.radians(1.4)] + [0.0] * 5
-        core._track_turns(status(q))
+        q, t = [q[0] + math.radians(1.4)] + [0.0] * 5, t + 1.25e-3
+        core._track_turns(_status(q, t))
     assert core.jumps == 0
-    core._track_turns(status([0.0] * 6, qok=0x3E))  # leg 0 unknown: not judged
-    core._track_turns(status([q[0] + TURN] + [0.0] * 5))  # judged against the last known: a whole turn
+    core._track_turns(_status([q[0] + TURN] + [0.0] * 5, t + 1.25e-3))  # a whole turn in one STATUS: no crank moves that fast
     assert core.jumps == 1
     assert wire.QOK_ALL == 0x3F
+
+
+def test_a_leg_unknown_in_between_or_a_reset_is_judged_by_the_step_alone():
+    core = _core()
+    core._track_turns(_status([0.0] * 6, 1.0))
+    core._track_turns(_status([0.0] * 6, 1.1, qok=0x3E))  # leg 0 unknown (a silent drive: the firmware may re-origin it)
+    core._track_turns(_status([TURN] + [0.0] * 5, 5.0))  # 4 s later a whole turn: a relabel, however long it took
+    assert core.jumps == 1
+    core._track_turns(_status([TURN, 0.6 * TURN, 0, 0, 0, 0], 0.5))  # the stamps went back (a G474 reset) and leg 1 stepped 0.6 turn
+    assert core.jumps == 2
+
+
+def test_a_move_across_a_stretch_the_host_did_not_judge_is_motion_not_a_relabel():
+    """#334, the bench 2026-12-04: a move of 16 deg in 0.44 s on leg 0 while the host judged no STATUS of it (lost, or another leg's angle
+    unknown) was counted a relabel: the continuity reference froze for the session, and after a fault Enable was held for a rezero."""
+    core, step = _core(), math.radians(15.9)
+    core._track_turns(_status([0.0] * 6, 10.0))
+    core._track_turns(_status([0.0] * 5 + [9.0], 10.1, qok=0x1F))  # leg 5 unknown: leg 0 still has a read (the others' stretch)
+    core._track_turns(_status([step] + [0.0] * 5, 10.44))
+    assert core.jumps == 0
+    core._track_turns(_status([2 * step] + [0.0] * 5, 10.88))  # STATUS lost for 0.44 s (the stamps say so): the same
+    assert core.jumps == 0

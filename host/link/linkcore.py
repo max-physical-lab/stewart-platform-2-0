@@ -19,8 +19,10 @@ from . import wire
 from .calmodel import TURN, Calib
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
+from .wiremsg import RATIO
 from .fwcfg import const
 from .rtt import Rtt
+from hw.servo import F5_RPM_MAX
 
 if TYPE_CHECKING:
     from host.link.wiretap import WireTap
@@ -32,6 +34,7 @@ LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STAT
 REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-to-REPLY (214 samples): p50 0.37, p90 0.77, p99 1.22, max 1.36 ms.
 # 0.5 s has no derivation (0.1 s was proposed, not applied).
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
+V_MAX = F5_RPM_MAX * 2 * math.pi / 60 / RATIO  # rad/s: the crank's fastest (the F5 speed field's range, through the gearbox)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)
 DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
@@ -80,7 +83,8 @@ class LinkCore:
         self.deaf = False  # TARGETs we send are not applied (STATUS.tgt stands still): its USB receive hears nothing
         self.sent_times: deque[float] = deque(maxlen=512)  # link time of each TARGET written on this connection
         self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/safety/lastpose.py follows the reads while none comes)
-        self._turn_q: tuple | None = None  # the last STATUS's q with every leg known (what the next one is judged against)
+        self._turn_q: list[tuple[float, float] | None] = [None] * wire.N  # per leg: its last known (q, G474 stamp), what its next read is judged against
+        self._turn_gap = [False] * wire.N  # per leg: a STATUS came with its angle unknown since then (the firmware may have re-origined it)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
         self.up_least, self.up_g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
@@ -367,18 +371,29 @@ class LinkCore:
             hear(now, m, lost)
 
     def _track_turns(self, m: wire.StatusMsg) -> None:
-        """A leg that steps half a turn or more from one STATUS to the next was relabelled (a CONFIG, an ORIGIN, a drive's power cycle):
-        STATUS are 1.25 ms apart, and half a turn even in 10 ms is 1125 deg/s of crank (the F5 field's 3000 RPM, hw/servo.py
-        F5_RPM_MAX, over the ratio 16). Two STATUS further apart (a lost stretch) are judged the same, as the housekeeping
-        pass judged its own samples 0.1 s apart until 11-30 (a fast Stream moved past half a turn in that, and the reference stopped for
-        the session: the next Enable was held). A STATUS with a leg unknown is not judged and the next one is judged against the last known."""
-        q = m.status.q
-        if m.qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
-            return
-        if self._turn_q is not None and (legs := [i for i, (a, b) in enumerate(zip(self._turn_q, q, strict=True)) if abs(b - a) >= TURN / 2]):
+        """A leg whose read steps half a turn or more from its own last known read was relabelled (a CONFIG, an ORIGIN, a G474 reset)
+        when the crank cannot have moved that far: judged per leg, against the reads' own G474 stamps, at the drive's fastest (V_MAX, the
+        F5 field's 3000 RPM over the ratio 16: 1125 deg/s, half a turn in 10 ms). Between two STATUS 1.25 ms apart that is any step of half
+        a turn; across a stretch the host did not see (lost STATUS, or STATUS with another leg unknown, which the bench's 2026-12-04 IMU
+        campaign had: a move of 16 deg judged across it froze the reference for the session, #334) a step the crank could have made is
+        motion. A leg that was unknown in between, or whose stamp went back (a reset), is judged by the step alone: the firmware re-origins
+        a silent drive's leg to the whole turn nearest its angle before (fw_q_forget), so only a CONFIG window can step it that far."""
+        q, ts = m.status.q, m.status.t
+        legs: list[int] = []
+        was: list[float] = []
+        for i in range(wire.N):
+            if not (m.qok >> i & 1 and math.isfinite(q[i]) and math.isfinite(ts[i])):
+                self._turn_gap[i] = self._turn_q[i] is not None
+                continue
+            if (prev := self._turn_q[i]) is not None:
+                step, dt = abs(float(q[i]) - prev[0]), float(ts[i]) - prev[1]
+                if step >= TURN / 2 and (self._turn_gap[i] or dt <= 0 or step > V_MAX * dt):
+                    legs.append(i)
+                    was.append(round(prev[0], 4))
+            self._turn_q[i], self._turn_gap[i] = (float(q[i]), float(ts[i])), False
+        if legs:
             self.jumps += 1
-            self.log.add("turn_jump", legs=legs, was=[round(self._turn_q[i], 4) for i in legs], q=[round(float(q[i]), 4) for i in legs])
-        self._turn_q = tuple(float(x) for x in q)
+            self.log.add("turn_jump", legs=legs, was=was, q=[round(float(q[i]), 4) for i in legs])
 
     def _on_reply(self, m: wire.Reply) -> None:
         with self.cond:
