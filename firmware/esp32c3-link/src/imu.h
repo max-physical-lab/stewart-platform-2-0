@@ -1,4 +1,4 @@
-// The MPU6050 on the ESP32-C3's I2C (SDA GPIO21, SCL GPIO0; address 0x68, AD0 low): commands `imu`, `imu <hz>`, `imu cfg`, `imu id`,
+// The MPU6050 on the ESP32-C3's I2C (SDA GPIO0, SCL GPIO21; address 0x68, AD0 low): commands `imu`, `imu <hz>`, `imu cfg`, `imu id`,
 // `i2c scan` (src/main.cpp lists them), and its stream of samples to the link.
 #pragma once
 #include <stddef.h>
