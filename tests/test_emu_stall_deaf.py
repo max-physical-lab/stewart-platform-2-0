@@ -1,6 +1,6 @@
 """A loaded computer holds the emulator (60–190 ms per step at load 80 on oscar, 11-30): neither side may read that as a deaf G474.
 
-- the host (host/link/linkcore.py `_check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
+- the host (host/link/linkcore.py `check_heard`) times the applied-TARGET count's stall on the G474's clock (STATUS.now): STATUS sent late,
   each with the count as it was then, is no stall; a count that stands while the G474's own time runs is one;
 - the emulator (host/emu/emulator.py `_stamp`) stamps a TARGET at its tag (the host's link time on the shared clock) plus the wire's way,
   not when the held process read it: a burst read late is applied at the times it was written, never later than it was read.
@@ -46,20 +46,20 @@ def test_status_that_arrives_late_with_the_count_of_its_own_time_is_no_stall():
     """The emulator held 150 ms: its STATUS reach us at link 0.15+, stamped 1 ms after the last change on its clock, the count as then."""
     sent = np.arange(0.0, 0.16, 1 / 800)  # the host wrote TARGETs all along
     c = core(sent)
-    c._check_heard(status(10, 5.000), now=0.0)
+    c.check_heard(status(10, 5.000), now=0.0)
     for k in range(4):
-        c._check_heard(status(10, 5.001 + k * 0.00125), now=0.15 + k * 0.001)
+        c.check_heard(status(10, 5.001 + k * 0.00125), now=0.15 + k * 0.001)
     assert not c.deaf and c.trouble is None
 
 
 def test_a_count_that_stands_on_the_g474s_own_clock_is_deaf():
     sent = np.arange(0.0, 0.2, 1 / 800)
     c = core(sent)
-    c._check_heard(status(10, 5.000), now=0.0)
+    c.check_heard(status(10, 5.000), now=0.0)
     t = 0.0
     while t < DEAF_STALL + 0.03:
         t += 0.00125
-        c._check_heard(status(10, 5.000 + t), now=t)
+        c.check_heard(status(10, 5.000 + t), now=t)
     assert c.deaf and "applied none" in c.trouble and len(sent) > DEAF_FRAMES
 
 
@@ -75,7 +75,7 @@ def _overloaded(deaf: bool):
         world[0] = t - AHEAD  # the cap holds link time AHEAD of the world: each TARGET is due once the world has reached it
         if not deaf:
             tgt = 10 + int(np.searchsorted(sent, world[0], side="right"))  # applied: the count of TARGETs the world has reached
-        c._check_heard(status(tgt, t), now=t)
+        c.check_heard(status(tgt, t), now=t)
     return c
 
 
@@ -125,12 +125,12 @@ def test_stale_status_read_after_a_reconnect_is_not_deaf_and_a_deaf_g474_still_i
     one); judged by when they were made (the least arrival − G474 time) it is not. Then the reader catches up and the count stands: deaf."""
     c = core([])
     for k in range(40):  # the first connection: fresh STATUS, link time = G474 time − 7 s
-        c._check_heard(status(100, 7.0 + k * 0.00125), now=k * 0.00125)
+        c.check_heard(status(100, 7.0 + k * 0.00125), now=k * 0.00125)
     c.tgt_last, c.tgt_changed = -1, 10.0  # a reconnect at link 10 (LinkCore._begin_connection)
     c.sent_times.extend(np.arange(12.0, 13.0, 1 / 800))  # TARGETs from link 12 on
     for k in range(400):  # read at 12.5 s on, made 2.3 s earlier: before any TARGET of this connection
-        c._check_heard(status(100, 7.0 + 10.2 + k * 0.00125), now=12.5 + k * 0.00125)
+        c.check_heard(status(100, 7.0 + 10.2 + k * 0.00125), now=12.5 + k * 0.00125)
     assert not c.deaf and c.trouble is None
     for k in range(80):  # caught up: fresh STATUS, made after the TARGETs, the count still standing
-        c._check_heard(status(100, 7.0 + 13.0 + k * 0.00125), now=13.0 + k * 0.00125)
+        c.check_heard(status(100, 7.0 + 13.0 + k * 0.00125), now=13.0 + k * 0.00125)
     assert c.deaf and "applied none" in c.trouble
