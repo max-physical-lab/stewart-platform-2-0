@@ -47,8 +47,8 @@ def test_family_groups_pytest_files_and_suites_apart():
 
 
 def test_p90_is_nearest_rank():
-    assert est._p90(list(range(1, 11))) == 9  # ceil(0.9 * 10) = 9th value
-    assert est._p90([5.0]) == 5.0
+    assert est.p90(list(range(1, 11))) == 9  # ceil(0.9 * 10) = 9th value
+    assert est.p90([5.0]) == 5.0
 
 
 def test_no_history_is_said_not_guessed():

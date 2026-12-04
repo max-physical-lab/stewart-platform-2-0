@@ -124,7 +124,7 @@ def fmt(s: float) -> str:
     return f"{h} h {m} min"
 
 
-def _p90(vals: list[float]) -> float:
+def p90(vals: list[float]) -> float:
     s = sorted(vals)
     return s[max(0, math.ceil(0.9 * len(s)) - 1)]  # nearest rank
 
@@ -156,7 +156,7 @@ def _est(xs: list[dict], basis: str, here: int) -> Est:
     xs = xs[-SAMPLES:]
     vals = [r["elapsed_s"] for r in xs]
     machines = "+".join(sorted({r["machine"] for r in xs}))
-    return Est(statistics.median(vals), _p90(vals), len(vals), machines, basis, here)
+    return Est(statistics.median(vals), p90(vals), len(vals), machines, basis, here)
 
 
 def estimate(cmd: str, machine: str | None = None, runs: list[dict] | None = None) -> Est | None:
@@ -290,7 +290,7 @@ def deploy_lines(svc: str, assets: bool, log: Path | None = None) -> list[str]:
     log = log or Path(os.environ.get("SP2_STATE_DIR") or Path.home() / "sp2-state") / "deploy.log"
     walls = [d["t1"] - d["t0"] for d in deploy_runs(log) if d.get("svc") == svc and d.get("end") == "live" and "building" not in d["phases"] and "t1" in d][-SAMPLES:]
     out = (
-        [f"deploy[{svc}] est. ~{fmt(statistics.median(walls))} (p90 {fmt(_p90(walls))}, {len(walls)} deploys on {hist.machine()})"]
+        [f"deploy[{svc}] est. ~{fmt(statistics.median(walls))} (p90 {fmt(p90(walls))}, {len(walls)} deploys on {hist.machine()})"]
         if walls
         else [f"deploy[{svc}] no history on {hist.machine()} yet; this deploy sets it"]
     )
@@ -317,7 +317,7 @@ def backtest_report(runs: list[dict] | None = None) -> str:
             prev = [r["elapsed_s"] for r in xs[max(0, i - SAMPLES) : i]]
             act, pred = xs[i]["elapsed_s"], statistics.median(prev)
             errs.append(abs(pred - act) / act)
-            cover += act <= _p90(prev)
+            cover += act <= p90(prev)
             wide += pred / 2 <= act <= 2 * pred
     if not errs:
         return "backtest: not enough runs yet (needs 4+ of one command on one machine)"
@@ -338,7 +338,7 @@ def show_table(runs: list[dict] | None = None, limit: int = 40) -> str:
     out = [f"{'machine':8} {'runs':>5} {'median':>9} {'p90':>9}  command"]
     for (mach, sig), xs in sorted(groups.items(), key=lambda kv: -len(kv[1]))[:limit]:
         vals = [r["elapsed_s"] for r in xs][-SAMPLES:]
-        out.append(f"{mach:8} {len(vals):>5} {fmt(statistics.median(vals)):>9} {fmt(_p90(vals)):>9}  {sig}")
+        out.append(f"{mach:8} {len(vals):>5} {fmt(statistics.median(vals)):>9} {fmt(p90(vals)):>9}  {sig}")
     return "\n".join(out)
 
 
