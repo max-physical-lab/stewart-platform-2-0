@@ -253,6 +253,26 @@ def _go(c, pose) -> None:
         time.sleep(0.05)
 
 
+BUSY_WAIT_S = 2 * 3 * (4.0 + 2.0)  # s: the hub's own zero check holds the vision thread for up to host/calrun/trusted.py TRIES stills of
+# host/calrun/skipmonitor.py ACQUIRE_S each plus their judging (~2 s), doubled; a still asked meanwhile is refused "busy": asked again until then
+
+
+def still(c, frames: int = FRAMES) -> dict:
+    """The hub's `cal.vision.still`. Refused while the vision thread is busy with the hub's own job (the zero check every gate asks for while
+    the zeros' accuracy flag holds, host/cal/zerogate.py kick; 12-05 c1205e stopped at its first hold on "busy (zerocheck)"): asked again,
+    0.5 s apart, for up to BUSY_WAIT_S."""
+    from host.client.api import Refused  # lazy: defers aiohttp
+
+    end = time.monotonic() + BUSY_WAIT_S
+    while True:
+        try:
+            return c.ask({"type": "cal", "action": "vision.still", "frames": frames}, timeout=15.0)
+        except Refused as e:
+            if not str(e).startswith("busy (") or time.monotonic() > end:
+                raise
+            time.sleep(0.5)
+
+
 def _power(c) -> dict:
     """The frame's power block (state, drives, fault, clearable): what a stop names in full."""
     return dict(c.frame(fresh=True).get("host", {}).get("power") or {})
@@ -282,7 +302,7 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
                     continue
                 return f"stopped: {type(e).__name__}: {e}"
             time.sleep(SETTLE)
-            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0)
+            st = still(c)
             if (pw := _power(c)).get("state") != "on":
                 got = {k: st.get(k) for k in ("why", "frames", "mono")} if isinstance(st, dict) else st
                 return f"stopped: power {json.dumps(pw)} after the still of row {k} ({json.dumps(got)})"

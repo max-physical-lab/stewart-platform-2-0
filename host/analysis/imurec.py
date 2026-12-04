@@ -35,7 +35,7 @@ from core import paths
 from host.calrun.calreads import store
 from space.scene import home_pose
 
-from .geomrec import _go, _power, _space_refusal, _state
+from .geomrec import _go, _power, _space_refusal, _state, still
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
 HOME_EVERY = 6
@@ -134,7 +134,7 @@ def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str
                 return f"stopped: {type(e).__name__}: {e}"
             time.sleep(SETTLE)
             m0 = time.monotonic()
-            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0) if camera else read_still(c)
+            st = still(c, FRAMES) if camera else read_still(c)
             m1 = time.monotonic()
             if (pw := _power(c)).get("state") != "on":
                 return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
