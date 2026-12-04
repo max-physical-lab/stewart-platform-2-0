@@ -51,14 +51,14 @@ lane="sh tools/run.sh -m 0.5 $w"
 SELECTION_GB=4
 [ "$n" -le 3 ] || lane="sh tools/run.sh -m $(awk -v a="${gb:-0.5}" -v b="$SELECTION_GB" 'BEGIN { print (a > b ? a : b) }') $w"
 if [ "$n" -gt 3 ]; then
-  $lane sh -c 'uv run pytest -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
+  $lane sh -c 'sh tools/pytest-run.sh -q -n "${SP2_WORKERS:-2}" --dist worksteal "$@"' pytest $files || py=$?  # (the lane may grant fewer: inside a lane job)
   # 76: the lane says two workers can never fit this machine (memory outside the lane); one worker is the same gate, slower
   if [ $py -eq 76 ] && [ -n "$lane" ]; then
     echo "test:changed: 2 workers never fit here, rerunning with 1" >&2
-    py=0; sh tools/run.sh ${gb:+-m $gb} 1 uv run pytest -q $files || py=$?
+    py=0; sh tools/run.sh ${gb:+-m $gb} 1 sh tools/pytest-run.sh -q $files || py=$?
   fi
 elif [ "$n" -gt 0 ]; then
-  $lane uv run pytest -q $files || py=$?
+  $lane sh tools/pytest-run.sh -q $files || py=$?
 fi
 # 5: nothing ran. Passes only when that is the truth here too: collecting the same files exits 5 as well (every selected test in the
 # slow tier). 0 means there were tests to run; 4 (a selected file or id not found) or 2 (a collection error) under xdist also
