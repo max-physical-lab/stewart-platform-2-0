@@ -44,6 +44,29 @@ def test_regen_records_and_the_record_is_then_compared(box, tmp_path):
     r.stdout.fnmatch_lines(["*differs from the * golden*"])
 
 
+SHARED_TEST = """
+def test_s(golden):
+    golden("y", {"digest": "abc"}, shared=True)
+"""
+
+
+def test_a_shared_golden_is_one_record_compared_on_every_platform(pytester, tmp_path, monkeypatch):
+    monkeypatch.setattr(goldens, "DIR", tmp_path / "goldens")
+    pytester.makepyfile(test_g=SHARED_TEST)
+    r = run(pytester)
+    r.assert_outcomes(failed=1)
+    r.stdout.fnmatch_lines(["*no golden for shared*record with --force-regen where the kernel's numpy twin passes*"])
+    run(pytester, "--force-regen").assert_outcomes(passed=1)
+    assert [p.parent.name for p in (tmp_path / "goldens").rglob("test_g.y.json")] == ["shared"]
+    for key in ("darwin-arm64-accelerate", "linux-x86_64-openblas"):  # a platform that never recorded it reads the same file
+        monkeypatch.setattr(goldens.float_env, "key", lambda key=key: key)
+        run(pytester).assert_outcomes(passed=1)
+    (tmp_path / "goldens" / "shared" / "test_g.y.json").write_text('{"digest": "other"}\n')
+    r = run(pytester)
+    r.assert_outcomes(failed=1)
+    r.stdout.fnmatch_lines(["*differs from the shared golden*"])
+
+
 def test_the_users_of_the_fixture_carry_the_marker(box):
     run(box, "--force-regen").assert_outcomes(passed=2)
     run(box, "-m", "golden").assert_outcomes(passed=1, deselected=1)

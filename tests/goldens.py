@@ -12,6 +12,14 @@ runs in one process), and a correctness claim is a tolerance. Usage:
 
     def test_x(golden):
         golden("name", digest)      # a str, number, bool, or a JSON-able list/dict
+
+A value that is the same bits on every platform (a numba kernel that calls no libm, on inputs built from IEEE + - * / sqrt:
+tests/kernel_inputs.py) is recorded once under tests/goldens/shared/ and compared on every platform:
+
+        golden("name", digest, shared=True)
+
+`shared` is a claim the test makes about its own inputs and code, not a convenience: a value that reads libm, BLAS or LAPACK
+differs per platform and must stay a per-platform golden, or the shared one fails on the first platform that is not where it was recorded.
 """
 
 import json
@@ -23,11 +31,11 @@ import pytest
 from source import float_env
 
 DIR = Path(__file__).resolve().parent / "goldens"
+SHARED = "shared"  # the directory of goldens that hold on every platform (golden(..., shared=True))
 
 
 def pytest_addoption(parser) -> None:
-    parser.addoption("--force-regen", action="store_true", default=False,
-                     help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now")
+    parser.addoption("--force-regen", action="store_true", default=False, help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now")
 
 
 def path(module: str, name: str, key: str | None = None) -> Path:
@@ -40,17 +48,21 @@ def golden(request):
     module = request.module.__name__.rsplit(".", 1)[-1]
     regen = request.config.getoption("--force-regen")
 
-    def check(name: str, got) -> None:
+    def check(name: str, got, *, shared: bool = False) -> None:
         got = json.loads(json.dumps(got))
-        p = path(module, name)
+        where = SHARED if shared else float_env.key()
+        p = path(module, name, SHARED if shared else None)
         if regen:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
             return
         if not p.exists():
-            pytest.fail(f"no golden for {float_env.key()}: {p.relative_to(DIR.parent.parent)}; "
-                        "record with --force-regen on this platform", pytrace=False)
-        assert got == json.loads(p.read_text()), f"differs from the {float_env.key()} golden {p.name}"
+            pytest.fail(
+                f"no golden for {where}: {p.relative_to(DIR.parent.parent)}; "
+                + ("record with --force-regen where the kernel's numpy twin passes (the Mac)" if shared else "record with --force-regen on this platform"),
+                pytrace=False,
+            )
+        assert got == json.loads(p.read_text()), f"differs from the {where} golden {p.name}"
 
     return check
 
