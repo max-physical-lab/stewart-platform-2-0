@@ -146,6 +146,15 @@ def test_sources_removed_mid_copy_are_skipped_and_their_manifest_lines_go(tmp_pa
     assert (dest / "MANIFEST.sha256").read_text() == (state / "MANIFEST.sha256").read_text()
 
 
+def owner_access(root: Path) -> list[str]:
+    """Give the owner back every entry under `root` a test chmodded away, the copies rsync made with the source's mode included
+    (a mode-000 dir in a basetemp stops pytest from ever removing old basetemps: issue #332); returns what still lacked it."""
+    for d, dirs, files in os.walk(root):
+        for n in dirs + files:
+            os.chmod(os.path.join(d, n), 0o755 if n in dirs else 0o644, follow_symlinks=False)
+    return [str(Path(d) / n) for d, dirs, files in os.walk(root) for n in dirs + files if not os.access(Path(d) / n, os.R_OK)]
+
+
 def test_another_rsync_error_still_fails_even_with_vanished_sources(tmp_path):
     """An unreadable source directory is an rsync error whatever else vanished: the run fails, and says both counts."""
     state, dest, _ = make_state(tmp_path, names=ROT)
@@ -155,7 +164,8 @@ def test_another_rsync_error_still_fails_even_with_vanished_sources(tmp_path):
     try:
         r, removed = backup_while_rotating(tmp_path, state, dest, ROT)
     finally:
-        (state / "locked").chmod(0o755)
+        (state / "locked").chmod(0o755)  # first the source, so the walk below can enter it
+        assert not owner_access(tmp_path)
     assert r.returncode == 1, r.stdout + r.stderr
     assert removed, "the copy never started: nothing was tested"
     last = read_log(state)[-1]
@@ -169,7 +179,7 @@ def test_an_unreadable_source_fails_the_manifest(tmp_path):
     try:
         r = run_backup(tmp_path, state, dest)
     finally:
-        (state / "links" / "locked.jsonl").chmod(0o644)
+        assert not owner_access(tmp_path)
     last = read_log(state)[-1]
     assert r.returncode == 1 and last["step"] == "failed" and last["msg"] == "the manifest", r.stdout + r.stderr
     assert "cannot hash links/locked.jsonl" in r.stderr
