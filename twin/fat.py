@@ -9,9 +9,28 @@ padding alone pushes a correct clamp past 2x.
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 import trimesh
 from scipy.spatial import ConvexHull
+
+from .nbwind import inside
+
+_SOLIDS: dict[str, trimesh.Trimesh] = {}  # a part's merged, consistently wound mesh, by its arrays' content (one build asks per piece)
+
+
+def solid(pts: np.ndarray, faces: np.ndarray) -> trimesh.Trimesh:
+    """The part's mesh merged (a tessellation repeats its vertices on every face) and wound one way (fix_normals: a tessellation's
+    faces need not agree, and the winding number counts their signs), so the inside test and the distance agree with each other."""
+    key = hashlib.sha256(np.ascontiguousarray(pts).tobytes() + np.ascontiguousarray(faces).tobytes()).hexdigest()
+    if (mesh := _SOLIDS.get(key)) is None:
+        mesh = trimesh.Trimesh(pts, faces)
+        if not mesh.is_watertight:
+            raise ValueError("the part's mesh is not watertight: its inside test is not defined (check the STEP)")
+        mesh.fix_normals()
+        _SOLIDS[key] = mesh
+    return mesh
 
 
 def part_volume(pts: np.ndarray, faces: np.ndarray) -> float:
@@ -40,12 +59,10 @@ def surface_points(verts: np.ndarray, faces: np.ndarray) -> np.ndarray:
 def overhang_point(grown: np.ndarray, pts: np.ndarray, faces: np.ndarray) -> tuple[float, np.ndarray | None]:
     """The grown proxy's overhang (mm) and the surface sample where it is: the farthest of its surface samples that lie
     OUTSIDE the part's solid, from the part's surface. Samples inside the solid count 0 (a piece's interface faces lie in it)."""
-    mesh = trimesh.Trimesh(pts, faces)  # merged: a tessellation repeats its vertices on every face
-    if not mesh.is_watertight:
-        raise ValueError("the part's mesh is not watertight: its inside test is not defined (check the STEP)")
+    mesh = solid(pts, faces)
     hull = ConvexHull(grown)
     samples = surface_points(grown, hull.simplices)
-    outside = samples[~mesh.contains(samples)]
+    outside = samples[~inside(mesh.vertices, mesh.faces, samples)]  # the winding number (twin/nbwind.py), not trimesh's ray test
     if len(outside) == 0:
         return 0.0, None
     _, dist, _ = trimesh.proximity.closest_point(mesh, outside)  # the exact distance to the part's surface
@@ -69,16 +86,14 @@ def uncovered(grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray) -> fl
     return float(best.max())
 
 
-def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray,
-             flagged: list) -> None:
+def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndarray], pts: np.ndarray, faces: np.ndarray, flagged: list) -> None:
     """Note the proxy `nm` if a grown piece overhangs its part past PAD + TOL (unless its Rule is fat_ok: its clearance is
     measured). `pieces` are the raw convex pieces (the screen); `grown` is what the proxy is made of."""
     from .proxies import PAD  # twin/proxies.py imports this module  # lazy: breaks import cycle
 
     cover = uncovered(grown, pts, faces)  # refused, never flagged: a proxy that does not reach its own mesh is a bug
     if cover > 1e-9:
-        raise ValueError(f"proxy {nm}: a surface sample of its part lies {cover:.3f} mm outside every grown piece (a dropped "
-                         "side or a hole in the cover; twin/fat.py uncovered)")
+        raise ValueError(f"proxy {nm}: a surface sample of its part lies {cover:.3f} mm outside every grown piece (a dropped side or a hole in the cover; twin/fat.py uncovered)")
     if rule.fat_ok:
         return
     over = max((overhang(g, pts, faces) for g in grown), default=0.0)
@@ -90,8 +105,6 @@ def fat_report(flagged: list) -> str:
     """Every flagged proxy in one message: the build lists them all at once."""
     from .proxies import PAD, TOL  # lazy: breaks import cycle
 
-    lines = [f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, "
-             "or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"]
-    lines += [f"  {nm}: overhang {over:.3f} mm (screen: pieces {r:.2f}x the part; shape {rule.shape}, split {rule.split}, "
-              f"axis {rule.axis})" for nm, over, r, rule in flagged]
+    lines = [f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"]
+    lines += [f"  {nm}: overhang {over:.3f} mm (screen: pieces {r:.2f}x the part; shape {rule.shape}, split {rule.split}, axis {rule.axis})" for nm, over, r, rule in flagged]
     return "\n".join(lines)
