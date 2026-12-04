@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
 QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
+IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
+# its CAN tx_refused 5-9x and f5_deferred 1.8x while holding (A/B 2026-12-04; 200 Hz read as the stream off) and a drive's F5 went
+# unfollowed for 3.8 s. 200 Hz loses nothing the plate's motion has: the gyro filtered at 41 Hz (`imu cfg _ _ 3`) is sampled past Nyquist.
 
 
 class Full(ValueError):
@@ -60,6 +63,8 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
         raise ValueError(f"esp: wait {wait!r} s: 0 <= wait <= {WAIT_MAX}")
     if not wire.aux_body_ok(text):
         raise ValueError(f"esp: {text!r}: 1-{wire.AUX_TEXT} printable ASCII characters, no $ or *")
+    if (w := text.split())[:1] == ["imu"] and len(w) == 2 and w[1].isdigit() and int(w[1]) > IMU_RATE_MAX:
+        raise ValueError(f"esp: {text!r}: an IMU stream above {IMU_RATE_MAX} Hz takes the G474 from its drives (#333)")
     lost0 = link.stats.get("aux_lost", 0)
     t0 = link.clock.now()
     try:

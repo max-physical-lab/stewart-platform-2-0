@@ -73,6 +73,14 @@ def test_a_line_that_is_not_one_is_refused_before_anything_is_sent(text):
         realesp.send(None, text, 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
 
 
+def test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is_sent():
+    """#333: at 1 kHz the G474's CAN delivery degraded (tx_refused x5-9); the host asks no more than IMU_RATE_MAX."""
+    with pytest.raises(ValueError, match="#333"):
+        realesp.send(None, f"imu {realesp.IMU_RATE_MAX + 1}", 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
+    with pytest.raises(AttributeError):  # (at the cap it goes on to the link: None here)
+        realesp.send(None, f"imu {realesp.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]
+
+
 @pytest.fixture(scope="module")
 def emu():
     s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False)
