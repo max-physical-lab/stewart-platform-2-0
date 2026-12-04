@@ -1,0 +1,12 @@
+lash=0 trial 0 case push ball pingpong: rows 676, lost False, settle 1.0569000000000002
+row0 crank deg: [-0.09, 0.03, 0.16, -0.45, -0.17, 0.18]
+crank at warmup end (deg): [-12.49, 12.33, -11.87, 11.94, -12.76, 12.85]
+crank at disturbance start (deg): [-12.49, 12.33, -11.87, 11.94, -12.76, 12.85]
+min deg: [-15.26, 0.03, -15.51, -0.45, -15.26, 0.18]
+max deg: [-0.09, 14.95, 0.16, 14.57, -0.17, 17.45]
+leg 0: no jump over 10.0 deg
+leg 1: no jump over 10.0 deg
+leg 2: no jump over 10.0 deg
+leg 3: no jump over 10.0 deg
+leg 4: no jump over 10.0 deg
+leg 5: no jump over 10.0 deg
