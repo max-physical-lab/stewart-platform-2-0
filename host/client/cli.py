@@ -215,6 +215,14 @@ def _script(c: Client, msg: dict, timeout: float) -> None:
     print(json.dumps({"done": msg["name"], **({"recorded": c.wait_recorded(rec)} if rec else {})}))
 
 
+def _ask(c: Client, msg: dict, timeout: float) -> None:
+    from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
+
+    label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
+    wait = max(timeout, ESP_FLASH_S) if msg.get("action") == "flash" else timeout
+    print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
+
+
 def _verb(c: Client, msg: dict, timeout: float) -> None:
     kind = msg["type"]
     if kind == "claim":
@@ -234,11 +242,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
     elif kind in ("cal", "calrun", "fw", "esp"):  # (they answer: the reply's data is the command's output; fw log: the console text)
-        from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
-
-        label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
-        wait = max(timeout, ESP_FLASH_S) if msg.get("action") == "flash" else timeout
-        print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
+        _ask(c, msg, timeout)
     else:
         c.command(msg)
 
