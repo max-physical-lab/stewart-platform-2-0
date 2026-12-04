@@ -29,7 +29,7 @@
     "test:smoke": "node tests/browser/smoke.mjs"
   },
   "devDependencies": {
-    "@types/three": "0.180.0",
+    "@types/three": "0.187.0",
     "acorn": "8.19.0",
     "dependency-cruiser": "18.8.0",
     "eslint": "9.39.5",
@@ -40,6 +40,6 @@
     "typescript": "5.6.3"
   },
   "dependencies": {
-    "three": "0.180.0"
+    "three": "0.187.0"
   }
 }
