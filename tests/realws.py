@@ -22,6 +22,12 @@ from hwc.serve.app import HUB
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 
 
+def loaded(s: float) -> float:
+    """`s` wall seconds stretched by how oversubscribed this computer is now (1-minute load over its cores, at least 1): a bound on a whole test
+    or on a hub's start is a hang guard, not a speed claim, and a lane full of jobs made it run out on a hub that was only slow (#359)."""
+    return s * max(1.0, os.getloadavg()[0] / (os.cpu_count() or 1))
+
+
 async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
     receive timeout does not end a wait for a message that never comes: a test must not hang)."""
@@ -40,9 +46,9 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
             reason = m.get("message", m.get("type"))
 
     try:
-        return await asyncio.wait_for(read(), timeout)
+        return await asyncio.wait_for(read(), loaded(timeout))
     except TimeoutError:
-        raise AssertionError(f"no {kind} {want or ''}{has or ''} within {timeout:g} s") from None
+        raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s") from None
 
 
 async def frame_where(ws, pred, timeout=30.0) -> dict:
@@ -80,7 +86,7 @@ def run(coro, timeout=150.0):
     """A test's coroutine to its end, or a failure after `timeout` s (a hang in the server's cleanup is a failure, not a stuck lane)."""
 
     async def bounded():
-        return await asyncio.wait_for(coro, timeout)
+        return await asyncio.wait_for(coro, loaded(timeout))
 
     return asyncio.run(bounded())
 
