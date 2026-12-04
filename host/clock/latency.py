@@ -8,7 +8,7 @@ Each stream keeps its last KEEP latencies and the device's θ at each (`table`: 
 What a latency means depends on the device's map: with a downlink offset (the G474's own in each STATUS; the ESP's from pings) it is
 absolute, up to half the two least latencies' difference (model.py: NTP's assumption); without one θ = −(the least uplink latency) and
 the latency is above that floor (`floor: true` in the table: the least is 0 by construction). The offline table (a raw link log
-replayed: host/analysis/latency.py) uses this same class.
+replayed offline) uses this same class.
 """
 
 from __future__ import annotations

@@ -11,8 +11,8 @@ All through: the IMU streams (`imu <rate>`), its lines read back from the hub (`
 arrival on this process's monotonic clock (felix: camd's too), and the hub's link time against it (each frame's host.t), so the
 analysis (host/analysis/imuana.py) maps every sample to the encoders' clock.
 
-Out: <state>/imu/<name>/: header.json (the store, the plan, the IMU's range), imu.jsonl (the ESP's lines: seq, mono, text),
-clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one tape per line), link.json (how it ended).
+Out: <state>/imu/<name>/: header (JSON: the store, the plan, the IMU's range), imu.jsonl (the ESP's lines: seq, mono, text),
+clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one tape per line), link (JSON: how it ended).
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record NAME [--hub real] [--holds 24] [--seed 1] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME

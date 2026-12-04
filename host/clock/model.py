@@ -9,7 +9,7 @@ Two least latencies, each a leaky minimum that rises `rise` s per host s (the cr
 θ is then NTP's (RFC 5905 §8): (off − up) / 2, exact when the two least latencies are equal (ASSUMED: one pipe each way, alike). With no
 downlink offset yet (no host frame in yet; lumped drives: none ever; no ping answered), or one of another host clock (off + up further
 than `rebase` from 0: a previous host's, kept until this host's frames come) θ = −up, the uplink's least latency in it (lumped, at once: 0,
-the stamps as they are). Until 12-04 this was host/link/clocksync.py ClockSync, G474 only; its θ is kept to the bit
+the stamps as they are). Until 12-04 this was the ClockSync class of host/link (clocksync, removed), G474 only; its θ is kept to the bit
 (tests/test_clock_replay.py replays a G474 raw log through both).
 """
 

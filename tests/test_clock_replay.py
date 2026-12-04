@@ -1,5 +1,5 @@
 """The G474's clock model replays a real link to the bit: tests/data/clock_g474_slice.npz holds two slices of the REAL hub's raw logs
-(felix ~/sp2-state/links, 2026-12-04; per STATUS: arrival link time, its `now`, its `off`, and the θ host/link/clocksync.py ClockSync
+(felix ~/sp2-state/links, 2026-12-04; per STATUS: arrival link time, its `now`, its `off`, and the θ ClockSync (host/link clocksync, removed)
 gave it before it became host/clock/model.py, from the slice's first STATUS).
 - `rows`: the whole 72 s connection of link-20261204-093054 (11 390 STATUS; no host frame reached the G474: `off` NaN, θ = −up).
 - `mid`: 12 000 STATUS of link-20261204-075934 from its 25 806th: 2000 before its first whose θ is NTP's midpoint (the host's frames

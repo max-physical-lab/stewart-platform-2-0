@@ -3,8 +3,8 @@
 Where it is. cad/imu.step holds three solids: the plate ("主體 193", Ø280 × 6 mm, centred on the STEP's z axis), the printed support,
 and the "IMU module" (a 21.2 × 16.4 × 1.6 mm board standing on edge below the plate's rim, its face normal radial). The STEP's own
 frame is the plate's turned about z: the user mounted it on the side of legs 4 and 5 (CAN ids 5 and 6, 12-04), so the STEP's azimuth
-of the module is taken to the azimuth of those legs' plate joints (rig.json), and its height to the plate frame through the plate's top
-face (the camera model's acrylic slab, rig.json camera.acrylic: the plate frame's origin is 43 mm below it). The lever arm `r` is the
+of the module is taken to the azimuth of those legs' plate joints (the rig), and its height to the plate frame through the plate's top
+face (the camera model's acrylic slab, the rig's camera.acrylic: the plate frame's origin is 43 mm below it). The lever arm `r` is the
 module's centroid: the chip's place on the board is not in the CAD (±10 mm), which is what the dynamic fit refines
 (host/cal/imudyn.py: the centripetal and tangential accelerations see the lever arm).
 
@@ -36,7 +36,7 @@ G0 = 9.80665  # m/s² per g
 
 @dataclass(frozen=True)
 class Mount:
-    r: np.ndarray  # (3,) mm: the module's centroid in the plate's frame (home: level, origin rig.json platform.center)
+    r: np.ndarray  # (3,) mm: the module's centroid in the plate's frame (home: level, origin the rig's platform.center)
     radial: np.ndarray  # (3,) unit: the board's normal, outward, in the plate's frame
     up: np.ndarray  # (3,) unit: the plate's z
     note: str
