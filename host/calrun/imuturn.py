@@ -51,7 +51,7 @@ def tilt(ik, q: np.ndarray, axes: np.ndarray, f: np.ndarray) -> float:
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
     try:
-        pose = ik.forward(q, np.zeros(6), chord=False)
+        pose = ik.forward(q, np.zeros(6))
     except ValueError:
         return math.inf
     R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()

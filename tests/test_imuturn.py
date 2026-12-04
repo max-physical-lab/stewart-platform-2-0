@@ -18,7 +18,7 @@ POSE = np.array([3.0, -2.0, 0.0, 4.0, -3.0, 5.0])  # mm, deg (x y z roll pitch y
 def setup():
     rig = fresh_rig()
     ik, axes = CrankIK(rig), IM.sensor_axes(rig)
-    pose = POSE + np.array([0, 0, ik.forward(np.zeros(6), np.zeros(6), chord=False)[2], 0, 0, 0])
+    pose = POSE + np.array([0, 0, ik.forward(np.zeros(6), np.zeros(6))[2], 0, 0, 0])
     q = ik.solve(pose)
     R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
     f = axes.T @ (R.T @ imuturn.EZ)  # what the IMU reads at rest: the vertical in the sensor's frame
