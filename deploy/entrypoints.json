@@ -20,6 +20,7 @@
   "files": {
     "bench/load_inertia.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
     "bench/load_report.py": {"role": "analysis", "hardware": false, "owner_check": "n/a"},
+    "bench/results/2026-12-04-lash/boot_flip.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "host/tools/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/session/balllag.py": {"role": "build", "hardware": false, "owner_check": "n/a"},

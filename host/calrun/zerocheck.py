@@ -24,6 +24,7 @@ from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
 from host.calrun import calreads
 from host.link.calmodel import TURN
+from space.scene import home_pose
 
 ACTOR = "host:zerocheck"
 TURN_DEG = math.degrees(TURN)  # one crank turn: the motor's turn through the 1:16 gearbox (host/link/wiremsg.py RATIO), 22.5°
@@ -48,8 +49,7 @@ def near_home(plate) -> bool:
     half width (the measure docs/geometric-identification.md §7 uses). No plate: not near home."""
     if plate is None:
         return False
-    from host.cal.geomsolve import BOX_HI, BOX_LO  # (the solver's box: scipy and kin, loaded here, not at import)
-    from space.scene import home_pose
+    from host.cal.geomsolve import BOX_HI, BOX_LO  # lazy: heavy library (scipy.optimize, 7 s cold: the solver's box)
 
     half = (BOX_HI - BOX_LO) / 2
     return bool(np.abs((np.asarray(plate, float) - home_pose()) / half).max() <= NEAR_HOME_RHO)
