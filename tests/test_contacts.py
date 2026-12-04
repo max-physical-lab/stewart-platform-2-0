@@ -7,7 +7,7 @@ also wherever the IK (space/) puts them across the motion space. Every proxy col
 designed exclusions, the model is checked for the current motion space, and no two meet wherever it reaches. A
 released or dragged plant passes no part through another and comes to rest on its stops
 with no part through another: the exact-mesh collider (space/trajectory.py)
-judges the resting pose, and MuJoCo's own contacts and R1 ranges hold within
+judges the resting pose, and MuJoCo's own contacts (plant/through.py REST_MM) and R1 ranges hold within
 their softness.
 """
 
@@ -22,13 +22,17 @@ from evals import contacts
 from evals.collapse import fall, release
 from evals.contacts import MEET, enforced, survey
 from plant.plant import Plant
+from plant.through import REST_MM
 from space.trajectory import Walker, place
 from twin.home import forward, home_q
-from twin.proxies import DYN, covering, pieces
+from twin.proxies import DYN, PAD, TOL, covering, pieces
 
 MM = 1e-3
 TOL_MM = 1e-3  # float32 meshes
-SOFT_MM = 0.1  # the stiff contacts' give at rest (solref 0.002)
+# Two proxies meet early by at most what each grew past its part: PAD, and a hull's planes overstep the grown hull by ≤ tol on a hull
+# grown by PAD + tol (twin/outer.py, twin/proxies.py). Parts closer than that (same-leg rod_yoke clamps and the mount's lower plate,
+# 0.287 mm by design, issue #298) make their proxies touch: the conservatism of a proxy, not a fault, as long as the parts stay apart.
+EARLY_MM = 2 * (PAD + 2 * TOL)
 R1_SOFT_DEG = 0.1  # the R1 range's give at rest
 GIMBAL = ["rod_yoke", "fork"]  # the upper gimbal's bodies: turning on Rr, and on R2 and R3
 LIMIT = mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT
@@ -167,26 +171,24 @@ def test_the_gimbal_turns_on_its_own_joints(model, rig_json, catalog_json, glb_v
                     assert px and np.min([outside(model, g, (world - tb) @ Rb) for g in px], axis=0).max() <= TOL_MM * MM, (i, names[pid])
 
 
-SAME_LEG_PROXY_REASON = (
-    "same-leg rod_yoke/clamp_a|b x mount/plate_lower proxies overlap by up to 0.33 mm at certified poses "
-    "(mount_lower as planes; decomp: 0.48 mm), and crank_yoke/clamp_a x motor_block overlaps 0.18 mm on leg 4"
-)
-
-
-@pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)
 def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion_space_json):
     """Zero, home and every pose the motion space certified (the extents among
-    them): no declared pair is in contact (a pair acts within its margin), so
-    commanded motion never meets the proxies. The upper gimbal's included:
-    its proxies turn with their own joints (one per half: a hull of both
-    halves filled the space a neighbour's yoke passes through)."""
+    them): no two parts meet (the exact-mesh collider), and two proxies overlap by
+    no more than both grew past their parts (EARLY_MM): commanded motion meets a
+    proxy only by its designed conservatism (issue #298).
+    The upper gimbal's included: its proxies turn with their own joints (one per
+    half: a hull of both halves filled the space a neighbour's yoke passes through)."""
     poses = [[0.0] * 6, motion_space_json["home"]["pose"]] + [c["pose"] for c in motion_space_json["certified"]]
-    d = mujoco.MjData(model)
+    d, walker = mujoco.MjData(model), Walker()
     for pose, at in zip(poses, place(poses), strict=True):
         assert at["ok"], pose
         _set(model, d, rig_json, at)
-        names = [(model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM) for c in range(d.ncon)]
-        assert not [n for n in names if n[0].startswith("px_") or n[1].startswith("px_")], (pose, names)
+        (seen,) = walker.run([{"pose": pose, "joints": at["q"]}], EARLY_MM, enforced(model))
+        parts = [h for h in seen["hits"] if h["kind"] != "joint"]
+        assert not [h for h in parts if h["d"] == 0], (pose, "parts meet", [(h["a"], h["b"]) for h in parts if h["d"] == 0])
+        for c in range(d.ncon):  # deeper than both proxies grew: the parts cross, or a proxy is fatter than its rule allows
+            a, b, gap = model.geom(d.contact[c].geom1).name, model.geom(d.contact[c].geom2).name, d.contact[c].dist / MM
+            assert not (a.startswith("px_") or b.startswith("px_")) or -gap <= EARLY_MM, (pose, a, b, gap)
 
 
 @pytest.fixture(scope="module")
@@ -213,7 +215,7 @@ def _rests_on_its_stops(plant, f, seen):
             assert h["joint"] in enforced(m) and abs(h["qDeg"] - h["limitDeg"]) < R1_SOFT_DEG, h
     for c in range(d.ncon):
         con = d.contact[c]
-        assert con.dist >= -SOFT_MM * MM, (m.geom(con.geom1).name, m.geom(con.geom2).name, con.dist / MM)
+        assert con.dist >= -REST_MM * MM, (m.geom(con.geom1).name, m.geom(con.geom2).name, con.dist / MM)  # plant/through.py's bound
     print(
         f"rests at {np.round(f.poses[-1], 2)} after {f.t[-1]:.2f} s, cranks {np.round(f.cranks[-1], 1)}; "
         f"contacts {sorted({(m.geom(d.contact[c].geom1).name, m.geom(d.contact[c].geom2).name) for c in range(d.ncon)})}"
@@ -250,9 +252,6 @@ def test_released_at_zero_it_lies_on_the_r1_vertex(released, joint_limits_json):
     assert limited == {f"R1{i}" for i in range(6)}
 
 
-@pytest.mark.parametrize(
-    "case",
-    [pytest.param("0, 1, 2", marks=pytest.mark.xfail(strict=True, reason=SAME_LEG_PROXY_REASON)), "yaw"],  # yaw rests on its stops now
-)
+@pytest.mark.parametrize("case", ["0, 1, 2", "yaw"])
 def test_released_anyhow_it_rests_on_its_stops(released, case):
     _rests_on_its_stops(*released[case])
