@@ -22,7 +22,9 @@ SELECTED_BY = (
 from host.machine.timing import DELIVERY, VERSION
 from source.closure import code_fingerprint, imports
 
-PIN = (1, "188abddf8a0808d1")  # (VERSION, the closure's code fingerprint) when VERSION was last decided (12-03: VERSION replaces the per-file code term)
+# (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-03: VERSION replaces the per-file code term; 12-04: the
+# ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept.
+PIN = (1, "23d44e133fcb6920")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

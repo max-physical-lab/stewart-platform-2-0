@@ -45,6 +45,13 @@ AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads 
 SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
 
 
+def aux_lost(prev: int | None, seq: int) -> int:
+    """AUXLINEs the G474's USB could not take between its count `prev` and `seq` (16-bit, wrapping): a seq going back is a G474 that
+    restarted, nothing lost; no `prev` (the first line), nothing lost."""
+    lost = 0 if prev is None else (seq - prev - 1) & 0xFFFF
+    return lost if lost < 0x8000 else 0
+
+
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
 
@@ -347,8 +354,7 @@ class LinkCore:
     def _on_auxline(self, m: wire.AuxLine, now: float) -> None:
         """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
         with self.cond:
-            lost = 0 if self.aux_seq is None else (m.seq - self.aux_seq - 1) & 0xFFFF
-            if 0 < lost < 0x8000:  # (a seq going back is a G474 that restarted: nothing lost)
+            if lost := aux_lost(self.aux_seq, m.seq):
                 self._count("aux_lost", lost)
             self.aux_seq = m.seq
             self.aux_rx.append((now, m))

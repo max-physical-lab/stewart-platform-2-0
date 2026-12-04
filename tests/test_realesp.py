@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from host.link import wire
-from host.link.linkcore import LinkCore
+from host.link.linkcore import LinkCore, aux_lost
 from host.machine import realesp
 from host.served.realsession import Session
 from host.session import machsel
@@ -44,13 +44,13 @@ def _link(lines, now: float = 100.0) -> LinkCore:
 def test_an_answer_is_the_lines_from_our_write_until_a_quiet_spell():
     lines = [(99.0, wire.AuxLine(1, "old")), (100.001, wire.AuxLine(2, "pong 5")), (100.002, wire.AuxLine(3, "more"))]
     link = _link(lines, 100.002 + realesp.QUIET)  # (now: the quiet spell has passed)
-    got = realesp._listen(link, 100.0, 0.5)
+    got = realesp.listen(link, 100.0, 0.5)
     assert [x["text"] for x in got] == ["pong 5", "more"] and got[0]["t"] == 0.001
 
 
 def test_with_no_line_it_listens_until_wait():
     link = _link([], 100.5)
-    assert realesp._listen(link, 100.0, 0.5) == []
+    assert realesp.listen(link, 100.0, 0.5) == []
 
 
 def test_recent_lines_are_the_last_n_oldest_first():
@@ -60,13 +60,11 @@ def test_recent_lines_are_the_last_n_oldest_first():
 
 
 def test_a_gap_in_the_g474s_line_count_is_counted_lost_and_a_restart_is_not():
-    core = LinkCore.__new__(LinkCore)  # (only what _on reads for an AUXLINE)
-    core.lock = threading.Lock()
-    core.cond = threading.Condition(core.lock)
-    core.aux_rx, core.aux_seq, core.stats = deque(), None, {}
-    for seq in (5, 6, 9, 0):  # 7 and 8 lost; 0: the G474 restarted
-        core._on(wire.AuxLine(seq, "x"), 1.0)
-    assert core.stats == {"aux_lost": 2} and len(core.aux_rx) == 4
+    prev, lost = None, 0
+    for seq in (5, 6, 9, 0, 0xFFFF, 1):  # 7 and 8 lost; 0 and 0xFFFF go back (a restart); 0xFFFF -> 1 wraps past 0, one lost
+        lost += aux_lost(prev, seq)
+        prev = seq
+    assert lost == 3
 
 
 @pytest.mark.parametrize("text", ["", "a$b", "x" * (wire.AUX_TEXT + 1)])

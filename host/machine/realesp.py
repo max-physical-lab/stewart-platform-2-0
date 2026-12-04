@@ -62,11 +62,11 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
         link.log.add("esp", text=text, ok=False, why=str(e))
         raise
     link.log.add("esp", text=text, ok=True)
-    lines = _listen(link, t0, wait)
+    lines = listen(link, t0, wait)
     return {"sent": text, "lines": lines, "lost": link.stats.get("aux_lost", 0) - lost0}
 
 
-def _listen(link: LinkCore, t0: float, wait: float) -> list[dict]:
+def listen(link: LinkCore, t0: float, wait: float) -> list[dict]:
     """The ESP's lines that came at or after link time `t0` (our write), until `wait` s after it or QUIET s after the last line."""
     end = t0 + wait
     with link.cond:
