@@ -10,7 +10,8 @@ Three things keep the inputs platform-independent, and each one is what a per-pl
   - the kernels are called directly, never through Camera / StreamFilter / BallKF, whose constructors take tan, exp and
     eigh (platform-dependent).
 "No libm" means no call the platform's math library answers: `fma` (control/kfkernel.py and the others import it from
-kin/crankkernel.py) is correctly rounded by definition (IEEE 754), and the fallbacks a target without the instruction uses (glibc's, Apple's libm) are too: this is an assumption the Linux CI run tests, not one these goldens prove.
+kin/crankkernel.py) is correctly rounded by definition (IEEE 754), and the fallbacks a target without the instruction uses
+(glibc's, Apple's libm) are too: an assumption the Linux CI run tests, not one these goldens prove.
 Each runner returns {"digests": [sha256 of a chunk of the outputs, …], "n": cases, …stats a test can assert coverage on}.
 The chunk digests localize a failure to a range of cases."""
 
@@ -90,7 +91,7 @@ def _same_bits(got, ref, what: str) -> None:
 
 
 def kf_step(n: int = 3000, chunk: int = 1000, seed: int = 11, twin=None) -> dict:
-    """control/kfkernel.step on n states: x F^T + a g^T and F P F^T + Q for the dt and input of each. `twin(x, P, a, dt)`
+    """control/kfkernel.py `step` on n states: x F^T + a g^T and F P F^T + Q for the dt and input of each. `twin(x, P, a, dt)`
     (the numpy of tests/test_kfkernel.py, given only where it is exact: mirrors_accelerate) must give the same bits for every
     case: what makes a recorded golden a claim numpy has checked, not a blind --force-regen."""
     from control import kfkernel
@@ -296,6 +297,11 @@ def _sp_retarget(m: Mix, x, v, braking: bool):
     return tgt, braking or (_sp_moving(v) and sum(v[k] * (tgt[k] - x[k]) for k in range(6)) < 0)
 
 
+def _sp_over(J, v) -> float:
+    """The fastest crank rate in units of the ceiling, |J v|∞ / W, summed in a fixed order (the kernel's `over` to within its own sum order)."""
+    return max(abs(((J[i][0] * v[0] + J[i][1] * v[1]) + (J[i][2] * v[2] + J[i][3] * v[3])) + (J[i][4] * v[4] + J[i][5] * v[5])) for i in range(6)) / SP_W
+
+
 def _sp_check(twin, j: int, got, args) -> None:
     xr, vr = twin(*args)
     _same_bits(got[0], xr, f"x, tick {j}")
@@ -303,9 +309,9 @@ def _sp_check(twin, j: int, got, args) -> None:
 
 
 def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None) -> dict:
-    """host/rules/setpoint_kernel.step ticked `ticks` times along targets that change every ~150 ticks (a flip sets `braking`
+    """host/rules/setpoint_kernel.py `step` ticked `ticks` times along targets that change every ~150 ticks (a flip sets `braking`
     as StreamFilter.set does), the budget refreshed every ~7 ticks. Stats: ticks whose speed was over the cap (the braking
-    branch), ticks on the brake threshold (|over − 1| < 1e-9: the coin the summation order used to flip), ticks flagged braking.
+    branch), ticks on the brake threshold (|over − 1| < 1e-9, `over` from `_sp_over`: the coin the summation order flips), ticks flagged braking.
     `twin(x, v, target, J, (A, V, VA, room), y, dt, braking)` -> (x, v) in numpy (tests/test_setpoint_kernel.py, given only where it
     is exact: mirrors_accelerate) must give the same bits as the kernel on every tick."""
     from host.rules import setpoint_kernel as kern
@@ -314,7 +320,7 @@ def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None
     J, P, parts = _sp_pack(m)
     y = _sp_catch_up(m)
     x, v, tgt = np.zeros(N), np.zeros(N), np.zeros(N)
-    S, d = np.empty(kern.SCRATCH), np.empty(N)
+    S = np.empty(kern.SCRATCH)
     out, digests, stats, braking = [], [], {"over": 0, "knife": 0, "braking": 0}, False
     for j in range(ticks):
         if j % 150 == 0:
@@ -322,7 +328,7 @@ def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None
         if j % 7 == 0:
             J, P, parts = _sp_pack(m, J)
         dt = 1.0 / 800.0 if m.u() < 0.8 else m.span(1e-4, 1e-2)
-        over = 1.0 / kern._fit(P, v, SP_W, np.inf, d)
+        over = _sp_over(J, v)
         stats["over"] += over > 1.0
         stats["knife"] += abs(over - 1.0) < 1e-9
         stats["braking"] += braking

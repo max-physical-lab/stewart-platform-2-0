@@ -8,10 +8,7 @@ Tests are of three kinds, and this module is what the second and the third use:
   (b) "behaviour unchanged": same-process A/B (kernel vs reference, before vs after) bit for bit; a
       kernel that mirrors Accelerate's order asserts exact where `mirrors_accelerate()` and <= N ulp
       elsewhere;
-  (c) golden regressions (trace digests): tests/goldens.py, stored under tests/goldens/<key()>/;
-  (c') the same, one record for every platform (tests/goldens/shared/, golden(..., shared=True)): only for a kernel that calls
-      no libm, BLAS or LAPACK, on inputs built from IEEE + - * / sqrt (tests/kernel_inputs.py). The numpy twin that proves the
-      record is true runs only where `mirrors_accelerate()`.
+  (c) golden regressions (trace digests): tests/goldens.py, stored under tests/goldens/<key()>/.
 
 `key()` is also recorded in every generated asset's provenance (source/provenance.py); staleness
 checks keep hashing inputs only.
@@ -47,16 +44,9 @@ def fingerprint() -> dict:
     import numba
     import numpy as np
 
-    return {
-        "os": sys.platform,
-        "arch": _py.machine().lower(),
-        "blas": _blas(),
-        "numpy": np.__version__,
-        "numba": numba.__version__,
-        "llvmlite": llvmlite.__version__,
-        "mujoco": mujoco.__version__,
-        "python": _py.python_version(),
-    }
+    return {"os": sys.platform, "arch": _py.machine().lower(), "blas": _blas(),
+            "numpy": np.__version__, "numba": numba.__version__, "llvmlite": llvmlite.__version__,
+            "mujoco": mujoco.__version__, "python": _py.python_version()}
 
 
 def key() -> str:
