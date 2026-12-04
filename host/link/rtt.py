@@ -19,11 +19,11 @@ without a witness a count-based source had 1,500 of 1,999 samples one period off
 
 from __future__ import annotations
 
-import math
 import threading
 from collections import deque
 
 from host.base.rate import FIRMWARE_HZ
+from host.clock.latency import summary
 
 RES_S = 1 / FIRMWARE_HZ  # the STATUS period: the resolution of one sample (the G474 reports at its fixed 800 Hz tick)
 KEEP = 512  # samples kept for the rolling percentiles
@@ -35,17 +35,8 @@ def _ahead(a: int, b: int) -> bool:
     return 0 < ((a - b) & 0xFFFF) < 0x8000
 
 
-def _pct(xs: list[float], p: float) -> float:
-    """Nearest-rank percentile of a non-empty sorted list."""
-    return xs[max(0, math.ceil(p / 100 * len(xs)) - 1)]
-
-
 def _summary(xs: list[float]) -> dict:
-    if not xs:
-        return {"n": 0, "p50_ms": None, "p99_ms": None, "max_ms": None, "res_ms": round(RES_S * 1e3, 2)}
-    xs = sorted(xs)
-    return {"n": len(xs), "p50_ms": round(_pct(xs, 50) * 1e3, 2), "p99_ms": round(_pct(xs, 99) * 1e3, 2),
-            "max_ms": round(xs[-1] * 1e3, 2), "res_ms": round(RES_S * 1e3, 2)}
+    return summary(xs, RES_S)
 
 
 class AckRtt:
@@ -118,5 +109,12 @@ class Rtt:
 
     def fields(self) -> dict:
         a = self.ack.summary()
-        return {"rtt_n": a["n"], "rtt_p50_ms": a["p50_ms"], "rtt_p99_ms": a["p99_ms"], "rtt_max_ms": a["max_ms"],
-                "rtt_res_ms": round(RES_S * 1e3, 2), "rtt_dropped": self.ack.dropped, "rtt_crc_frames": self.crc_frames}
+        return {
+            "rtt_n": a["n"],
+            "rtt_p50_ms": a["p50_ms"],
+            "rtt_p99_ms": a["p99_ms"],
+            "rtt_max_ms": a["max_ms"],
+            "rtt_res_ms": round(RES_S * 1e3, 2),
+            "rtt_dropped": self.ack.dropped,
+            "rtt_crc_frames": self.crc_frames,
+        }

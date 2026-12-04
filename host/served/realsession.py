@@ -126,6 +126,7 @@ class Session:
                 if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                     machine.adoptable = frozenset()
             s = cls(machine, calib, clock, log, emulator, rate, ball)
+            machine.hear(s.host.latency)
             s.calib_path = calib_path
             s._twin, s.geom = twin, geom
             s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)

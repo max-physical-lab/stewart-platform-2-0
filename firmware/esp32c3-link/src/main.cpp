@@ -3,7 +3,7 @@
 //
 // Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
 // host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
-//   ping           pong <up_ms>
+//   ping           pong <up_ms> <us>   (us: the ESP clock mod 1 s, as an imu line's last field)
 //   status         tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
 //   rate <hz>      heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
 //   pad <n>        n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
@@ -11,7 +11,7 @@
 //   reboot         `rebooting`, then a restart
 //   counts         imu=<stream samples taken> skipped=<stream slots skipped> drop_imu=<samples not sent: no TX room> drop_ans=<answers not sent>
 //   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
-//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t` (t/340 + 36.53 = degC; the scales: imu cfg), or `imu none (…)`
+//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t us` (t/340 + 36.53 = degC; the scales: imu cfg; us: when it was read, ESP µs mod 1 s), or `imu none (…)`
 //   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
 //   imu cfg <a> <g> <dlpf>  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), filter 0-6
 //   imu id         its WHO_AM_I        i2c scan   the addresses that acknowledge
@@ -52,7 +52,7 @@ static bool link_line(const char *body) {
 static void command(const char *c, bool from_link, char *out, size_t cap) {
     unsigned long v;
     if (strcmp(c, "ping") == 0) {
-        snprintf(out, cap, "pong %lu", (unsigned long)millis());
+        snprintf(out, cap, "pong %lu %06lu", (unsigned long)millis(), (unsigned long)(micros() % 1000000UL));
         return;
     }
     if (strcmp(c, "status") == 0) {

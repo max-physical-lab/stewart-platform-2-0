@@ -44,6 +44,7 @@ from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
 from kin.lash import crank_ik
 
+from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
 from host.rules.level import ramp
@@ -159,6 +160,7 @@ class Host:
         self.unsolved = 0  # solves in a row that found no pose
         self.clocks = Clocks(const("RISE"), const("PLAY_REBASE"))  # the devices' clocks → the host's; "g474": its reads' stamps
         self.sync = self.clocks["g474"]
+        self.latency = LatencyMeter(self.clocks)  # each stream's arrival − its stamp mapped (the G474's STATUS here; the ESP's lines: realesp.Heard)
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
@@ -191,7 +193,7 @@ class Host:
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
-        self.sync.sample(t, status.now, status.off)
+        self.latency.heard("status", "g474", status.now, t, status.off)
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.t = t
         was, self.power = self.power, status.state

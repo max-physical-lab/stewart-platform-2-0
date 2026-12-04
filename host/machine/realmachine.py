@@ -383,6 +383,10 @@ class RealMachine:
         """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""
         return espflash.flash(self.link, image)
 
+    def hear(self, meter) -> None:
+        """The ESP's stamped lines and its pings into `meter` (host/clock/latency.py LatencyMeter: the session host's), as they come."""
+        self.link.on_aux = realesp.Heard(meter)
+
     def esp_lines(self, n: int = 20) -> list[dict]:
         """The ESP's last `n` lines, whenever they came (realesp.recent)."""
         return realesp.recent(self.link, n)

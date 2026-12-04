@@ -49,6 +49,7 @@ static const char *chip(uint8_t who) {  // WHO_AM_I: the register map read here 
 }
 
 static void sample(char *out, size_t cap) {
+    uint32_t at = micros();  // the read's start: the sample's time on the ESP clock (its last field, mod 1 s: the line stays within 60)
     uint8_t b[14];
     int16_t v[7];
     for (int tries = 0;; tries++) {
@@ -66,7 +67,7 @@ static void sample(char *out, size_t cap) {
         if (!zero || tries) break;
         awake = false;  // (asleep: woken once more)
     }
-    snprintf(out, cap, "imu %d %d %d %d %d %d %d", v[0], v[1], v[2], v[4], v[5], v[6], v[3]);
+    snprintf(out, cap, "imu %d %d %d %d %d %d %d %06lu", v[0], v[1], v[2], v[4], v[5], v[6], v[3], (unsigned long)(at % 1000000UL));
 }
 
 void imu_begin() {
