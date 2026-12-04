@@ -9,7 +9,8 @@ static const int PIN_SDA = 21, PIN_SCL = 0;  // (GPIO21 is also the ROM's boot-l
 static const uint8_t MPU = 0x68;
 static const uint32_t RATE_MAX = 500;  // samples/s a stream may ask: a sample is 14 bytes at 400 kHz (~0.4 ms) and a ~50-byte line
 static uint32_t rate_hz, next_us;
-static uint8_t afs, gfs, dlpf;  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
+static uint8_t afs, gfs, dlpf;
+static bool awake;  // woken and its ranges set since the last failure  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
 
 static bool put(uint8_t reg, uint8_t v) {
     Wire.beginTransmission(MPU);
@@ -27,21 +28,42 @@ static int get(uint8_t reg, uint8_t *b, uint8_t n) {  // 0, or an error word
     return 0;
 }
 
-// awake with the ranges asked (a power-cycle of the sensor alone puts it back asleep at ±2 g, ±250 dps: each sample sets them again)
-static bool wake() { return put(0x6B, 0x01) && put(0x1A, dlpf) && put(0x1B, (uint8_t)(gfs << 3)) && put(0x1C, (uint8_t)(afs << 3)); }
+// awake with the ranges asked, then a wait for its first sample (bench 2026-12-04: read at once, all seven words were 0). A power-cycle of
+// the sensor alone puts it back asleep at its defaults: a sample of all zeros (temperature included) wakes it again
+static bool wake() {
+    awake = put(0x6B, 0x01) && put(0x1A, dlpf) && put(0x1B, (uint8_t)(gfs << 3)) && put(0x1C, (uint8_t)(afs << 3));
+    if (awake) delay(30);  // ms: past the gyro clock's start-up and one sample at the slowest filter (dlpf 6: 19 ms delay)
+    return awake;
+}
+
+static const char *chip(uint8_t who) {  // WHO_AM_I: the register map read here (0x3B..0x48) is the same across this family
+    switch (who) {
+        case 0x68: return "mpu6050";
+        case 0x70: return "mpu6500";
+        case 0x71: return "mpu9250";
+        case 0x73: return "mpu9255";
+        default: return "unknown (mpu6500-family map assumed)";
+    }
+}
 
 static void sample(char *out, size_t cap) {
     uint8_t b[14];
-    if (!wake()) {
-        snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
-        return;
-    }
-    if (get(0x3B, b, 14)) {
-        snprintf(out, cap, "imu none (short read)");
-        return;
-    }
     int16_t v[7];
-    for (int i = 0; i < 7; i++) v[i] = (int16_t)((b[2 * i] << 8) | b[2 * i + 1]);
+    for (int tries = 0;; tries++) {
+        if (!awake && !wake()) {
+            snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
+            return;
+        }
+        if (get(0x3B, b, 14)) {
+            awake = false;
+            snprintf(out, cap, "imu none (short read)");
+            return;
+        }
+        bool zero = true;
+        for (int i = 0; i < 7; i++) zero &= (v[i] = (int16_t)((b[2 * i] << 8) | b[2 * i + 1])) == 0;
+        if (!zero || tries) break;
+        awake = false;  // (asleep: woken once more)
+    }
     snprintf(out, cap, "imu %d %d %d %d %d %d %d", v[0], v[1], v[2], v[4], v[5], v[6], v[3]);
 }
 
@@ -59,12 +81,13 @@ bool imu_command(const char *c, char *out, size_t cap) {
     } else if (strcmp(c, "imu id") == 0) {
         uint8_t who = 0;
         if (get(0x75, &who, 1)) snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
-        else snprintf(out, cap, "imu id 0x%02x%s", who, who == 0x68 ? " mpu6050" : " (not an mpu6050)");
+        else snprintf(out, cap, "imu id 0x%02x %s", who, chip(who));
     } else if (sscanf(c, "imu cfg %lu %lu %lu", &a, &g, &f) == 3) {
         if (a > 3 || g > 3 || f > 6) {
             snprintf(out, cap, "? imu cfg <accel 0-3> <gyro 0-3> <dlpf 0-6>");
         } else {
             afs = (uint8_t)a, gfs = (uint8_t)g, dlpf = (uint8_t)f;
+            awake = false;
             if (!wake()) snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
             else snprintf(out, cap, "ok imu accel=%dg gyro=%ddps dlpf=%u", 2 << afs, 250 << gfs, dlpf);
         }

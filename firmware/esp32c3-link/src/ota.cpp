@@ -40,9 +40,9 @@ static void data(const char *c, char *out, size_t cap) {
     uint8_t b[OTA_LINE_BYTES];
     uint32_t off;
     int n = ota_data_line(c, &off, b, sizeof b);
-    if (!active || n < 0) {
-        snprintf(out, cap, "ota err %s", active ? "bad data line" : "no update begun");
-    } else if (off != got || got + (uint32_t)n > want) {  // a line lost or out of order: say where we are; the host goes back there
+    if (!active) {
+        snprintf(out, cap, "ota err no update begun");
+    } else if (n < 0 || off != got || got + (uint32_t)n > want) {  // a line cut, lost or out of order: say where we are; the host goes back there
         snprintf(out, cap, "K%06lx", (unsigned long)got);
     } else if (Update.write(b, (size_t)n) != (size_t)n) {
         snprintf(out, cap, "ota err write: %.40s", Update.errorString());

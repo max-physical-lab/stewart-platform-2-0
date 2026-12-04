@@ -96,6 +96,7 @@ static void send_line(uint32_t now) {
 }
 
 void setup() {
+    Serial.setRxBufferSize(4096);  // (a USB-fed update's lines: the default 256 B cut them)
     ota_begin();  // (first: an image on probation has its deadline running before anything else can hang)
 #ifdef OTA_TEST_BOOT  // the rollback's bench test images (platformio.ini env:rollback-crash, env:rollback-hang): never fit to run
     if (OTA_TEST_BOOT == 1) abort();
