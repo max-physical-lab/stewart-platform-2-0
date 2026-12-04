@@ -17,7 +17,7 @@ from control.estimator import BallKF, KFSpec, ball_accel
 from core.units import G_MM
 from kin.crank import pose_rotation
 from source.float_env import mirrors_accelerate
-from tests.kernel_inputs import kf_replay, kf_step
+from tests.kernel_inputs import KF_A2, KF_BW2, KF_DIAG, kf_replay, kf_step
 
 ULP = 0 if mirrors_accelerate() else 8
 
@@ -65,6 +65,13 @@ def test_the_step_is_numpys():
 def _twin():
     kf = BallKF(0.4, KFSpec())
     return lambda x, P, a, dt: _numpy_step(kf, x, P, a, dt)
+
+
+def test_the_golden_inputs_are_the_filters_defaults():
+    """tests/kernel_inputs.py writes KFSpec's numbers out (it must not build a filter); a changed default moves them here, loudly."""
+    s = KFSpec()
+    assert (s.accel**2, s.bias_walk**2) == (KF_A2, KF_BW2)
+    assert (s.meas_mm**2, s.v0**2, s.b0**2) == KF_DIAG
 
 
 def test_the_step_is_pinned_on_every_platform(golden):

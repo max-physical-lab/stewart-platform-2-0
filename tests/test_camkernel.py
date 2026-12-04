@@ -2,13 +2,19 @@
 reference: the camera model of hw/camera.py's docstring, step by step), on balls all over the image above plates tilted
 every way: the same pixel, diameter and points, bit for bit on this Mac's numpy (tests/floatcmp.py; elsewhere a forward-error
 bound: the iteration contracts, so a few ulp of the pixel's scale). A strided plate normal (a C-ordered rotation's column) sums
-in another order than a contiguous one, and R.T @ is numpy's dgemv (an fma chain) on a C-ordered R: both layouts are checked."""
+in another order than a contiguous one, and R.T @ is numpy's dgemv (an fma chain) on a C-ordered R: both layouts are checked.
+
+The kernels call no libm (sqrt only), so their output is the same bits on every platform: one shared golden
+(tests/goldens/shared/, tests/kernel_inputs.py: cam_run) pins it everywhere, recorded only after this numpy agreed bit for bit on
+those very inputs (where it is exact: source/float_env.py mirrors_accelerate)."""
 
 import numpy as np
 
 from hw.camera import Camera
 from kin.crank import pose_rotation
+from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
+from tests.kernel_inputs import cam_run
 
 
 def _unit(v):
@@ -60,8 +66,7 @@ def test_the_kernels_pixel_and_diameter_are_numpys(rig_json):
         p = cam.center + np.array([*rng.uniform(-120, 120, 2), cam.plate_top + rng.uniform(5, 400)])
         px, x = _project(cam, p, R), cam.center + rng.uniform(-30, 30, 3)
         d = _diameter(cam, p, R, 20.0, px)
-        got.append([*cam.project(p, R), cam.diameter(p, R, 20.0, px), *cam.point(px, d, 20.0, R),
-                    *cam.backproject(px, R, x, 20.0)])
+        got.append([*cam.project(p, R), cam.diameter(p, R, 20.0, px), *cam.point(px, d, 20.0, R), *cam.backproject(px, R, x, 20.0)])
         ref.append([*px, d, *_point(cam, px, d, 20.0, R), *_backproject(cam, px, R, x, 20.0)])
     got, ref = np.array(got), np.array(ref)
     assert np.isfinite(ref).all()
@@ -77,3 +82,26 @@ def test_a_shifted_camera_moves_every_pixel_by_its_offset(rig_json):
     assert np.allclose(spx - px, pp, atol=1e-9)
     assert np.allclose(sh.backproject(spx, R, cam.center, 60.0), cam.backproject(px, R, cam.center, 60.0), atol=1e-9)
     assert np.allclose(sh.K[:2, 2], [cam.cx + pp[0], cam.cy + pp[1]]) and cam.cx == cam.w / 2
+
+
+def _stub(c):
+    """A Camera with the case's numbers and none of its constructor (tan): what the numpy above reads."""
+    cam = object.__new__(Camera)
+    cam.eye, cam.dir, cam.right, cam.up = c["eye"], c["dirv"], c["right"], c["up"]
+    cam.cx, cam.cy, cam.f, cam.n = c["w2"], c["h2"], c["f"], c["idx"]
+    cam.cover_n, cam.cover_t, cam.plate_t, cam.plate_top = c["cover_n"], c["cover_t"], c["plate_t"], c["plate_top"]
+    return cam
+
+
+def _twin(c, R):
+    cam = _stub(c)
+    px = _project(cam, c["p"], R)
+    d = _diameter(cam, c["p"], R, c["radius"], px)
+    return px, d, _point(cam, px, d, c["radius"], R), _backproject(cam, px, R, c["x"], c["height"])
+
+
+def test_the_kernels_are_pinned_on_every_platform(golden):
+    """The kernels' outputs are one record for every platform; where numpy is exact it agrees on each case first."""
+    got = cam_run(twin=_twin if mirrors_accelerate() else None)
+    assert got["n"] == 4000  # 2000 cases, a C- and an F-ordered plate each
+    golden("cam", got, shared=True)

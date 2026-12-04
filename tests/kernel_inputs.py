@@ -69,13 +69,13 @@ def _cross(a, b):
 # ---------------------------------------------------------------- control/kfkernel.py
 
 KF_A2, KF_BW2 = 1000.0 * 1000.0, 50.0 * 50.0  # KFSpec's accel², bias_walk²
-_KF_DIAG = (0.5 * 0.5, 500.0 * 500.0, 300.0 * 300.0)  # the first frame's P: meas_mm², v0², b0²
+KF_DIAG = (0.5 * 0.5, 500.0 * 500.0, 300.0 * 300.0)  # the first frame's P: meas_mm², v0², b0²
 
 
 def _kf_state(m: Mix):
     x = np.array([[m.span(-0.5, 0.5) * s for s in (200.0, 1000.0, 100.0)] for _ in range(2)])
     if m.u() < 0.2:
-        P = np.diag(_KF_DIAG)
+        P = np.diag(KF_DIAG)
     else:
         sc = (m.span(0.1, 300.0), m.span(0.1, 300.0), m.span(0.1, 300.0))
         L = [[m.span(-1.0, 1.0) * sc[j] for j in range(3)] for _ in range(3)]
@@ -185,9 +185,11 @@ def cam_cases(n: int = 2000, seed: int = 21):
         }
 
 
-def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21) -> dict:
+def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
     """hw/camkernel project, diameter, point and backproject on n cases, the plate rotation C-ordered (its normal
-    column strided) and F-ordered (contiguous): both layouts sum in another order."""
+    column strided) and F-ordered (contiguous): both layouts sum in another order. `twin(case, R)` -> (px, d, point,
+    backprojection) from numpy (tests/test_camkernel.py, given only where it is exact: mirrors_accelerate) must give the same
+    bits as the kernels for every case."""
     from hw import camkernel as ck
 
     out, digests, cases = [], [], 0
@@ -241,6 +243,9 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21) -> dict:
                 bool(R.flags.c_contiguous),
                 np.empty(3),
             ).copy()
+            if twin is not None:
+                for k, (got, ref) in enumerate(zip((px, np.array([d]), pt, bp), twin(c, R), strict=True)):
+                    _same_bits(got, np.asarray(ref, dtype=float).reshape(got.shape), f"{('pixel', 'diameter', 'point', 'backprojection')[k]}, case {i}, {'F' if R.flags.f_contiguous else 'C'}-ordered")
             out += [px, np.array([d]), pt, bp]
             cases += 1
         if (i + 1) % chunk == 0 or i + 1 == n:
