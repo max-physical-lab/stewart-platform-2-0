@@ -50,10 +50,14 @@ def test_the_cad_puts_the_imu_at_the_rim_beside_legs_4_and_5_its_board_radial(mo
 
 
 def test_a_line_reads_in_g_rad_s_and_its_range():
-    f, w, temp, s = IM.parse("imu 17016 -648 2816 131 0 -131 0 0012345")
+    got = IM.parse("imu 17016 -648 2816 131 0 -131 0 0012345")
+    assert got is not None
+    f, w, temp, s = got
     assert f == pytest.approx([17016 / 16384, -648 / 16384, 2816 / 16384])
     assert w == pytest.approx(np.radians([1.0, 0.0, -1.0]), rel=1e-3) and temp == pytest.approx(21.0) and s == pytest.approx(0.12345)
-    f4, w5, _, _ = IM.parse("imu 8192 0 0 131 0 0 0 0000000", IM.Range(1, 1, 2))
+    got = IM.parse("imu 8192 0 0 131 0 0 0 0000000", IM.Range(1, 1, 2))
+    assert got is not None
+    f4, w5, _, _ = got
     assert f4[0] == pytest.approx(1.0) and np.degrees(w5[0]) == pytest.approx(2.0, rel=1e-3)
     assert IM.parse("imu none (no ack at 0x68)") is None and IM.parse("imu 1 2 3 4 5 6 7 123") is None
     assert IM.parse_cfg("ok imu accel=4g gyro=500dps dlpf=2") == IM.Range(1, 1, 2)

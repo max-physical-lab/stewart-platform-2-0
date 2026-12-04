@@ -411,7 +411,7 @@ def _core() -> Any:
     from host.link import wire
     from host.link.linkcore import LinkCore
 
-    core = object.__new__(LinkCore)
+    core: Any = object.__new__(LinkCore)  # (a LinkCore with only the turn tracker's state)
     core.jumps, core._turn_q, core._turn_gap = 0, [None] * wire.N, [False] * wire.N
     core.log = cast(Any, SimpleNamespace(add=lambda *a, **k: None))
     return core

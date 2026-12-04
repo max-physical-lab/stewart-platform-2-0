@@ -78,7 +78,7 @@ def test_an_imu_stream_above_what_the_g474_carries_is_refused_before_anything_is
     with pytest.raises(ValueError, match="#333"):
         realesp.send(None, f"imu {realesp.IMU_RATE_MAX + 1}", 0.5)  # type: ignore[arg-type]  (refused before the link is touched)
     with pytest.raises(AttributeError):  # (at the cap it goes on to the link: None here)
-        realesp.send(None, f"imu {realesp.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]
+        realesp.send(None, f"imu {realesp.IMU_RATE_MAX}", 0.5)  # type: ignore[arg-type]  (a link the cap is reached before)
 
 
 @pytest.fixture(scope="module")

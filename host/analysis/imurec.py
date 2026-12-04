@@ -169,7 +169,7 @@ def motions(c, name: str, out: Path, log=print) -> str:
     return "done"
 
 
-def main() -> None:
+def _args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("step", choices=("record",))
     ap.add_argument("name")
@@ -178,7 +178,46 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
     ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
-    a = ap.parse_args()
+    return ap.parse_args()
+
+
+def _campaign(c, a: argparse.Namespace, rows: list[dict], d: Path) -> str:
+    """The stream on, Enable, the holds, the motions, home and Release: how it ended. Raises what the hub raised (main stops the drives)."""
+    with Tap(c, d) as tap:
+        esp(c, f"imu {RATE}")
+        if _state(c) != "on":
+            c.power("enable", timeout=20)
+            time.sleep(1.0)
+        log = lambda s: print(s, flush=True)
+        ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
+        if ended == "done":
+            _go(c, home_pose())
+            ended = motions(c, a.name, d / "motions.jsonl", log)
+        if ended == "done":
+            _go(c, home_pose())
+            _go(c, np.zeros(6))
+            time.sleep(1.0)
+            c.power("release", timeout=20)
+        time.sleep(2 * POLL)
+    return ended + f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
+
+
+def _close(c, ended: str) -> str:
+    """On every way out: the stream off (left on it fills the link's log), and a campaign that stopped has the drives stopped and held."""
+    try:
+        esp(c, "imu 0")
+    except Exception as e:  # noqa: BLE001 written into the record's end
+        ended += f"; imu 0 not sent: {type(e).__name__}: {e}"
+    if ended.startswith("stopped"):
+        try:
+            c.power("stop", timeout=10)
+        except Exception as e:  # noqa: BLE001 a stop that fails is written into the record's end
+            ended += f"; the stop not confirmed: {type(e).__name__}: {e}"
+    return ended
+
+
+def main() -> None:
+    a = _args()
     rows = plan(a.holds, a.seed)
     if a.plan:
         json.dump({"holds": rows, "motions": MOTIONS}, sys.stdout, indent=1)
@@ -200,36 +239,12 @@ def main() -> None:
     (d / "header.json").write_text(json.dumps(header, indent=1))
     ended = "stopped: did not start"
     try:
-        with Tap(c, d) as tap:
-            esp(c, f"imu {RATE}")
-            if _state(c) != "on":
-                c.power("enable", timeout=20)
-                time.sleep(1.0)
-            log = lambda s: print(s, flush=True)
-            ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
-            if ended == "done":
-                _go(c, home_pose())
-                ended = motions(c, a.name, d / "motions.jsonl", log)
-            if ended == "done":
-                _go(c, home_pose())
-                _go(c, np.zeros(6))
-                time.sleep(1.0)
-                c.power("release", timeout=20)
-            time.sleep(2 * POLL)
-        ended += f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
+        ended = _campaign(c, a, rows, d)
     except BaseException as e:  # (anything raised: the drives stopped and held, a person decides)
         ended = f"stopped: {type(e).__name__}: {e}"
         raise
     finally:
-        try:
-            esp(c, "imu 0")  # (on every way out: a stream left on fills the link's log at 1 kHz)
-        except Exception as e:  # noqa: BLE001 written into the record's end
-            ended += f"; imu 0 not sent: {type(e).__name__}: {e}"
-        if ended.startswith("stopped"):
-            try:
-                c.power("stop", timeout=10)
-            except Exception as e:  # noqa: BLE001 a stop that fails is written into the record's end
-                ended += f"; the stop not confirmed: {type(e).__name__}: {e}"
+        ended = _close(c, ended)
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
 
