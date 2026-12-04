@@ -128,7 +128,7 @@ def test_every_file_the_lane_sources_is_in_the_hand_over_loop():
 @pytest.mark.parametrize("stale", [*SOURCED, None])
 def test_a_stale_copy_of_any_file_the_lane_runs_hands_over_to_main(tmp_path, stale):
     """A branch's tools/ beside main's: each file marks which lane.sh ran. Any of lane.sh and the files it sources differing from main's
-    hands the job over to main's lane.sh; identical copies run where they are."""
+    hands the job over to main's lane.sh, saying so; identical copies run where they are."""
     mark = tmp_path / "mark"
     main, branch = tmp_path / "project" / "max-physical-lab" / "stewart-platform-2-0" / "tools", tmp_path / "branch"
     for d in (main, branch):
@@ -146,3 +146,5 @@ def test_a_stale_copy_of_any_file_the_lane_runs_hands_over_to_main(tmp_path, sta
     ran = mark.read_text().split()
     assert (str(main / "lane.sh") in ran) == (stale is not None), ran
     assert ran[0] == str(branch / "lane.sh")
+    said = f"lane: {stale} differs from the main checkout's; running {main / 'lane.sh'}"
+    assert (said in r.stderr) == (stale is not None), r.stderr  # the hand-over is said, never silent (issue #314)

@@ -54,7 +54,11 @@ set -u
 _main=$HOME/project/max-physical-lab/stewart-platform-2-0/tools
 if [ -z "${SP2_LANE_MAIN:-}" ]; then  # (lane.sh, and the files it sources: any of them differing hands over)
   for _f in lane.sh lane-mem.sh plat.sh lane-lib.sh lockf.sh; do
-    if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"; fi
+    if [ -f "$_main/$_f" ] && ! cmp -s "$_main/$_f" "$(dirname "$0")/$_f"; then
+      # said, never silent (issue #314): the run executes the main checkout's lane, not the one this worktree shows
+      echo "lane: $_f differs from the main checkout's; running $_main/lane.sh (fast-forward the main checkout to run this one)" >&2
+      SP2_LANE_MAIN=1 exec sh "$_main/lane.sh" "$@"
+    fi
   done
 fi
 . "$(dirname "$0")/plat.sh"  # ncpu, memgb: one spelling on Darwin and Linux

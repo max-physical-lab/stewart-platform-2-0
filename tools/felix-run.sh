@@ -82,7 +82,7 @@ main() {
   # felix main fast-forwarded from origin/main (clean, on main only; every commit is pushed there. It used to fetch oscar's main,
   # a person's checkout that never moves: felix main sat at the plan's base for a day and lane.sh's hand-over ran its old tools),
   # then the commit: from oscar
-  # by its sha (git's v2 protocol serves any sha), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
+  # by its sha (served while a ref here holds it, below), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
   # Never FETCH_HEAD (11-30: runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
   # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
@@ -96,10 +96,16 @@ main() {
   # Run worktrees a killed run left behind: felix-gc.sh sweeps them, with its one rule (a worktree goes only when no process holds it and its
   # job is neither running nor has uncollected outputs; tools/felix-gc.sh job_busy). The inline sweep this replaced deleted uncollected outputs.
   sh "$(dirname "$0")/felix-gc.sh" >/dev/null 2>&1 || :
+  # upload-pack serves a sha only when a ref reaches it, and a commit held only by a detached worktree HEAD is reached by none (issue #313):
+  # a ref here holds it for the fetch, and goes as soon as the fetch is done
+  hold=
+  if [ "$target_name" = felix ] && git update-ref "refs/runs/$id/out" "$ref" 2>/dev/null; then hold=refs/runs/$id/out; fi
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
-    && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" \
-    || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
+    && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules"
+  fetched=$?
+  [ -z "$hold" ] || git update-ref -d "$hold" 2>/dev/null || :
+  [ "$fetched" = 0 ] || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
 
   assets_
   ins_sha=  # the digest of each shipped input, as shipped: a rerun ships the same bytes or refuses (rerun_main)
