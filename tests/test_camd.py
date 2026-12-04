@@ -70,7 +70,7 @@ def test_grab_failure_reports_dead_and_exits():
 def test_status_counts_the_corners_that_are_printed():
     from vision.plate import PLATE_TARGET
 
-    assert camd.Camd(lambda p: FakeSrc(), PLATE_TARGET).health()["of"] == 144  # a plate board prints 144 of its 289 corners
+    assert camd.Camd(lambda p: FakeSrc(), PLATE_TARGET).health()["of"] == 137  # a plate board prints 137 of its 289 corners
     assert camd.Camd(lambda p: FakeSrc(), Target()).health()["of"] == 88
 
 

@@ -21,7 +21,7 @@ from hw.camera import Frame
 from vision.plate import PLATE_TARGET
 from vision.target import nominal
 
-BOARD = PLATE_TARGET  # the board camd tracks (vision/plate.py: 18×18 squares of 15 mm, 289 inner corners, 144 of them on the print): the one source of the layout
+BOARD = PLATE_TARGET  # the board camd tracks (vision/plate.py: 18×18 squares of 15 mm, 289 inner corners, 137 of them on the print): the one source of the layout
 MARKS = nominal(BOARD, 0.0, 0.0)[:, :2]  # (N_IDS, 2) plate-frame mm of each corner at the nominal placement (corner i = ChArUco id i)
 N_IDS = len(MARKS)
 USABLE = BOARD.usable()  # (N_IDS,) bool: the corners that are printed (the others are never seen)
@@ -83,6 +83,8 @@ def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) 
     """The plate pose (mm, deg) whose corners best match px and its covariance (6 × 6, mm and deg): Gauss–Newton on the camera model,
     from `guess` (the setpoint will do). px (N, 2) may hold NaN for the corners not seen: only the finite coordinates count."""
     local = local_of(cam) if local is None else local
+    if len(px) != len(local):
+        raise ValueError(f"pose_from_pixels: {len(px)} pixel rows for {len(local)} corners (one board's ids on another's?)")
     x, y = np.asarray(guess, float).copy(), np.asarray(px, float).ravel()
     ok = np.isfinite(y)
     if ok.sum() < 6:

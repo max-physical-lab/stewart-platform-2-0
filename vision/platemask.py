@@ -48,7 +48,13 @@ def printed(target: Board) -> np.ndarray:
     i, j = np.meshgrid(np.arange(nx + 1), np.arange(ny + 1))
     xy = np.column_stack([i.ravel(), j.ravel()]) * target.square - target.size() / 2
     ok = inside(xy).reshape(ny + 1, nx + 1)
-    return ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:]
+    whole = ok[:-1, :-1] & ok[1:, :-1] & ok[:-1, 1:] & ok[1:, 1:]
+    x0, y0 = i[:-1, :-1] * target.square - target.size()[0] / 2, j[:-1, :-1] * target.square - target.size()[1] / 2  # each square's top-left corner
+    for hx, hy in HOLES:  # a hole can sit inside a square with all four corners clear of it: no ink within HOLE_KEEP of a hole's centre
+        dx = np.maximum.reduce([x0 - hx, np.zeros_like(x0), hx - (x0 + target.square)])
+        dy = np.maximum.reduce([y0 - hy, np.zeros_like(y0), hy - (y0 + target.square)])
+        whole &= np.hypot(dx, dy) >= HOLE_KEEP
+    return whole
 
 
 def valid(target: Board) -> np.ndarray:

@@ -262,7 +262,7 @@ class Camd:
                 "fps": round(self.n / max(time.monotonic() - self.t0, 1e-9), 1),
                 "frames": self.n,
                 "corners": corners,
-                "of": int(self.target.usable().sum()),  # the corners that are printed (a plate board prints 144 of its 289)
+                "of": int(self.target.usable().sum()),  # the corners that are printed (a plate board prints 137 of its 289)
                 "errors": self.errors,
                 "detections": self.seq,
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},

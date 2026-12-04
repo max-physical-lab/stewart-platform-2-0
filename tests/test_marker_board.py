@@ -11,7 +11,7 @@ from vision.target import nominal
 
 def test_the_marks_are_the_board_corners_from_its_single_source():
     t = M.BOARD  # the calibration plate's board (vision/plate.py)
-    assert M.N_IDS == len(t.corners()) == 289 and M.USABLE.sum() == 144 and (M.USABLE == t.usable()).all()
+    assert M.N_IDS == len(t.corners()) == 289 and M.USABLE.sum() == 137 and (M.USABLE == t.usable()).all()
     assert np.allclose(M.MARKS, nominal(t, 0.0, 0.0)[:, :2])
     assert np.allclose(M.MARKS + t.size() / 2, t.corners())  # corner i is ChArUco id i, the board centred on the plate
 

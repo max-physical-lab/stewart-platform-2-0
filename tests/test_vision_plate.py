@@ -67,7 +67,7 @@ def test_the_squares_printed_fit_the_plate_and_clear_the_holes():
         for j, i in zip(*np.nonzero(pr), strict=True):
             sq = np.array([[i, j], [i + 1, j], [i, j + 1], [i + 1, j + 1]]) * t.square - t.size() / 2
             assert np.linalg.norm(sq - h, axis=1).min() >= P.HOLE_KEEP - 1e-9
-    assert 130 <= v.sum() <= 160 and pr.sum() > 150  # (144 at 15 mm squares)
+    assert 130 <= v.sum() <= 145 and pr.sum() > 160  # (137 at 15 mm squares)
 
 
 def test_the_marker_ids_fit_the_dictionary_and_a_square_too_small_is_refused():
@@ -144,11 +144,11 @@ def test_the_a3_sheet_is_one_a3_page(tmp_path):
 
 
 def test_which_corners_exist_is_the_layouts_not_the_rulers():
-    """Target.usable(): all of a paper board's, the plate's printed 144; a print measured 0.3 % or 4 % big is the same layout (18x18, the same
+    """Target.usable(): all of a paper board's, the plate's printed 137; a print measured 0.3 % or 4 % big is the same layout (18x18, the same
     corners), only its scale differs: n and the mask come from the design square, never from the measured one."""
     assert Target().usable().all() and len(Target().usable()) == 88
     u = P.PLATE_TARGET.usable()
-    assert len(u) == 289 and u.sum() == 144 and (u == P.valid(P.PLATE_TARGET).ravel()).all() and not u.flags.writeable
+    assert len(u) == 289 and u.sum() == 137 and (u == P.valid(P.PLATE_TARGET).ravel()).all() and not u.flags.writeable
     for measured in (14.9, 15.05, 15.3, 15.625):
         t = P.plate_target(measured)
         assert t.squares == (18, 18) and t.square == measured and t.plate == P.SQUARE and (t.usable() == u).all(), measured
@@ -186,8 +186,8 @@ def test_the_pose_plan_counts_only_printed_corners(rig_json):
     cam = Camera(rig_json)
     vb = VisionBoard(rig_json, P.PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
     values = vb.zeros()
-    assert G.in_view(vb, values, np.zeros(6), 100, 20.0)  # a home view holds ~140 of the 144 printed corners
-    assert not G.in_view(vb, values, np.zeros(6), 145, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
+    assert G.in_view(vb, values, np.zeros(6), 100, 20.0)  # a home view holds 134 of the 137 printed corners
+    assert not G.in_view(vb, values, np.zeros(6), 138, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
 
 
 def test_a_recording_of_another_board_is_refused(tmp_path):

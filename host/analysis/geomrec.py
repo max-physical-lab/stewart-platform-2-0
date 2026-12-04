@@ -42,7 +42,7 @@ from core.rig import rig_of
 from host.cal import geomstore as GS
 from host.calrun.calreads import store
 
-MIN_SEEN = 0.8  # of the board's printed corners (70 of the paper board's 88, 115 of the plate's 144) in the image (20 px in from its edge) at the pose
+MIN_SEEN = 0.8  # of the board's printed corners (70 of the paper board's 88, 110 of the plate's 137) in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
 CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)
 REVERSED_MIN = 6  # poses per leg with its load on the other side than at home (about 4 of them train: host/cal/geomfit.py LASH_SEEN_MIN)
@@ -57,7 +57,7 @@ DIR = "geom"
 
 def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int | None = None, margin: float = 20.0, reversed_min: int = REVERSED_MIN, rho: float | None = None) -> np.ndarray:
     """(n, 6) poses in BOX (rho: a region's record, each pose at a uniform share of rho of the box's half widths from home, so that every
-    region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
+    region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners printed corners of (None: MIN_SEEN of the board's, `in_view`), and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
     those is kept first while a leg lacks them, the rest fill the others' places). In the order drawn."""
     from kin.lash import crank_ik, load  # lazy: defers numba
@@ -89,7 +89,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int | None 
             out.append(p)
             rev += other
     if len(out) < n:
-        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {min_corners} corners in view and the loads clear")
+        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {'enough' if min_corners is None else min_corners} corners in view and the loads clear")
     if (rev < reversed_min).any():
         raise ValueError(f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load on its other side (per leg {rev.tolist()})")
     return np.array(out)[rng.permutation(len(out))]  # (the reversed ones come last as drawn: a record stopped early had none, geom-1201f)

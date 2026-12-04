@@ -35,11 +35,11 @@ by PnP against the truth):
 **The board.** 18 × 18 squares of 15 mm centred on a corner (the plate's centre is a corner of the grid; 270 mm covers the Ø250 plate), only the squares
 whole inside the plate (`RIM` 1 mm from its edge, `HOLE_KEEP` from every hole) are printed; the rest of the sheet stays blank. A corner is
 **valid** when its four squares are printed (ChArUco needs the saddle); the detector's `minMarkers = 2` keeps only corners between two seen
-markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 289, 144 of them valid, 141 found in a home view (docs/process/479).
+markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 289, 137 of them valid (168 squares printed; `HOLE_KEEP` clears the six holes), 134 of them in a home view's image (141 were detected on the layout before the hole clearance: docs/process/479).
 
-    uv run python -m vision.plate [-o DIR] [--design 15]
+    uv run python -m vision.plate [-o DIR]
         plate_art.svg     the print: black on nothing, mm, origin the plate's centre, x right, y down, the face the camera sees
-        plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
+        plate_check.svg / plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
         plate_a3.pdf      A3 portrait, vector, 1:1: the artwork, grey cut lines, centre ticks, a 100 mm bar to measure the print
 """
 
@@ -219,7 +219,6 @@ def a3_pdf(target: Target, path: Path) -> None:
         ax.add_patch(Circle((cx + x, cy + y), HOLE_D / 2, fill=False, edgecolor="#888888", linewidth=0.3))
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # centre ticks outside the plate: join opposite ones to find the centre
         ax.plot([cx + dx * 129, cx + dx * 136], [cy + dy * 129, cy + dy * 136], color="black", lw=0.5)
-    ax.plot([cx - 15, cx + 15], [H - 38, H - 38], color="black", lw=0.5)  # the 100 mm bar
     ax.plot([cx - 50, cx + 50], [H - 30, H - 30], color="black", lw=0.8)
     for x in (cx - 50, cx + 50):
         ax.plot([x, x], [H - 33, H - 27], color="black", lw=0.8)
@@ -245,9 +244,8 @@ def a3_pdf(target: Target, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
-    ap.add_argument("--design", type=float, default=SQUARE, help="the layout's square, mm (the print is drawn at it; the --square of the fits is the one measured on the print)")
     a = ap.parse_args()
-    t = plate_target(a.design, a.design)
+    t = plate_target()
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "plate_art.svg").write_text(svg(t))
     (a.out / "plate_check.svg").write_text(svg(t, check=True))
