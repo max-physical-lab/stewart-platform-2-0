@@ -35,7 +35,7 @@ from core import paths
 from host.calrun.calreads import store
 from space.scene import home_pose
 
-from .geomrec import _go, _power, _space_refusal, _state, still
+from .geomrec import _go, _power, _space_refusal, _state, release, still
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
 HOME_EVERY = 6
@@ -197,7 +197,7 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], d: Path) -> str:
             _go(c, home_pose())
             _go(c, np.zeros(6))
             time.sleep(1.0)
-            c.power("release", timeout=20)
+            release(c)
         time.sleep(2 * POLL)
     return ended + f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
 

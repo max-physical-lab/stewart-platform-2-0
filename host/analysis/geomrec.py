@@ -273,6 +273,24 @@ def still(c, frames: int = FRAMES) -> dict:
             time.sleep(0.5)
 
 
+RELEASE_TRIES = 5  # a release the G474 refused for a leg whose last position read is past its 100 ms (a skipped read: leg 2 skips ~4/s on a
+# loaded bus, 12-05 e5-1205 stopped at pose 0 on it): asked again, 0.2 s apart; the G474 itself asks again for unknown legs
+
+
+def release(c) -> None:
+    """`power release`, asked again while the refusal is only a leg's late position read (`not known to be at rest`)."""
+    from host.client.api import Refused  # lazy: defers aiohttp
+
+    for k in range(RELEASE_TRIES):
+        try:
+            c.power("release", timeout=20)
+            return
+        except Refused as e:
+            if "not known to be at rest" not in str(e) or k == RELEASE_TRIES - 1:
+                raise
+            time.sleep(0.2)
+
+
 def _power(c) -> dict:
     """The frame's power block (state, drives, fault, clearable): what a stop names in full."""
     return dict(c.frame(fresh=True).get("host", {}).get("power") or {})
@@ -382,7 +400,7 @@ def main() -> None:
             _go(c, home_pose())
             _go(c, np.zeros(6))
             time.sleep(1.0)
-            c.power("release", timeout=20)
+            release(c)
     except BaseException as e:  # (anything the record or the way home raised: the drives stopped and held, a person decides)
         ended = f"stopped: {type(e).__name__}: {e}"
         raise

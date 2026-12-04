@@ -57,7 +57,7 @@ def _log(c, fh, k: int, phase: str, secs: float) -> None:
 
 def record(c, out: Path, log=print) -> str:
     """The poses (client `c` holds the lease, the machine on). -> how it ended: done | stopped: <why>."""
-    from host.analysis.geomrec import _go, _state  # lazy: numba (geomrec's fit; the certified Go to rest, the power state)
+    from host.analysis.geomrec import _go, _state, release  # lazy: numba (geomrec's fit; the certified Go, the power state, a release past a late read)
 
     out.mkdir(parents=True, exist_ok=True)
     home = np.asarray(home_pose(), float)
@@ -70,7 +70,7 @@ def record(c, out: Path, log=print) -> str:
                 _go(c, target)
                 time.sleep(SETTLE_S)
                 _log(c, fh, k, "on", BEFORE_S)
-                c.power("release", timeout=20)
+                release(c)
                 t_rel = time.time()
                 _log(c, fh, k, "released", HOLD_S)
             except Exception as e:  # noqa: BLE001 a step refused ends the record (what it has is kept)
