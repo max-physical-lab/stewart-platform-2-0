@@ -88,6 +88,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
 typedef struct { int bus; uint16_t id; uint8_t dlc; uint8_t d[8]; double t; } sa_out;
 #define SA_RING 16384
 #define SA_UP 65536
+#define SA_CHUNK 512 /* bytes one USB transfer takes (usb_cdc.c chunk) */
 
 typedef struct {
     fw_app app;
@@ -102,7 +103,7 @@ typedef struct {
     int reset;         /* this boot's reset cause (fw_reset): LOG! reports it */
     uint32_t usb_n;    /* USB packets in: the board's usb_n */
     bool busy;
-    int last_seq; /* STATUS seq of the report whose write was last accepted: a droppable write in the same report is refused (hal_usb_write: the STATUS just queued is in flight) */
+    bool status_waits; /* a STATUS taken while the endpoint was busy, still behind it: another is refused (usb_cdc.c status_at) */
     uint32_t lost, up_lost;
     size_t room;  /* bytes the port's TX ring has free (sa_set_room: the emulator's ring less what it holds; usb_cdc.c ring) */
     uint8_t ec[2][2];  /* per bus: TEC, REC as the HEALTH frame reads them (0: the mock's; sa_set_ec sets them) */
@@ -122,10 +123,11 @@ static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
 
 static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     sa *s = ctx;
-    if ((droppable && (s->busy || s->last_seq == s->app.seq)) || s->up_n + n > s->room) { s->up_lost += !droppable; return false; }
+    /* a STATUS leaves in the next transfer (this pass's bytes, at most one 512-byte chunk) or not at all, and never queues behind a STATUS */
+    if ((droppable && (s->status_waits || s->up_n + n > SA_CHUNK)) || s->up_n + n > s->room) { s->up_lost += !droppable; return false; }
     memcpy(s->up + s->up_n, p, n);
     s->up_n += n;
-    s->last_seq = s->app.seq;
+    if (droppable) s->status_waits = s->busy;
     return true;
 }
 
@@ -144,7 +146,6 @@ static void console(void *ctx, const char *line) {
 /* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, hardened, fw_id, fifo depth (0: unbounded) */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
-    s->last_seq = -1;
     s->reset = reset;
     s->log_w = (fw_word){"LOG!\n", 5, 0};
     s->ring = calloc(SA_RING, sizeof(sa_out));
@@ -212,7 +213,10 @@ void sa_tx_done(sa *s, int bus, double t_end) {
     if (s->fifo[bus] > 0) s->fifo[bus]--;
     fw_tx_done(&s->app.core, bus, t_end);
 }
-void sa_set_busy(sa *s, int busy) { s->busy = busy != 0; }
+void sa_set_busy(sa *s, int busy) {
+    s->busy = busy != 0;
+    if (!s->busy) s->status_waits = false; /* the endpoint took what waited */
+}
 void sa_set_room(sa *s, int room) { s->room = room < 0 ? 0 : (size_t)room < SA_UP ? (size_t)room : SA_UP; }
 void sa_set_ec(sa *s, int bus, int tec, int rec) { s->ec[bus][0] = (uint8_t)tec; s->ec[bus][1] = (uint8_t)rec; }
 double sa_next_wake(sa *s) { return fw_next_wake(&s->app.core); }

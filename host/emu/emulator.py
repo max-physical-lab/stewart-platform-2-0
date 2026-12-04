@@ -85,7 +85,8 @@ class Emulator:
 
     def _ring(self) -> None:
         """The board's USB TX ring as the firmware's writes see it (usb_cdc.c hal_usb_write), from what it holds now (`pending`): a STATUS
-        (droppable) is refused while anything is in it, so STATUS never queues behind STATUS; anything else is taken while it fits, and a
+        (droppable) is taken only into the next transfer and not while another waits behind a busy endpoint, so STATUS never queues
+        behind STATUS (sim_app.c usb_write; until 12-04 it was refused while anything was held); anything else is taken while it fits, and a
         REPLY that does not is the firmware's loss, counted (up_lost). Batches cut whole past the ring (until 11-30) took the REPLYs
         written among the STATUS, and the STATUS that queued made a slow host read stale ones. No host yet (the stand-in): nothing held."""
         if self.board.ghost is None:

@@ -1,6 +1,9 @@
 /* The USB link's CDC interface (a virtual COM port, host/link/wire.py's frames over it): bytes from the PC go to the core in
- * the USB interrupt; bytes to the PC go out one transfer at a time. A STATUS (droppable) is sent only when nothing is in
- * flight and nothing waits: one stale by a tick is worth nothing. A REPLY is queued, not dropped. */
+ * the USB interrupt; bytes to the PC go out one transfer at a time. A STATUS (droppable) is queued only when it leaves in the
+ * next transfer and no other STATUS waits for one: it is at most one transfer late and never queues behind a STATUS (one
+ * stale by a tick is worth nothing). Until 12-04 it was dropped whenever anything was in flight: the ESP's 1 kHz lines
+ * (AUXLINE) kept a transfer in flight often enough that the host missed 9% of STATUS with the drives on. A REPLY is queued,
+ * not dropped. */
 #include "hal_port.h"
 #include "usbd_cdc.h"
 #include "usbd_core.h"
@@ -12,6 +15,7 @@ static uint8_t rx_buf[CDC_DATA_FS_MAX_PACKET_SIZE];
 static uint8_t chunk[512];
 static uint8_t ring[2048];
 static size_t head, tail; /* read at tail, written at head, modulo the size */
+static size_t status_at;  /* ring bytes up to the end of a STATUS still waiting for a transfer (0: none waits) */
 static volatile bool busy;
 static USBD_CDC_LineCodingTypeDef line = {115200, 0, 0, 8};
 uint32_t usb_lost; /* replies that did not fit, or went nowhere */
@@ -25,6 +29,7 @@ static void kick(void) {
     size_t n = used() < sizeof chunk ? used() : sizeof chunk;
     for (size_t i = 0; i < n; i++) chunk[i] = ring[(tail + i) % sizeof ring];
     tail = (tail + n) % sizeof ring;
+    status_at = status_at > n ? status_at - n : 0;
     USBD_CDC_SetTxBuffer(&h_usb, chunk, (uint32_t)n);
     if (USBD_CDC_TransmitPacket(&h_usb) == USBD_OK) busy = true;
     else usb_lost++;
@@ -33,15 +38,16 @@ static void kick(void) {
 bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     if (!configured()) { /* no host: nothing is in flight and nothing will be */
         busy = false;
-        head = tail = 0;
+        head = tail = status_at = 0;
         return false;
     }
-    if ((droppable && (busy || head != tail)) || sizeof ring - 1 - used() < n) {
+    if ((droppable && (status_at || used() + n > sizeof chunk)) || sizeof ring - 1 - used() < n) {
         if (!droppable) usb_lost++;
         return false;
     }
     for (size_t i = 0; i < n; i++) ring[(head + i) % sizeof ring] = p[i];
     head = (head + n) % sizeof ring;
+    if (droppable) status_at = used();
     kick();
     return true;
 }
