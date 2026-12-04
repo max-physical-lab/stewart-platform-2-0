@@ -200,8 +200,8 @@ class Session:
             self.mode = "idle"
 
     def reprobe(self, settle: float = 1.0, off_wait: float = 5.0) -> list[int]:
-        """At open, control taken back with no person: the legs with no valid read while the G474 is in fault (it gave up on them, "no
-        reply 3x 150 ms", or the drives' supply was cycled and they came up enabled at an unknown angle) are released, then rebooted once
+        """At open, control taken back with no person: the legs with no valid read while the G474 is in fault or off (it gave up on them,
+        "no reply 3x 150 ms", or the drives' supply was cycled and they came up enabled at an unknown angle, or a release let them go) are released, then rebooted once
         each, so the G474 asks them again and reads them. The G474 never retries a leg by itself, and the hub's session, which carries the
         power verbs, opens only once every leg reads: without this the recorded recovery (release, reboot each leg) is unreachable.
         Releasing 2.0 is safe at any pose (its gearbox holds: user 12-01), so neither step waits for a person. The turns are the keeper's
@@ -211,7 +211,7 @@ class Session:
             self.clock.sleep(0.01)
         st = self.machine.status()
         silent = [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
-        if st.state != "fault" or not silent:
+        if st.state not in ("fault", "off") or not silent:  # (off: released with a leg left unread, the G474 reboots it there too)
             return []
         if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
             for attempt in range(2):  # a drive that refuses F3 0 (still running) is braked (Stop: F7, no coordinates) and released again

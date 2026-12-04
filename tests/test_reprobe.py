@@ -94,11 +94,19 @@ def test_drives_that_do_not_go_off_end_the_open_with_why():
     assert not any(a == "reboot" for a, _ in g.sent) and g.sent.count(("stop", None)) == 1
 
 
-def test_nothing_is_done_unless_the_g474_is_in_fault_with_a_leg_unread():
+def test_a_leg_left_unread_while_off_is_rebooted():
+    """12-04: the drives released (a release taken, or an earlier host's), the machine off with leg 4 still unread (adopted, qok 0): the
+    G474 reboots a leg in off as in fault, and the session would wait for that read forever."""
+    g = FakeG474(Status(np.zeros(6), np.array([0.0, 0.1, 0.2, 0.3, NAN, 0.4]), state="off", drives=("off",) * 6, fault=None))
+    s, _ = _session(g)
+    assert Session.reprobe(s) == [4] and g.sent == [("reboot", 4)]
+
+
+def test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread():
     for st in (
-        Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None),  # not a fault
-        Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault=FAULT),
-    ):  # every leg reads
+        Status(np.zeros(6), np.full(6, NAN), state="on", drives=("on",) * 6, fault=None),  # neither off nor a fault
+        Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault=FAULT),  # every leg reads
+    ):
         g = FakeG474(st)
         s, _ = _session(g)
         assert Session.reprobe(s) == [] and g.sent == []

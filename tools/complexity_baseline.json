@@ -140,12 +140,8 @@
   "stmts": 0
  },
  "host/served/realsession.py::Session.open": {
-  "cc": 30,
-  "stmts": 67
- },
- "host/served/realsession.py::Session.reprobe": {
-  "cc": 16,
-  "stmts": 0
+  "cc": 29,
+  "stmts": 66
  },
  "host/session/host.py::Host.tick": {
   "cc": 17,
@@ -252,8 +248,8 @@
   "stmts": 0
  },
  "plant/plant.py::Plant.__init__": {
-  "cc": 31,
-  "stmts": 71
+  "cc": 28,
+  "stmts": 69
  },
  "plant/stepper.py::steps": {
   "cc": 30,
@@ -391,16 +387,12 @@
   "cc": 17,
   "stmts": 0
  },
- "tests/test_g474c_app.py::test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_in_fault": {
-  "cc": 19,
-  "stmts": 0
- },
  "tests/test_g474c_scenarios.py::run": {
   "cc": 26,
   "stmts": 51
  },
  "tests/test_g474c_wire.py::test_each_golden_frame_is_what_c_encodes_or_decodes": {
-  "cc": 21,
+  "cc": 19,
   "stmts": 0
  },
  "tests/test_import_cycles.py::import_graph": {
@@ -533,7 +525,7 @@
  },
  "vision/camd_http.py::make_handler": {
   "cc": 0,
-  "stmts": 77
+  "stmts": 70
  },
  "vision/detect.py::Detector._refine": {
   "cc": 0,
