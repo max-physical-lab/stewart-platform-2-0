@@ -8,13 +8,18 @@
 //   rate <hz>    heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
 //   pad <n>      n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
 //   baud <b>     Serial1's baud, USB only (both ends must agree: the G474's is BOARD_AUX_BAUD, fixed at its build)
+//   imu          the MPU6050 on I2C (SDA GPIO21, SCL GPIO0, address 0x68), raw counts: `imu ax ay az gx gy gz t` (±2 g, ±250 dps:
+//                16384 /g, 131 /dps; t/340+36.53 = degC), or `imu none <why>` when it does not answer
 // Anything else is answered `? <line>`. The USB also gets a report once a second, with tx_bytes: a link test reads the offered load beside
 // what the G474 counts (HEALTH aux).
 #include <Arduino.h>
+#include <Wire.h>
 
 #include "nmea_line.h"
 
 static const int PIN_RX = 4, PIN_TX = 10, PIN_LED = 8;  // LED: SuperMini GPIO8, active low
+static const int PIN_SDA = 21, PIN_SCL = 0;                // the MPU6050 (GPIO21 is also the ROM's boot-log TX: it toggles at reset only)
+static const uint8_t MPU = 0x68;                           // AD0 low
 static const uint32_t REPORT_MS = 1000, BLINK_MS = 30;
 static const size_t BODY = NMEA_MAX - 4;  // a line body's bytes at most (what nmea_format takes; the G474's FW_AUX_TEXT)
 
@@ -35,6 +40,33 @@ static bool link_line(const char *body) {
     return true;
 }
 
+// one register write to the MPU6050: false when it does not acknowledge
+static bool mpu_put(uint8_t reg, uint8_t v) {
+    Wire.beginTransmission(MPU);
+    Wire.write(reg);
+    Wire.write(v);
+    return Wire.endTransmission() == 0;
+}
+
+// the MPU6050's raw sample into `out` (woken first: it powers up asleep, and a power-cycle of the sensor alone sends it back to sleep)
+static void imu_read(char *out, size_t cap) {
+    uint8_t b[14];
+    if (!mpu_put(0x6B, 0x01)) {  // PWR_MGMT_1: awake, clock from the X gyro
+        snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
+        return;
+    }
+    Wire.beginTransmission(MPU);
+    Wire.write(0x3B);  // ACCEL_XOUT_H: accel xyz, temperature, gyro xyz, big-endian
+    if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU, (uint8_t)14) != 14) {
+        snprintf(out, cap, "imu none (short read)");
+        return;
+    }
+    for (uint8_t &x : b) x = (uint8_t)Wire.read();
+    int16_t v[7];
+    for (int i = 0; i < 7; i++) v[i] = (int16_t)((b[2 * i] << 8) | b[2 * i + 1]);
+    snprintf(out, cap, "imu %d %d %d %d %d %d %d", v[0], v[1], v[2], v[4], v[5], v[6], v[3]);
+}
+
 // a command `c` and its answer into `out` (cap BODY + 1: a longer answer is cut to one that still fits a line; printable, no `$` or `*`)
 static void command(const char *c, bool from_link, char *out, size_t cap) {
     unsigned long v;
@@ -45,6 +77,10 @@ static void command(const char *c, bool from_link, char *out, size_t cap) {
     if (strcmp(c, "status") == 0) {
         snprintf(out, cap, "tx=%lu good=%lu bad=%lu g474=%lu", (unsigned long)seq, (unsigned long)rx.good, (unsigned long)rx.bad,
                  (unsigned long)g474_seq);
+        return;
+    }
+    if (strcmp(c, "imu") == 0) {
+        imu_read(out, cap);
         return;
     }
     if (sscanf(c, "rate %lu", &v) == 1) rate_hz = v;
@@ -84,6 +120,8 @@ void setup() {
     Serial1.begin(baud, SERIAL_8N1, PIN_RX, PIN_TX);
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
+    Wire.begin(PIN_SDA, PIN_SCL, 400000);
+    Wire.setTimeOut(5);  // ms: a stuck bus costs the link loop at most this
 }
 
 void loop() {
