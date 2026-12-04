@@ -25,7 +25,15 @@ ROOT = Path(__file__).resolve().parent.parent
 SELECTED_BY = ("*.py",)  # every module: source/affected.py selects this for any Python change
 PACKAGES = ("bench", "control", "core", "evals", "hw", "plant", "host", "ident", "kin", "mech", "source", "space", "twin", "vision")
 OPT_IN: dict[str, str] = {}  # pyproject's opt-in `rl` group: parsed where it is not installed
-NOT_PACKAGES = ("tests", "tools", "firmware", "design", "docs")  # tracked .py files outside PACKAGES: pytest's own; tools/ and design/ scripts run by path; docs/process/*.raw/ keeps the script that made a raw record, run by path; firmware/g474/extra.py is a PlatformIO SCons script (needs its Import)
+NOT_PACKAGES = (
+    "tests",
+    "tools",
+    "firmware",
+    "design",
+    "docs",
+)  # tracked .py files outside PACKAGES: pytest's own; tools/ and design/ scripts run by path; docs/process/*.raw/ keeps the script that made a raw record, run by path; firmware/g474/extra.py is a PlatformIO SCons script (needs its Import)
+RECORDS = ("bench/results",)  # a dated record directory keeps the script that made it, run by path (a hyphenated date is no module name), as docs/process/*.raw/ does
+
 
 def _walk_failed(name: str) -> None:
     # Called from walk_packages' except block: re-raise. By default it skips the subtree of a
@@ -73,11 +81,10 @@ def test_every_tracked_module_is_walked() -> None:
     assert tops == set(PACKAGES), f"tracked .py outside PACKAGES (add the package) or a listed package without any: {sorted(tops ^ set(PACKAGES))}"
     missed = []
     for f in files:
-        if f.parts[0] in NOT_PACKAGES:
+        if f.parts[0] in NOT_PACKAGES or any(f.as_posix().startswith(r + "/") for r in RECORDS):
             continue
         parts = f.with_suffix("").parts
         name = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
         if name not in walked:
             missed.append(name)
     assert not missed, f"tracked modules the walk did not find (a directory without __init__.py?): {missed}"
-
