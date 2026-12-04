@@ -25,6 +25,9 @@ class StubMachine:
     def close(self, stop=True):
         self.closed, self.stop_on_close = True, stop
 
+    def hear(self, latency):  # (a RealMachine's: the host's latency table hears its ESP pongs; the stub has none)
+        pass
+
 
 class RaisingSensor:
     def close(self):
@@ -47,6 +50,7 @@ def test_open_closes_the_machine_when_a_step_after_it_opened_fails(monkeypatch):
 
     def calibration_unreadable(*a, **k):
         raise RuntimeError("calibration unreadable")
+
     monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
 
     with pytest.raises(RuntimeError, match="calibration unreadable"):
