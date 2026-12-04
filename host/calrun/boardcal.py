@@ -66,7 +66,10 @@ def check_board(rec: Path, target: Target) -> None:
         print(f"warning: {rec.name} has no info.json: the board camd ran with is not checked", file=sys.stderr)
         return
     t = json.loads(f.read_text()).get("target")
-    if t is not None and Target(**t) != target:
+    if t is None:
+        print(f"warning: {rec.name}/info.json names no target: the board camd ran with is not checked", file=sys.stderr)
+        return
+    if Target(**t) != target:
         raise SystemExit(f"{rec.name}: camd recorded the board {Target(**t)} but the fit assumes {target}: pass the --square camd ran with (a paper-board recording cannot be fitted as the plate)")
 
 
