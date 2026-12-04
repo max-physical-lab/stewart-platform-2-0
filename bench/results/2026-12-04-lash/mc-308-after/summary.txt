@@ -1,0 +1,6 @@
+offset   17/ 19 settle  lost 1  median 0.67 s  p90 0.97 s
+flick    17/ 21 settle  lost 1  median 1.08 s  p90 1.33 s
+push     23/ 27 settle  lost 2  median 0.85 s  p90 1.22 s
+drop     25/ 33 settle  lost 1  median 0.80 s  p90 1.02 s
+82/100 succeed -> /Users/chenliangyu/sp2-state/mc-308-after
+
