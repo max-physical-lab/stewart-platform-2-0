@@ -14,7 +14,7 @@ from source.closure import code_fingerprint, imports
 from twin.buildterms import VERSION, build_terms
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the first term (#336); the build it
-# names is the 12-04 felix build (twin/fat.py's winding-number inside test: stewart.xml and collision.npz byte-identical to the build
+# names is the 12-04 felix build (twin/fat.py's winding-number inside test: the model and its collision meshes byte-identical to the build
 # before it).
 PIN = (1, "5295e3a3c23bf6ce")
 
