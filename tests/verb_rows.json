@@ -333,6 +333,70 @@
     "summary": "the G474's console (LOG!: its last lines and counters), read with the drives off"
   },
   {
+    "type": "esp",
+    "action": "send",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "esp send TEXT [--wait S]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "text": "str",
+      "wait?": "num"
+    },
+    "summary": "one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5)",
+    "bounds": {
+      "wait": [
+        0.0,
+        5.0
+      ]
+    }
+  },
+  {
+    "type": "esp",
+    "action": "flash",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "esp flash FILE",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "image": "blob"
+    },
+    "summary": "a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espflash.py; ~15 s); else it keeps the image it had"
+  },
+  {
+    "type": "esp",
+    "action": "lines",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "esp lines [--n N]",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "n?": "int"
+    },
+    "summary": "the ESP32-C3's last n lines (20), whenever they came",
+    "bounds": {
+      "n": [
+        1.0,
+        1024.0
+      ]
+    }
+  },
+  {
     "type": "cal",
     "action": "status",
     "lease": "free",
@@ -766,7 +830,8 @@
       "source": [
         "manual",
         "skip",
-        "landing"
+        "landing",
+        "imu"
       ]
     }
   },

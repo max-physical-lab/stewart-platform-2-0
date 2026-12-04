@@ -86,6 +86,16 @@ def _measure(step: str, azimuth: float, top: float) -> Mount:
     return Mount(r, radial, np.array([0.0, 0.0, 1.0]), note)
 
 
+FRAME = 0  # the bench's: x up, z radial out (12-04 c1204d and c1204e holds: 0.8-1.1° rms against the encoders, every other frame ≥ 9°)
+
+
+def sensor_axes(rig: dict | None = None) -> np.ndarray:
+    """The sensor's axes in the plate's frame (FRAME of `candidates`): from the rig alone (its direction needs no CAD, only the azimuth)."""
+    rig = rig_of() if rig is None else rig
+    a = _azimuth(rig)
+    return candidates(Mount(np.zeros(3), np.array([np.cos(a), np.sin(a), 0.0]), np.array([0.0, 0.0, 1.0]), "rig"))[FRAME]
+
+
 def candidates(m: Mount) -> list[np.ndarray]:
     """The eight right-handed sensor frames (3×3, the sensor's axes as columns in the plate's frame) with z = ±radial and x along ±up or
     ±tangential (y = z × x)."""
