@@ -131,10 +131,6 @@
   "cc": 23,
   "stmts": 0
  },
- "host/served/reallive.py::RealLive._watch": {
-  "cc": 19,
-  "stmts": 0
- },
  "host/served/realscripts.py::params": {
   "cc": 17,
   "stmts": 0

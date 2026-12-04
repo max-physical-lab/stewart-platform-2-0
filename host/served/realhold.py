@@ -1,13 +1,14 @@
 """The served machine's hold (host/served/reallive.py RealLive.hold): the host holds where it is, in two parts. `locked` is the part under the
 runner's lock (the mode's hand-over, the trial's and recording's detach, the Stop's trim freeze); `after` is the part after it (the label, the
-trial's finish on its own thread, the recording's save, the watchdog's word). Functions over the served machine (`live`), so RealLive stays
-under the 500-line rule."""
+trial's finish on its own thread, the recording's save, the watchdog's word); `watch` is the watchdog's pass that decides which hold. Functions
+over the served machine (`live`), so RealLive stays under the 500-line rule."""
 
 from __future__ import annotations
 
 from host.session.brake import stop_mode
+from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
-from . import realmodes, realrecord
+from . import realmodes, realmove, realrecord, realsessionrec
 
 
 def locked(live, why: str | None, stopped: bool):
@@ -53,3 +54,41 @@ def after(live, end, why: str | None, keep_label: bool) -> None:
     if why is not None:
         s.log.add("watchdog_hold", why=why)
         live._out({"type": "error", "message": f"holding: {why}"})
+
+
+def _seen(live, h) -> tuple:
+    """The watchdog's reading under the runner's lock: (who started it, the lease lost, the mode, a run, the run over, the trial over)."""
+    by = live.started_by
+    lost = by is not None and live.lease.holder != by and not isinstance(h.mode, Hold)
+    m = h.mode
+    running = isinstance(m, (ScriptRun, realmove.Go))
+    tr = live.trial
+    over = (running and m.over(h.t)) or (live.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
+    if tr is not None and live.meter is not None:
+        live.meter.sample(h.t, h.measured(), lost=h.lost is not None)
+    return by, lost, m, running, over, tr is not None and tr.over(h.t)
+
+
+def watch(live) -> None:
+    """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
+    read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
+    s = live.session
+    try:
+        with s.runner.lock:
+            by, lost, m, running, over, trial_over = _seen(live, s.host)
+        if lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+            if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
+                live._finishing = by
+                s.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
+        elif lost:
+            live._finishing = None
+            live.hold(f"page #{by} no longer leads (the lease is {live.lease.holder})")
+        elif trial_over:
+            live.hold()
+        elif over:  # a script that has run its length: held at home, the recording (if any) written
+            live._finishing = None
+            live.hold(keep_label=True)
+        realsessionrec.limit(live)
+    except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
+        live._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
+        live.hold(f"the watchdog failed ({type(e).__name__}): holding")

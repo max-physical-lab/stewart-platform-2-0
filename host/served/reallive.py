@@ -36,7 +36,7 @@ from host.session import machsel
 from host.contract import verbs
 from core import paths
 from host import jsonlog
-from . import readypush, realcmd, realframe, realhold, realmodes, realmove, realrecord, realscripts, realsessionrec
+from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realscripts, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -44,7 +44,6 @@ from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry,
 from host.rules.opening import Opening
 from .realsession import Session
 from host.session.scriptrun import ScriptRun
-from host.session.host import Hold
 from ..safety import certify
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from .realend import SessionEnd
@@ -467,32 +466,5 @@ class RealLive:
         realhold.after(self, end, why, keep_label)
 
     def _watch(self) -> None:
-        h = self.session.host
         while not self._stop.wait(1 / WATCH_HZ):
-            try:
-                with self.session.runner.lock:
-                    by = self.started_by
-                    lost = by is not None and self.lease.holder != by and not isinstance(h.mode, Hold)
-                    m = h.mode
-                    running = isinstance(m, (ScriptRun, realmove.Go))
-                    tr = self.trial
-                    over = (running and m.over(h.t)) or (self.recording is not None and not running and tr is None)  # (or the host dropped it: the machine left `on`)
-                    if tr is not None and self.meter is not None:
-                        self.meter.sample(h.t, h.measured(), lost=h.lost is not None)
-                    trial_over = tr is not None and tr.over(h.t)
-                if lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
-                    if self._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
-                        self._finishing = by
-                        self.session.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")
-                elif lost:
-                    self._finishing = None
-                    self.hold(f"page #{by} no longer leads (the lease is {self.lease.holder})")
-                elif trial_over:
-                    self.hold()
-                elif over:  # a script that has run its length: held at home, the recording (if any) written
-                    self._finishing = None
-                    self.hold(keep_label=True)
-                realsessionrec.limit(self)
-            except Exception as e:  # noqa: BLE001 the check failed: the safe side, a Hold, and told; the thread goes on
-                self._out({"type": "error", "message": f"watchdog: {type(e).__name__}: {e}"})
-                self.hold(f"the watchdog failed ({type(e).__name__}): holding")
+            realhold.watch(self)
