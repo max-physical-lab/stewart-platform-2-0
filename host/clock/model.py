@@ -1,5 +1,5 @@
 """One device's clock mapped to the host's: θ = device time − host time (docs/hardware/controller-g474.md §5: the G474 stamps its
-encoder reads with its own TIM time, not the PC's; the ESP32 its IMU samples with its micros()).
+encoder reads with its own TIM time, not the PC's; the ESP32 its IMU samples with its esp_timer clock).
 
 Two least latencies, each a leaky minimum that rises `rise` s per host s (the crystals drift either way):
 - uplink, `up`: the least arrival − device time of what the device sends (`sample`). An arrival more than `rebase` s above it starts it

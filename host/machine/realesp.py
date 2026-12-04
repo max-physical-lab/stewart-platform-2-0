@@ -114,7 +114,8 @@ class Heard:
     in 10 µs units mod 100 s (firmware/esp32c3-link/src/imu.cpp): placed in the 100 s nearest the ESP's time at its arrival by the clock's
     map (a line is never 50 s late), or, before any map, as it is (an ESP up under 100 s: its time; later, its time less whole 100 s,
     which the first pong's whole time moves the least past at once). A `pong` carries the ESP's µs since boot, whole. `boot` (sent at
-    every start) and `rebooting` begin the ESP's clock anew: its map is dropped."""
+    every start) and `rebooting` begin the ESP's clock anew: its map is dropped. A lost `boot` (sent once) leaves the old map: until a
+    pong, the lines of a restart are up to REBASE late in the table (an ESP that was up longer than REBASE: taken as a restart at once)."""
 
     WRAP = 100.0  # s: the imu stamp's range
     REBASE = WRAP / 2  # s: the ESP's clock map's rebase. Its restarts are told (`boot`), so a late line is latency up to half the stamp's
