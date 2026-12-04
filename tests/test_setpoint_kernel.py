@@ -22,7 +22,7 @@ from host.session.scripts import SCRIPTS
 from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
-from tests.kernel_inputs import setpoint_run
+from tests.kernel_inputs import SP_AC, SP_C, SP_W, setpoint_run
 
 RATE = 800
 TRAJ = 1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
@@ -256,7 +256,7 @@ def test_at_rest_on_the_target_the_step_is_the_target_without_work():
 class _Fixed:
     """The budget constants tests/kernel_inputs.py's setpoint_run ticks with; the twin is handed its Local, never asks for one."""
 
-    W, C, a_crank = 40.0, 1.0, 80.0
+    W, C, a_crank = SP_W, SP_C, SP_AC
 
     def at(self, pose):
         raise AssertionError("the twin's budget is given, not asked")
@@ -276,5 +276,5 @@ def test_the_kernel_is_pinned_on_every_platform(golden):
     """The kernel's ticks are one record for every platform (the kernel calls no libm); where numpy is exact it agrees on each tick first.
     The numpy twin and the tolerance branch above are untouched: the filter is live and safety-relevant, and numpy is its independent second version."""
     got = setpoint_run(twin=_numpy_tick if mirrors_accelerate() else None)
-    assert got["over"] > 100 and got["braking"] > 100  # the braking branch ran, in both of its ways
+    assert got["over"] > 100 and got["braking"] > 100 and got["knife"] > 50  # the braking branch ran in both of its ways, and ticks sat on its threshold
     golden("setpoint", got, shared=True)

@@ -10,7 +10,7 @@ Three things keep the inputs platform-independent, and each one is what a per-pl
   - the kernels are called directly, never through Camera / StreamFilter / BallKF, whose constructors take tan, exp and
     eigh (platform-dependent).
 "No libm" means no call the platform's math library answers: `fma` (control/kfkernel.py and the others import it from
-kin/crankkernel.py) is correctly rounded whether the target has the instruction or a libm fallback, so its bits do not depend on which.
+kin/crankkernel.py) is correctly rounded by definition (IEEE 754), and the fallbacks a target without the instruction uses (glibc's, Apple's libm) are too: this is an assumption the Linux CI run tests, not one these goldens prove.
 Each runner returns {"digests": [sha256 of a chunk of the outputs, …], "n": cases, …stats a test can assert coverage on}.
 The chunk digests localize a failure to a range of cases."""
 
@@ -270,7 +270,7 @@ def _sp_pack(m: Mix, J=None):
         J = np.array([[J[i][j] * (1.0 + m.span(-0.02, 0.02)) for j in range(N)] for i in range(N)])
     A = np.array([[m.span(0.5, 8.0) for _ in range(N)] for _ in range(N)])
     V = np.array([[m.span(-1.0, 1.0) for _ in range(N)] for _ in range(N)])
-    VA = np.array([[(V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j]) for j in range(N)] for i in range(N)])
+    VA = np.array([[((V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j])) + (V[4][i] * A[4][j] + V[5][i] * A[5][j]) for j in range(N)] for i in range(N)])
     room = np.array(m.vec(N, 800.0, 3000.0))
     return J, kern.pack(J, A, VA, V, room), (A, V, VA, room)
 
@@ -279,6 +279,27 @@ def _sp_catch_up(m: Mix, k: int = 600):
     """The servo's catch-up y(t) (k × 6): a polynomial that rises to 1 with an overshoot, no exp or cos."""
     sh = [m.span(0.1, 0.4) for _ in range(6)]
     return np.array([[1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)] for s in (t / (k - 1) for t in range(k))])
+
+
+SP_W, SP_C, SP_AC = 40.0, 1.0, 80.0  # the budget's speed ceiling, chatter and crank acceleration: setpoint_run's, and the numpy twin's (tests/test_setpoint_kernel.py)
+
+
+def _sp_moving(v) -> bool:
+    from host.rules import setpoint_kernel as kern
+
+    return any(abs(c) > kern.MOVING for c in v)
+
+
+def _sp_retarget(m: Mix, x, v, braking: bool):
+    """A new target near x; one behind the moving stream sets `braking`, as StreamFilter.set does."""
+    tgt = np.array([x[k] + m.span(-30.0, 30.0) * (1.0 if k < 3 else 0.1) for k in range(6)])
+    return tgt, braking or (_sp_moving(v) and sum(v[k] * (tgt[k] - x[k]) for k in range(6)) < 0)
+
+
+def _sp_check(twin, j: int, got, args) -> None:
+    xr, vr = twin(*args)
+    _same_bits(got[0], xr, f"x, tick {j}")
+    _same_bits(got[1], vr, f"v, tick {j}")
 
 
 def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None) -> dict:
@@ -292,34 +313,27 @@ def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None
     N, m = 6, Mix(seed)
     J, P, parts = _sp_pack(m)
     y = _sp_catch_up(m)
-    W, C, AC, w2, tw = 40.0, 1.0, 80.0, 50.0 * 50.0, 2.0 * 50.0
     x, v, tgt = np.zeros(N), np.zeros(N), np.zeros(N)
     S, d = np.empty(kern.SCRATCH), np.empty(N)
-    out, digests, over_n, knife, flagged, braking = [], [], 0, 0, 0, False
+    out, digests, stats, braking = [], [], {"over": 0, "knife": 0, "braking": 0}, False
     for j in range(ticks):
         if j % 150 == 0:
-            tgt = np.array([x[k] + m.span(-30.0, 30.0) * (1.0 if k < 3 else 0.1) for k in range(N)])
-            moving = any(abs(c) > kern.MOVING for c in v)
-            if moving and sum(v[k] * (tgt[k] - x[k]) for k in range(N)) < 0:
-                braking = True
+            tgt, braking = _sp_retarget(m, x, v, braking)
         if j % 7 == 0:
             J, P, parts = _sp_pack(m, J)
         dt = 1.0 / 800.0 if m.u() < 0.8 else m.span(1e-4, 1e-2)
-        over = 1.0 / kern._fit(P, v, W, np.inf, d)
-        over_n += over > 1.0
-        knife += abs(over - 1.0) < 1e-9
-        flagged += braking
+        over = 1.0 / kern._fit(P, v, SP_W, np.inf, d)
+        stats["over"] += over > 1.0
+        stats["knife"] += abs(over - 1.0) < 1e-9
+        stats["braking"] += braking
         nx, nv = np.empty(N), np.empty(N)
-        kern.step(x, v, tgt, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking)
+        kern.step(x, v, tgt, P, y, SP_W, SP_C, SP_AC, 50.0 * 50.0, 2.0 * 50.0, dt, nx, nv, S, braking)
         if twin is not None:
-            xr, vr = twin(x, v, tgt, J, parts, y, dt, braking)
-            _same_bits(nx, xr, f"x, tick {j}")
-            _same_bits(nv, vr, f"v, tick {j}")
+            _sp_check(twin, j, (nx, nv), (x, v, tgt, J, parts, y, dt, braking))
         x, v = nx, nv
-        if braking and not any(abs(c) > kern.MOVING for c in v):
-            braking = False
+        braking = braking and _sp_moving(v)
         out += [x.copy(), v.copy()]
         if (j + 1) % chunk == 0 or j + 1 == ticks:
             digests.append(digest(*out))
             out = []
-    return {"digests": digests, "n": ticks, "over": int(over_n), "knife": int(knife), "braking": int(flagged)}
+    return {"digests": digests, "n": ticks, **{k: int(c) for k, c in stats.items()}}

@@ -135,3 +135,12 @@
 - **決定**：2.0 不設位姿守衛；只有狀態與韌體的靜止規則（`moving`）會拒絕 Release（`host/safety/powerrules.py`）。
 - **理由**：2.0 有 16:1 減速箱，任何機器到得了的姿態 release 後，平台會被摩擦力撐住或只下沉一點（[`architecture.md`](architecture.md)〈Release〉，使用者 12-01 的判斷）。
 - **後果**：Release 的安全性依賴 ADR-0008 的減速比；換減速比要重新評估。
+
+## ADR-0016 numba 核心的測試分類：有 libm 用每平台容差，無 libm 用一份共用 golden
+
+- **日期**：2026-12-04（使用者要求評估把 `kfkernel`、`crankkernel`、`setpoint_kernel`、`camkernel` 降級為容差測試）
+- **狀態**：已接受
+- **脈絡**：這些核心是 numpy 的「編譯鏡像」（雙胞胎只活在測試裡）。Linux 上要容差，是因為**雙胞胎**用 OpenBLAS 的加總順序，不是核心不穩：`kfkernel`、`camkernel`、`setpoint_kernel` 只用 `+ - * / sqrt` 與 `fma`，輸出每個平台逐位元相同（oscar M4 與 felix M3 的 digest 相同；Linux 由合併後託管 CI 驗證）。容差是較弱的檢驗，還需要 `knife` 跳過與逐 tick 同態比較（`tests/test_setpoint_kernel.py`）。
+- **決定**：(1) kf、cam、setpoint 的核心輸出各存一份 `tests/goldens/shared/`，每個平台比同一檔（`tests/kernel_inputs.py` 的平台無關輸入）；(2) 錄製只在 `mirrors_accelerate()` 的平台，且 numpy 雙胞胎在同批輸入逐位元通過；(3) kf 的 step 雙胞胎測試只在 Accelerate 斷言（逐位元），拿掉 Linux 的 ulp 分支；cam 與 setpoint 既有的雙胞胎測試與容差分支**不動**（cam 的容差只是一個 `same()` 呼叫，無可刪；setpoint 是活的、與安全相關的，雙胞胎是獨立的第二版本）；(4) `crankkernel`、`control/ctlkernel.py`、`estimator.ball_accel` 含 libm 或被別處 import，**不在範圍**：`space/ikpose.py` import `crankkernel.rpy_matrix`、`ctlkernel` import `fma`／`rpy_matrix`，一個 ulp 就讓動作空間的 `SEARCH` pin 加到 14（`0cfda42f`）；它們維持每平台容差。
+- **理由**：負向對照（暫時改 `kfkernel._chain`、`camkernel._dot_s`、`setpoint_kernel._gemv` 的加總順序）時，共用 golden 單獨就變紅（沒有雙胞胎也是）；它逐位元，比 Linux 的 ≤ N ulp 容差嚴。使用者原案預估省 600–700 行不成立：核心合計 624 行是正式實作，只換 oracle 刪得掉的是測試分支。這個決策買的是「測試更強且更簡單」，不是行數。
+- **後果**：核心的加總順序仍受 Accelerate 約束（雙胞胎在 Mac 逐位元）；要拿掉 fma 鏈等算法簡化是另一個行為改動，需先量爆炸半徑（`space`、`ball_lag`、模擬數字 pin），未做。`setpoint_kernel` 的 `over > 1` 煞車判定在 1 ± ulp 處是擲硬幣（合成輸入 6000 tick 中 211 個 `|over − 1| < 1e-9`，製造方式見 `tests/kernel_inputs.py`；對真實軌跡的影響未量測），見該議題的 GitHub issue。
