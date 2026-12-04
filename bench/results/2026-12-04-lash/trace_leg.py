@@ -12,6 +12,7 @@ shaft differs from the plant's crank by more than HALF (11.25°, half a motor tu
 from __future__ import annotations
 
 import math
+import os
 import sys
 
 import numpy as np
@@ -83,9 +84,16 @@ def main(pert: str, index: int, leg: int) -> None:
     draws = [mc.draw(rng) for _ in range(index + 1)]
     case, ball, cam = draws[index]
     orig_init, orig_tick = install(leg)
+    orig_draw = scenarios.draw_magnets
+    if os.environ.get("FORCE_MAGNETS"):  # controlled: the lash run's magnets (evals/perturb.draw_magnets, seed) at any lash
+        def forced(plant, pt, seed):
+            for dv, a in zip(plant.drives, np.random.default_rng(seed).uniform(0, 2 * np.pi, 6), strict=True):
+                dv.abs0 = float(a)
+        scenarios.draw_magnets = forced
     try:
         m, _ = scenarios.run(case, ball, camera=cam, seed=index, perturb=parse(pert))
     finally:
+        scenarios.draw_magnets = orig_draw
         simtrial.Trial.__post_init__ = orig_init
         host_mod.Host.tick = orig_tick
     rows = np.array(STATE["rows"])
