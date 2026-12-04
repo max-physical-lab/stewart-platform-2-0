@@ -37,6 +37,7 @@ for (const rel of SCOPE) {
 // client-only: sent to the page's socket but read by no page. Each names where it is sent and why no page needs it.
 const CLIENT_ONLY = {
   fw: 'the answer to a host client\'s `fw` command: host/client/api.py takes it by its cli- id; no page sends `fw` (realcmd.py:84)',
+  esp: 'the answer to a host client\'s `esp` command (send, flash, lines): host/client/api.py takes it by its cli- id; no page sends `esp` (host/served/realcmd.py esp)',
   ladder: 'the answer to a host client\'s `ladder` command: host/client/api.py takes it by its cli- id; no page sends `ladder` (realcmd.py:89)',
   fatal: 'the hub\'s own signal: hwc.serve.app closes every page\'s socket at it, so no page reads it; the error with fatal: true that follows is the page\'s word (reallive.py:232)',
   power: 'a host-internal Stop, re-queued to its own command loop (reallive.py:318): never written to a page',
