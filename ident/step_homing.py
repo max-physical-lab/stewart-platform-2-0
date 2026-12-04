@@ -18,18 +18,23 @@ STEP_DEG = 3.0  # deg of crank: the legmap step (others held, <= 1 A on the real
 COS_MIN, GAP_MIN, CONFUSABLE_MIN = 0.97, 0.15, 20.0  # a leg's column explains the step; its runner-up is this far below; legs this far apart (deg)
 SIZE = (0.6, 1.4)  # the plate's response against the model's for 3 deg: a drive that did not move is not a mapping
 TURN_WARN = 0.16  # of a turn: bringup.md §1.1's measured reach with the unknown zero error (refuse at turns.AMBIGUOUS)
-RECIPE_LEG = ("Marker camera on, plate at home (after h5), drives enabled. For each CAN address a = 0..5 in turn: hold the others, move\n"
-              "address a by +3 deg then back, then by -3 deg then back (<= 1 A, abort on any drive state != on); hold each of the four\n"
-              "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, 88, 2) = address,\n"
-              "[home, +3, home, -3], ChArUco corner id (NaN: not seen), (x, y) and step_deg = 3.")
-RECIPE_HOME = ("Boot from the blocks (the plate where H5 left it), drives off, marker camera on. Write <dir>/runs/homing.json =\n"
-               "{\"q_read_rad\": [6 cranks the boot resolved from 0x35 + the stored landing], \"px\": [[x, y] x 88 ChArUco corners, NaN where not seen, the mean of >= 20 frames]}")
+RECIPE_LEG = (
+    "Marker camera on, plate at home (after h5), drives enabled. For each CAN address a = 0..5 in turn: hold the others, move\n"
+    "address a by +3 deg then back, then by -3 deg then back (<= 1 A, abort on any drive state != on); hold each of the four\n"
+    "poses 1 s and average the marker pixels over the last 0.5 s. Write <dir>/runs/legmap.npz with px (6, 4, N_IDS, 2) = address,\n"
+    "[home, +3, home, -3], ChArUco corner id (N_IDS: host/sense/marker.py; NaN: not seen), (x, y) and step_deg = 3."
+)
+RECIPE_HOME = (
+    "Boot from the blocks (the plate where H5 left it), drives off, marker camera on. Write <dir>/runs/homing.json =\n"
+    '{"q_read_rad": [6 cranks the boot resolved from 0x35 + the stored landing], "px": [[x, y] x N_IDS ChArUco corners (host/sense/marker.py), NaN where not seen, the mean of >= 20 frames]}'
+)
 
 
 def leg_job(a):
     """One address stepped +-3 deg with the plate watched: (4, k, 2) mean pixels at [home, +, home, -]. The wiring is the
     machine's: address `addr` turns leg perm[addr] by sign[addr] times the step, the others hold (the host never sees it)."""
     from . import sim  # lazy: defers coal/mujoco/numba/scipy
+
     w, perm, sign, addr = a
     ik = _ik(w)
     q0 = ik.solve(HOME, np.zeros(6))
@@ -42,6 +47,7 @@ def leg_job(a):
 
 def _ik(w):
     from kin.crank import CrankIK  # lazy: defers numba
+
     return CrankIK(rig_of())
 
 
@@ -59,6 +65,7 @@ def analyse_legmap_probe(ctx: Ctx, path) -> Outcome:
 
     from host.cal import legmap_pose as LP  # lazy: defers numba/scipy
     from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
+
     d = np.load(path)
     poses, px = d["poses"], d["px"]
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -92,6 +99,7 @@ def analyse_legmap(ctx: Ctx) -> Outcome:
 
     from . import legmap  # lazy: defers numba
     from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
+
     d = np.load(ctx.need("legmap.npz", RECIPE_LEG))
     px, step = d["px"], float(d["step_deg"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -132,6 +140,7 @@ def record_homing(ctx: Ctx) -> None:
     from host.emu.markersensor import MarkerSensor  # lazy: defers coal/cv2/mujoco/numba/scipy
     from host.sense.marker import mean_seen  # lazy: defers cv2/numba
     from .step_can import cold  # lazy: defers coal/mujoco/numba/scipy
+
     w = ctx.world
     p, host, run, _ = cold(w.zero, w.ball)
     sensor = MarkerSensor(p, spec=CameraSpec(latency=w.camera.latency, noise_px=w.camera.noise_px), seed=w.seed)
@@ -142,14 +151,14 @@ def record_homing(ctx: Ctx) -> None:
     run.advance(p.t + 1.0)
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
-    durable.replace_file(ctx.path("homing.json"), json.dumps({"q_read_rad": run.machine.status().q.tolist(),
-                                                              "px": mean_seen(px[len(px) // 3:]).tolist() if px else None, "frames": len(px)}).encode())
+    durable.replace_file(ctx.path("homing.json"), json.dumps({"q_read_rad": run.machine.status().q.tolist(), "px": mean_seen(px[len(px) // 3 :]).tolist() if px else None, "frames": len(px)}).encode())
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
     from hw.camera import Camera  # lazy: defers numba
 
     from . import turns  # lazy: defers cv2/numba
+
     d = json.loads(ctx.need("homing.json", RECIPE_HOME).read_text())
     o = Outcome(runs=["runs/homing.json"])
     ik, cam = ctx.ik, Camera(ctx.rig)
@@ -157,8 +166,13 @@ def analyse_homing(ctx: Ctx) -> Outcome:
     turn = 2 * np.pi / ratio
     q = np.array(d["q_read_rad"])
     old = ctx.cal.get("homing", {})
-    o.check("board corners in view at the landing pose", "yes" if d.get("px") else "no", "some", d.get("px") is not None,
-            note="no corner in view: option C is unusable here -> D or E (the user's call, H4)")
+    o.check(
+        "board corners in view at the landing pose",
+        "yes" if d.get("px") else "no",
+        "some",
+        d.get("px") is not None,
+        note="no corner in view: option C is unusable here -> D or E (the user's call, H4)",
+    )
     if d.get("px") is None:
         return o
     px = np.array(d["px"])
@@ -168,17 +182,15 @@ def analyse_homing(ctx: Ctx) -> Outcome:
     except (ValueError, RuntimeError):
         guess = np.zeros(6)
     from host.sense.marker import pose_from_pixels  # lazy: defers cv2/numba
+
     pose = pose_from_pixels(px, cam, None, guess)[0]
     k_c, margin = turns.turn_counts(ik, ratio, q - k_a * turn, pose)
-    o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()),
-            note="a disagreement: refuse to enable and say which leg")
-    o.under("turn margin, worst leg (of a turn)", float(margin.max()), TURN_WARN, warn_at=turns.AMBIGUOUS - 1e-9,
-            note=f"refused at {turns.AMBIGUOUS}")
+    o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()), note="a disagreement: refuse to enable and say which leg")
+    o.under("turn margin, worst leg (of a turn)", float(margin.max()), TURN_WARN, warn_at=turns.AMBIGUOUS - 1e-9, note=f"refused at {turns.AMBIGUOUS}")
     if "landing_deg" in old:
         off = float(np.abs(np.degrees(q) - np.array(old["landing_deg"])).max())
         o.under("boot cranks vs H5's landing (deg)", off, 0.5 * 11.25, warn_at=11.25, note="A's window is +-11.25 deg")
     o.values = {"k": k_c.tolist(), "margin": margin.tolist(), "q_deg": np.degrees(q).tolist()}
-    o.sections = {"homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "landing_cranks_rad": q.tolist(),
-                             "turn_rad": turn}}
+    o.sections = {"homing": {**old, "option": "A+C", "turns": k_a.tolist(), "turn_margin": margin.tolist(), "landing_cranks_rad": q.tolist(), "turn_rad": turn}}
     o.next = ["Next: level (coarse, 7 Balance holds with a ball at the centre of the plate; ~2 min). Camera first if C was marginal."]
     return o

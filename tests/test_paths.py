@@ -46,7 +46,7 @@ DEFAULTS = [
     ("evals.record", [], "out", "runs"),
     ("ident.validate", ["--selftest"], "out", "validate"),
     ("ident.dryrun", [], "dir", "bringup/dry"),
-    ("vision.backing", [], "out", "board"),
+    ("vision.plate", [], "out", "board"),
     ("ident.bringup", [], None, "bringup/sim"),
 ]
 
@@ -166,6 +166,7 @@ def test_paths_imports_stdlib_only():
 def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
     """/runs/ is the state dir's runs/, read when the app is made (not frozen at import)."""
     from host.server import make_app
+
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     dirs = [dict(r.get_info()).get("directory") for r in make_app().router.resources() if dict(r.get_info()).get("prefix") == "/runs"]
     assert dirs == [tmp_path / "runs"] and (tmp_path / "runs").is_dir()
@@ -173,6 +174,10 @@ def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
 
 def test_no_felix_literal_in_code():
     """The hosts' addresses live in deploy/endpoints.json only (tests keep their own fixtures: they pin what they check)."""
-    out = subprocess.run(["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab",
-                          ":!deploy/endpoints.json", ":!tests/"], cwd=paths.ROOT, capture_output=True, text=True)
+    out = subprocess.run(
+        ["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab", ":!deploy/endpoints.json", ":!tests/"],
+        cwd=paths.ROOT,
+        capture_output=True,
+        text=True,
+    )
     assert out.stdout == "", out.stdout

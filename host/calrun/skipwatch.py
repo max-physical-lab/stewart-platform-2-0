@@ -30,13 +30,14 @@ from hw.camera import Camera
 from kin.crank import CrankIK
 from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, to_model
+from vision.plate import plate_target
 from vision.target import Target, nominal, placed
 
 from host.calrun import boardcal as BC
 from host.cal.boardfit import BoardCal
 from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
-from host.sense.marker import pixels
+from host.sense.marker import BOARD, pixels
 from host.cal.calstore import CalStore, Conflict
 
 ROD_STEP = 1e-3  # mm
@@ -104,11 +105,10 @@ class Model:
         return np.degrees(e), float(np.sqrt(np.mean((y - f(e)) ** 2)))
 
 
-def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15,
-                 report=lambda s, f: None) -> Baseline:
+def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], target: Target | None = None, iters: int = 15, report=lambda s, f: None) -> Baseline:
     """Pooled fit: camera 6 + board 4 + rods 6, the cranks at their calibration (the recordings' q); started from selfcal. `report(stage, f)`:
     the fraction of the iteration budget used (1.0 when the loop is over)."""
-    target = target or Target()
+    target = target or BOARD
     cam0, ik, t = Camera(rig), CrankIK(rig), target
     p0 = BC.selfcal(cam0, ik, t, recs[0][0], recs[0][1])[0]
     cam1 = lens(cam0, t, recs[0][1].through_cover)
@@ -154,7 +154,7 @@ def main() -> None:
     b.add_argument("recs", type=Path, nargs="+")
     b.add_argument("--calib", type=Path, default=None, help="the calibration store (default: the host's calibration file)")
     b.add_argument("--rig", type=Path, default=None, help="a rig.json (default: the served rig)")
-    b.add_argument("--square", type=float, default=Target.square, help="mm: the printed square (the board the fit assumes)")
+    b.add_argument("--square", type=float, default=BOARD.square, help="mm: the printed square (the board the fit assumes)")
     a = ap.parse_args()
     rig_raw = rig_bytes(a.rig)
     rig = json.loads(rig_raw)
@@ -171,19 +171,31 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(f"skipwatch: {e}") from None
         basis = BS.basis_of(doc)
-        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], Target(square=a.square), report=BC.progress)
+        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], plate_target(a.square), report=BC.progress)
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
-        model = {"cam": bl.cam, "board": bl.board, "rod_mm": bl.rod_mm, "rms_px": bl.rms_px, "stills": bl.stills,
-                 "recs": [d.name for d in a.recs], "lens_sha": BS.lens_sha(intr), "rig_sha": hashlib.sha256(rig_raw).hexdigest(),
-                 "basis": basis, "target": bl.target, "twin_suspect": BS.twin_suspect(bl.board[2]), "stale": None, "at": now}
+        model = {
+            "cam": bl.cam,
+            "board": bl.board,
+            "rod_mm": bl.rod_mm,
+            "rms_px": bl.rms_px,
+            "stills": bl.stills,
+            "recs": [d.name for d in a.recs],
+            "lens_sha": BS.lens_sha(intr),
+            "rig_sha": hashlib.sha256(rig_raw).hexdigest(),
+            "basis": basis,
+            "target": bl.target,
+            "twin_suspect": BS.twin_suspect(bl.board[2]),
+            "stale": None,
+            "at": now,
+        }
         try:
-            store.update(BS.ACTOR["model"], f"baseline over {len(a.recs)} recording(s)",
-                         lambda d: BS.set_model(d, model, {"status": "done", "at": now, "recs": model["recs"]}), expect_rev=basis["rev"])
+            store.update(
+                BS.ACTOR["model"], f"baseline over {len(a.recs)} recording(s)", lambda d: BS.set_model(d, model, {"status": "done", "at": now, "recs": model["recs"]}), expect_rev=basis["rev"]
+            )
         except Conflict as e:
             hint = f"the calibration changed since it was read (rev {basis['rev']}): run baseline again; " if e.kind == "rev" else ""
             raise SystemExit(f"skipwatch: {hint}{e}") from None
-        print(f"{store.path} rev {store.rev()}: board.model from {bl.stills} stills, rms {bl.rms_px:.3f} px, "
-              f"rods {np.round(bl.rod_mm, 2).tolist()} mm, twin_suspect {model['twin_suspect']}")
+        print(f"{store.path} rev {store.rev()}: board.model from {bl.stills} stills, rms {bl.rms_px:.3f} px, rods {np.round(bl.rod_mm, 2).tolist()} mm, twin_suspect {model['twin_suspect']}")
         return
 
 

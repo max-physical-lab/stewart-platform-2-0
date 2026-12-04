@@ -1,5 +1,5 @@
 """host/calrun/boardcal.py on a synthetic camd recording: a plate turned by hand through 20 still poses about pose 0 (drives off),
-the legs' encoders wrong by whole turns and fractions, the camera off its CAD place, the board on its backing. The stills are
+the legs' encoders wrong by whole turns and fractions, the camera off its CAD place, the calibration plate on the moving plate. The stills are
 found in the frame stream, and the cranks' zero, the camera and the board come back with nothing trusted."""
 
 import json
@@ -15,10 +15,9 @@ from host.cal import boardhome as BH
 from host.sense.geometry import lens
 from host.sense.geometry import moved
 from host.rules.rigmap import to_crank, to_target
-from host.sense.marker import pixels
-from vision.backing import hidden
+from host.sense.marker import BOARD, pixels
 from vision.intrinsics import Intrinsics
-from vision.target import Target, nominal, placed
+from vision.target import nominal, placed
 
 
 def _theta(i: int, q_deg: float) -> float:
@@ -29,11 +28,12 @@ def _theta(i: int, q_deg: float) -> float:
 def _recording(rig, seed, n_poses=20, cam_turn=0.0):
     """(rows as camd writes them, hidden z rad, pinhole intrinsics): each pose held 1 s at 25 Hz, a frame mid-move between."""
     rng = np.random.default_rng(seed)
-    cam0, ik, t = Camera(rig), CrankIK(rig), Target()
+    cam0, ik, t = Camera(rig), CrankIK(rig), BOARD
     d = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3) + [0, 0, cam_turn], rng.normal(0, 0.3, 2), rng.normal(0, 0.2), rng.normal(0, 0.003)]
     cam = moved(lens(cam0, t, True), [*d[:6], 0.0])
     L = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:])
-    ids = np.flatnonzero(~hidden(rig, L))
+    seen = np.array([cam0.in_image(u) for u in pixels(np.zeros(6), cam, L)])
+    ids = np.flatnonzero(t.usable() & seen)  # the printed corners in the image at pose 0
     z = np.radians(rng.normal(0, 1.5, 6)) + np.array([0, 1, 0, 0, -2, 0]) * BH.TURN
     K = cam0.K
     intr = Intrinsics(K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0)
@@ -56,7 +56,7 @@ def test_selfcal_finds_the_zero_with_nothing_trusted(rig_json, tmp_path):
     (tmp_path / "rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows))
     sts = BC.stills(BC.rows_q(BC.load(tmp_path)))
     assert len(sts) == 20 and all(s.frames == 25 for s in sts)
-    p, cov, rms, per = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), sts, intr)
+    p, cov, rms, per = BC.selfcal(Camera(rig_json), CrankIK(rig_json), BOARD, sts, intr)
     err = np.degrees(p[10:] - z)
     assert np.abs(err).max() < 0.1, err  # deg, whole turns included
     assert rms < 0.1 and max(per) < 0.15, (rms, per)  # px: the median of 25 frames at 0.15 px
@@ -67,7 +67,7 @@ def test_selfcal_takes_the_cameras_turn_not_a_3_fold_twin(rig_json):
     # felix (plate1): the camera turned −120° about its axis. A start with the turn in the board went to the twin turned by
     # 120° (board yaw 241°, the legs' zeros moved round by two): the start gives the camera the turn, the board none.
     rows, z, intr = _recording(rig_json, 1, cam_turn=-120.0)
-    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr)
+    p, _, rms, _ = BC.selfcal(Camera(rig_json), CrankIK(rig_json), BOARD, BC.stills(BC.rows_q(rows)), intr)
     assert np.abs(np.degrees(p[10:] - z)).max() < 0.1 and rms < 0.1 and abs(p[8]) < 1
 
 
@@ -90,7 +90,7 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
         def close(self):
             pass
 
-    d = camd.Camd(lambda p: Src(), Target())  # type: ignore[arg-type]  # Src is a test stand-in for Source (duck-typed)
+    d = camd.Camd(lambda p: Src(), BOARD)  # type: ignore[arg-type]  # Src is a test stand-in for Source (duck-typed)
     with pytest.raises(camd.BadRequest):
         d.record("a b", "plate", 1)
     with pytest.raises(camd.BadRequest):
@@ -181,7 +181,7 @@ def test_selfcal_reports_its_iteration_budget_monotone_and_ends_at_one(rig_json)
     never back, and the fit is reported over (1.0) whether it converged early or ran out."""
     rows, _, intr = _recording(rig_json, 1)
     seen: list[tuple[str, float]] = []
-    BC.selfcal(Camera(rig_json), CrankIK(rig_json), Target(), BC.stills(BC.rows_q(rows)), intr, iters=12, report=lambda stage, f: seen.append((stage, f)))
+    BC.selfcal(Camera(rig_json), CrankIK(rig_json), BOARD, BC.stills(BC.rows_q(rows)), intr, iters=12, report=lambda stage, f: seen.append((stage, f)))
     fs = [f for _, f in seen]
     assert len(fs) >= 2 and fs[0] < 1.0 and fs == sorted(fs) and fs[-1] == 1.0, fs  # (a loop report, then the end)
     assert {s for s, _ in seen} == {"selfcal"}

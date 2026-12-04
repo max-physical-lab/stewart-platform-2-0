@@ -1,8 +1,9 @@
 """host/cal/boardfit.py, host/cal/boardhome.py on pixels through the rig's refracting camera model: a hidden camera offset, board
 placement and print scale fitted from the reference poses; then one frame of a sagged platform whose cranks read wrong by whole
-turns, a belt slip and a fold, re-homed through the seats' shadow and a remount on the backing's hole and slot (±0.05 mm). Pixel geometry only (no plant, no images: tests/test_vision_board.py has those)."""
+turns, a belt slip and a fold, re-homed on the calibration plate's printed corners and a remount of it (±0.05 mm). Pixel geometry only (no plant, no images: tests/test_vision_board.py has those)."""
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -13,8 +14,7 @@ from host.cal import boardfit as BF
 from host.cal import boardhome as BH
 from host.cal.calibrate import CAM_POSES
 from host.sense.geometry import moved
-from host.sense.marker import pixels
-from vision.backing import hidden
+from host.sense.marker import BOARD, pixels
 from vision.target import Target, nominal, placed
 
 SAG = np.array([4.0, -6.0, -30.0, 3.0, -2.0, 5.0])  # a platform at rest where the re-home frame is taken
@@ -42,24 +42,25 @@ def _reference(cam, local, seed, px_sd=0.1, ids=None):
 
 @pytest.mark.parametrize("surface, seed", [("top", 0), ("top", 1), ("under", 2)])
 def test_the_camera_and_the_board_placement_are_fitted_from_the_reference_poses(surface, seed, rig_json):
-    cam0, t = Camera(rig_json), Target(surface=surface)
+    cam0, t = Camera(rig_json), replace(BOARD, surface=surface)
     d, cam, local = _world(cam0, t, seed)
-    cal = BF.fit(cam0, t, _reference(cam, local, seed))
+    ids = np.flatnonzero(t.usable())  # the printed corners
+    cal = BF.fit(cam0, t, _reference(cam, local, seed, ids=ids))
     err = cal.d - d
     assert np.abs(err[:3]).max() < 0.25 and np.abs(err[6:8]).max() < 0.25, err  # mm: eye, placement
     assert np.abs(err[3:6]).max() < 0.15 and abs(err[8]) < 0.15 and abs(err[9]) < 5e-4, err  # deg (the camera's and the
     # board's yaw trade: ±10° of plate yaw separates them to ~0.06°), scale (it trades with the eye's height: 0.03 %)
     for pose in (SAG, np.array([-20.0, 15.0, 30.0, -6.0, 5.0, -12.0])):  # what it is for: the plate's pose read off a frame
-        seen, _, _ = BH.plate_pose(cal, cam0, np.arange(len(local)), pixels(pose, cam, local))
+        seen, _, _ = BH.plate_pose(cal, cam0, ids, pixels(pose, cam, local[ids]))
         assert np.abs(seen[:3] - pose[:3]).max() < 0.08 and np.abs(seen[3:] - pose[3:]).max() < 0.04, seen - pose
     assert cal.rms < 0.3  # px: the host's pose noise (0.05 mm ≈ 0.2 px) is most of it
     assert np.allclose(BF.BoardCal.from_json(cal.to_json()).d, cal.d)
 
 
 def test_one_frame_rehomes_whole_turns_a_slip_and_a_fold(rig_json):
-    cam0, ik, t = Camera(rig_json), CrankIK(rig_json), Target()
+    cam0, ik, t = Camera(rig_json), CrankIK(rig_json), BOARD
     d, cam, local = _world(cam0, t, 3)
-    ids = np.flatnonzero(~hidden(rig_json, local))  # the seats hide 10 corners (vision/backing.py)
+    ids = np.flatnonzero(t.usable())  # the printed corners (the plate's holes sit outside the seats' shadow: docs/hardware/camera.md)
     cal = BF.fit(cam0, t, _reference(cam, local, 3, ids=ids))
     remounted = placed(nominal(t, cam0.plate_top, cam0.plate_t), d[6:] + [0.05, -0.05, np.degrees(0.05 / 182), 0])  # off and on
     truth = ik.solve(SAG)

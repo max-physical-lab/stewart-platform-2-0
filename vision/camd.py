@@ -28,6 +28,7 @@ from core import durable, paths
 from . import camowner
 from .source import CameraError, Grab, Source, UsbSource
 from .tap import TapSource
+from .plate import SQUARE, plate_target
 from .target import Target, detect, detector
 
 BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/endpoints.json (loopback: pages reach it through the hub)
@@ -318,7 +319,7 @@ def main() -> None:
     ap.add_argument("--bind", default=BIND)
     ap.add_argument("--port", type=int, default=PORT)
     ap.add_argument("--exposure-ms", type=float, default=None, help="manual exposure (still frames tolerate auto)")
-    ap.add_argument("--square", type=float, default=Target.square, help="the print's measured square, mm")
+    ap.add_argument("--square", type=float, default=SQUARE, help="the print's measured square, mm")
     ap.add_argument("--max-fps", type=float, default=MAX_FPS, help="frames detected per second (the rest are dropped)")
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
@@ -326,7 +327,7 @@ def main() -> None:
     os.nice(NICE)
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
-    camd = Camd(lambda p: open_camera(a.exposure_ms, rates[p]), Target(square=a.square), a.max_fps)
+    camd = Camd(lambda p: open_camera(a.exposure_ms, rates[p]), plate_target(a.square), a.max_fps)
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it

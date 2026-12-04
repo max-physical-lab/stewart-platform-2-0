@@ -11,14 +11,15 @@ import numpy as np
 
 from core.units import MM
 from hw.camera import Frame
-from host.sense.marker import MARKS, MarkFrame, local_of, observe
+from host.sense.marker import MARKS, USABLE, MarkFrame, local_of, observe
 from plant.sensor import Sensor
 
 
 class MarkerSensor(Sensor):
-    def __init__(self, plant, marks=MARKS, spec=None, seed: int = 0, phase: float = 0.0, cam=None):
+    def __init__(self, plant, marks=MARKS, spec=None, seed: int = 0, phase: float = 0.0, cam=None, usable=None):
         super().__init__(plant, spec, seed, phase)
         self.local = local_of(self.cam, marks)
+        self.usable = (USABLE if len(marks) == len(USABLE) else np.ones(len(marks), bool)) if usable is None else usable  # the printed corners
         if cam is not None:  # a camera other than the rig's (the hidden intrinsics of a test)
             self.cam = cam
 
@@ -28,7 +29,7 @@ class MarkerSensor(Sensor):
         pts = x / MM + (R @ self.local.T).T  # world mm
         px = np.array([self.cam.project(q, R) for q in pts])
         ready = t + self.spec.latency
-        ids, seen = observe(px, self.cam, self.spec.noise_px, self.rng)
+        ids, seen = observe(px, self.cam, self.spec.noise_px, self.rng, self.usable)
         if not len(ids):
             return MarkFrame(t, ready, None, np.zeros(2), ids=ids, marks=None)
         return MarkFrame(t, ready, seen[0], np.zeros(2), marks=seen, ids=ids)
