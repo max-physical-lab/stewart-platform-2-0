@@ -110,7 +110,7 @@ def start_pose(prob: Problem, st: Still) -> np.ndarray:
     if st.q is None or prob.ik0 is None:
         raise ValueError("ident: a still whose sources cannot place it and that has no encoder reading (drop it)")
     ik = prob.ik(prob.values)
-    return ik.forward(q_of(prob.values, st), guess=home_pose(), chord=False)
+    return ik.forward(q_of(prob.values, st), guess=home_pose())
 
 
 def solve(prob: Problem, stills: list[Still], max_nfev: int = 300, ftol: float = 1e-6, log: Callable[[str], None] | None = None) -> Fit:

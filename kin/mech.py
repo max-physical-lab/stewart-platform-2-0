@@ -48,7 +48,7 @@ def ik_of(ik0: CrankIK, d) -> CrankIK:
     ik.rod = ik0.rod + d[:, 7]
     ik.upper = ik0.upper + d[:, 8:11]
     ik._K = np.ascontiguousarray(np.column_stack([ik.upper, ik.pivot, ik.e1, ik.e2, ik.c, ik.rod]))
-    ik.fk_jacobian, ik.fold_chord = None, None  # (the branch stays ik0's: an index (base − d | base + d), which turning the basis by z shifts alike)
+    # (the branch stays ik0's: an index (base − d | base + d), which turning the basis by z shifts alike)
     return ik
 
 
@@ -69,7 +69,7 @@ def touch(n_legs: int = 6) -> np.ndarray:
     """(legs, 66) bool: a leg's crank residual moves with that leg's own 11 entries only."""
     t = np.zeros((n_legs, n_legs * NL), bool)
     for i in range(n_legs):
-        t[i, i * NL:(i + 1) * NL] = True
+        t[i, i * NL : (i + 1) * NL] = True
     return t
 
 

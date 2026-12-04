@@ -24,7 +24,7 @@ def difference(vb, p: dict, ik, s) -> tuple[np.ndarray, np.ndarray] | None:
         pose, _ = vb.estimate(s.obs["board"], p)
         if not ik.reach(pose)[1].all():
             return None
-        return pose, pose - ik.forward(s.q, guess=pose, chord=False)
+        return pose, pose - ik.forward(s.q, guess=pose)
     except ValueError:  # (NotPlaceable is one; the FK's no-convergence another)
         return None
 
@@ -47,7 +47,7 @@ def refit(vb, p0: dict, ik, stills: list, iters: int = ITERS) -> tuple[np.ndarra
 
     for _ in range(iters):
         r0 = r(cam)
-        hist.append(round(float(np.sqrt(np.mean(r0 ** 2))), 4))
+        hist.append(round(float(np.sqrt(np.mean(r0**2))), 4))
         J = np.column_stack([(r(cam + STEP * np.eye(6)[k]) - r0) / STEP for k in range(6)])
         cam = cam - np.linalg.lstsq(J, r0, rcond=None)[0]
     hist.append(round(float(np.sqrt(np.mean(r(cam) ** 2))), 4))

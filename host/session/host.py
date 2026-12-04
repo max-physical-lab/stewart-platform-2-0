@@ -343,7 +343,7 @@ class Host:
         """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes."""
         for guess in (ZERO, *FAR_SEEDS):
             try:
-                return self.ik.forward(q, guess, chord=False)
+                return self.ik.forward(q, guess)
             except ValueError:
                 pass
         return None

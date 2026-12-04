@@ -283,7 +283,7 @@ def test_the_identified_ik_reads_encoder_angles(rig_json):
     for p in ([0, 0, 40, 0, 0, 0], [10, -15, 55, 5, -4, 12]):
         q0, q = ik0.reach(np.array(p, float))[0], ik.reach(np.array(p, float))[0]
         assert np.allclose(np.angle(np.exp(1j * (q - q0 + d[:, 5]))), 0, atol=1e-12)
-        assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0, 0.0]), chord=False), p, atol=1e-8)
+        assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0, 0.0])), p, atol=1e-8)
 
 
 def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_from_cad(rig_json, tmp_path):

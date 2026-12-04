@@ -87,16 +87,16 @@ class LashIK:
         q = self.geo.solve(pose, prev, branch)
         return q - self.offset(pose, q)
 
-    def jacobian(self, pose, prev=None, branch=None) -> np.ndarray:
+    def jacobian(self, pose, branch=None) -> np.ndarray:
         """The legs' dq/dx (the backlash's own slope left out: beta/2 over a load change of ~2·BAND, against the crank's)."""
-        return self.geo.jacobian(pose, prev, branch)
+        return self.geo.jacobian(pose, branch)
 
-    def forward(self, q, guess=None, tol: float = 1e-10, iters: int = 12, chord: bool = True) -> np.ndarray:
+    def forward(self, q, guess=None, tol: float = 1e-10, iters: int = 12) -> np.ndarray:
         """The pose for encoder angles q: the legs' FK of q + offset, the offset at the pose found (twice: it moves little with the pose)."""
         q = np.asarray(q, float)
         x = np.zeros(6) if guess is None else np.asarray(guess, float)
         for _ in range(FK_PASSES):
-            x = self.geo.forward(q + self.offset(x), x, tol, iters, chord)
+            x = self.geo.forward(q + self.offset(x), x, tol, iters)
         if not (r := np.abs(self.reach(x)[0] - q)).max() <= FK_TOL:  # (not `>`: a NaN is no pose)
             raise ValueError(f"backlash FK: {FK_PASSES} passes leave {np.degrees(r.max()):.2e} deg (> {np.degrees(FK_TOL):.0e}) at q = {list(q)}")
         return x

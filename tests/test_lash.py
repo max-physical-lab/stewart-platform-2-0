@@ -20,7 +20,7 @@ def test_ik_less_half_the_backlash_on_the_loads_side_and_fk_inverts_it(rig_json)
         q0, q = ik0.reach(p)[0], ik.reach(p)[0]
         assert np.allclose(q0 - q, beta / 2 * np.tanh(load / LA.BAND), atol=1e-12)
         assert np.all(np.sign(q0 - q) == np.sign(load))  # (the crank is past the encoders toward its load's side)
-        assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0.0, 0]), chord=False), p, atol=1e-6)
+        assert np.allclose(ik.forward(q, guess=np.array([0, 0, 40, 0, 0.0, 0])), p, atol=1e-6)
         assert np.allclose(ik.solve(p), q)
 
 

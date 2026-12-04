@@ -149,7 +149,7 @@ MuJoCo 的軟接觸用 restitution 的阻尼 b = 2ζω 當摩擦列的參考加�
 | `host/safety/trialmeter.py` | 一次有界的模式運行（真機或模擬機，`Trial`：模式、階段、時限、記錄名）的取樣（`Meter`，只存摘要）與判定（`verdict`，依 `host/safety/ladder.py` 的階段檢查）；純函式，不做 I/O、不自帶時鐘。 |
 | `evals/record.py` | 平衡情境錄成回放檔：`<state>/runs/<球>-<情境>.json`（未設 `SP2_STATE_DIR` 時 `<state>` 是 repo 的 `design/out`）（hwc.run/1：`q`、`base`〔真實姿態〕、`extra`〔設定點、球的世界位置與四元數、估計值〕、`meta`〔主機讀到的每一幀等〕，格式見檔頭與 hwc/run.py）+ `index.json` |
 
-FK（`kin/crank.py` `forward`）：以 IK 的有限差分 Jacobian 做 Newton，之後沿用上次的 Jacobian（chord，每次一個 IK）。曲柄解與 Newton 迭代是 numba 核心（`kin/crankkernel.py`，逐位元等於原 numpy：`tests/test_crankkernel.py`）：一次 FK ~0.26 ms → ~14 µs，`reach`（每 tick 一次）20 → 1.4 µs。
+FK（`kin/crank.py` `forward`）：Newton，Jacobian 是解析式：隱式微分腿方程 a·cosθ + b·sinθ = k（`kin/crankkernel.py` `fill_jacobian`），與中央差分相對差 < 1e-7（`tests/test_crankkernel.py`）。無快取、無 chord：`forward` 只依 (q, guess)，同輸入同位元（`test_forward_is_a_function_of_q_and_guess_only`）。曲柄解、Jacobian、Newton 迭代是 numba 核心（`kin/crankkernel.py`）；曲柄解逐位元等於原 numpy（`tests/test_crankkernel.py`）。零點出發的 Newton 迭代次數 4.0 平均（FD 與解析式相同）。
 
 ### 外部擾動（`plant/loads.py`、`host/world/disturb.py`）
 

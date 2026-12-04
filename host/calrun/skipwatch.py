@@ -59,7 +59,6 @@ def with_rods(ik: CrankIK, d_mm) -> CrankIK:
     out = copy.copy(ik)
     out.rod = ik.rod + np.asarray(d_mm, float)
     out._K = np.ascontiguousarray(np.column_stack([out.upper, out.pivot, out.e1, out.e2, out.c, out.rod]))
-    out.fk_jacobian, out.fold_chord = None, None
     return out
 
 
@@ -94,7 +93,7 @@ class Model:
         g, y, e = pnp_pose(self.cam, self.L[ids], px), px.ravel(), np.zeros(6)
 
         def f(e):
-            return pixels(self.ik.forward(q + e, guess=g, chord=False), self.cam, self.L[ids]).ravel()
+            return pixels(self.ik.forward(q + e, guess=g), self.cam, self.L[ids]).ravel()
 
         for _ in range(iters):
             r0 = f(e)
@@ -123,7 +122,7 @@ def fit_baseline(rig: dict, recs: list[tuple[list[BC.Still], Intrinsics]], targe
 
     def f(p):
         k, c, L = with_rods(ik, p[10:]), moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
-        return np.concatenate([pixels(k.forward(q, guess=g, chord=False), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
+        return np.concatenate([pixels(k.forward(q, guess=g), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
     for k in range(iters):
         r0 = f(p)

@@ -76,7 +76,7 @@ def by_cranks(
         while nxt is None:  # the next point: CHUNK samples of pose travel at most
             s2 = min(1.0, s + ds)
             try:
-                y = forward(qa + s2 * (qb - qa), guess=x, chord=False)
+                y = forward(qa + s2 * (qb - qa), guess=x)
             except ValueError:
                 raise ValueError(f"no pose fits the cranks at {100 * s2:.0f} % of the way by the cranks") from None
             if np.abs((y - x) / step).max() > CHUNK and ds > 1e-6:

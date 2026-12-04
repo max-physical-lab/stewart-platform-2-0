@@ -1,7 +1,9 @@
 """kin/crank.py's crank solve and its forward Newton as compiled kernels (numba).
 
-Pure performance: the numpy arithmetic of CrankIK.candidates and
-CrankIK._newton, operation by operation and in its order, bit for bit
+Pure performance: the numpy arithmetic of CrankIK.candidates and the
+crank solve, operation by operation and in its order, bit for bit. The Jacobian (fill_jacobian) and the Newton
+built on it are the analytic formulas, not numpy's original central differences: they agree with those within
+the Jacobian's own rounding (tests/test_crankkernel.py)
 (tests/test_crankkernel.py against the numpy originals). One crank solve was
 ~25 small numpy operations (24 µs) and a forward 3–10 of them plus a
 solve each; here a solve is ~1 µs.
@@ -37,8 +39,6 @@ from source.jitcache import fresh
 from core.angle import DEG
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
-
-FD_STEP = 1e-3  # kin/crank.py FK_STEP: the Jacobian's central difference
 
 
 def njit(*sig):
@@ -158,50 +158,99 @@ def _err(x, q, center, K, sel, cand, ok, err):
     return True, e
 
 
+@_njit(cache=True, error_model="numpy", inline="always")
+def _rx(s, c, v0, v1, v2):
+    """Rx(θ)·v with s, c = sin, cos of θ."""
+    return v0, c * v1 - s * v2, s * v1 + c * v2
+
+
+@_njit(cache=True, error_model="numpy", inline="always")
+def _ry(s, c, v0, v1, v2):
+    """Ry(θ)·v."""
+    return c * v0 + s * v2, v1, -s * v0 + c * v2
+
+
+@_njit(cache=True, error_model="numpy", inline="always")
+def _rz(s, c, v0, v1, v2):
+    """Rz(θ)·v."""
+    return c * v0 - s * v1, s * v0 + c * v1, v2
+
+
 @_njit(cache=True, error_model="numpy", nogil=True)
-def _closes(pose, center, K, sel, cand, ok, out):
-    """out = the crank angles of pose on the branches sel; False if a leg cannot close (CrankIK.solve raising)."""
+def fill_jacobian(pose, center, K, sel, cand, ok, J):
+    """CrankIK.jacobian into J (legs × 6): dθ/dx by implicit differentiation of the leg equation.
+
+    Leg i: u = R(w − center) + center + p − pivot, a = u·e1, b = u·e2, k = (|u|² + c² − rod²)/(2c), and
+    G(x, θ) = a cosθ + b sinθ − k = 0 at θ = the crank angle on the leg's branch. With
+    g = cosθ e1 + sinθ e2 − u/c: G_x = g·u_x and G_θ = −a sinθ + b cosθ, so dθ/dx = −(g·u_x) / G_θ, where
+    u_x = [I | ∂u/∂angle] (translation: identity; rotation: the three angle derivatives of R·(w − center), per deg).
+    False (J unset) if a leg cannot close at pose; cand and ok are filled as fill_candidates fills them."""
     fill_candidates(pose, center, K, cand, ok)
     for i in range(K.shape[0]):
         if not ok[i]:
             return False
-        out[i] = cand[sel[i], i]
+    sr, cr = _sincos(pose[3] * DEG)
+    sp, cp = _sincos(pose[4] * DEG)
+    sy, cy = _sincos(pose[5] * DEG)
+    for i in range(K.shape[0]):
+        k = K[i]
+        d0, d1, d2 = k[0] - center[0], k[1] - center[1], k[2] - center[2]
+        ex, ey, ez = _rx(sr, cr, d0, d1, d2)  # Rx·d
+        fx, fy, fz = _ry(sp, cp, ex, ey, ez)  # Ry·Rx·d
+        rx_, ry_, rz_ = _rz(sy, cy, fx, fy, fz)  # R·d
+        # the angle derivatives of R·d: each rotation's own factor differentiated, the others as they are
+        ax, ay, az = _ry(sp, cp, 0.0, -sr * d1 - cr * d2, cr * d1 - sr * d2)  # ∂Rx/∂roll·d, then Ry
+        gr = _rz(sy, cy, ax, ay, az)
+        gp = _rz(sy, cy, -sp * ex + cp * ez, 0.0, -cp * ex - sp * ez)  # ∂Ry/∂pitch·Rx·d
+        gy = (-sy * fx - cy * fy, cy * fx - sy * fy, 0.0)  # ∂Rz/∂yaw·Ry·Rx·d
+        u0 = rx_ + center[0] + pose[0] - k[3]
+        u1 = ry_ + center[1] + pose[1] - k[4]
+        u2 = rz_ + center[2] + pose[2] - k[5]
+        a = u0 * k[6] + u1 * k[7] + u2 * k[8]
+        b = u0 * k[9] + u1 * k[10] + u2 * k[11]
+        c = k[12]
+        th = cand[sel[i], i]
+        st, ct = math.sin(th), math.cos(th)
+        g0 = ct * k[6] + st * k[9] - u0 / c
+        g1 = ct * k[7] + st * k[10] - u1 / c
+        g2 = ct * k[8] + st * k[11] - u2 / c
+        gth = -a * st + b * ct
+        J[i, 0] = -g0 / gth
+        J[i, 1] = -g1 / gth
+        J[i, 2] = -g2 / gth
+        J[i, 3] = -DEG * (gr[0] * g0 + gr[1] * g1 + gr[2] * g2) / gth
+        J[i, 4] = -DEG * (gp[0] * g0 + gp[1] * g1 + gp[2] * g2) / gth
+        J[i, 5] = -DEG * (gy[0] * g0 + gy[1] * g1 + gy[2] * g2) / gth
     return True
 
 
-@njit(f"{FV}, {FV}, {F}, int64, {FM}, boolean, {IV}, {FV}, {FM}")
-def newton(q, guess, tol, iters, J, chord, sel, center, K):
-    """CrankIK._newton: chord iterations on J, or Newton (a Jacobian each iteration) if not chord.
-    -> (status, x, Jlast, Jdone, fail): status 0 converged, 1 stalled or left the workspace (None), 2 a Jacobian
-    pose is out of reach (fail: that pose; the error is the caller's); Jlast the last complete Jacobian if Jdone."""
+@njit(f"{FV}, {FV}, {FM}, {IV}")
+def jacobian(pose, center, K, sel):
+    """(legs × 6) dθ/dx at pose on the branches sel, and whether every leg closes there."""
     n = K.shape[0]
-    x, last = guess.copy(), np.inf
+    cand, ok, J = np.empty((2, n)), np.empty(n, np.bool_), np.empty((n, 6))
+    good = fill_jacobian(pose, center, K, sel, cand, ok, J)
+    return J, good
+
+
+@njit(f"{FV}, {FV}, {F}, int64, {IV}, {FV}, {FM}")
+def newton(q, guess, tol, iters, sel, center, K):
+    """CrankIK._newton: Newton on the crank residual, the analytic Jacobian at each iterate -> (status, x).
+    status 0: converged (|wrap(q − θ(x))| < tol); 1: an iterate left the workspace, or the Jacobian is not
+    finite, or iters ran out (x is then not a solution)."""
+    n = K.shape[0]
+    x = guess.copy()
     cand, ok, err = np.empty((2, n)), np.empty(n, np.bool_), np.empty(n)
-    xp, xm, qp, qm = np.empty(6), np.empty(6), np.empty(n), np.empty(n)
-    Jx, Jlast, jdone = np.empty((n, 6)), np.empty((n, 6)), False
+    J = np.empty((n, 6))
     for _ in range(iters):
         good, e = _err(x, q, center, K, sel, cand, ok, err)
         if not good:
-            return 1, x, Jlast, jdone, xp  # an iterate left the workspace
+            return 1, x
         if e < tol:
-            return 0, x, Jlast, jdone, xp
-        if chord and e > 0.5 * last:
-            return 1, x, Jlast, jdone, xp
-        last = e
-        if not chord:
-            for k in range(6):  # CrankIK.jacobian: central differences of the solve
-                for j in range(6):
-                    dx = FD_STEP if j == k else 0.0
-                    xp[j], xm[j] = x[j] + dx, x[j] - dx
-                if not _closes(xp, center, K, sel, cand, ok, qp):
-                    return 2, x, Jlast, jdone, xp
-                if not _closes(xm, center, K, sel, cand, ok, qm):
-                    return 2, x, Jlast, jdone, xm
-                for i in range(n):
-                    Jx[i, k] = (qp[i] - qm[i]) / (2 * FD_STEP)
-            Jlast[:, :] = Jx
-            jdone = True
-        d = np.linalg.solve(J if chord else Jx, err)
+            return 0, x
+        if not fill_jacobian(x, center, K, sel, cand, ok, J):
+            return 1, x
+        d = np.linalg.solve(J, err)
         for i in range(6):
             x[i] = x[i] + d[i]
-    return 1, x, Jlast, jdone, xp
+    return 1, x

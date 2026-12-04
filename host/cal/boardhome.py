@@ -103,7 +103,7 @@ def legs(ik: CrankIK, pose, q, cov=None, tol: float = FRAC_OK, fold_past: float 
         if cov is not None:
             sel = np.array(ik.branch)
             sel[i] = b
-            J = ik.jacobian(pose, cand[b], sel)[i]
+            J = ik.jacobian(pose, sel)[i]
             sd = float(np.sqrt(J @ cov @ J))
         out.append(LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1, not ok0 and b == b0, float(cand[1 - b, i])))
     return out

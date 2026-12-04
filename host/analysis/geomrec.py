@@ -151,7 +151,7 @@ def approach(ik, pose, deg: float = APPROACH_DEG, samples: int = 11) -> np.ndarr
     q, ok = ik.reach(pose)
     if not ok.all():
         raise ValueError(f"approach: a leg does not reach {np.round(pose, 2).tolist()}")
-    pre = ik.forward(q - np.radians(deg), guess=pose, chord=False)
+    pre = ik.forward(q - np.radians(deg), guess=pose)
     got = [ik.reach(pre + s * (pose - pre)) for s in np.linspace(0, 1, samples)]
     Q = np.array([g[0] for g in got])
     if not all(g[1].all() for g in got) or not (np.diff(Q, axis=0) > 0).all():

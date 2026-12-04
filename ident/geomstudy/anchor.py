@@ -27,6 +27,7 @@ from kin.crank import CrankIK
 from . import DATA, RECS
 from . import data as D
 
+
 def _rig():
     from .experiments import rig  # lazy: defers numba/scipy
 
@@ -44,7 +45,7 @@ def moved_by(ik: CrankIK, other: CrankIK, P: np.ndarray) -> tuple[np.ndarray, np
     out = []
     for p in P:
         try:
-            out.append((p, other.forward(ik.reach(p)[0], guess=p, chord=False) - p))
+            out.append((p, other.forward(ik.reach(p)[0], guess=p) - p))
         except ValueError:  # (the FK's no-convergence: a pose near a leg's singularity, other's legs)
             continue
     return np.array([o[0] for o in out]), np.array([o[1] for o in out])
@@ -70,8 +71,7 @@ def views(prob: ID.Problem, stills: list) -> tuple[dict, int]:
 def cards(vb, p: dict, rig: dict, doc: dict, st: dict) -> dict:
     """The train and test cards (geomfit.budget) and the test's region on CAD's legs, the store's zeros, no backlash, camera p; the
     stills left out (camera pose out of reach)."""
-    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": geomread.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6)}}, [],
-                      CrankIK(rig))
+    prob = ID.Problem({"board": vb}, {"board": p, ID.MECH: {"legs": geomread.legs(doc), "zero": np.zeros(6), "lash": np.zeros(6)}}, [], CrankIK(rig))
     (vt, nt), (vh, nh) = views(prob, st["train"]), views(prob, st["test"])
     return {"train": GF.budget(vt), "test": GF.budget(vh), "region": GF.region(prob.ik0, vh), "skipped": {"train": nt, "test": nh}}
 
@@ -92,9 +92,12 @@ def anchor(data: Path = DATA) -> dict:
     cam, hist = refit(vb, p0, ik, st["train"], iters=4)
     p1 = {**p0, "camera": cam}
     P1, d1 = differences(vb, p1, ik, every)
-    return {"store_camera": np.asarray(p0["camera"], float).round(4).tolist(), "camera": cam.round(4).tolist(),
-            "moved": (cam - p0["camera"]).round(3).tolist(), "refit_rms": hist,
-            "offset": {"before": stats(P, d0), "after": stats(P1, d1)},
-            "rods": {"rod_mm": rods.round(3).tolist(), "home": (ikr.forward(q_home, guess=home, chord=False) - home).round(3).tolist(),
-                     "stills": stats(Pr, by_rods)},
-            "cards": {"before": cards(vb, p0, rig, doc, st), "after": cards(vb, p1, rig, doc, st)}}
+    return {
+        "store_camera": np.asarray(p0["camera"], float).round(4).tolist(),
+        "camera": cam.round(4).tolist(),
+        "moved": (cam - p0["camera"]).round(3).tolist(),
+        "refit_rms": hist,
+        "offset": {"before": stats(P, d0), "after": stats(P1, d1)},
+        "rods": {"rod_mm": rods.round(3).tolist(), "home": (ikr.forward(q_home, guess=home) - home).round(3).tolist(), "stills": stats(Pr, by_rods)},
+        "cards": {"before": cards(vb, p0, rig, doc, st), "after": cards(vb, p1, rig, doc, st)},
+    }

@@ -28,7 +28,7 @@ B = np.array([0.0, 0.0, 20.0, 0.1, 0.0, 0.0])  # a second pose that the same cra
 class TwoPoses:
     """A stub IK: the crank angles close on A from any seed above z 40 mm and on B from any other (pose-0 side)."""
 
-    def forward(self, q, guess=ZERO, tol=1e-10, iters=12, chord=True):
+    def forward(self, q, guess=ZERO, tol=1e-10, iters=12):
         return A.copy() if guess[2] > 40 else B.copy()
 
     def folded(self, q, guesses):
@@ -39,7 +39,7 @@ class TwoPoses:
 
 
 class Lost:
-    def forward(self, q, guess=ZERO, tol=1e-10, iters=12, chord=True):
+    def forward(self, q, guess=ZERO, tol=1e-10, iters=12):
         raise ValueError("FK did not converge")
 
     def folded(self, q, guesses):

@@ -160,7 +160,7 @@ def selfcal(cam0: Camera, ik: CrankIK, target: Target, sts: list[Still], intr: I
 
     def f(p):
         c, L = moved(cam1, [*p[:6], 0.0]), placed(base, p[6:10])
-        return np.concatenate([pixels(ik.forward(q + p[10:], guess=g, chord=False), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
+        return np.concatenate([pixels(ik.forward(q + p[10:], guess=g), c, L[ids]).ravel() for (q, ids, _), g in zip(obs, guess, strict=True)])
 
     J = np.zeros((len(y), 16))
     for k in range(iters):
