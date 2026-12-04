@@ -459,3 +459,6 @@
 | 474 | ![](hub-b5d9-20261203/phone-390-dark.jpg) | 同 473，dark。 |
 | 475 | ![](hub-b5d9-20261203/calibrate-record-running.jpg) | 校正卡：lens 錄製中（job lens-p10probe · recording · 5%），Stop job 按鈕可見（#194）。 |
 | 476 | ![](hub-b5d9-20261203/calibrate-stopped.jpg) | 同 475，按 Stop job 後：卡列為「stopped · recording · 5%」，階段字仍殘留 recording（見 #225）；未見獨立的 job_stopped 結果行。 |
+| 477 | ![](477-calplate-visibility-home.jpg) | 新校正板（Ø250、三平邊）在 home 的可視區：對相機位置沿針孔光線對全機網格（去掉頂板、蓋板、相機）做光線投射，紅 = 被擋、橘框 = 折射後視野（±141 × ±106 mm）、藍 = 平邊、綠 = 六個孔（板座標，+Y 向下）。馬達座都在平邊之外，板上沒有被擋的區域，只有視野切掉板的上下緣。 |
+| 478 | ![](478-calplate-artwork.jpg) | 校正板圖案（`uv run python -m vision.plate`）：ChArUco 18×18、15 mm、4×4 字典，只印完整落在板內的方格；紅線 = 板外形與六個孔（孔周圍 4.5 mm 不上墨），藍線 = 板座標軸；這是鏡頭看到的那一面（x 向右、y 向下）。 |
+| 479 | ![](479-calplate-home-detect.jpg) | 新板在 home 的合成畫面（針孔、PSF σ 0.7 px、雜訊 2 灰階）：偵測到 141 個角點（綠圈），對真值 rms 0.051 px、最大 0.082 px。 |

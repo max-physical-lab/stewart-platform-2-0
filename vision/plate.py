@@ -1,0 +1,205 @@
+"""The calibration plate (cad/calibration_plate.step, the user's Shapr3D export 2026-12-04) and the ChArUco pattern printed on it.
+
+**The plate.** A 1 mm sheet, Ø250 (R `PLATE_R`) with three flats `FLAT_D` = 111.18 mm from its centre, one per motor pair (the pair's two seats
+sit beyond the flat, at plate angle 90°, 210°, 330°), and six Ø6 holes, one per seat, over the innermost of the seat's three M3 heads
+(`HOLES`). It lies on the clear moving plate's top, the
+camera looks up through the plate, so the print is on the sheet's **bottom face** (touching the moving plate: no air or sheet between the ink
+and the 6 mm acrylic the camera model already refracts through, vision/target.py surface `top`). The artwork is the camera's view of that
+face: plate-frame x to the right, y down (the camera's rig `right`/`up`), no mirroring. The seats are beyond the flats, so at home nothing
+hides the plate from the camera (a ray cast through the rig's meshes, docs/process/477): only the field does (±141 × ±106 mm at the
+plate's top); the plate reaches 19 mm past the field's top edge and 5 mm past its bottom one.
+
+**The pattern, chosen by a synthetic bench** (pinhole camera of the rig, the board on the plate's top, OpenCV's ChArUco detector as
+vision/target.py runs it; 1280×960, PSF σ 0.7 px, read noise 2 grey levels: the docs/hardware/camera.md default; and a hard case: σ 1.6 px,
+noise 8, contrast 0.6; 14–20 poses of ±10 mm, z ±19 mm, tilt ±8°, yaw ±20°; the corners' error against the projected truth, the plate's pose
+by PnP against the truth):
+  * square: the detector is not what limits the sim (0.04 px rms, pose 0.001–0.005 mm), so the square is a trade of corner count against
+    margin: 8–12 mm squares keep only 1–83 % of their corners in the hard case, 14–19.5 mm keep ≥ 86 %; the pose error is lowest at 15–16 mm.
+    **15 mm**: 134 corners per frame against 68 for the old 19.5 mm board on the same plate; pose error 2–3× lower (nominal: 0.0008 mm laterally,
+    0.0014 mm in depth, 0.0016° tilt, against 0.0023, 0.0034, 0.0028); in the hard case 1.7–1.9× lower.
+  * marker ratio 0.65 (marker 9.75 mm): 0.5–0.6 give the purest corners (rms 0.030 against 0.036 px at 0.8) but lose 10–46 % of the corners in the
+    hard case (yield 54–90 %); 0.8 costs accuracy (0.21–0.23 px hard); 0.65 keeps ≥ 90 % there at 0.14 px.
+  * dictionary 4×4 (250): the markers are 40 px wide on the axis (module 6.6 px), so 4×4 reads as well as 5×5/6×6 above 14 mm and its codes are the
+    farthest apart; 162 ids are needed. 8–10 mm squares want 4×4 too, and still fail.
+  * turned by 15° (against pixel locking): no gain in corner error, a worse tilt: the grid stays square to the plate's frame (yaw 0).
+  * detector parameters: the 33 px threshold window and constant 2 of vision/target.py `detector` are right for this marker size (windows of
+    0.3/0.5/0.8 × the marker, constants 2 and 6, sub-pixel windows 3–12 px: yields within 5 %, rms equal), unchanged.
+  * a layout fitted to the plate by D-optimal point selection (the Fisher information of the six pose parameters at equal N) gains ~1.7× in
+    depth and tilt, nothing in position, and puts its points at the oblique, coarsest rim; the pose error is already 10² below the print's own
+    (0.23 mm in-plane on the paper board: host/sense/board.py `map`). Not worth a detector and an id scheme of its own.
+  * boardfit (host/cal/boardfit.py) at the 24 CAM_POSES, the corners the camera sees, the same 0.3 px σ: 1σ of the camera's eye 0.011 mm
+    (0.014–0.016 on the old board), its turn 0.0026° (0.0037°), the board's place 0.0067 mm and 0.0029° (0.0091, 0.0039°): −27 %, ≈ 1/√(corner count).
+  Unmeasured: the real lens's blur and noise (`vision.snap`); if the real frames are sharper than σ 0.8 px and quieter than 2 grey levels,
+  `plate_target(12.0)` (≈ +50 % corners, the same bench: 95 % yield at σ 1.2) is the next step; the print's own scale and flatness.
+
+**The board.** 18 × 18 squares of 15 mm centred on a corner (the plate's centre is a corner of the grid; 270 mm covers the Ø250 plate), only the squares
+whole inside the plate (`RIM` 1 mm from its edge, `HOLE_KEEP` from every hole) are printed; the rest of the sheet stays blank. A corner is
+**valid** when its four squares are printed (ChArUco needs the saddle); the detector's `minMarkers = 2` keeps only corners between two seen
+markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 289, 144 of them valid, 141 found in a home view (docs/process/479).
+
+    uv run python -m vision.plate [-o DIR] [--square 15]
+        plate_art.svg     the print: black on nothing, mm, origin the plate's centre, x right, y down, the face the camera sees
+        plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
+"""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from core import paths
+
+from .platemask import FLAT_ANGLES, FLAT_D, HOLE_D, HOLE_KEEP, HOLES, PLATE_R, RIM, inside, printed, valid  # noqa: F401 (the geometry's names, here too)
+from .target import Target
+
+SQUARE = 15.0  # mm: see the module docstring
+MARKER_RATIO = 0.65
+DICT = cv2.aruco.DICT_4X4_250
+TEXEL = 10.0  # texture px per mm of `texture` (the simulator's and the tests')
+
+
+def plate_target(square: float = SQUARE) -> Target:
+    """The ChArUco board of the plate: even squares each way (a grid corner at the plate's centre), covering the disc."""
+    n = 2 * int(np.ceil(PLATE_R / square))
+    d = cv2.aruco.getPredefinedDictionary(DICT)
+    if n * n // 2 > len(d.bytesList):
+        raise ValueError(f"{square} mm squares need {n * n // 2} markers: the dictionary has {len(d.bytesList)}")
+    return Target(squares=(n, n), square=square, marker=MARKER_RATIO * square, dictionary=DICT, plate=True)
+
+
+PLATE_TARGET = plate_target()
+
+
+def texture(target: Target, ppm: float = TEXEL) -> np.ndarray:
+    """The printed face as an 8-bit image at `ppm` px/mm, origin the board's corner (x right, y down): the board, blank where not printed.
+    What vision/boardsynth.py `render(tex=...)` puts on the plate."""
+    nx, ny = target.squares
+    w, h = (target.size() * ppm).round().astype(int)
+    img = target.board().generateImage((w, h), marginSize=0, borderBits=1)
+    cx = np.minimum((np.arange(w) / (target.square * ppm)).astype(int), nx - 1)
+    cy = np.minimum((np.arange(h) / (target.square * ppm)).astype(int), ny - 1)
+    return np.where(printed(target)[np.ix_(cy, cx)], img, 255).astype(np.uint8)
+
+
+def ink(target: Target) -> list[tuple[float, float, float, float]]:
+    """The black rectangles (x, y, w, h; plate-frame mm, origin the plate's centre) of the printed squares and markers: the vector
+    artwork, exact (the raster `texture` is the same drawing sampled; tests/test_vision_plate.py compares them)."""
+    nx, ny = target.squares
+    if target.marker is None:
+        raise ValueError("plate: the target's marker is not set")
+    s, m = target.square, float(target.marker)
+    board = target.board()
+    d = cv2.aruco.getPredefinedDictionary(target.dictionary)
+    bits = d.markerSize + 2  # modules across a marker, border included
+    pr = printed(target)
+    probe = board.generateImage((nx * 16, ny * 16), marginSize=0, borderBits=1)  # 16 px a square: the squares' own colour at an inset point
+    ids = iter(np.asarray(board.getIds()).ravel().tolist())
+    half, out = target.size() / 2, []
+    for j in range(ny):
+        for i in range(nx):
+            white = probe[j * 16 + 1, i * 16 + 1] > 128  # the square's own colour: marker squares are the white ones
+            if white:
+                mid = next(ids)  # ids run over the white squares in reading order
+            if not pr[j, i]:
+                continue
+            x0, y0 = i * s - half[0], j * s - half[1]
+            if not white:
+                out.append((x0, y0, s, s))
+                continue
+            mod = cv2.aruco.generateImageMarker(d, mid, bits)  # 1 px a module, border included
+            cell, off = m / bits, (s - m) / 2
+            for r in range(bits):
+                c = 0
+                while c < bits:
+                    if mod[r, c] == 0:  # merge a row's black run into one rectangle
+                        c1 = c
+                        while c1 < bits and mod[r, c1] == 0:
+                            c1 += 1
+                        out.append((x0 + off + c * cell, y0 + off + r * cell, (c1 - c) * cell, cell))
+                        c = c1
+                    else:
+                        c += 1
+    return out
+
+
+def outline_path() -> str:
+    """SVG path of the plate's edge: the three flats joined by arcs of R (plate frame, y down: angles run clockwise on the page)."""
+    phi = np.arccos(FLAT_D / PLATE_R)
+    pts = []
+    for a in np.radians(FLAT_ANGLES):
+        pts.append((a - phi, a + phi))
+    pt = lambda t: (PLATE_R * np.cos(t), PLATE_R * np.sin(t))
+    d = [f"M {pt(pts[0][0])[0]:.4f} {pt(pts[0][0])[1]:.4f}"]
+    for k, (_, t1) in enumerate(pts):
+        d.append(f"L {pt(t1)[0]:.4f} {pt(t1)[1]:.4f}")  # along the flat
+        nxt = pts[(k + 1) % 3][0] + (2 * np.pi if k == 2 else 0)
+        d.append(f"A {PLATE_R} {PLATE_R} 0 0 1 {pt(nxt)[0]:.4f} {pt(nxt)[1]:.4f}")  # the arc to the next flat
+    return " ".join(d) + " Z"
+
+
+def svg(target: Target, check: bool = False) -> str:
+    """The artwork as SVG in mm (viewBox on the plate's centre). `check` adds the outline, holes and the plate's axes: to look at, not to print."""
+    rects = "".join(f'<rect x="{x:.4f}" y="{y:.4f}" width="{w:.4f}" height="{h:.4f}"/>' for x, y, w, h in ink(target))
+    extra = ""
+    if check:
+        extra = (
+            f'<g fill="none" stroke="#d33" stroke-width="0.15"><path d="{outline_path()}"/>' + "".join(f'<circle cx="{x:.4f}" cy="{y:.4f}" r="{HOLE_D / 2}"/>' for x, y in HOLES) + "</g>"
+            '<g stroke="#08f" stroke-width="0.15"><path d="M -135 0 H 135 M 0 -135 V 135"/></g>'
+        )
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="270mm" height="270mm" viewBox="-135 -135 270 270">'
+        f"<title>calibration plate, the face the camera sees: x right, y down, mm, origin the plate centre</title>"
+        f"{'<rect x="-135" y="-135" width="270" height="270" fill="#fff"/>' if check else ''}"
+        f'<g fill="#000" shape-rendering="crispEdges">{rects}</g>{extra}</svg>'
+    )
+
+
+def check_png(target: Target, ppm: float = 6.0) -> np.ndarray:
+    """The artwork over the plate's outline and holes (red) and axes (blue), 270 mm square: to look at."""
+    n = int(270 * ppm)
+    img = np.full((n, n, 3), 255, np.uint8)
+    tex = texture(target, ppm)
+    h, w = tex.shape
+    o = int(round((270 - target.size()[0]) / 2 * ppm))
+    img[o : o + h, o : o + w] = tex[..., None]
+    c, red = n // 2, (40, 40, 220)
+    pix = lambda p: (int(round(c + p[0] * ppm)), int(round(c + p[1] * ppm)))
+    normals = [np.array([np.cos(np.radians(a)), np.sin(np.radians(a))]) for a in FLAT_ANGLES]
+    for t in np.linspace(0, 2 * np.pi, 4000):  # the arcs: the rim wherever no flat cuts it
+        p = PLATE_R * np.array([np.cos(t), np.sin(t)])
+        if all(p @ nm <= FLAT_D + 1e-6 for nm in normals):
+            cv2.circle(img, pix(p), 1, red, -1)
+    half = np.sqrt(PLATE_R**2 - FLAT_D**2)
+    for nm in normals:
+        tg = np.array([-nm[1], nm[0]])
+        cv2.line(img, pix(nm * FLAT_D - tg * half), pix(nm * FLAT_D + tg * half), red, 2)
+    for x, y in HOLES:
+        cv2.circle(img, pix((x, y)), int(HOLE_D / 2 * ppm), red, 2)
+    cv2.line(img, (0, c), (n, c), (255, 130, 0), 1)
+    cv2.line(img, (c, 0), (c, n), (255, 130, 0), 1)
+    cv2.putText(img, "face the camera sees: x right, y down, 270 mm", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 1, cv2.LINE_AA)
+    return img
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
+    ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
+    ap.add_argument("--square", type=float, default=SQUARE, help="the board's square, mm")
+    a = ap.parse_args()
+    t = plate_target(a.square)
+    a.out.mkdir(parents=True, exist_ok=True)
+    (a.out / "plate_art.svg").write_text(svg(t))
+    (a.out / "plate_check.svg").write_text(svg(t, check=True))
+    cv2.imwrite(str(a.out / "plate_check.png"), check_png(t))
+    v, p = valid(t), printed(t)
+    print(
+        f"{a.out}: {t.squares[0]}x{t.squares[1]} squares of {t.square} mm, marker {t.marker:.3f} mm; printed {int(p.sum())} squares, "
+        f"{int(v.sum())} of {len(v.ravel())} corners valid; plate_art.svg is the print (the face the camera sees)"
+    )
+
+
+if __name__ == "__main__":
+    main()

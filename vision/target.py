@@ -37,6 +37,7 @@ class Target:
     marker: float | None = None  # mm; None: MARKER_RATIO of the square (~65 px at the plate, 9 px a bit)
     surface: str = "top"
     dictionary: int = DICT
+    plate: bool = False  # printed in part, on the calibration plate (vision/plate.py): `detect` drops the corners whose four squares are not all printed
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "squares", tuple(self.squares))  # JSON gives a list: equal targets must compare equal
@@ -94,7 +95,13 @@ def detect(target: Target, gray: np.ndarray, det: cv2.aruco.CharucoDetector | No
     corners, ids, _, _ = det.detectBoard(gray)
     if ids is None or len(ids) == 0:
         return np.zeros(0, int), np.zeros((0, 2))
-    return ids.ravel().astype(int), corners.reshape(-1, 2).astype(float)
+    ids, corners = ids.ravel().astype(int), corners.reshape(-1, 2).astype(float)
+    if target.plate:  # a corner at the plate's rim with a square missing is placed 0.12-0.2 px off, 4× the others (tests/test_vision_plate.py)
+        from .platemask import valid  # lazy: the plate's geometry (no import of this module back)
+
+        keep = valid(target).ravel()[ids]
+        ids, corners = ids[keep], corners[keep]
+    return ids, corners
 
 
 def sheet(target: Target, dpi: int = 300, margin_mm: float = 10.0, cuts=()) -> np.ndarray:
@@ -106,13 +113,21 @@ def sheet(target: Target, dpi: int = 300, margin_mm: float = 10.0, cuts=()) -> n
     m = int(round(margin_mm * ppm))
     img = target.board().generateImage((w, h), marginSize=0, borderBits=1)
     out = np.full((h + 2 * m, w + 2 * m), 255, np.uint8)
-    out[m:m + h, m:m + w] = img
+    out[m : m + h, m : m + w] = img
     half = target.size() / 2
     for x, y, r in cuts:  # sub-pixel centers (shift 4): the hole is where the screw head is, to 0.01 mm
         c = np.round(((np.array([x, y]) + half) * ppm + m - 0.5) * 16).astype(int)
         cv2.circle(out, (int(c[0]), int(c[1])), int(round(r * ppm * 16)), 128, max(1, int(ppm / 5)), cv2.LINE_AA, 4)
-    cv2.putText(out, f"face down, this edge -Y | square {target.square} mm | {target.squares[0]}x{target.squares[1]}",
-                (m, int(m * 0.7)), cv2.FONT_HERSHEY_SIMPLEX, ppm * 0.12, 0, max(1, int(ppm / 8)), cv2.LINE_AA)  # ~3 mm tall
+    cv2.putText(
+        out,
+        f"face down, this edge -Y | square {target.square} mm | {target.squares[0]}x{target.squares[1]}",
+        (m, int(m * 0.7)),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        ppm * 0.12,
+        0,
+        max(1, int(ppm / 8)),
+        cv2.LINE_AA,
+    )  # ~3 mm tall
     return out
 
 

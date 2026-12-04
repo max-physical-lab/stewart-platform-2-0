@@ -72,6 +72,10 @@
 - **算力**（CPU ms，oscar 全載，只是量級）：重新搜尋 13 ms（1280×960；> 一幀 8.3 ms：只在起頭與丟球後發生，期間掉幀並計數）、追蹤 1.4–1.9 ms（日常）。
 - 偵測器沒有時間記憶以外的狀態；不跑 numba，都是 OpenCV 的 C 核心。
 
+### 校正板（`cad/calibration_plate.step`、`vision/plate.py`，使用者 2026-12-04）
+
+1 mm 薄板、Ø250、三個平邊（各對應一組馬達座）、六個 Ø6 孔（各座最內側 M3 螺絲頭），放在透明頂板上方，相機由下往上看，**圖案印在板的下表面**（貼著頂板，即 `Target.surface = "top"`）。圖案 = ChArUco 18×18 格、方格 15 mm、標記 9.75 mm（比例 0.65）、4×4 字典（250），格點角落置中，只印完整落在板內的方格（`PLATE_TARGET`，`Target.plate = True`：`detect` 丟掉缺方格的邊緣角點，它們偏 0.12–0.2 px，是其他角點的 4 倍）。選擇依據與合成實驗數字全在 `vision/plate.py` 的模組說明（方格 15 mm：角點 134 對 68、位姿誤差 1/2–1/3、`boardfit` 的 1σ −27 %；偵測器參數不用改）。產出：`uv run python -m vision.plate [-o DIR]` → `plate_art.svg`（印刷用，鏡頭看到的那一面：x 向右、y 向下，不鏡射）。馬達座在三個平邊之外，home 時不擋板子，只有視野（±141 × ±106 mm）限制（docs/process/477）。**沒碰過實機**：真鏡頭的模糊與雜訊、印刷尺度與平面度未量；實機畫面比 σ 0.8 px、2 灰階更銳更靜時，`plate_target(12.0)`（角點 +50 %）是下一步。預設的 `Target()` 與 `host/sense/marker.py` `BOARD` 仍是舊紙板（板子印好、量過尺度後才切換）。
+
 ### 實機 bring-up 的順序（相機到手後）
 
 1. `uv run python -m vision.snap --camera usb:0 --out <snap.jpg> --polarity either`：看影像（結構要親眼看過）；回報驅動協商的模式（1280×960 MJPG 120 fps？）、戳來源（driver／host）、曝光讀回。決定**球的極性**（亮：打光在相機側；暗：逆光）與標記／眩光會不會被當成球。極性定了就固定（`--polarity bright|dark`），暗球要給 `decoys`（`vision/markers.py`：印刷標記依主機相信的頂板位姿投影）。

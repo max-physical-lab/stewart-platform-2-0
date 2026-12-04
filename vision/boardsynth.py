@@ -28,8 +28,9 @@ def corners_px(target: Target, K, dist, R, t) -> np.ndarray:
     return px.reshape(-1, 2)
 
 
-def render(target: Target, K, dist, R, t, size=(1280, 960), ss: int = 2, blur: float = 0.7, noise: float = 2.0,
-           background: int = 110, seed: int = 0) -> np.ndarray:
+def render(
+    target: Target, K, dist, R, t, size=(1280, 960), ss: int = 2, blur: float = 0.7, noise: float = 2.0, background: int = 110, seed: int = 0, tex: np.ndarray | None = None, texel: float = TEXEL
+) -> np.ndarray:
     w, h = size
     u, v = np.meshgrid((np.arange(w * ss) + 0.5) / ss - 0.5, (np.arange(h * ss) + 0.5) / ss - 0.5)
     pts = np.column_stack([u.ravel(), v.ravel()]).reshape(-1, 1, 2)
@@ -40,13 +41,13 @@ def render(target: Target, K, dist, R, t, size=(1280, 960), ss: int = 2, blur: f
     lam = -ob[2] / db[:, 2]
     xb = ob[:2] + lam[:, None] * db[:, :2]  # board mm where the ray meets the plane z = 0
     xb[lam <= 0] = -1e6
-    tex = texture(target)
-    mx = (xb[:, 0] * TEXEL - 0.5).reshape(h * ss, w * ss).astype(np.float32)
-    my = (xb[:, 1] * TEXEL - 0.5).reshape(h * ss, w * ss).astype(np.float32)
+    tex = texture(target) if tex is None else tex  # `tex`: the printed face at `texel` px/mm (vision/plate.py `texture`: a board printed in part)
+    mx = (xb[:, 0] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
+    my = (xb[:, 1] * texel - 0.5).reshape(h * ss, w * ss).astype(np.float32)
     img = cv2.remap(tex, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=background)
     img = cv2.resize(img.astype(np.float32), (w, h), interpolation=cv2.INTER_AREA)
     if blur > 0:
         img = cv2.GaussianBlur(img, (0, 0), blur)
     rng = np.random.default_rng(seed)
-    img = img + rng.normal(0, 1, img.shape) * np.sqrt(noise ** 2 + 0.02 * img)
+    img = img + rng.normal(0, 1, img.shape) * np.sqrt(noise**2 + 0.02 * img)
     return np.clip(img.round(), 0, 255).astype(np.uint8)
