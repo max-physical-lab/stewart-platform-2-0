@@ -129,6 +129,8 @@ strict = [
     "host/cal/skiprule.py",
     "host/calrun/__init__.py",
     "host/camera/__init__.py",
+    "host/clock/__init__.py",
+    "host/clock/registry.py",
     "host/contract/__init__.py",
     "host/cranklevel/__init__.py",
     "host/cranklevel/stoptail.py",
@@ -340,7 +342,7 @@ allow_indirect_imports = false
 # > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
 # The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 [[tool.importlinter.contracts]]
-name = "host is layered: served > shadow > calrun : camera > session > cranklevel > cal > emu > link > base"
+name = "host is layered: served > shadow > calrun : camera > session > cranklevel > cal > emu > link > base : clock"
 type = "layers"
 containers = ["host"]
 layers = [
@@ -353,6 +355,6 @@ layers = [
     "cal : contract : rules : safety : tapes",
     "emu : machine : sense : world",
     "link",
-    "base : jsonlog",
+    "base : clock : jsonlog",
 ]
 exhaustive = true

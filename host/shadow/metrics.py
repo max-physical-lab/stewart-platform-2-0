@@ -77,7 +77,7 @@ def per_leg_rms(rows: list[Row]) -> list[float | None]:
     out = []
     for i in range(6):
         e = np.array([r.real[i] - r.shadow[i] for r in rows if r.ok[i]])
-        out.append(float(np.sqrt(np.mean(e ** 2))) if len(e) else None)
+        out.append(float(np.sqrt(np.mean(e**2))) if len(e) else None)
     return out
 
 
@@ -85,14 +85,23 @@ def window(rows: list[Row], t0: float, t1: float, fk=None, min_peak: float = tap
     """A window's statistics: per leg rms (q), all legs' rms / max / bias (rad), the pose residual's rms per axis (mm, deg:
     fk(crank[6]) -> pose[6], or no pose), the delay (ms, positive: the real machine behind the shadow; None: too slow)."""
     e = np.concatenate([r.real[r.ok] - r.shadow[r.ok] for r in rows]) if rows else np.zeros(0)
-    out = {"t0": t0, "t1": t1, "window_s": t1 - t0, "n": int(len(e)), "q": per_leg_rms(rows),
-           "rms": float(np.sqrt(np.mean(e ** 2))) if len(e) else None, "max": float(np.abs(e).max()) if len(e) else None,
-           "bias": float(e.mean()) if len(e) else None, "pose": None, "delay_ms": None}
+    out = {
+        "t0": t0,
+        "t1": t1,
+        "window_s": t1 - t0,
+        "n": int(len(e)),
+        "q": per_leg_rms(rows),
+        "rms": float(np.sqrt(np.mean(e**2))) if len(e) else None,
+        "max": float(np.abs(e).max()) if len(e) else None,
+        "bias": float(e.mean()) if len(e) else None,
+        "pose": None,
+        "delay_ms": None,
+    }
     full = [r for r in rows if r.ok.all()]
     if fk is not None and full:
         pick = [full[k] for k in np.unique(np.linspace(0, len(full) - 1, min(POSE_ROWS, len(full))).astype(int))]
         d = np.array([np.asarray(fk(r.real)) - np.asarray(fk(r.shadow)) for r in pick])
-        out["pose"] = np.sqrt((d ** 2).mean(0)).tolist()
+        out["pose"] = np.sqrt((d**2).mean(0)).tolist()
     t = np.array([r.t for r in full])
     if len(t) >= 2 and np.all(np.diff(t) > 0):
         s = tapestat.stat(t, np.degrees([r.shadow for r in full]), np.degrees([r.real for r in full]), min_peak=min_peak)
@@ -134,10 +143,8 @@ class StateMachine:
         self.diff_since: float | None = None  # the real state not the shadow's since
         self.state, self.why = "warming", None
 
-    def update(self, t: float, *, warming=False, paused=False, real_state=None, shadow_state=None, last_status=None,
-               answer_age=0.0, lag_s=0.0, now=None, refused=None) -> tuple[str, str | None]:
-        self.state, self.why = self._judge(t, warming, paused, real_state, shadow_state, last_status, answer_age, lag_s,
-                                           now, refused)
+    def update(self, t: float, *, warming=False, paused=False, real_state=None, shadow_state=None, last_status=None, answer_age=0.0, lag_s=0.0, now=None, refused=None) -> tuple[str, str | None]:
+        self.state, self.why = self._judge(t, warming, paused, real_state, shadow_state, last_status, answer_age, lag_s, now, refused)
         return self.state, self.why
 
     def _judge(self, t, warming, paused, real_state, shadow_state, last_status, answer_age, lag_s, now, refused):

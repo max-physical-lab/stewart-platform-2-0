@@ -96,7 +96,7 @@ class LinkCore:
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.aux_rx: deque = deque(maxlen=AUX_KEEP)  # (host s, AuxLine): the ESP32-C3's lines through the G474, oldest first
         self.aux_seq: int | None = None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
-        self.on_aux = None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
+        self.on_aux: Callable[[float, wire.AuxLine, int], None] | None = None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
         self.stats = {
             "sent": 0,
             "dropped": 0,

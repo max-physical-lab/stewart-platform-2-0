@@ -44,17 +44,20 @@ def test_the_esp_imu_stamp_is_unwrapped_past_its_one_second_wrap_and_a_pong_plac
         hear(t + 0.0015, _imu(esp0 + i * 1e-3), 0)
     row = m.table()["imu"]
     assert row["n"] == 3000 and row["floor"] and row["max_ms"] == pytest.approx(0.0, abs=0.01)  # the floor: one-way, the least is 0
-    assert hear.last[1] == pytest.approx(esp0 % 1.0 + 2.999, abs=1e-6)  # the ESP's seconds begun by the first line (no pong yet)
+    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 % 1.0 + 2.999, abs=1e-6)  # the ESP's seconds begun by the first line (no pong yet)
     hear(53.1, _line(f"pong {int((esp0 + 3.0995) * 1e3)} {round((esp0 + 3.0995) * 1e6) % 1_000_000:06d}"), 0)  # its whole time
-    assert hear.last[1] == pytest.approx(esp0 + 3.0995, abs=1e-6)
+    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 + 3.0995, abs=1e-6)
     hear(53.2015, _imu(esp0 + 3.2), 2)  # the next line: near the pong's
-    assert hear.last[1] == pytest.approx(esp0 + 3.2, abs=1e-6) and m.table()["imu"]["lost"] == 2
+    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 + 3.2, abs=1e-6) and m.table()["imu"]["lost"] == 2
 
 
 def test_a_ping_answered_makes_the_esp_latencies_absolute():
     m = LatencyMeter(Clocks(RISE, REBASE))
     hear = Heard(m)
-    esp = lambda t: t + 73.25  # noqa: E731  the ESP's clock against the host's
+
+    def esp(t):  # the ESP's clock against the host's
+        return t + 73.25
+
     for i in range(500):
         t = 5.0 + i * 1e-3
         hear(t + 0.002, _imu(esp(t)), 0)  # 2 ms up

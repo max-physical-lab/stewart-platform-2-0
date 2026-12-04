@@ -94,8 +94,9 @@ class ReadFeed:
     `status()` and `zero()` are the machine's and the calibration's (zero error, rad per leg); a poll that raises is kept in `error`, and the
     feed carries on."""
 
-    def __init__(self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD,
-                 machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts, note: Callable[[], str] = lambda: ""):
+    def __init__(
+        self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD, machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts, note: Callable[[], str] = lambda: ""
+    ):
         self.status, self.zero, self.period, self.machine_t, self.note = status, zero, period, machine_t, note
         self.hist = ReadHistory()
         self.lock = threading.Lock()
@@ -145,11 +146,13 @@ def machine_feed(session: Callable[[], Any]) -> ReadFeed:
     """The served machine's reads (`session()`, read at each poll and ask: a reopened machine is a new session; host/served/realsession.py: its
     machine's status, the zero error its host drives to), asked at camera instants: the session's link time at the instant (its Clock) plus the
     G474's offset from it (its Host's ClockModel θ, read at each ask: it drifts)."""
+
     def machine_t(ts):
         s = session()
         return s.clock.at_monotonic(ts) + s.host.sync.theta
+
     def zero():  # the zero error the host drives to (its `cal`: a trim is in it at once, the file's view follows on its own thread);
         s = session()  # none: the host's frame is the machine's
         return np.zeros(len(s.calib.zero_error)) if s.host.cal is None else np.asarray(s.host.cal, float)
-    return ReadFeed(lambda: session().machine.status(), zero, machine_t=machine_t,
-                    note=lambda: session().host.sync.note())
+
+    return ReadFeed(lambda: session().machine.status(), zero, machine_t=machine_t, note=lambda: session().host.sync.note())

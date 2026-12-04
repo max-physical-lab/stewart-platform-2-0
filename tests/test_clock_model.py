@@ -68,7 +68,9 @@ def _fake(seed, drift, secs=60.0, rate=1000.0, ping_every=0.5, floor=0.5e-3, que
     def lat():
         return floor + rng.exponential(queue) + (0.03 if rng.random() < 0.05 else 0.0)
 
-    dev = lambda t: t * (1 + drift) + 3.2  # noqa: E731
+    def dev(t):
+        return t * (1 + drift) + 3.2
+
     out, next_ping = [], 0.25
     for t in np.arange(0.0, secs, 1 / rate):
         out.append((t + lat(), ("s", dev(t))))

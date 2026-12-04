@@ -34,6 +34,7 @@ class Health:
     """The G474's HEALTH frames (10 Hz, host/link/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
     stood, lifetime since its boot (low 32 bits). `present` False: no counts were recorded (the simulation has no G474, or a file from
     before the frames existed): the arrays are empty, never zeros."""
+
     present: bool
     t: np.ndarray  # (n,) host s
     core: dict  # FIELDS -> (n,) uint32
@@ -83,11 +84,27 @@ class RunLog:
         px = np.full((len(self.frame_px), k, 2), np.nan)
         for i, p in enumerate(self.frame_px):
             if p is not None:
-                px[i, :len(p)] = p
-        durable.write_file(Path(path), lambda fh: np.savez_compressed(
-            fh, tick_t=self.tick_t, sent=self.sent, setpoint=self.setpoint, stamp=self.stamp, theta=self.theta, read_q=self.read_q,
-            frame_t=self.frame_t, frame_px=px, frame_truth_t=self.frame_truth_t, meta=json.dumps(self.meta), h_present=self.health.present,
-            h_t=self.health.t, **{f"h_{f}": v for f, v in self.health.core.items()}, **{f"h_{f}": v for f, v in self.health.leg.items()}))
+                px[i, : len(p)] = p
+        durable.write_file(
+            Path(path),
+            lambda fh: np.savez_compressed(
+                fh,
+                tick_t=self.tick_t,
+                sent=self.sent,
+                setpoint=self.setpoint,
+                stamp=self.stamp,
+                theta=self.theta,
+                read_q=self.read_q,
+                frame_t=self.frame_t,
+                frame_px=px,
+                frame_truth_t=self.frame_truth_t,
+                meta=json.dumps(self.meta),
+                h_present=self.health.present,
+                h_t=self.health.t,
+                **{f"h_{f}": v for f, v in self.health.core.items()},
+                **{f"h_{f}": v for f, v in self.health.leg.items()},
+            ),
+        )
 
     @classmethod
     def load(cls, path) -> RunLog:
@@ -98,8 +115,20 @@ class RunLog:
         # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
         ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
         health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) if ok else Health.absent()
-        return cls(d["tick_t"], d["sent"], d["setpoint"], stamp, theta, d["read_q"], d["frame_t"], px, health,
-                   d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0), json.loads(str(d["meta"])), exact)
+        return cls(
+            d["tick_t"],
+            d["sent"],
+            d["setpoint"],
+            stamp,
+            theta,
+            d["read_q"],
+            d["frame_t"],
+            px,
+            health,
+            d["frame_truth_t"] if "frame_truth_t" in d.files else np.zeros(0),
+            json.loads(str(d["meta"])),
+            exact,
+        )
 
     @classmethod
     def from_tape(cls, path) -> RunLog:
@@ -125,11 +154,21 @@ class RunLog:
             hl = Health.absent()
         sent = [(e["t"], np.array(e["q"], float)) for e in rec.events if e.get("type") == "sent"]
         px = [None if e["px"] is None else np.array([[np.nan if c is None else c for c in p] for p in e["px"]], float) for e in frames]
-        return cls(tick_t=arr("t"), sent=arr("sent", 6), setpoint=arr("setpoint", 6), stamp=arr("stamp", 6), theta=arr("theta"),
-                   read_q=arr("read_q", 6), frame_t=np.array([e["t_ready"] for e in frames], float), frame_px=px, health=hl,
-                   frame_truth_t=np.array(truth, float) if frames and all(t is not None for t in truth) else np.zeros(0),
-                   meta={k: v for k, v in rec.header.items() if k != "kind"}, exact=True,
-                   sent_log=sent or None)
+        return cls(
+            tick_t=arr("t"),
+            sent=arr("sent", 6),
+            setpoint=arr("setpoint", 6),
+            stamp=arr("stamp", 6),
+            theta=arr("theta"),
+            read_q=arr("read_q", 6),
+            frame_t=np.array([e["t_ready"] for e in frames], float),
+            frame_px=px,
+            health=hl,
+            frame_truth_t=np.array(truth, float) if frames and all(t is not None for t in truth) else np.zeros(0),
+            meta={k: v for k, v in rec.header.items() if k != "kind"},
+            exact=True,
+            sent_log=sent or None,
+        )
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """(host s, rad) of leg's distinct reads: each once, at the host time its stamp maps to when it first came."""
@@ -186,5 +225,4 @@ class Recorder:
     def run(self, **meta) -> RunLog:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
-        return RunLog(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames],
-                   health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)
+        return RunLog(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames], health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)
