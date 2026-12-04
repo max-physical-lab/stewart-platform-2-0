@@ -16,6 +16,7 @@ from core import paths
 from host.camera import visiontrim
 from host.calrun import caltrim
 from host.link.wiremsg import Status
+from host.rules.level import RAMP, RAMP_ACC
 from host.session.host import Hold, Host
 from kin.crank import ZERO
 
@@ -179,7 +180,8 @@ def test_a_new_drive_after_a_stop_then_the_stops_trailing_hold_leaves_the_trim_f
     reallive.RealLive.hold(cast(Any, live), stopped=True)  # the Stop's trailing hold (round 9 decision 4: the flag is what freezes)
     assert h.trim_frozen is True, "the Stop's trailing hold did not re-assert the freeze"
     sent = run(h, 800, Hold(h.setpoint.copy()))
-    assert np.abs(sent[-1] - sent[0]).max() < 1e-9, "the held machine moved after a Stop's hold"
+    assert np.abs(sent[-1] - sent[100]).max() < 1e-9, "the held machine moved after a Stop's hold"  # (after the trim's settle: 50 ms, #347)
+    assert np.abs(sent[-1] - sent[0]).max() <= RAMP**2 / (2 * RAMP_ACC) + 1e-9, "the frozen trim moved past its settle"
 
 
 def test_a_start_trial_that_fails_before_its_install_leaves_the_trim_frozen(rig_json):

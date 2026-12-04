@@ -7,7 +7,7 @@ import math
 import numpy as np
 import pytest
 
-from host.safety.accel import A_LIM
+from host.safety.accel import A_LIM, A_TRIM
 from host.served.realsession import Session
 from host.session import machsel
 from host.session.brake import Brake, stop_mode
@@ -91,3 +91,29 @@ def test_a_still_host_is_held_not_braked(emu):
     with s.runner.lock:
         m = stop_mode(s.host)
     assert type(m) is Hold
+
+
+def test_a_stop_brings_a_moving_trim_to_rest_within_its_share(emu):
+    """The Stop's freeze of a trim under way (#347, 2026-12-05 on SIM: 6,020 deg/s², the brake's 4,000 and the trim's RAMP dropped in one
+    tick): the held cranks' only motion is the trim's, its acceleration at most RAMP_ACC through the freeze; the trim then at rest."""
+    s = emu
+    s.clock.sleep(3.0)
+    s.drive_power("enable")
+    assert s.wait("on", 10.0)
+    with s.runner.lock:
+        s.host.cal = np.full(s.host.ik.n, 0.3)  # a far zero error: the trim ramps toward it at its full speed (RAMP) after 50 ms
+    s.clock.sleep(0.3)
+    with s.runner.lock:
+        assert s.host._trim_v is not None and np.abs(s.host._trim_v).max() > 0.04  # under way at about RAMP
+    got = _readings(s)
+    with s.runner.lock:
+        s.host.trim_frozen = True
+    s.clock.sleep(0.3)
+    assert s.runner.failed is None, s.runner.failed
+    assert got and max(got) < 10 * A_TRIM, max(got)  # (the instant freeze: ~2,300)
+    with s.runner.lock:
+        assert s.host._trim_v is None
+        t1 = s.host.trim.copy()
+    s.clock.sleep(0.1)
+    with s.runner.lock:
+        assert np.array_equal(s.host.trim, t1)  # frozen at rest

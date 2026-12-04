@@ -35,3 +35,17 @@ def ramp(cur, want, dt: float, v=None):
     over = ((v1 * dt - err) * np.sign(err) >= 0) | ((np.abs(err) <= a * dt) & (np.abs(v1) <= a))
     out, v1 = np.where(over, w, out), np.where(over, 0.0, v1)
     return (None if want is None and not out.any() else out), v1
+
+
+def settle(cur, dt: float, v=None):
+    """A frozen trim (a Stop's) brought to rest: its speed v (rad/s per crank; None: at rest) taken off at RAMP_ACC, the trim moved by
+    what it still has. -> (the trim, its speed; None once at rest). A freeze that set the speed to 0 at once was a step of up to RAMP in
+    one tick, 2,300 deg/s² at 800 Hz, on top of the Stop's own brake: a Stop in the brown script on SIM read 6,020 deg/s² and the guard
+    killed the host (2026-12-05, #347). At RAMP it is at rest in 50 ms, 0.07° on."""
+    if cur is None or v is None:
+        return cur, None
+    v0 = np.asarray(v, float)
+    a = RAMP_ACC * dt
+    v1 = v0 - np.clip(v0, -a, a)
+    out = np.asarray(cur, float) + v1 * dt
+    return out, (v1 if v1.any() else None)

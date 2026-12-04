@@ -47,7 +47,7 @@ from kin.lash import crank_ik
 from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
-from host.rules.level import ramp
+from host.rules.level import ramp, settle
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
 from host.sense.campose import CameraPose
@@ -286,8 +286,11 @@ class Host:
         dt = 1 / self.rate if self._trim_t is None else min(max(t - self._trim_t, 0.0), 4 / self.rate)  # (a stall is not a leap)
         self._trim_t = t
         want = self._target = self._trim_target()
-        if self.trim_frozen:  # a Stop froze the trim: it stays where it is (no ramp, no frame taken) until a NEW drive is installed
-            self._trim_v = None
+        if self.trim_frozen:  # a Stop froze the trim: brought to rest within its share (settle), then it stays where it is (no ramp, no frame
+            if self.power == "on":  # taken) until a NEW drive is installed
+                self.trim, self._trim_v = settle(self.trim, dt, self._trim_v)
+            else:  # (nothing driven: no speed to bring down)
+                self._trim_v = None
             return
         if self.trim is None and want is None:
             self._trim_v = None
