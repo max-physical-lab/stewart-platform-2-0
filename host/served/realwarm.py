@@ -11,7 +11,7 @@ a process or a model built on first use; each is built here instead:
 The first two run in this process before the link opens: the tick starts with the link, and compute here would starve it (the twin is
 built there for the same reason). The planner builds in its own process meanwhile; the build waits for its first plan at the end. The
 target check's worker is the server's, not a session's: it starts with the server (host/tools/inspect.py). A warm-up that fails is said
-and skipped: the first use builds it then, as before."""
+and skipped: the first use retries it then, as before."""
 
 from __future__ import annotations
 
@@ -66,6 +66,6 @@ def planner(session):
 def _try(what: str, fn) -> None:
     try:
         fn()
-    except Exception as e:  # noqa: BLE001 a warm-up only: the first use builds it (and says why it cannot)
-        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not built ({type(e).__name__}: {e}); its first use builds it")
+    except Exception as e:  # noqa: BLE001 a warm-up only: the first use retries it (and says why it cannot)
+        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not ready ({type(e).__name__}: {e}); its first use retries it")
         traceback.print_exc()
