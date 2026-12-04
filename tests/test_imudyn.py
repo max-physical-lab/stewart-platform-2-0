@@ -109,7 +109,12 @@ def test_the_stills_pick_the_sensor_frame(mount):
 
 def test_the_taps_lines_load_with_their_arrival_on_the_link_clock(tmp_path):
     (tmp_path / "clock.jsonl").write_text("\n".join(json.dumps(r) for r in ({"mono": 10.0, "t": 1010.004}, {"mono": 11.0, "t": 1011.006}, {"mono": 12.0, "t": None})))
-    lines = [{"seq": 2, "mono": 10.5, "text": "imu 8192 0 0 0 0 0 0 0050000"}, {"seq": 1, "mono": 10.4, "text": "imu 0 8192 0 0 0 0 0 0040000"}, {"seq": 3, "mono": 10.6, "text": "pong 123"}]
+    lines = [  # (the hub's 16-bit seq wraps; a reply's older lines come again)
+        {"seq": 65535, "mono": 10.4, "text": "imu 0 8192 0 0 0 0 0 0040000"},
+        {"seq": 0, "mono": 10.5, "text": "imu 8192 0 0 0 0 0 0 0050000"},
+        {"seq": 65535, "mono": 10.4, "text": "imu 0 8192 0 0 0 0 0 0040000"},
+        {"seq": 1, "mono": 10.6, "text": "pong 123"},
+    ]
     (tmp_path / "imu.jsonl").write_text("\n".join(map(json.dumps, lines)))
     d = imuana.load_imu(tmp_path, IM.Range(1, 0, 0))
     assert d["off"] == pytest.approx(1000.006) and d["arrive"] == pytest.approx([1010.406, 1010.506])

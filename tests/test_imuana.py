@@ -59,7 +59,7 @@ def record(tmp_path_factory):
     tf, pf = _tape(d / "m0.tape.jsonl.gz", ik, SECS, seed=2)
     rec = S.record(truth, secs=SECS, seed=2)  # (the same trajectory: imusim's seed is the trajectory's)
     mono = rec["arrive"] - OFF
-    (d / "imu.jsonl").write_text("\n".join(json.dumps({"seq": i, "mono": float(mono[i]), "text": _line(rec["f"][i], rec["w"][i], rec["stamp"][i], cfg)}) for i in range(len(mono))))
+    (d / "imu.jsonl").write_text("\n".join(json.dumps({"seq": i % 65536, "mono": float(mono[i]), "text": _line(rec["f"][i], rec["w"][i], rec["stamp"][i], cfg)}) for i in range(len(mono))))
     (d / "clock.jsonl").write_text("\n".join(json.dumps({"mono": m, "t": m + OFF - 0.002 * (k % 3)}) for k, m in enumerate(np.arange(1.0, SECS, 0.5))))
     (d / "motions.jsonl").write_text(json.dumps({"i": 0, "tape": str(d / "m0.tape.jsonl.gz")}))
     holds = []

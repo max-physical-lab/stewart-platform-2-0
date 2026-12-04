@@ -43,6 +43,7 @@ SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
 RANGE = (1, 1, 2)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, DLPF 92 Hz (3.9 ms: 1 kHz sampling)
 RATE = 1000  # Hz
+SEQ_MOD = 1 << 16  # the hub's line seq: 16 bits (it wraps every 65536 lines: 65 s at 1 kHz)
 POLL = 0.25  # s between `esp lines` reads: 250 lines a read at 1 kHz, under its 1024 and the hub's AUX_KEEP 16384
 MOTIONS = (  # (script, params): each under the recorder's 2 min
     ("chirp", {"amp": [0, 0, 0, 4, 0, 0], "f0": 0.2, "f1": 5.0, "secs": 40.0}),
@@ -80,7 +81,7 @@ class Tap:
         got = self.c.ask({"type": "esp", "action": "lines", "n": 1024}, timeout=5.0)
         mono = time.monotonic()  # (after the reply: its ages are against the hub's now at the reply, a few ms before)
         for ln in (got or {}).get("lines", []):
-            if ln["seq"] > self.last or ln["seq"] < self.last - 2**15:  # (a seq that went back far: the link restarted its count)
+            if self.last < 0 or 0 < (ln["seq"] - self.last) % SEQ_MOD < SEQ_MOD // 2:  # (a 16-bit count: newer is ahead by under half its range)
                 self.imu.write(json.dumps({"seq": ln["seq"], "mono": round(mono - ln["age"], 6), "text": ln["text"]}) + "\n")
                 self.last, self.n = ln["seq"], self.n + 1
         f = self.c.frame(fresh=True, timeout=2.0)

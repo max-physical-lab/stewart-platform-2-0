@@ -24,19 +24,22 @@ from host.cal import imudyn as D
 from host.cal import imureport as RP
 from host.sense import imumount as IM
 
+SEQ_MOD = 1 << 16  # the hub's line seq (host/analysis/imurec.py Tap)
 GRID = 0.005  # s: the encoders' poses' grid (each leg read at ~100 Hz: interpolated to it, the FK on it)
 
 
 def load_imu(d: Path, cfg: IM.Range) -> dict:
     """The tap's lines: (link s arrival, stamp, f g, w rad/s, °C) of every `imu` sample line."""
     off = max(r["t"] - r["mono"] for r in map(json.loads, (d / "clock.jsonl").read_text().splitlines()) if r.get("t") is not None)
-    rows = []
-    for ln in (d / "imu.jsonl").read_text().splitlines():
+    rows, last = [], None
+    for ln in (d / "imu.jsonl").read_text().splitlines():  # (in the tap's order; a line again, or one from before, by the 16-bit seq: dropped)
         r = json.loads(ln)
+        if last is not None and not 0 < (r["seq"] - last) % SEQ_MOD < SEQ_MOD // 2:
+            continue
+        last = r["seq"]
         s = IM.parse(r["text"], cfg)
         if s is not None:
             rows.append((r["seq"], r["mono"] + off, s))
-    rows.sort(key=lambda x: x[0])
     return {
         "arrive": np.array([r[1] for r in rows]),
         "stamp": np.array([r[2][3] for r in rows]),
