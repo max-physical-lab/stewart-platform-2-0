@@ -10,7 +10,7 @@ dependencies = [
     "hwc",
     "manifold3d>=3.5.5",
     "mapbox-earcut>=2.1.0",
-    "mujoco==3.16.0",
+    "mujoco==3.17.0",
     "networkx>=3.7",
     "numba>=0.68.0",
     "numpy>=2.5.4",
