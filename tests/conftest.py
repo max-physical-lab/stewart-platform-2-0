@@ -13,6 +13,8 @@ import sys
 for _v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
     os.environ[_v] = "1"
 import time
+
+_PROCESS_T0 = time.time()  # the run's clock starts here, before the imports below: a pytest run's startup is part of its time
 from pathlib import Path
 
 import numpy as np
@@ -33,7 +35,7 @@ def pytest_report_header(config):
 
 
 def pytest_sessionstart(session) -> None:
-    _EST["t0"] = time.time()
+    _EST["t0"] = _PROCESS_T0
 
 
 def pytest_sessionfinish(session, exitstatus) -> None:

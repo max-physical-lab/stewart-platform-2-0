@@ -18,6 +18,7 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_ESTIMATE_DIR", str(tmp_path / "estimates"))
     monkeypatch.setenv("SP2_ESTIMATE_NO_PULL", "1")
     monkeypatch.setattr(hist, "machine", lambda: "oscar")
+    monkeypatch.setenv("SP2_ESTIMATE_IN_TESTS", "1")  # the unit tests record into their tmp dir (a test's own runs are otherwise skipped)
     yield
 
 
@@ -190,3 +191,11 @@ def test_backtest_reports_measured_accuracy():
     text = est.backtest_report(runs)
     assert text.startswith("backtest: 9 predictions") and "median |error|" in text
     assert "not enough runs" in est.backtest_report([run("x", 1, started=1)])
+
+
+def test_a_test_s_own_runs_are_not_history(tmp_path, monkeypatch):
+    monkeypatch.delenv("SP2_ESTIMATE_IN_TESTS")
+    monkeypatch.setenv("PYTEST_CURRENT_TEST", "tests/test_x.py::test_y (call)")
+    hist.record("sh tools/lint.sh", time.time(), 1.0, 0)  # what a stage run inside a test would write
+    runs = tmp_path / "estimates" / "runs"
+    assert not runs.exists() or not any(runs.glob("*.json"))

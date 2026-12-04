@@ -53,7 +53,11 @@ def _write(d: Path, name: str, rec: dict) -> None:
 
 
 def record(cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None = None, name: str | None = None) -> None:
-    """Write one finished command (a direct record: a cal verb, a pytest session). `name` makes it idempotent when given."""
+    """Write one finished command (a direct record: a cal verb, a pytest session). `name` makes it idempotent when given.
+    Not while a test is running: the suite runs stages and lanes on purpose, and their runs are not this Mac's history.
+    PYTEST_CURRENT_TEST is set in every child of a test; the session's own record is written after the last test, without it."""
+    if os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("SP2_ESTIMATE_IN_TESTS"):  # (the unit tests opt in)
+        return
     mach = machine()
     d = hist_dir() / "runs"
     stem = name or f"{mach}-{os.getpid()}-{time.time_ns()}"
@@ -127,7 +131,8 @@ def pull() -> str:
         return "fresh"
     stamp.parent.mkdir(parents=True, exist_ok=True)
     stamp.touch()  # (before the ssh: a second caller in the TTL does nothing)
-    remote = f"cd ~/{rel} && (uv run python tools/estimate.py backfill >/dev/null 2>&1; tar -cf - -C design/out/estimates runs 2>/dev/null)"
+    # the peer backfills its own history, then sends its runs; no runs yet is an empty archive, not a failure
+    remote = f"cd ~/{rel} && (uv run python tools/estimate.py backfill >/dev/null 2>&1; mkdir -p design/out/estimates/runs && tar -cf - -C design/out/estimates runs)"
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", f"chenliangyu@{ip}", remote], capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
