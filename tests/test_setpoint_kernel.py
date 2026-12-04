@@ -22,6 +22,7 @@ from host.session.scripts import SCRIPTS
 from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
+from tests.kernel_inputs import setpoint_run
 
 RATE = 800
 TRAJ = 1e-9  # relative, off Accelerate's order: 1e-9 of a state (mm, rad/s…) is ~7 orders above one ulp of sum-order noise
@@ -38,6 +39,7 @@ def _fit(M, u, cap, s_max=1.0):
 
 class Numpy(StreamFilter):
     """host/rules/setpoint.py as it was before the kernel (numpy: `Local.peak`, `@`), its tick verbatim."""
+
     braked = 0
 
     def _refresh(self, t):
@@ -83,7 +85,6 @@ class Numpy(StreamFilter):
             self.braking = False
         return self.x.copy()
 
-
     def _shaped(self, J, room):
         """setpoint_kernel.shape_accel in numpy: its sums in its order (a loop, not BLAS's dot)."""
         assert self.local is not None
@@ -99,7 +100,7 @@ class Numpy(StreamFilter):
             lin = A / (p * p)
             if n > lin:
                 return 2 * self.omega * (np.sqrt(2 * A * (n - lin / 2)) / n * e - self.v)
-        return self.omega ** 2 * e - 2 * self.omega * self.v
+        return self.omega**2 * e - 2 * self.omega * self.v
 
 
 @pytest.fixture(scope="module")
@@ -119,6 +120,7 @@ def _pair(budget, start=None):
             if key not in memo:
                 memo[key] = at(pose)
             return memo[key]
+
     return Numpy(cast(StreamBudget, Shared()), start), StreamFilter(cast(StreamBudget, Shared()), start)
 
 
@@ -249,3 +251,30 @@ def test_at_rest_on_the_target_the_step_is_the_target_without_work():
     nx, nv = np.full(6, np.nan), np.full(6, np.nan)
     kern.step(t.copy(), z, t, np.zeros(kern.PACK), np.zeros((1, 6)), 1.0, 1.0, np.inf, 625.0, 50.0, 1 / RATE, nx, nv, np.empty(kern.SCRATCH), False)
     assert np.array_equal(_bits(nx), _bits(t)) and np.array_equal(_bits(nv), _bits(z))
+
+
+class _Fixed:
+    """The budget constants tests/kernel_inputs.py's setpoint_run ticks with; the twin is handed its Local, never asks for one."""
+
+    W, C, a_crank = 40.0, 1.0, 80.0
+
+    def at(self, pose):
+        raise AssertionError("the twin's budget is given, not asked")
+
+
+def _numpy_tick(x, v, target, J, parts, y, dt, braking):
+    """One tick of the numpy filter from the given state and budget: `Numpy.at` with the clock set so that it integrates dt and does not refresh."""
+    A, V, VA, room = parts
+    f = Numpy(cast(StreamBudget, _Fixed()), x)
+    f.v, f.target, f.braking = v.copy(), target.copy(), braking
+    f.local = Local(J=J, A=A, V=V, y=y, VA=VA, room=room)
+    f.last, f.since = 0.0, dt
+    return f.at(dt), f.v
+
+
+def test_the_kernel_is_pinned_on_every_platform(golden):
+    """The kernel's ticks are one record for every platform (the kernel calls no libm); where numpy is exact it agrees on each tick first.
+    The numpy twin and the tolerance branch above are untouched: the filter is live and safety-relevant, and numpy is its independent second version."""
+    got = setpoint_run(twin=_numpy_tick if mirrors_accelerate() else None)
+    assert got["over"] > 100 and got["braking"] > 100  # the braking branch ran, in both of its ways
+    golden("setpoint", got, shared=True)

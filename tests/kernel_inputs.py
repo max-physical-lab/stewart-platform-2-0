@@ -9,6 +9,8 @@ Three things keep the inputs platform-independent, and each one is what a per-pl
     sin/cos/exp: Gram-Schmidt for rotations, a polynomial for the servo's catch-up);
   - the kernels are called directly, never through Camera / StreamFilter / BallKF, whose constructors take tan, exp and
     eigh (platform-dependent).
+"No libm" means no call the platform's math library answers: `fma` (control/kfkernel.py and the others import it from
+kin/crankkernel.py) is correctly rounded whether the target has the instruction or a libm fallback, so its bits do not depend on which.
 Each runner returns {"digests": [sha256 of a chunk of the outputs, …], "n": cases, …stats a test can assert coverage on}.
 The chunk digests localize a failure to a range of cases."""
 
@@ -174,8 +176,8 @@ def cam_cases(n: int = 2000, seed: int = 21):
             "dirv": np.array(dirv),
             "right": np.array(right),
             "up": np.array(up),
-            "w2": 640.0,
-            "h2": 480.0,
+            "cx": 640.0,
+            "cy": 480.0,
             "f": m.span(900.0, 1400.0),
             "p": np.array([m.span(-100.0, 100.0), m.span(-100.0, 100.0), m.span(120.0, 180.0)]),
             "x": np.array([m.span(-5.0, 5.0), m.span(-5.0, 5.0), m.span(60.0, 100.0)]),
@@ -198,8 +200,8 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
             nz = R[:, 2]
             strided = not nz.flags.c_contiguous
             args = (c["eye"], c["cover_n"], c["cover_t"], nz, c["plate_t"], c["idx"], c["idx2"])
-            px = ck.project(c["p"], *args, 20, c["dirv"], c["right"], c["up"], c["w2"], c["h2"], c["f"], np.empty(2), strided).copy()
-            d = ck.diameter(c["p"], *args, c["dirv"], c["right"], c["up"], c["w2"], c["h2"], c["f"], px[0], px[1], c["radius"], strided)
+            px = ck.project(c["p"], *args, 20, c["dirv"], c["right"], c["up"], c["cx"], c["cy"], c["f"], np.empty(2), strided).copy()
+            d = ck.diameter(c["p"], *args, c["dirv"], c["right"], c["up"], c["cx"], c["cy"], c["f"], px[0], px[1], c["radius"], strided)
             pt = ck.point(
                 c["eye"],
                 c["cover_n"],
@@ -211,8 +213,8 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
                 c["dirv"],
                 c["right"],
                 c["up"],
-                c["w2"],
-                c["h2"],
+                c["cx"],
+                c["cy"],
                 c["f"],
                 px[0],
                 px[1],
@@ -234,8 +236,8 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
                 c["dirv"],
                 c["right"],
                 c["up"],
-                c["w2"],
-                c["h2"],
+                c["cx"],
+                c["cy"],
                 c["f"],
                 px[0],
                 px[1],
@@ -245,7 +247,7 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
             ).copy()
             if twin is not None:
                 for k, (got, ref) in enumerate(zip((px, np.array([d]), pt, bp), twin(c, R), strict=True)):
-                    _same_bits(got, np.asarray(ref, dtype=float).reshape(got.shape), f"{('pixel', 'diameter', 'point', 'backprojection')[k]}, case {i}, {'F' if R.flags.f_contiguous else 'C'}-ordered")
+                    _same_bits(got, np.atleast_1d(np.asarray(ref, dtype=float)), f"{('pixel', 'diameter', 'point', 'backprojection')[k]}, case {i}, {'F' if R.flags.f_contiguous else 'C'}-ordered")
             out += [px, np.array([d]), pt, bp]
             cases += 1
         if (i + 1) % chunk == 0 or i + 1 == n:
@@ -270,23 +272,25 @@ def _sp_pack(m: Mix, J=None):
     V = np.array([[m.span(-1.0, 1.0) for _ in range(N)] for _ in range(N)])
     VA = np.array([[(V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j]) for j in range(N)] for i in range(N)])
     room = np.array(m.vec(N, 800.0, 3000.0))
-    return J, kern.pack(J, A, VA, V, room)
+    return J, kern.pack(J, A, VA, V, room), (A, V, VA, room)
 
 
-def _sp_catch_up(m: Mix, k: int = 100):
+def _sp_catch_up(m: Mix, k: int = 600):
     """The servo's catch-up y(t) (k × 6): a polynomial that rises to 1 with an overshoot, no exp or cos."""
     sh = [m.span(0.1, 0.4) for _ in range(6)]
     return np.array([[1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)] for s in (t / (k - 1) for t in range(k))])
 
 
-def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31) -> dict:
+def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31, twin=None) -> dict:
     """host/rules/setpoint_kernel.step ticked `ticks` times along targets that change every ~150 ticks (a flip sets `braking`
     as StreamFilter.set does), the budget refreshed every ~7 ticks. Stats: ticks whose speed was over the cap (the braking
-    branch), ticks on the brake threshold (|over − 1| < 1e-9: the coin the summation order used to flip), ticks flagged braking."""
+    branch), ticks on the brake threshold (|over − 1| < 1e-9: the coin the summation order used to flip), ticks flagged braking.
+    `twin(x, v, target, J, (A, V, VA, room), y, dt, braking)` -> (x, v) in numpy (tests/test_setpoint_kernel.py, given only where it
+    is exact: mirrors_accelerate) must give the same bits as the kernel on every tick."""
     from host.rules import setpoint_kernel as kern
 
     N, m = 6, Mix(seed)
-    J, P = _sp_pack(m)
+    J, P, parts = _sp_pack(m)
     y = _sp_catch_up(m)
     W, C, AC, w2, tw = 40.0, 1.0, 80.0, 50.0 * 50.0, 2.0 * 50.0
     x, v, tgt = np.zeros(N), np.zeros(N), np.zeros(N)
@@ -299,7 +303,7 @@ def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31) -> dict:
             if moving and sum(v[k] * (tgt[k] - x[k]) for k in range(N)) < 0:
                 braking = True
         if j % 7 == 0:
-            J, P = _sp_pack(m, J)
+            J, P, parts = _sp_pack(m, J)
         dt = 1.0 / 800.0 if m.u() < 0.8 else m.span(1e-4, 1e-2)
         over = 1.0 / kern._fit(P, v, W, np.inf, d)
         over_n += over > 1.0
@@ -307,6 +311,10 @@ def setpoint_run(ticks: int = 6000, chunk: int = 1500, seed: int = 31) -> dict:
         flagged += braking
         nx, nv = np.empty(N), np.empty(N)
         kern.step(x, v, tgt, P, y, W, C, AC, w2, tw, dt, nx, nv, S, braking)
+        if twin is not None:
+            xr, vr = twin(x, v, tgt, J, parts, y, dt, braking)
+            _same_bits(nx, xr, f"x, tick {j}")
+            _same_bits(nv, vr, f"v, tick {j}")
         x, v = nx, nv
         if braking and not any(abs(c) > kern.MOVING for c in v):
             braking = False

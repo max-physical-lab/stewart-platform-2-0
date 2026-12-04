@@ -88,7 +88,7 @@ def _stub(c):
     """A Camera with the case's numbers and none of its constructor (tan): what the numpy above reads."""
     cam = object.__new__(Camera)
     cam.eye, cam.dir, cam.right, cam.up = c["eye"], c["dirv"], c["right"], c["up"]
-    cam.cx, cam.cy, cam.f, cam.n = c["w2"], c["h2"], c["f"], c["idx"]
+    cam.cx, cam.cy, cam.f, cam.n = c["cx"], c["cy"], c["f"], c["idx"]
     cam.cover_n, cam.cover_t, cam.plate_t, cam.plate_top = c["cover_n"], c["cover_t"], c["plate_t"], c["plate_top"]
     return cam
 
