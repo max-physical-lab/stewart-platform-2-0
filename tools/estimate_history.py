@@ -17,12 +17,16 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from functools import lru_cache
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-PEERS = {"oscar": ("felix", "100.118.39.104"), "felix": ("oscar", "100.79.106.79")}  # this Mac -> (the other Mac, its tailnet IP)
+sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/endpoints.json)
+from core import paths  # (after the path above, as tools/stages.py does)
+
+PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/endpoints.json `hosts`, read by core.paths)
 MIRROR_TTL_S = 900  # at most one pull per this many seconds (a stale mirror only makes an estimate older, never wrong)
 
 
@@ -122,7 +126,11 @@ def pull() -> str:
     me = machine()
     if me not in PEERS:
         return "no-peer"
-    peer, ip = PEERS[me]
+    peer = PEERS[me]
+    try:
+        target = paths.endpoints()["hosts"][peer]["ssh"]
+    except (KeyError, OSError, ValueError):
+        return "misconfigured"
     rel = os.path.relpath(root(), Path.home())
     if rel.startswith(".."):
         return "not-under-home"
@@ -134,7 +142,7 @@ def pull() -> str:
     # the peer backfills its own history, then sends its runs; no runs yet is an empty archive, not a failure
     remote = f"cd ~/{rel} && (uv run python tools/estimate.py backfill >/dev/null 2>&1; mkdir -p design/out/estimates/runs && tar -cf - -C design/out/estimates runs)"
     try:
-        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", f"chenliangyu@{ip}", remote], capture_output=True, timeout=60)
+        r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", target, remote], capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return "unreachable"
     if r.returncode != 0 or not r.stdout:
@@ -149,7 +157,7 @@ def pull_in_background() -> None:
     me = machine()
     if me not in PEERS or os.environ.get("SP2_ESTIMATE_NO_PULL"):  # (tests set it: no network from a unit test)
         return
-    stamp = hist_dir() / "mirror" / PEERS[me][0] / ".pulled"
+    stamp = hist_dir() / "mirror" / PEERS[me] / ".pulled"
     if stamp.exists() and time.time() - stamp.stat().st_mtime < MIRROR_TTL_S:
         return
     subprocess.Popen(
