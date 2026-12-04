@@ -24,7 +24,7 @@ from source.closure import code_fingerprint, imports
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-03: VERSION replaces the per-file code term; 12-04: the
 # ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept.
-PIN = (1, "23d44e133fcb6920")
+PIN = (1, "101eb87084fb0f5d")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

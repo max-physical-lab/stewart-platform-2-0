@@ -23,15 +23,15 @@ from host.sense import imumount as IM
 
 OK_DEG, APART_DEG = 2.5, 5.0  # the best's tilt against the IMU at most; every other choice's at least
 CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
-RATE, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
+STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 EZ = np.array([0.0, 0.0, 1.0])
 
 
 def gravity(machine) -> np.ndarray:
     """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (SECS link s of samples; the stream stopped after)."""
     machine.esp(CFG)
-    try:  # (the stream's first sample follows the answer at once, then one each 1/RATE s: the listen's 50 ms quiet never ends it early)
-        got = machine.esp(f"imu {RATE}", wait=SECS)["lines"]
+    try:  # (the stream's first sample follows the answer at once, then one each 1/STREAM_HZ s: the listen's 50 ms quiet never ends it early)
+        got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)["lines"]
     finally:
         machine.esp("imu 0")
     return mean_gravity([ln["text"] for ln in got])

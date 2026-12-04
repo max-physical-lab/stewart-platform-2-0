@@ -615,7 +615,8 @@
     "choices": [
      "manual",
      "skip",
-     "landing"
+     "landing",
+     "imu"
     ]
    },
    "legs": {

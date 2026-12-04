@@ -62,7 +62,7 @@ def trajectory(t: np.ndarray, secs_move: float = 8.0, secs_hold: float = 2.0, se
     return out
 
 
-def _rot(pose):
+def _attitude(pose):
     return Rotation.from_euler("ZYX", pose[:, [5, 4, 3]], degrees=True)
 
 
@@ -71,7 +71,7 @@ def record(truth: Truth, secs: float = 60.0, enc_dt: float = 0.005, imu_dt: floa
     rng = np.random.default_rng(seed)
     tf = np.arange(0, secs, fine)
     pf = trajectory(tf, seed=seed)
-    R = _rot(pf)
+    R = _attitude(pf)
     rel = (R[:-1].inv() * R[1:]).as_rotvec() / fine
     w = np.vstack([rel, rel[-1:]])
     al = np.gradient(w, fine, axis=0)
