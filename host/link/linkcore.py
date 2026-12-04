@@ -19,6 +19,7 @@ from . import wire
 from .calmodel import TURN, Calib
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
+from .fwcfg import const
 from .rtt import Rtt
 
 if TYPE_CHECKING:
@@ -37,6 +38,7 @@ DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a 
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
+RISE = const("RISE")  # s per s a least latency may rise (the crystals drift either way; host/link/clocksync.py, fw_cfg.h)
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
@@ -80,6 +82,7 @@ class LinkCore:
         self.jumps = 0  # STATUS-to-STATUS steps of a leg of half a turn or more: a relabel (host/safety/lastpose.py follows the reads while none comes)
         self._turn_q: tuple | None = None  # the last STATUS's q with every leg known (what the next one is judged against)
         self.tgt_last, self.tgt_changed, self.tgt_changed_g = -1, -math.inf, math.nan  # the G474's applied-TARGET count; when it last moved (link s, G474 s)
+        self.up_least, self.up_g = math.nan, math.nan  # s: the least STATUS arrival − its G474 time (all connections), and the last G474 time
         self.trouble: str | None = None  # a reason the reader must declare the link lost (a deaf G474, a foreign firmware)
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
         self.seq = 0  # the next command's
@@ -411,19 +414,38 @@ class LinkCore:
         Only the TARGETs due are counted: those at or before the emulator's published world. A TARGET past the world is not yet owed
         (an emulator held behind the cap has not reached it), so it cannot make a G474 look deaf; a live emulator under load still applies
         every due TARGET as its world passes it, and a deaf one does not, whether or not it is held."""
+        made = self._made(m.status.now, now)
         if m.tgt != self.tgt_last:
             self.tgt_last, self.tgt_changed, self.tgt_changed_g = m.tgt, now, m.status.now
             return
         stood = m.status.now - self.tgt_changed_g
         if self.deaf or (stood if math.isfinite(stood) else now - self.tgt_changed) < DEAF_STALL:
             return
-        lo, hi = self.tgt_changed, now - DEAF_WINDOW
+        changed = self.tgt_changed_g + self.up_least
+        lo, hi = (changed if math.isfinite(changed) else self.tgt_changed), made - DEAF_WINDOW
         due = self.clock.world_link()  # None: a real machine, every TARGET is owed
         n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi and (due is None or ts <= due))
         if n >= DEAF_FRAMES:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
-            self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state)
+            self.log.add("deaf", tgt=m.tgt, sent=n, stalled=round(now - self.tgt_changed, 4), state=m.status.state, late=round(now - made, 4))
+
+    def _made(self, g: float, now: float) -> float:
+        """The link time a STATUS stamped `g` (G474 s) left, as the least arrival − G474 time puts it: `now` less how late this one is. The
+        deaf check counts the TARGETs written before then, not before it was read: a host whose reader fell behind (a hub starting on a
+        loaded felix read STATUS up to 2.3 s old, 12-04, #315) reads counts from before its TARGETs went out, and until 12-04 that was a
+        deaf G474 and a reconnect, whose stale STATUS made the next one (5–64 losses in a hub's first 30 s). The least is kept across
+        connections (a reconnect's first STATUS may be its oldest) and leaks up RISE s per s (the crystals drift); a G474 time that goes
+        back is a G474 that restarted: anew. No G474 time: `now`."""
+        if not math.isfinite(g):
+            return now
+        d = now - g
+        if math.isnan(self.up_least) or not g >= self.up_g:
+            self.up_least = d
+        else:
+            self.up_least = min(self.up_least + RISE * (g - self.up_g), d)
+        self.up_g = g
+        return g + self.up_least
 
     def _crc_witness(self, m: wire.HealthMsg) -> None:
         """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the

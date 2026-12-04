@@ -32,6 +32,7 @@ def core(sent, world=None) -> Any:
     the link time, or None: a real machine, every TARGET owed)."""
     c: Any = object.__new__(LinkCore)
     c.tgt_last, c.tgt_changed, c.tgt_changed_g = -1, -math.inf, math.nan
+    c.up_least, c.up_g = math.nan, math.nan
     c.deaf, c.trouble, c.log, c.sent_times = False, None, Log(), deque(sent, maxlen=512)
     c.clock = SimpleNamespace(world_link=(lambda: None) if world is None else world)
     return c
@@ -116,3 +117,20 @@ def test_without_a_shared_clock_the_read_is_the_stamp():
     e = emulator()
     e.clock = SimpleNamespace(path=None)
     assert e._stamp(target(2.0), got=10.15) == 10.15
+
+
+def test_stale_status_read_after_a_reconnect_is_not_deaf_and_a_deaf_g474_still_is():
+    """felix 12-04 (#315): a hub starting on a loaded computer read STATUS up to 2.3 s old after a reconnect; those were made before its
+    TARGETs went out, so their count stood still. Judged by when they were read that was a deaf G474 (a loss, a reconnect, the next
+    one); judged by when they were made (the least arrival − G474 time) it is not. Then the reader catches up and the count stands: deaf."""
+    c = core([])
+    for k in range(40):  # the first connection: fresh STATUS, link time = G474 time − 7 s
+        c._check_heard(status(100, 7.0 + k * 0.00125), now=k * 0.00125)
+    c.tgt_last, c.tgt_changed = -1, 10.0  # a reconnect at link 10 (LinkCore._begin_connection)
+    c.sent_times.extend(np.arange(12.0, 13.0, 1 / 800))  # TARGETs from link 12 on
+    for k in range(400):  # read at 12.5 s on, made 2.3 s earlier: before any TARGET of this connection
+        c._check_heard(status(100, 7.0 + 10.2 + k * 0.00125), now=12.5 + k * 0.00125)
+    assert not c.deaf and c.trouble is None
+    for k in range(80):  # caught up: fresh STATUS, made after the TARGETs, the count still standing
+        c._check_heard(status(100, 7.0 + 13.0 + k * 0.00125), now=13.0 + k * 0.00125)
+    assert c.deaf and "applied none" in c.trouble
