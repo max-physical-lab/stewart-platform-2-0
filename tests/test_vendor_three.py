@@ -47,7 +47,7 @@ def test_sums_cover_exactly_the_vendored_files_and_match_their_bytes():
 def test_package_pin_is_the_vendored_revision():
     pkg = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     assert "three" not in pkg.get("devDependencies", {}), "three is shipped: it must be a runtime dependency"
-    revision = re.search(r"const REVISION = '(\d+)'", (VENDOR / "build" / "three.module.js").read_text(encoding="utf-8"))
+    revision = re.search(r"const REVISION = '(\d+)'", (VENDOR / "build" / "three.core.js").read_text(encoding="utf-8"))
     assert revision is not None
     assert pkg["dependencies"]["three"] == f"0.{revision.group(1)}.0"
 

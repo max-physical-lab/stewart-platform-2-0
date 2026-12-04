@@ -9,8 +9,8 @@ set -eu
 cd "$(dirname "$0")/.."
 src=node_modules/three
 dst=web/vendor/three
-files="build/three.module.js examples/jsm/controls/OrbitControls.js examples/jsm/environments/RoomEnvironment.js examples/jsm/loaders/GLTFLoader.js examples/jsm/postprocessing/Pass.js examples/jsm/utils/BufferGeometryUtils.js LICENSE"
+files="build/three.core.js build/three.module.js examples/jsm/controls/OrbitControls.js examples/jsm/environments/RoomEnvironment.js examples/jsm/loaders/GLTFLoader.js examples/jsm/postprocessing/Pass.js examples/jsm/utils/BufferGeometryUtils.js LICENSE"
 rm -rf "$dst"
 for f in $files; do mkdir -p "$dst/$(dirname "$f")"; cp "$src/$f" "$dst/$f"; done
 (cd "$dst" && shasum -a 256 $files > SHA256SUMS)
-echo "vendored three $(sed -n "s/^const REVISION = '\(.*\)';/r\1/p" "$dst/build/three.module.js") into $dst"
+echo "vendored three $(sed -n "s/^const REVISION = '\(.*\)';/r\1/p" "$dst/build/three.core.js" "$dst/build/three.module.js") into $dst"
