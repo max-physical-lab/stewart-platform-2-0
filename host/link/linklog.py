@@ -35,6 +35,7 @@ SEGMENT = 32 << 20
 KEEP = 16
 
 
+BATCH = 512  # records the raw writer joins into one write at most
 QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
 
 
@@ -82,12 +83,36 @@ class RawLog:
             self.dropped += 1
 
     def _run(self) -> None:
-        while (rec := self.q.get()) is not None:
-            self._write(rec)
+        """One write per drained batch (#325: a syscall per record fell behind 1 kHz STATUS plus 1 kHz ESP lines on a loaded host)."""
+        done = False
+        while not done:
+            batch = [self.q.get()]
+            while batch[-1] is not None and len(batch) < BATCH:
+                try:
+                    batch.append(self.q.get_nowait())
+                except queue.Empty:
+                    break
+            if batch[-1] is None:
+                batch.pop()
+                done = True
+            self._write_all(batch)
 
-    def _write(self, rec: bytes) -> None:
+    def _write_all(self, recs: list[bytes]) -> None:
+        """Whole records, joined up to where the segment rotates."""
+        chunk, size = [], self.size
+        for r in recs:
+            if chunk and size + len(r) > self.segment:
+                self._write(b"".join(chunk), len(chunk))
+                chunk, size = [], 0  # (the next write starts a segment: _write rotates, r alone being past this one's end)
+            chunk.append(r)
+            size += len(r)
+        if chunk:
+            self._write(b"".join(chunk), len(chunk))
+
+    def _write(self, rec: bytes, n: int = 1) -> None:
+        """`rec`: `n` whole records."""
         if self.file is None:
-            self.dropped += 1
+            self.dropped += n
             return
         try:
             if self.size + len(rec) > self.segment and self.size:
@@ -96,7 +121,7 @@ class RawLog:
             self.size += len(rec)
         except Exception as e:  # noqa: BLE001 a full disk, a volume that went away: the writer thread must outlive it
             self.errors += 1
-            self.dropped += 1
+            self.dropped += n
             io_error("the raw log", "cannot write", e)
             try:
                 self.file.close()

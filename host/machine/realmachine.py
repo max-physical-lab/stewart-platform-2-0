@@ -102,7 +102,7 @@ class RealMachine:
         if self.thread is not None:
             self.thread.join(2.0)
         link.drop_pipe()
-        link.log.add("closed", **link.stats, **link.log.health())
+        link.log.add("closed", **{**link.stats, **link.log.health()})
         link.log.close()
 
     # ---- the link's facts, forwarded: the session, the frames and the safety read them on a machine (host/machine/absent.py has the same names) ----

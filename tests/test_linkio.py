@@ -1,6 +1,7 @@
 """What the link stands on (host/link/linkio.py, host/link/linklog.py): one process on the port, a short write timeout, the raw log."""
 
 import os
+import threading
 import time
 import tty
 from typing import cast
@@ -93,6 +94,42 @@ def test_a_restarted_log_appends_new_segments_and_a_cut_record_is_skipped(tmp_pa
     assert [x for _, _, x in read_raw(tmp_path / "r")] == [b"one", b"two"]
 
 
+def test_the_raw_writer_writes_a_backlog_in_batches_and_its_losses_show_in_the_link_stats(tmp_path):
+    """#325: one write per record fell behind a loaded host (1 kHz STATUS and ESP lines) and its losses showed only at close. A backlog
+    goes out joined (whole records, in order), and the drop count is in `health()`, which the link's stats (the frame) carry."""
+    from host.link import linklog
+
+    clock = Clock()
+    raw = RawLog(tmp_path / "r", clock)
+    file, first, go, calls = raw.file, threading.Event(), threading.Event(), []
+
+    class Held:  # the segment's file, its first write held until a backlog has built
+        def write(self, b: bytes) -> int:
+            calls.append(len(b))
+            if len(calls) == 1:
+                first.set()
+                assert go.wait(5)
+            assert file is not None
+            return file.write(b)
+
+        def close(self) -> None:
+            assert file is not None
+            file.close()
+
+    raw.file = Held()  # pyright: ignore[reportAttributeAccessIssue] (a stand-in with the file's write and close)
+    raw.up(b"0")
+    assert first.wait(5)
+    for i in range(1, 1001):
+        raw.up(str(i).encode())
+    go.set()
+    raw.close()
+    assert [x for _, _, x in read_raw(tmp_path / "r")] == [str(i).encode() for i in range(1001)] and raw.dropped == 0
+    assert len(calls) <= 1 + -(-1000 // linklog.BATCH)  # (the held one, then the backlog in batches)
+    log = EventLog(tmp_path / "e.jsonl", clock, raw=True)
+    assert log.health() == {"log_errors": 0, "raw_dropped": 0}
+    log.close()
+
+
 def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeypatch):
     """EAGAIN after select said ready (a pty does it under load): a read is 'nothing yet', a write waits within its timeout, and only
     a write that stays blocked is link trouble."""
@@ -118,6 +155,7 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
         if n["write"] <= 2:
             raise BlockingIOError(11, "Resource temporarily unavailable")
         return real_write(fd, data)
+
     try:
         os.write(w, b"hi")
         monkeypatch.setattr(os, "read", read)

@@ -110,6 +110,8 @@ class LinkCore:
             "max_gap": 0.0,
             "write_stall_n": 0,
             "write_stall_max_ms": 0.0,
+            "log_errors": 0,
+            "raw_dropped": 0,
         }  # write stalls past WRITE_STALL_S: counted, never a fault
         self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
@@ -312,6 +314,7 @@ class LinkCore:
                 got = self._on(m, now) or got
             data = tp.read(0.0)
         self.stats["bad"] = self.bad_done + self.dec.bad
+        self.stats.update(self.log.health())  # (#325: what the logs lost, in the frame as it happens, not only at close)
         return got
 
     def _on(self, m, now: float) -> bool:
