@@ -30,14 +30,14 @@ by PnP against the truth):
   * boardfit (host/cal/boardfit.py) at the 24 CAM_POSES, the corners the camera sees, the same 0.3 px σ: 1σ of the camera's eye 0.011 mm
     (0.014–0.016 on the old board), its turn 0.0026° (0.0037°), the board's place 0.0067 mm and 0.0029° (0.0091, 0.0039°): −27 %, ≈ 1/√(corner count).
   Unmeasured: the real lens's blur and noise (`vision.snap`); if the real frames are sharper than σ 0.8 px and quieter than 2 grey levels,
-  `plate_target(12.0)` (≈ +50 % corners, the same bench: 95 % yield at σ 1.2) is the next step; the print's own scale and flatness.
+  a `SQUARE` of 12.0 (22×22 squares, 231 valid corners against 137; the same bench: 95 % yield at σ 1.2) is the next step; the print's own scale and flatness.
 
 **The board.** 18 × 18 squares of 15 mm centred on a corner (the plate's centre is a corner of the grid; 270 mm covers the Ø250 plate), only the squares
 whole inside the plate (`RIM` 1 mm from its edge, `HOLE_KEEP` from every hole) are printed; the rest of the sheet stays blank. A corner is
 **valid** when its four squares are printed (ChArUco needs the saddle); the detector's `minMarkers = 2` keeps only corners between two seen
 markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 289, 137 of them valid (168 squares printed; `HOLE_KEEP` clears the six holes), 134 of them in a home view's image (141 were detected on the layout before the hole clearance: docs/process/479).
 
-    uv run python -m vision.plate [-o DIR]
+    uv run python -m vision.plate [-o DIR] [--printer-scale 0.975]
         plate_art.svg     the print: black on nothing, mm, origin the plate's centre, x right, y down, the face the camera sees
         plate_check.svg / plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
         plate_a3.pdf      A3 portrait, vector, 1:1: the artwork, grey cut lines, centre ticks, a 100 mm bar to measure the print
@@ -187,9 +187,11 @@ def check_png(target: Target, ppm: float = 6.0) -> np.ndarray:
     return img
 
 
-def a3_pdf(target: Target, path: Path) -> None:
+def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
     """The print sheet: A3 portrait, vector, 1 mm = 1 mm (print at "actual size"). The artwork, the plate's outline and holes as thin grey cut
-    lines, centre ticks outside the plate, a 100 mm bar to measure the print with, and the facing and the axes."""
+    lines, centre ticks outside the plate, a 100 mm bar to measure the print with, and the facing and the axes.
+    `printer_scale`: what the printer does to the page (a shop that prints at 97.5 % → 0.975): the whole sheet is drawn 1/printer_scale larger
+    about the page's centre, so the print comes out at 1 mm = 1 mm (measure the bar anyway; the fits take the measured square)."""
     import matplotlib
 
     matplotlib.use("Agg")
@@ -200,8 +202,9 @@ def a3_pdf(target: Target, path: Path) -> None:
     W, H, cx, cy = 297.0, 420.0, 148.5, 185.0  # mm: the page, and the plate's centre on it
     fig = plt.figure(figsize=(W / 25.4, H / 25.4))
     ax = fig.add_axes((0, 0, 1, 1))
-    ax.set_xlim(0, W)
-    ax.set_ylim(H, 0)  # y down, as the artwork's frame
+    k = 1.0 / printer_scale  # the page is shown through a smaller window: everything on it is k times bigger
+    ax.set_xlim(W / 2 - W / 2 / k, W / 2 + W / 2 / k)
+    ax.set_ylim(H / 2 + H / 2 / k, H / 2 - H / 2 / k)  # y down, as the artwork's frame
     ax.set_axis_off()
     ax.add_collection(PatchCollection([Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)], facecolor="black", edgecolor="none", linewidth=0, antialiased=False))
     grey = {"color": "#888888", "lw": 0.3}
@@ -230,6 +233,8 @@ def a3_pdf(target: Target, path: Path) -> None:
         ha="center",
         fontsize=6,
     )
+    if printer_scale != 1.0:
+        ax.text(cx, H - 9, f"Drawn {1 / printer_scale:.4f}x for a printer that prints at {printer_scale * 100:g} %: measure the bar, it must still read 100.0 mm.", ha="center", fontsize=6)
     ax.text(
         cx, 14, f"Calibration plate: ChArUco {target.squares[0]}x{target.squares[1]}, square {target.square:g} mm, marker {target.marker:.2f} mm, 4x4_250 (vision/plate.py)", ha="center", fontsize=8
     )
@@ -244,13 +249,14 @@ def a3_pdf(target: Target, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
+    ap.add_argument("--printer-scale", type=float, default=1.0, help="what the printer does to the page (0.975: it prints at 97.5 %%); the sheet is drawn 1/this larger to cancel it")
     a = ap.parse_args()
     t = plate_target()
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "plate_art.svg").write_text(svg(t))
     (a.out / "plate_check.svg").write_text(svg(t, check=True))
     cv2.imwrite(str(a.out / "plate_check.png"), check_png(t))
-    a3_pdf(t, a.out / "plate_a3.pdf")
+    a3_pdf(t, a.out / "plate_a3.pdf", a.printer_scale)
     v, p = valid(t), printed(t)
     print(
         f"{a.out}: {t.squares[0]}x{t.squares[1]} squares of {t.square} mm, marker {t.marker:.3f} mm; printed {int(p.sum())} squares, "

@@ -141,6 +141,10 @@ def test_the_a3_sheet_is_one_a3_page(tmp_path):
     assert data.startswith(b"%PDF") and data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") >= 1
     box = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", data)
     assert box and abs(float(box.group(1)) - 841.89) < 0.5 and abs(float(box.group(2)) - 1190.55) < 0.5
+    big = tmp_path / "plate_a3_975.pdf"
+    P.a3_pdf(P.PLATE_TARGET, big, printer_scale=0.975)  # a shop that prints at 97.5 %: still an A3 page, drawn larger
+    box = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", big.read_bytes())
+    assert box and abs(float(box.group(1)) - 841.89) < 0.5 and big.read_bytes() != data
 
 
 def test_which_corners_exist_is_the_layouts_not_the_rulers():
@@ -186,7 +190,7 @@ def test_the_pose_plan_counts_only_printed_corners(rig_json):
     cam = Camera(rig_json)
     vb = VisionBoard(rig_json, P.PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
     values = vb.zeros()
-    assert G.in_view(vb, values, np.zeros(6), 100, 20.0)  # a home view holds 134 of the 137 printed corners
+    assert G.in_view(vb, values, np.zeros(6), 130, 20.0)  # a home view holds 134 of the 137 printed corners
     assert not G.in_view(vb, values, np.zeros(6), 138, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
 
 
