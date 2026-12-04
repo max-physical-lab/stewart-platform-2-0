@@ -1,7 +1,12 @@
 """control/kfkernel.py and estimator.ball_accel against the numpy they replaced (`_numpy_step` here, pose_rotation's
-transpose times −g): bit for bit where a kernel follows Accelerate's sums (source/float_env.py
-mirrors_accelerate), elsewhere within a few ulp of each entry's scale. Steps from the first frame's diagonal P
-(zeros: their signs too) and from covariances any run reaches; poses at and about level."""
+transpose times −g).
+
+kfkernel calls no libm, so its output is the same bits on every platform: one shared golden (tests/goldens/shared/,
+tests/kernel_inputs.py: kf_step, kf_replay) pins it everywhere, and it is recorded only after the numpy twin has agreed bit
+for bit on those very inputs (where the kernel follows Accelerate's sums: source/float_env.py mirrors_accelerate). The
+random-input twin test below is that agreement too, and runs only there. ball_accel reads libm (sin, cos): within a few ulp
+of each entry's scale off Accelerate. Steps from the first frame's diagonal P (zeros: their signs too) and from
+covariances any run reaches; poses at and about level."""
 
 from typing import Any
 
@@ -12,6 +17,7 @@ from control.estimator import BallKF, KFSpec, ball_accel
 from core.units import G_MM
 from kin.crank import pose_rotation
 from source.float_env import mirrors_accelerate
+from tests.kernel_inputs import kf_replay, kf_step
 
 ULP = 0 if mirrors_accelerate() else 8
 
@@ -30,6 +36,15 @@ def _same(got, ref, scale):
         assert np.all(np.abs(got - ref) <= ULP * np.finfo(float).eps * scale)
 
 
+twin_exact = pytest.mark.skipif(not mirrors_accelerate(), reason="the numpy twin is bit-exact only where the kernel follows Accelerate's sums; the shared golden holds everywhere")
+
+
+def _exact(got, ref):
+    assert got.dtype == ref.dtype and got.shape == ref.shape
+    assert got.tobytes() == ref.tobytes()
+
+
+@twin_exact
 def test_the_step_is_numpys():
     rng, kf = np.random.default_rng(11), BallKF(0.4, KFSpec())
     s = kf.spec
@@ -37,14 +52,32 @@ def test_the_step_is_numpys():
         dt = rng.choice([1.25e-3, rng.uniform(1e-5, 2e-2)])
         x = rng.normal(size=(2, 3)) * [100, 500, 50]
         if n % 5 == 0:
-            P = np.diag([s.meas_mm ** 2, s.v0 ** 2, s.b0 ** 2])
+            P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
         else:
             L = rng.normal(size=(3, 3)) * rng.uniform(0.1, 300, 3)
             P = L @ L.T
         a = rng.normal(size=2) * 300
         (xg, Pg), (xr, Pr) = kf._step(x, P, a, dt), _numpy_step(kf, x, P, a, dt)
-        _same(xg, xr, np.abs(xr).max())
-        _same(Pg, Pr, np.abs(Pr).max())
+        _exact(xg, xr)
+        _exact(Pg, Pr)
+
+
+def _twin():
+    kf = BallKF(0.4, KFSpec())
+    return lambda x, P, a, dt: _numpy_step(kf, x, P, a, dt)
+
+
+def test_the_step_is_pinned_on_every_platform(golden):
+    """The kernel's steps are one record for every platform; where numpy's twin is exact it agrees on each case first."""
+    got = kf_step(twin=_twin() if mirrors_accelerate() else None)
+    assert got["n"] == 3000
+    golden("kf_step", got, shared=True)
+
+
+def test_the_replay_is_pinned_on_every_platform(golden):
+    got = kf_replay(twin=_twin() if mirrors_accelerate() else None)
+    assert got["repeats"] > 100  # the skipped step (a repeated time) is in the record
+    golden("kf_replay", got, shared=True)
 
 
 def test_ball_accel_is_numpys():
@@ -65,6 +98,7 @@ class _Ref(BallKF):
     def correct(self, t_meas, xy):
         from bisect import bisect_right
         from collections import deque
+
         s, hist = self.spec, list(self.hist)
         i: Any = bisect_right(hist, t_meas, key=lambda h: h[0]) - 1
         i = i if i >= 0 else None
@@ -76,15 +110,15 @@ class _Ref(BallKF):
         a = hist[i][3] if i is not None else np.zeros(2)
         if self.x is None or hist[i][1] is None:
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
-            P = np.diag([s.meas_mm ** 2, s.v0 ** 2, s.b0 ** 2])
+            P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
             K = P[:, 0] / (P[0, 0] + self._noise_var())
             x = x + np.outer(xy - x[:, 0], K)
             P = P - np.outer(K, P[0, :])
-        later = hist[i + 1:] if i is not None else hist
-        new = (hist[:i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
+        later = hist[i + 1 :] if i is not None else hist
+        new = (hist[: i + 1] if i is not None else []) + [(t_meas, x.copy(), P.copy(), a)]
         seq = [(t_meas, a)] + [(h[0], h[3]) for h in later]
         ends = [h[0] for h in later] + [self.t]
         for j, ((tj, aj), t_end) in enumerate(zip(seq, ends, strict=True)):
@@ -96,8 +130,7 @@ class _Ref(BallKF):
 
 
 def _bytes(kf) -> tuple:
-    return (kf.r, None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()), kf.t, kf.seen,
-            [(h[0], None if h[1] is None else (h[1].tobytes(), h[2].tobytes()), h[3].tobytes()) for h in kf.hist])
+    return (kf.r, None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()), kf.t, kf.seen, [(h[0], None if h[1] is None else (h[1].tobytes(), h[2].tobytes()), h[3].tobytes()) for h in kf.hist])
 
 
 @pytest.mark.parametrize("spec", [KFSpec(adapt=0.0), KFSpec()], ids=["fixed meas_mm", "default (adapt on)"])
