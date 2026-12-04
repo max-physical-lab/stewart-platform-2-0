@@ -33,7 +33,7 @@ def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = F
     return {"name": name, "ok": bool(ok), "warn": bool(warn), "value": value, "expect": expect, "wire": wire}
 
 
-def _buses() -> list[dict]:
+def buses() -> list[dict]:
     """The drive buses in the core's order (bus 0 = list position 0): the FDCAN instance and its pins, read from board.h."""
     rows = drive_can_buses()
     per = N // len(rows)
@@ -269,16 +269,16 @@ def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, l
     samples, frames = _sample(machine, wait, seconds, polls)
     st1, msg1 = samples[-1]
     lines, advanced = _status_lines(samples, calib)
-    buses, ids = _buses(), list(calib.legmap)
-    silent_lines, silent = _silent_lines(advanced, buses, ids)
+    bus_rows, ids = buses(), list(calib.legmap)
+    silent_lines, silent = _silent_lines(advanced, bus_rows, ids)
     lines += silent_lines
     tripped = {i for i, d in enumerate(st1.drives) if d == "tripped"}
     for i in range(N):
         if silent[i] is not None:
-            lines.append(_drive_line(i, ids[i], _bus_of(buses, ids[i]), silent[i], msg1, frames, tripped, seconds))
-    lines += _bus_error_lines(buses, frames)
+            lines.append(_drive_line(i, ids[i], _bus_of(bus_rows, ids[i]), silent[i], msg1, frames, tripped, seconds))
+    lines += _bus_error_lines(bus_rows, frames)
     lines.append(esp_line(frames))
-    lines += landing_lines(landing, st1, buses, ids, qs_of(samples))
+    lines += landing_lines(landing, st1, bus_rows, ids, qs_of(samples))
     return lines
 
 

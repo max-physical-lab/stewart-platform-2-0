@@ -158,7 +158,7 @@ def test_a_turn_in_the_calibration_is_not_a_landing_failure_but_a_residue_is():
     turned[2] += np.radians(W.TURN_DEG)
     residue = q0.copy()
     residue[4] += np.radians(5.0)
-    lines = W.landing_lines(landing, SimpleNamespace(state="off"), W._buses(), [1, 2, 3, 4, 5, 6], np.array([turned, residue]))
+    lines = W.landing_lines(landing, SimpleNamespace(state="off"), W.buses(), [1, 2, 3, 4, 5, 6], np.array([turned, residue]))
     bad = {x["name"] for x in lines if not x["ok"]}
     assert "ID 3 (leg 2) at landing" not in bad, bad
     assert bad == {"ID 5 (leg 4) at landing"}, bad

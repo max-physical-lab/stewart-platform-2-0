@@ -144,7 +144,7 @@ def synthetic(secs: float) -> dict:
     """host/emu/imusim.py's record (its truth: the CAD's mount turned 2.7°, the lever arm 5.4 mm off) through the same identification."""
     from scipy.spatial.transform import Rotation
 
-    from host.emu import imusim as S
+    from host.emu import imusim as S  # lazy: scipy, and only the synthetic run needs it
 
     mount = IM.plate_frame()
     A = IM.candidates(mount)[0] @ Rotation.from_rotvec(np.radians([1.5, -2.0, 1.0])).as_matrix()
@@ -199,7 +199,7 @@ def main() -> None:
     if a.synthetic:
         doc = synthetic(a.secs)
     elif a.name:
-        from .imurec import out_dir
+        from .imurec import out_dir  # lazy: the recorder pulls the session stack (host.calrun, space.scene)
 
         d = out_dir(a.name)
         doc = analyse(d)
