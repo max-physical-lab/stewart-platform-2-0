@@ -1,5 +1,5 @@
 // The ESP32-C3 end of the G474 link (platformio.ini): send `$ESP,<seq>,<up_ms>*HH` on Serial1 (every 20 ms by default), read the
-// G474's `$G474,<seq>*HH` lines, blink the LED on each, and print the counts once a second on the USB serial.
+// G474's `$G474,<seq>*HH` lines, and print the counts once a second on the USB serial.
 //
 // Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
 // host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
@@ -27,12 +27,12 @@
 
 #include "nmea_line.h"
 
-static const int PIN_RX = 4, PIN_TX = 10, PIN_LED = 8;  // LED: SuperMini GPIO8, active low
-static const uint32_t REPORT_MS = 1000, BLINK_MS = 30;
+static const int PIN_RX = 4, PIN_TX = 10, PIN_LED = 8;  // LED: SuperMini GPIO8, active low; held off (the user 2026-12-05: a blink per G474 heartbeat is a nuisance)
+static const uint32_t REPORT_MS = 1000;
 static const size_t BODY = NMEA_MAX - 4;  // a line body's bytes at most (what nmea_format takes; the G474's FW_AUX_TEXT)
 
 static nmea_rx rx;
-static uint32_t seq, g474_seq, last_tx_us, last_report, blink_until, tx_bytes;
+static uint32_t seq, g474_seq, last_tx_us, last_report, tx_bytes;
 static uint32_t drop_ans, drop_imu;  // lines not sent for no room in Serial1's TX buffer: answers, stream samples
 static bool g474_seen;
 static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_BAUD (firmware/g474/include/board.h)
@@ -140,8 +140,6 @@ void loop() {
         if (!nmea_feed(&rx, (char)Serial1.read())) continue;
         if (sscanf(rx.buf, "G474,%lu", &s) == 1) {
             g474_seq = s, g474_seen = true;
-            digitalWrite(PIN_LED, LOW);
-            blink_until = now + BLINK_MS;
         } else {  // the host's line, through the G474: answered over the link
             char ans[BODY + 1];
             command(rx.buf, true, ans, sizeof ans);
@@ -171,7 +169,6 @@ void loop() {
         Serial1.flush();
         ESP.restart();
     }
-    if ((int32_t)(now - blink_until) >= 0) digitalWrite(PIN_LED, HIGH);
     if (now - last_report >= REPORT_MS) {
         last_report = now;
         char g[16] = "-";
