@@ -125,3 +125,12 @@ def test_a_target_without_the_plate_is_the_whole_board_and_the_flag_round_trips(
     old = asdict(Target())
     old.pop("plate")  # a stored target of before the flag
     assert Target(**old) == Target()
+
+
+def test_the_a3_sheet_is_one_a3_page(tmp_path):
+    out = tmp_path / "plate_a3.pdf"
+    P.a3_pdf(P.PLATE_TARGET, out)
+    data = out.read_bytes()
+    assert data.startswith(b"%PDF") and data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") >= 1
+    box = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", data)
+    assert box and abs(float(box.group(1)) - 841.89) < 0.5 and abs(float(box.group(2)) - 1190.55) < 0.5

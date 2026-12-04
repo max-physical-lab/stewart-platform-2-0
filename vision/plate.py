@@ -40,6 +40,7 @@ markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 28
     uv run python -m vision.plate [-o DIR] [--square 15]
         plate_art.svg     the print: black on nothing, mm, origin the plate's centre, x right, y down, the face the camera sees
         plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
+        plate_a3.pdf      A3 portrait, vector, 1:1: the artwork, grey cut lines, centre ticks, a 100 mm bar to measure the print
 """
 
 from __future__ import annotations
@@ -184,6 +185,61 @@ def check_png(target: Target, ppm: float = 6.0) -> np.ndarray:
     return img
 
 
+def a3_pdf(target: Target, path: Path) -> None:
+    """The print sheet: A3 portrait, vector, 1 mm = 1 mm (print at "actual size"). The artwork, the plate's outline and holes as thin grey cut
+    lines, centre ticks outside the plate, a 100 mm bar to measure the print with, and the facing and the axes."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.collections import PatchCollection
+    from matplotlib.patches import Circle, Rectangle
+
+    W, H, cx, cy = 297.0, 420.0, 148.5, 185.0  # mm: the page, and the plate's centre on it
+    fig = plt.figure(figsize=(W / 25.4, H / 25.4))
+    ax = fig.add_axes((0, 0, 1, 1))
+    ax.set_xlim(0, W)
+    ax.set_ylim(H, 0)  # y down, as the artwork's frame
+    ax.set_axis_off()
+    ax.add_collection(PatchCollection([Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)], facecolor="black", edgecolor="none", linewidth=0, antialiased=False))
+    grey = {"color": "#888888", "lw": 0.3}
+    phi = np.degrees(np.arccos(FLAT_D / PLATE_R))
+    pts = []
+    for a in FLAT_ANGLES:  # the outline: each flat, then the arc to the next one
+        pts += [(np.radians(a - phi), np.radians(a + phi))]
+    for k, (_, t1) in enumerate(pts):
+        t0n = pts[(k + 1) % 3][0] + (2 * np.pi if k == 2 else 0)
+        flat = [(cx + PLATE_R * np.cos(t), cy + PLATE_R * np.sin(t)) for t in (pts[k][0], t1)]
+        ax.plot(*zip(*flat, strict=True), **grey)
+        arc = np.linspace(t1, t0n, 200)
+        ax.plot(cx + PLATE_R * np.cos(arc), cy + PLATE_R * np.sin(arc), **grey)
+    for x, y in HOLES:
+        ax.add_patch(Circle((cx + x, cy + y), HOLE_D / 2, fill=False, edgecolor="#888888", linewidth=0.3))
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):  # centre ticks outside the plate: join opposite ones to find the centre
+        ax.plot([cx + dx * 129, cx + dx * 136], [cy + dy * 129, cy + dy * 136], color="black", lw=0.5)
+    ax.plot([cx - 15, cx + 15], [H - 38, H - 38], color="black", lw=0.5)  # the 100 mm bar
+    ax.plot([cx - 50, cx + 50], [H - 30, H - 30], color="black", lw=0.8)
+    for x in (cx - 50, cx + 50):
+        ax.plot([x, x], [H - 33, H - 27], color="black", lw=0.8)
+    ax.text(cx, H - 23, "PRINT AT 100 % / ACTUAL SIZE (no fit-to-page). Measure the bar: it must be 100.0 mm. Then set the board's square to 15 mm x (measured / 100).", ha="center", fontsize=6)
+    ax.text(
+        cx,
+        H - 16,
+        "This is the face the CAMERA sees (the sheet's bottom face, against the moving plate). x to the right, y down, origin the plate's centre. Cut along the grey line.",
+        ha="center",
+        fontsize=6,
+    )
+    ax.text(
+        cx, 14, f"Calibration plate: ChArUco {target.squares[0]}x{target.squares[1]}, square {target.square:g} mm, marker {target.marker:.2f} mm, 4x4_250 (vision/plate.py)", ha="center", fontsize=8
+    )
+    ax.annotate("", xy=(24, 36), xytext=(8, 36), arrowprops={"arrowstyle": "->", "lw": 0.6})
+    ax.annotate("", xy=(8, 52), xytext=(8, 36), arrowprops={"arrowstyle": "->", "lw": 0.6})
+    ax.text(26, 37, "+x", fontsize=6, va="center")
+    ax.text(8, 56, "+y", fontsize=6, ha="center")
+    fig.savefig(path, format="pdf")
+    plt.close(fig)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
@@ -194,10 +250,11 @@ def main() -> None:
     (a.out / "plate_art.svg").write_text(svg(t))
     (a.out / "plate_check.svg").write_text(svg(t, check=True))
     cv2.imwrite(str(a.out / "plate_check.png"), check_png(t))
+    a3_pdf(t, a.out / "plate_a3.pdf")
     v, p = valid(t), printed(t)
     print(
         f"{a.out}: {t.squares[0]}x{t.squares[1]} squares of {t.square} mm, marker {t.marker:.3f} mm; printed {int(p.sum())} squares, "
-        f"{int(v.sum())} of {len(v.ravel())} corners valid; plate_art.svg is the print (the face the camera sees)"
+        f"{int(v.sum())} of {len(v.ravel())} corners valid; plate_a3.pdf is the A3 print sheet, plate_art.svg the bare artwork (the face the camera sees)"
     )
 
 
