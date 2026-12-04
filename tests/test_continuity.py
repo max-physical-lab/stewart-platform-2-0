@@ -407,14 +407,21 @@ def test_a_seed_never_lands_inside_a_pass_write(tmp_path, monkeypatch):
     assert _file_q(p, k)[0] == pytest.approx(1.0)
 
 
-def _core() -> Any:
-    from host.link import wire
-    from host.link.linkcore import LinkCore
+class _Core:
+    """The link's turn tracking (host/link/turnjump.py) as host/link/linkcore.py uses it: a relabelling STATUS counts one jump."""
 
-    core: Any = object.__new__(LinkCore)  # (a LinkCore with only the turn tracker's state)
-    core.jumps, core._turn_q, core._turn_gap = 0, [None] * wire.N, [False] * wire.N
-    core.log = cast(Any, SimpleNamespace(add=lambda *a, **k: None))
-    return core
+    def __init__(self) -> None:
+        from host.link import wire
+        from host.link.turnjump import TurnJumps
+
+        self.turns, self.jumps = TurnJumps(wire.N), 0
+
+    def track(self, m: Any) -> None:
+        self.jumps += bool(self.turns.judge(m.qok, m.status.q, m.status.t))
+
+
+def _core() -> _Core:
+    return _Core()
 
 
 def _status(q, t, qok=0x3F) -> Any:
@@ -427,20 +434,20 @@ def test_the_link_counts_a_step_of_half_a_turn_between_two_status_and_nothing_le
     core, q, t = _core(), [0.0] * 6, 0.0
     for _ in range(100):  # 1.25 ms apart at the F5 field's top speed: 1.4 deg a STATUS
         q, t = [q[0] + math.radians(1.4)] + [0.0] * 5, t + 1.25e-3
-        core._track_turns(_status(q, t))
+        core.track(_status(q, t))
     assert core.jumps == 0
-    core._track_turns(_status([q[0] + TURN] + [0.0] * 5, t + 1.25e-3))  # a whole turn in one STATUS: no crank moves that fast
+    core.track(_status([q[0] + TURN] + [0.0] * 5, t + 1.25e-3))  # a whole turn in one STATUS: no crank moves that fast
     assert core.jumps == 1
     assert wire.QOK_ALL == 0x3F
 
 
 def test_a_leg_unknown_in_between_or_a_reset_is_judged_by_the_step_alone():
     core = _core()
-    core._track_turns(_status([0.0] * 6, 1.0))
-    core._track_turns(_status([0.0] * 6, 1.1, qok=0x3E))  # leg 0 unknown (a silent drive: the firmware may re-origin it)
-    core._track_turns(_status([TURN] + [0.0] * 5, 5.0))  # 4 s later a whole turn: a relabel, however long it took
+    core.track(_status([0.0] * 6, 1.0))
+    core.track(_status([0.0] * 6, 1.1, qok=0x3E))  # leg 0 unknown (a silent drive: the firmware may re-origin it)
+    core.track(_status([TURN] + [0.0] * 5, 5.0))  # 4 s later a whole turn: a relabel, however long it took
     assert core.jumps == 1
-    core._track_turns(_status([TURN, 0.6 * TURN, 0, 0, 0, 0], 0.5))  # the stamps went back (a G474 reset) and leg 1 stepped 0.6 turn
+    core.track(_status([TURN, 0.6 * TURN, 0, 0, 0, 0], 0.5))  # the stamps went back (a G474 reset) and leg 1 stepped 0.6 turn
     assert core.jumps == 2
 
 
@@ -448,9 +455,9 @@ def test_a_move_across_a_stretch_the_host_did_not_judge_is_motion_not_a_relabel(
     """#334, the bench 2026-12-04: a move of 16 deg in 0.44 s on leg 0 while the host judged no STATUS of it (lost, or another leg's angle
     unknown) was counted a relabel: the continuity reference froze for the session, and after a fault Enable was held for a rezero."""
     core, step = _core(), math.radians(15.9)
-    core._track_turns(_status([0.0] * 6, 10.0))
-    core._track_turns(_status([0.0] * 5 + [9.0], 10.1, qok=0x1F))  # leg 5 unknown: leg 0 still has a read (the others' stretch)
-    core._track_turns(_status([step] + [0.0] * 5, 10.44))
+    core.track(_status([0.0] * 6, 10.0))
+    core.track(_status([0.0] * 5 + [9.0], 10.1, qok=0x1F))  # leg 5 unknown: leg 0 still has a read (the others' stretch)
+    core.track(_status([step] + [0.0] * 5, 10.44))
     assert core.jumps == 0
-    core._track_turns(_status([2 * step] + [0.0] * 5, 10.88))  # STATUS lost for 0.44 s (the stamps say so): the same
+    core.track(_status([2 * step] + [0.0] * 5, 10.88))  # STATUS lost for 0.44 s (the stamps say so): the same
     assert core.jumps == 0
