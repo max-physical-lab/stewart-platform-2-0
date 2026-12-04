@@ -95,6 +95,7 @@ class StubHost:
 
     def __init__(self, mode):
         self.mode, self.setpoint, self.frames = mode, np.array([0.0, 0.0, 10.0, 0.0, 0.0, 0.0]), []
+        self.ticks = ()  # (no command history: a stop holds, host/session/brake.py stop_mode)
 
     def tick(self, t, status):
         return np.zeros(6)

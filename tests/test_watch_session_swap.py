@@ -8,6 +8,7 @@ from typing import Any, cast
 
 from host.served import realmove
 from host.served.reallive import RealLive
+from tests.livestub import session_stub
 
 
 class _Passed:
@@ -26,7 +27,7 @@ class _Passed:
 def _session(over: bool):
     plan = SimpleNamespace(T=0.5)
     host = SimpleNamespace(mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
-    return SimpleNamespace(host=host, runner=SimpleNamespace(lock=_Passed()), log=SimpleNamespace(add=lambda *a, **k: None))
+    return session_stub(host=host, runner=SimpleNamespace(lock=_Passed(), failed=None))
 
 
 def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started():
