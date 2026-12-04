@@ -213,8 +213,9 @@ class External:
     def weight(self, m: mujoco.MjModel, mass: float, xy_m=(0.0, 0.0), radius: float | None = None) -> None:
         """A steel puck of `mass` kg (radius m: else as tall as wide) standing on the plate top at xy
         (plate frame, m): rigidly on it, in contact with the ball. mass 0: taken off. The model's
-        constants of its masses (subtree masses, the constraints' inverse weights, mean inertia: what
-        the solver scales by) recomputed as the compiler would (mj_setConst, on scratch data)."""
+        constants of its masses (subtree masses, the constraints' inverse weights) recomputed as the compiler would
+        (mj_setConst, on scratch data). Since MuJoCo 3.17 the solver scales its termination by the current inertia's
+        trace, not stat.meaninertia, which mj_setConst no longer refreshes (no reader here)."""
         xy = np.asarray(xy_m, float)
         if (not (math.isfinite(mass) and mass >= 0) or xy.shape != (2,) or not np.isfinite(xy).all()
                 or math.hypot(*xy) > self.radius or (radius is not None and not (0 < radius < self.radius))):
