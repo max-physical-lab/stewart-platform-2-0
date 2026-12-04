@@ -75,7 +75,7 @@ STM32G474 ──┤                  └─ ID3 (leg_2)
   | 請求到取樣 | 0–1 ms（等下一個驅動 tick 服務） | C1（F5 tick ~1 kHz）；**ASSUMED** 均勻 |
   | 回覆在匯流排上 | 0.24 ms（8 位元組幀） | 本節幀長 |
   | G474 → 主機 | 合計取 2 ms（回覆 + 下一個 USB tick + USB 傳輸） | **ASSUMED**，待實機量 |
-  | 時戳 | 每顆讀數帶 G474 自己的時戳，主機經 `host/link/clocksync.py` 換算 → 年齡已知 | §5、A7 |
+  | 時戳 | 每顆讀數帶 G474 自己的時戳，主機經 `host/clock/model.py` 換算 → 年齡已知 | §5、A7 |
   | 量化 | 0x31：每馬達圈 16384 計數（曲柄端 ÷ 減速比 16） | [servo42d-model](servo42d-model.md) §0x35／0x31 |
   ASSUMED 三項是實機上線時要量的（延遲 = 主機收到時刻 − 換算後的 G474 時戳）。
 - [`../mechanics.md`](../mechanics.md) §4.2 的「F5 1000 Hz」在這顆馬達上做不到（C1）；800 Hz 與 1000 Hz 的轉矩抖動差多少，要回模擬確認（見 [model K1](servo42d-model.md#8-對-20-的含義n--16-皮帶減速)）。
@@ -109,7 +109,7 @@ USB 收到（PC 每 tick 一幀，800 Hz）：6 個曲柄角 + 主機時間標�
   乘該腿符號；目標沒變也照送：同時是 0x98 的心跳），其餘是空檔、每隔數個空檔放一次讀取（100 Hz，同匯流排的顆數彼此錯開 2.5 tick）
   未鎖定的驅動器：800 Hz 計時器送軌跡（g474-delivery §4、§4.4）
 RX ISR：依 ID 解碼 → SOF 時間戳（FDCAN 外部時間戳）→ 該顆 tick 估計（g474-delivery §3）→ 該顆未回請求 −1
-USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/link/clocksync.py`；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockSync`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine/machine.py `Status`）
+USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的時間戳（G474 自己的時鐘；另附送出時刻與 G474 對主機幀的最小偏移，主機以 NTP 的 (下行 − 上行)/2 對時：`host/clock/model.py`；兩邊的「最小偏移」是每秒只升 200 µs 的漏最小值，**新的一端時鐘從 0 起算（主機換 session、G474 重開）時偏移會一次升 >1 s（`FW_PLAY_REBASE`／`ClockModel`），否則舊 epoch 會留數小時**：2026-11-24 實測第二個 session 的 `local(t)` 差 33 s，`Reading.at` 把一顆讀數按它的速率外推 33 s，Enable 當下每條腿被送出幾十度的假目標，`Reading.at` 現在也只外推 `AGE_MAX`＝0.1 s）；速率由主機用每顆自己的兩次讀數與時間戳估（A7；不另讀 0x32，省匯流排預算；host/machine/machine.py `Status`）
 ```
 
 - **位置讀值的節拍（`FW_FLAG_EVERY`，環境 `drg_st10_beat`；預設已是 beat，見 §10）**：舊輪替 `ROTATION = {POS,POS,TRIP,POS,POS,EN}` 讓 TRIP／EN 吃掉位置的槽，且每 7 個空檔讀一次（空檔成對，間隔交替 10／11 tick）又被「同匯流排 2.5 tick 讓位」推遲：實機 run100 的位置新值間隔嚴格 12／24 ms 交替（99%）、平均 59.4 Hz、p99 25 ms（`host/link/reads.py` 在共模擬重現：62 Hz、p99 24 ms、std 5.4 ms；同一支也讀真機錄檔：兩邊都走 `host/link/reads.py`，讀值身分 = G474 stamp 變了，不是 `read_t` 變了）。beat 模式（只在 hardened）：每顆的位置在 G474 時間上固定 1/`read_hz` 的拍（同匯流排三顆彼此錯 1/3 拍、讓位窗 `FW_STAGGER_BEAT` 1.2 tick），在拍後的第一個空檔槽讀（不是「每 n 個空檔」，晚了不追趕）；旗標（0x3E、0x3A 輪流）在兩次位置之間自己的空檔、每 `FW_FLAG_EVERY` 次位置讀一次，不佔位置的拍（`firmware/g474/core/fw_slots.c` `uniform_read`）。共模擬量到：位置間隔 中位 9.94 ms、p99 11.98 ms、std 1.07 ms（舊 5.46）、**100.0 Hz**（舊 62）；匯流排幀率 1559 → 1724/s、線上佔用 35.9% → 39.5%（讀取多了 38%）。剩下的 ~1 ms 是空檔槽只佔 3 tick 中的 2 個，加上驅動器在自己 tick 服務請求（排在 F5 後面晚一 tick）。`FW_BEAT_PATTERNS=n` 把拍設成 n 個 F5 週期整數倍（4 → 83.8 Hz、std 0.6 ms）。旗標讀每 ~100 ms 一次（舊 ~97 ms），follow 看門狗的偵測延遲＝`FW_FOLLOW_WIN`（0.3 s）＋最多一個位置間隔（舊 ≤24 ms → ≤12 ms）。**2026-12-01 讀取只放在 F5 之後的空檔**（`fw_slots.c` `reply_clear`；pattern 3 = 每 3 tick 一個）：F5 前一格空檔的讀取，回覆正好在下一個 F5 該送時才到，F5 依 `fw_reply_hazard`（同 CAN ID）等它，排在同匯流排其他 F5 後面而錯過自己的 tick（模擬機器 2 s 掃描每次 1–5 個晚一 tick，`host/session/delivery.py` 最差 chatter 712，Python 模型沒有這個等待時 320）。改後：沒有 F5 晚到，最差 chatter 回到 ~320；但三顆的 F5 因時脈差（≤ ±0.5 %）每 ~0.3 s 漂進同一 tick，那時讀取槽也同 tick、一個 pattern 只一個，所以讓位窗 `FW_STAGGER_BEAT` 1.2 → 0.9 tick（不同 tick 即可），旗標讀至少離位置讀 2 tick、並讓給到期的同匯流排位置讀（`partner_due`）。模擬機器量到：位置 100 Hz、最舊 12.3 ms（原 24 ms）、間隔 p99 12.1 ms；旗標各 ~8 Hz（原 ~10 Hz）。**實機待燒錄驗證**（讀取節奏與 F5 準時率）。
@@ -202,7 +202,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 |---|---|---|
 | 1 | 板子假設（`board.h`：HSE、腳位與 AF、USB VID/PID、LED、console、IWDG 時間） | 對著實際板子的原理圖逐行改；`pio run` 後 console 開機行印出板名、`fw`、時鐘 |
 | 2 | **雙精度成本**：G474 的 FPU 只有單精度，核心用 double ＝ 軟體浮點 | 在 `hal_tick_event` 前後讀 DWT->CYCCNT，記最大值（800 Hz 週期 1.25 ms ＝ 212 k 週期；ISR 佔用過 ~50% 就要改）。太貴的處置是個設計題（改 float 就不再逐位元等於 Python 模型：重做比對門檻），不是開機問題。**實測（2026-11-25，ON、6 顆、`LOG!` 的 `cpu:` ＝ SysTick 1 kHz 取樣在 ISR 內的比例）：2 條 × 3 顆的 F5／讀取排程 ≈ 3100 事件/s、每個 ~150 µs，中斷內 ~90%，主迴圈被餓過 ≥400 ms（約每 60–100 次 Enable/Release 一次，當時狗其實是 400 ms，見第 15 項）；砍掉逐位元 CAN 幀長（查表）、double 比較（`firmware/g474/src/hal_dcmp.c` 以整數位元比，`-Wl,--wrap`）、每個 slot 的除法與 ceil（tick 索引快取）、TX 完成事件的重排程、時間換算的 64 位元轉換後約 65–68%。`drg_st10_prof`＝正式碼加 PC 直方圖（`PRF!`，caller 由堆疊回溯）可重量。剩下是 double 加／乘／除（~25%）與 USB／STATUS（~12%）：再降要動資料型別（見上）** |
-| 3 | 170 MHz 時鐘、HSE 起振、PLL 鎖定、TIM2 實際頻率 | MCO 腳量；或主機 `clocksync` 的偏差斜率（應 < 50 ppm） |
+| 3 | 170 MHz 時鐘、HSE 起振、PLL 鎖定、TIM2 實際頻率 | MCO 腳量；或主機 `host/clock` 的偏差斜率（應 < 50 ppm） |
 | 4 | **FDCAN ↔ 42D 互通**（取樣點 79–80%）、六顆同時的 ACK 容差 | 單顆 → 兩顆 → 全部；用自動回報週期量每顆時脈偏差（1 s）；`S` 行的協定錯誤、仲裁失敗保持 0 |
 | 5 | **時間戳準確度**：TIM3 外部時間戳與 TIM2 的偏移、`fw_can_bits` 的幀結束 | 邏輯分析儀接 CANH：對比 SOF 與 `X`／讀取回覆的時刻（偏移應在 1 tick ＝ 0.1 µs 內，其餘是殘差）；幀長對示波器實測 |
 | 6 | **F5 送出抖動**（單一優先級下 USB／FDCAN ISR 的互相延遲） | 分析儀量每顆 F5 的 SOF 相對該顆 tick 預測；對 g474-delivery 的送達抖動預算與 mechanics E8 的六顆實際偏斜；USB 滿載下重量 |

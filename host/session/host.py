@@ -44,7 +44,8 @@ from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
 from kin.lash import crank_ik
 
-from host.link.clocksync import ClockSync
+from host.clock.registry import Clocks
+from host.link.fwcfg import const
 from host.rules.level import ramp
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
@@ -64,6 +65,7 @@ NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
 class Reading:
     """The host's view of the encoders: per drive the last read (t, q) and
     the rate between its last two reads."""
+
     t: np.ndarray
     q: np.ndarray
     qd: np.ndarray
@@ -76,9 +78,10 @@ class Reading:
     def update(self, st: Status) -> Reading:
         """With the reads in `st`; a drive not read yet (t NaN: a machine still
         booting) has no angle (NaN), its first read no rate."""
-        qd = [((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
-              for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(),
-                                           self.qd.tolist(), strict=True)]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
+        qd = [
+            ((q - q0) / (t - t0) if math.isfinite(t0) else 0.0) if math.isfinite(t) and not t <= t0 else qd0
+            for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True)
+        ]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
         return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
 
@@ -128,6 +131,7 @@ class FreezeCell:
 
 class Host:
     ik: CrankIK  # declared: use_ik assigns an untyped legs IK, and the FK code reads its folded() as (pose, legs)
+
     def __init__(self, rig: dict, rate: float = HOST_HZ, belief: str = "lagged"):
         if not rate > 0:
             raise ValueError(f"host rate {rate} Hz: need > 0")
@@ -153,7 +157,8 @@ class Host:
         self._cut: tuple[str, str] | None = None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
         self.unsolved = 0  # solves in a row that found no pose
-        self.sync = ClockSync()  # the G474's clock (its reads' stamps) → the host's
+        self.clocks = Clocks(const("RISE"), const("PLAY_REBASE"))  # the devices' clocks → the host's; "g474": its reads' stamps
+        self.sync = self.clocks["g474"]
         self.trim: np.ndarray | None = None  # the encoders' zero error as corrected (crank rad): reads + trim, sends − trim
         self.cal: np.ndarray | None = None  # the calibrated zero error (ident/, crank rad): the trim the host ramps to
         self._trim_v: np.ndarray | None = None  # the trim's speed (crank rad/s): host/rules/level.py ramp
@@ -186,7 +191,7 @@ class Host:
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
         z = np.zeros_like(status.q)
-        self.sync.status(t, status)
+        self.sync.sample(t, status.now, status.off)
         self.enc = (self.enc or Reading(status.t, status.q, z)).update(status)  # (G474 time)
         self.t = t
         was, self.power = self.power, status.state
@@ -385,6 +390,7 @@ class Host:
             if not any(np.abs(x - y).max() < 1e-6 for y in sols):
                 sols.append(x)
         if sols:
+
             def dist(x: np.ndarray) -> float:  # mm + deg: the FK's own units (kin/crank.py)
                 return float(np.linalg.norm(x[:3] - seen[:3]) + np.linalg.norm(x[3:] - seen[3:]))
 
@@ -397,22 +403,23 @@ class Host:
         self.folded = None
         q_seen, ok = self.ik.reach(seen, self._fk)
         age = self.camera.age(self.t) or 0.0
-        self._seen = {"pose": [round(float(v), 3) for v in seen],  # (mm, deg)
-                      "q_deg": [round(math.degrees(a), 3) if k else None for a, k in zip(q_seen, ok, strict=True)],
-                      "age": round(age, 3)}
-        angles = (f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg" if ok.all()
-                  else "not reachable by every leg")
-        why = (f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, "
-               f"{', '.join(f'{v:.2f}' for v in seen[3:])} deg ({age:.2f} s ago), "
-               f"whose crank angles are {angles}")
+        self._seen = {
+            "pose": [round(float(v), 3) for v in seen],  # (mm, deg)
+            "q_deg": [round(math.degrees(a), 3) if k else None for a, k in zip(q_seen, ok, strict=True)],
+            "age": round(age, 3),
+        }
+        angles = f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg" if ok.all() else "not reachable by every leg"
+        why = f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, {', '.join(f'{v:.2f}' for v in seen[3:])} deg ({age:.2f} s ago), whose crank angles are {angles}"
         return self._fk.copy(), why
 
     def _fold(self, pose, legs: list[int]) -> tuple[np.ndarray, str]:
         self._fk, self.folded = pose, legs
         which = f"legs {', '.join(map(str, legs))} are" if len(legs) > 1 else f"leg {legs[0]} is"
-        return pose.copy(), (f"{which} folded through the line of the rod (the crank past its toggle: the other IK "
-                             "branch); the host drives each leg on its pose-0 branch, not from there: lift the "
-                             "platform back by hand (simulation: Reset)")
+        return pose.copy(), (
+            f"{which} folded through the line of the rod (the crank past its toggle: the other IK "
+            "branch); the host drives each leg on its pose-0 branch, not from there: lift the "
+            "platform back by hand (simulation: Reset)"
+        )
 
     def fk(self, q) -> np.ndarray:
         """Pose of crank angles q (None: pose 0; no pose: the last there was)."""

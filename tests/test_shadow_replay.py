@@ -1,11 +1,12 @@
 """The offline replay's pure parts (host/shadow/replay.py): the records grouped by link time, and the G474
-clock minus the host's from the STATUS records (ClockSync fed the arrival times). The replay of a real raw log through the shadow is
+clock minus the host's from the STATUS records (the G474's ClockModel fed the arrival times). The replay of a real raw log through the shadow is
 the emu test (not in the tree), which waits for the j8 assets."""
 
 import json
 from pathlib import Path
 
-from host.link import clocksync
+from host.clock.model import ClockModel
+from host.link.fwcfg import const
 from host.shadow import events as ev
 from host.shadow import replay
 from host.link.wiretap import DOWN, UP
@@ -32,14 +33,14 @@ def test_chunks_of_the_golden_frames_cover_every_record_once():
     assert [r for g in groups for r in g] == recs
 
 
-def test_theta_track_is_clocksync_over_the_statuses_by_arrival_time():
+def test_theta_track_is_the_clock_model_over_the_statuses_by_arrival_time():
     recs = records(FRAMES)
     track = replay.theta_track(recs)
     statuses = [e for e in ev.Events().feed(recs) if isinstance(e, ev.Status)]
     assert len(track) == len(statuses) > 0
-    cs = clocksync.ClockSync()
+    cs = ClockModel(const("RISE"), const("PLAY_REBASE"))
     for (t, theta), st in zip(track, statuses, strict=True):
-        cs.status(st.t_rx, st)
+        cs.sample(st.t_rx, st.now, st.off)
         assert t == st.t_rx and theta == cs.theta
 
 

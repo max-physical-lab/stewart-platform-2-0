@@ -16,7 +16,7 @@ from .fwcfg import CORE, QOK_ALL, const, enum
 
 @dataclass(frozen=True)
 class Status:
-    t: NDArray[np.float64]  # s, when each drive's encoder was read: G474 time (its TIM's; host/link/clocksync.py maps it)
+    t: NDArray[np.float64]  # s, when each drive's encoder was read: G474 time (its TIM's; host/clock/model.py maps it)
     q: NDArray[np.float64]  # crank angles, rad (what the encoders say)
     state: str = "on"  # the firmware's (host/link/wire.py STATES)
     drives: tuple[str, ...] = ()  # each drive's: on, off, tripped, clearing

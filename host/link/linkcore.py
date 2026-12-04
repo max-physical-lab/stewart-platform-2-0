@@ -38,7 +38,7 @@ DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a 
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
-RISE = const("RISE")  # s per s a least latency may rise (the crystals drift either way; host/link/clocksync.py, fw_cfg.h)
+RISE = const("RISE")  # s per s a least latency may rise (the crystals drift either way; host/clock/model.py, fw_cfg.h)
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)

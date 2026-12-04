@@ -1,7 +1,7 @@
 """What a drive's read IS, and how often and how freshly it arrives: defined once, for a recorded run (host/tapes/runlog.py `Run`):
 a per-tick series of one drive's G474 stamp.
 
-A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/link/clocksync.py), and the
+A read is new when the stamp it carries moves: the G474 stamps each position read with its own TIM time (host/clock/model.py), and the
 STATUS that carries it comes every tick, so a stamp repeats until the next read. (The host-time stamp `stamp − theta` is NOT an
 identity: the clock fit's theta changes with every STATUS, so one read looks like many.) Legacy .npz files kept only that host-time
 stamp: for them a jump of more than LEGACY_JUMP is a new read (theta drifts by < 0.1 ms between ticks). A stamp that goes BACK

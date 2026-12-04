@@ -1,7 +1,7 @@
 """The shadow offline: a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the
 same Shadow the live feed runs (host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link
 time, the live feed's rhythm) and theta_track() (the G474's clock minus the host's, from the STATUS records by their arrival time:
-the ClockSync rule the live feed uses, host/link/clocksync.py). The loop: one Shadow, fed each chunk until it has caught up with the
+the G474 ClockModel rule the live feed uses, host/clock/model.py). The loop: one Shadow, fed each chunk until it has caught up with the
 newest record; every completed window is kept.
 
     uv run python -m host.shadow.replay RAWBASE [--bench] [--mode window|free] [--calibration FILE]
@@ -25,7 +25,8 @@ from host.shadow import events as ev
 from core import paths
 from core.rig import rig_of
 from host.cal import calib
-from host.link.clocksync import ClockSync
+from host.clock.model import ClockModel
+from host.link.fwcfg import const
 
 CHUNK_S = 0.05  # s of link time per feed call (the live feed's rhythm: 20 Hz)
 ZERO_RECENT = {"p99_ms": None, "max_ms": None, "overruns": 0}  # offline: no tick lateness to report
@@ -58,13 +59,13 @@ def chunks(records, dt: float = CHUNK_S) -> list[list]:
 
 
 def theta_track(records) -> list[tuple[float, float]]:
-    """(link time, theta) at each STATUS record: theta = the G474's clock minus the host's, by ClockSync fed the arrival time (the
-    record's link time) and the status's own `now` and `off` (host/link/clocksync.py: the same rule as the live feed)."""
+    """(link time, theta) at each STATUS record: theta = the G474's clock minus the host's, by the G474's ClockModel fed the arrival time (the
+    record's link time) and the status's own `now` and `off` (host/clock/model.py: the same rule as the live feed)."""
 
-    cs, out = ClockSync(), []
+    cs, out = ClockModel(const("RISE"), const("PLAY_REBASE")), []
     for e in ev.Events().feed(records):
         if isinstance(e, ev.Status):
-            cs.status(e.t_rx, e)
+            cs.sample(e.t_rx, e.now, e.off)
             out.append((e.t_rx, cs.theta))
     return out
 
@@ -90,8 +91,7 @@ def replay(records: list, rig: dict, cal=None, *, mode: str = "window") -> dict:
     simulated0 = sh.t
     for group in chunks(records):
         i, theta = _theta_at(track, i, group[-1][0])
-        info = {"theta": theta, "paused": False, "cal": None if cal is None else np.asarray(cal, float), "gap": False,
-                "recent": ZERO_RECENT, "tap_dropped": 0}
+        info = {"theta": theta, "paused": False, "cal": None if cal is None else np.asarray(cal, float), "gap": False, "recent": ZERO_RECENT, "tap_dropped": 0}
         sh.feed(_Call(), group, info)
         for _ in range(CATCH_UP_CALLS):  # caught up with the group before the next one (a call that moves nothing ends it)
             if sh.latest - sh.t <= LEAD + CHUNK_S:
@@ -104,8 +104,7 @@ def replay(records: list, rig: dict, cal=None, *, mode: str = "window") -> dict:
             seen = sh.win.last
             windows.append(seen)
     wall = time.perf_counter() - wall0
-    return {"windows": windows, "rt": (sh.t - simulated0) / wall if wall > 0 else None, "skipped": len(sh.skipped),
-            "masked": dict(sh.win.samples.masked)}
+    return {"windows": windows, "rt": (sh.t - simulated0) / wall if wall > 0 else None, "skipped": len(sh.skipped), "masked": dict(sh.win.samples.masked)}
 
 
 def main(argv=None) -> int:

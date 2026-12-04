@@ -4,7 +4,7 @@
                    the link is down or its status stale: the host then extrapolates the last reads, which is not a pose to hold;
                    never a crank angle that is not a pose: non-finite or beyond Q_MAX; none at all while a leg's position is unknown)
     status()       the newest STATUS the G474 sent, as the same `Status` the simulated machine returns (its own clock's stamps;
-                   host/link/clocksync.py maps them; a leg the G474 reports as not valid, STATUS.qok, has NaN for q and t: unknown, not a
+                   host/clock/model.py maps them; a leg the G474 reports as not valid, STATUS.qok, has NaN for q and t: unknown, not a
                    pose), or a fault one while the link is down
     power(action)  a POWER frame, answered by the G474's REPLY: a refusal is the ValueError the simulator raises. Everything but
                    `stop` needs a live link (no loss, a fresh STATUS holding our config); `stop` goes out whenever a pipe is open
