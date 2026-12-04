@@ -24,7 +24,7 @@ from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/endpoints.json)
-from core import paths  # (after the path above, as tools/stages.py does)
+from core import durable, paths  # (after the path above, as tools/stages.py does)
 
 PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/endpoints.json `hosts`, read by core.paths)
 MIRROR_TTL_S = 900  # at most one pull per this many seconds (a stale mirror only makes an estimate older, never wrong)
@@ -51,9 +51,8 @@ def machine() -> str:
 
 def _write(d: Path, name: str, rec: dict) -> None:
     d.mkdir(parents=True, exist_ok=True)
-    tmp = d / f".{name}.{os.getpid()}.tmp"
-    tmp.write_text(json.dumps(rec, sort_keys=True))
-    os.replace(tmp, d / f"{name}.json")  # atomic: a reader never sees half a record
+    # atomic: never half a record (core.durable); no F_FULLFSYNC: a record lost to a power cut costs one run of history
+    durable.replace_file(d / f"{name}.json", json.dumps(rec, sort_keys=True).encode(), fullsync=False)
 
 
 def record(cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None = None, name: str | None = None) -> None:
