@@ -27,7 +27,7 @@ rig = json.loads(Path("web/assets/rig.json").read_text())
 
 
 def hidden(rig: dict, local: np.ndarray) -> np.ndarray:
-    """The paper board's seat shadow (the retired vision/backing.py `hidden`): corners within 20.5 mm of a seat's screw hole were left out of the
+    """The paper board's seat shadow (retired with its backing disc): corners within 20.5 mm of a seat's screw hole were left out of the
     golden's stills. Kept so this script still writes the committed file."""
     c = np.asarray(rig["platform"]["center"], float)
     h = np.array([np.asarray(p, float)[:2] - c[:2] for leg in rig["legs"] for p in leg["plate_holes"]])

@@ -23,6 +23,7 @@ from itertools import pairwise
 
 import argparse
 import hashlib
+from dataclasses import asdict
 import json
 import sys
 import time
@@ -48,6 +49,17 @@ from host.cal.stills import Still, rows_q, stills  # the still helpers' home: ho
 from host.cal.calstore import CalStore, Conflict
 
 STEP = np.r_[FIT_STEP, [1e-5] * 6]
+
+
+def check_board(rec: Path, target: Target) -> None:
+    """SystemExit when camd recorded `rec` with another board than the one the fit assumes (its info.json: camd's `target`): a --square that
+    differs from the camd's, or a recording of the paper board, would otherwise fit with the wrong layout and say nothing."""
+    f = Path(rec) / "info.json"
+    if not f.is_file():
+        return
+    t = json.loads(f.read_text()).get("target")
+    if t is not None and Target(**t) != target:
+        raise SystemExit(f"{rec.name}: camd recorded the board {Target(**t)} but the fit assumes {target}: pass the --square camd ran with (a paper-board recording cannot be fitted as the plate)")
 
 
 def load(rec: Path) -> list[dict]:
@@ -172,6 +184,8 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args(argv)
     target = plate_target(a.square)  # the plate's board at the measured square, its marker the plate's ratio (the same as vision/camd.py's)
+    for r in a.recs:
+        check_board(r, target)
     store = CalStore(a.calib)
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.step == "lens":
@@ -223,7 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     selfcal_sec, proposal = BS.selfcal_sections(
         p, np.sqrt(np.diag(cov)[:10]), rms, per, len(sts), [r.name for r in a.recs], p[10:], z_sd, BS.lens_sha(intr), rig_sha, basis, float(np.median(per)), now
     )
-    tgt = {"squares": list(target.squares), "square": target.square, "marker": target.marker, "surface": target.surface}
+    tgt = asdict(target)  # every field (the dictionary and the plate layout too: a re-home rebuilds the board from it)
     step = {"status": "done", "at": now, "recs": [r.name for r in a.recs]}
     try:
         store.update(BS.ACTOR["selfcal"], f"selfcal over {len(a.recs)} recording(s)", lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step), expect_rev=basis["rev"])

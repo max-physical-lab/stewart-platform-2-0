@@ -62,13 +62,15 @@ DICT = cv2.aruco.DICT_4X4_250
 TEXEL = 10.0  # texture px per mm of `texture` (the simulator's and the tests')
 
 
-def plate_target(square: float = SQUARE) -> Target:
-    """The ChArUco board of the plate: even squares each way (a grid corner at the plate's centre), covering the disc."""
-    n = 2 * int(np.ceil(PLATE_R / square))
+def plate_target(square: float = SQUARE, design: float = SQUARE) -> Target:
+    """The ChArUco board of the plate: even squares each way (a grid corner at the plate's centre), covering the disc.
+    `design` is the square the layout was drawn with (the print's grid and which squares fit the plate: the art is made at it);
+    `square` the one measured on the print (a ruler's 15.05 for 15.0 changes the scale, never the grid or the printed squares)."""
+    n = 2 * int(np.ceil(PLATE_R / design))
     d = cv2.aruco.getPredefinedDictionary(DICT)
     if n * n // 2 > len(d.bytesList):
-        raise ValueError(f"{square} mm squares need {n * n // 2} markers: the dictionary has {len(d.bytesList)}")
-    return Target(squares=(n, n), square=square, marker=MARKER_RATIO * square, dictionary=DICT, plate=True)
+        raise ValueError(f"{design} mm squares need {n * n // 2} markers: the dictionary has {len(d.bytesList)} (use a larger square)")
+    return Target(squares=(n, n), square=square, marker=MARKER_RATIO * square, dictionary=DICT, plate=design)
 
 
 PLATE_TARGET = plate_target()
@@ -82,7 +84,7 @@ def texture(target: Target, ppm: float = TEXEL) -> np.ndarray:
     img = target.board().generateImage((w, h), marginSize=0, borderBits=1)
     cx = np.minimum((np.arange(w) / (target.square * ppm)).astype(int), nx - 1)
     cy = np.minimum((np.arange(h) / (target.square * ppm)).astype(int), ny - 1)
-    return np.where(printed(target)[np.ix_(cy, cx)], img, 255).astype(np.uint8)
+    return np.where(printed(target.design())[np.ix_(cy, cx)], img, 255).astype(np.uint8)
 
 
 def ink(target: Target) -> list[tuple[float, float, float, float]]:
@@ -95,7 +97,7 @@ def ink(target: Target) -> list[tuple[float, float, float, float]]:
     board = target.board()
     d = cv2.aruco.getPredefinedDictionary(target.dictionary)
     bits = d.markerSize + 2  # modules across a marker, border included
-    pr = printed(target)
+    pr = printed(target.design())  # which squares are printed is the layout's (the design square); the geometry below is the measured print's
     probe = board.generateImage((nx * 16, ny * 16), marginSize=0, borderBits=1)  # 16 px a square: the squares' own colour at an inset point
     ids = iter(np.asarray(board.getIds()).ravel().tolist())
     half, out = target.size() / 2, []

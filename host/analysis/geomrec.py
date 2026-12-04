@@ -42,7 +42,7 @@ from core.rig import rig_of
 from host.cal import geomstore as GS
 from host.calrun.calreads import store
 
-MIN_CORNERS = 70  # of the board's printed corners in the image (20 px in from its edge) at the pose
+MIN_CORNERS = 115  # of the board's printed corners (144: 80 %, as 70 of the paper board's 88 were) in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
 CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)
 REVERSED_MIN = 6  # poses per leg with its load on the other side than at home (about 4 of them train: host/cal/geomfit.py LASH_SEEN_MIN)

@@ -23,8 +23,8 @@ def test_turn_counts_come_back_from_the_markers(seed, rig_json):
         z = rng.normal(0, 0.02, 6)  # the encoders' zero error: the crank is where the host's coordinate + z says
         q = ik.solve(sp, h.q0)  # the host's crank coordinates: turn k and residue
         k_true = np.floor(q / turn).astype(int)
-        px = marker.pixels(h.stands(sp, z), cam)  # the board's 88 corners; those off the image are not seen (NaN)
-        seen = np.array([cam.in_image(p) for p in px])
+        px = marker.pixels(h.stands(sp, z), cam)  # the board's corners; the unprinted ones and those off the image are not seen (NaN)
+        seen = np.array([cam.in_image(p) for p in px]) & marker.USABLE
         assert seen.sum() >= 6, (sp, seen.sum())  # a pose needs six coordinates: the board is in view at every pose, the landing one included
         obs = np.where(seen[:, None], px + rng.normal(0, 0.3, px.shape), np.nan)
         k, margin = turns.from_markers(ik, RATIO, q - k_true * turn, obs, cam, None, sp)

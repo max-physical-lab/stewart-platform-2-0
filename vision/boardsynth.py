@@ -17,6 +17,10 @@ TEXEL = 8.0  # board texture px per mm
 
 
 def texture(target: Target) -> np.ndarray:
+    if target.plate is not None:  # printed in part: blank where no square is printed (vision/plate.py)
+        from .plate import texture as printed  # lazy: plate imports target, never this module
+
+        return printed(target, TEXEL)
     w, h = (target.size() * TEXEL).round().astype(int)
     return target.board().generateImage((w, h), marginSize=0, borderBits=1)
 

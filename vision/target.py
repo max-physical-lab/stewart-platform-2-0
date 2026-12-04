@@ -8,7 +8,7 @@ ceiling, the ball) and the markers' contrast would vary with it. What makes a re
 whole turns of a crank are sure (§ host/cal/boardhome.py).
 
 The board in use is vision/plate.py's `PLATE_TARGET` (host/sense/marker.py `BOARD`). The defaults below are the older paper board (12×9,
-19.5 mm, 5×5 bits): what a stored file without a target meant, and what the generic tests build; `plate=True` marks a board printed in part.
+19.5 mm, 5×5 bits): what a stored file without a target meant, and what the generic tests build; `plate` marks a board printed in part.
 
 Two ways to put it on: `top` = lying on the plate's top, **printed face down**, seen through the 6 mm plate (the camera model,
 hw/camera.py, refracts through it: up to ~1.7 mm of shift at the field's edge, so it is modeled, not ignored); `under` =
@@ -22,7 +22,7 @@ centered: `nominal` is that placement, the fitted one is (x, y, yaw, scale) abou
 from __future__ import annotations
 
 import functools
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -39,7 +39,9 @@ class Target:
     marker: float | None = None  # mm; None: MARKER_RATIO of the square (~65 px at the plate, 9 px a bit)
     surface: str = "top"
     dictionary: int = DICT
-    plate: bool = False  # printed in part, on the calibration plate (vision/plate.py): `usable` is False where the four squares are not all printed
+    plate: float | None = (
+        None  # a board printed in part on the calibration plate (vision/plate.py): the square (mm) its layout was drawn with, which decides what is printed; `square` is the measured one
+    )
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "squares", tuple(self.squares))  # JSON gives a list: equal targets must compare equal
@@ -60,6 +62,14 @@ class Target:
     def size(self) -> np.ndarray:
         return np.array(self.squares, float) * self.square
 
+    def design(self) -> Target:
+        """The board as laid out: the square it was drawn with (`plate`), not the one measured on the print. A print scaled 0.3 % still prints the
+        same squares: what is printed, and so which ids exist, is the layout's, never the ruler's."""
+        if self.plate is None:
+            return self
+        marker = None if self.marker is None else self.marker * self.plate / self.square
+        return replace(self, square=self.plate, marker=marker, plate=None)
+
     def usable(self) -> np.ndarray:
         """(n,) bool, by ChArUco id (read-only, cached): the corner exists on the print. Always, but on a plate board, where an edge
         corner with a square missing is detected 0.12-0.2 px off, 4× the others (tests/test_vision_plate.py). What `detect` keeps,
@@ -69,14 +79,17 @@ class Target:
 
 @functools.cache
 def _usable(target: Target) -> np.ndarray:
-    if target.plate:
+    if target.plate is not None:
         from .platemask import valid  # lazy: the plate's geometry (no import of this module back)
 
-        out = valid(target).ravel()
+        out = valid(target.design()).ravel()
     else:
         out = np.ones(len(target.corners()), bool)
     out.flags.writeable = False
     return out
+
+
+PAPER_BOARD = Target()  # the older paper board: what a stored file without a target meant (the store's oldest files, a skipwatch baseline without one)
 
 
 def nominal(target: Target, plate_top: float, plate_t: float) -> np.ndarray:

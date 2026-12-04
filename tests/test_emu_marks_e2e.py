@@ -6,7 +6,7 @@ import time
 
 import numpy as np
 
-from host.sense.marker import N_IDS
+from host.sense.marker import N_IDS, USABLE
 from host.session import machsel
 from host.served.realsession import Session
 
@@ -24,6 +24,7 @@ def test_the_emulators_camera_sees_the_board_corners(monkeypatch):
             out = update()
             seen.extend(out)
             return out
+
         monkeypatch.setattr(inner, "update", spy)  # (the tick's poll reads through this attribute)
         end = time.monotonic() + 15
         while time.monotonic() < end and not any(f.ids is not None and len(f.ids) >= 3 for f in seen):
@@ -31,7 +32,7 @@ def test_the_emulators_camera_sees_the_board_corners(monkeypatch):
         marks = [f for f in seen if f.marks is not None]
         assert marks, ("no frame with a corner in view", len(seen), s.runner.sensor.report(), s.runner.ticks, s.machine.status().state)
         ids = np.concatenate([f.ids for f in marks])
-        assert ids.min() >= 0 and ids.max() < N_IDS
+        assert ids.min() >= 0 and ids.max() < N_IDS and USABLE[ids].all()  # only corners that are printed on the plate
         assert all(np.isfinite(f.marks).all() and f.marks.shape == (len(f.ids), 2) for f in marks)
         assert any(len(f.ids) >= 3 for f in marks)  # enough corners for a pose: six coordinates
     finally:

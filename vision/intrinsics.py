@@ -7,7 +7,7 @@ with the measured K and dist to a direction, and that direction re-projected wit
 
 **Through the cover.** Calibrate with the camera in place, looking through `frame/cover` (2 mm, 3.5 mm above the lens): the
 fit then absorbs the cover's shift as part of the lens (`through_cover`, and boardfit drops the cover from the model so it is
-not counted twice). Hold the board (the target sheet on a flat backing, or a smaller ChArUco) 100–250 mm away at ~15
+not counted twice). Hold the board (a printed ChArUco sheet on a flat backing, or the calibration plate's board) 100–250 mm away at ~15
 views: tilted ±30°, covering the corners of the image; `rms` under ~0.3 px is a good calibration.
 """
 
@@ -39,13 +39,11 @@ class Intrinsics:
     through_cover: bool = True
 
     def to_json(self) -> dict:
-        return {"K": self.K.tolist(), "dist": self.dist.ravel().tolist(), "size": list(self.size), "rms": self.rms,
-                "views": self.views, "through_cover": self.through_cover}
+        return {"K": self.K.tolist(), "dist": self.dist.ravel().tolist(), "size": list(self.size), "rms": self.rms, "views": self.views, "through_cover": self.through_cover}
 
     @staticmethod
     def from_json(d: dict) -> Intrinsics:
-        return Intrinsics(np.array(d["K"], float), np.array(d["dist"], float), (int(d["size"][0]), int(d["size"][1])),
-                          float(d["rms"]), int(d["views"]), bool(d["through_cover"]))
+        return Intrinsics(np.array(d["K"], float), np.array(d["dist"], float), (int(d["size"][0]), int(d["size"][1])), float(d["rms"]), int(d["views"]), bool(d["through_cover"]))
 
     def save(self, path: Path) -> None:
         durable.replace_file(path, json.dumps(self.to_json(), indent=1).encode())

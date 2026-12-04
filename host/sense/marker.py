@@ -33,6 +33,13 @@ class MarkFrame(Frame):
     ids: np.ndarray | None = None  # (k,) the ChArUco ids of those corners
 
 
+def need_ids(ids, n: int) -> None:
+    """ValueError when a frame names a corner the stored board does not have: the frame is of another board than the calibration's (the plate
+    replaced the paper board: refit, docs/hardware/camera.md). Without it the corners index past the stored layout as an IndexError."""
+    if len(ids) and int(np.max(ids)) >= n:
+        raise ValueError(f"a frame names corner id {int(np.max(ids))}, the stored board has {n} corners: the frame is of another board than the calibration's (refit)")
+
+
 def local_of(cam, marks=MARKS) -> np.ndarray:
     """(N, 3) plate-frame mm of the corners on the plate's top (the surface the board lies on)."""
     return np.column_stack([np.asarray(marks, float), np.full(len(marks), cam.plate_top)])
@@ -79,6 +86,10 @@ def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) 
     ok = np.isfinite(y)
     if ok.sum() < 6:
         raise ValueError(f"pose_from_pixels: {int(ok.sum())} coordinates seen, 6 needed for a pose")
+    rows = np.flatnonzero(ok.reshape(-1, 2).any(1))  # the corners with a coordinate seen: the others are not projected (a plate board has half of its ids unprinted)
+    local = np.asarray(local, float)[rows]
+    ok = ok.reshape(-1, 2)[rows].ravel()
+    y = y.reshape(-1, 2)[rows].ravel()
     for _ in range(iters):
         f0 = pixels(x, cam, local).ravel()[ok]
         J = np.stack([(pixels(x + h * e, cam, local).ravel()[ok] - f0) / h for e, h in zip(np.eye(6), STEP, strict=True)], 1)

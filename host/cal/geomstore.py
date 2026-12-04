@@ -24,11 +24,11 @@ ACTOR = "ident:geom"
 
 
 def target_of(doc: dict):
-    """The board's Target (vision/target.py): sense.board's, else board.model's, else the default."""
-    from vision.target import Target  # cv2: loaded with the vision model  # lazy: defers cv2
+    """The board's Target (vision/target.py): sense.board's, else board.model's, else the paper board (a store older than the stored target)."""
+    from vision.target import PAPER_BOARD, Target  # cv2: loaded with the vision model  # lazy: defers cv2
 
     t = doc.get(SENSE, {}).get("board", {}).get("target") or doc.get("board", {}).get("model", {}).get("target")
-    return Target(**t) if t else Target()
+    return Target(**t) if t else PAPER_BOARD
 
 
 def through_cover(doc: dict) -> bool:
@@ -78,8 +78,7 @@ def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
 
     vb1, p1 = vb.fold(p)
     tgt = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(vb1.target).items()}
-    sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(),
-                       **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")}}}
+    sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(), **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")}}}
     from kin import lash as LA  # lazy: defers numba
 
     mech = {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}
@@ -93,4 +92,5 @@ def write(store, secs: dict, reason: str) -> dict:
 
     def fn(doc: dict) -> None:
         doc.update(secs)
+
     return store.update(ACTOR, reason, fn)

@@ -31,13 +31,13 @@ from kin.crank import CrankIK
 from core.rig import rig_bytes
 from vision.intrinsics import Intrinsics, to_model
 from vision.plate import plate_target
-from vision.target import Target, nominal, placed
+from vision.target import PAPER_BOARD, Target, nominal, placed
 
 from host.calrun import boardcal as BC
 from host.cal.boardfit import BoardCal
 from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
-from host.sense.marker import BOARD, pixels
+from host.sense.marker import BOARD, need_ids, pixels
 from host.cal.calstore import CalStore, Conflict
 
 ROD_STEP = 1e-3  # mm
@@ -51,7 +51,7 @@ class Baseline:
     intr: dict  # the lens (Intrinsics.to_json) frames are read through
     rms_px: float
     stills: int
-    target: dict = field(default_factory=lambda: asdict(Target()))  # the board the fit assumed (a file without it: Target())
+    target: dict = field(default_factory=lambda: asdict(PAPER_BOARD))  # the board the fit assumed (a file without it: the paper board)
 
 
 def with_rods(ik: CrankIK, d_mm) -> CrankIK:
@@ -81,7 +81,7 @@ class Model:
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
             raise ValueError("no board.model in the calibration store: run `skipwatch baseline <recs>` first")
-        return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"], m.get("target") or asdict(Target())))
+        return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"], m.get("target") or asdict(PAPER_BOARD)))
 
     def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, None]:
         """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's)."""
@@ -89,6 +89,7 @@ class Model:
         return e, rms, None
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
+        need_ids(ids, len(self.L))
         px = to_model(self.intr, px_raw, self.cam0)
         g, y, e = pnp_pose(self.cam, self.L[ids], px), px.ravel(), np.zeros(6)
 
@@ -171,7 +172,10 @@ def main() -> None:
         except ValueError as e:
             raise SystemExit(f"skipwatch: {e}") from None
         basis = BS.basis_of(doc)
-        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], plate_target(a.square), report=BC.progress)
+        target = plate_target(a.square)
+        for d in a.recs:
+            BC.check_board(d, target)
+        bl = fit_baseline(rig, [(recording(d), intr) for d in a.recs], target, report=BC.progress)
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
         model = {
             "cam": bl.cam,

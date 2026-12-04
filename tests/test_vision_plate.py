@@ -6,6 +6,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import pytest
 
 from hw.camera import Camera
 from vision import plate as P
@@ -121,7 +122,7 @@ def test_the_plates_board_is_found_to_a_tenth_of_a_pixel_on_rendered_views(rig_j
 def test_a_target_without_the_plate_is_the_whole_board_and_the_flag_round_trips():
     from dataclasses import asdict
 
-    assert Target().plate is False and Target(**asdict(P.PLATE_TARGET)) == P.PLATE_TARGET and P.PLATE_TARGET.plate
+    assert Target().plate is None and Target(**asdict(P.PLATE_TARGET)) == P.PLATE_TARGET and P.PLATE_TARGET.plate == P.SQUARE
     old = asdict(Target())
     old.pop("plate")  # a stored target of before the flag
     assert Target(**old) == Target()
@@ -134,3 +135,66 @@ def test_the_a3_sheet_is_one_a3_page(tmp_path):
     assert data.startswith(b"%PDF") and data.count(b"/Type /Page\n") + data.count(b"/Type /Page ") >= 1
     box = re.search(rb"/MediaBox\s*\[\s*0 0 ([\d.]+) ([\d.]+)\s*\]", data)
     assert box and abs(float(box.group(1)) - 841.89) < 0.5 and abs(float(box.group(2)) - 1190.55) < 0.5
+
+
+def test_which_corners_exist_is_the_layouts_not_the_rulers():
+    """Target.usable(): all of a paper board's, the plate's printed 144; a print measured 0.3 % or 4 % big is the same layout (18x18, the same
+    corners), only its scale differs: n and the mask come from the design square, never from the measured one."""
+    assert Target().usable().all() and len(Target().usable()) == 88
+    u = P.PLATE_TARGET.usable()
+    assert len(u) == 289 and u.sum() == 144 and (u == P.valid(P.PLATE_TARGET).ravel()).all() and not u.flags.writeable
+    for measured in (14.9, 15.05, 15.3, 15.625):
+        t = P.plate_target(measured)
+        assert t.squares == (18, 18) and t.square == measured and t.plate == P.SQUARE and (t.usable() == u).all(), measured
+    assert P.plate_target(12.0, design=12.0).squares == (22, 22)
+    with pytest.raises(ValueError, match="larger square"):
+        P.plate_target(11.0, design=11.0)
+
+
+def test_a_scaled_print_keeps_its_printed_squares_and_scales_its_geometry():
+    from dataclasses import asdict
+    import json
+
+    t = P.plate_target(15.15)
+    assert Target(**json.loads(json.dumps(asdict(t)))) == t  # a store round trip (host/calrun/boardcal.py writes every field)
+    d = t.design()
+    assert d.square == P.SQUARE and d.plate is None and abs(d.marker - P.MARKER_RATIO * P.SQUARE) < 1e-12
+    ink = np.array(P.ink(t))
+    assert abs(ink[:, 2].max() - 15.15) < 1e-9 and len(ink) == len(P.ink(P.PLATE_TARGET))  # the same squares and markers, 1 % bigger
+    assert (P.texture(t, 4.0) == 255).sum() > 0 and P.texture(t, 4.0).shape[0] == round(t.size()[0] * 4.0)
+
+
+def test_a_synthetic_view_of_the_plate_prints_only_the_printed_squares():
+    from vision import boardsynth
+
+    tex = boardsynth.texture(P.PLATE_TARGET)  # the default texture of a plate board: blank in the corner no square is printed in
+    k = int(P.SQUARE * boardsynth.TEXEL)
+    assert (tex[:k, :k] == 255).all() and (boardsynth.texture(Target())[:10, :10] != 255).any()  # the paper board is printed to its corner
+
+
+def test_the_pose_plan_counts_only_printed_corners(rig_json):
+    from host.analysis import geomrec as G
+    from host.sense.board import VisionBoard
+    from host.sense.lens import Lens
+
+    cam = Camera(rig_json)
+    vb = VisionBoard(rig_json, P.PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
+    values = vb.zeros()
+    assert G._seen(vb, values, np.zeros(6), 100, 20.0)  # a home view holds ~140 of the 144 printed corners
+    assert not G._seen(vb, values, np.zeros(6), 145, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
+
+
+def test_a_recording_of_another_board_is_refused(tmp_path):
+    from dataclasses import asdict
+    import json
+
+    from host.calrun import boardcal as BC
+
+    BC.check_board(tmp_path, P.PLATE_TARGET)  # no info.json: nothing to compare
+    (tmp_path / "info.json").write_text(json.dumps({"target": asdict(P.PLATE_TARGET)}))
+    BC.check_board(tmp_path, P.PLATE_TARGET)
+    with pytest.raises(SystemExit, match="camd recorded"):
+        BC.check_board(tmp_path, P.plate_target(15.2))  # a different --square
+    (tmp_path / "info.json").write_text(json.dumps({"target": asdict(Target())}))
+    with pytest.raises(SystemExit, match="paper-board"):
+        BC.check_board(tmp_path, P.PLATE_TARGET)

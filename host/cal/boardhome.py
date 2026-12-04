@@ -43,7 +43,7 @@ from vision.target import Target, detect
 
 from host.cal.boardfit import BoardCal
 from host.sense.geometry import pnp_pose
-from host.sense.marker import pixels, pose_from_pixels
+from host.sense.marker import need_ids, pixels, pose_from_pixels
 from host.cal.calstore import CalStore
 
 FRAC_OK = math.radians(1.0)  # a branch within this of a whole turn from the reading explains it: the calibrated fraction
@@ -73,7 +73,9 @@ def plate_pose(cal: BoardCal, cam0: Camera, ids, px, sd_px: float = 0.3) -> tupl
     """(pose mm/deg, its covariance, rms px) of the plate from the corners `ids` seen at ideal pixels px."""
     if len(ids) < MIN_CORNERS:
         raise ValueError(f"{len(ids)} corners seen: ≥ {MIN_CORNERS} are needed (is the board on, lit, in view?)")
-    cam, local = cal.camera(cam0), cal.local(cam0)[ids]
+    cam, every = cal.camera(cam0), cal.local(cam0)
+    need_ids(ids, len(every))
+    local = every[ids]
     pose, _ = pose_from_pixels(px, cam, local, pnp_pose(cam, local, px), sd_px, iters=10)
     rms = float(np.sqrt(np.mean((pixels(pose, cam, local) - px) ** 2)))
     _, cov = pose_from_pixels(px, cam, local, pose, max(sd_px, rms), iters=1)
@@ -103,18 +105,15 @@ def legs(ik: CrankIK, pose, q, cov=None, tol: float = FRAC_OK, fold_past: float 
             sel[i] = b
             J = ik.jacobian(pose, cand[b], sel)[i]
             sd = float(np.sqrt(J @ cov @ J))
-        out.append(LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1,
-                           not ok0 and b == b0, float(cand[1 - b, i])))
+        out.append(LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1, not ok0 and b == b0, float(cand[1 - b, i])))
     return out
 
 
 def report(reads: list[LegRead], pose, rms: float) -> str:
-    lines = [f"plate pose {np.round(pose, 2).tolist()} (mm, deg), fit rms {rms:.2f} px",
-             "leg   truth°     read°   turns  frac°    ±°   branch"]
+    lines = [f"plate pose {np.round(pose, 2).tolist()} (mm, deg), fit rms {rms:.2f} px", "leg   truth°     read°   turns  frac°    ±°   branch"]
     for r in reads:
         flag = (" folded" if r.folded else "") + (" AMBIGUOUS" if r.ambiguous else "") + (" SLIPPED" if r.slipped else "")
-        lines.append(f"{r.leg:3d} {math.degrees(r.truth):8.2f} {math.degrees(r.q):9.2f} {r.turns:+5d} {math.degrees(r.frac):+6.2f}"
-                     f" {math.degrees(r.sd):5.2f}   {r.branch}{flag}")
+        lines.append(f"{r.leg:3d} {math.degrees(r.truth):8.2f} {math.degrees(r.q):9.2f} {r.turns:+5d} {math.degrees(r.frac):+6.2f} {math.degrees(r.sd):5.2f}   {r.branch}{flag}")
     return "\n".join(lines)
 
 
@@ -144,9 +143,9 @@ def main() -> None:
             intr = BS.lens_of(doc)
         except ValueError as e:
             raise SystemExit(f"boardhome: {e}") from None
-        tg = dict(doc["board"]["target"]); tg["squares"] = tuple(tg["squares"])
-        cal = BoardCal(np.array([sc["params"][k] for k in BS.PARAMS]), np.array([sc["sd"][k] for k in BS.PARAMS]), float(sc["rms_px"]),
-                       int(sc["stills"]), Target(**tg), intr.through_cover)
+        tg = dict(doc["board"]["target"])
+        tg["squares"] = tuple(tg["squares"])
+        cal = BoardCal(np.array([sc["params"][k] for k in BS.PARAMS]), np.array([sc["sd"][k] for k in BS.PARAMS]), float(sc["rms_px"]), int(sc["stills"]), Target(**tg), intr.through_cover)
     gray = cv2.imread(a.image, cv2.IMREAD_GRAYSCALE)
     if gray is None:
         raise SystemExit(f"cannot read {a.image}")

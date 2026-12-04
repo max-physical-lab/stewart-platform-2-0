@@ -9,6 +9,7 @@ import numpy as np
 from host.calrun import calhoming
 from core import paths
 from host.calrun.calmarks import MIN_FRAMES
+from host.sense.marker import N_IDS
 from tests.realws import emu_server, run
 from tests.test_real_client import off_loop
 
@@ -24,6 +25,7 @@ def test_the_landing_state_is_written_as_homing_json(tmp_path, monkeypatch):
             got = await off_loop(calhoming.homing, live, None, {})
             assert got["frames"] >= MIN_FRAMES
             doc = json.loads((tmp_path / "runs" / "homing.json").read_text())
-            assert len(doc["q_read_rad"]) == 6 and np.asarray(doc["px"]).shape == (88, 2)
+            assert len(doc["q_read_rad"]) == 6 and np.asarray(doc["px"]).shape == (N_IDS, 2)
             assert np.isfinite(np.asarray(doc["px"], float)).any()  # the board's corners were seen at the landing
+
     run(go(), 240)

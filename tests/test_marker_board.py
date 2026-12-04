@@ -6,12 +6,12 @@ import pytest
 
 from hw.camera import Camera
 from host.sense import marker as M
-from vision.target import Target, nominal
+from vision.target import nominal
 
 
 def test_the_marks_are_the_board_corners_from_its_single_source():
-    t = Target()
-    assert M.N_IDS == len(t.corners()) == 88
+    t = M.BOARD  # the calibration plate's board (vision/plate.py)
+    assert M.N_IDS == len(t.corners()) == 289 and M.USABLE.sum() == 144 and (M.USABLE == t.usable()).all()
     assert np.allclose(M.MARKS, nominal(t, 0.0, 0.0)[:, :2])
     assert np.allclose(M.MARKS + t.size() / 2, t.corners())  # corner i is ChArUco id i, the board centred on the plate
 
@@ -26,12 +26,20 @@ def test_pad_keeps_the_ids_and_nan_elsewhere():
 
 def test_observe_keeps_only_the_corners_in_the_image(rig_json):
     cam = Camera(rig_json)
-    pose = np.array([1.0, -2.0, 3.0, 0.5, -0.5, 1.0])
-    px = M.pixels(pose, cam)
+    px = np.tile([640.0, 480.0], (M.N_IDS, 1))  # every corner in the image
     px[7] = [-500.0, 0.0]  # a corner off the image
     ids, seen = M.observe(px, cam, 0.0, np.random.default_rng(0))
     assert 7 not in ids and len(ids) == M.N_IDS - 1
     assert np.allclose(seen, px[ids])  # no noise: the pixels as they are
+    ids, _ = M.observe(px, cam, 0.0, np.random.default_rng(0), M.USABLE)  # the printed ones only
+    assert set(ids) == set(np.flatnonzero(M.USABLE)) - {7} and not set(ids) & set(np.flatnonzero(~M.USABLE))
+
+
+def test_a_frame_of_another_board_is_named_not_an_index_error():
+    M.need_ids(np.array([0, 87]), 88)
+    M.need_ids(np.array([], int), 88)
+    with pytest.raises(ValueError, match="another board"):
+        M.need_ids(np.array([3, 288]), 88)
 
 
 def test_the_pose_comes_from_the_seen_corners_only(rig_json):

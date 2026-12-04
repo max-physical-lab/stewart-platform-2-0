@@ -22,14 +22,13 @@ import numpy as np
 
 from hw.camera import Camera
 from kin.crank import pose_rotation
-from vision.target import Target, nominal, placed
+from vision.target import PAPER_BOARD, Target, nominal, placed
 
 from ..sense.geometry import lens, moved, pnp_pose
 from ..sense.marker import pixels
 
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 0.01, 0.01, 1e-3, 1e-5])  # mm, deg, mm, deg, relative
 NAMES = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")
-
 
 
 @dataclass
@@ -45,7 +44,7 @@ class BoardCal:
     def of_baseline(cls, cam, board, rms_px: float, views: int, target: dict | None, through_cover: bool) -> BoardCal:
         """The board as a fitted baseline (host/calrun/skipwatch.py) or the store's board.model holds it: the judge's and applied.camera's
         one construction. A missing target is the default board (the store's older files)."""
-        return cls(np.r_[cam, board].astype(float), None, float(rms_px), int(views), Target(**(target or {})), bool(through_cover))
+        return cls(np.r_[cam, board].astype(float), None, float(rms_px), int(views), Target(**target) if target else PAPER_BOARD, bool(through_cover))
 
     def camera(self, cam0: Camera) -> Camera:
         return moved(lens(cam0, self.target, self.through_cover), [*self.d[:6], 0.0])
@@ -58,16 +57,20 @@ class BoardCal:
         if self.sd is None:
             raise ValueError("a BoardCal without σ (a skipwatch baseline's board) is not serialisable")
         t = asdict(self.target)
-        return {"params": dict(zip(NAMES, self.d.tolist(), strict=True)), "sd": dict(zip(NAMES, self.sd.tolist(), strict=True)), "rms_px": self.rms,
-                "views": self.views, "target": t, "through_cover": self.through_cover}
+        return {
+            "params": dict(zip(NAMES, self.d.tolist(), strict=True)),
+            "sd": dict(zip(NAMES, self.sd.tolist(), strict=True)),
+            "rms_px": self.rms,
+            "views": self.views,
+            "target": t,
+            "through_cover": self.through_cover,
+        }
 
     @staticmethod
     def from_json(j: dict) -> BoardCal:
         t = dict(j["target"])
         t["squares"] = tuple(t["squares"])
-        return BoardCal(np.array([j["params"][k] for k in NAMES]), np.array([j["sd"][k] for k in NAMES]), float(j["rms_px"]),
-                        int(j["views"]), Target(**t), bool(j["through_cover"]))
-
+        return BoardCal(np.array([j["params"][k] for k in NAMES]), np.array([j["sd"][k] for k in NAMES]), float(j["rms_px"]), int(j["views"]), Target(**t), bool(j["through_cover"]))
 
 
 def initial_place(cam: Camera, base: np.ndarray, pose, ids, px) -> np.ndarray:
@@ -101,6 +104,6 @@ def fit(cam0: Camera, target: Target, obs: list, through_cover: bool = True, sd_
         if np.abs(step / STEP).max() < 1e-2:
             break
     r = y - f(d)
-    rms = float(np.sqrt(np.mean(r ** 2)))
+    rms = float(np.sqrt(np.mean(r**2)))
     cov = np.linalg.inv(J.T @ J) * max(sd_px, rms) ** 2
     return BoardCal(d, np.sqrt(np.diag(cov)), rms, len(obs), target, through_cover)

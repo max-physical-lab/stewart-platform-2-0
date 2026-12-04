@@ -67,6 +67,13 @@ def test_grab_failure_reports_dead_and_exits():
     assert d.exit == camd.EXIT_DEAD and "unplugged" in d.health()["error"]
 
 
+def test_status_counts_the_corners_that_are_printed():
+    from vision.plate import PLATE_TARGET
+
+    assert camd.Camd(lambda p: FakeSrc(), PLATE_TARGET).health()["of"] == 144  # a plate board prints 144 of its 289 corners
+    assert camd.Camd(lambda p: FakeSrc(), Target()).health()["of"] == 88
+
+
 def test_five_empty_reads_end_the_stream_as_dead():
     d = camd.Camd(lambda p: FakeSrc([None] * 5), Target())
     assert holds_within(lambda: d.health()["camera"] == "dead", 1.0) and d.exit == camd.EXIT_DEAD
