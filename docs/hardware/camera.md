@@ -74,7 +74,13 @@
 
 ### 校正板（`cad/calibration_plate.step`、`vision/plate.py`，使用者 2026-12-04）
 
-1 mm 薄板、Ø250、三個平邊（各對應一組馬達座）、六個 Ø6 孔（各座最內側 M3 螺絲頭），放在透明頂板上方，相機由下往上看，**圖案印在板的下表面**（貼著頂板，即 `Target.surface = "top"`）。圖案 = ChArUco 18×18 格、方格 15 mm、標記 9.75 mm（比例 0.65）、4×4 字典（250），格點角落置中，只印完整落在板內的方格（`PLATE_TARGET`，`Target.plate = True`：`detect` 丟掉缺方格的邊緣角點，它們偏 0.12–0.2 px，是其他角點的 4 倍）。選擇依據與合成實驗數字全在 `vision/plate.py` 的模組說明（方格 15 mm：角點 134 對 68、位姿誤差 1/2–1/3、`boardfit` 的 1σ −27 %；偵測器參數不用改）。產出：`uv run python -m vision.plate [-o DIR]` → `plate_art.svg`（印刷用，鏡頭看到的那一面：x 向右、y 向下，不鏡射）。馬達座在三個平邊之外，home 時不擋板子，只有視野（±141 × ±106 mm）限制（docs/process/477）。**沒碰過實機**：真鏡頭的模糊與雜訊、印刷尺度與平面度未量；實機畫面比 σ 0.8 px、2 灰階更銳更靜時，`plate_target(12.0)`（角點 +50 %）是下一步。預設的 `Target()` 與 `host/sense/marker.py` `BOARD` 仍是舊紙板（板子印好、量過尺度後才切換）。
+**現行校正板（2026-12-04 起整套切換）**：`host/sense/marker.py` `BOARD = PLATE_TARGET` 是系統唯一的板子定義，模擬相機（`MarkerSensor`）、`camd`、`boardcal`／`skipwatch` 的 CLI（`--square` 預設 15）、`geomrec` 的姿態規劃都從它來；`Target()` 的預設值（12×9、19.5 mm、5×5）只代表「沒存 target 的舊校正檔」與通用演算法測試，不是現行板。舊的背板圓盤（`vision/backing.py`）與紙板印表流程已退役：板子本身就是定位件（六個 Ø6 孔套在各座最內側 M3 螺絲頭上，頭 Ø5.5，單邊間隙 0.25 mm，小於螺絲在孔內的 ±0.3 mm 散布，**會不會卡住要實物試套**）；放回去的位置誤差由 `place`（x, y, yaw）重擬補，見 bringup §4.2。
+
+1 mm 薄板、Ø250、三個平邊（各對應一組馬達座）、六個 Ø6 孔，放在透明頂板上方，相機由下往上看，**圖案印在板的下表面**（貼著頂板，即 `Target.surface = "top"`）。圖案 = ChArUco 18×18 格、方格 15 mm、標記 9.75 mm（比例 0.65）、4×4 字典（250），格點角落置中，只印完整落在板內的方格（`Target.plate = True`）：289 個角點中 144 個印得出（`Target.usable()`），其餘不存在；邊緣缺方格的角點偵測會偏 0.12–0.2 px（其他角點的 4 倍），所以 `detect`、模擬相機、姿態規劃（`geomrec._seen`）都只算 `usable` 的。選擇依據與合成實驗數字全在 `vision/plate.py` 的模組說明（方格 15 mm：角點 134 對 68、位姿誤差 1/2–1/3、`boardfit` 的 1σ −27 %；偵測器參數不用改）。
+
+**印製**：`uv run python -m vision.plate [-o DIR]` → `plate_a3.pdf`（A3 直式、向量、1:1，附切割線、中心刻度、100 mm 量尺）與 `plate_art.svg`（鏡頭看到的那一面：x 向右、y 向下，不鏡射）。**百分之百列印，先量量尺；方格量到的邊長要餵 `--square`**（`camd`、`boardcal`、`skipwatch baseline` 都吃同一個值，三者不一致就是系統誤差）。馬達座在三個平邊之外，home 時不擋板子，只有視野（±141 × ±106 mm）限制（docs/process/477）。
+
+**沒碰過實機**：真鏡頭的模糊與雜訊、印刷尺度與平面度未量；實機畫面比 σ 0.8 px、2 灰階更銳更靜時，`plate_target(12.0)`（角點 +50 %）是下一步（換方格尺寸 = 換 `SQUARE`，整套自動跟：`BOARD`、N_IDS、CLI 預設）。舊校正檔（`sense.board.target` 是舊板）仍可讀，但板子換了要重擬（`map` 的長度對不上會明說）。
 
 ### 實機 bring-up 的順序（相機到手後）
 

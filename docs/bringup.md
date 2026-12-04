@@ -234,7 +234,7 @@ Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials
 | camera (6: eye mm, turn deg) | `host/sense/board.py` | the camera is remounted (otherwise permanent: the world anchor, it also settles the board's 3-fold twin) |
 | map (3 per corner, mm) | `host/sense/board.py` | a new print of the board |
 | place (x, y mm, yaw deg) | `host/sense/board.py` | the board is put down again (a few stills) |
-| target (squares, square, marker, surface, dictionary) | `vision/target.py` | config, not fitted |
+| target (squares, square, marker, surface, dictionary, plate) | `vision/target.py`; the board in use is the calibration plate's `PLATE_TARGET` (`vision/plate.py`, docs/hardware/camera.md) | config, not fitted |
 | zero (1 per leg) | `host/cal/geomsolve.py` block `zero`, stored in `mech.legs`' z | a drive is remounted or re-zeroed |
 | backlash β (1 per leg) | `kin/lash.py`, `mech.lash` | a gearbox is rebuilt |
 | legs' geometry (66: pivot, axis tilt, crank, rod, plate joint) | `kin/mech.py` | held at CAD (the block stays for a rebuilt mechanism) |
