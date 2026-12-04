@@ -81,7 +81,7 @@ test('the status slot: set(text, kind) keeps the words and the kind, clear() emp
 });
 
 test('every command row the page sends has an owner, or is one no window sends (the Now panel)', () => {
-  const NOW_ONLY = new Set(['readiness', 'ladder', 'fw']); // reads and the firmware log: the Now panel carries their refusals
+  const NOW_ONLY = new Set(['readiness', 'ladder', 'fw', 'esp']); // reads, the firmware log and the ESP's tunnel (host.client's): the Now panel carries their refusals
   const orphans = VERB_ROWS.filter((r) => route(r.type, r.action ?? null, r.widget) === null && !NOW_ONLY.has(r.type))
     .map((r) => `${r.type}.${r.action ?? ''}`);
   assert.deepEqual(orphans, [], 'a row with no owner: add it to a window\'s owns (window/registry.js)');

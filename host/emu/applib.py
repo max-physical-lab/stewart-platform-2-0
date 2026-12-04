@@ -71,6 +71,9 @@ _SIG = {
     "sa_get": (C.c_double, [vp, C.c_int, C.c_int]),
     "sa_core_get": (C.c_double, [vp, C.c_int, C.c_int]),
     "sa_core_status": (None, [vp, C.c_double, dp, u8p, C.c_int]),
+    "sa_set_aux": (None, [vp, C.c_int]),
+    "sa_aux_rx": (None, [vp, C.c_double, u8p, C.c_size_t]),
+    "sa_aux_out": (C.c_size_t, [vp, u8p, C.c_size_t]),
     "sa_state_size": (C.c_size_t, []),
     "sa_save": (None, [vp, u8p]),
     "sa_load": (None, [vp, u8p]),
@@ -182,6 +185,7 @@ class AppC:
         self.h = self.L.sa_new((C.c_double * 11)(*self.cfg), now, reset)
         self.up = bytearray()
         self.dec = wire.Decoder()
+        self.esp = False  # an ESP32-C3 on USART3 (set_esp: host/emu/espwire.py); none, AUX is refused
 
     def __getstate__(self) -> dict:
         """The C state as bytes (sa_save): this library's build only (a mutant's `lib` is not kept)."""
@@ -197,6 +201,7 @@ class AppC:
         self.L = L
         self.h = L.sa_new((C.c_double * 11)(*self.cfg), 0.0, 0)  # (its own pointers; the rest is the bytes)
         L.sa_load(self.h, state)
+        L.sa_set_aux(self.h, int(self.esp))  # (sa_load keeps the new object's port: the link is said again)
 
     def set_cal(self, abs_zero, land) -> None:
         self.L.sa_set_cal(self.h, lib._d(abs_zero), lib._d(land))
@@ -206,6 +211,21 @@ class AppC:
 
     def run(self, t: float) -> None:
         self.L.sa_run(self.h, t)
+
+    def set_esp(self, on: bool) -> None:
+        """An ESP32-C3 on USART3 from now on (`on`), or none (AUX refused: "no ESP link on this machine")."""
+        self.esp = bool(on)
+        self.L.sa_set_aux(self.h, int(on))
+
+    def aux_rx(self, now: float, data: bytes) -> None:
+        """The ESP's bytes, received at `now`."""
+        self.L.sa_aux_rx(self.h, now, data, len(data))
+
+    def aux_out(self) -> bytes:
+        """The bytes the firmware wrote to the ESP since the last call (its `$G474` lines, the host's AUX lines)."""
+        buf = C.create_string_buffer(1024)
+        n = self.L.sa_aux_out(self.h, buf, 1024)
+        return buf.raw[:n]
 
     def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
         self.L.sa_can_rx(self.h, t, leg, data, len(data), t_end)

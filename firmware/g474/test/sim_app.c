@@ -88,6 +88,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
 typedef struct { int bus; uint16_t id; uint8_t dlc; uint8_t d[8]; double t; } sa_out;
 #define SA_RING 16384
 #define SA_UP 65536
+#define SA_AUX 512 /* USART3's TX ring (hal_aux.c TX_RING) */
 #define SA_CHUNK 512 /* bytes one USB transfer takes (usb_cdc.c chunk) */
 
 typedef struct {
@@ -108,6 +109,8 @@ typedef struct {
     size_t room;  /* bytes the port's TX ring has free (sa_set_room: the emulator's ring less what it holds; usb_cdc.c ring) */
     uint8_t ec[2][2];  /* per bus: TEC, REC as the HEALTH frame reads them (0: the mock's; sa_set_ec sets them) */
     int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
+    char aux[SA_AUX];  /* bytes to the ESP not yet taken (sa_aux_out): USART3's transmit buffer (hal_aux.c), its size the board's */
+    size_t aux_n;
 } sa;
 
 static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
@@ -128,6 +131,14 @@ static bool usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable) {
     memcpy(s->up + s->up_n, p, n);
     s->up_n += n;
     if (droppable) s->status_waits = s->busy;
+    return true;
+}
+
+static bool aux_write(void *ctx, const char *p, size_t n) {
+    sa *s = ctx;
+    if (s->aux_n + n > SA_AUX) return false; /* full: nothing of it sent (fw_app_port.aux_write) */
+    memcpy(s->aux + s->aux_n, p, n);
+    s->aux_n += n;
     return true;
 }
 
@@ -180,6 +191,17 @@ void sa_load(sa *s, const uint8_t *b) {
     s->ring = ring; s->up = up; s->log_w.word = word; s->app.io = io; s->app.core.port = port;
     memcpy(ring, b + sizeof *s, SA_RING * sizeof(sa_out));
     memcpy(up, b + sizeof *s + SA_RING * sizeof(sa_out), SA_UP);
+}
+/* The ESP32-C3 on USART3 (host/emu/espwire.py): `on` attaches it (the port's aux_write; off, as sa_new makes it: AUX is refused, as a machine with no link).
+ * sa_aux_rx: the ESP's bytes in; sa_aux_out: the bytes the G474 wrote for it since the last call. */
+void sa_set_aux(sa *s, int on) { s->app.io.aux_write = on ? aux_write : NULL; }
+void sa_aux_rx(sa *s, double now, const uint8_t *p, size_t n) { fw_app_aux_rx(&s->app, now, p, n, 0); }
+size_t sa_aux_out(sa *s, char *out, size_t cap) {
+    size_t n = s->aux_n < cap ? s->aux_n : cap;
+    memcpy(out, s->aux, n);
+    memmove(s->aux, s->aux + n, s->aux_n - n);
+    s->aux_n -= n;
+    return n;
 }
 void sa_set_cal(sa *s, const double *a, const double *l) { fw_set_cal(&s->app.core, a, l); }
 /* LOG!: the board's text (firmware/g474/core/fw_diag.c) from the emulator's own state. The fields it does not model are 0 or empty; nothing is made up.

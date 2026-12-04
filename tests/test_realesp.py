@@ -6,6 +6,7 @@ import threading
 from collections import deque
 from typing import cast
 
+import numpy as np
 import pytest
 
 from host.link import wire
@@ -88,8 +89,24 @@ def emu():
     s.close()
 
 
-def test_the_emulated_g474_has_no_esp_and_says_so_through_the_whole_path(emu):
-    with pytest.raises(ValueError, match="no ESP link on this machine"):
-        emu.machine.esp("ping", 0.1)
-    assert emu.machine.esp_lines() == []
-    assert emu.machine.status().state in ("off", "stopped", "booting", "fault")  # (the refused line changed nothing)
+def test_the_emulated_esp_answers_through_the_whole_path(emu):
+    """host/emu/espwire.py behind the firmware's own AUX tunnel: a line goes down, its answer comes up, the machine unchanged."""
+    got = emu.machine.esp("ping", 0.2)
+    assert [ln["text"].split()[0] for ln in got["lines"] if not ln["text"].startswith("ESP,")][:1] == ["pong"], got
+    assert emu.machine.esp("imu cfg 1 1 3", 0.2)["lines"][0]["text"] == "ok imu accel=4g gyro=500dps dlpf=3"
+    assert emu.machine.status().state in ("off", "stopped", "booting", "fault")  # (the lines changed nothing)
+
+
+def test_the_sim_plate_imu_resolves_a_leg_a_turn_off_as_the_bench_does(emu):
+    """#311 in the sim: the IMU's gravity (the emulated plate's) and the reads, through imuturn's one judge, put back a whole turn."""
+    from host.calrun import imuturn
+    from host.link.calmodel import TURN
+    from host.sense import imumount as IM
+
+    st = emu.machine.status()
+    q = np.asarray(st.q, float) + emu.calib.zero_error
+    f = imuturn.gravity(emu.machine)
+    off = q.copy()
+    off[2] += TURN
+    out, table = imuturn.choose(emu.host.ik, off, [2], IM.sensor_axes(), f)
+    assert np.allclose(out, q) and table[0][0] < 1.0, table

@@ -19,7 +19,7 @@ frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <j
 line on stdout (EMU_BALL, EMU_DISTURB), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
-bus-off and error frames (the buses are hw/can.py's); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's)."""
+bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's)."""
 
 from __future__ import annotations
 
@@ -321,6 +321,15 @@ def _parse(argv) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
+def esp_wires(plant: str, board: B.Board, seed: int) -> list:
+    """The ESP32-C3 and its plate IMU on USART3 (host/emu/espwire.py): on the mujoco plant (a plate to ride on); none on the crude one."""
+    if plant != "mujoco":
+        return []
+    from host.emu.espwire import EspWire  # lazy: scipy
+
+    return [EspWire(board, seed)]
+
+
 def main(argv=None) -> None:
     jsonlog.configure()  # the host's one log format (host/jsonlog.py): the emulator's stderr lines are JSON too
     args = _parse(argv)
@@ -348,6 +357,7 @@ def main(argv=None) -> None:
         world = WorldWire(board.world, inner, args.seed, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))
+    emu.wires += esp_wires(args.plant, board, args.seed)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
