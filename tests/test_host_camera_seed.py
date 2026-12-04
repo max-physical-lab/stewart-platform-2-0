@@ -158,7 +158,7 @@ class _FakeWorker:
 
 def _live(s, monkeypatch):
     """A served live for realmove.start, the real Watch and the real `watch.worker =` assignment: only the worker (a process) and `_ask`
-    (its call) are stubbed. `_ask` records the start it was given and the Watch's worker at that moment (set before the call; the Watch is
+    (its call) are stubbed, and camd is down (vision None, as zerogate.kick reads it). `_ask` records the start it was given and the Watch's worker at that moment (set before the call; the Watch is
     created before the worker exists, so `worker` is None until `certify.worker` returns)."""
     asked = {}
     fake = _FakeWorker()
@@ -173,7 +173,12 @@ def _live(s, monkeypatch):
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
     live = SimpleNamespace(
-        session=s, admitted_epoch=lambda: 0, planning=None, _out=told.append, drive=lambda page, mode, rec, since, epoch, label=None: driven.append((mode, np.asarray(since, float).copy()))
+        session=s,
+        admitted_epoch=lambda: 0,
+        planning=None,
+        vision=None,
+        _out=told.append,
+        drive=lambda page, mode, rec, since, epoch, label=None: driven.append((mode, np.asarray(since, float).copy())),
     )
     asked["driven"] = driven
     return live, asked, told

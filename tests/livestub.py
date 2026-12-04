@@ -9,7 +9,8 @@ from typing import Any, cast
 
 
 def live_stub(**fields: Any) -> SimpleNamespace:
-    return SimpleNamespace(admitted_epoch=lambda: 0, check_stop=lambda epoch: None, **fields)
+    """`vision` None by default: camd down, as host/cal/zerogate.py kick reads it (a test passes its own to stand one in)."""
+    return SimpleNamespace(**{"admitted_epoch": lambda: 0, "check_stop": lambda epoch: None, "vision": None, **fields})
 
 
 def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
