@@ -3,9 +3,10 @@ at each pose of POSES (from home) the platform is moved there (a certified Go), 
 user 12-01), its encoders are logged HOLD_S, then the drives are enabled again where it stands and the next pose follows. Every frame's crank
 angles go to <dir>/frames.jsonl, one line per pose to <dir>/poses.jsonl (raw: nothing is dropped).
 
-The analysis: per pose and leg, the drift of the crank over the hold (end − the release's angle), and the crank's gravity torque there
-(host/rules/dynamics.py model_for: g(q), N·m). A leg that did not move held at least |g|: the lower bound of the released drive's holding
-torque is the largest |g| a still leg carried (at the crank; at the motor ·η/N, hw/params.py FRICTION's frame).
+The analysis: per pose and leg, the crank's step at the release (its angle TAKEUP_S after it − the last angle on: the gearbox's lash and
+compliance taken up the way gravity loads it), its creep after that (end − at TAKEUP_S), and its gravity torque there (host/rules/dynamics.py
+model_for: g(q), N·m). A leg that did not creep held at least |g|: the lower bound of the released drive's holding torque is the largest |g| a
+held leg carried (at the crank; at the motor ·η/N, hw/params.py FRICTION's frame). 12-05 e5-1205b (REAL): every step is over by 0.3 s.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.e5rec record NAME [--hub real]    (moves and releases the machine)
     uv run python -m host.analysis.e5rec analyse NAME
@@ -38,6 +39,7 @@ POSES = [  # mm, deg from home (x y z roll pitch yaw): home, the tilts both ways
     [0, 0, 0, 0, 0, 0],
 ]
 SETTLE_S, BEFORE_S, HOLD_S, FRAME_DT = 1.5, 0.5, 8.0, 0.03  # s: at rest after the Go, logged before the release, logged released; frame pace
+TAKEUP_S = 1.0  # s after the release: the step is over (12-05 e5-1205b: every leg's by 0.3 s), the creep is measured from here
 STILL_DEG = 0.01  # deg of crank over the hold: under it a leg held (the encoder's step at the crank is 360/2^14/16 = 0.0014°)
 
 
@@ -84,18 +86,30 @@ def record(c, out: Path, log=print) -> str:
 
 
 def _pose(dyn, rows: list[dict], k: int) -> dict | None:
-    """One pose's legs: the drift over its hold (deg), the gravity torque at the release (N·m), held or not. None: no frames either side."""
+    """One pose's legs: the step at the release and the creep after it (deg), the gravity torque at the release (N·m), held (the creep under
+    STILL_DEG) or not. None: no frames either side."""
     on = [r for r in rows if r["phase"] == "on"]
     rel = [r for r in rows if r["phase"] == "released"]
     if not on or not rel:
         return None
-    drift = np.degrees(np.asarray(rel[-1]["q"], float) - np.asarray(on[-1]["q"], float))
+    q_on = np.asarray(on[-1]["q"], float)
+    after = next((r for r in rel if r["t"] - rel[0]["t"] >= TAKEUP_S), rel[-1])
+    step = np.degrees(np.asarray(after["q"], float) - q_on)
+    creep = np.degrees(np.asarray(rel[-1]["q"], float) - np.asarray(after["q"], float))
     g = np.asarray(dyn.model(np.asarray(on[-1]["pose"], float))["g"], float)
-    return {"k": k, "pose": on[-1]["pose"], "drift_deg": drift.round(4).tolist(), "g_nm": g.round(4).tolist(), "held": (np.abs(drift) < STILL_DEG).tolist()}
+    return {
+        "k": k,
+        "pose": on[-1]["pose"],
+        "step_deg": step.round(4).tolist(),
+        "creep_deg": creep.round(4).tolist(),
+        "creep_s": round(float(rel[-1]["t"] - after["t"]), 3),
+        "g_nm": g.round(4).tolist(),
+        "held": (np.abs(creep) < STILL_DEG).tolist(),
+    }
 
 
 def analyse(out: Path) -> dict:
-    """Per pose and leg: the drift over the hold (deg) and the crank's gravity torque (N·m); the holding lower bound."""
+    """Per pose and leg: the step at the release and the creep after it (deg), the crank's gravity torque (N·m); the holding lower bound."""
     from host.rules.dynamics import model_for  # lazy: mujoco
 
     rig = rig_of()
@@ -108,6 +122,7 @@ def analyse(out: Path) -> dict:
     return {
         "poses": per,
         "all_held": all(all(p["held"]) for p in per),
+        "step_deg_max": max((abs(x) for p in per for x in p["step_deg"]), default=0.0),
         "hold_crank_nm_at_least": bound,
         "hold_motor_nm_at_least": bound * gear["efficiency"] / gear["ratio"],
         "ratio": gear["ratio"],
