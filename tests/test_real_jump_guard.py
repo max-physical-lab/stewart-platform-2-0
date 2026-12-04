@@ -1,6 +1,7 @@
 """host/served/realrun.py's jump guard: with the drives on, angles that jump from what the drives read (first tick) or from the last tick's are
 told to nothing: the drives are told stop (braked, holding) and the runner is dead. 2026-11-27: Enable sent each crank its whole trim at once."""
 
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
@@ -20,6 +21,10 @@ class Machine:
 
     def status(self):
         return Status(np.zeros(6), self.read, state=self.state)
+
+    @property
+    def msg(self):  # (the G474's own latest STATUS: here the same state, ServedMachine.msg)
+        return SimpleNamespace(status=self.status())
 
     def send(self, q, t):
         self.sent.append(np.array(q))
@@ -44,7 +49,7 @@ def test_a_first_tick_with_the_drives_on_that_jumps_from_what_they_read_is_told_
     m = Machine()
     r = runner(m, np.full(6, np.radians(9.5)))
     try:
-        r._tick(0.0)
+        r.tick(0.0)
         raise AssertionError("not refused")
     except RuntimeError as e:
         assert "jumped" in str(e)
@@ -56,10 +61,10 @@ def test_a_jump_between_two_ticks_is_told_to_nothing_and_a_slow_move_is_not():
     ok = [np.full(6, np.radians(0.5 * k)) for k in range(5)]  # 0.5° a tick
     r = runner(m, *ok, np.full(6, np.radians(10)))
     for _ in ok:
-        r._tick(0.0)
+        r.tick(0.0)
     assert len(m.sent) == 5
     try:
-        r._tick(0.0)
+        r.tick(0.0)
         raise AssertionError("not refused")
     except RuntimeError:
         pass
@@ -69,8 +74,8 @@ def test_a_jump_between_two_ticks_is_told_to_nothing_and_a_slow_move_is_not():
 def test_off_nothing_is_judged():
     m = Machine(state="off")
     r = runner(m, np.full(6, 1.0), np.zeros(6))
-    r._tick(0.0)
-    r._tick(0.0)
+    r.tick(0.0)
+    r.tick(0.0)
     assert len(m.sent) == 2
 
 
@@ -81,7 +86,7 @@ def test_a_non_finite_angle_with_the_drives_on_is_told_to_nothing_it_would_pass_
         q[2] = bad
         r = runner(m, q)
         try:
-            r._tick(0.0)
+            r.tick(0.0)
             raise AssertionError("not refused")
         except RuntimeError as e:
             assert "jumped" in str(e)
@@ -91,7 +96,7 @@ def test_a_non_finite_angle_with_the_drives_on_is_told_to_nothing_it_would_pass_
 def test_off_a_non_finite_angle_is_not_judged_the_host_follows_encoders_a_booting_machine_has_none():
     m = Machine(state="off")
     r = runner(m, np.full(6, np.nan))
-    r._tick(0.0)
+    r.tick(0.0)
     assert len(m.sent) == 1
 
 
@@ -103,14 +108,14 @@ def test_a_starved_tick_judges_the_step_by_the_time_since_the_last_sent_not_by_o
     m = Machine()
     late = np.full(6, np.radians(3.5))
     r = runner(m, np.zeros(6), late)
-    r._tick(0.0)
-    r._tick(0.022)  # 17.6 ticks late: 3.5° is under 17.6 × 2°
+    r.tick(0.0)
+    r.tick(0.022)  # 17.6 ticks late: 3.5° is under 17.6 × 2°
     assert len(m.sent) == 2
     m = Machine()
     r = runner(m, np.zeros(6), late)
-    r._tick(0.0)
+    r.tick(0.0)
     try:
-        r._tick(dt)
+        r.tick(dt)
         raise AssertionError("not refused")
     except RuntimeError as e:
         assert "jumped" in str(e)
@@ -122,9 +127,9 @@ def test_the_elapsed_allowance_stops_at_the_firmware_playout_horizon():
     far from the last sent after a 1 s freeze is still a jump (the uncapped rule allowed 1600°)."""
     m = Machine()
     r = runner(m, np.zeros(6), np.full(6, np.radians(45.0)))
-    r._tick(0.0)
+    r.tick(0.0)
     try:
-        r._tick(1.0)
+        r.tick(1.0)
         raise AssertionError("not refused")
     except RuntimeError as e:
         assert "jumped" in str(e)

@@ -150,7 +150,7 @@ class RealRunner:
             if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
-                self._tick(now)
+                self.tick(now)
             self.late[self.ticks % KEEP] = now - self.next
             self.ticks += 1
             if now - self.next >= period:  # a whole period late: restart the schedule from now
@@ -159,7 +159,8 @@ class RealRunner:
             else:
                 self.next += period
 
-    def _tick(self, t: float) -> None:
+    def tick(self, t: float) -> None:
+        """One tick at link time t (the loop's step, taken under `lock`): the status in, the host's angles judged and sent."""
         try:
             st = self.machine.status()
         except LinkError:
@@ -182,9 +183,9 @@ class RealRunner:
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()
             self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
-        else:
-            self._sent = None
-            self.accel.reset()
+        elif (m := self.machine.msg) is None or m.status.state != "on":  # the G474 says its drives do not follow: the next Enable starts over
+            self._sent = None  # (a host-side stale status, its own stall past LINK_TIMEOUT, reads `fault` while the G474 still plays: kept,
+            self.accel.reset()  # 12-05 c1205g; a real loss writes `stop` (host/link/linksup.py _lose), so a STATUS says so before any Enable)
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))

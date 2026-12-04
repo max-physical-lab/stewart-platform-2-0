@@ -113,6 +113,10 @@ class StubMachine:
     def status(self):
         return SimpleNamespace(state="off", q=np.zeros(6))
 
+    @property
+    def msg(self):  # (the G474's own latest STATUS: ServedMachine.msg)
+        return SimpleNamespace(status=self.status())
+
     def send(self, q, t):
         self.sent.append(t)
 
@@ -132,17 +136,17 @@ def runner(host, sensor):
 def test_frames_reach_the_host_before_its_tick():
     host = StubHost(FrameMode())
     r = runner(host, RealSensor(Fake(frames=["f1", "f2"]), NO_CAM, Clock()))
-    r._tick(0.0)
+    r.tick(0.0)
     assert host.frames == ["f1", "f2"] and r.sensor_fault is None
 
 
 def test_a_camera_fault_holds_a_frame_mode_keeps_the_loop_and_is_kept():
     host = StubHost(FrameMode())
     r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
-    r._tick(0.0)  # no exception: the camera's fault is not the host's death
+    r.tick(0.0)  # no exception: the camera's fault is not the host's death
     assert isinstance(host.mode, Hold) and np.array_equal(host.mode.target, host.setpoint)
     assert r.sensor_fault == "OSError: gone" and r.failed is None
-    r._tick(0.001)  # and the loop goes on, with the platform held
+    r.tick(0.001)  # and the loop goes on, with the platform held
     machine: Any = r.machine
     assert len(machine.sent) == 2 and isinstance(host.mode, Hold)
 
@@ -155,7 +159,7 @@ def test_a_mode_without_frames_is_not_changed_but_the_fault_is_recorded():
     host = StubHost(NoFrames())
     mode = host.mode
     r = runner(host, RealSensor(Fake(raises=OSError("gone")), NO_CAM, Clock()))
-    r._tick(0.0)
+    r.tick(0.0)
     assert host.mode is mode and r.sensor_fault == "OSError: gone"
 
 
@@ -163,4 +167,4 @@ def test_a_host_bug_in_a_frame_is_still_the_host_death():
     host = StubHost(FrameMode())
     r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, Clock()))
     with pytest.raises(ValueError, match="mode's bug"):
-        r._tick(0.0)
+        r.tick(0.0)
