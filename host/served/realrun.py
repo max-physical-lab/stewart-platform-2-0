@@ -21,6 +21,7 @@ import time
 from host import jsonlog
 import numpy as np
 
+from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
 from ..safety.accel import AccelGuard
@@ -95,6 +96,7 @@ class RealRunner:
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
+        self.stalls = StallWatch(self._stalled)  # the process's run gaps (#342): who held it, or whether it was run at all
 
     def attach(self, host) -> None:
         """The one tick's host from now on (the platform's Host, or a rig's own host object with the same `tick(t, status)`, `frame`, `mode`
@@ -112,11 +114,17 @@ class RealRunner:
         self.next = self.clock.now() + 1 / self.rate
         self.thread = threading.Thread(target=guarded(self._loop, self._died), name="host-tick", daemon=True)
         self.thread.start()
+        self.stalls.start()
 
     def stop(self) -> None:
         self._stop.set()
+        self.stalls.stop()
         if self.thread is not None:
             self.thread.join(2.0)
+
+    def _stalled(self, **fields) -> None:
+        if self.log is not None:
+            self.log.add("process_stall", **fields)
 
     def _wait(self, t: float) -> None:
         """Until link time t: asleep to just before, then yielding (time.sleep(0) lets the reader and the log run)."""
