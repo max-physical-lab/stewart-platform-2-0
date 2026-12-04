@@ -5,9 +5,12 @@ within TOL. Heavy (a plant run): go through the lane (`sh tools/lane.sh 4 uv run
 
 from types import SimpleNamespace
 
+from dataclasses import asdict
+
 import numpy as np
 
 from host.calrun import skipwatch as SW
+from host.sense.marker import BOARD
 from host.cal.skiprule import TRUST_PX
 from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
@@ -32,7 +35,7 @@ def _judge(rig) -> SW.Model:
     the nominal placement, the rig's camera with no slab-free lens, the rods as the rig has them."""
     cam0 = Camera(rig)
     intr = Intrinsics(cam0.K, np.zeros(5), (cam0.w, cam0.h), 0.0, 0, False)
-    return SW.Model(rig, SW.Baseline([0.0] * 6, [0.0] * 4, [0.0] * 6, intr.to_json(), 0.0, 0))
+    return SW.Model(rig, SW.Baseline([0.0] * 6, [0.0] * 4, [0.0] * 6, intr.to_json(), 0.0, 0, asdict(BOARD)))
 
 
 def _history(run) -> ReadHistory:
@@ -81,8 +84,7 @@ def estimates(rig, seed: int):
 
 def test_both_tau_estimators_recover_the_injected_offset_and_agree(rig_json):
     ident, prod = estimates(rig_json, seed=3)
-    print(f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, "
-          f"{prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms")
+    print(f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, {prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms")
     assert prod.ok, prod.why
     for tau in (ident["tau"], prod.tau):  # the injected offset, on the reads' clock (the stamp lag of tests/test_ident_sim.py)
         assert -STAMP_LAG < tau - LAT < -2.8e-4, tau - LAT

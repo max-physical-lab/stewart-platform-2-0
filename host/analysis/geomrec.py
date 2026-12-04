@@ -1,7 +1,7 @@
 """The geometric identification's stills, driven through the hub as a client (host/client): every move is the hub's certified Go
 under this client's lease, every still the hub's `cal.vision.still` (camd's detections paired with the encoders at their exposures).
 
-The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_CORNERS corners there
+The poses (`design`): random in BOX (the pilot's pool, 12-01), kept when the stored vision model sees at least MIN_SEEN of the board's printed corners there
 and every leg's load is clear of its side's change (|load| >= CLEAR_LOAD: kin/lash.py, where a drive's backlash rests is not repeatable
 inside it); at least REVERSED_MIN of them with a leg's load on its other side than at home, for each leg (a backlash is told from a zero
 only by stills on both of its sides). Taken in random order (a tour would correlate the poses with the path between them: the 12-01
@@ -42,7 +42,7 @@ from core.rig import rig_of
 from host.cal import geomstore as GS
 from host.calrun.calreads import store
 
-MIN_CORNERS = 115  # of the board's printed corners (144: 80 %, as 70 of the paper board's 88 were) in the image (20 px in from its edge) at the pose
+MIN_SEEN = 0.8  # of the board's printed corners (70 of the paper board's 88, 115 of the plate's 144) in the image (20 px in from its edge) at the pose
 APPROACH_DEG = 2.0  # deg every crank is below the pose before it
 CLEAR_LOAD = 4.0  # load units (kin/lash.py): a pose with a leg's load nearer its side's change than this is not taken (2 BAND)
 REVERSED_MIN = 6  # poses per leg with its load on the other side than at home (about 4 of them train: host/cal/geomfit.py LASH_SEEN_MIN)
@@ -55,7 +55,7 @@ SCAN_STEPS = 15
 DIR = "geom"
 
 
-def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_CORNERS, margin: float = 20.0, reversed_min: int = REVERSED_MIN, rho: float | None = None) -> np.ndarray:
+def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int | None = None, margin: float = 20.0, reversed_min: int = REVERSED_MIN, rho: float | None = None) -> np.ndarray:
     """(n, 6) poses in BOX (rho: a region's record, each pose at a uniform share of rho of the box's half widths from home, so that every
     region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners corners of, and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
@@ -85,7 +85,7 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
         lacking = np.maximum(reversed_min - rev, 0)
         if not (other & (lacking > 0)).any() and len(out) + int(lacking.sum()) >= n:  # (the places left are the reversed ones')
             continue
-        if _seen(vb, values, p, min_corners, margin):
+        if in_view(vb, values, p, min_corners, margin):
             out.append(p)
             rev += other
     if len(out) < n:
@@ -95,13 +95,20 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int = MIN_C
     return np.array(out)[rng.permutation(len(out))]  # (the reversed ones come last as drawn: a record stopped early had none, geom-1201f)
 
 
-def _seen(vb, values: dict, p, min_corners: int, margin: float) -> bool:
+def seen_corners(vb, values: dict, p, margin: float = 20.0) -> int:
+    """How many of the board's printed corners the stored model puts in the image (`margin` px in from its edge) at pose `p`."""
     px = vb.predict(p, values, np.flatnonzero(vb.target.usable()))  # the printed corners only
     w, h = vb.cam0.w, vb.cam0.h
-    return int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum()) >= min_corners
+    return int(((px[:, 0] > margin) & (px[:, 0] < w - margin) & (px[:, 1] > margin) & (px[:, 1] < h - margin)).sum())
 
 
-def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int = 1, tries: int = 400, samples: int = 41, min_corners: int = MIN_CORNERS, margin: float = 20.0) -> np.ndarray:
+def in_view(vb, values: dict, p, min_corners: int | None, margin: float) -> bool:
+    """`p` shows at least `min_corners` printed corners (None: MIN_SEEN of the board's)."""
+    need = round(MIN_SEEN * int(vb.target.usable().sum())) if min_corners is None else min_corners
+    return seen_corners(vb, values, p, margin) >= need
+
+
+def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int = 1, tries: int = 400, samples: int = 41, min_corners: int | None = None, margin: float = 20.0) -> np.ndarray:
     """(steps, 6) poses evenly spaced on a straight line along which `leg`'s load runs from one side's SCAN_LOAD to the other's, every one
     in BOX, reached and seen; of `tries` random lines through home, the shortest such stretch (in the box's half widths: the least the
     other legs' loads and the camera's error change along it). ValueError: none found."""
@@ -130,7 +137,7 @@ def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int
         if length >= best_len:
             continue
         line = home + np.linspace(s[a], s[b], steps)[:, None] * u
-        if all(ik.reach(p)[1].all() and _seen(vb, values, p, min_corners, margin) for p in line):
+        if all(ik.reach(p)[1].all() and in_view(vb, values, p, min_corners, margin) for p in line):
             best, best_len = line, length
     if best is None:
         raise ValueError(f"scan_line: no line through home in the box takes leg {leg}'s load from -{SCAN_LOAD} to +{SCAN_LOAD} in view")

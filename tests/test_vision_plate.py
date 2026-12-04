@@ -75,7 +75,7 @@ def test_the_marker_ids_fit_the_dictionary_and_a_square_too_small_is_refused():
     n = P.PLATE_TARGET.squares[0]
     assert n * n // 2 <= len(d.bytesList) and P.PLATE_TARGET.marker == P.MARKER_RATIO * P.SQUARE
     try:
-        P.plate_target(8.0)
+        P.plate_target(8.0, design=8.0)
     except ValueError:
         return
     raise AssertionError("8 mm squares need more ids than 4x4_250 has")
@@ -186,8 +186,8 @@ def test_the_pose_plan_counts_only_printed_corners(rig_json):
     cam = Camera(rig_json)
     vb = VisionBoard(rig_json, P.PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5)))
     values = vb.zeros()
-    assert G._seen(vb, values, np.zeros(6), 100, 20.0)  # a home view holds ~140 of the 144 printed corners
-    assert not G._seen(vb, values, np.zeros(6), 145, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
+    assert G.in_view(vb, values, np.zeros(6), 100, 20.0)  # a home view holds ~140 of the 144 printed corners
+    assert not G.in_view(vb, values, np.zeros(6), 145, 20.0)  # more than are printed: unprinted corners project into the image too, and must not count
 
 
 def test_a_recording_of_another_board_is_refused(tmp_path):
@@ -196,7 +196,7 @@ def test_a_recording_of_another_board_is_refused(tmp_path):
 
     from host.calrun import boardcal as BC
 
-    BC.check_board(tmp_path, P.PLATE_TARGET)  # no info.json: nothing to compare
+    BC.check_board(tmp_path, P.PLATE_TARGET)  # no info file: nothing to compare
     (tmp_path / "info.json").write_text(json.dumps({"target": asdict(P.PLATE_TARGET)}))
     BC.check_board(tmp_path, P.PLATE_TARGET)
     with pytest.raises(SystemExit, match="camd recorded"):

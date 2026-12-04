@@ -59,7 +59,7 @@ def checked_board(target: Target, recs) -> Target:
 
 
 def check_board(rec: Path, target: Target) -> None:
-    """SystemExit when camd recorded `rec` with another board than the one the fit assumes (its info.json: camd's `target`): a --square that
+    """SystemExit when camd recorded `rec` with another board than the one the fit assumes (the recording's info file: camd's `target`): a --square that
     differs from the camd's, or a recording of the paper board, would otherwise fit with the wrong layout and say nothing."""
     f = Path(rec) / "info.json"
     if not f.is_file():

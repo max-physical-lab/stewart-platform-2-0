@@ -51,8 +51,7 @@ def test_design_keeps_poses_in_view_and_in_reach(rig_json):
     P = GR.design(vb, vb.zeros(), ik, 10, seed=2, reversed_min=0)
     assert P.shape == (10, 6) and ((P >= BOX_LO) & (P <= BOX_HI)).all()
     for p in P:
-        px = vb.predict(p, vb.zeros(), np.arange(vb.n))
-        assert (((px > 20) & (px < [vb.cam0.w - 20, vb.cam0.h - 20])).all(1)).sum() >= GR.MIN_CORNERS
+        assert GR.seen_corners(vb, vb.zeros(), p) >= round(GR.MIN_SEEN * vb.target.usable().sum())
 
 
 def test_store_sections_give_back_the_board_and_legs(rig_json):
@@ -95,8 +94,16 @@ def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0, rho=None):
         raw = vb.predict(p, truth["board"], ids)
         ok = (raw[:, 0] > 20) & (raw[:, 0] < vb.cam0.w - 20) & (raw[:, 1] > 20) & (raw[:, 1] < vb.cam0.h - 20)
         q = ikT.reach(p)[0]
-        rows.append({"k": k, "tag": "test" if n_test and k % every == every - 1 and k // every < n_test else "train", "q": q.tolist(), "ids": ids[ok].tolist(), "pose": p.tolist(),
-                     "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist()})
+        rows.append(
+            {
+                "k": k,
+                "tag": "test" if n_test and k % every == every - 1 and k // every < n_test else "train",
+                "q": q.tolist(),
+                "ids": ids[ok].tolist(),
+                "pose": p.tolist(),
+                "px": (raw[ok] + rng.normal(0, 0.05, (int(ok.sum()), 2))).tolist(),
+            }
+        )
     return rows
 
 
@@ -104,10 +111,12 @@ def _record(vb, ik0, truth, n_train, n_test, seed, reversed_min=0, rho=None):
 def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_path):
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(5)
-    truth = {"board": {"lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]),
-                       "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])},
-             "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.5, 6))}  # CAD's legs, zeros off, each drive's backlash
-    truth["legs"][5::MK.NL] = np.radians(rng.uniform(-3, 3, 6))
+    truth = {
+        "board": {"lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, 0.5])},
+        "legs": np.zeros(66),
+        "lash": np.radians(rng.uniform(0.5, 2.5, 6)),
+    }  # CAD's legs, zeros off, each drive's backlash
+    truth["legs"][5 :: MK.NL] = np.radians(rng.uniform(-3, 3, 6))
     doc = {"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}  # the store's start: CAD, the nominal camera and lens
     doc = json.loads(json.dumps(doc))
     rows = _record(vb, ik0, truth, 36, 8, seed=7, reversed_min=6) + _record(vb, ik0, truth, 0, 8, seed=8, rho=0.75)  # (and a region's)
@@ -153,8 +162,13 @@ def test_a_regions_record_has_its_poses_within_rho_of_home(rig_json):
 
 def _views(poses, tip):
     n = len(poses)
-    return {"pose": np.asarray(poses, float), "crank_deg": np.full((n, 6), 0.1), "tip_mm": np.asarray(tip, float).reshape(n, -1) * np.ones(6),
-            "plate_mm": np.zeros((n, 1)), "plate_deg": np.zeros((n, 1))}
+    return {
+        "pose": np.asarray(poses, float),
+        "crank_deg": np.full((n, 6), 0.1),
+        "tip_mm": np.asarray(tip, float).reshape(n, -1) * np.ones(6),
+        "plate_mm": np.zeros((n, 1)),
+        "plate_deg": np.zeros((n, 1)),
+    }
 
 
 def test_the_region_is_the_largest_rho_within_the_ball_and_keeps_clear_of_a_loads_change(rig_json):
@@ -175,7 +189,7 @@ def test_the_region_is_the_largest_rho_within_the_ball_and_keeps_clear_of_a_load
     assert reg["cards"]["0.75"]["tip_mm"][1] > ERR["e"]
     assert GF.region(ik0, _views(near[:-1], [0.5] * (len(near) - 1)))["rho"] is None  # too few stills: no region
     # a still where a leg's load is at its change (the backlash's side not told) is not in any region
-    lo = [p for p in home + GF.HALF * rng.uniform(-1, 1, (4000, 6)) if np.abs(LA.load(ik0, p)).min() < 1.0][:GF.REGION_MIN_N]
+    lo = [p for p in home + GF.HALF * rng.uniform(-1, 1, (4000, 6)) if np.abs(LA.load(ik0, p)).min() < 1.0][: GF.REGION_MIN_N]
     assert len(lo) == GF.REGION_MIN_N and GF.region(ik0, _views(lo, [0.1] * len(lo)))["cards"]["1.0"]["n"] == 0
 
 
@@ -240,8 +254,8 @@ def test_the_judge_on_an_accepted_fit_is_the_fits_own_crank_error(rig_json):
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(2)
-    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])}
-    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(1), .2, .3, .3, .3, .3], 6))
+    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, 0.5])}
+    d = rng.normal(0, np.tile([0.3, 0.3, 0.3, np.radians(0.3), np.radians(0.3), np.radians(1), 0.2, 0.3, 0.3, 0.3, 0.3], 6))
     beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
     doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": False}, beta)))
     assert model_kind(doc) is None
@@ -282,7 +296,7 @@ def test_the_hub_drives_the_accepted_identification_and_reports_its_distance_fro
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(3)
     p = {"lens": np.zeros(9), "camera": np.zeros(6), "map": np.zeros(3 * vb.n), "place": np.zeros(3)}
-    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(2), .2, .3, .3, .3, .3], 6))
+    d = rng.normal(0, np.tile([0.3, 0.3, 0.3, np.radians(0.3), np.radians(0.3), np.radians(2), 0.2, 0.3, 0.3, 0.3, 0.3], 6))
     path = tmp_path / "calibration.json"
     beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
     doc = {"rev": 1, "zero": [0.0] * 6, **GS.sections(vb, p, d, {"accepted": False}, beta)}
@@ -326,8 +340,8 @@ def test_the_judge_gives_the_plate_pose_its_crank_error_is_taken_from(rig_json):
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(2)
-    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, .5])}
-    d = rng.normal(0, np.tile([.3, .3, .3, np.radians(.3), np.radians(.3), np.radians(1), .2, .3, .3, .3, .3], 6))
+    p = {"lens": np.zeros(9), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, 0.5])}
+    d = rng.normal(0, np.tile([0.3, 0.3, 0.3, np.radians(0.3), np.radians(0.3), np.radians(1), 0.2, 0.3, 0.3, 0.3, 0.3], 6))
     beta = np.radians([1.0, 2.0, 0.5, 1.5, 0.8, 2.2])
     doc = json.loads(json.dumps(GS.sections(vb, p, d, {"accepted": True}, beta)))
     m = GeomModel(doc, rig_json)
@@ -360,8 +374,8 @@ def test_a_record_in_another_encoder_frame_has_its_offset_fitted(rig_json):
     hold; geomfit gives that rev its own six (geomsolve shift) and the rest of the fit is the one-frame fit's."""
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(11)
-    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [1, 1, 1, .3, .3, .3])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
-    truth["legs"][5::MK.NL] = np.radians(rng.uniform(-2, 2, 6))
+    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    truth["legs"][5 :: MK.NL] = np.radians(rng.uniform(-2, 2, 6))
     shift = np.radians(rng.uniform(-3, 3, 6))  # (rev 2 reads each crank this much less than rev 1)
     doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
     a = [{**r, "rev": 1} for r in _record(vb, ik0, truth, 30, 8, seed=7, reversed_min=6)]
@@ -397,7 +411,7 @@ def test_a_tight_ruler_is_not_outvoted_as_an_outlier(rig_json):
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(3)
-    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [.5, .5, .5, .2, .2, .2])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [0.5, 0.5, 0.5, 0.2, 0.2, 0.2])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
     doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
     rows = [{**r, "rev": 1} for r in _record(vb, ik0, truth, 36, 6, seed=5, reversed_min=6)]
     rows[0] = {**rows[0], "tag": "home"}

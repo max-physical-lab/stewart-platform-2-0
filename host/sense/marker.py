@@ -82,6 +82,7 @@ STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3])  # mm, deg: the finite-dif
 def pose_from_pixels(px, cam, local, guess, sd_px: float = 0.3, iters: int = 6) -> tuple[np.ndarray, np.ndarray]:
     """The plate pose (mm, deg) whose corners best match px and its covariance (6 × 6, mm and deg): Gauss–Newton on the camera model,
     from `guess` (the setpoint will do). px (N, 2) may hold NaN for the corners not seen: only the finite coordinates count."""
+    local = local_of(cam) if local is None else local
     x, y = np.asarray(guess, float).copy(), np.asarray(px, float).ravel()
     ok = np.isfinite(y)
     if ok.sum() < 6:
