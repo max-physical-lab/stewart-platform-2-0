@@ -10,3 +10,4 @@ bool imu_command(const char *c, char *out, size_t cap);
 // the stream's next sample into out when one is due (imu <hz>): true if out holds a line to send
 bool imu_poll(uint32_t now_us, char *out, size_t cap);
 void imu_stop();
+void imu_counts(uint32_t *samples, uint32_t *skipped);  // the stream's samples taken since boot, and the slots it skipped

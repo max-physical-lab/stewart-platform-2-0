@@ -32,6 +32,7 @@ STALL = 0.5  # s with no K advancing before the lines from the last K go again
 RESENDS = 50  # stalls before the update is given up (aborted on the ESP)
 FULL_WAIT = 0.002  # s before a line the G474 had no room for goes again
 BOOT = 15.0  # s for the new image to answer after the reboot
+RELINK = 10.0  # s a data line waits for a lost link to come back (the hub reconnects in ~1-2 s: #315); the ESP keeps its update meanwhile
 MAGIC, DESC_ELF = 0xE9, 176  # an ESP image's first byte; its app description's ELF SHA-256 (esp_app_desc_t, after 24 + 8 header bytes)
 
 
@@ -72,8 +73,19 @@ def _ack(link: LinkCore, t0: float) -> int | None:
     return None
 
 
+def _relink(link: LinkCore, e: Exception) -> None:
+    """Wait for a lost link to be up again (RELINK s); ValueError if it is not. Only the data lines do: a resent line is harmless (the
+    ESP answers K and takes only the next byte it wants), but `ota end` or `reboot` sent twice is not (a reset on probation rolls back)."""
+    deadline = time.monotonic() + RELINK
+    while time.monotonic() < deadline:
+        if link.lost is None and link.up:
+            return
+        time.sleep(0.05)
+    raise ValueError(f"esp flash: the link did not come back within {RELINK:g} s ({e})") from e
+
+
 def stream(link: LinkCore, image: bytes, t0: float) -> int:
-    """The image's data lines, windowed on the ESP's K; the number of times it went back (a stall)."""
+    """The image's data lines, windowed on the ESP's K; the number of times it went back (a stall, or a link that was lost and came back)."""
     n, off, acked, resent = len(image), 0, 0, 0
     last = link.clock.now()
     while acked < n:
@@ -83,7 +95,13 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
             acked, last = k, now
         if off < n and off - acked < WINDOW and (off // SECTOR) * SECTOR <= acked:  # (no sector boundary still unconfirmed)
             chunk = image[off : off + LINE_BYTES]
-            _put(link, f"D{off:06x}{base64.b64encode(chunk).decode()}")
+            try:
+                _put(link, f"D{off:06x}{base64.b64encode(chunk).decode()}")
+            except realesp.NotSent as e:  # (the link was lost mid-update: back to the last K once it is up; lines in flight may be gone)
+                _relink(link, e)
+                resent += 1
+                off, last = acked, link.clock.now()
+                continue
             off += len(chunk)
         elif now - last > STALL:
             resent += 1

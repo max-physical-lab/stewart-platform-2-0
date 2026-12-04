@@ -9,6 +9,7 @@
 //   pad <n>        n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
 //   baud <b>       Serial1's baud, USB only (both ends must agree: the G474's is BOARD_AUX_BAUD, fixed at its build)
 //   reboot         `rebooting`, then a restart
+//   counts         imu=<stream samples taken> skipped=<stream slots skipped> drop_imu=<samples not sent: no TX room> drop_ans=<answers not sent>
 //   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
 //   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t` (t/340 + 36.53 = degC; the scales: imu cfg), or `imu none (…)`
 //   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
@@ -30,6 +31,7 @@ static const size_t BODY = NMEA_MAX - 4;  // a line body's bytes at most (what n
 
 static nmea_rx rx;
 static uint32_t seq, g474_seq, last_tx_us, last_report, blink_until, tx_bytes;
+static uint32_t drop_ans, drop_imu;  // lines not sent for no room in Serial1's TX buffer: answers, stream samples
 static bool g474_seen;
 static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_BAUD (firmware/g474/include/board.h)
 static char cmd[BODY + 1];
@@ -59,6 +61,13 @@ static void command(const char *c, bool from_link, char *out, size_t cap) {
         return;
     }
     if (imu_command(c, out, cap) || ota_command(c, out, cap)) return;
+    if (strcmp(c, "counts") == 0) {
+        uint32_t n, skipped;
+        imu_counts(&n, &skipped);
+        snprintf(out, cap, "counts imu=%lu skipped=%lu drop_imu=%lu drop_ans=%lu", (unsigned long)n, (unsigned long)skipped, (unsigned long)drop_imu,
+                 (unsigned long)drop_ans);
+        return;
+    }
     if (strcmp(c, "reboot") == 0) {
         snprintf(out, cap, "rebooting");
         reboot_at = millis() + 20;  // (the answer goes out first)
@@ -133,7 +142,10 @@ void loop() {
         } else {  // the host's line, through the G474: answered over the link
             char ans[BODY + 1];
             command(rx.buf, true, ans, sizeof ans);
-            if (!link_line(ans)) Serial.printf("! answer to %s not sent (no room)\n", rx.buf);
+            if (!link_line(ans)) {
+                drop_ans++;
+                Serial.printf("! answer to %s not sent (no room)\n", rx.buf);
+            }
         }
     }
     while (Serial.available()) {
@@ -151,7 +163,7 @@ void loop() {
         }
     }
     char imu[BODY + 1];
-    if (!ota_busy() && imu_poll(us, imu, sizeof imu)) link_line(imu);  // (a sample with no room is dropped: the stream's lines carry no count)
+    if (!ota_busy() && imu_poll(us, imu, sizeof imu) && !link_line(imu)) drop_imu++;  // (a sample with no room is dropped, and counted: counts)
     if (reboot_at && (int32_t)(now - reboot_at) >= 0) {
         Serial1.flush();
         ESP.restart();

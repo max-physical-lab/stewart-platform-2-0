@@ -50,9 +50,9 @@ class _Log:
 class _Esp:
     """The ESP's end of the protocol, answering as ota.cpp does (into the link's aux_rx, at link time)."""
 
-    def __init__(self, link, drop=(), full=0, boots=True, deaf=0.0):
+    def __init__(self, link, drop=(), full=0, boots=True, deaf=0.0, outage=0):
         self.link, self.drop, self.full, self.boots, self.deaf = link, set(drop), full, boots, deaf
-        self.deaf_until, self.lost = -1.0, 0  # deaf: s a sector write keeps its UART from reading (lines then are lost)
+        self.deaf_until, self.lost, self.outage, self.puts = -1.0, 0, outage, 0  # deaf: s a sector write keeps its UART from reading (lines then are lost)
         self.got, self.want, self.buf, self.md5, self.active, self.flashed, self.lines = 0, 0, bytearray(), "", False, None, 0
         self.running = b"\x00\x00\x00\x00"
 
@@ -64,6 +64,10 @@ class _Esp:
         if self.full and text.startswith("D"):  # (a burst: only the data lines come fast enough to fill it)
             self.full -= 1
             raise realesp.Full("esp: the ESP link's transmit buffer is full")
+        self.puts += 1
+        if self.outage and text.startswith("D") and self.puts > 40:  # (the link lost mid-update for `outage` data lines: not carried)
+            self.outage -= 1
+            raise realesp.NotSent("esp: not sent (no reply to command 1 (the G474 applied none of our last 22 TARGETs))")
         if text.startswith("D"):
             self.data(int(text[1:7], 16), base64.b64decode(text[7:]))
         elif text.startswith("ota begin"):
@@ -114,6 +118,7 @@ class _Link:
         self.clock = _Clock()
         self.stats: dict = {}
         self.log = _Log()
+        self.lost, self.up = None, True
 
 
 @pytest.fixture
@@ -146,6 +151,13 @@ def test_nothing_is_sent_while_the_esp_writes_a_sector(esp):
     img = _image(20000)
     got = espflash.flash(link, img)
     assert e.flashed == img and e.lost == 0 and got["resent"] == 0
+
+
+def test_a_link_lost_mid_update_comes_back_and_the_update_goes_on_from_the_last_k(esp):
+    link, e = esp(outage=5)
+    img = _image()
+    got = espflash.flash(link, img)
+    assert e.flashed == img and got["resent"] == 5
 
 
 def test_an_image_that_does_not_come_up_is_not_confirmed(esp):

@@ -11,7 +11,8 @@ static const uint32_t RATE_MAX = 1000;  // samples/s a stream may ask: the accel
                                         // a read is ~0.4 ms at 400 kHz and a ~45-byte line ~0.45 ms of the 1 Mbaud link
 static uint32_t rate_hz, next_us;
 static uint8_t afs, gfs, dlpf;
-static bool awake;  // woken and its ranges set since the last failure  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
+static bool awake;
+static uint32_t n_samples, n_skipped;  // the stream's samples taken, and the slots it skipped (behind by more than 100 ms: counts)  // woken and its ranges set since the last failure  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
 
 static bool put(uint8_t reg, uint8_t v) {
     Wire.beginTransmission(MPU);
@@ -111,8 +112,15 @@ bool imu_command(const char *c, char *out, size_t cap) {
 
 bool imu_poll(uint32_t now_us, char *out, size_t cap) {
     if (!rate_hz || (int32_t)(now_us - next_us) < 0) return false;
-    next_us += 1000000UL / rate_hz;
-    if ((int32_t)(now_us - next_us) > 100000) next_us = now_us;  // (behind by a stall, a flash write: no burst to catch up)
+    uint32_t period = 1000000UL / rate_hz;
+    next_us += period;
+    if ((int32_t)(now_us - next_us) > 100000) {  // (behind by a stall, a flash write: no burst to catch up; the slots it skips are counted)
+        n_skipped += (now_us - next_us) / period;
+        next_us = now_us;
+    }
     sample(out, cap);
+    n_samples++;
     return true;
 }
+
+void imu_counts(uint32_t *samples, uint32_t *skipped) { *samples = n_samples, *skipped = n_skipped; }

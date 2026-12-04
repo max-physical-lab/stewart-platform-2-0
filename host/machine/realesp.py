@@ -24,6 +24,10 @@ class Full(ValueError):
     """The G474's transmit buffer toward the ESP had no room for the line (a burst ahead of the UART): not sent; try again shortly."""
 
 
+class NotSent(ValueError):
+    """The link did not carry the line (lost, closed, busy): it may or may not have reached the G474."""
+
+
 FULL = "transmit buffer is full"  # (the G474's refusal: firmware/g474/core/fw_app.c aux_send)
 
 
@@ -37,7 +41,7 @@ def put(link: LinkCore, text: str) -> None:
         rep = link._await_reply(seq)
     except (LinkBusy, LinkClosed, LinkError) as e:
         link._unmark_waiting(seq)
-        raise ValueError(f"esp: not sent ({e})") from e
+        raise NotSent(f"esp: not sent ({e})") from e
     if not rep.ok:
         raise (Full if FULL in rep.text else ValueError)(f"esp: {rep.text}")
 
