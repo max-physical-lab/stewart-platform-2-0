@@ -44,7 +44,10 @@ def install(leg: int):
         orig_init(self)
         STATE["trial"] = self
         m = self.machine
-        print(f"[post_init] calib.turns {list(m.calib.turns)} recomputed {list(m._calib().turns)} abs0[leg] {_deg(float(self.plant.drives[leg].abs0)):.3f} off[leg] {_deg(float(self.plant.off[leg])):.3f} cranks[leg] {_deg(float(self.plant.cranks()[0][leg])):.3f}", flush=True)
+        print(
+            f"[post_init] calib.turns {list(m.calib.turns)} recomputed {list(m._calib().turns)} abs0[leg] {_deg(float(self.plant.drives[leg].abs0)):.3f} off[leg] {_deg(float(self.plant.off[leg])):.3f} cranks[leg] {_deg(float(self.plant.cranks()[0][leg])):.3f}",
+            flush=True,
+        )
 
     def tick(self, t, status):
         out = orig_tick(self, t, status)
@@ -54,21 +57,26 @@ def install(leg: int):
         if next_t["t"] is None or t >= next_t["t"] - 1e-9:
             if "logged_cfg" not in STATE:
                 STATE["logged_cfg"] = True
-                print(f"[first tick t={t:.4f}] calib.turns {list(tr.machine.calib.turns)} recomputed {list(tr.machine._calib().turns)} off[leg] {_deg(float(tr.plant.off[leg])):.3f} cranks[leg] {_deg(float(tr.plant.cranks()[0][leg])):.3f}", flush=True)
+                print(
+                    f"[first tick t={t:.4f}] calib.turns {list(tr.machine.calib.turns)} recomputed {list(tr.machine._calib().turns)} off[leg] {_deg(float(tr.plant.off[leg])):.3f} cranks[leg] {_deg(float(tr.plant.cranks()[0][leg])):.3f}",
+                    flush=True,
+                )
             p = tr.plant
             dv = p.drives[leg]
-            STATE["rows"].append((
-                float(p.t),
-                _deg(float(out[leg])),
-                _deg(float(dv.servo.r)) / RATIO,  # drive counts motor deg: /RATIO → crank deg
-                _deg(float(dv.theta)) / RATIO,
-                _deg(float(p.d.qpos[p.a_adr[leg]])),
-                _deg(float(p.off[leg])),
-                _deg(float(dv.zero_at)) / RATIO,
-                _deg(float(dv.delta)) / RATIO,
-                _deg(float(dv.frozen)) / RATIO,
-                float(bool(dv.tripped)),
-            ))
+            STATE["rows"].append(
+                (
+                    float(p.t),
+                    _deg(float(out[leg])),
+                    _deg(float(dv.servo.r)) / RATIO,  # drive counts motor deg: /RATIO → crank deg
+                    _deg(float(dv.theta)) / RATIO,
+                    _deg(float(p.d.qpos[p.a_adr[leg]])),
+                    _deg(float(p.off[leg])),
+                    _deg(float(dv.zero_at)) / RATIO,
+                    _deg(float(dv.delta)) / RATIO,
+                    _deg(float(dv.frozen)) / RATIO,
+                    float(bool(dv.tripped)),
+                )
+            )
             next_t["t"] = (t if next_t["t"] is None else next_t["t"]) + DT
             while next_t["t"] <= t:
                 next_t["t"] += DT
@@ -86,9 +94,11 @@ def main(pert: str, index: int, leg: int) -> None:
     orig_init, orig_tick = install(leg)
     orig_draw = scenarios.draw_magnets
     if os.environ.get("FORCE_MAGNETS"):  # controlled: the lash run's magnets (evals/perturb.draw_magnets, seed) at any lash
+
         def forced(plant, pt, seed):
             for dv, a in zip(plant.drives, np.random.default_rng(seed).uniform(0, 2 * np.pi, 6), strict=True):
                 dv.abs0 = float(a)
+
         scenarios.draw_magnets = forced
     try:
         m, _ = scenarios.run(case, ball, camera=cam, seed=index, perturb=parse(pert))

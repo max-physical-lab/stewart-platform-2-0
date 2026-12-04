@@ -58,7 +58,7 @@ def main(pert: str, index: int) -> None:
         k = np.flatnonzero(d > JUMP)
         if k.size:
             i = k[0]
-            print(f"leg {leg}: first jump {d[i]:.1f} deg at t={t[i+1]:.4f} s row {i+1}: {joints[i, leg]:.2f} -> {joints[i+1, leg]:.2f}")
+            print(f"leg {leg}: first jump {d[i]:.1f} deg at t={t[i + 1]:.4f} s row {i + 1}: {joints[i, leg]:.2f} -> {joints[i + 1, leg]:.2f}")
         else:
             print(f"leg {leg}: no jump over {JUMP} deg")
 
