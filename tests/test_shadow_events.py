@@ -1,5 +1,5 @@
 """The link's records as typed events (host/shadow/events.py): the golden frames (tests/fixtures/wire_frames.json) decode to
-their events; a frame cut across two records decodes once; HEALTH is not an event."""
+their events; a frame cut across two records decodes once; HEALTH and the ESP tunnel (AUX, AUXLINE) are not events."""
 
 import json
 from pathlib import Path
@@ -12,8 +12,9 @@ from host.link.wiretap import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 KIND = {"target": ev.Target, "power": ev.Power, "config": ev.Config, "origin": ev.Origin, "reply": ev.Reply, "status": ev.Status}
-UPWARD = {"reply", "status", "health"}
-EVENTFUL = [f for f in FRAMES if f["fields"]["type"] != "health"]  # HEALTH is not an event
+UPWARD = {"reply", "status", "health", "auxline"}
+NOT_EVENTS = {"health", "aux", "auxline"}  # HEALTH and the ESP tunnel (host/shadow/events.py event)
+EVENTFUL = [f for f in FRAMES if f["fields"]["type"] not in NOT_EVENTS]
 
 
 def records(frames, t0=1.0):
