@@ -33,6 +33,7 @@ class Msg(C.Structure):
         ("current", C.c_uint16 * N),
         ("ref_mask", C.c_uint8),
         ("q_ref", C.c_float * N),
+        ("aux", C.c_char * (wire.AUX_TEXT + 1)),
     ]
 
 
@@ -48,6 +49,7 @@ _SIG = {
     "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
     "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int, u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
+    "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
     "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32)]),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
@@ -144,6 +146,13 @@ def origin_bytes(seq: int, turns) -> bytes:
 def reply_bytes(seq: int, ok: bool, text: str) -> bytes:
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_reply(out, seq, int(ok), text.encode())
+    return out.raw[:n]
+
+
+def auxline_bytes(seq: int, body: str) -> bytes:
+    """AUXLINE's frame as the firmware encodes it (fw_wire_auxline)."""
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_auxline(out, seq, body.encode())
     return out.raw[:n]
 
 

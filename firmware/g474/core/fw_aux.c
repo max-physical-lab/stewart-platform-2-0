@@ -15,16 +15,14 @@ static bool esp_seq(const char *body, uint32_t *seq) {
     return true;
 }
 
-void fw_aux_rx(fw_aux *x, double now, uint8_t b) {
+int fw_aux_rx(fw_aux *x, double now, uint8_t b) {
     x->bytes++;
-    if (!nmea_feed(&x->rx, (char)b)) return;
+    if (!nmea_feed(&x->rx, (char)b)) return FW_AUX_NONE;
     uint32_t seq;
-    if (!esp_seq(x->rx.buf, &seq)) {
-        x->rx.good--, x->rx.bad++; /* a well-formed line that is not the ESP's: counted bad */
-        return;
-    }
+    if (!esp_seq(x->rx.buf, &seq)) return FW_AUX_LINE; /* not a heartbeat: the host's to read */
     if (x->seen && seq > x->last_seq + 1U) x->gaps += seq - x->last_seq - 1U;
     x->last_seq = seq, x->seen = true, x->last_t = now;
+    return FW_AUX_BEAT;
 }
 
 uint32_t fw_aux_age_ms(const fw_aux *x, double now) {

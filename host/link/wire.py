@@ -38,6 +38,9 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
                sets that leg's q to (q mod one 22.5 deg turn) + k turns, moving its offset and slew base with it, so what the drive is
                told is unchanged and nothing moves; its `turns` (and the CRC in STATUS.cfg) become k, which is what a boot at this pose
                needs. Absolute, so asking again is harmless. Allowed only while no leg is driven: `off`, or `stopped`.
+  0x05 AUX     seq u16, body u8 length + ASCII (≤ AUX_TEXT)                                       -> REPLY
+               A line for the ESP32-C3 on USART3 (firmware/g474/core/fw_aux.h): the G474 sends `$<body>*HH\r\n` without reading it, and
+               answers ok once it is queued, or why not (no link, a body with `$`, `*` or a non-printable character, its buffer full).
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
@@ -51,6 +54,8 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
                G474 (USB receive hung) whatever its STATUS otherwise says. The fixed fields come first, the text last.
   0x82 REPLY   seq u16 (of the POWER, CONFIG or ORIGIN), ok u8, text u8 length + UTF-8 (a refusal's reason)
+  0x84 AUXLINE seq u16, body u8 length + ASCII: a good line from the ESP32-C3 that is not its `ESP,` heartbeat (checksum checked,
+               `$` and `*HH` cut). seq counts these lines on the G474: a gap is one the USB could not take.
 STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
 tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
@@ -69,6 +74,7 @@ from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, fr
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS,
     AUX_NEVER,
+    AUX_TEXT,
     CURRENT_DEFAULT,
     CURRENT_MAX,
     CURRENT_MIN,
@@ -85,11 +91,15 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     T_CONFIG,
     T_HEALTH,
     T_ORIGIN,
+    T_AUX,
+    T_AUXLINE,
     T_POWER,
     T_REPLY,
     T_STATUS,
     T_TARGET,
     CONFIG_WIRING,
+    AuxCmd,
+    AuxLine,
     ConfigCmd,
     HealthMsg,
     OriginCmd,
@@ -98,6 +108,7 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     StatusMsg,
     Target,
     Status,
+    aux_body_ok,
     config_crc,
 )
 
@@ -116,6 +127,7 @@ _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
 _HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
 _HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
 _REPLY = struct.Struct("<HB")  # seq, ok
+_AUX = struct.Struct("<HB")  # AUX / AUXLINE: seq, the body's length
 
 
 def _us(t: float) -> int:
@@ -162,6 +174,8 @@ def _encode(msg) -> bytes:
         return _encode_status(msg)
     if isinstance(msg, Reply):
         return _encode_reply(msg)
+    if isinstance(msg, (AuxCmd, AuxLine)):
+        return _encode_aux(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -332,6 +346,21 @@ def _decode_health(p: bytes) -> HealthMsg:
     )
 
 
+def _encode_aux(msg: AuxCmd | AuxLine) -> bytes:
+    if not aux_body_ok(msg.text):
+        raise WireError(f"aux line {msg.text!r}: 1-{AUX_TEXT} printable ASCII characters, no $ or *")
+    body = msg.text.encode("ascii")
+    return frame(T_AUX if isinstance(msg, AuxCmd) else T_AUXLINE, _AUX.pack(msg.seq, len(body)) + body)
+
+
+def _decode_aux(p: bytes, kind: type) -> AuxCmd | AuxLine:
+    seq, n = _AUX.unpack(p[: _AUX.size])
+    text = p[_AUX.size :].decode("ascii", errors="replace")
+    if n != len(p) - _AUX.size or not aux_body_ok(text):
+        raise WireError(f"{kind.__name__}: a bad body")
+    return kind(seq, text)
+
+
 def _decode_reply(p: bytes) -> Reply:
     seq, ok = _REPLY.unpack(p[: _REPLY.size])
     text, end = _read_text(p, _REPLY.size)
@@ -340,7 +369,17 @@ def _decode_reply(p: bytes) -> Reply:
     return Reply(seq, bool(ok), text)
 
 
-_DECODERS = {T_TARGET: _decode_target, T_POWER: _decode_power, T_CONFIG: _decode_config, T_ORIGIN: _decode_origin, T_STATUS: _decode_status, T_HEALTH: _decode_health, T_REPLY: _decode_reply}
+_DECODERS = {
+    T_TARGET: _decode_target,
+    T_POWER: _decode_power,
+    T_CONFIG: _decode_config,
+    T_ORIGIN: _decode_origin,
+    T_STATUS: _decode_status,
+    T_HEALTH: _decode_health,
+    T_REPLY: _decode_reply,
+    T_AUX: lambda p: _decode_aux(p, AuxCmd),
+    T_AUXLINE: lambda p: _decode_aux(p, AuxLine),
+}
 
 
 class Decoder:

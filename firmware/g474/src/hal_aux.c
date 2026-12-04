@@ -5,7 +5,7 @@
  * priority on each tick event (hal_aux_drain; the ring's write position is RING - CNDTR). Why: a core interrupt (a tick event, ~220 us)
  * holds HAL_PRIO_CORE longer than a byte takes (87 us at 115200, 10 us at 1 Mbaud), so a receive interrupt at that priority overran
  * (bench 2026-12-04: half the lines bad), and one interrupt per byte above the core costs the control loop at a high baud. The USART
- * interrupt (HAL_PRIO_AUX) only counts receive errors and sends the 1 Hz line out of a small buffer on TXE. A ring lapped between two
+ * interrupt (HAL_PRIO_AUX) only counts receive errors and empties the transmit ring (the 1 Hz line, the host's AUX lines) into the TX FIFO. A ring lapped between two
  * drains loses bytes without an error count; RING holds 10 ms at 1 Mbaud against a drain every tick event, and lost bytes still show
  * as bad lines and missed sequence numbers (fw_aux.h). */
 #include <string.h>
@@ -22,8 +22,9 @@ static uint32_t tail;          /* read and written by the core only */
 static volatile uint32_t errs; /* receive errors: overrun, framing, noise, parity */
 static uint32_t errs_seen;
 
-static char tx[NMEA_MAX + 4];
-static volatile size_t tx_n, tx_i; /* the line going out, and how much of it has */
+#define TX_RING 512U /* bytes: 8 full lines queued; the core writes, the interrupt reads */
+static char tx[TX_RING];
+static volatile uint32_t tx_head, tx_tail; /* head: the core's only; tail: the interrupt's only */
 
 void hal_aux_init(void) {
     __HAL_RCC_USART3_CLK_ENABLE();
@@ -69,13 +70,15 @@ void hal_aux_drain(double now) {
     if (new_errs) fw_app_aux_rx(&g_app, now, NULL, 0, new_errs);
 }
 
-void hal_aux_write(void *ctx, const char *p, size_t n) {
+bool hal_aux_write(void *ctx, const char *p, size_t n) {
     (void)ctx;
-    if (tx_i < tx_n || n > sizeof tx) return; /* the last line is still going out (14 bytes take 0.14 ms at 1 Mbaud, and they go a second apart) */
-    memcpy(tx, p, n);
-    tx_i = 0;
-    tx_n = n;
-    BOARD_AUX_UART->CR1 |= USART_CR1_TXEIE_TXFNFIE; /* (the interrupt touches CR1 only while TXEIE is set: no race on it) */
+    uint32_t h = tx_head, room = TX_RING - 1U - (h - tx_tail + TX_RING) % TX_RING;
+    if (n > room) return false; /* all of it or none: a cut line would read as a bad one */
+    for (size_t i = 0; i < n; i++) tx[(h + i) % TX_RING] = p[i];
+    tx_head = (h + (uint32_t)n) % TX_RING;
+    /* (the interrupt clears TXEIE only when it finds the ring empty, and this sets it after the bytes are in: a set it races stays right) */
+    BOARD_AUX_UART->CR1 |= USART_CR1_TXEIE_TXFNFIE;
+    return true;
 }
 
 void USART3_IRQHandler(void) {
@@ -85,7 +88,9 @@ void USART3_IRQHandler(void) {
         u->ICR = USART_ICR_ORECF | USART_ICR_FECF | USART_ICR_NECF | USART_ICR_PECF;
     }
     if ((u->CR1 & USART_CR1_TXEIE_TXFNFIE) && (u->ISR & USART_ISR_TXE_TXFNF)) {
-        if (tx_i < tx_n) u->TDR = (uint8_t)tx[tx_i], tx_i = tx_i + 1U;
-        if (tx_i >= tx_n) u->CR1 &= ~USART_CR1_TXEIE_TXFNFIE;
+        uint32_t t = tx_tail;
+        while (t != tx_head && (u->ISR & USART_ISR_TXE_TXFNF)) u->TDR = (uint8_t)tx[t], t = (t + 1U) % TX_RING;
+        tx_tail = t;
+        if (t == tx_head) u->CR1 &= ~USART_CR1_TXEIE_TXFNFIE;
     }
 }

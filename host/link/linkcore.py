@@ -40,6 +40,7 @@ DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
+AUX_KEEP = 1024  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them)
 SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
 
 
@@ -82,6 +83,8 @@ class LinkCore:
         self.rx_seq: int | None = None
         self.bad_done = 0  # unparseable frames on earlier connections
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
+        self.aux_rx: deque = deque(maxlen=AUX_KEEP)  # (host s, AuxLine): the ESP32-C3's lines through the G474, oldest first
+        self.aux_seq: int | None = None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
         self.stats = {
             "sent": 0,
             "dropped": 0,
@@ -300,16 +303,8 @@ class LinkCore:
 
     def _on(self, m, now: float) -> bool:
         """One frame in; True if it was a STATUS."""
-        if isinstance(m, wire.Reply):
-            self._on_reply(m)
-            return False
-        if isinstance(m, wire.HealthMsg):
-            with self.cond:
-                self.health_rx.append((now, m))
-            self.watch.on_health(now, m)
-            self._crc_witness(m)
-            return False
         if not isinstance(m, wire.StatusMsg):
+            self._on_other(m, now)
             return False
         with self.cond:
             gap = now - self.rx
@@ -335,6 +330,28 @@ class LinkCore:
         if self.up:
             self._supervise_status(m, now)
         return True
+
+    def _on_other(self, m, now: float) -> None:
+        """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
+        if isinstance(m, wire.Reply):
+            self._on_reply(m)
+        elif isinstance(m, wire.AuxLine):
+            self._on_auxline(m, now)
+        elif isinstance(m, wire.HealthMsg):
+            with self.cond:
+                self.health_rx.append((now, m))
+            self.watch.on_health(now, m)
+            self._crc_witness(m)
+
+    def _on_auxline(self, m: wire.AuxLine, now: float) -> None:
+        """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
+        with self.cond:
+            lost = 0 if self.aux_seq is None else (m.seq - self.aux_seq - 1) & 0xFFFF
+            if 0 < lost < 0x8000:  # (a seq going back is a G474 that restarted: nothing lost)
+                self._count("aux_lost", lost)
+            self.aux_seq = m.seq
+            self.aux_rx.append((now, m))
+            self.cond.notify_all()
 
     def _track_turns(self, m: wire.StatusMsg) -> None:
         """A leg that steps half a turn or more from one STATUS to the next was relabelled (a CONFIG, an ORIGIN, a drive's power cycle):

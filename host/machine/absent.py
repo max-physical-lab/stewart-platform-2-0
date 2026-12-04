@@ -53,6 +53,12 @@ class AbsentMachine:
     def diag(self, wait: float = 1.0) -> dict:
         raise DiagRefused("no_link", self.why)
 
+    def esp(self, text: str, wait: float = 0.5) -> dict:
+        raise ValueError(f"no_device: {self.why}")
+
+    def esp_lines(self, n: int = 20) -> list[dict]:
+        return []
+
     def holds(self, cfg: int) -> bool:
         return False
 

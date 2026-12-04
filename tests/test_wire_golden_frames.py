@@ -49,18 +49,23 @@ def _nan(x):
     return math.nan if x is None else x
 
 
+_PLAIN = {  # the types whose fields are their constructor's arguments, near enough
+    "power": lambda f: wire.PowerCmd(f["seq"], f["action"], f.get("leg")),
+    "reply": lambda f: wire.Reply(f["seq"], f["ok"], f["text"]),
+    "origin": lambda f: wire.OriginCmd(f["seq"], tuple(f["turns"])),
+    "aux": lambda f: wire.AuxCmd(f["seq"], f["text"]),
+    "auxline": lambda f: wire.AuxLine(f["seq"], f["text"]),
+}
+
+
 def _msg(f: dict):
     kind = f["type"]
+    if kind in _PLAIN:
+        return _PLAIN[kind](f)
     if kind == "target":
         return wire.Target(math.nan if f["tag_us"] is None else f["tag_us"] * 1e-6, np.array(f["q"]))
-    if kind == "power":
-        return wire.PowerCmd(f["seq"], f["action"], f.get("leg"))
     if kind == "config":
         return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]), tuple(f["q_ref"]) if "q_ref" in f else None)
-    if kind == "reply":
-        return wire.Reply(f["seq"], f["ok"], f["text"])
-    if kind == "origin":
-        return wire.OriginCmd(f["seq"], tuple(f["turns"]))
     if kind == "health":
         return wire.HealthMsg(
             f["seq"],
@@ -107,7 +112,7 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
         assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
-    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "origin", "reply", "status", "health"}
+    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "origin", "reply", "status", "health", "aux", "auxline"}
 
 
 def _golden(kind: str) -> tuple[dict, bytes]:

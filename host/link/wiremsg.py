@@ -31,13 +31,15 @@ NONE_US = -(2**63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
 T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health"))
+T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line down to it, a line up from it
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
 
 RESETS = tuple(n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_"))  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
-AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
+AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))
+AUX_TEXT = int(const("AUX_TEXT", CORE / "fw_wire.h"))  # an AUX / AUXLINE line body's bytes at most (fw_wire.h FW_AUX_TEXT)  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
 MAX_TURNS = int(const("MAX_TURNS"))  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
 RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
 QREF_MAX = (MAX_TURNS + 1) * 2 * math.pi / RATIO  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
@@ -84,6 +86,27 @@ class ConfigCmd:
 class OriginCmd:
     seq: int
     turns: tuple  # per leg: the whole crank turn to set, or NO_TURN
+
+
+@dataclass(frozen=True)
+class AuxCmd:
+    """A line for the ESP32-C3 (host/link/wire.py AUX): its body, printable ASCII without `$` or `*`; the G474 adds the rest."""
+
+    seq: int
+    text: str
+
+
+@dataclass(frozen=True)
+class AuxLine:
+    """A line from the ESP32-C3 that is not its heartbeat (AUXLINE): `seq` counts these lines on the G474, so a gap is one lost."""
+
+    seq: int
+    text: str
+
+
+def aux_body_ok(text: str) -> bool:
+    """`text` can be an AUX body: 1..AUX_TEXT printable ASCII characters, no `$` or `*` (fw_app.c aux_send says the same)."""
+    return 0 < len(text) <= AUX_TEXT and all(" " <= c <= "~" and c not in "$*" for c in text)
 
 
 @dataclass(frozen=True)

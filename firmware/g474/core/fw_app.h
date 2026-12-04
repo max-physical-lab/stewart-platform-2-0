@@ -17,8 +17,9 @@ typedef struct {
     void (*console)(void *ctx, const char *line); /* may be NULL */
     /* the bus' FDCAN error counters (TEC, REC) for a HEALTH frame: the G474 reads its ECR, the simulation its set values */
     void (*can_ec)(void *ctx, int bus, uint8_t *tec, uint8_t *rec);
-    /* bytes to the ESP32-C3 on USART3 (fw_aux.h; the 1 Hz `$G474` line): may be NULL (no link), may drop them when busy */
-    void (*aux_write)(void *ctx, const char *p, size_t n);
+    /* bytes to the ESP32-C3 on USART3 (fw_aux.h: the 1 Hz `$G474` line, the host's AUX lines): may be NULL (no link here: AUX is refused);
+     * false: not taken (its transmit buffer is full), nothing of them sent */
+    bool (*aux_write)(void *ctx, const char *p, size_t n);
 } fw_app_port;
 
 typedef struct {

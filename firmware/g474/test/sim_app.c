@@ -21,6 +21,8 @@ size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double
 
 size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wire_reply(out, (uint16_t)seq, ok != 0, text); }
 
+size_t sw_auxline(uint8_t *out, int seq, const char *body) { return fw_wire_auxline(out, (uint16_t)seq, body); }
+
 /* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
  * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms. */
 size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc,
@@ -62,7 +64,7 @@ size_t sw_origin(uint8_t *out, int seq, const int16_t *turns) {
     return k;
 }
 
-typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; char aux[FW_AUX_TEXT + 1]; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -75,7 +77,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
             o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns); memcpy(o->current, m.current, sizeof o->current);
-            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref);
+            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref); memcpy(o->aux, m.aux, sizeof o->aux);
         }
     *frames = d->frames; *bad = d->bad;
     free(d);

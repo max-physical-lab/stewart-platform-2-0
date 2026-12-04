@@ -70,6 +70,21 @@ def test_replies_are_the_pythons():
         assert A.reply_bytes(7, ok, text) == wire.encode(wire.Reply(7, ok, text))
 
 
+def test_esp_lines_up_are_the_pythons_and_lines_down_read_the_same():
+    for seq, body in [(0, "pong 123"), (65535, "x" * wire.AUX_TEXT), (7, " ~!#,.")]:
+        assert A.auxline_bytes(seq, body) == wire.encode(wire.AuxLine(seq, body))
+    msgs = [wire.AuxCmd(1, "ping"), wire.AuxCmd(65535, "y" * wire.AUX_TEXT), wire.AuxCmd(2, "rate 50")]
+    got = A.decode(b"".join(wire.encode(m) for m in msgs))
+    assert got.frames == 3 and got.bad == 0
+    assert [(g.type, g.seq, g.aux.decode()) for g in got.msgs] == [(wire.T_AUX, m.seq, m.text) for m in msgs]
+    too_long = wire.frame(wire.T_AUX, struct.pack("<HB", 3, wire.AUX_TEXT + 1) + b"z" * (wire.AUX_TEXT + 1))
+    short = wire.frame(wire.T_AUX, struct.pack("<HB", 3, 5) + b"abcd")  # says 5, carries 4
+    assert A.decode(too_long + short).bad == 2
+    for text in ("", "a$b", "a*b", "é", "x" * (wire.AUX_TEXT + 1)):
+        with pytest.raises(wire.WireError):
+            wire.encode(wire.AuxCmd(1, text))
+
+
 def test_what_the_pc_sends_is_read_the_same():
     rng = random.Random(4)
     msgs, stream = [], b""
@@ -158,6 +173,24 @@ def test_cobs_is_the_fixtures_and_still_reads_the_old_254_run(case):
         assert A.cobs_decode(enc + b"\x01") == data  # (the earlier encoder's form: read, never written)
 
 
+def _origin_c(f: dict, raw: bytes) -> None:  # the G474 only reads ORIGIN: the C deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, tuple(m.turns)) == (wire.T_ORIGIN, f["seq"], tuple(f["turns"]))
+    assert A.origin_bytes(f["seq"], f["turns"]) == raw
+
+
+def _aux_c(f: dict, raw: bytes) -> None:  # the G474 only reads AUX: its deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, m.aux.decode()) == (wire.T_AUX, f["seq"], f["text"])
+
+
+def _auxline_c(f: dict, raw: bytes) -> None:  # the G474 only writes AUXLINE: its encoder makes the golden bytes
+    assert A.auxline_bytes(f["seq"], f["text"]) == raw
+
+
+_ONE_WAY = {"origin": _origin_c, "aux": _aux_c, "auxline": _auxline_c}  # the frames only one end of the G474 has
+
+
 @pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
 def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
     f, raw = case["fields"], bytes.fromhex(case["hex"])
@@ -167,10 +200,8 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
     elif f["type"] == "health":  # the C encoder (fw_wire_health) makes these bytes from the fields
         assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) == raw
-    elif f["type"] == "origin":  # the G474 only reads ORIGIN: the C deframer takes the golden bytes to the same fields
-        (m,) = A.decode(raw).msgs
-        assert (m.type, m.seq, tuple(m.turns)) == (wire.T_ORIGIN, f["seq"], tuple(f["turns"]))
-        assert A.origin_bytes(f["seq"], f["turns"]) == raw
+    elif f["type"] in _ONE_WAY:
+        _ONE_WAY[f["type"]](f, raw)
     else:
         got = A.decode(raw)
         assert got.frames == 1 and got.bad == 0

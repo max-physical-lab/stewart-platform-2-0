@@ -44,10 +44,10 @@ bool hal_can_tx(void *ctx, int bus, const fw_frame *fr); /* false: the frame is 
 void hal_can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec); /* the bus' FDCAN error counters (ECR: TEC 0-7, REC 8-14) */
 void hal_can_watch(double now);                        /* once a wake: stuck TX frames, the once-a-second S lines */
 
-/* the ESP32-C3 link (hal_aux.c): USART3 bytes into a ring at HAL_PRIO_AUX, into the core on each tick event (hal_aux_drain), the 1 Hz line out */
+/* the ESP32-C3 link (hal_aux.c): USART3 bytes into a ring at HAL_PRIO_AUX, into the core on each tick event (hal_aux_drain); lines out through a transmit ring */
 void hal_aux_init(void);
 void hal_aux_drain(double now); /* core level: the bytes and errors since the last drain into fw_app_aux_rx */
-void hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write: drops the line if the last is still going out */
+bool hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write: into a 512-byte transmit ring, false when it has no room */
 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);

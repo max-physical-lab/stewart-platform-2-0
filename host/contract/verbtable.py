@@ -162,6 +162,16 @@ _ROWS: tuple[Verb, ...] = (
     _sim("stream", widget="disturb.stream"),
     # ---- the crank-level rig: the legs' verbs, and the calibration verbs that act on the running machine ----
     Verb("fw", "log", rigs=BOTH, args=args("wait?:num"), cli="fw log [--wait S]", summary="the G474's console (LOG!: its last lines and counters), read with the drives off"),
+    # ---- the ESP32-C3 behind the G474 (host/machine/realesp.py): a line to it through the G474, and its lines back ----
+    Verb(
+        "esp",
+        "send",
+        rigs=BOTH,
+        args=args("text:str@ wait?:num[0,5]"),
+        cli="esp send TEXT [--wait S]",
+        summary="one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5)",
+    ),
+    Verb("esp", "lines", rigs=BOTH, lease="free", args=args("n?:int[1,1024]"), cli="esp lines [--n N]", summary="the ESP32-C3's last n lines (20), whenever they came"),
     # ---- calibration: the reads are free; the writes and the drives are calrun's (lease, drives: dropped by Stop) ----
     Verb("cal", "status", rigs=BOTH, lease="free", paused_ok=True, widget="cal-header", cli="cal status", summary="the calibration file: rev, zero, turns, trims"),
     Verb(

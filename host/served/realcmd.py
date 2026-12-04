@@ -90,6 +90,16 @@ def fw_log(live, page, msg: dict) -> None:
     # host.client ask waits on, host/calrun/calreads.py answer; the page reads text/complete at the top level)
 
 
+def esp(live, page, msg: dict) -> None:
+    """esp.send / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, host/machine/realesp.py); a refusal is a ValueError."""
+    m = live.session.machine
+    if msg.get("action") == "send":
+        got = m.esp(str(msg.get("text", "")), float(msg.get("wait", 0.5)))
+    else:
+        got = {"lines": m.esp_lines(int(msg.get("n", 20)))}
+    live._out({"type": "esp", "to": page, "id": msg.get("id"), "ok": True, "data": got})
+
+
 def ladder(live, page, msg: dict) -> None:
     live._out({"type": "ladder", "to": page, "ok": True, "data": realmodes.ladder_status(live)})
 
@@ -167,6 +177,7 @@ REAL_HANDLERS = {
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw_log,
+    "esp": esp,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,
     "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emu/emureset.py)

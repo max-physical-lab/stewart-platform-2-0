@@ -27,7 +27,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import realdiag
+from host.machine import realdiag, realesp
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -372,6 +372,16 @@ class RealMachine:
             link.log.add("stop_failed", why=str(e))
             raise LinkError(f"link lost ({link.lost}): this stop not sent ({e}); the loss writes its own stop, and the G474 holds after 250 ms") from e
         link.log.add("stop", why=f"operator, link lost ({link.lost})")  # (no answer is waited for: the pipe is being dropped)
+
+    # ---- the ESP32-C3 behind the G474 (esp.send, esp.lines: host/machine/realesp.py) ----
+    def esp(self, text: str, wait: float = 0.5) -> dict:
+        """`text` to the ESP32-C3 through the G474, and the lines it answers within `wait` s (realesp.send). Any state: the G474 passes
+        the line on without reading it, and nothing on the motor side changes."""
+        return realesp.send(self.link, text, wait)
+
+    def esp_lines(self, n: int = 20) -> list[dict]:
+        """The ESP's last `n` lines, whenever they came (realesp.recent)."""
+        return realesp.recent(self.link, n)
 
     # ---- the console read (fw.log) ----
     def diag(self, wait: float = 1.0) -> dict:

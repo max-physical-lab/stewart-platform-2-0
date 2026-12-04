@@ -483,6 +483,24 @@
     ]
    },
    "hex": "0304050202010580f9ff280102800103085800"
+  },
+  {
+   "name": "aux",
+   "fields": {
+    "type": "aux",
+    "seq": 12,
+    "text": "rate 50"
+   },
+   "hex": "03050c0b0772617465203530bfb800"
+  },
+  {
+   "name": "auxline",
+   "fields": {
+    "type": "auxline",
+    "seq": 513,
+    "text": "ok rate=50 pad=0"
+   },
+   "hex": "17840102106f6b20726174653d3530207061643d30ace700"
   }
  ]
 }

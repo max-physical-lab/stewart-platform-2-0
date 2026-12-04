@@ -67,9 +67,28 @@ void fw_app_report(fw_app *a) {
     }
 }
 
+typedef char fw_aux_text_is_a_line_body[FW_AUX_TEXT == NMEA_MAX - 4 ? 1 : -1]; /* the longest body nmea_format takes (fw_wire.h, nmea_line.h) */
+
 void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t uart_err) {
     a->aux.uart_err += uart_err;
-    for (size_t i = 0; i < n; i++) fw_aux_rx(&a->aux, now, p[i]);
+    for (size_t i = 0; i < n; i++) {
+        if (fw_aux_rx(&a->aux, now, p[i]) != FW_AUX_LINE) continue;
+        uint8_t out[FW_WIRE_OUT];
+        size_t k = fw_wire_auxline(out, a->aux.up_seq++, a->aux.rx.buf);
+        a->io.usb_write(a->io.ctx, out, k, false); /* (refused when the USB is full: the seq gap tells the host) */
+    }
+}
+
+/* the host's line for the ESP: "" when it went out, else why not */
+static const char *aux_send(fw_app *a, const char *body) {
+    if (!a->io.aux_write) return "no ESP link on this machine";
+    if (!*body) return "an empty line";
+    for (const char *c = body; *c; c++)
+        if (*c < 0x20 || *c > 0x7E || *c == '$' || *c == '*') return "a line body is printable ASCII without $ or *";
+    char line[NMEA_MAX + 8];
+    size_t ln = nmea_format(line, sizeof line, body);
+    if (!ln) return "too long for one line";
+    return a->io.aux_write(a->io.ctx, line, ln) ? "" : "the ESP link's transmit buffer is full";
 }
 
 static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {
@@ -101,6 +120,10 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         bool ok = fw_origin(&a->core, now, m->turns);
         a->ack = m->seq;
         reply(a, m->seq, ok, ok ? "" : a->core.err);
+    } else if (m->type == WT_AUX) {
+        const char *why = aux_send(a, m->aux);
+        a->ack = m->seq;
+        reply(a, m->seq, !*why, why);
     }
 }
 

@@ -7,7 +7,7 @@ Every subcommand is a row's `cli` string: its leading words are the command, its
 only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
 The hub defaults to `dev` (127.0.0.1, deploy/endpoints.json), never to real: a hub that says it is real takes a lease command only when the command
 line says `--hub real` literally. Each command first prints `[KIND device rig=R sha=S]` to stderr. A `lease` verb claims first
-(and renews while it runs); Stop and a script's Stop never claim. """
+(and renews while it runs); Stop and a script's Stop never claim."""
 
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ def _floats(n: int | None):
         if n is not None and len(v) != n:
             raise argparse.ArgumentTypeError(f"{text!r}: {n} comma-separated numbers")
         return v
+
     return parse
 
 
@@ -69,8 +70,7 @@ def _target(text: str) -> float | list[float]:
     return [float(p) for p in parts]
 
 
-TYPES: dict[str, Any] = {"num": float, "int": int, "leg": int, "str": str, "slug": str, "pose": _floats(6), "deg6": _floats(6),
-                         "ma6": _ma6, "legs": _legs, "pose|deg6|num": _target}
+TYPES: dict[str, Any] = {"num": float, "int": int, "leg": int, "str": str, "slug": str, "pose": _floats(6), "deg6": _floats(6), "ma6": _ma6, "legs": _legs, "pose|deg6|num": _target}
 
 
 def params(pairs: list[str]) -> dict:
@@ -115,6 +115,7 @@ def _bounded(conv, a: verbs.Arg):
             if not a.lo <= y <= a.hi:
                 raise argparse.ArgumentTypeError(f"{a.name} {a.lo:g}..{a.hi:g}, not {y:g}")
         return v
+
     return checked
 
 
@@ -186,8 +187,9 @@ def banner(hello: dict) -> str:
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
     a = {x.name: getattr(ns, x.name, None) for x in r.args}  # (c) argparse's dests are computed names: unset ones are None
     body = r.body(a)
-    req = urllib.request.Request(url.rstrip("/") + r.url(a), method="GET" if body is None else "POST",
-                                 data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"})
+    req = urllib.request.Request(
+        url.rstrip("/") + r.url(a), method="GET" if body is None else "POST", data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+    )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = resp.read()
     if (out := a.get("out")) is not None:
@@ -225,7 +227,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "readiness":
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
-    elif kind in ("cal", "calrun", "fw"):  # (they answer: the reply's data is the command's output; fw log: the console text)
+    elif kind in ("cal", "calrun", "fw", "esp"):  # (they answer: the reply's data is the command's output; fw log: the console text)
         print(json.dumps(c.ask(msg, timeout)))
     else:
         c.command(msg)

@@ -1,17 +1,22 @@
 // The ESP32-C3 end of the G474 link (platformio.ini): send `$ESP,<seq>,<up_ms>*HH` on Serial1 (every 20 ms by default), read the
 // G474's `$G474,<seq>*HH` lines, blink the LED on each, and print the counts once a second on the USB serial.
 //
-// Link tests, typed on the USB serial (one command per line; the defaults come back at reset):
-//   rate <hz>    lines per second; 0 = back to back (as fast as the UART takes them)
-//   pad <n>      n filler characters in each line (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits NMEA_MAX
-//   baud <b>     Serial1's baud (both ends must agree: the G474's is BOARD_AUX_BAUD)
-// The report line adds tx_bytes, so a test reads the offered load beside what the G474 counts (HEALTH aux).
+// Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
+// host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
+//   ping         pong <up_ms>
+//   status       tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
+//   rate <hz>    heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
+//   pad <n>      n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
+//   baud <b>     Serial1's baud, USB only (both ends must agree: the G474's is BOARD_AUX_BAUD, fixed at its build)
+// Anything else is answered `? <line>`. The USB also gets a report once a second, with tx_bytes: a link test reads the offered load beside
+// what the G474 counts (HEALTH aux).
 #include <Arduino.h>
 
 #include "nmea_line.h"
 
 static const int PIN_RX = 4, PIN_TX = 10, PIN_LED = 8;  // LED: SuperMini GPIO8, active low
 static const uint32_t REPORT_MS = 1000, BLINK_MS = 30;
+static const size_t BODY = NMEA_MAX - 4;  // a line body's bytes at most (what nmea_format takes; the G474's FW_AUX_TEXT)
 
 static nmea_rx rx;
 static uint32_t seq, g474_seq, last_tx_us, last_report, blink_until, tx_bytes;
@@ -20,18 +25,42 @@ static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_
 static char cmd[40];
 static size_t cmd_n;
 
-static void command(const char *c) {
+// one line to the G474 (the host reads it), checksummed: false if it does not fit a line or the TX buffer has no room for it whole
+static bool link_line(const char *body) {
+    char line[NMEA_MAX + 8];
+    size_t ln = nmea_format(line, sizeof line, body);
+    if (!ln || (size_t)Serial1.availableForWrite() < ln) return false;
+    tx_bytes += ln;
+    Serial1.write((const uint8_t *)line, ln);
+    return true;
+}
+
+// a command `c` and its answer into `out` (cap BODY + 1: a longer answer is cut to one that still fits a line; printable, no `$` or `*`)
+static void command(const char *c, bool from_link, char *out, size_t cap) {
     unsigned long v;
+    if (strcmp(c, "ping") == 0) {
+        snprintf(out, cap, "pong %lu", (unsigned long)millis());
+        return;
+    }
+    if (strcmp(c, "status") == 0) {
+        snprintf(out, cap, "tx=%lu good=%lu bad=%lu g474=%lu", (unsigned long)seq, (unsigned long)rx.good, (unsigned long)rx.bad,
+                 (unsigned long)g474_seq);
+        return;
+    }
     if (sscanf(c, "rate %lu", &v) == 1) rate_hz = v;
     else if (sscanf(c, "pad %lu", &v) == 1) pad = v > NMEA_MAX ? NMEA_MAX : v;
     else if (sscanf(c, "baud %lu", &v) == 1 && v >= 1200) {
+        if (from_link) {
+            snprintf(out, cap, "? baud is USB only (the G474's is fixed at its build)");
+            return;
+        }
         baud = v;
         Serial1.updateBaudRate(baud);
     } else {
-        Serial.printf("? %s (rate <hz>|pad <n>|baud <b>)\n", c);
+        snprintf(out, cap, "? %.40s", c);
         return;
     }
-    Serial.printf("ok rate=%lu pad=%lu baud=%lu\n", (unsigned long)rate_hz, (unsigned long)pad, (unsigned long)baud);
+    snprintf(out, cap, "ok rate=%lu pad=%lu baud=%lu", (unsigned long)rate_hz, (unsigned long)pad, (unsigned long)baud);
 }
 
 static void send_line(uint32_t now) {
@@ -70,16 +99,26 @@ void loop() {
     }
     while (Serial1.available()) {
         unsigned long s;
-        if (nmea_feed(&rx, (char)Serial1.read()) && sscanf(rx.buf, "G474,%lu", &s) == 1) {
+        if (!nmea_feed(&rx, (char)Serial1.read())) continue;
+        if (sscanf(rx.buf, "G474,%lu", &s) == 1) {
             g474_seq = s, g474_seen = true;
             digitalWrite(PIN_LED, LOW);
             blink_until = now + BLINK_MS;
+        } else {  // the host's line, through the G474: answered over the link
+            char ans[BODY + 1];
+            command(rx.buf, true, ans, sizeof ans);
+            if (!link_line(ans)) Serial.printf("! answer to %s not sent (no room)\n", rx.buf);
         }
     }
     while (Serial.available()) {
         char c = (char)Serial.read();
         if (c == '\n' || c == '\r') {
-            if (cmd_n) cmd[cmd_n] = 0, command(cmd);
+            if (cmd_n) {
+                char ans[BODY + 1];
+                cmd[cmd_n] = 0;
+                command(cmd, false, ans, sizeof ans);
+                Serial.println(ans);
+            }
             cmd_n = 0;
         } else if (cmd_n < sizeof cmd - 1) {
             cmd[cmd_n++] = c;

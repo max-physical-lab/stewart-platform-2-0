@@ -51,6 +51,7 @@ typedef struct {
     int nlines;
     char aux[80];                   /* the last line written to the ESP */
     int naux;
+    bool aux_full;                  /* aux_write refuses (its transmit buffer is full) */
 } rig;
 
 static rig r;
@@ -85,21 +86,25 @@ static void can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
     *rec = x->rec[bus];
 }
 
-static void aux_write(void *ctx, const char *p, size_t n) {
+static bool aux_write(void *ctx, const char *p, size_t n) {
     rig *x = ctx;
+    if (x->aux_full) return false;
     if (n < sizeof x->aux) memcpy(x->aux, p, n), x->aux[n] = 0;
     x->naux++;
+    return true;
 }
 
-static void start(fw_reset reset, bool with_console) {
+static void start_link(fw_reset reset, bool with_console, bool with_esp) {
     memset(&r, 0, sizeof r);
     r.accept = true;
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = TEST_FW_ID;
-    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, aux_write};
+    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, with_esp ? aux_write : NULL};
     fw_app_init(&r.a, &cfg, &io, reset, 10.0); /* booted at t = 10 s */
 }
+
+static void start(fw_reset reset, bool with_console) { start_link(reset, with_console, true); }
 
 /* ---- the PC's side: bodies (type first) and their framing, as host/link/wire.py sends them ---- */
 
@@ -135,6 +140,16 @@ static size_t body_config(uint8_t *b, uint16_t seq, const uint8_t *addr) {
     return n;
 }
 
+static size_t body_aux(uint8_t *b, uint16_t seq, const char *text) {
+    size_t n = 0, k = strlen(text);
+    b[n++] = WT_AUX;
+    put16(b + n, seq);
+    n += 2;
+    b[n++] = (uint8_t)k;
+    memcpy(b + n, text, k);
+    return n + k;
+}
+
 static size_t body_origin(uint8_t *b, uint16_t seq) {
     size_t n = 0;
     b[n++] = WT_ORIGIN;
@@ -146,7 +161,7 @@ static size_t body_origin(uint8_t *b, uint16_t seq) {
 
 /* the frame for a body: its CRC-16 (wrong when bad_crc), COBS-coded, closed by 0x00 */
 static size_t host_frame(uint8_t *out, const uint8_t *body, size_t n, bool bad_crc) {
-    uint8_t buf[64];
+    uint8_t buf[96];
     memcpy(buf, body, n);
     uint16_t crc = fw_crc16(body, n);
     buf[n] = (uint8_t)crc ^ (bad_crc ? 0xA5 : 0);
@@ -290,6 +305,52 @@ static void the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second(
     CHECK(good == 1 && strcmp(back.buf, "G474,0") == 0);
 }
 
+static void a_host_line_goes_to_the_esp_checksummed_and_is_answered(void) {
+    uint8_t body[96];
+    start(FW_RESET_POWER, false);
+    send(10.0, body, body_aux(body, 21, "ping"), false);
+    CHECK(r.naux == 1 && strcmp(r.aux, "$ping*10\r\n") == 0 && r.a.ack == 21 && reply_is(0, 21, true, ""));
+    char longest[FW_AUX_TEXT + 1];
+    memset(longest, 'x', FW_AUX_TEXT), longest[FW_AUX_TEXT] = 0;
+    send(10.0, body, body_aux(body, 22, longest), false);       /* the longest body fits one line */
+    CHECK(r.naux == 2 && strlen(r.aux) == FW_AUX_TEXT + 6 && reply_is(1, 22, true, ""));
+    send(10.0, body, body_aux(body, 23, "a$b"), false);         /* a $ would start a line inside the line */
+    send(10.0, body, body_aux(body, 24, ""), false);
+    r.aux_full = true;
+    send(10.0, body, body_aux(body, 25, "ping"), false);
+    CHECK(r.naux == 2 && r.a.ack == 25);
+    CHECK(reply_is(2, 23, false, "a line body is printable ASCII without $ or *") && reply_is(3, 24, false, "an empty line"));
+    CHECK(reply_is(4, 25, false, "the ESP link's transmit buffer is full"));
+    body[3] = FW_AUX_TEXT + 1;                                    /* a body longer than a line is not a frame */
+    uint32_t bad = r.a.de.bad;
+    memset(body + 4, 'x', FW_AUX_TEXT + 1);
+    send(10.0, body, 4 + FW_AUX_TEXT + 1, false);
+    CHECK(r.a.de.bad == bad + 1 && r.nout == 5);
+}
+
+static void a_host_line_is_refused_where_there_is_no_esp_link(void) {
+    uint8_t body[16];
+    start_link(FW_RESET_POWER, false, false);
+    send(10.0, body, body_aux(body, 3, "ping"), false);
+    CHECK(reply_is(0, 3, false, "no ESP link on this machine"));
+}
+
+static void an_esp_line_that_is_not_a_heartbeat_goes_up_with_its_own_count(void) {
+    uint8_t b[FW_WIRE_OUT];
+    size_t n;
+    char line[80];
+    start(FW_RESET_POWER, false);
+    esp_line(10.0, 1);                                            /* a heartbeat: counted, not sent up */
+    CHECK(r.nout == 0);
+    size_t k = nmea_format(line, sizeof line, "pong 123");
+    r.accept = false;                                              /* the USB refuses the first: its seq is spent, the host sees a gap */
+    fw_app_aux_rx(&r.a, 10.01, (const uint8_t *)line, k, 0);
+    r.accept = true;
+    fw_app_aux_rx(&r.a, 10.02, (const uint8_t *)line, k, 0);
+    CHECK(r.nout == 2 && up(1, b, &n) && b[0] == WT_AUXLINE && rd16(b + 1) == 1 && b[3] == 8 && memcmp(b + 4, "pong 123", 8) == 0);
+    CHECK(!r.out[1].droppable && r.a.aux.rx.good == 3 && r.a.aux.rx.bad == 0 && r.a.aux.last_seq == 1);
+}
+
 static void a_power_command_the_core_refuses_is_answered_with_its_reason_and_acked(void) {
     uint8_t body[8], b[FW_WIRE_OUT];
     size_t n;
@@ -402,6 +463,9 @@ void ut_app(void) {
     health_goes_out_every_80_status_ticks_and_is_not_droppable();
     health_up_ms_counts_from_the_boot_on_the_core_clock();
     the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second();
+    a_host_line_goes_to_the_esp_checksummed_and_is_answered();
+    a_host_line_is_refused_where_there_is_no_esp_link();
+    an_esp_line_that_is_not_a_heartbeat_goes_up_with_its_own_count();
     a_power_command_the_core_refuses_is_answered_with_its_reason_and_acked();
     config_with_a_duplicate_address_is_refused_and_no_crc_is_set();
     a_valid_config_is_taken_and_its_crc_reaches_status();

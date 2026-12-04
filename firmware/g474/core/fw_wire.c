@@ -184,6 +184,17 @@ size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *msg) {
     return frame(body, (size_t)(p - body), out);
 }
 
+size_t fw_wire_auxline(uint8_t *out, uint16_t seq, const char *body) {
+    uint8_t buf[FW_MAX_FRAME], *p = buf;
+    size_t n = strlen(body);
+    if (n > FW_AUX_TEXT) n = FW_AUX_TEXT;
+    p = u8(p, WT_AUXLINE);
+    p = u16(p, seq);
+    p = u8(p, (unsigned)n);
+    p = put(p, body, n);
+    return frame(buf, (size_t)(p - buf), out);
+}
+
 /* ---- down ---- */
 void fw_deframer_init(fw_deframer *d) { memset(d, 0, sizeof *d); }
 
@@ -215,6 +226,10 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     } else if (b[0] == WT_ORIGIN && len == 2 + 2 * FW_N) {
         memcpy(&m->seq, p, 2);
         memcpy(m->turns, p + 2, 2 * FW_N);
+    } else if (b[0] == WT_AUX && len >= 3 && p[2] <= FW_AUX_TEXT && len == 3u + p[2]) { /* seq, the body's length, the body */
+        memcpy(&m->seq, p, 2);
+        memcpy(m->aux, p + 3, p[2]);
+        m->aux[p[2]] = 0;
     } else {
         return WT_NONE;
     }
