@@ -203,13 +203,16 @@ def main() -> None:
                 _go(c, np.zeros(6))
                 time.sleep(1.0)
                 c.power("release", timeout=20)
-            esp(c, "imu 0")
             time.sleep(2 * POLL)
         ended += f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
     except BaseException as e:  # (anything raised: the drives stopped and held, a person decides)
         ended = f"stopped: {type(e).__name__}: {e}"
         raise
     finally:
+        try:
+            esp(c, "imu 0")  # (on every way out: a stream left on fills the link's log at 1 kHz)
+        except Exception as e:  # noqa: BLE001 written into the record's end
+            ended += f"; imu 0 not sent: {type(e).__name__}: {e}"
         if ended.startswith("stopped"):
             try:
                 c.power("stop", timeout=10)
