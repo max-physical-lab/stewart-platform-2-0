@@ -5,7 +5,7 @@ outside it is left by its way out: host/safety/guard.py move), planned at `speed
 host/rules/plan.py: T = Tmin / speed) and run as the host's mode `Go` from the tick that installs it. Certified and planned in the certify worker's
 process (host/safety/certify.py: on this process's GIL the tick would be made late by seconds), under what host/served/realscripts.py asks of a start: the
 machine on and its pose known, nothing already running, the lease the page's. The move ends in a Hold at its target the moment its time
-is up (`RealLive._watch`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
+is up (`RealLive.watchdog`), or when its page is gone, a Stop comes, or the machine leaves `on`. While it is certified and planned the frames
 say where that is (`certifying`: {move, mode, stage, percent}, as the simulated way out's): ~0.1 s on felix, seconds for a way out or a
 worker still building."""
 

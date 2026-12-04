@@ -78,7 +78,7 @@ def tilt(ik, q: np.ndarray, axes: np.ndarray, f: np.ndarray) -> float:
 
 def fits(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
     """Every whole-turn choice {−1, 0, +1} on `legs` with its tilt against the IMU's `f` (deg), sorted."""
-    return sorted((tilt(ik, _turned(q, legs, ks), axes, f), ks) for ks in product((-1, 0, 1), repeat=len(legs)))
+    return sorted((tilt(ik, turned(q, legs, ks), axes, f), ks) for ks in product((-1, 0, 1), repeat=len(legs)))
 
 
 def choose(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
@@ -108,7 +108,7 @@ def candidates(table: list[tuple[float, tuple[int, ...]]]) -> list[tuple[int, ..
     return [ks for a, ks in table if a < APART_DEG]
 
 
-def _turned(q: np.ndarray, legs: list[int], ks) -> np.ndarray:
+def turned(q: np.ndarray, legs: list[int], ks) -> np.ndarray:
     out = np.asarray(q, float).copy()
     out[legs] += np.asarray(ks) * TURN
     return out
@@ -136,7 +136,7 @@ def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes:
         best = None
         for d in (-1, 1):
             try:
-                dv = [change(ik, _turned(q, legs, ks), leg, d, axes) for ks in cands]
+                dv = [change(ik, turned(q, legs, ks), leg, d, axes) for ks in cands]
             except ValueError:
                 continue
             sep = min(float(np.linalg.norm(dv[i] - dv[j])) for i in range(len(dv)) for j in range(i))
@@ -161,14 +161,14 @@ def choose_probed(ik, q, legs, cands, probes, axes, df: list[np.ndarray]) -> tup
     choice's combined error (deg, sorted). Refused when none fits within D_OK_DEG or two are closer than D_APART_DEG."""
     table = []
     for ks in cands:
-        qq = _turned(q, legs, ks)
+        qq = turned(q, legs, ks)
         e2 = sum(_misfit(change(ik, qq, leg, d, axes), f) for (leg, d), f in zip(probes, df, strict=True))
         table.append((math.degrees(math.sqrt(e2)), ks))
     table.sort()
     best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
     if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
         raise Refused(f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}")
-    return _turned(q, legs, table[0][1]), table
+    return turned(q, legs, table[0][1]), table
 
 
 class Nudge(Hold):
@@ -265,12 +265,12 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     cands = candidates(table)
     how = "gravity"
     if table[0][0] <= OK_DEG and len(cands) == 1:
-        out = _turned(q, legs, table[0][1])
+        out = turned(q, legs, table[0][1])
     elif table[0][0] <= OK_DEG:
         probes = plan(ik, q, legs, cands, axes)
         df = probe(s, probes, voided)
         _, ptable = choose_probed(ik, q, legs, cands, probes, axes, df)
-        out = _turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
+        out = turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
         table, how = ptable, f"probes {probes}"
     else:
         raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°): {table[:4]}")

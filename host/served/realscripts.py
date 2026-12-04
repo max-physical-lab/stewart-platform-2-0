@@ -10,7 +10,7 @@ the one the real one is given. What a real run is held to, at its start (`start`
   the time) and its way home (Session.way_home) is certified too, both in the certify worker's process (host/safety/certify.py: on this process's
   GIL they made the tick 1-5 ms late for seconds);
 - its scale is within the ladder (`max_scale`: at most RUNG × the largest scale this server session has run to its end, from FIRST_SCALE, up to 1);
-- it is the lease holder's (host/served/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive._watch`), or when its page is
+- it is the lease holder's (host/served/realcmd.py), and ends in a Hold at home the moment it is over (`RealLive.watchdog`), or when its page is
   gone, a Stop comes, or the machine leaves `on`.
 
 Excite(scale, secs, taper) is host/rules/excite.py's stream (the multisine, then big squares, then small ones: docs/bringup.md §3) about

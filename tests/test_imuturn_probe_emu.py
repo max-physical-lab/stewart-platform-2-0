@@ -36,9 +36,9 @@ def mislabelled(tmp_path, monkeypatch):
         legs, ks = next(
             (list(lg), k)
             for lg, k in itertools.chain([((0, 1, 2), (1, 1, -1))], ((lg, k) for lg in itertools.combinations(range(6), 3) for k in itertools.product((-1, 1), repeat=3)))
-            if np.isfinite(T.tilt(ik, T._turned(q, list(lg), k), axes, f)) and len(T.candidates(tab := T.fits(ik, T._turned(q, list(lg), k), list(lg), axes, f))) >= 2 and tab[0][0] <= T.OK_DEG
+            if np.isfinite(T.tilt(ik, T.turned(q, list(lg), k), axes, f)) and len(T.candidates(tab := T.fits(ik, T.turned(q, list(lg), k), list(lg), axes, f))) >= 2 and tab[0][0] <= T.OK_DEG
         )
-        rezero.rezero(s, T._turned(q, legs, ks), legs)  # (the boot's mislabel: the reads a turn off on three legs)
+        rezero.rezero(s, T.turned(q, legs, ks), legs)  # (the boot's mislabel: the reads a turn off on three legs)
         s.machine.zeros_unverified = None  # (a boot's mislabel is no re-zero: c1204a's zeros were verified, only the turns were off)
         gpc = IM.Range(1, 1, 3).g_per_count
 
@@ -46,7 +46,7 @@ def mislabelled(tmp_path, monkeypatch):
             if not text.startswith("imu ") or text in ("imu 0",) or text.startswith("imu cfg"):
                 return {"lines": []}
             now = np.asarray(s.machine.status().q, float) + np.asarray(s.calib.zero_error, float)  # (as labelled now: the re-zero is in the G474's reads)
-            g = T.vertical(ik, T._turned(now, legs, -np.asarray(ks)), axes)
+            g = T.vertical(ik, T.turned(now, legs, -np.asarray(ks)), axes)
             c = np.round(g / gpc).astype(int)
             return {"lines": [{"text": f"imu {c[0]} {c[1]} {c[2]} 0 0 0 0 {1234567 + i:07d}"} for i in range(100)]}
 

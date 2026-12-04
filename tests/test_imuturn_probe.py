@@ -29,7 +29,7 @@ def _ambiguous(ik, axes, pose):
     out = []
     for legs in itertools.combinations(range(6), 3):
         for ks in itertools.product((-1, 1), repeat=3):
-            off = T._turned(q, list(legs), ks)
+            off = T.turned(q, list(legs), ks)
             if not np.isfinite(T.tilt(ik, off, axes, f)):
                 continue
             tab = T.fits(ik, off, list(legs), axes, f)
@@ -39,7 +39,7 @@ def _ambiguous(ik, axes, pose):
 
 
 def _resolve(ik, axes, q, f, legs, ks, df_of):
-    off = T._turned(q, legs, ks)
+    off = T.turned(q, legs, ks)
     cands = T.candidates(T.fits(ik, off, legs, axes, f))
     probes = T.plan(ik, off, legs, cands, axes)
     df = [df_of(q, leg, d) for leg, d in probes]
@@ -63,7 +63,7 @@ def test_the_c1204a_case_gravity_refuses_and_the_probes_resolve(rig):
     f = T.vertical(ik, q, axes)
     legs, ks = [0, 1, 2], (1, 1, -1)
     with pytest.raises(Refused, match="no whole turns fit alone"):
-        T.choose(ik, T._turned(q, legs, ks), legs, axes, f)
+        T.choose(ik, T.turned(q, legs, ks), legs, axes, f)
     out = _resolve(ik, axes, q, f, legs, ks, lambda q_, leg, d: T.change(ik, q_, leg, d, axes))
     assert np.allclose(out, q)
 

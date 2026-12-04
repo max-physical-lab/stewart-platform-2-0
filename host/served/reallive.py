@@ -10,7 +10,7 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
   one kind joins the waiting call of that kind; another kind queues behind the batch, in order, so a power Stop can wait for a running stopScript). A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
   at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session. Inline (only when the
   Stop's thread cannot start, realstops._spawn) the hub waits ~0.7 s at most for a power Stop (REPLY_TIMEOUT + STOP_WAIT_S).
-- the drive and its watchdog (`drive`, `_watch` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
+- the drive and its watchdog (`drive`, `watchdog` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own 250 ms, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
 
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from ..camera.visioncal import VisionCal
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
-WATCH_HZ = 20  # the watchdog (`_watch`) looks this many times a second
+WATCH_HZ = 20  # the watchdog (`watchdog`) looks this many times a second
 RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
@@ -123,7 +123,7 @@ class RealLive:
         self.thread = threading.Thread(target=self.end.guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
         self._others = [
             threading.Thread(target=self.end.guarded(self._commands, "command"), name="real-commands", daemon=True),
-            threading.Thread(target=self.end.guarded(self._watch, "watchdog"), name="real-watch", daemon=True),
+            threading.Thread(target=self.end.guarded(self.watchdog, "watchdog"), name="real-watch", daemon=True),
         ]
 
     # ---- hwc.serve.app.Session ----
@@ -296,7 +296,7 @@ class RealLive:
     @property
     def watchdog_body(self):
         """The watchdog thread's body with its thread guard (what `start` runs on the watchdog thread)."""
-        return self.end.guarded(self._watch, "watchdog")
+        return self.end.guarded(self.watchdog, "watchdog")
 
     def admitted_epoch(self) -> int:
         return self.stops.admitted_epoch(self._cmd.epoch)  # (this thread's command, or the current)
@@ -465,6 +465,6 @@ class RealLive:
     def hold_after(self, end, why: str | None, keep_label: bool) -> None:
         realhold.after(self, end, why, keep_label)
 
-    def _watch(self) -> None:
+    def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):
             realhold.watch(self)

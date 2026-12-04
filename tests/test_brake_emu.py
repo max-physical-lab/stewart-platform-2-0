@@ -104,7 +104,7 @@ def test_a_stop_brings_a_moving_trim_to_rest_within_its_share(emu):
         s.host.cal = np.full(s.host.ik.n, 0.3)  # a far zero error: the trim ramps toward it at its full speed (RAMP) after 50 ms
     s.clock.sleep(0.3)
     with s.runner.lock:
-        assert s.host._trim_v is not None and np.abs(s.host._trim_v).max() > 0.04  # under way at about RAMP
+        assert s.host.trim_speed is not None and np.abs(s.host.trim_speed).max() > 0.04  # under way at about RAMP
     got = _readings(s)
     with s.runner.lock:
         s.host.trim_frozen = True
@@ -112,7 +112,7 @@ def test_a_stop_brings_a_moving_trim_to_rest_within_its_share(emu):
     assert s.runner.failed is None, s.runner.failed
     assert got and max(got) < 10 * A_TRIM, max(got)  # (the instant freeze: ~2,300)
     with s.runner.lock:
-        assert s.host._trim_v is None
+        assert s.host.trim_speed is None
         t1 = s.host.trim.copy()
     s.clock.sleep(0.1)
     with s.runner.lock:

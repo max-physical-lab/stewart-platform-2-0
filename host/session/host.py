@@ -272,6 +272,11 @@ class Host:
         return self.q
 
     @property
+    def trim_speed(self) -> np.ndarray | None:
+        """The trim's speed per crank (rad/s; None: at rest): what a Stop's freeze brings down (host/rules/level.py settle)."""
+        return self._trim_v
+
+    @property
     def trim_frozen(self) -> bool:
         """A Stop froze the trim where it is: kept until a new drive's install (reallive.drive, start_trial, the crank installs) thaws it."""
         return self.freeze.value
