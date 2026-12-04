@@ -1,0 +1,220 @@
+"""The plate IMU's campaign, driven through the hub as a client (host/client): what the IMU sees against the encoders and the camera.
+
+Two parts, each where its parameters are seen (host/cal/imudyn.py):
+- holds: the plate still at poses that tilt (±12°) and turn (yaw ±15°) it both ways, each a camd still (`cal.vision.still`: the
+  encoders and the board's corners at the same exposures) with the IMU's samples over it. Gravity alone: level, sensitivity, bias, and
+  each still's tilt three ways (IMU, encoders, camera).
+- motions: recorded scripts (tapes: each leg's reads with their G474 stamps), per-axis chirps and an all-axis wave and a brown noise
+  under the IMU at its full rate. The rates: the IMU's lag, its mount (the gyro turns about every axis), the frequency response
+  against the encoders; the accelerations: its place on the plate (lever arm).
+All through: the IMU streams (`imu <rate>`), its lines read back from the hub (`esp lines`, the hub keeps AUX_KEEP of them) with their
+arrival on this process's monotonic clock (felix: camd's too), and the hub's link time against it (each frame's host.t), so the
+analysis (host/analysis/imuana.py) maps every sample to the encoders' clock.
+
+Out: <state>/imu/<name>/: header.json (the store, the plan, the IMU's range), imu.jsonl (the ESP's lines: seq, mono, text),
+clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one tape per line), link.json (how it ended).
+
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record NAME [--hub real] [--holds 24] [--seed 1] [--plan]
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME
+
+Ends at home, then pose 0, then released; stopped early (a fault, a refusal), the drives are stopped and held."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from core import paths
+from host.calrun.calreads import store
+from space.scene import home_pose
+
+from .geomrec import _go, _power, _space_refusal, _state
+
+HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
+HOME_EVERY = 6
+SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
+RANGE = (1, 1, 2)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, DLPF 92 Hz (3.9 ms: 1 kHz sampling)
+RATE = 1000  # Hz
+POLL = 0.25  # s between `esp lines` reads: 250 lines a read at 1 kHz, under its 1024 and the hub's AUX_KEEP 16384
+MOTIONS = (  # (script, params): each under the recorder's 2 min
+    ("chirp", {"amp": [0, 0, 0, 4, 0, 0], "f0": 0.2, "f1": 5.0, "secs": 40.0}),
+    ("chirp", {"amp": [0, 0, 0, 0, 4, 0], "f0": 0.2, "f1": 5.0, "secs": 40.0}),
+    ("chirp", {"amp": [0, 0, 0, 0, 0, 5], "f0": 0.2, "f1": 5.0, "secs": 40.0}),
+    ("chirp", {"amp": [8, 0, 0, 0, 0, 0], "f0": 0.2, "f1": 4.0, "secs": 40.0}),
+    ("chirp", {"amp": [0, 8, 0, 0, 0, 0], "f0": 0.2, "f1": 4.0, "secs": 40.0}),
+    ("chirp", {"amp": [0, 0, 5, 0, 0, 0], "f0": 0.2, "f1": 4.0, "secs": 40.0}),
+    ("wave", {"amp": [8, 8, 5, 5, 5, 6], "hz": 1.5, "secs": 60.0, "mix": 3, "seed": 1}),
+    ("brown", {"amp": [8, 8, 5, 5, 5, 6], "fc": 3.0, "secs": 60.0, "seed": 1}),
+)
+
+
+def plan(n: int, seed: int = 1) -> list[dict]:
+    """n holds: home every HOME_EVERY-th, the rest uniform in HOLD_SPAN about home (in random order: no tour)."""
+    rng = np.random.default_rng(seed)
+    h = home_pose()
+    return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * HOLD_SPAN).tolist()} for k in range(n)]
+
+
+def out_dir(name: str) -> Path:
+    return paths.state_dir() / "imu" / name
+
+
+class Tap:
+    """A thread reading the ESP's lines (each new one once, by seq) and the link time against this process's monotonic clock."""
+
+    def __init__(self, c, d: Path):
+        self.c, self.stop, self.err = c, threading.Event(), None
+        self.imu, self.clock = (d / "imu.jsonl").open("a"), (d / "clock.jsonl").open("a")
+        self.last, self.n = -1, 0
+        self.th = threading.Thread(target=self._run, daemon=True)
+
+    def _read(self) -> None:
+        got = self.c.ask({"type": "esp", "action": "lines", "n": 1024}, timeout=5.0)
+        mono = time.monotonic()  # (after the reply: its ages are against the hub's now at the reply, a few ms before)
+        for ln in (got or {}).get("lines", []):
+            if ln["seq"] > self.last or ln["seq"] < self.last - 2**15:  # (a seq that went back far: the link restarted its count)
+                self.imu.write(json.dumps({"seq": ln["seq"], "mono": round(mono - ln["age"], 6), "text": ln["text"]}) + "\n")
+                self.last, self.n = ln["seq"], self.n + 1
+        f = self.c.frame(fresh=True, timeout=2.0)
+        self.clock.write(json.dumps({"mono": round(time.monotonic(), 6), "t": f.get("host", {}).get("t")}) + "\n")
+
+    def _run(self) -> None:
+        while not self.stop.is_set():
+            t0 = time.monotonic()
+            try:
+                self._read()
+            except Exception as e:  # noqa: BLE001 kept for the record's end; the campaign goes on (the lines are kept 16 s)
+                self.err = f"{type(e).__name__}: {e}"
+            self.stop.wait(max(0.0, POLL - (time.monotonic() - t0)))
+
+    def __enter__(self) -> Tap:
+        self.th.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.stop.set()
+        self.th.join(5.0)
+        self.imu.close()
+        self.clock.close()
+
+
+def esp(c, text: str) -> list[str]:
+    """`text` to the ESP; the texts of its lines within 0.5 s (host/machine/realesp.py send)."""
+    got = c.ask({"type": "esp", "action": "send", "text": text, "wait": 0.5}, timeout=5.0) or {}
+    return [ln["text"] for ln in got.get("lines", [])]
+
+
+def holds(c, rows: list[dict], out: Path, log=print) -> str:
+    with out.open("a") as fh:
+        for r in rows:
+            try:
+                _go(c, r["target"])
+            except Exception as e:  # noqa: BLE001 a pose the space does not certify is skipped; anything else ends the record
+                if _space_refusal(e) and not r["home"]:
+                    log(json.dumps({"k": r["k"], "skip": f"{type(e).__name__}: {e}"[:200]}))
+                    continue
+                return f"stopped: {type(e).__name__}: {e}"
+            time.sleep(SETTLE)
+            m0 = time.monotonic()
+            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0)
+            m1 = time.monotonic()
+            if (pw := _power(c)).get("state") != "on":
+                return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
+            fh.write(json.dumps({**r, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n")
+            fh.flush()
+            log(json.dumps({"k": r["k"], "corners": len(st.get("ids", [])) if isinstance(st, dict) else None}))
+    return "done"
+
+
+def motions(c, name: str, out: Path, log=print) -> str:
+    with out.open("a") as fh:
+        for i, (script, params) in enumerate(MOTIONS):
+            tag = f"imu-{name}-{i}"
+            m0 = time.monotonic()
+            try:
+                c.record(tag, script, **params)
+                if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=params["secs"] * 3 + 30):
+                    return f"stopped: {script} {i} did not end"
+                rec = c.wait_recorded(tag, timeout=120.0)
+            except Exception as e:  # noqa: BLE001 ends the campaign, said in its end
+                return f"stopped: {script} {i}: {type(e).__name__}: {e}"
+            fh.write(
+                json.dumps({"i": i, "script": script, "params": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic(), "tape": str(paths.tapes_dir() / f"{tag}.tape.jsonl.gz")}) + "\n"
+            )
+            fh.flush()
+            log(json.dumps({"motion": i, "script": script, "ended": rec.get("ended")}))
+            if _state(c) != "on":
+                return f"stopped: power {json.dumps(_power(c))} after motion {i}"
+    return "done"
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
+    ap.add_argument("step", choices=("record",))
+    ap.add_argument("name")
+    ap.add_argument("--hub", default="real")
+    ap.add_argument("--holds", type=int, default=24)
+    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
+    a = ap.parse_args()
+    rows = plan(a.holds, a.seed)
+    if a.plan:
+        json.dump({"holds": rows, "motions": MOTIONS}, sys.stdout, indent=1)
+        return
+    if not os.environ.get("SP2_STATE_DIR"):
+        raise SystemExit("imurec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real): its store and tapes")
+    from host.client.api import Client  # lazy: defers aiohttp
+    from host.client.cli import hub_url  # lazy: defers aiohttp
+
+    d = out_dir(a.name)
+    if d.exists():
+        raise SystemExit(f"{d}: already recorded (a new name)")
+    c = Client(hub_url(a.hub), who="imurec")
+    c.claim()
+    d.mkdir(parents=True)
+    ok = esp(c, "imu id")
+    cfg = esp(c, "imu cfg {} {} {}".format(*RANGE))
+    header = {"store": store().read(), "holds": rows, "motions": MOTIONS, "range": RANGE, "rate": RATE, "id": ok, "cfg": cfg, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    (d / "header.json").write_text(json.dumps(header, indent=1))
+    ended = "stopped: did not start"
+    try:
+        with Tap(c, d) as tap:
+            esp(c, f"imu {RATE}")
+            if _state(c) != "on":
+                c.power("enable", timeout=20)
+                time.sleep(1.0)
+            log = lambda s: print(s, flush=True)  # noqa: E731
+            ended = holds(c, rows, d / "holds.jsonl", log)
+            if ended == "done":
+                _go(c, home_pose())
+                ended = motions(c, a.name, d / "motions.jsonl", log)
+            if ended == "done":
+                _go(c, home_pose())
+                _go(c, np.zeros(6))
+                time.sleep(1.0)
+                c.power("release", timeout=20)
+            esp(c, "imu 0")
+            time.sleep(2 * POLL)
+        ended += f"; tap: {tap.n} lines" + (f", its last error {tap.err}" if tap.err else "")
+    except BaseException as e:  # (anything raised: the drives stopped and held, a person decides)
+        ended = f"stopped: {type(e).__name__}: {e}"
+        raise
+    finally:
+        if ended.startswith("stopped"):
+            try:
+                c.power("stop", timeout=10)
+            except Exception as e:  # noqa: BLE001 a stop that fails is written into the record's end
+                ended += f"; the stop not confirmed: {type(e).__name__}: {e}"
+        (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
+        print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
+
+
+if __name__ == "__main__":
+    main()
