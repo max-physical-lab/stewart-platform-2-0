@@ -52,6 +52,7 @@ def test_s(golden):
 
 def test_a_shared_golden_is_one_record_compared_on_every_platform(pytester, tmp_path, monkeypatch):
     monkeypatch.setattr(goldens, "DIR", tmp_path / "goldens")
+    monkeypatch.setattr(goldens.float_env, "key", lambda: goldens.float_env.EXACT_ACCELERATE)  # the platform that records
     pytester.makepyfile(test_g=SHARED_TEST)
     r = run(pytester)
     r.assert_outcomes(failed=1)
@@ -65,6 +66,16 @@ def test_a_shared_golden_is_one_record_compared_on_every_platform(pytester, tmp_
     r = run(pytester)
     r.assert_outcomes(failed=1)
     r.stdout.fnmatch_lines(["*differs from the shared golden*"])
+
+
+def test_a_shared_golden_is_not_recorded_where_the_twin_is_not_exact(pytester, tmp_path, monkeypatch):
+    monkeypatch.setattr(goldens, "DIR", tmp_path / "goldens")
+    monkeypatch.setattr(goldens.float_env, "key", lambda: "linux-x86_64-openblas")
+    pytester.makepyfile(test_g=SHARED_TEST)
+    r = run(pytester, "--force-regen")
+    r.assert_outcomes(failed=1)
+    r.stdout.fnmatch_lines(["*recorded only where the kernel's numpy twin is exact*"])
+    assert not list((tmp_path / "goldens").rglob("*.json"))
 
 
 def test_the_users_of_the_fixture_carry_the_marker(box):

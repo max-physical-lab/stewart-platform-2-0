@@ -44,7 +44,8 @@ def path(module: str, name: str, key: str | None = None) -> Path:
 
 @pytest.fixture
 def golden(request):
-    """golden(name, got): got equals this platform's recorded value (--force-regen records it)."""
+    """golden(name, got): got equals this platform's recorded value (--force-regen records it); shared=True: the one value
+    recorded for every platform (--force-regen records it only on mirrors_accelerate())."""
     module = request.module.__name__.rsplit(".", 1)[-1]
     regen = request.config.getoption("--force-regen")
 
@@ -53,6 +54,8 @@ def golden(request):
         where = SHARED if shared else float_env.key()
         p = path(module, name, SHARED if shared else None)
         if regen:
+            if shared and not float_env.mirrors_accelerate():
+                pytest.fail(f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}", pytrace=False)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
             return
