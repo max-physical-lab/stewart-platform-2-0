@@ -74,11 +74,12 @@ def test_plate_frame_turns_and_base_is_gravity(plant):
     R = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])  # a quarter turn about z: x -> y
     E = np.zeros(29)
     from plant.loads import FRAME, W, total
+
     X = np.zeros((NSLOT, 11))
     X[0, :4], X[0, FRAME] = (1, 0, 1, 1), 1
     T = _rows(F=(1.0, 0, 0), M=(0, 0, 0.5))
     assert total(0, X, T, R.ravel(), np.zeros(6), g0.copy(), E, 1e-4)
-    assert np.allclose(E[W:W + 6], [0, 1, 0, 0, 0, 0.5])
+    assert np.allclose(E[W : W + 6], [0, 1, 0, 0, 0, 0.5])
 
 
 def test_the_weight_is_a_body_with_its_weight_and_moment():
@@ -108,9 +109,11 @@ def test_the_kernel_is_the_python_step_with_every_load():
         p.place_ball((10.0, 5.0))
         p.ext.weight(p.m, 0.15, (0.05, 0.02))
     rng = np.random.default_rng(3)
-    plan = [(0, rng.normal(0, 2, (40, 9)), 3, (0.04, 0, 0.043), "world", False, False),
-            (50, rng.normal(0, 1, (30, 9)), 1, (0, 0.05, 0.043), "plate", True, False),
-            (90, rng.normal(0, 0.5, (60, 9)), 5, (0, 0, 0), "world", False, True)]
+    plan = [
+        (0, rng.normal(0, 2, (40, 9)), 3, (0.04, 0, 0.043), "world", False, False),
+        (50, rng.normal(0, 1, (30, 9)), 1, (0, 0.05, 0.043), "plate", True, False),
+        (90, rng.normal(0, 0.5, (60, 9)), 5, (0, 0, 0), "world", False, True),
+    ]
     while ref.s < 1200:
         for s0, rows, k, r, frame, hold, base in plan:
             if ref.s == s0:
@@ -131,8 +134,13 @@ def test_the_kernel_is_the_python_step_with_every_load():
 
 def test_bad_profiles_are_refused_and_a_stale_handle_stops_nothing(plant):
     p, x = plant, plant.ext
-    for bad in (dict(rows=_rows(n=0), k=1), dict(rows=_rows(n=2), k=1.5), dict(rows=_rows(n=2) * np.nan, k=1),
-                dict(rows=_rows(n=2), k=1, point_m=(np.nan, 0, 0)), dict(rows=_rows(n=2), k=1, frame="moon")):
+    for bad in (
+        dict(rows=_rows(n=0), k=1),
+        dict(rows=_rows(n=2), k=1.5),
+        dict(rows=_rows(n=2) * np.nan, k=1),
+        dict(rows=_rows(n=2), k=1, point_m=(np.nan, 0, 0)),
+        dict(rows=_rows(n=2), k=1, frame="moon"),
+    ):
         with pytest.raises(ValueError):
             x.start(p.s, **bad)
     h = x.start(p.s, _rows(F=(1, 0, 0), n=2), 1)
@@ -151,7 +159,8 @@ def test_a_weight_is_the_compiled_body_and_comes_off_to_the_compiled_model():
     p, ref = Plant(None), Plant(None)
     keep = {k: getattr(ref.m, k).copy() for k in dir(ref.m) if isinstance(getattr(ref.m, k, None), np.ndarray)}
     p.ext.weight(p.m, 0.2, (0.07, -0.04))
-    assert p.m.stat.meaninertia != ref.m.stat.meaninertia  # recomputed with the weight
+    # MuJoCo 3.17: mj_setConst no longer refreshes stat.meaninertia (solvers use the inertia trace); the subtree masses it still does
+    assert not np.allclose(p.m.body_subtreemass, ref.m.body_subtreemass)  # recomputed with the weight
     p.ext.weight(p.m, 0.0)
     for k, v in keep.items():
         a = getattr(p.m, k)
@@ -178,6 +187,7 @@ def test_a_ball_in_flight_is_not_touching_under_a_sideways_base_push():
     assert fast.m.opt.gravity[0] == -5.0 and not any(seen)
     # the predicate itself: a velocity change of exactly gravity's (all axes) is no contact; gravity's z alone calls it one
     from plant import hit
+
     g, dt, f = np.array([-5.0, 0.0, -9.81]), 1e-4, np.zeros(6)
     qvel = np.concatenate([[0.0] * 3, g * dt])  # the ball's dofs at o = 3, v_before = f[3:6] = 0
     assert not hit.touched(np.zeros(3), qvel[3:], 0, f, 0.0459, g, dt)

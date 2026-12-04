@@ -16,7 +16,7 @@ world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ 
 ```
 
 - 每腿完整的 6R 鏈，每個運動學剛體都是自己的 MJCF body（CAD 質量；位置與關節點見〈識別後的機器〉）；mount 由一條 site 對 site 的 `weld`（`bolt{i}`：mount 的 `tip{i}` 對頂板的 `up{i}`，6 列，solref `0.001 1` = 2 個步長）鎖在頂板上，就是頂座的螺栓。約束 36 列、nv 42。weld 只在 Rr∥R3（上萬向節 gimbal lock）時退化：動作空間內最近仍差 10.8°，layout home 38.78°（rig.json `home_Rr_vs_R3_deg`）。
-- rod_yoke、fork、mount 各自隨自己的關節轉，每步就是一個 `mj_step`，沒有逐步的 Python，所以模型可以批次：MuJoCo 的批次 API 是 `mujoco.rollout`，本 repo 目前沒有呼叫它；MJX 不行，見〈碰撞〉。
+- rod_yoke、fork、mount 各自隨自己的關節轉，每步就是一個 `mj_step`，沒有逐步的 Python，所以模型可以批次。MuJoCo 3.17.0 的批次 API 有兩個：`mujoco.batch`（`Batch(model, nsim)`，自己的執行緒池，結果與迴圈逐位元相同）與 `mujoco.rollout`（3.17 仍保留）。**本 repo 兩者都不用**：批次靠的是 plant/stepper.py 的 numba 核心在同一個 nogil 函式裡逐步呼叫 `mj_step`（`plant/multirate.py` 用 `mj_forwardSkip`，`plant/gate.py` 用 `mj_geomDistance`，皆經 llvmlite 按符號呼叫 libmujoco）。MJX 不行，見〈碰撞〉。
 - 每個剛體都在 home 位置建立，所以 qpos0 就是閉合的。
 
 ## 慣例
