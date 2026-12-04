@@ -1,0 +1,44 @@
+"""VERSION (twin/buildterms.py) is the twin build's code version: the build record content-hashes its inputs (the STEPs, materials),
+not the Python that turns them into the model, so a code edit is unseen by the judge (#336: a proxy rule change left the built model
+stale but fresh). This pins VERSION with a fingerprint of that code: every repo module twin/build.py imports, transitively
+(source/closure.py), comments, docstrings and annotations out. An edit there fails this until one of:
+  - the built model changes (a proxy rule, a mesh, a mass, the MJCF writer): bump VERSION, rebuild (`npm run build`, ~10 min on
+    felix), then pin the new pair here;
+  - it does not (a refactor, a faster equal computation): pin the new fingerprint with VERSION unchanged, and say why in the
+    commit (a byte-identical rebuild is the proof)."""
+
+SELECTED_BY = ("core/*.py", "source/*.py", "twin/*.py")  # twin/build.py's import closure (53 files on 12-05)
+
+from source import provenance
+from source.closure import code_fingerprint, imports
+from twin.buildterms import VERSION, build_terms
+
+# (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the first term (#336); the build it
+# names is the 12-04 felix build (twin/fat.py's winding-number inside test: stewart.xml and collision.npz byte-identical to the build
+# before it).
+PIN = (1, "5295e3a3c23bf6ce")
+
+
+def test_the_build_is_versioned_with_the_code_it_runs():
+    files = sorted(imports(["twin/build.py"]))
+    got = (VERSION, code_fingerprint(files))
+    assert got == PIN, (
+        f"the twin build's code changed (closure of twin/build.py, {len(files)} files): {PIN} -> {got}. If the built model changes, "
+        "bump VERSION (twin/buildterms.py) and run `npm run build`; either way, pin (VERSION, fingerprint) in tests/test_build_version.py PIN"
+    )
+
+
+def test_the_judge_reads_the_build_version_as_a_term():
+    """The build's freshness check compares VERSION: a record made under another VERSION reads stale."""
+    assert provenance.terms_now("build") == build_terms() == {"version": VERSION}
+
+
+def test_a_build_recorded_under_another_version_is_stale(tmp_path):
+    """The broken variant: a record whose version term differs is refused; the same version is not."""
+    step = tmp_path / "in.step"
+    step.write_text("solid")
+    path = tmp_path / "provenance.json"
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], [step], {"version": VERSION - 1}, path=path)
+    assert provenance.stale("build", terms=build_terms(), path=path) == ["term version"]
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], [step], build_terms(), path=path)
+    assert provenance.stale("build", terms=build_terms(), path=path) == []

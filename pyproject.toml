@@ -203,6 +203,7 @@ strict = [
     "tools/suppression_gate.py",
     "tools/vulture_whitelist.py",
     "twin/__init__.py",
+    "twin/buildterms.py",
     "twin/glb.py",
     "twin/model.py",
     "twin/nbwind.py",

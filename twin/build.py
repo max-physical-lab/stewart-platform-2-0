@@ -35,6 +35,7 @@ from build123d import export_step
 from source import provenance
 
 from . import arm, bearings, crank, gearbox, housing
+from .buildterms import build_terms
 from .catalog import build_catalog
 from .deflection import colliding, write_collision
 from .drawing import PLATE_STEP, drawing, pdf, profile
@@ -74,11 +75,15 @@ def _plain(x):
 def describe(p: Part, entry: dict) -> dict:
     bb = p.solid.bounding_box()
     c = p.solid.center()
-    return {"id": p.id, **entry, "cad_body": p.body, "cad_path": list(p.path),  # the part's own (a replaced hub)
-            "volume": round(p.solid.volume, 1),
-            "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
-            "bbox": [[round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)],
-                     [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)]]}
+    return {
+        "id": p.id,
+        **entry,
+        "cad_body": p.body,
+        "cad_path": list(p.path),  # the part's own (a replaced hub)
+        "volume": round(p.solid.volume, 1),
+        "centroid": [round(c.X, 2), round(c.Y, 2), round(c.Z, 2)],
+        "bbox": [[round(v, 2) for v in (bb.min.X, bb.min.Y, bb.min.Z)], [round(v, 2) for v in (bb.max.X, bb.max.Y, bb.max.Z)]],
+    }
 
 
 def _swap_in(stage: Path, dest: Path) -> None:
@@ -102,16 +107,13 @@ def assemble(step: Path = DEFAULT_STEP) -> tuple:
         names = cad_catalog["parts"]
         if not any(e["name"] == "platform/moving_plate" for e in names.values()):
             raise ValueError("plate design given but the CAD has no platform/moving_plate")
-        parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate"
-                 else p for p in parts]
+        parts = [design_plate(p, design, bolted) if names[p.id]["name"] == "platform/moving_plate" else p for p in parts]
     catalog = build_catalog(parts)
     gear = None
     if GEARBOX_STEP.exists():
         gparts, spec = gearbox.load(GEARBOX_STEP)
         parts = install(parts, catalog, gparts, spec)
-        gear = {"source": GEARBOX_STEP.name, "ratio": spec["ratio"], "stages": [
-            {k: v for k, v in s.items() if k != "teeth"} for s in spec["stages"]],
-            "groups": group_inertia(gparts, spec)}
+        gear = {"source": GEARBOX_STEP.name, "ratio": spec["ratio"], "stages": [{k: v for k, v in s.items() if k != "teeth"} for s in spec["stages"]], "groups": group_inertia(gparts, spec)}
     if gear:
         gear["output_hub_r"] = hub_radius(catalog["legs"][0]["drive"]["supports"])
     built = arm.load(ARM_STEP, parts, catalog) if ARM_STEP.exists() else {}
@@ -148,9 +150,7 @@ def main(argv: list[str]) -> None:
     rig["crank_hub"] = ARM_STEP.name if hub else None  # the extension is in this part
     if gear:
         rig["gearbox"] = gear
-    cat_json = {"source": step.name, "finishes": catalog["finishes"],
-                "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts),
-                                key=lambda e: e["name"])}
+    cat_json = {"source": step.name, "finishes": catalog["finishes"], "parts": sorted((describe(p, catalog["parts"][p.id]) for p in parts), key=lambda e: e["name"])}
     xml, meshes = to_xml(parts, catalog, rig)
     plate_tmp = {PLATE_STEP: PLATE_STEP.with_suffix(".step.tmp"), PLATE_PDF: PLATE_PDF.with_suffix(".pdf.tmp")}
     ASSETS.mkdir(parents=True, exist_ok=True)
@@ -181,10 +181,9 @@ def main(argv: list[str]) -> None:
         for staged in plate_tmp.values():
             staged.unlink(missing_ok=True)
     (ASSETS / "inventory.json").unlink(missing_ok=True)  # superseded by catalog JSON
-    print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, "
-          f"certificates within {coll['eps']:.4f} mm")
+    print(f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, certificates within {coll['eps']:.4f} mm")
     inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS]
-    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs)  # plant/plant.py checks it
+    provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs, build_terms())  # plant/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
 

@@ -54,7 +54,7 @@ def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 
 def build_check(xml: Path) -> None:
     """RuntimeError when the build beside `xml` was made from other inputs (its STEPs, materials): source/provenance.py "build"."""
-    provenance.check("build", path=xml.parent / "provenance.json")
+    provenance.check("build", terms=provenance.terms_now("build"), path=xml.parent / "provenance.json")
 
 
 def built_on(assets: Path) -> str:
