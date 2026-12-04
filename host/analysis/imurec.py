@@ -40,6 +40,7 @@ from .geomrec import _go, _power, _space_refusal, _state
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
 HOME_EVERY = 6
 SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
+HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
 RANGE = (1, 1, 2)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, DLPF 92 Hz (3.9 ms: 1 kHz sampling)
 RATE = 1000  # Hz
 POLL = 0.25  # s between `esp lines` reads: 250 lines a read at 1 kHz, under its 1024 and the hub's AUX_KEEP 16384
@@ -111,7 +112,16 @@ def esp(c, text: str) -> list[str]:
     return [ln["text"] for ln in got.get("lines", [])]
 
 
-def holds(c, rows: list[dict], out: Path, log=print) -> str:
+def read_still(c, secs: float = HOLD_READ) -> dict:
+    """A still without the camera: the encoders' reads (the frames' host.q, the read theta) over `secs`, their mean and spread."""
+    q, end = [], time.monotonic() + secs
+    while time.monotonic() < end:
+        q.append(c.frame(fresh=True, timeout=2.0)["host"]["q"])
+    a = np.array(q, float)
+    return {"q": np.nanmean(a, axis=0).tolist(), "q_sd": np.nanstd(a, axis=0).tolist(), "frames": len(q), "source": "encoders"}
+
+
+def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str:
     with out.open("a") as fh:
         for r in rows:
             try:
@@ -123,7 +133,7 @@ def holds(c, rows: list[dict], out: Path, log=print) -> str:
                 return f"stopped: {type(e).__name__}: {e}"
             time.sleep(SETTLE)
             m0 = time.monotonic()
-            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0)
+            st = c.ask({"type": "cal", "action": "vision.still", "frames": FRAMES}, timeout=15.0) if camera else read_still(c)
             m1 = time.monotonic()
             if (pw := _power(c)).get("state") != "on":
                 return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
@@ -166,6 +176,7 @@ def main() -> None:
     ap.add_argument("--holds", type=int, default=24)
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
+    ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
     a = ap.parse_args()
     rows = plan(a.holds, a.seed)
     if a.plan:
@@ -194,7 +205,7 @@ def main() -> None:
                 c.power("enable", timeout=20)
                 time.sleep(1.0)
             log = lambda s: print(s, flush=True)
-            ended = holds(c, rows, d / "holds.jsonl", log)
+            ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
             if ended == "done":
                 _go(c, home_pose())
                 ended = motions(c, a.name, d / "motions.jsonl", log)
