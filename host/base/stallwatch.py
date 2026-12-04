@@ -15,7 +15,6 @@ import os
 import sys
 import threading
 import time
-import traceback
 from collections.abc import Callable
 
 PERIOD = 0.005  # s between wakes
@@ -26,11 +25,16 @@ FRAMES = 4  # innermost frames kept per thread
 def stacks(skip: int) -> dict:
     """{thread name: [file:line function, innermost last]} of every thread but `skip` (an ident)."""
     names = {t.ident: t.name for t in threading.enumerate()}
-    return {
-        names.get(ident, str(ident)): [f"{os.path.basename(f.filename)}:{f.lineno} {f.name}" for f in traceback.extract_stack(frame)[-FRAMES:]]
-        for ident, frame in sys._current_frames().items()  # (the one stdlib way to read other threads' frames)
-        if ident != skip
-    }
+    out = {}
+    for ident, frame in sys._current_frames().items():  # (the one stdlib way to read other threads' frames)
+        if ident == skip:
+            continue
+        rows, f = [], frame
+        while f is not None and len(rows) < FRAMES:  # (the frames' own fields: no source lines read, which traceback's extract does through linecache)
+            rows.append(f"{os.path.basename(f.f_code.co_filename)}:{f.f_lineno} {f.f_code.co_name}")
+            f = f.f_back
+        out[names.get(ident, str(ident))] = rows[::-1]
+    return out
 
 
 class StallWatch:

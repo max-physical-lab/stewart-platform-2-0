@@ -1,9 +1,12 @@
-"""(1) A real CDC write that stalls 5-8 ms (the write losses seen on the bench: the G474 accepted the bytes 5-8 ms late) is not a dead
-link: the real port's budget rides it out. (2) The run statistics are computed in a worker process, not a thread of the daemon, and the
+"""(1) A real CDC write that stalls 5-8 ms (the write losses seen on the bench: the G474 accepted the bytes 5-8 ms late; here a full pipe drained
+that late) is not a dead link: the real port's budget rides it out. (2) The run statistics are computed in a worker process, not a thread of the daemon, and the
 worker's answer is the in-process fit (the statistics worker was removed with the legs package in 3417ee79)."""
 
 from __future__ import annotations
 
+import os
+import select
+import threading
 import time
 
 import numpy as np
@@ -15,25 +18,39 @@ from host.link import linkio
 
 
 class StallPort:
-    """A pyserial port: a write that the OS takes `stall` seconds late, and pyserial's own timeout (raises past `write_timeout`).
-    `written` holds the bytes that went out."""
+    """A port whose device takes nothing for `stall` s: a full pipe (its fd is what the transport writes) that a reader drains `stall` s
+    after the write begins. `written` holds the bytes that went out."""
 
-    def __init__(self, stall: float, write_timeout: float):
-        self.stall, self.write_timeout = stall, write_timeout
-        self.written: list[bytes] = []
+    def __init__(self, stall: float):
+        self.r, self.fd = os.pipe()
+        os.set_blocking(self.fd, False)
+        os.set_blocking(self.r, False)
+        while True:  # full: the next byte would block
+            try:
+                os.write(self.fd, b"\xff" * 4096)
+            except BlockingIOError:
+                break
+        self.stall, self.written = stall, b""
 
-    def write(self, data: bytes) -> int:
-        time.sleep(self.stall)
-        if self.stall > self.write_timeout:
-            raise TimeoutError("write timeout")
-        self.written.append(bytes(data))
-        return len(data)
+    def drain_later(self) -> threading.Thread:
+        def run() -> None:
+            time.sleep(self.stall)
+            while True:
+                try:
+                    os.read(self.r, 1 << 16)
+                except BlockingIOError:
+                    break
+            time.sleep(0.05)
+            self.written = os.read(self.r, 1 << 16) if select.select([self.r], [], [], 0)[0] else b""
+
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+        return t
 
 
 def _transport(stall: float, budget: float) -> linkio.SerialTransport:
-    tp: linkio.SerialTransport = linkio.SerialTransport.__new__(linkio.SerialTransport)
-    tp._serial = type("S", (), {"SerialException": OSError})  # pyright: ignore[reportAttributeAccessIssue] — test stub for the pyserial module
-    tp.port, tp.device, tp._wrote = StallPort(stall, budget), "/dev/stub", time.monotonic()  # pyright: ignore[reportAttributeAccessIssue] — a stalling stub stands in for serial.Serial
+    tp = linkio.SerialTransport.over(StallPort(stall), "/dev/stub")
+    tp.write_timeout = budget
     return tp
 
 
@@ -67,14 +84,18 @@ def real_write_timeout(monkeypatch) -> float:
 def test_a_5_to_8_ms_stalled_write_on_the_real_port_is_not_a_dead_link(stall, real_write_timeout):
     tp = _transport(stall, real_write_timeout)
     target = b"\x00" * 37  # a TARGET: it goes, late; no LinkClosed
+    t = tp.port.drain_later()  # pyright: ignore[reportAttributeAccessIssue] — the stub port
     tp.write(target)
-    assert tp.port.written == [target]  # pyright: ignore[reportAttributeAccessIssue] — the stub port records what went out
+    t.join(2.0)
+    assert tp.port.written == target  # pyright: ignore[reportAttributeAccessIssue] — the stub port records what went out
 
 
 def test_the_real_port_budget_is_80_ms_and_a_stall_past_it_is_a_dead_link(real_write_timeout):
     assert real_write_timeout == pytest.approx(0.08)
-    with pytest.raises(linkio.LinkClosed):
-        _transport(0.10, real_write_timeout).write(b"\x00")
+    tp = _transport(0.10, real_write_timeout)
+    tp.port.drain_later()  # pyright: ignore[reportAttributeAccessIssue] — the stub port
+    with pytest.raises(linkio.LinkClosed, match="write stuck"):
+        tp.write(b"\x00")
 
 
 def _buf(n: int = 400, delay: int = 10) -> list:

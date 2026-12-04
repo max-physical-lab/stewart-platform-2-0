@@ -287,6 +287,28 @@ def open_serial(device: str, baud: int = 115200, *, timeout: float = 0, write_ti
     return serial.Serial(device, baud, timeout=timeout, write_timeout=write_timeout, exclusive=True)
 
 
+def write_within(fd: int, data, budget: float, name: str) -> None:
+    """All of `data` to `fd`, LinkClosed ("write stuck") once the fd has taken none of what is left for `budget` s. The deadline is judged only
+    by asking the fd: after any wait past it (this thread not run: a process stall, #342) the fd is still asked once with no wait, so bytes it
+    takes then are a late write, not a dead link. A fd that says ready and then would block (a pty under load) is asked again until the deadline."""
+    view = memoryview(data)
+    deadline = time.monotonic() + budget
+    try:
+        while view:
+            _, ready, _ = select.select([], [fd], [], max(deadline - time.monotonic(), 0.0))
+            if not ready:
+                raise LinkClosed(f"{name}: write stuck ({len(view)} of {len(data)} bytes not taken in {1e3 * budget:.0f} ms)")
+            try:
+                view = view[os.write(fd, view) :]
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise LinkClosed(f"{name}: write stuck ({len(view)} of {len(data)} bytes would block past {1e3 * budget:.0f} ms)") from None
+    except LinkClosed:
+        raise
+    except (OSError, ValueError, TypeError) as e:  # (TypeError: a fd of None; ValueError: a negative one)
+        raise LinkClosed(f"{name}: {e}") from e
+
+
 class SerialTransport:
     """A serial/CDC device through pyserial. The baud rate means nothing to a CDC port (USB bulk); a standard one
     keeps macOS from asking the driver for a custom rate (IOSSIOSPEED), which a pty (the emulator) refuses."""
@@ -296,11 +318,11 @@ class SerialTransport:
 
         self._serial = serial
         try:
-            self.port = open_serial(device, baud, timeout=0, write_timeout=write_timeout)
+            self.port = open_serial(device, baud, timeout=0)  # (pyserial's write is not used: write_within below keeps the budget)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
             raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may drive the G474" if busy else str(e))) from e
-        self.device = device
+        self.device, self.write_timeout = device, write_timeout
         self._wrote = time.monotonic()
 
     @classmethod
@@ -310,7 +332,7 @@ class SerialTransport:
         import serial
 
         tp = cls.__new__(cls)
-        tp._serial, tp.port, tp.device, tp._wrote = serial, port, device, time.monotonic()
+        tp._serial, tp.port, tp.device, tp._wrote, tp.write_timeout = serial, port, device, time.monotonic(), REAL_WRITE_TIMEOUT
         return tp
 
     def read(self, timeout: float) -> bytes:
@@ -326,17 +348,17 @@ class SerialTransport:
         return data
 
     def write(self, data: bytes) -> None:
+        """All of `data` on the port's fd (write_within: not pyserial's write, which calls a write that went out a timeout when its thread got
+        back from os.write past the deadline: #342, a 158 ms process stall ended the link while the G474 was still inside its silence budget)."""
         t0 = time.monotonic()
+        fd = self.port.fd
+        if fd is None:  # (pyserial sets None on close: a port closed under the write, #273, a dead link)
+            raise LinkClosed(f"{self.device}: closed under the write")
         try:
-            if self.port.write(data) != len(data):
-                raise LinkClosed(f"{self.device}: short write")
-        except TypeError as e:  # pyserial's write selects on `fd`: None means the port was closed under the write (#273), a dead link. Any other TypeError is a bug
-            if self.port.fd is not None:
-                raise
-            raise LinkClosed(f"{self.device}: closed under the write") from e
-        except (OSError, ValueError, self._serial.SerialException) as e:
+            write_within(fd, data, self.write_timeout, self.device)
+        except LinkClosed as e:
             t1 = time.monotonic()  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
-            raise LinkClosed(f"{self.device}: {e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
+            raise LinkClosed(f"{e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
         self._wrote = time.monotonic()
 
     def close(self) -> None:
@@ -390,18 +412,9 @@ class FdTransport:
                 if done != len(view):
                     raise LinkClosed(f"fd {self.fd}: full")
                 return
-            deadline = time.monotonic() + self.write_timeout
-            while view:
-                left = deadline - time.monotonic()
-                if left <= 0:
-                    raise LinkClosed(f"fd {self.fd}: write stuck")
-                _, ready, _ = select.select([], [self.fd], [], left)
-                if not ready:
-                    raise LinkClosed(f"fd {self.fd}: write stuck")
-                try:
-                    view = view[os.write(self.fd, view) :]
-                except BlockingIOError:
-                    continue  # (writable by select, no room for the write: wait again, within the timeout)
+            write_within(self.fd, data, self.write_timeout, f"fd {self.fd}")
+        except LinkClosed:
+            raise
         except (OSError, ValueError) as e:
             raise LinkClosed(f"fd {self.fd}: {e}") from e
 

@@ -7,7 +7,6 @@ from __future__ import annotations
 import math
 import threading
 import time
-from typing import Any
 
 import numpy as np
 import pytest
@@ -79,23 +78,41 @@ def test_the_real_port_uses_the_real_budget_and_the_emulator_its_own():
     assert "machine.lock_wait = EMU_LOCK_WAIT" in src
 
 
-def test_the_real_port_raises_a_dead_link_when_pyserial_times_out_past_the_budget():
-    """The real port: pyserial raises its timeout when a write cannot finish inside write_timeout (the budget): LinkClosed, a fault."""
-    import time
+def test_a_write_that_went_out_is_no_timeout_when_its_thread_gets_back_late(monkeypatch):
+    """#342: the bytes all went, and the writing thread got back from os.write past the budget (the process was not run: 158 ms on felix,
+    inside the G474's 250 ms silence budget). Not a dead link. pyserial's own write calls that a timeout (it checks its deadline after a
+    write that went out), which is why the real port does not write through it."""
+    import os
+    import tty
 
     import serial
 
     from host.link.linkio import SerialTransport
 
-    class TimingOut:
-        def write(self, data):
-            time.sleep(0.02)
-            raise serial.SerialTimeoutException("write timeout")
+    master, slave = os.openpty()
+    tty.setraw(slave)
+    tp = SerialTransport(os.ttyname(slave), write_timeout=REAL_WRITE_TIMEOUT)
+    real_write = os.write
 
-    tp: Any = SerialTransport.__new__(SerialTransport)  # no device: the port is the stub
-    tp._serial, tp.port, tp.device, tp._wrote = serial, TimingOut(), "/dev/stub", time.monotonic()
-    with pytest.raises(LinkClosed):
-        tp.write(b"\x00")
+    def late(fd, data):
+        n = real_write(fd, data)
+        if fd == tp.port.fd:
+            time.sleep(1.5 * REAL_WRITE_TIMEOUT)  # back from the write after the deadline
+        return n
+
+    try:
+        monkeypatch.setattr(os, "write", late)
+        tp.write(b"abc")  # no LinkClosed
+        assert os.read(master, 16) == b"abc"
+        tp.port.write_timeout = REAL_WRITE_TIMEOUT
+        with pytest.raises(serial.SerialTimeoutException):  # the control: pyserial's write, the same late return
+            tp.port.write(b"def")
+        assert os.read(master, 16) == b"def"  # (and the bytes had gone)
+    finally:
+        monkeypatch.undo()
+        tp.close()
+        for fd in (master, slave):
+            os.close(fd)
 
 
 def _live(pipe: StubPipe) -> RealMachine:

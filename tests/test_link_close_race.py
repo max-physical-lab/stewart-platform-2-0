@@ -6,15 +6,13 @@ pyserial-shaped port closed between its open check and its select), the link (a 
 from __future__ import annotations
 
 import os
-import select
 import threading
 import time
 import tty
-from typing import Any
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
-import serial
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
@@ -22,38 +20,25 @@ from host.link.linkio import Clock, EventLog, LinkClosed, SerialTransport
 from host.machine.realmachine import RealMachine
 
 
-class PySerialLike:
-    """The write of pyserial's serialposix.Serial, step for step (is_open check, os.write on `fd`, then select on `fd` for the write timeout).
-    `between` runs after the open check and before the select: where a close from another thread lands."""
+class ClosedPort:
+    """A pyserial port another thread closed (pyserial sets `fd` None on close)."""
 
-    def __init__(self, between) -> None:
-        self.is_open = True
-        self.fd: Any = os.open(os.devnull, os.O_RDWR)  # (None once closed, as pyserial sets it)
-        self._abort_r, self._abort_w = os.pipe()
-        self.between = between
-
-    def write(self, data: bytes) -> int:
-        if not self.is_open:
-            raise serial.PortNotOpenError()
-        os.write(self.fd, data)
-        self.between()
-        select.select([self._abort_r], [self.fd], [], 0.05)  # fd is None after a close: TypeError inside select
-        return len(data)
-
-    def close(self) -> None:
-        if self.is_open:
-            os.close(self.fd)
-            self.fd, self.is_open = None, False
+    fd = None
 
 
 def test_a_port_closed_under_a_write_is_link_loss_not_a_type_error():
-    """Before the fix: the TypeError from select(..., [None]) escapes SerialTransport.write. After: LinkClosed, the loss path."""
-    holder: dict[str, Any] = {}
-    port = PySerialLike(between=lambda: holder["tp"].port.close())
-    tp = SerialTransport.over(port, "/dev/stub")  # (no device: the port is the stub)
-    holder["tp"] = tp
+    """Before the fix: the TypeError from select(..., [None]) escaped SerialTransport.write. Now: LinkClosed, the loss path."""
+    tp = SerialTransport.over(ClosedPort(), "/dev/stub")  # (no device: the port is the stub)
     with pytest.raises(LinkClosed, match="closed"):
         tp.write(b"\x00" * 8)
+
+
+def test_a_fd_closed_under_the_write_is_link_loss():
+    """The close landed after the fd was read (os.write on a closed fd: EBADF): LinkClosed too."""
+    fd = os.open(os.devnull, os.O_RDWR)
+    os.close(fd)
+    with pytest.raises(LinkClosed):
+        SerialTransport.over(SimpleNamespace(fd=fd), "/dev/stub").write(b"\x00" * 8)
 
 
 @pytest.fixture
