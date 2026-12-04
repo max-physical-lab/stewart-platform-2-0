@@ -100,10 +100,10 @@ main() {
   # a ref here holds it for the fetch, and goes as soon as the fetch is done
   hold=
   if [ "$target_name" = felix ] && git update-ref "refs/runs/$id/out" "$ref" 2>/dev/null; then hold=refs/runs/$id/out; fi
+  fetched=0  # (set -e: the status is taken, so the hold is dropped and the refusal named, whatever the fetch did)
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
-    && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules"
-  fetched=$?
+    && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" || fetched=$?
   [ -z "$hold" ] || git update-ref -d "$hold" 2>/dev/null || :
   [ "$fetched" = 0 ] || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
 
