@@ -6,8 +6,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-void ota_begin();  // at boot: is this image on probation?
+void ota_begin();  // first thing at boot: is this image on probation (then its deadline starts)?
 // an `ota …` or `info` command, or a data line (otaline.h): true if it was one (its answer in out, cap bytes)
 bool ota_command(const char *c, char *out, size_t cap);
-void ota_poll(uint32_t now_ms);  // the probation's deadline
 bool ota_busy();                 // an update is being received

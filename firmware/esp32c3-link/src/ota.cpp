@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
+#include <esp_timer.h>
 
 #include "otaline.h"
 
@@ -17,13 +18,20 @@ extern "C" bool verifyRollbackLater() { return true; }
 
 static const char *slot() { return esp_ota_get_running_partition()->label; }
 
+static void deadline(void *) {
+    if (probation) esp_ota_mark_app_invalid_rollback_and_reboot();  // (does not return)
+}
+
 void ota_begin() {
     esp_ota_img_states_t st;
     probation = esp_ota_get_state_partition(esp_ota_get_running_partition(), &st) == ESP_OK && st == ESP_OTA_IMG_PENDING_VERIFY;
-}
-
-void ota_poll(uint32_t now_ms) {
-    if (probation && now_ms > CONFIRM_MS) esp_ota_mark_app_invalid_rollback_and_reboot();  // (does not return)
+    if (!probation) return;
+    // on the esp_timer task, not the loop: an image whose setup or loop hangs (the loop watchdog starts after setup) still rolls back
+    esp_timer_create_args_t a = {};
+    a.callback = deadline;
+    a.name = "ota_probation";
+    esp_timer_handle_t t;
+    if (esp_timer_create(&a, &t) != ESP_OK || esp_timer_start_once(t, (uint64_t)CONFIRM_MS * 1000ULL) != ESP_OK) deadline(nullptr);
 }
 
 bool ota_busy() { return active; }

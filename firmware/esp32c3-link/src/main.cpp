@@ -96,6 +96,11 @@ static void send_line(uint32_t now) {
 }
 
 void setup() {
+    ota_begin();  // (first: an image on probation has its deadline running before anything else can hang)
+#ifdef OTA_TEST_BOOT  // the rollback's bench test images (platformio.ini env:rollback-crash, env:rollback-hang): never fit to run
+    if (OTA_TEST_BOOT == 1) abort();
+    for (;;) delay(1000);
+#endif
     Serial.begin(115200);
     Serial1.setTxBufferSize(1024);
     Serial1.setRxBufferSize(8192);  // the update's window in flight (host/machine/espflash.py WINDOW) while a flash sector is erased
@@ -103,7 +108,6 @@ void setup() {
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
     imu_begin();
-    ota_begin();
     enableLoopWDT();  // a loop stuck 5 s resets (and an image on probation then rolls back: src/ota.h)
 }
 
@@ -147,7 +151,6 @@ void loop() {
     }
     char imu[BODY + 1];
     if (!ota_busy() && imu_poll(us, imu, sizeof imu)) link_line(imu);  // (a sample with no room is dropped: the stream's lines carry no count)
-    ota_poll(now);
     if (reboot_at && (int32_t)(now - reboot_at) >= 0) {
         Serial1.flush();
         ESP.restart();
