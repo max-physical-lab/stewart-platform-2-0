@@ -1,5 +1,6 @@
 """The two interfaces of one verb table: every row is reachable from the CLI or says why not."""
 
+import base64
 from pathlib import Path
 
 import pytest
@@ -14,10 +15,21 @@ def test_cli_none_has_reason():
         assert (v.cli is None) == bool(v.cli_why), f"{v.name}: a CLI usage or a reason it has none (cli_why), not both"
 
 
-SAMPLE = {"num": ("2.5", 2.5), "int": ("3", 3), "leg": ("1", 1), "str": ("abc", "abc"), "slug": ("ab-1", "ab-1"),
-          "pose": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]), "deg6": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
-          "ma6": ("300", [300] * 6), "legs": ("0,4", [0, 4]), "pose|deg6|num": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
-          "traj": (str(Path(__file__).parent / "fixtures" / "crank_traj_sample.json"), [[0.0] * 6, [1.0] * 6, [2.0] * 6])}
+_BLOB = Path(__file__).parent / "fixtures" / "crank_traj_sample.json"  # (any file: a blob is its bytes)
+SAMPLE = {
+    "num": ("2.5", 2.5),
+    "int": ("3", 3),
+    "leg": ("1", 1),
+    "str": ("abc", "abc"),
+    "slug": ("ab-1", "ab-1"),
+    "pose": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+    "deg6": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+    "ma6": ("300", [300] * 6),
+    "legs": ("0,4", [0, 4]),
+    "pose|deg6|num": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
+    "traj": (str(Path(__file__).parent / "fixtures" / "crank_traj_sample.json"), [[0.0] * 6, [1.0] * 6, [2.0] * 6]),
+    "blob": (str(_BLOB), base64.b64encode(_BLOB.read_bytes()).decode()),
+}
 
 
 def _example(row) -> tuple[list[str], dict]:
@@ -35,6 +47,7 @@ def _example(row) -> tuple[list[str], dict]:
             mid = round((a.lo + a.hi) / 2, 3) if a.type == "num" else int(a.lo)
             return str(mid), mid if a.type != "ma6" else [mid] * 6
         return SAMPLE[a.type]
+
     while i < len(toks):
         t = toks[i]
         if t.startswith("--"):

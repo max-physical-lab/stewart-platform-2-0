@@ -54,6 +54,7 @@ DELIBERATE = {
             SHADOW_ON,
             SHADOW_OFF,
             ("ladder", "status"),
+            ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
             VISION,
             VISION_LIVE,
             VISION_MEASURE,
@@ -66,9 +67,9 @@ DELIBERATE = {
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "cal", "shadow", "ladder", "rec", "runs"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "shadow", "ladder", "rec", "runs"},
         {"sim"},
-    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; shadow; ladder
+    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; shadow; ladder
 }
 
 
@@ -89,7 +90,17 @@ def test_derived_policy_equals_previous_except_listed():
         == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "vision"), ("rec", "end"), ("runs", "list")}
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
-    assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {"readiness", "calrun", "fw", "cal", "shadow", "ladder", "rec", "runs"}  # (no legs type; no rally or return type)
+    assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {
+        "readiness",
+        "calrun",
+        "fw",
+        "cal",
+        "shadow",
+        "ladder",
+        "rec",
+        "runs",
+        "esp",
+    }  # (no legs type; no rally or return type)
 
 
 def test_rows_unique_and_type_level_flags_are_uniform():

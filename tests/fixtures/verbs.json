@@ -359,6 +359,40 @@
   }
  },
  {
+  "verb": "esp.send",
+  "widget": null,
+  "args": {
+   "text": {
+    "type": "str"
+   },
+   "wait": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 5.0
+   }
+  }
+ },
+ {
+  "verb": "esp.flash",
+  "widget": null,
+  "args": {
+   "image": {
+    "type": "blob"
+   }
+  }
+ },
+ {
+  "verb": "esp.lines",
+  "widget": null,
+  "args": {
+   "n": {
+    "type": "int",
+    "lo": 1.0,
+    "hi": 1024.0
+   }
+  }
+ },
+ {
   "verb": "cal.status",
   "widget": "cal-header",
   "args": {}

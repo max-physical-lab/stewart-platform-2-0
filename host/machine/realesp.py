@@ -20,6 +20,28 @@ QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-lin
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 
 
+class Full(ValueError):
+    """The G474's transmit buffer toward the ESP had no room for the line (a burst ahead of the UART): not sent; try again shortly."""
+
+
+FULL = "transmit buffer is full"  # (the G474's refusal: firmware/g474/core/fw_app.c aux_send)
+
+
+def put(link: LinkCore, text: str) -> None:
+    """`text` (a valid line body: wire.aux_body_ok) to the ESP, returned once the G474 has queued it (its REPLY). Full: no room now;
+    ValueError: refused (no ESP link here), or a link that did not take it."""
+    seq = link._next()
+    link._mark_waiting(seq)
+    try:
+        link.write(wire.AuxCmd(seq, text))
+        rep = link._await_reply(seq)
+    except (LinkBusy, LinkClosed, LinkError) as e:
+        link._unmark_waiting(seq)
+        raise ValueError(f"esp: not sent ({e})") from e
+    if not rep.ok:
+        raise (Full if FULL in rep.text else ValueError)(f"esp: {rep.text}")
+
+
 def send(link: LinkCore, text: str, wait: float) -> dict:
     """`text` to the ESP, then its lines for up to `wait` s: {sent, lines: [{t, seq, text}], lost}. `t` is s after our write (the lines
     are taken from then: the reader may file the ESP's answer before this thread has woken from the REPLY).
@@ -28,19 +50,14 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
         raise ValueError(f"esp: wait {wait!r} s: 0 <= wait <= {WAIT_MAX}")
     if not wire.aux_body_ok(text):
         raise ValueError(f"esp: {text!r}: 1-{wire.AUX_TEXT} printable ASCII characters, no $ or *")
-    seq = link._next()
-    link._mark_waiting(seq)
     lost0 = link.stats.get("aux_lost", 0)
     t0 = link.clock.now()
     try:
-        link.write(wire.AuxCmd(seq, text))
-        rep = link._await_reply(seq)
-    except (LinkBusy, LinkClosed, LinkError) as e:
-        link._unmark_waiting(seq)
-        raise ValueError(f"esp: not sent ({e})") from e
-    link.log.add("esp", seq=seq, text=text, ok=rep.ok, why=rep.text)
-    if not rep.ok:
-        raise ValueError(f"esp: {rep.text}")
+        put(link, text)
+    except ValueError as e:
+        link.log.add("esp", text=text, ok=False, why=str(e))
+        raise
+    link.log.add("esp", text=text, ok=True)
     lines = _listen(link, t0, wait)
     return {"sent": text, "lines": lines, "lost": link.stats.get("aux_lost", 0) - lost0}
 

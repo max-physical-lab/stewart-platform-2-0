@@ -25,7 +25,7 @@ ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 POWER_STATES = ("any", "on", "off", "off-or-stopped", "on-or-stopped")  # a row's machine-state need (Verb.power)
-ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec")
+ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec", "blob")  # blob: a file, sent base64
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 
@@ -189,11 +189,11 @@ def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
     ("stopScript: …", "take.gui: …"): the page routes by `widget` and `re` (+`action` where the kind's rows say so), not by the words."""
     v = find(msg)
     code = m.group(1) if (m := CODE.match(message)) else None
-    text = message[m.end():] if m else message
+    text = message[m.end() :] if m else message
     own = (msg.get("type"), msg.get("action")) if isinstance(msg, dict) else (None, None)
     for prefix in (f"{own[0]}.{own[1]}: ", f"{own[0]}: "):
         if own[0] is not None and text.startswith(prefix):
-            text = text[len(prefix):]
+            text = text[len(prefix) :]
             break
     out = _hwc_refusal(msg, text, to, policy_for(kind))
     # the routing keys the page ends its ask by, on every verb that has them: the command's action (hwc names it only for the types of
@@ -215,10 +215,15 @@ def refusal(msg, message: str, to=None, kind: str = REAL) -> dict:
 def policy_for(kind: str) -> Policy:
     """hwc's Policy for this kind, derived from the rows that exist on it."""
     vs = on(kind)
-    return Policy(urgent=frozenset(v.key for v in vs if v.urgent), coalesced=frozenset(v.type for v in vs if v.coalesced),
-                  drives=frozenset(v.type for v in vs if v.drives), free=frozenset(v.key for v in vs if v.lease == "free"),
-                  pausing=frozenset(v.key for v in vs if v.pausing), with_action=with_action() & {v.type for v in vs},
-                  refusal_action=frozenset(v.type for v in vs if v.route_by_action))
+    return Policy(
+        urgent=frozenset(v.key for v in vs if v.urgent),
+        coalesced=frozenset(v.type for v in vs if v.coalesced),
+        drives=frozenset(v.type for v in vs if v.drives),
+        free=frozenset(v.key for v in vs if v.lease == "free"),
+        pausing=frozenset(v.key for v in vs if v.pausing),
+        with_action=with_action() & {v.type for v in vs},
+        refusal_action=frozenset(v.type for v in vs if v.route_by_action),
+    )
 
 
 def on(kind: str) -> tuple[Verb, ...]:
@@ -244,23 +249,38 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     """hello.verbs: the rows on this kind and rig, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
     `choices` (additive) is an enum argument's values, by name (its one list, host/*.py), so a page offers exactly what the host takes."""
-    return [{"type": v.type, "action": v.action, "lease": v.lease, "urgent": v.urgent, "widget": v.widget, "cli": v.cli,
-             "drives": v.drives, "pausedOk": v.paused_ok, "stopNow": v.stop_now, "stop": v.stop, "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
-             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args}, "summary": v.summary,
-             **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
-             **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
-             **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
-             **({"valueDefaults": _value_defaults(v)} if v.value_defaults else {}),
+    return [
+        {
+            "type": v.type,
+            "action": v.action,
+            "lease": v.lease,
+            "urgent": v.urgent,
+            "widget": v.widget,
+            "cli": v.cli,
+            "drives": v.drives,
+            "pausedOk": v.paused_ok,
+            "stopNow": v.stop_now,
+            "stop": v.stop,
+            "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
+            "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args},
+            "summary": v.summary,
+            **({"bounds": {a.name: [a.lo, a.hi] for a in v.args if a.lo is not None}} if any(a.lo is not None for a in v.args) else {}),
+            **({"defaults": {a.name: a.default for a in v.args if a.default is not None}} if any(a.default is not None for a in v.args) else {}),
+            **({"choices": {a.name: list(a.choices()) for a in v.args if a.source is not None}} if any(a.source for a in v.args) else {}),
+            **({"valueDefaults": _value_defaults(v)} if v.value_defaults else {}),
             **({"open": True} if v.open_args else {}),
-            **({"guiOnly": list(v.gui_only)} if v.gui_only else {})}
-            for v in on(kind) if rig in v.rigs]
+            **({"guiOnly": list(v.gui_only)} if v.gui_only else {}),
+        }
+        for v in on(kind)
+        if rig in v.rigs
+    ]
 
 
 def with_value_defaults(v: Verb | None, msg: dict) -> dict:
     """msg with the row's value defaults filled where it leaves the arg out (the page does the same: web/control/verbmsg.js). One source
     for both: the CLI's `mode balance` gets the trial seconds the page's Balance press gets."""
     out = dict(msg)
-    for enum, value, arg, dflt in (v.value_defaults if v else ()):
+    for enum, value, arg, dflt in v.value_defaults if v else ():
         if out.get(enum) == value and arg not in out:
             out[arg] = dflt
     return out

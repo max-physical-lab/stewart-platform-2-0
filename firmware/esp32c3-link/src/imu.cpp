@@ -1,0 +1,94 @@
+// The MPU6050 (src/imu.h). Register map: InvenSense MPU-6000/6050 Register Map rev 4.2 (PWR_MGMT_1 0x6B, CONFIG 0x1A, GYRO_CONFIG 0x1B,
+// ACCEL_CONFIG 0x1C, ACCEL_XOUT_H 0x3B..GYRO_ZOUT_L 0x48, WHO_AMI 0x75 = 0x68).
+#include "imu.h"
+
+#include <Arduino.h>
+#include <Wire.h>
+
+static const int PIN_SDA = 21, PIN_SCL = 0;  // (GPIO21 is also the ROM's boot-log TX: it toggles at reset only)
+static const uint8_t MPU = 0x68;
+static const uint32_t RATE_MAX = 500;  // samples/s a stream may ask: a sample is 14 bytes at 400 kHz (~0.4 ms) and a ~50-byte line
+static uint32_t rate_hz, next_us;
+static uint8_t afs, gfs, dlpf;  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)
+
+static bool put(uint8_t reg, uint8_t v) {
+    Wire.beginTransmission(MPU);
+    Wire.write(reg);
+    Wire.write(v);
+    return Wire.endTransmission() == 0;
+}
+
+static int get(uint8_t reg, uint8_t *b, uint8_t n) {  // 0, or an error word
+    Wire.beginTransmission(MPU);
+    Wire.write(reg);
+    if (Wire.endTransmission(false) != 0) return 1;
+    if (Wire.requestFrom(MPU, n) != n) return 2;
+    for (uint8_t i = 0; i < n; i++) b[i] = (uint8_t)Wire.read();
+    return 0;
+}
+
+// awake with the ranges asked (a power-cycle of the sensor alone puts it back asleep at ±2 g, ±250 dps: each sample sets them again)
+static bool wake() { return put(0x6B, 0x01) && put(0x1A, dlpf) && put(0x1B, (uint8_t)(gfs << 3)) && put(0x1C, (uint8_t)(afs << 3)); }
+
+static void sample(char *out, size_t cap) {
+    uint8_t b[14];
+    if (!wake()) {
+        snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
+        return;
+    }
+    if (get(0x3B, b, 14)) {
+        snprintf(out, cap, "imu none (short read)");
+        return;
+    }
+    int16_t v[7];
+    for (int i = 0; i < 7; i++) v[i] = (int16_t)((b[2 * i] << 8) | b[2 * i + 1]);
+    snprintf(out, cap, "imu %d %d %d %d %d %d %d", v[0], v[1], v[2], v[4], v[5], v[6], v[3]);
+}
+
+void imu_begin() {
+    Wire.begin(PIN_SDA, PIN_SCL, 400000);
+    Wire.setTimeOut(5);  // ms: a stuck bus costs the link loop at most this
+}
+
+void imu_stop() { rate_hz = 0; }
+
+bool imu_command(const char *c, char *out, size_t cap) {
+    unsigned long hz, a, g, f;
+    if (strcmp(c, "imu") == 0) {
+        sample(out, cap);
+    } else if (strcmp(c, "imu id") == 0) {
+        uint8_t who = 0;
+        if (get(0x75, &who, 1)) snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
+        else snprintf(out, cap, "imu id 0x%02x%s", who, who == 0x68 ? " mpu6050" : " (not an mpu6050)");
+    } else if (sscanf(c, "imu cfg %lu %lu %lu", &a, &g, &f) == 3) {
+        if (a > 3 || g > 3 || f > 6) {
+            snprintf(out, cap, "? imu cfg <accel 0-3> <gyro 0-3> <dlpf 0-6>");
+        } else {
+            afs = (uint8_t)a, gfs = (uint8_t)g, dlpf = (uint8_t)f;
+            if (!wake()) snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
+            else snprintf(out, cap, "ok imu accel=%dg gyro=%ddps dlpf=%u", 2 << afs, 250 << gfs, dlpf);
+        }
+    } else if (sscanf(c, "imu %lu", &hz) == 1) {
+        rate_hz = hz > RATE_MAX ? RATE_MAX : hz;
+        next_us = micros();
+        snprintf(out, cap, "ok imu rate=%lu", (unsigned long)rate_hz);
+    } else if (strcmp(c, "i2c scan") == 0) {
+        int n = snprintf(out, cap, "i2c");
+        for (uint8_t a7 = 0x08; a7 < 0x78 && n > 0 && (size_t)n + 4 < cap; a7++) {
+            Wire.beginTransmission(a7);
+            if (Wire.endTransmission() == 0) n += snprintf(out + n, cap - n, " %02x", a7);
+        }
+        if (n == 3) snprintf(out, cap, "i2c none");
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool imu_poll(uint32_t now_us, char *out, size_t cap) {
+    if (!rate_hz || (int32_t)(now_us - next_us) < 0) return false;
+    next_us += 1000000UL / rate_hz;
+    if ((int32_t)(now_us - next_us) > 100000) next_us = now_us;  // (behind by a stall, a flash write: no burst to catch up)
+    sample(out, cap);
+    return true;
+}

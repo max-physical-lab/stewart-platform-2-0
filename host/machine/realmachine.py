@@ -27,7 +27,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import realdiag, realesp
+from host.machine import espflash, realdiag, realesp
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -378,6 +378,10 @@ class RealMachine:
         """`text` to the ESP32-C3 through the G474, and the lines it answers within `wait` s (realesp.send). Any state: the G474 passes
         the line on without reading it, and nothing on the motor side changes."""
         return realesp.send(self.link, text, wait)
+
+    def esp_flash(self, image: bytes) -> dict:
+        """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""
+        return espflash.flash(self.link, image)
 
     def esp_lines(self, n: int = 20) -> list[dict]:
         """The ESP's last `n` lines, whenever they came (realesp.recent)."""

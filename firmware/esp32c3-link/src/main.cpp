@@ -3,23 +3,28 @@
 //
 // Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
 // host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
-//   ping         pong <up_ms>
-//   status       tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
-//   rate <hz>    heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
-//   pad <n>      n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
-//   baud <b>     Serial1's baud, USB only (both ends must agree: the G474's is BOARD_AUX_BAUD, fixed at its build)
-//   imu          the MPU6050 on I2C (SDA GPIO21, SCL GPIO0, address 0x68), raw counts: `imu ax ay az gx gy gz t` (±2 g, ±250 dps:
-//                16384 /g, 131 /dps; t/340+36.53 = degC), or `imu none <why>` when it does not answer
+//   ping           pong <up_ms>
+//   status         tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
+//   rate <hz>      heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
+//   pad <n>        n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
+//   baud <b>       Serial1's baud, USB only (both ends must agree: the G474's is BOARD_AUX_BAUD, fixed at its build)
+//   reboot         `rebooting`, then a restart
+//   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
+//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t` (t/340 + 36.53 = degC; the scales: imu cfg), or `imu none (…)`
+//   imu <hz>       a stream of those lines to the link (0 stops; at most 500)
+//   imu cfg <a> <g> <dlpf>  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), filter 0-6
+//   imu id         its WHO_AM_I        i2c scan   the addresses that acknowledge
+//   ota begin <size> <md5> · D<off><base64> · ota end · ota abort · ota confirm · ota status   a firmware update (src/ota.h)
 // Anything else is answered `? <line>`. The USB also gets a report once a second, with tx_bytes: a link test reads the offered load beside
 // what the G474 counts (HEALTH aux).
 #include <Arduino.h>
-#include <Wire.h>
+
+#include "imu.h"
+#include "ota.h"
 
 #include "nmea_line.h"
 
 static const int PIN_RX = 4, PIN_TX = 10, PIN_LED = 8;  // LED: SuperMini GPIO8, active low
-static const int PIN_SDA = 21, PIN_SCL = 0;                // the MPU6050 (GPIO21 is also the ROM's boot-log TX: it toggles at reset only)
-static const uint8_t MPU = 0x68;                           // AD0 low
 static const uint32_t REPORT_MS = 1000, BLINK_MS = 30;
 static const size_t BODY = NMEA_MAX - 4;  // a line body's bytes at most (what nmea_format takes; the G474's FW_AUX_TEXT)
 
@@ -27,7 +32,8 @@ static nmea_rx rx;
 static uint32_t seq, g474_seq, last_tx_us, last_report, blink_until, tx_bytes;
 static bool g474_seen;
 static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_BAUD (firmware/g474/include/board.h)
-static char cmd[40];
+static char cmd[BODY + 1];
+static uint32_t reboot_at;  // 0: none due
 static size_t cmd_n;
 
 // one line to the G474 (the host reads it), checksummed: false if it does not fit a line or the TX buffer has no room for it whole
@@ -38,33 +44,6 @@ static bool link_line(const char *body) {
     tx_bytes += ln;
     Serial1.write((const uint8_t *)line, ln);
     return true;
-}
-
-// one register write to the MPU6050: false when it does not acknowledge
-static bool mpu_put(uint8_t reg, uint8_t v) {
-    Wire.beginTransmission(MPU);
-    Wire.write(reg);
-    Wire.write(v);
-    return Wire.endTransmission() == 0;
-}
-
-// the MPU6050's raw sample into `out` (woken first: it powers up asleep, and a power-cycle of the sensor alone sends it back to sleep)
-static void imu_read(char *out, size_t cap) {
-    uint8_t b[14];
-    if (!mpu_put(0x6B, 0x01)) {  // PWR_MGMT_1: awake, clock from the X gyro
-        snprintf(out, cap, "imu none (no ack at 0x%02x)", MPU);
-        return;
-    }
-    Wire.beginTransmission(MPU);
-    Wire.write(0x3B);  // ACCEL_XOUT_H: accel xyz, temperature, gyro xyz, big-endian
-    if (Wire.endTransmission(false) != 0 || Wire.requestFrom(MPU, (uint8_t)14) != 14) {
-        snprintf(out, cap, "imu none (short read)");
-        return;
-    }
-    for (uint8_t &x : b) x = (uint8_t)Wire.read();
-    int16_t v[7];
-    for (int i = 0; i < 7; i++) v[i] = (int16_t)((b[2 * i] << 8) | b[2 * i + 1]);
-    snprintf(out, cap, "imu %d %d %d %d %d %d %d", v[0], v[1], v[2], v[4], v[5], v[6], v[3]);
 }
 
 // a command `c` and its answer into `out` (cap BODY + 1: a longer answer is cut to one that still fits a line; printable, no `$` or `*`)
@@ -79,8 +58,10 @@ static void command(const char *c, bool from_link, char *out, size_t cap) {
                  (unsigned long)g474_seq);
         return;
     }
-    if (strcmp(c, "imu") == 0) {
-        imu_read(out, cap);
+    if (imu_command(c, out, cap) || ota_command(c, out, cap)) return;
+    if (strcmp(c, "reboot") == 0) {
+        snprintf(out, cap, "rebooting");
+        reboot_at = millis() + 20;  // (the answer goes out first)
         return;
     }
     if (sscanf(c, "rate %lu", &v) == 1) rate_hz = v;
@@ -117,11 +98,13 @@ static void send_line(uint32_t now) {
 void setup() {
     Serial.begin(115200);
     Serial1.setTxBufferSize(1024);
+    Serial1.setRxBufferSize(8192);  // the update's window in flight (host/machine/espflash.py WINDOW) while a flash sector is erased
     Serial1.begin(baud, SERIAL_8N1, PIN_RX, PIN_TX);
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
-    Wire.begin(PIN_SDA, PIN_SCL, 400000);
-    Wire.setTimeOut(5);  // ms: a stuck bus costs the link loop at most this
+    imu_begin();
+    ota_begin();
+    enableLoopWDT();  // a loop stuck 5 s resets (and an image on probation then rolls back: src/ota.h)
 }
 
 void loop() {
@@ -161,6 +144,13 @@ void loop() {
         } else if (cmd_n < sizeof cmd - 1) {
             cmd[cmd_n++] = c;
         }
+    }
+    char imu[BODY + 1];
+    if (!ota_busy() && imu_poll(us, imu, sizeof imu)) link_line(imu);  // (a sample with no room is dropped: the stream's lines carry no count)
+    ota_poll(now);
+    if (reboot_at && (int32_t)(now - reboot_at) >= 0) {
+        Serial1.flush();
+        ESP.restart();
     }
     if ((int32_t)(now - blink_until) >= 0) digitalWrite(PIN_LED, HIGH);
     if (now - last_report >= REPORT_MS) {

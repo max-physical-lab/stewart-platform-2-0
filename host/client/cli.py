@@ -12,6 +12,7 @@ line says `--hub real` literally. Each command first prints `[KIND device rig=R 
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import re
 import sys
@@ -92,6 +93,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
     elif a.type == "bool":
         sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
+    elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
+        sp.add_argument(a.name, metavar="FILE", type=lambda f: base64.b64encode(open(f, "rb").read()).decode())
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
     else:
@@ -149,6 +152,9 @@ def parser() -> argparse.ArgumentParser:
         for a in row.args:
             _add(sp, a)
     return ap
+
+
+ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
 def message(ns: argparse.Namespace) -> dict:
@@ -231,7 +237,8 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
         from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
         label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
-        print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, timeout))))
+        wait = max(timeout, ESP_FLASH_S) if msg.get("action") == "flash" else timeout
+        print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
     else:
         c.command(msg)
 

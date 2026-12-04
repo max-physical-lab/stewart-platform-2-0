@@ -11,6 +11,9 @@ REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are ho
 
 from __future__ import annotations
 
+import base64
+import binascii
+
 from host.calrun import calhandlers, calrecord
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
@@ -91,10 +94,17 @@ def fw_log(live, page, msg: dict) -> None:
 
 
 def esp(live, page, msg: dict) -> None:
-    """esp.send / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, host/machine/realesp.py); a refusal is a ValueError."""
+    """esp.send / esp.flash / esp.lines: the ESP32-C3 behind the G474 (RealMachine.esp, esp_flash: host/machine/realesp.py, espflash.py);
+    a refusal is a ValueError."""
     m = live.session.machine
     if msg.get("action") == "send":
         got = m.esp(str(msg.get("text", "")), float(msg.get("wait", 0.5)))
+    elif msg.get("action") == "flash":
+        try:
+            image = base64.b64decode(str(msg.get("image", "")), validate=True)
+        except binascii.Error as e:
+            raise ValueError(f"esp flash: the image is not base64 ({e})") from e
+        got = m.esp_flash(image)
     else:
         got = {"lines": m.esp_lines(int(msg.get("n", 20)))}
     live._out({"type": "esp", "to": page, "id": msg.get("id"), "ok": True, "data": got})

@@ -56,6 +56,9 @@ class AbsentMachine:
     def esp(self, text: str, wait: float = 0.5) -> dict:
         raise ValueError(f"no_device: {self.why}")
 
+    def esp_flash(self, image: bytes) -> dict:
+        raise ValueError(f"no_device: {self.why}")
+
     def esp_lines(self, n: int = 20) -> list[dict]:
         return []
 
