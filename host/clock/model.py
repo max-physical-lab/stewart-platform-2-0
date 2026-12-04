@@ -65,7 +65,8 @@ class ClockModel:
         else:
             self.off = min(self.off + self.rise * (sent - self._ping_t), d)
         self._ping_t = sent
-        if not self.sample(back, dev):  # (its time already taken as a one-way sample: the reader filed the answer first)
+        stale = self.now - self.rebase < dev <= self.now  # (the answer already taken as a one-way sample, and perhaps later ones: once)
+        if stale or not self.sample(back, dev):
             self._theta()
         return True
 

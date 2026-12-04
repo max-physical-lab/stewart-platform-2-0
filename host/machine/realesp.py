@@ -5,8 +5,8 @@ not its heartbeat (AUXLINE), unread. What the lines mean is the ESP's (firmware/
 answer is "the lines that came after ours": `wait` bounds how long we listen, and the listening ends QUIET s after the last line once one
 has come (a command answers with one line at once; a stream keeps coming until `wait`).
 
-The ESP's clock (`Heard`, the link's `on_aux`): its `imu` lines carry their sample's micros() mod 1 s and its `pong` its millis() and
-micros() mod 1 s (firmware/esp32c3-link/src/main.cpp); each goes to the session host's LatencyMeter (host/clock/latency.py) as an "esp"
+The ESP's clock (`Heard`, the link's `on_aux`): its `imu` lines carry their sample's time (10 µs units mod 100 s) and its `pong` its
+µs since boot (firmware/esp32c3-link/src/main.cpp); each goes to the session host's LatencyMeter (host/clock/latency.py) as an "esp"
 sample, and a ping `send` wrote, answered by a pong, as a ping (the downlink: absolute latencies).
 """
 
@@ -110,61 +110,44 @@ def recent(link: LinkCore, n: int) -> list[dict]:
 
 
 class Heard:
-    """The ESP's stamped lines into a LatencyMeter, as the link's reader files them (`on_aux`). An `imu` line's stamp is micros() mod 1 s:
-    unwrapped to the ESP's seconds near the last stamp, carried by the host time since (its lines come ms apart; a gap of UNWRAP s or
-    more is unwrapped by the ESP's clock map instead). A `pong`'s millis() places it whole (its micros() for the fraction)."""
+    """The ESP's stamped lines into a LatencyMeter, as the link's reader files them (`on_aux`). An `imu` line's stamp is the ESP's clock
+    in 10 µs units mod 100 s (firmware/esp32c3-link/src/imu.cpp): placed in the 100 s nearest the ESP's time at its arrival by the clock's
+    map (a line is never 50 s late), or, before any map, as it is (an ESP up under 100 s: its time; later, its time less whole 100 s,
+    which the first pong's whole time moves the least past at once). A `pong` carries the ESP's µs since boot, whole. `boot` (sent at
+    every start) and `rebooting` begin the ESP's clock anew: its map is dropped."""
 
-    UNWRAP = 0.4  # s: a host gap under which the stamp is placed from the last one (under half the 1 s wrap, with room for jitter)
+    WRAP = 100.0  # s: the imu stamp's range
+    REBASE = WRAP / 2  # s: the ESP's clock map's rebase. Its restarts are told (`boot`), so a late line is latency up to half the stamp's
+    # range, not a restart: the G474's 1 s (fw_cfg.h PLAY_REBASE) would take a reader's 1.2 s stall for one and zero its latencies
 
     def __init__(self, meter):
         self.meter = meter
-        self.last: tuple[float, float] | None = None  # (host s, ESP s) of the last stamped line
+        meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:
         f = m.text.split() or [""]
+        if f[0] in ("boot", "rebooting"):
+            self.meter.reset("esp", self.REBASE)
+            return
         if f[0] == "imu" and len(f) == 9:
-            esp = self._unwrap(now, _us(f[8]))
-            stream = "imu"
-        elif f[0] == "pong" and len(f) == 3:
-            esp = _whole(f[1], f[2])
-            stream = "pong"
-        else:
-            return
-        if math.isnan(esp):
-            return
-        self.last = (now, esp)
-        self.meter.heard(stream, "esp", esp, now, lost=lost)
-
-    def _unwrap(self, now: float, frac: float) -> float:
-        if math.isnan(frac):
-            return math.nan
-        if self.last is not None and now - self.last[0] < self.UNWRAP:
-            near = self.last[1] + (now - self.last[0])
-        else:
-            m = self.meter.model("esp")
-            if math.isnan(m.up):
-                return frac  # (no map yet: this line begins the ESP's seconds; a pong's whole time moves the least at once)
-            near = m.local(now)
-        return frac + round(near - frac)
+            frac = _ticks(f[8])
+            if math.isnan(frac):
+                return
+            near = self.meter.local("esp", now)
+            esp = frac if math.isnan(near) else frac + self.WRAP * round((near - frac) / self.WRAP)
+            self.meter.heard("imu", "esp", esp, now, lost=lost)
+        elif f[0] == "pong" and len(f) == 2 and f[1].isdigit():
+            self.meter.heard("pong", "esp", int(f[1]) * 1e-6, now, lost=lost)
 
     def pong(self, sent: float, got: list) -> None:
         """A ping written at `sent` and the lines after it: the first pong is its answer (one ping is answered at once)."""
         for t, m in got:
             f = m.text.split() or [""]
-            if f[0] == "pong" and len(f) == 3:
-                if not math.isnan(esp := _whole(f[1], f[2])):
-                    self.meter.ping("esp", sent, esp, t)
+            if f[0] == "pong" and len(f) == 2 and f[1].isdigit():
+                self.meter.ping("esp", sent, int(f[1]) * 1e-6, t)
                 return
 
 
-def _us(text: str) -> float:
-    """micros() mod 1 s as the line prints it (6 digits): s, NaN if not a number below 10⁶."""
-    return int(text) * 1e-6 if text.isdigit() and int(text) < 1_000_000 else math.nan
-
-
-def _whole(ms: str, us: str) -> float:
-    """The ESP's s from millis() (whole) and micros() mod 1 s (the fraction), read a few µs apart: the second the millis put it in."""
-    frac = _us(us)
-    if math.isnan(frac) or not ms.isdigit():
-        return math.nan
-    return frac + round(int(ms) * 1e-3 - frac)
+def _ticks(text: str) -> float:
+    """An imu stamp (10 µs units, 7 digits) in s; NaN if it is not one."""
+    return int(text) * 1e-5 if len(text) == 7 and text.isdigit() else math.nan

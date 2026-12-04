@@ -75,6 +75,18 @@ class LatencyMeter:
     def model(self, dev: str) -> ClockModel:
         return self.clocks[dev]
 
+    def local(self, dev: str, t: float) -> float:
+        """`dev`'s time at host time `t` by its map; NaN before it has one."""
+        with self._lock:
+            m = self.clocks[dev]
+            return math.nan if math.isnan(m.up) else m.local(t)
+
+    def reset(self, dev: str, rebase: float | None = None) -> None:
+        """`dev` restarted (its clock from 0): its map begins again (registry.Clocks.reset: `rebase`, its own from now on); its streams'
+        rows stay (θ's jump keeps the drift out of the window)."""
+        with self._lock:
+            self.clocks.reset(dev, rebase)
+
     def _stream(self, name: str, dev: str) -> _Stream:
         s = self._streams.get(name)
         if s is None:

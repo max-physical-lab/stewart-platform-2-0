@@ -1,5 +1,5 @@
 """Each stream's arrival latency (host/clock/latency.py LatencyMeter) and the ESP's stamped lines into it (host/machine/realesp.py Heard):
-the stamp's unwrap past micros()'s 1 s wrap, a pong placed whole, a ping's downlink making the latencies absolute, the table the hub
+the stamp placed past its 100 s wrap and through a reader's stall, a boot that restarts the ESP's clock, a pong placed whole, a ping's downlink making the latencies absolute, the table the hub
 serves (host/tools/latencyinfo.py)."""
 
 from types import SimpleNamespace
@@ -9,7 +9,7 @@ import pytest
 from host.clock.latency import LatencyMeter, summary
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
-from host.machine.realesp import Heard, _whole
+from host.machine.realesp import Heard
 from host.tools import latencyinfo
 
 RISE, REBASE = const("RISE"), const("PLAY_REBASE")
@@ -20,7 +20,11 @@ def _line(text):
 
 
 def _imu(esp_s):
-    return _line(f"imu 1 2 3 4 5 6 7 {round(esp_s * 1e6) % 1_000_000:06d}")
+    return _line(f"imu 1 2 3 4 5 6 7 {round(esp_s * 1e5) % 10_000_000:07d}")
+
+
+def _pong(esp_s):
+    return _line(f"pong {round(esp_s * 1e6)}")
 
 
 def test_a_g474_status_stream_is_tabled_on_the_clock_it_feeds():
@@ -35,45 +39,59 @@ def test_a_g474_status_stream_is_tabled_on_the_clock_it_feeds():
     assert row["drift_ppm"] == pytest.approx(0.0, abs=1.0)
 
 
-def test_the_esp_imu_stamp_is_unwrapped_past_its_one_second_wrap_and_a_pong_places_it_whole():
-    m = LatencyMeter(Clocks(RISE, REBASE))
-    hear = Heard(m)
-    esp0 = 123.4  # the ESP's s at host 50.0
-    for i in range(3000):  # 3 s at 1 kHz: three wraps of the 6-digit micros
-        t = 50.0 + i * 1e-3
-        hear(t + 0.0015, _imu(esp0 + i * 1e-3), 0)
-    row = m.table()["imu"]
-    assert row["n"] == 3000 and row["floor"] and row["max_ms"] == pytest.approx(0.0, abs=0.01)  # the floor: one-way, the least is 0
-    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 % 1.0 + 2.999, abs=1e-6)  # the ESP's seconds begun by the first line (no pong yet)
-    hear(53.1, _line(f"pong {int((esp0 + 3.0995) * 1e3)} {round((esp0 + 3.0995) * 1e6) % 1_000_000:06d}"), 0)  # its whole time
-    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 + 3.0995, abs=1e-6)
-    hear(53.2015, _imu(esp0 + 3.2), 2)  # the next line: near the pong's
-    assert hear.last is not None and hear.last[1] == pytest.approx(esp0 + 3.2, abs=1e-6) and m.table()["imu"]["lost"] == 2
+def _stream(hear, esp, t0, secs, late=lambda t: 0.0015):
+    """A 1 kHz stream from host time t0: each sample taken at host t (the ESP's time esp(t)), in `late(t)` s later."""
+    for i in range(round(secs * 1000)):
+        t = t0 + i * 1e-3
+        hear(t + late(t), _imu(esp(t)), 0)
 
 
-def test_a_ping_answered_makes_the_esp_latencies_absolute():
+def test_the_imu_stamp_is_placed_past_its_100_s_wrap_and_a_reader_stall_does_not_move_it():
+    """The ESP up 98.5 s at host 50: the stamp wraps 1.5 s in. Before any map the first line's stamp is its time (an ESP up under 100 s);
+    the map then places each line. A reader that stalls 1.2 s hands a burst over at once: each line still has its own time (the
+    window is 100 s), its latency is the stall's."""
     m = LatencyMeter(Clocks(RISE, REBASE))
     hear = Heard(m)
 
-    def esp(t):  # the ESP's clock against the host's
+    def esp(t):
+        return t + 48.5
+
+    _stream(hear, esp, 50.0, 3.0)
+    assert m.model("esp").now == pytest.approx(esp(52.999), abs=1e-5)  # past the wrap: 101.499, not 1.499
+    assert m.table()["imu"]["max_ms"] == pytest.approx(0.0, abs=0.02)  # one-way: above the floor, which is every line's
+    _stream(hear, esp, 53.0, 1.0, late=lambda t: 54.2 - t)  # a stall: the second's lines all in at 54.2
+    assert m.model("esp").now == pytest.approx(esp(53.999), abs=1e-5)
+    assert m.table()["imu"]["max_ms"] == pytest.approx(1200 - 1.5 - RISE * 1.2e3, abs=0.02)  # less the floor and the leak over the stall
+
+
+def test_a_boot_line_begins_the_esps_clock_anew():
+    m = LatencyMeter(Clocks(RISE, REBASE))
+    hear = Heard(m)
+    _stream(hear, lambda t: t + 5000.0, 10.0, 1.0)  # up 5000 s
+    hear(20.0, _line("boot"), 0)
+    _stream(hear, lambda t: t - 20.0 + 0.3, 20.0, 1.0)  # restarted at host 19.7
+    assert m.model("esp").now == pytest.approx(0.3 + 0.999, abs=1e-5) and m.model("esp").theta == pytest.approx(-19.7 - 0.0015, abs=1e-5)
+
+
+def test_a_ping_answered_makes_the_esp_latencies_absolute_once_even_with_the_stream_past_its_pong():
+    """The reader files the pong (a one-way sample), more imu lines come, then the ping's writer pairs it: the downlink is taken and θ is
+    NTP's midpoint, the clock's last sample stays the newest line (the pong is not taken twice)."""
+    m = LatencyMeter(Clocks(RISE, REBASE))
+    hear = Heard(m)
+
+    def esp(t):
         return t + 73.25
 
-    for i in range(500):
-        t = 5.0 + i * 1e-3
-        hear(t + 0.002, _imu(esp(t)), 0)  # 2 ms up
+    _stream(hear, esp, 5.0, 0.6, late=lambda t: 0.002)  # 2 ms up
     sent = 5.6
-    pong = _line(f"pong {int(esp(sent + 0.002) * 1e3)} {round(esp(sent + 0.002) * 1e6) % 1_000_000:06d}")  # 2 ms down
+    pong = _pong(esp(sent + 0.002))  # 2 ms down
     hear(sent + 0.004, pong, 0)
+    _stream(hear, esp, 5.6005, 0.01, late=lambda t: 0.002)
+    newest = m.model("esp").now
     hear.pong(sent, [(sent + 0.004, pong)])
-    assert not m.table()["imu"]["floor"]
+    assert m.model("esp").now == newest and not m.table()["imu"]["floor"]
     assert m.model("esp").theta == pytest.approx(73.25, abs=1e-6)
     assert m.heard("imu", "esp", esp(5.7), 5.702) == pytest.approx(0.002, abs=1e-6)
-
-
-def test_millis_and_micros_read_a_second_apart_land_in_the_second_millis_says():
-    assert _whole("1999", "000005") == pytest.approx(2.000005)  # micros wrapped just after millis read
-    assert _whole("2000", "999998") == pytest.approx(1.999998)
-    assert _whole("x", "000005") != _whole("x", "000005")  # NaN
 
 
 def test_the_served_table_is_empty_without_a_session_and_the_hosts_with_one():

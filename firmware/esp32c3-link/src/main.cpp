@@ -3,7 +3,7 @@
 //
 // Commands, one per line, from the USB serial or from the host through the G474 (any line that is not its `G474,` heartbeat: the
 // host's `esp send`, host/machine/realesp.py). Each is answered with one line to where it came from (the defaults come back at reset):
-//   ping           pong <up_ms> <us>   (us: the ESP clock mod 1 s, as an imu line's last field)
+//   ping           pong <us>   (µs since boot: the ESP's clock, whole; an imu line's stamp is the same clock in 10 µs units mod 100 s)
 //   status         tx=<heartbeats sent> good=<good lines in> bad=<bad lines in> g474=<the G474's last heartbeat seq>
 //   rate <hz>      heartbeat lines per second; 0 = back to back (as fast as the UART takes them)
 //   pad <n>        n filler characters in each heartbeat (`$ESP,<seq>,<up_ms>,<pad>*HH`), up to what fits a line
@@ -11,7 +11,7 @@
 //   reboot         `rebooting`, then a restart
 //   counts         imu=<stream samples taken> skipped=<stream slots skipped> drop_imu=<samples not sent: no TX room> drop_ans=<answers not sent>
 //   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
-//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t us` (t/340 + 36.53 = degC; the scales: imu cfg; us: when it was read, ESP µs mod 1 s), or `imu none (…)`
+//   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t ts` (t/340 + 36.53 = degC; the scales: imu cfg; ts: when it was read, the ESP clock in 10 µs units mod 100 s), or `imu none (…)`
 //   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
 //   imu cfg <a> <g> <dlpf>  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), filter 0-6
 //   imu id         its WHO_AM_I        i2c scan   the addresses that acknowledge
@@ -19,6 +19,8 @@
 // Anything else is answered `? <line>`. The USB also gets a report once a second, with tx_bytes: a link test reads the offered load beside
 // what the G474 counts (HEALTH aux).
 #include <Arduino.h>
+
+#include <esp_timer.h>
 
 #include "imu.h"
 #include "ota.h"
@@ -52,7 +54,7 @@ static bool link_line(const char *body) {
 static void command(const char *c, bool from_link, char *out, size_t cap) {
     unsigned long v;
     if (strcmp(c, "ping") == 0) {
-        snprintf(out, cap, "pong %lu %06lu", (unsigned long)millis(), (unsigned long)(micros() % 1000000UL));
+        snprintf(out, cap, "pong %lld", (long long)esp_timer_get_time());
         return;
     }
     if (strcmp(c, "status") == 0) {
@@ -118,6 +120,7 @@ void setup() {
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
     imu_begin();
+    link_line("boot");  // the ESP's clock begins again: the host's map of it starts anew (host/machine/realesp.py Heard)
     enableLoopWDT();  // a loop stuck 5 s resets (and an image on probation then rolls back: src/ota.h)
 }
 

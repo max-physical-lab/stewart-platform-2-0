@@ -4,6 +4,7 @@
 
 #include <Arduino.h>
 #include <Wire.h>
+#include <esp_timer.h>
 
 static const int PIN_SDA = 21, PIN_SCL = 0;  // (GPIO21 is also the ROM's boot-log TX: it toggles at reset only)
 static const uint8_t MPU = 0x68;
@@ -49,7 +50,7 @@ static const char *chip(uint8_t who) {  // WHO_AM_I: the register map read here 
 }
 
 static void sample(char *out, size_t cap) {
-    uint32_t at = micros();  // the read's start: the sample's time on the ESP clock (its last field, mod 1 s: the line stays within 60)
+    int64_t at = esp_timer_get_time();  // the read's start, µs since boot (64-bit: micros() wraps at 2^32 µs, which is not a whole number of seconds)
     uint8_t b[14];
     int16_t v[7];
     for (int tries = 0;; tries++) {
@@ -67,7 +68,8 @@ static void sample(char *out, size_t cap) {
         if (!zero || tries) break;
         awake = false;  // (asleep: woken once more)
     }
-    snprintf(out, cap, "imu %d %d %d %d %d %d %d %06lu", v[0], v[1], v[2], v[4], v[5], v[6], v[3], (unsigned long)(at % 1000000UL));
+    // the stamp: 10 µs units mod 100 s, 7 digits (the longest line is then 60: FW_AUX_TEXT; the host unwraps it: host/machine/realesp.py Heard)
+    snprintf(out, cap, "imu %d %d %d %d %d %d %d %07lu", v[0], v[1], v[2], v[4], v[5], v[6], v[3], (unsigned long)(at / 10 % 10000000));
 }
 
 void imu_begin() {
