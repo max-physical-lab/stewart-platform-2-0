@@ -42,6 +42,8 @@ def install(leg: int):
     def post_init(self):
         orig_init(self)
         STATE["trial"] = self
+        m = self.machine
+        print(f"[post_init] calib.turns {list(m.calib.turns)} recomputed {list(m._calib().turns)} abs0[leg] {_deg(float(self.plant.drives[leg].abs0)):.3f} off[leg] {_deg(float(self.plant.off[leg])):.3f} cranks[leg] {_deg(float(self.plant.cranks()[0][leg])):.3f}", flush=True)
 
     def tick(self, t, status):
         out = orig_tick(self, t, status)
@@ -49,6 +51,9 @@ def install(leg: int):
         if tr is None:
             return out
         if next_t["t"] is None or t >= next_t["t"] - 1e-9:
+            if "logged_cfg" not in STATE:
+                STATE["logged_cfg"] = True
+                print(f"[first tick t={t:.4f}] calib.turns {list(tr.machine.calib.turns)} recomputed {list(tr.machine._calib().turns)} off[leg] {_deg(float(tr.plant.off[leg])):.3f} cranks[leg] {_deg(float(tr.plant.cranks()[0][leg])):.3f}", flush=True)
             p = tr.plant
             dv = p.drives[leg]
             STATE["rows"].append((
