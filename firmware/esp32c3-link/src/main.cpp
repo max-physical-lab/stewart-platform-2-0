@@ -11,7 +11,7 @@
 //   reboot         `rebooting`, then a restart
 //   info           elf=<the image's ELF SHA-256, 8 hex> slot=<app0|app1> probation=<0|1> reset=<esp_reset_reason> up=<ms>
 //   imu            one MPU6050 sample, raw counts: `imu ax ay az gx gy gz t` (t/340 + 36.53 = degC; the scales: imu cfg), or `imu none (…)`
-//   imu <hz>       a stream of those lines to the link (0 stops; at most 500)
+//   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
 //   imu cfg <a> <g> <dlpf>  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), filter 0-6
 //   imu id         its WHO_AM_I        i2c scan   the addresses that acknowledge
 //   ota begin <size> <md5> · D<off><base64> · ota end · ota abort · ota confirm · ota status   a firmware update (src/ota.h)

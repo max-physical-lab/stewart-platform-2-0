@@ -7,7 +7,8 @@
 
 static const int PIN_SDA = 21, PIN_SCL = 0;  // (GPIO21 is also the ROM's boot-log TX: it toggles at reset only)
 static const uint8_t MPU = 0x68;
-static const uint32_t RATE_MAX = 500;  // samples/s a stream may ask: a sample is 14 bytes at 400 kHz (~0.4 ms) and a ~50-byte line
+static const uint32_t RATE_MAX = 1000;  // samples/s a stream may ask: the accelerometer's own output rate (1 kHz; the gyro's is 1-8 kHz);
+                                        // a read is ~0.4 ms at 400 kHz and a ~45-byte line ~0.45 ms of the 1 Mbaud link
 static uint32_t rate_hz, next_us;
 static uint8_t afs, gfs, dlpf;
 static bool awake;  // woken and its ranges set since the last failure  // the ranges and filter set by `imu cfg` (the sensor's reset values: 0, 0, 0)

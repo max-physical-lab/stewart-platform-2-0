@@ -67,7 +67,12 @@ def _listen(link: LinkCore, t0: float, wait: float) -> list[dict]:
     end = t0 + wait
     with link.cond:
         while True:
-            got = [(t, m) for t, m in tuple(link.aux_rx) if t >= t0]
+            got = []
+            for t, m in reversed(link.aux_rx):  # (newest first, only back to t0: the buffer holds AUX_KEEP lines)
+                if t < t0:
+                    break
+                got.append((t, m))
+            got.reverse()
             now = link.clock.now()
             stop = end if not got else min(end, got[-1][0] + QUIET)
             if now >= stop:

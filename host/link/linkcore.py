@@ -40,7 +40,8 @@ DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it
 
 
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
-AUX_KEEP = 1024  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them)
+AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them): an answer's WAIT_MAX (5 s) of lines at the
+# link's most (~2200/s: 45-byte lines at 1 Mbaud) fits, so a stream listened to for `wait` is whole
 SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
 
 
