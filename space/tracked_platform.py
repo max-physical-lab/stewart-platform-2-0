@@ -63,6 +63,7 @@ class Report:
 
 class Platform:
     def __init__(self, rig: dict):
+        self.rig = rig
         self.legs = Legs(rig)
         self.joints = [[j["name"] for j in g["joints"]] for g in rig["legs"]]  # A Rc R1 Rr R2 R3, each leg
         self.center = np.array(rig["platform"]["center"], float)
@@ -111,8 +112,7 @@ class Platform:
 
     def solve(self, pose) -> Report:
         pose = np.ascontiguousarray(pose, float)
-        qs, last, ok, jump, Tp = self.qs.copy(), self._last.copy(), np.empty(6, bool), np.empty(6, bool), (
-            np.empty((3, 3)), np.empty(3))
+        qs, last, ok, jump, Tp = self.qs.copy(), self._last.copy(), np.empty(6, bool), np.empty(6, bool), (np.empty((3, 3)), np.empty(3))
         if ikwalk.walk(*self._args, pose, last, qs, MAX_JOINT_STEP, self._depth, ok, jump, *Tp, self._work):
             self.qs, self._last = qs, last
             return self._report(True, Tp, np.ones(6, bool), np.zeros(6, bool))
@@ -247,11 +247,9 @@ class Placement:
         if self.drive:
             m = len(self.drive)
             Rd, td = np.empty((B * m, 3, 3)), np.empty((B * m, 3))
-            nbgeom.screws(np.tile(self._dp, (B, 1)), np.tile(self._dw, (B, 1)),
-                          (self._gain * q[:, self._dleg, 0]).ravel(), Rd, td)
+            nbgeom.screws(np.tile(self._dp, (B, 1)), np.tile(self._dw, (B, 1)), (self._gain * q[:, self._dleg, 0]).ravel(), Rd, td)
             R[:, 38:], t[:, 38:] = Rd.reshape(B, m, 3, 3), td.reshape(B, m, 3)
         return R, t
 
     def cad_state(self) -> State:
-        return self.state((I3, np.zeros(3)), (np.broadcast_to(I3, (6, 6, 3, 3)), np.zeros((6, 6, 3))),
-                          np.zeros((6, 6)))
+        return self.state((I3, np.zeros(3)), (np.broadcast_to(I3, (6, 6, 3, 3)), np.zeros((6, 6, 3))), np.zeros((6, 6)))

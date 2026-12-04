@@ -42,9 +42,21 @@ class RigidSim:
     the fit's; setpoint(t) -> pose the host streams at its tick t; disturb(t) -> wrench
     [Fx,Fy,Fz N, Mx,My,Mz N·m] or None; torque peak/roughness counted from t >= stats_from."""
 
-    def __init__(self, P: Platform, mech: Mech, servo: dict, home, setpoint=None, rate: float = 400,
-                 speed: float = 3000, acc: int = 0, td=None, disturb=None, model_period: float = 1e-3,
-                 stats_from: float = 0.0):
+    def __init__(
+        self,
+        P: Platform,
+        mech: Mech,
+        servo: dict,
+        home,
+        setpoint=None,
+        rate: float = 400,
+        speed: float = 3000,
+        acc: int = 0,
+        td=None,
+        disturb=None,
+        model_period: float = 1e-3,
+        stats_from: float = 0.0,
+    ):
         home = np.asarray(home, float)
         if home.shape != (6,) or not np.isfinite(home).all():
             raise ValueError(f"home {home}: want a pose of 6 numbers")
@@ -87,10 +99,9 @@ class RigidSim:
         return q
 
     def _fk_ahead(self, span: float) -> np.ndarray:
-        """FK of the current cranks from the last model's pose extrapolated over span s
-        with its chord Jacobian."""
+        """FK of the current cranks from the last model's pose extrapolated over span s."""
         xd = self.Jx @ self.qd
-        return self.dyn.fk(self.q, self.pose + (xd / SI) * span, self.Jq)
+        return self.dyn.fk(self.q, self.pose + (xd / SI) * span)
 
     def step(self) -> None:
         """One servo step at t = s·DT."""
@@ -133,10 +144,18 @@ class RigidSim:
         """The state after the last step; crank angles relative to home."""
         s = self.s - 1
         pose = self.pose if self.last_model == s else self._fk_ahead((s - self.last_model) * self.dt)
-        return {"t": s * self.dt, "target": self.target.tolist(), "pose": list(map(float, pose)),
-                "q": (self.q - self.q0).tolist(), "qTarget": (self.qT - self.q0).tolist(), "qd": self.qd.tolist(),
-                "motorTorque": (self.J0 * self.alpha).tolist(), "gravity": self.g.tolist(),
-                "velocityTorque": self.h.tolist(), "wrench": None if self.wrench is None else list(self.wrench)}
+        return {
+            "t": s * self.dt,
+            "target": self.target.tolist(),
+            "pose": list(map(float, pose)),
+            "q": (self.q - self.q0).tolist(),
+            "qTarget": (self.qT - self.q0).tolist(),
+            "qd": self.qd.tolist(),
+            "motorTorque": (self.J0 * self.alpha).tolist(),
+            "gravity": self.g.tolist(),
+            "velocityTorque": self.h.tolist(),
+            "wrench": None if self.wrench is None else list(self.wrench),
+        }
 
     def take_envelope(self) -> dict:
         """Per leg since the previous call: [min, max] motor torque and the peak drive load."""
@@ -145,12 +164,10 @@ class RigidSim:
         return out
 
     def stats(self) -> dict:
-        return {"peakTorque": self.peak, "peakLoad": self.load,
-                "torqueRateRms": float(np.sqrt(self.rough / max(1, self.rough_n)))}
+        return {"peakTorque": self.peak, "peakLoad": self.load, "torqueRateRms": float(np.sqrt(self.rough / max(1, self.rough_n)))}
 
 
-def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: float, settle: float = 0.3,
-             log_every: float = 1e-3, push=None, **opts) -> dict:
+def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: float, settle: float = 0.3, log_every: float = 1e-3, push=None, **opts) -> dict:
     """A whole run: settle at home, then follow home + trajectory(t) for `duration`, a
     push (wrench, t0, t1) from t0 to t1 s into it; log every log_every (t from the
     trajectory's start) -> {log, ratio, q0, saturation, stats}."""
@@ -170,12 +187,15 @@ def simulate(P: Platform, mech: Mech, servo: dict, home, trajectory, duration: f
         sim.step()
         if s % k == 0:
             st, env = sim.state(), sim.take_envelope()
-            row = {"t": st["t"] - settle, **{key: st[key] for key in ("target", "pose", "q", "qTarget", "qd",
-                                                                     "motorTorque")},
-                   "torqueRange": env["range"], "load": env["load"], "gravity": st["gravity"],
-                   "velocityTorque": st["velocityTorque"]}
+            row = {
+                "t": st["t"] - settle,
+                **{key: st[key] for key in ("target", "pose", "q", "qTarget", "qd", "motorTorque")},
+                "torqueRange": env["range"],
+                "load": env["load"],
+                "gravity": st["gravity"],
+                "velocityTorque": st["velocityTorque"],
+            }
             if push is not None:
                 row["wrench"] = st["wrench"]
             log.append(row)
-    return {"log": log, "ratio": sim.N, "q0": sim.q0.tolist(), "saturation": sim.J0 * servo["amax"],
-            "stats": sim.stats()}
+    return {"log": log, "ratio": sim.N, "q0": sim.q0.tolist(), "saturation": sim.J0 * servo["amax"], "stats": sim.stats()}

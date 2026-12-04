@@ -23,8 +23,8 @@ from host.machine.timing import DELIVERY, VERSION
 from source.closure import code_fingerprint, imports
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-03: VERSION replaces the per-file code term; 12-04: the
-# ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept; 12-04: kin/crank.py forward goes analytic (#326: the same pose within its tol, no chord history), the delivery table regenerated on felix with it (c1692b42): VERSION kept; 12-05: the link write and stall watch (#342, #344), and plant/plant.py _sync_backlash -> sync_backlash (#348), a rename: VERSION kept; 12-05: a Stop's brake and trim freeze (#347, host/rules/level.py), the watchdog reading the live session (#351, host/session/host.py) and space/clearstamp.py owning the clearance VERSION (#352): none runs in the delivery measurement, VERSION kept.
-PIN = (1, "08b49a0e2030680f")
+# ESP link's wire messages and emulator bindings (host/link/wire.py, host/emu/applib.py), which the measurement never runs: VERSION kept; 12-04: kin/crank.py forward goes analytic (#326: the same pose within its tol, no chord history), the delivery table regenerated on felix with it (c1692b42): VERSION kept; 12-05: the link write and stall watch (#342, #344), and plant/plant.py _sync_backlash -> sync_backlash (#348), a rename: VERSION kept; 12-05: a Stop's brake and trim freeze (#347, host/rules/level.py), the watchdog reading the live session (#351, host/session/host.py) and space/clearstamp.py owning the clearance VERSION (#352): none runs in the delivery measurement, VERSION kept; 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept.
+PIN = (1, "982eb5de5ae29cfa")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

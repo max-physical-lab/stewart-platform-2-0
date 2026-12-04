@@ -28,6 +28,7 @@ import numpy as np
 
 from space.legkin import compose, pose_T
 from core.angle import DEG
+from kin.crank import CrankIK
 from space.tracked_platform import Platform
 
 from twin.massmodel import Mech
@@ -56,6 +57,7 @@ class Dynamics:
 
     def __init__(self, P: Platform, mech: Mech):
         self.P, self.mech = P, mech
+        self._kin = CrankIK(P.rig)  # the analytic leg Jacobian: the same leg equation crank_q solves (kin/crankkernel.py)
         props = [b for leg in mech.legs for b in leg] + [mech.platform]
         self.m = np.array([b.m for b in props])
         self.c = np.array([b.c for b in props])  # mm, CAD
@@ -96,44 +98,28 @@ class Dynamics:
         d = np.diag(H)
         return np.concatenate([pose + d, pose - d])
 
-    def crank_jacobian(self, pose) -> np.ndarray:
-        """dq/dx (6×6, SI pose units) from crank angles at pose ± H (central)."""
-        ok, q, _, _ = self._ik(self._neighbors(np.asarray(pose, float)))  # IK only
-        return self._jacobian(ok, q[:, :, 0], pose)
-
     @staticmethod
     def _jacobian(ok, q, pose) -> np.ndarray:
+        """dq/dx (SI) by central differences of the batch at pose ± H: the model's Jq (the body Jacobians)."""
         if not ok.all():
             raise ReachBoundary(f"a leg cannot close next to pose {list(pose)}")
         return ((q[:6] - q[6:]) / (2 * H * SI)[:, None]).T
 
-    def fk(self, q, guess, J=None) -> np.ndarray:
-        """The pose with crank angles q, by Newton from `guess`. With a Jacobian J (dq/dx,
-        e.g. the last model's Jq, valid near guess) the chord method first (one IK an
-        iteration instead of thirteen); if that does not converge (or steps out of
-        reach), full Newton from the guess."""
+    def fk(self, q, guess) -> np.ndarray:
+        """The pose with crank angles q, by Newton from `guess` on the analytic leg Jacobian (kin/crankkernel.py
+        fill_jacobian: the leg equation crank_q solves). A function of (q, guess) only: no chord, no caller Jacobian."""
         q = np.asarray(q, float)
-
-        def newton(jac, iters):
-            x = np.array(guess, float)
-            for _ in range(iters):
-                s = self.crank_q(x)
-                if s is None:
-                    if jac is not None:
-                        return None  # the chord stepped out: let Newton try
-                    raise RuntimeError(f"FK left the workspace at {list(x)}")
-                err = q - s
-                if np.abs(err).max() < 1e-10:
-                    return x
-                x = x + np.linalg.solve(self.crank_jacobian(x) if jac is None else jac, err) / SI
-            return None
-
-        x = newton(J, 12) if J is not None else None
-        if x is None:
-            x = newton(None, 8)
-        if x is None:
-            raise RuntimeError(f"FK did not converge for q={list(q)}")
-        return x
+        x = np.array(guess, float)
+        for _ in range(12):
+            s = self.crank_q(x)
+            if s is None:
+                raise RuntimeError(f"FK left the workspace at {list(x)}")
+            err = q - s
+            if np.abs(err).max() < 1e-10:
+                return x
+            Jq = self._kin.jacobian(x) / SI[None, :]  # dq/dx in SI (kin's is per mm, per deg)
+            x = x + np.linalg.solve(Jq, err) / SI
+        raise RuntimeError(f"FK did not converge for q={list(q)}")
 
     def _bias(self, pose, xd, Jv, Jw, Iw) -> tuple[np.ndarray, np.ndarray]:
         """Velocity-product generalized force in pose coordinates (SI) and the crank bias
@@ -145,10 +131,10 @@ class Dynamics:
         ok, q, R, c = self._solve(np.stack([pose + (1 * xd) * dt, pose, pose + (-1 * xd) * dt]))
         if not ok.all():
             raise ReachBoundary("a leg cannot close at a sampled pose")
-        bq = (q[0] - 2 * q[1] + q[2]) / dt ** 2
-        bv = (c[0] - 2 * c[1] + c[2]) / dt ** 2
+        bq = (q[0] - 2 * q[1] + q[2]) / dt**2
+        bv = (c[0] - 2 * c[1] + c[2]) / dt**2
         R0T = np.swapaxes(R[1], -1, -2)
-        bw = _vee(((R[0] - 2 * R[1] + R[2]) / dt ** 2) @ R0T)
+        bw = _vee(((R[0] - 2 * R[1] + R[2]) / dt**2) @ R0T)
         w = _vee(((R[0] - R[2]) / (2 * dt)) @ R0T)
         Iwv, Ib = np.einsum("jkl,jl->jk", Iw, w), np.einsum("jkl,jl->jk", Iw, bw)
         tq = Ib + np.cross(w, Iwv)
