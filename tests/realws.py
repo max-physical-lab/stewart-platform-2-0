@@ -25,6 +25,7 @@ SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the
 async def next_msg(ws, kind, timeout=30.0, has=None, **want):
     """The next message of `kind` with these fields (and `has` in its message) on the socket; AssertionError after `timeout` s (aiohttp's own
     receive timeout does not end a wait for a message that never comes: a test must not hang)."""
+
     async def read():
         reason = "no message yet"  # the server's last text message: what it said before the socket ended
         while True:
@@ -37,6 +38,7 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
             if m.get("type") == "error" and m.get("fatal") and kind != "error":  # the hub stops: no live session (its build failed)
                 raise AssertionError(f"the server stopped before {kind}: {m.get('message')}")
             reason = m.get("message", m.get("type"))
+
     try:
         return await asyncio.wait_for(read(), timeout)
     except TimeoutError:
@@ -62,6 +64,7 @@ async def frame_where(ws, pred, timeout=30.0) -> dict:
                     return m
             else:
                 said = json.dumps(m)[:300]
+
     try:
         return await asyncio.wait_for(read(), timeout)
     except TimeoutError:
@@ -75,8 +78,10 @@ def fresh(m: dict, since: float) -> bool:
 
 def run(coro, timeout=150.0):
     """A test's coroutine to its end, or a failure after `timeout` s (a hang in the server's cleanup is a failure, not a stuck lane)."""
+
     async def bounded():
         return await asyncio.wait_for(coro, timeout)
+
     return asyncio.run(bounded())
 
 
@@ -153,6 +158,7 @@ async def _served(app):
 
         async def pumped(*a, **k):
             return Pumped(await connect(*a, **k))
+
         c.ws_connect = pumped  # pyright: ignore[reportAttributeAccessIssue] -- every page of the test answers the hub's pings
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
@@ -184,7 +190,6 @@ class SlowEnable:
             self.release.wait(self.secs)
             self.exited.set()
         return self.real(action, *args)
-
 
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:

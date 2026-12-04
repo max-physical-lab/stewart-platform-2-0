@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from host.link import calgeom
+from host.link import calgeom, wire
 from host.emu import geomsim
 from host.calrun import rezero, zerocheck
 from host.session import machsel
@@ -31,7 +31,7 @@ from ..safety import powerrules, powerview
 from host.rules.opening import Opening
 from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
-from ..link.calmodel import IDENTITY
+from ..link.calmodel import IDENTITY, Calib
 from ..cal.calstore import CalStore
 from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
@@ -83,6 +83,7 @@ class Session:
         link_timeout: float | None = None,
         ready_timeout: float | None = READY_TIMEOUT,
         continuity: bool | None = None,
+        boot_truth: bool = False,
         camera: str = "none",
     ) -> Session:
         """Gate (the calibration), connect, start the tick loop, and return once it is ready (host/session/ready.py: every leg's read valid and the
@@ -145,10 +146,7 @@ class Session:
                     s.reprobe()
                 await_ready(s, ready_timeout)
             if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
-                if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
-                    s.keeper.seed(calib, calib.rev)
-                s.keeper.check()
-                s.keeper.start()
+                s._start_keeper(calib, rev0, boot_truth)
         except BaseException:  # (anything after the machine opened: it is closed here, not left connected behind a failed open)
             if s is None:
                 machine.close()
@@ -161,11 +159,25 @@ class Session:
             raise
         return s
 
+    def _start_keeper(self, calib: Calib, rev0: int | None, boot_truth: bool) -> None:
+        """The whole-turn check's reference at open, then its housekeeping. A committed calibration (`calib.rev` moved) seeds it from the
+        reads; a simulated machine's boot reads are its truth (#346: its reference is them, not an earlier run's file), so the SIM's first
+        Enable after a restart is judged against what the machine is, as the REAL's is judged against its last stop."""
+        keeper = self.keeper
+        assert keeper is not None
+        if calib.rev != rev0:  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
+            keeper.seed(calib, calib.rev)
+        if boot_truth and self.machine.qok == wire.QOK_ALL:
+            keeper.seed(calib, None)
+        keeper.check()
+        keeper.start()
+
     @classmethod
     def opened(cls, spec: machsel.MachineSpec, o: Opening) -> Session:
-        """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not)."""
+        """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not). Every hub runs
+        the whole-turn continuity gate (#346): the SIM hub's Enable is judged as REAL's, from its own state dir (SP2_STATE_DIR)."""
         emu = spec.kind == "emu"
-        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera, emu={"ball": o.ball, "booted": o.booted} if emu else None)
+        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera, emu={"ball": o.ball, "booted": o.booted} if emu else None, continuity=True, boot_truth=emu)
 
     # ---- operator ----
     def status(self):
