@@ -129,8 +129,10 @@ if [ -n "$from" ]; then
   assets=harvested
 elif [ "$build" = 1 ]; then
   log building
-  say "npm run assets in the background (lane, 6 slots): $state/logs/assets-$sha12.log; deploy again when it is done"
-  (cd "$staging" && nohup sh tools/lane.sh 6 npm run assets > "$state/logs/assets-$sha12.log" 2>&1 < /dev/null &)
+  # 4 workers, as tools/bootstrap.sh builds them: 6 asked 12 half-GB slots, more than a 16 GB felix with its hubs and camd can ever
+  # admit (the lane's exit 76, #319); 4 is 8 slots
+  say "npm run assets in the background (lane, 4 workers): $state/logs/assets-$sha12.log; deploy again when it is done"
+  (cd "$staging" && nohup sh tools/lane.sh 4 npm run assets > "$state/logs/assets-$sha12.log" 2>&1 < /dev/null &)
   exit 0
 else
   assets=kept
