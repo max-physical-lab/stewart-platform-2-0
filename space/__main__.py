@@ -132,7 +132,7 @@ if __name__ == "__main__":
         reach(rest)
     elif cmd in ("space", "clearance"):
         from .cores import workers
-        from .pipeline import motion_space
+        from .pipeline import motion_space, unchanged
 
         def flag(name):
             if name not in rest:
@@ -162,6 +162,9 @@ if __name__ == "__main__":
                 print(f"{r['tables']} tables, {r['nodes']} nodes, {r['queries']} queries in {r['seconds']:.0f} s")
         else:
             out = {"out": Path(rest[0])} if rest else {}
-            motion_space(n or workers(), **out, explorers=trees, explore_n=steps)
+            if not rest and not budget and unchanged():
+                print("motion space up to date in web/assets/motion_space.json (its inputs unchanged; delete it to remake it)")
+            else:
+                motion_space(n or workers(), **out, explorers=trees, explore_n=steps)
     else:
         sys.exit(__doc__)

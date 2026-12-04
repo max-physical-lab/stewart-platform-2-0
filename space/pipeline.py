@@ -157,6 +157,20 @@ def _is_doc(p: Path) -> bool:
     return os.path.samefile(p, doc) if p.exists() and doc.exists() else in_assets(p) and p.name.lower() == doc.name
 
 
+def unchanged(out: Path = ASSETS / "motion_space.json") -> bool:
+    """The motion space at `out` is the one its inputs define now (space/signature.py assets_signature: the rig, catalog and
+    joint tables, the collision meshes' key, CLEAR, ERR and SEARCH) and its tasks record is there: the search would remake it
+    from the same inputs, so `npm run space` keeps it (an intended change of output bumps SEARCH; delete the file to remake it).
+    A contact-proxy or MJCF change is not an input: it reruns build, constrain and the checks, not this hour-long search."""
+    from .signature import assets_signature  # lazy: its numba closure loads only when the search is asked for
+
+    try:
+        doc = json.loads(out.read_text())
+        return doc.get("signature") == assets_signature(out.parent) and tasks_path().is_file()
+    except (OSError, ValueError, RuntimeError):
+        return False
+
+
 def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", tasks_out: str | Path | None = None, explorers: int | None = None, explore_n: int | None = None) -> dict:
     """-> the motion_space JSON doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
