@@ -2,7 +2,8 @@
 firmware/esp32c3-link/src/ota.h, the line format firmware/esp32c3-link/src/otaline.h.
 
     ota begin <size> <md5>   ->  ota ready …
-    D<off><base64> …         ->  K<next offset> per line   (a window of WINDOW bytes in flight; no progress for STALL s: back to the last K)
+    D<off><base64> …         ->  K<next offset> per line   (a window of WINDOW bytes in flight, none past a SECTOR boundary the ESP has
+                                                          not confirmed; no progress for STALL s: back to the last K)
     ota end                  ->  ota done …                (the ESP checks the MD5 and the image, and sets it to boot)
     reboot, then info        ->  info elf=<the image's>    (the new image answers through the G474: both directions proven)
     ota confirm              ->  ota confirmed …           (else it rolls back by itself within its CONFIRM_MS)
@@ -23,7 +24,10 @@ if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
 
 LINE_BYTES = 39  # image bytes per data line (otaline.h OTA_LINE_BYTES: 1 + 6 + 52 characters, a 60-character body)
-WINDOW = 2048  # bytes sent ahead of the ESP's last K (its RX buffer holds 8192 B of lines: ~4800 B of image) while it erases a sector
+WINDOW = 2048  # bytes sent ahead of the ESP's last K (its RX buffer holds 8192 B of lines: ~4800 B of image)
+SECTOR = 4096  # the ESP writes its buffer to flash at each multiple of this (Update): nothing more goes until its K is past one
+# (bench 2026-12-04, through the G474: all 25 resends of a 341 kB image followed a line that crossed a sector, 22-103 bytes past it;
+# while the flash is written the ESP's UART receive interrupt does not run and its 128-byte FIFO overflows: bytes in flight are lost)
 STALL = 0.5  # s with no K advancing before the lines from the last K go again
 RESENDS = 50  # stalls before the update is given up (aborted on the ESP)
 FULL_WAIT = 0.002  # s before a line the G474 had no room for goes again
@@ -77,7 +81,7 @@ def stream(link: LinkCore, image: bytes, t0: float) -> int:
         now = link.clock.now()
         if k is not None and k > acked:
             acked, last = k, now
-        if off < n and off - acked < WINDOW:
+        if off < n and off - acked < WINDOW and (off // SECTOR) * SECTOR <= acked:  # (no sector boundary still unconfirmed)
             chunk = image[off : off + LINE_BYTES]
             _put(link, f"D{off:06x}{base64.b64encode(chunk).decode()}")
             off += len(chunk)

@@ -29,12 +29,16 @@ def _image(n: int = 5000, elf: bytes = b"\x4e\xca\x0c\xfd") -> bytes:
 class _Clock:
     def __init__(self):
         self.t = 0.0
+        self.due: list = []  # (at, fn): what the ESP does later (a K once its flash write is done)
 
     def now(self) -> float:
         return self.t
 
     def wall(self, s: float) -> float:
         self.t += s  # (a wait passes link time: the stall timer runs)
+        for x in [x for x in self.due if x[0] <= self.t]:
+            self.due.remove(x)
+            x[1]()
         return 0.0
 
 
@@ -46,8 +50,9 @@ class _Log:
 class _Esp:
     """The ESP's end of the protocol, answering as ota.cpp does (into the link's aux_rx, at link time)."""
 
-    def __init__(self, link, drop=(), full=0, boots=True):
-        self.link, self.drop, self.full, self.boots = link, set(drop), full, boots
+    def __init__(self, link, drop=(), full=0, boots=True, deaf=0.0):
+        self.link, self.drop, self.full, self.boots, self.deaf = link, set(drop), full, boots, deaf
+        self.deaf_until, self.lost = -1.0, 0  # deaf: s a sector write keeps its UART from reading (lines then are lost)
         self.got, self.want, self.buf, self.md5, self.active, self.flashed, self.lines = 0, 0, bytearray(), "", False, None, 0
         self.running = b"\x00\x00\x00\x00"
 
@@ -69,12 +74,17 @@ class _Esp:
             self.say(getattr(self, "on_" + text.replace(" ", "_"), lambda: "?")())
 
     def data(self, off: int, data: bytes):
-        if off in self.drop:  # (lost on the way: no answer)
+        if off in self.drop or self.link.clock.now() < self.deaf_until:  # (lost on the way, or while the flash is written: no answer)
             self.drop.discard(off)
+            self.lost += 1
             return
         if off == self.got:
             self.buf += data
             self.got += len(data)
+            if self.deaf and self.got // espflash.SECTOR > (self.got - len(data)) // espflash.SECTOR:  # its K once the write is done
+                self.deaf_until, k = self.link.clock.now() + self.deaf, f"K{self.got:06x}"
+                self.link.clock.due.append((self.deaf_until, lambda: self.say(k)))
+                return
         self.say(f"K{self.got:06x}")
 
     def on_ota_end(self) -> str:
@@ -129,6 +139,13 @@ def test_a_lost_line_is_sent_again_from_the_last_k(esp):
     img = _image()
     got = espflash.flash(link, img)
     assert e.flashed == img and got["resent"] == 2
+
+
+def test_nothing_is_sent_while_the_esp_writes_a_sector(esp):
+    link, e = esp(deaf=0.03)  # (the ESP's flash write: 30 ms of a UART that drops what comes)
+    img = _image(20000)
+    got = espflash.flash(link, img)
+    assert e.flashed == img and e.lost == 0 and got["resent"] == 0
 
 
 def test_an_image_that_does_not_come_up_is_not_confirmed(esp):
