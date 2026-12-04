@@ -99,7 +99,7 @@ def test_backlash_readings_are_the_host_frame_encoders_at_the_plate_pose():
         q_geo, ok = ik_geo.reach(p)
         assert ok.all()
         _plate_pose(plant, q_geo - plant.encoder0)  # the plate in the pose p: the cranks at their rest angles
-        plant._sync_backlash()
+        plant.sync_backlash()
         readings = plant.d.qpos[plant.a_adr] - plant.q0 - plant.off  # what the encoders read: the crank less the offset
         assert np.abs(plant.off).max() > np.radians(0.05)  # (the offset is there: the check is not vacuous)
         assert np.allclose(readings + plant.encoder0, host.reach(p)[0], atol=1e-9)
@@ -167,7 +167,7 @@ def test_backlash_offset_is_held_at_a_pose_it_cannot_solve(monkeypatch):
     q_geo, ok = MK.ik_of(CrankIK(rig), d).reach(_poses(1, seed=17)[0])
     assert ok.all()
     _plate_pose(plant, q_geo - plant.encoder0)
-    plant._sync_backlash()
+    plant.sync_backlash()
     held = plant.off.copy()
     assert np.abs(held).max() > np.radians(0.05)  # (a solved offset, not zero: the hold is what is tested)
 
@@ -175,7 +175,7 @@ def test_backlash_offset_is_held_at_a_pose_it_cannot_solve(monkeypatch):
         raise ValueError("no offset at this pose")
 
     monkeypatch.setattr(plant._lash, "offset", refuse)
-    plant._sync_backlash()
+    plant.sync_backlash()
     assert np.array_equal(plant.off, held)  # the last offset stands; the stepper keeps the reference it had
 
 

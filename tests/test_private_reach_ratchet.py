@@ -39,7 +39,7 @@ ALLOWED: dict[str, int] = {  # file -> its reaches, exact
     "tests/test_g474c_admit.py": 1,
     "tests/test_g474c_wire.py": 3,
     "tests/test_geomid.py": 5,
-    "tests/test_geomsim.py": 6,
+    "tests/test_geomsim.py": 3,
     "tests/test_handler_registry.py": 1,
     "tests/test_host_camera_seed.py": 4,
     "tests/test_host_chatter.py": 1,

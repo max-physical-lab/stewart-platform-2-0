@@ -31,7 +31,7 @@ def test_config_turns_are_the_boot_read_with_backlash():
     abs0 = np.array([dv.abs0 for dv in p.drives])
     no_offset = int(B.homing_turns(abs0, p.cranks()[0] - p.q0)[LEG])  # the read before any offset: what a count taken at build sees
     truth = _plant()  # the boot's read, on a plant of its own (the machine's plant below is not stepped or synced by the test)
-    truth._sync_backlash()
+    truth.sync_backlash()
     expected = int(B.homing_turns(abs0, truth.cranks()[0] - truth.q0 - truth.off)[LEG])
     assert no_offset != expected  # the magnet is on the edge: the offset is what picks the turn
     m = CMachine(plant=p, booted=False)

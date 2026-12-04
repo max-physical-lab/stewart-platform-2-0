@@ -95,7 +95,7 @@ class Plant:
     ):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
-        `self.off` at the plate's pose (`_sync_backlash`). None: none (lash without mech: CAD's legs with it). `self.encoder0`: the encoders' angles at pose 0, no backlash
+        `self.off` at the plate's pose (`sync_backlash`). None: none (lash without mech: CAD's legs with it). `self.encoder0`: the encoders' angles at pose 0, no backlash
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
         without its gate (plant/gate.py), the ungated reference its bits are checked against."""
         rig_cad = rig_of(xml.parent)
@@ -148,7 +148,7 @@ class Plant:
         if lash is not None:
             assert isinstance(self.host_ik, LashIK)  # (mech given: kin/mech.py `identified` wraps it)
             self._lash = self.host_ik
-        self.off = np.zeros(self.n)  # rad: the encoders read the cranks less this (the backlash at the plate's pose, `_sync_backlash`)
+        self.off = np.zeros(self.n)  # rad: the encoders read the cranks less this (the backlash at the plate's pose, `sync_backlash`)
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
@@ -329,12 +329,12 @@ class Plant:
         a Python plant."""
         if self._stepper is None:
             return
-        self._sync_backlash()
+        self.sync_backlash()
         if (s := self._stepper.run(self.s, s_stop, **limits)) != self.s:
             self.s = s
             self.reads.mark_stale()
 
-    def _sync_backlash(self) -> None:
+    def sync_backlash(self) -> None:
         """The drives' backlash (kin/lash.py): a crank sits beta/2 to the side its load holds it on, so its encoder reads the crank less
         `off` at the plate's pose. Taken once per batch (the plate moves little within one; the batch is the kernel's own grain), and the
         drive's servo tracks the encoder: the stepper's shaft reference is q0 + off, so the crank settles beta/2 from the encoder's target.
@@ -354,7 +354,7 @@ class Plant:
     def step_py(self) -> None:
         """Plant STEP in Python: the reference plant/stepper.py is checked against (fast=False)."""
         t, N, d, hits = self.t, self.drive["ratio"], self.d, self.world.hits
-        self._sync_backlash()
+        self.sync_backlash()
         q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
         passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
         for i, dv in enumerate(self.drives):
