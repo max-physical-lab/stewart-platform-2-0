@@ -168,7 +168,7 @@ class Keeper:
 
     def _continuous(self, q: Sequence[float], frame: c.Frame, jumps: int) -> bool:
         """The reference may follow q: no hold pending, and no relabel since the last sample (before the first one, q as the file)."""
-        if self.machine.hold_enable is not None:
+        if self.machine.hold_enable is not None or self.held is not None:  # (its own hold too: the IMU probe lifts Enable's for the probe, #340)
             return False
         if self._trail is None:
             return c.reference_ok(c.read_last_pose(self.path, frame), q, TURN, hold_pending=False)

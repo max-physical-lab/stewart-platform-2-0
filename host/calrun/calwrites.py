@@ -357,7 +357,7 @@ def zero_from_truth(
     elif source == "imu":
         from host.calrun import imuturn  # lazy: scipy
 
-        truth, keep_fraction = imuturn.truth(s, legs), True  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
+        truth, keep_fraction = imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)), True  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:

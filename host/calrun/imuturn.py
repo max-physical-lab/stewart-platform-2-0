@@ -7,12 +7,24 @@ frame, host/sense/imumount.py), independent of the reads and of the last-pose fi
 legs gives a pose by the FK, and its vertical, seen through the sensor's axes, is compared with the one the IMU reads. A turn moves the
 plate by degrees (one leg's 22.5° crank: ≥ 7.7° of tilt on the bench, 12-04), the IMU and the FK agree to ~1° (the zeros, backlash, the
 base's level), so a choice is taken only when it alone fits: the best within OK_DEG and every other at least APART_DEG off.
-Nothing moves: the result is the truth a re-zero applies (keep_fraction: only the whole turns change)."""
+The result is the truth a re-zero applies (keep_fraction: only the whole turns change).
+
+Gravity carries tilt only (#340): a choice over two or more legs that moves the plate mostly in yaw or translation fits as well as the right
+one (12-05, REAL near home: 3 doubted legs 0/20 told apart). Then the plate is probed (`probe`): each doubted leg moved by a few degrees
+relative to where it stands (TAKEUP_DEG to put its backlash on one flank, then PROBE_DEG), gravity read before and after the PROBE_DEG
+step, and the change compared with what each remaining choice predicts (dTilt/dq depends on the pose, so the choices differ: at the
+12-05 pose the nearest other choice ≥ 0.355° combined over the three probes, the truth's own change ~3.5° each; each probe's
+scale fitted within GAIN). The move is safe whatever
+the leg's turn label: it is relative in the encoder frame, the host's IK given the FK of the held cranks plus the step (`Nudge`), and
+every remaining choice's path must close. Differences of two readings, the zeros' and the base's ~1° drop out. The drives are enabled for
+it under the continuity hold (`_held_lifted`: that hold only), and stopped after: no person."""
 
 from __future__ import annotations
 
 import math
 import time
+from collections.abc import Callable
+from contextlib import contextmanager
 from itertools import product
 
 import numpy as np
@@ -20,8 +32,14 @@ import numpy as np
 from host.base.refused import Refused
 from host.link.calmodel import TURN
 from host.sense import imumount as IM
+from host.session.host import Hold
 
 OK_DEG, APART_DEG = 2.5, 5.0  # the best's tilt against the IMU at most; every other choice's at least
+TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = 3.0, 8.0, 1.0, 0.5  # crank deg: the backlash's take-up (≥ its 0.7-2.3°), the probed step; s a step takes, s at rest after
+GAIN = (0.8, 1.2)  # the probe's step as made / as asked: the range its fitted factor may take
+D_OK_DEG, D_APART_DEG = 0.10, 0.20  # the probes' combined misfit: the best's at most, every other's at least. Measured on the model (CAD legs, all 64
+# gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next ≥ 0.20° (home), ≥ 0.355°
+# (12-05). The REAL model error these must cover is to be measured (#340)
 CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 EZ = np.array([0.0, 0.0, 1.0])
@@ -58,16 +76,16 @@ def tilt(ik, q: np.ndarray, axes: np.ndarray, f: np.ndarray) -> float:
     return float(np.degrees(np.arccos(np.clip((R.T @ EZ) @ axes @ f, -1.0, 1.0))))
 
 
+def fits(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
+    """Every whole-turn choice {−1, 0, +1} on `legs` with its tilt against the IMU's `f` (deg), sorted."""
+    return sorted((tilt(ik, _turned(q, legs, ks), axes, f), ks) for ks in product((-1, 0, 1), repeat=len(legs)))
+
+
 def choose(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
     """The calibrated angles with the whole turns of `legs` the IMU alone fits, and every choice's tilt (deg, sorted). Refused when no
     choice fits within OK_DEG or two are closer than APART_DEG."""
     q = np.asarray(q, float)
-    table = []
-    for ks in product((-1, 0, 1), repeat=len(legs)):
-        qq = q.copy()
-        qq[legs] += np.asarray(ks) * TURN
-        table.append((tilt(ik, qq, axes, f), ks))
-    table.sort()
+    table = fits(ik, q, legs, axes, f)
     best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
     if not (best <= OK_DEG and nxt >= APART_DEG):
         raise Refused(f"zero.apply imu: no whole turns fit alone (best {best:.2f}°, next {nxt:.2f}°; want ≤ {OK_DEG}° and ≥ {APART_DEG}°): {table[:4]}")
@@ -76,11 +94,186 @@ def choose(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) 
     return out, table
 
 
-def truth(s, legs: list[int]) -> np.ndarray:
-    """The session's calibrated reads with the doubted legs' whole turns the IMU chooses (all six: the others as read)."""
+def vertical(ik, q: np.ndarray, axes: np.ndarray, guess=None) -> np.ndarray:
+    """The unit vertical the FK of `q` puts in the sensor's frame (what the IMU reads at rest). ValueError: no pose closes."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    pose = ik.forward(q, np.zeros(6) if guess is None else guess)
+    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
+    return axes.T @ (R.T @ EZ)
+
+
+def candidates(table: list[tuple[float, tuple[int, ...]]]) -> list[tuple[int, ...]]:
+    """The whole-turn choices gravity cannot tell apart: within APART_DEG of the IMU (a choice past it is out whatever the probes say)."""
+    return [ks for a, ks in table if a < APART_DEG]
+
+
+def _turned(q: np.ndarray, legs: list[int], ks) -> np.ndarray:
+    out = np.asarray(q, float).copy()
+    out[legs] += np.asarray(ks) * TURN
+    return out
+
+
+def change(ik, q: np.ndarray, leg: int, d: int, axes: np.ndarray) -> np.ndarray:
+    """The vertical's change (sensor frame, unit vectors' difference) the probe (leg, direction d) predicts from crank angles `q`: from after
+    its take-up to after its step. ValueError: a pose on the way does not close."""
+    a = np.asarray(q, float).copy()
+    a[leg] += d * math.radians(TAKEUP_DEG)
+    b = a.copy()
+    b[leg] += d * math.radians(PROBE_DEG)
+    for s_ in np.linspace(0.0, 1.0, 5):  # (the path closes for this choice: not only its ends)
+        mid = np.asarray(q, float).copy()
+        mid[leg] += d * s_ * math.radians(TAKEUP_DEG + PROBE_DEG)
+        ik.forward(mid, np.zeros(6))
+    return vertical(ik, b, axes) - vertical(ik, a, axes)
+
+
+def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: np.ndarray) -> list[tuple[int, int]]:
+    """The probes: for each doubted leg the direction (±1) whose path closes for every choice and whose predicted changes are furthest
+    apart (the closest two choices' distance); a leg with no such direction is left out. Refused when none is left."""
+    out = []
+    for leg in legs:
+        best = None
+        for d in (-1, 1):
+            try:
+                dv = [change(ik, _turned(q, legs, ks), leg, d, axes) for ks in cands]
+            except ValueError:
+                continue
+            sep = min(float(np.linalg.norm(dv[i] - dv[j])) for i in range(len(dv)) for j in range(i))
+            if best is None or sep > best[0]:
+                best = (sep, d)
+        if best is not None:
+            out.append((leg, best[1]))
+    if not out:
+        raise Refused(f"zero.apply imu: no probe of legs {legs} closes for every whole-turn choice")
+    return out
+
+
+def _misfit(dv: np.ndarray, f: np.ndarray) -> float:
+    """The squared distance of a measured change `f` from the predicted `dv` scaled by the factor that fits it best within GAIN (the step the
+    drive made is not the one asked to a few %: backlash left, its own error; at 1 the rule refused every case at a 3% short step)."""
+    k = min(max(float(f @ dv) / max(float(dv @ dv), 1e-30), GAIN[0]), GAIN[1])
+    return float(np.sum((f - k * dv) ** 2))
+
+
+def choose_probed(ik, q, legs, cands, probes, axes, df: list[np.ndarray]) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
+    """The calibrated angles with the whole turns of `legs` whose predicted changes fit the measured ones `df` (one per probe), and every
+    choice's combined error (deg, sorted). Refused when none fits within D_OK_DEG or two are closer than D_APART_DEG."""
+    table = []
+    for ks in cands:
+        qq = _turned(q, legs, ks)
+        e2 = sum(_misfit(change(ik, qq, leg, d, axes), f) for (leg, d), f in zip(probes, df, strict=True))
+        table.append((math.degrees(math.sqrt(e2)), ks))
+    table.sort()
+    best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
+    if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
+        raise Refused(f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}")
+    return _turned(q, legs, table[0][1]), table
+
+
+class Nudge(Hold):
+    """The held cranks with one leg moved by `dq` (rad) over T s (a half cosine: its peak acceleration dq·π²/2T², 39 deg/s² for 8° in 1 s),
+    each tick's pose the FK of the cranks, so the host's IK gives them back; then held where it came to (`target`). Hold's kind: a Stop
+    brakes it like any hold (host/session/brake.py)."""
+
+    frame = None  # (takes no camera frames)
+
+    def __init__(self, ik, q0, leg: int, dq: float, T: float, x0):
+        self.ik, self.q0, self.leg, self.dq, self.T, self.t0 = ik, np.array(q0, float), int(leg), float(dq), float(T), None
+        self._x = np.array(x0, float)
+        end = self.q0.copy()
+        end[self.leg] += self.dq
+        super().__init__(ik.forward(end, self._x))  # (ValueError: no pose at its end)
+
+    def pose(self, t: float, host) -> np.ndarray:
+        if self.t0 is None:
+            self.t0 = t
+        u = min(max((t - self.t0) / self.T, 0.0), 1.0)
+        if u >= 1.0:
+            return self.target
+        q = self.q0.copy()
+        q[self.leg] += self.dq * (1 - math.cos(math.pi * u)) / 2
+        try:
+            self._x = self.ik.forward(q, self._x)
+        except ValueError:  # (no pose on the way: not met, `change` checked every choice's path; the last one is kept)
+            pass
+        return self._x
+
+
+@contextmanager
+def _held_lifted(s):
+    """Enable let through the whole-turn continuity's hold for the probe (any other hold is refused: it is not this one to lift), put back
+    after. The keeper's reference does not follow the reads meanwhile (host/safety/lastpose.py `_continuous` reads its own hold too)."""
+    m, k = s.machine, s.keeper
+    held = m.hold_enable
+    if held is not None and (k is None or k.held != held):
+        raise Refused(f"zero.apply imu: Enable is held by {held!r}, not the whole-turn continuity: the probe does not lift it")
+    m.hold_enable = None
+    try:
+        yield
+    finally:
+        if held is not None and m.hold_enable is None:
+            m.hold_enable = held
+
+
+def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
+    """One Nudge of `leg` by `deg`, run to rest; Refused if the session stopped driving (a Stop, the host's death, the drives not on)."""
+    if voided() or s.runner.failed is not None or s.machine.status().state != "on":
+        raise Refused(f"zero.apply imu: the probe ended (a Stop, or the drives not on: {s.machine.status().state}; host: {s.runner.failed})")
+    try:
+        with s.runner.lock:
+            s.host.mode = Nudge(s.host.ik, s.host.q, leg, math.radians(deg), NUDGE_S, s.host.setpoint)
+    except ValueError as e:
+        raise Refused(f"zero.apply imu: leg {leg} by {deg:+.1f}° closes on no pose ({e})") from e
+    s.clock.sleep(NUDGE_S + SETTLE_S)
+    if voided() or s.runner.failed is not None:
+        raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
+
+
+def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool]) -> list[np.ndarray]:
+    """The drives on (the continuity's hold lifted for it), the trim frozen (the cranks move by the steps alone), each probe: the take-up,
+    gravity, the step, gravity, back to where the leg stood; the change of gravity per probe. The drives stopped after, whatever happened."""
+    df = []
+    with _held_lifted(s):
+        s.drive_power("enable")
+        try:
+            if not s.wait("on", 10.0):
+                raise Refused("zero.apply imu: the drives did not come on for the probe")
+            with s.runner.lock:
+                s.host.trim_frozen = True
+            for leg, d in probes:
+                _step(s, leg, d * TAKEUP_DEG, voided)
+                fa = gravity(s.machine)
+                _step(s, leg, d * PROBE_DEG, voided)
+                fb = gravity(s.machine)
+                _step(s, leg, -d * (TAKEUP_DEG + PROBE_DEG), voided)
+                df.append(fb - fa)
+        finally:
+            s.drive_power("stop")
+            s.wait("stopped", 10.0)
+    return df
+
+
+def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.ndarray:
+    """The session's calibrated reads with the doubted legs' whole turns the IMU chooses (all six: the others as read): by gravity when it
+    alone tells them apart, else by the probes (the reads after them: the legs are back, only whole turns are applied). `voided`: a Stop
+    since the command was admitted (the probe ends at its next step)."""
     st = s.machine.status()
     q = np.asarray(st.q, float) + s.calib.zero_error
-    out, table = choose(s.host.ik, q, legs, IM.sensor_axes(), gravity(s.machine))
+    ik, axes = s.host.ik, IM.sensor_axes()
+    table = fits(ik, q, legs, axes, gravity(s.machine))
+    cands = candidates(table)
+    how = "gravity"
+    if table[0][0] <= OK_DEG and len(cands) == 1:
+        out = _turned(q, legs, table[0][1])
+    elif table[0][0] <= OK_DEG:
+        probes = plan(ik, q, legs, cands, axes)
+        df = probe(s, probes, voided)
+        _, ptable = choose_probed(ik, q, legs, cands, probes, axes, df)
+        out = _turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
+        table, how = ptable, f"probes {probes}"
+    else:
+        raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°): {table[:4]}")
     if s.log is not None:
-        s.log.add("imu_turns", legs=legs, table=[(round(a, 2), k) for a, k in table[:5]], at=time.time())
+        s.log.add("imu_turns", legs=legs, how=how, table=[(round(a, 3), k) for a, k in table[:5]], at=time.time())
     return out
