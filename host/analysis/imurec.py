@@ -143,7 +143,10 @@ def motions(c, name: str, out: Path, log=print) -> str:
                 if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=params["secs"] * 3 + 30):
                     return f"stopped: {script} {i} did not end"
                 rec = c.wait_recorded(tag, timeout=120.0)
-            except Exception as e:  # noqa: BLE001 ends the campaign, said in its end
+            except Exception as e:  # noqa: BLE001 a script the hub refuses is skipped (the machine stays on); anything else ends the campaign
+                if type(e).__name__ == "Refused" and _state(c) == "on":
+                    log(json.dumps({"motion": i, "skip": f"{e}"[:200]}))
+                    continue
                 return f"stopped: {script} {i}: {type(e).__name__}: {e}"
             fh.write(
                 json.dumps({"i": i, "script": script, "params": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic(), "tape": str(paths.tapes_dir() / f"{tag}.tape.jsonl.gz")}) + "\n"
@@ -190,7 +193,7 @@ def main() -> None:
             if _state(c) != "on":
                 c.power("enable", timeout=20)
                 time.sleep(1.0)
-            log = lambda s: print(s, flush=True)  # noqa: E731
+            log = lambda s: print(s, flush=True)
             ended = holds(c, rows, d / "holds.jsonl", log)
             if ended == "done":
                 _go(c, home_pose())
