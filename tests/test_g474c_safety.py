@@ -6,6 +6,7 @@ frame by frame against scripted drives: firmware/g474/test/ut_qok.c, ut_stop.c, 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from host.link import wire
 from tests.test_g474c_admit import on_machine
@@ -38,8 +39,8 @@ def test_status_tgt_counts_the_targets_taken_not_the_late_the_replayed_or_the_re
 
 def test_release_over_a_platform_of_unknown_height_is_refused_with_a_reason_that_fits_the_reply():
     w, ad, calib, _ = machine(hardened=True)
-    for d in w.p.drives:
-        d.enabled = True  # the G474 reset under a running machine: every drive still enabled
+    for i, d in enumerate(w.p.drives):
+        d.found_enabled(w.p.theta[i])  # the G474 reset under a running machine: every drive still enabled
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0
@@ -49,10 +50,27 @@ def test_release_over_a_platform_of_unknown_height_is_refused_with_a_reason_that
     # (the second command, frame by frame: ut_stop.c; here the drives of this world are not at rest, F3 0 would be the Drive model's to refuse)
 
 
+@pytest.mark.parametrize("delta", [0.0, 0.05, 0.5])
+def test_a_drive_adopted_with_its_coordinates_shifted_releases_where_it_stands(delta):
+    """12-04 bench: after a motor power cycle leg 4 came up enabled with its command coordinates an unreadable Δ off its reading
+    (servo42d-model §5); the slow F5 "where it reads" that held it, and the one each Release sends, moved it by Δ, and F3 0 10 ms
+    later was refused (still running) on every Release, Stop between or not. The Drive model's Δ reproduced it from 0.05 rad (motor);
+    an adopted drive now gets one F7 and never an F5, so it goes off and does not move."""
+    w, ad, calib, _ = machine(hardened=True)
+    w.p.drives[1].found_enabled(w.p.theta[1], delta)
+    ad.config(w.p.t, calib)
+    go(w, 1.5)
+    th = w.p.theta[1]
+    assert ad.state == "fault" and not ad.power(w.p.t, 1) and ad.power(w.p.t, 1)  # Release, asked twice
+    go(w, 0.6)
+    assert ad.state == "off" and heard(ad).status.drives == ("off",) * 6 and not w.p.drives[1].enabled
+    assert abs(w.p.theta[1] - th) < 1e-3  # (motor rad: Δ 0.5 moved it 0.51 before)
+
+
 def test_reboot_brings_one_legs_crank_angle_back_acks_in_status_and_touches_no_other_leg():
     w, ad, calib, want = machine(hardened=True)
-    th0 = w.p.theta.copy()  # (the running drive of this world pulls its leg a little before the G474 has it: the angle is judged from here)
-    w.p.drives[1].enabled = True
+    th0 = w.p.theta.copy()  # (the angle is judged from here: gravity may settle it a little while held)
+    w.p.drives[1].found_enabled(w.p.theta[1])
     ad.config(w.p.t, calib)
     go(w, 1.5)
     assert ad.state == "fault" and heard(ad).qok == 0x3F & ~(1 << 1)

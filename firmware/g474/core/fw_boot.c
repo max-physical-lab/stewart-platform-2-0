@@ -10,7 +10,7 @@
  * nobody asked for), 0x82, 0x83, 0x96, 0x95, each read back and written only if it differs, and 0x4A / 0x01 after the
  * stall and silence settings. Every write's answer is checked: a refused one is a fault, never a machine that runs on
  * settings it does not have. A drive found enabled (the G474 reset under it, not the power) is not written and not
- * zeroed: it is adopted, held where it stands (slow F5), its q relative to that pose, and the boot ends in fault.
+ * zeroed: it is adopted, braked to rest where it stands (F7: no F5, its command coordinates are unknown), its q relative to that pose, and the boot ends in fault.
  * The Python model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too. */
 #include <stdio.h>
 #include <string.h>
@@ -190,7 +190,8 @@ static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: 
     fw_got_pos(f, i, a, t);
     l->target = a;
     l->qd = 0.0;
-    l->drive = DV_ON; /* now the held-F5 heartbeat starts: at the position it was read at */
+    l->drive = DV_ON; /* (held by its own reference: fw_f5 sends it none, its Δ is unknown) */
+    fw_send_ctl(f, i, 0xF7, false); /* at rest where it stands, needing no coordinates: a Release's F3 0 is then taken */
     bool again = f->state != FW_BOOTING; /* a reboot that finds the drive enabled: held, and the machine is in fault, not "off" */
     leg_done(f, i);
     if (again) {

@@ -19,32 +19,44 @@ FAULT = "legs [0]: no reply 3× 150 ms; legs [1]: …"
 
 
 class FakeG474:
-    """Status as given; a release is refused once (the G474's confirmation), then turns every drive off unless `stuck`."""
+    """Status as given; every first release of a pair is refused (the G474's confirmation), the second turns every drive off. `stuck`: a
+    drive that refuses F3 0 (still running) on every release; `refuses`: on that many releases, until a Stop brakes it. A refusal reads
+    as the G474 shows it (fw_steps.c released): the drives off as F3 0 goes, then on in a fault FW_SETTLE later."""
 
-    def __init__(self, st: Status, stuck: bool = False):
-        self.st, self.stuck, self.sent, self.asked = st, stuck, [], 0
+    def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
+        self.st, self.stuck, self.refuses, self.sent, self.asked, self.t = st, stuck, refuses, [], 0, [0.0]
+        self.refused_at: float | None = None
 
     def status(self) -> Status:
+        if self.refused_at is not None and self.t[0] >= self.refused_at + 0.05:
+            self.st, self.refused_at = Status(self.st.t, self.st.q, state="fault", drives=("off",) * 4 + ("on", "off"), fault=STILL), None
         return self.st
 
     def power(self, action, leg=None):
+        self.sent.append((action, leg))
         if action == "release":
             self.asked += 1
-            if self.asked == 1:
+            if self.asked % 2:
                 raise ValueError("release over unknown legs: ask again within 10 s to confirm")
-            if not self.stuck:
-                self.st = Status(self.st.t, self.st.q, state="off", drives=("off",) * 6, fault=None)
-        self.sent.append((action, leg))
+            self.st = Status(self.st.t, self.st.q, state="off", drives=("off",) * 6, fault=None)
+            if self.stuck or self.refuses > 0:
+                self.refuses -= 1
+                self.refused_at = self.t[0]
+        elif action == "stop":
+            self.st = Status(self.st.t, self.st.q, state="stopped", drives=self.st.drives, fault=None)
+
+
+STILL = "release: legs [4] refused F3 0 (still running)"
 
 
 def _session(g: FakeG474):
-    t = [0.0]
+    t = g.t
 
     def sleep(s):
         t[0] += s
+
     logged: list = []
-    s = SimpleNamespace(clock=SimpleNamespace(now=lambda: t[0], sleep=sleep), host=SimpleNamespace(enc=object()), machine=g,
-                        log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))))
+    s = SimpleNamespace(clock=SimpleNamespace(now=lambda: t[0], sleep=sleep), host=SimpleNamespace(enc=object()), machine=g, log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))))
     return cast(Session, s), logged  # (a stand-in with the attributes reprobe reads)
 
 
@@ -60,20 +72,33 @@ def test_drives_that_came_up_on_are_released_with_the_confirmation_then_rebooted
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("on",) * 6, fault=FAULT))
     s, _ = _session(g)
     assert Session.reprobe(s) == list(range(6))
-    assert g.sent == [("release", None)] + [("reboot", i) for i in range(6)] and g.asked == 2
+    assert g.sent == [("release", None)] * 2 + [("reboot", i) for i in range(6)] and g.asked == 2
+
+
+def test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted():
+    """12-04: after a motor power cycle leg 4 refused F3 0 (still running) on the release; the drives read off for the first ~0.1 s,
+    which the wait took for success, and the reboots that followed were refused. Now: the fault is seen, Stop (F7) brakes it, a second
+    release takes, and every silent leg (leg 5 too) is rebooted."""
+    g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("on",) * 6, fault=FAULT), refuses=1)
+    s, logged = _session(g)
+    assert Session.reprobe(s) == list(range(6))
+    assert g.sent == [("release", None)] * 2 + [("stop", None)] + [("release", None)] * 2 + [("reboot", i) for i in range(6)]
+    assert [k for k, _ in logged] == ["reprobe_stop", "reprobe"] and logged[0][1]["fault"] == STILL
 
 
 def test_drives_that_do_not_go_off_end_the_open_with_why():
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("on",) * 6, fault=FAULT), stuck=True)
     s, _ = _session(g)
-    with pytest.raises(LinkError, match="did not go off"):
+    with pytest.raises(LinkError, match="did not go off.*refused F3 0"):
         Session.reprobe(s)
-    assert not any(a == "reboot" for a, _ in g.sent)
+    assert not any(a == "reboot" for a, _ in g.sent) and g.sent.count(("stop", None)) == 1
 
 
 def test_nothing_is_done_unless_the_g474_is_in_fault_with_a_leg_unread():
-    for st in (Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None),  # not a fault
-               Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault=FAULT)):  # every leg reads
+    for st in (
+        Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None),  # not a fault
+        Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault=FAULT),
+    ):  # every leg reads
         g = FakeG474(st)
         s, _ = _session(g)
         assert Session.reprobe(s) == [] and g.sent == []

@@ -1,6 +1,6 @@
 /* B4, a machine found running (an adopted drive) is held and can be brought down, and Stop / Release say only what is so:
- *  - no F5 reaches an adopted drive before its position is read (it would be sent to its old zero), and every one after is the
- *    slow held F5 at that position;
+ *  - no F5 ever reaches an adopted drive (its command coordinates are its reading's shifted by an unreadable Δ: an F5 "where it
+ *    reads" moves it by Δ), it is braked to rest by one F7 once its position is read, and a Release then lets it go;
  *  - Release with a leg of unknown crank angle (the platform may be standing up) is asked twice: the first is refused with
  *    the reason, the same command within 10 s drops it;
  *  - Stop is accepted while booting with a drive running, goes to every drive that is or may be enabled, and a frame its bus
@@ -18,7 +18,7 @@ static void boot(unsigned enabled_mask) {
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) {
         b.d[i].enabled = enabled_mask >> i & 1;
-        b.d[i].pos = 12345 + 100 * i;
+        b.d[i].pos = b.d[i].tgt = 12345 + 100 * i; /* (an enabled drive holds its own reference) */
     }
     uw_init_cfg(&w, true);
     uw_identity_cal(&w);
@@ -47,24 +47,20 @@ static void on(void) {
     CHECK(w.f.state == FW_ON);
 }
 
-static void no_f5_before_the_position_is_read_then_only_the_slow_held_one(void) {
+static void an_adopted_drive_gets_no_f5_ever_one_f7_once_read_and_a_release_lets_it_go(void) {
     boot(1u << 2);
     b.d[2].hold31 = true; /* its position is not answered yet: found enabled, not yet known where */
     ud_run(&w, &b, 0.1);
-    CHECK(w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_OFF && sent(2, 0xF5, 0) == 0); /* held by its own 0x98 meanwhile, no F5 to its old zero */
+    CHECK(w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_OFF && sent(2, 0xF7, 0) == 0); /* held by its own 0x98 meanwhile */
     b.d[2].hold31 = false;
     ud_run(&w, &b, 1.0);
-    int n = 0;
-    bool all = true;
-    for (int k = 0; k < w.n; k++) {
-        if (w.fr[k].id != 3 || w.fr[k].d[0] != 0xF5) continue;
-        n++;
-        int rpm = (w.fr[k].d[1] << 8) | w.fr[k].d[2];
-        int32_t counts = (int32_t)(((uint32_t)w.fr[k].d[4] << 16 | (uint32_t)w.fr[k].d[5] << 8 | w.fr[k].d[6]) << 8) >> 8;
-        all = all && rpm == FW_ADOPT_RPM && w.fr[k].d[3] == FW_ADOPT_ACC && counts == 12345 + 200;
-    }
-    CHECK(n > 100 && all); /* the heartbeat goes on at the pose it stands in, from its first F5 to the last */
-    CHECK(w.f.state == FW_FAULT && w.f.adopted_mask == 4);
+    CHECK(w.f.state == FW_FAULT && w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_ON);
+    CHECK(sent(2, 0xF7, 0) == 1); /* brought to rest where it stands: no coordinates needed */
+    int at = w.n;
+    CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && fw_power(&w.f, w.now, FW_POWER_RELEASE)); /* (asked twice: unknown height) */
+    ud_run(&w, &b, w.now + 0.3);
+    CHECK(sent(2, 0xF3, at) == 1 && !b.d[2].enabled && w.f.state == FW_OFF);
+    CHECK(sent(2, 0xF5, 0) == 0); /* not one F5, from power-up to off */
 }
 
 static void release_with_an_unknown_pose_needs_the_second_command(void) {
@@ -105,12 +101,11 @@ static void stop_is_taken_while_booting_with_a_drive_running_and_brakes_it(void)
     boot(1u << 2);
     b.d[5].mute = true; /* leg 5 never answers: the boot stays under way for 450 ms (the scripted drives answer at once) */
     ud_run(&w, &b, 0.02);
-    CHECK(w.f.state == FW_BOOTING && w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_ON && sent(2, 0xF5, 0) > 0); /* held meanwhile */
+    CHECK(w.f.state == FW_BOOTING && w.f.adopted_mask == 4 && w.f.leg[2].drive == DV_ON && sent(2, 0xF7, 0) == 1); /* braked to rest once read, held by its own reference */
     CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
-    int at = w.n;
     ud_run(&w, &b, 1.5);
-    CHECK(sent(2, 0xF7, 0) >= 1); /* F7 to the running drive */
-    CHECK(sent(2, 0xF5, at) == 0); /* and no F5 after it: the brake is not undone by the hold */
+    CHECK(sent(2, 0xF7, 0) >= 2); /* the Stop's F7 to the running drive (the first: the one that braked it once read) */
+    CHECK(sent(2, 0xF5, 0) == 0); /* and never an F5: the brake is not undone by a hold */
     CHECK(w.f.state == FW_FAULT && w.f.braked); /* the boot ended in fault (leg 5 silent), the F7 standing */
 }
 
@@ -203,7 +198,7 @@ static void a_lost_f3_1_is_asked_again_and_a_drive_that_never_takes_it_faults(vo
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_stop(void) {
-    RUN(no_f5_before_the_position_is_read_then_only_the_slow_held_one);
+    RUN(an_adopted_drive_gets_no_f5_ever_one_f7_once_read_and_a_release_lets_it_go);
     RUN(release_with_an_unknown_pose_needs_the_second_command);
     RUN(the_confirmation_expires);
     RUN(a_known_pose_releases_at_once);

@@ -115,7 +115,7 @@ static bool power_release(fw_t *f, double now, fw_state s) {
         return false;
     }
     if (f->qok_mask != FW_ALL_LEGS && !release_confirmed(f, now)) return false;
-    fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4) */
+    fw_set_target_all(f); /* F5 where each stands: no lag for F3 0 to refuse (§4); an adopted leg gets none (fw_f5: its Δ is unknown, F7 rested it) */
     fw_f5_all(f);
     f->state = FW_OFF;
     f->has_fault = false;

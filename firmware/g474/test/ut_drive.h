@@ -17,7 +17,8 @@ typedef struct {
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
-    int64_t tgt;             /* the F5 target (counts): the shaft moves toward it at the physical ceiling, as of the last read or F5 (ud_track) */
+    int64_t tgt;             /* the F5 target (counts): the shaft moves toward it at the physical ceiling, as of the last read or F5 (ud_track); a drive
+                              * a test starts enabled holds its own reference: set tgt = pos */
     double t_mv;             /* that time; t_seen: a time has been set */
     bool t_seen;
     int sent[256];           /* frames of this first byte seen, by code */
@@ -111,7 +112,11 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
             d->tgt = (int32_t)(((uint32_t)fr->d[4] << 16 | (uint32_t)fr->d[5] << 8 | fr->d[6]) << 8) >> 8;
         }
         break;
-    case 0xF7: case 0x92: case 0x3D: break;
+    case 0xF7: /* brakes to rest where it is (id3 §2: ~0.1 s; at once here) and holds there */
+        ud_track(d, w->now);
+        d->tgt = d->pos;
+        break;
+    case 0x92: case 0x3D: break;
     default: break;
     }
 }

@@ -22,22 +22,21 @@ from host.emu.world import World as CWorld
 from tests.test_g474c_scenarios import MUTE_RELEASE, assert_mute_release, run
 
 
-
 def app_world(abs0, cal, theta0, clocks):
     return CWorld(abs0, cal, theta0, clocks, fw=AppAdapter(0.0))
 
 
 def test_the_app_over_bytes_boots_enables_and_streams(golden):
-    cw, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5,
-                              c_world=app_world, wire=True)
+    cw, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5, c_world=app_world, wire=True)
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
     assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in cw.log if e[2] == "f5"]) > 3000
     golden("app_stream", digest)
 
 
 def test_estop_and_a_mute_drive_over_bytes(golden):
-    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"),
-                                    (1.8, "power", "release")], 2.4, seed=5, c_world=app_world, wire=True)
+    _, answers, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")], 2.4, seed=5, c_world=app_world, wire=True
+    )
     assert {"on", "stopped", "off"} <= seen and answers[:3] == [""] * 3  # (the Release at 1.8 s: refused while the legs still move)
     golden("app_estop", digest)
     _, answers, seen, digest = run(MUTE_RELEASE, 2.0, c_world=app_world, wire=True)
@@ -118,11 +117,15 @@ def test_a_permuted_wiring_and_mirrored_legs_run_end_to_end():
     assert np.allclose(moved, np.array(SIGN) * 16 * 0.05, atol=0.1), moved  # and it got there
 
 
-@pytest.mark.parametrize(("bad", "why"), [
-    (Calib((1, 1, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6), "addresses must be 1-6, each once"),
-    (Calib((1, 2, 3, 4, 5, 7), (1,) * 6, (0,) * 6, (0.0,) * 6), "addresses must be 1-6, each once"),
-    (Calib((1, 2, 3, 4, 5, 6), (1, 1, 1, 1, 1, 2), (0,) * 6, (0.0,) * 6), "a sign is +1 or -1"),
-    (Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0, 0, 0, 0, 0, 41), (0.0,) * 6), "a turn count is within +-40")])
+@pytest.mark.parametrize(
+    ("bad", "why"),
+    [
+        (Calib((1, 1, 3, 4, 5, 6), (1,) * 6, (0,) * 6, (0.0,) * 6), "addresses must be 1-6, each once"),
+        (Calib((1, 2, 3, 4, 5, 7), (1,) * 6, (0,) * 6, (0.0,) * 6), "addresses must be 1-6, each once"),
+        (Calib((1, 2, 3, 4, 5, 6), (1, 1, 1, 1, 1, 2), (0,) * 6, (0.0,) * 6), "a sign is +1 or -1"),
+        (Calib((1, 2, 3, 4, 5, 6), (1,) * 6, (0, 0, 0, 0, 0, 41), (0.0,) * 6), "a turn count is within +-40"),
+    ],
+)
 def test_a_config_that_cannot_be_the_wiring_is_refused_with_the_reason(bad, why):
     ad = AppAdapter(0.0)
     r = ad.config(0.0, bad)
@@ -155,7 +158,7 @@ def test_the_reset_flag_decides_nothing_disabled_drives_boot_to_off_whatever_res
 
 def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_in_fault():
     w, ad, calib, _ = machine(hardened=True)
-    w.p.drives[1].enabled = True  # the G474 reset under a running machine: leg 1's drive still enabled
+    w.p.drives[1].found_enabled(w.p.theta[1])  # the G474 reset under a running machine: leg 1's drive still enabled
     ad.config(w.p.t, calib)
     go(w, 1.5)
     st = ad.status(w.p.t)
@@ -165,10 +168,8 @@ def test_a_drive_found_enabled_is_held_not_written_or_zeroed_and_the_boot_ends_i
     assert np.isnan(s.q[1]) and np.isnan(s.t[1]) and np.isfinite(np.delete(s.q, 1)).all()  # and the wire says so: no pose, not a number
     sent = [(a, c) for _, a, c in w.sent if a == LEGMAP[1]]
     assert cast(SettingsWorld, w).writes[1] == 0 and not {0x92, 0x8C, 0x82, 0x83, 0x95, 0x4A} & {c for _, c in sent}  # nothing written to it
-    f5 = [e for e in w.log if e[1] == 1 and e[2] == "f5"]
-    assert f5 and all(e[4] == 60 and e[5] == 20 for e in f5)  # held with the slow F5
-    assert abs(f5[-1][3] - w.p.theta[1]) < 0.01  # where it stands
-    assert not any(e[1] != 1 for e in w.log if e[2] == "f5")  # the others (disabled) are not sent F5
+    assert not [e for e in w.log if e[2] == "f5"]  # no F5 to any drive: leg 1's command coordinates are unknown (servo42d-model §5), the others are off
+    assert [e for e in w.log if e[1] == 1 and e[2] == "f7"]  # leg 1 braked to rest where it stands
     assert not ad.power(w.p.t, 0)  # Enable: refused in fault
     assert not ad.power(w.p.t, 1) and "unknown height" in ad.err  # Release: the platform may be standing up: asked twice
     go(w, 0.2)
@@ -292,7 +293,7 @@ def test_health_frames_come_at_10_hz_and_their_counts_only_grow():
     t0, n0 = w.p.t, len(ad.health)
     while w.p.t < t0 + 2.0:
         w.step()
-    h = ad.health[n0 - 1:]  # (the frame before the window is the first pair's)
+    h = ad.health[n0 - 1 :]  # (the frame before the window is the first pair's)
     assert 18 <= len(h) <= 22, len(h)  # 2 s at 10 Hz
     assert all((b.seq - a.seq) & 0xFFFF == 1 for a, b in pairwise(h))
     for a, b in pairwise(h):

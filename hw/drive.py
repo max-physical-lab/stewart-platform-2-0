@@ -84,8 +84,13 @@ AT_TARGET = 200 / 65535 * 2 * math.pi  # rad, the 0x95 band (default 200)
 AT_REST = 2 * math.pi / 60  # rad/s (1 RPM): the reference is at rest (it settles to ~1e-6, never exactly)
 SERVICE = 0.65e-3  # s, median reply: when a non-motion command acts (id3 §3)
 WRITE = 5.4e-3 - SERVICE  # s, a 0x9D write served → replied: its send → reply 5.4 ms (§1) less 0.65 (ASSUMED split)
-REPLY_LATE = (50e-6, 0.015)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (host/emu/world.py `_late`)
-REPLY_PROC = 0.55e-3 - min_frame_time(2) - min_frame_time(8)  # s (0.202), a read served → its reply on the wire: the least round trip (id3 §3) less both wires at their unstuffed least (ASSUMED: all of it after the tick)
+REPLY_LATE = (
+    50e-6,
+    0.015,
+)  # a drive's reply past its tick: half-normal sigma s (the board's tick-fit error scale), share of 0.2-1 ms uniform tails (the shape is assumed; only the share is measured) (host/emu/world.py `_late`)
+REPLY_PROC = (
+    0.55e-3 - min_frame_time(2) - min_frame_time(8)
+)  # s (0.202), a read served → its reply on the wire: the least round trip (id3 §3) less both wires at their unstuffed least (ASSUMED: all of it after the tick)
 
 
 class Drive:
@@ -135,6 +140,7 @@ class Drive:
             if self.enabled:
                 self.stopped = self.braking = False
                 self.servo.command(-math.inf, target + self.zero_at + self.delta, speed_rpm, acc)
+
         self._send(t, self.td, run, f5=True)
 
     def f3(self, t: float, on: bool) -> None:
@@ -152,12 +158,14 @@ class Drive:
                 sv.v, sv.slew = max(abs(om), 1e-3), max(abs(om), 1e-3) / BRAKE
                 sv.target = th + om * BRAKE / 2  # constant deceleration to rest in BRAKE
                 self.braking = True
+
         self._send(t, SERVICE, run)
 
     def zero(self, t: float) -> None:
         def run(th):
             if not self.tripped:
                 self.zero_at, self.delta = th, -self.read_err()
+
         self._send(t, SERVICE, run)
 
     def clear(self, t: float) -> None:
@@ -166,6 +174,7 @@ class Drive:
                 self.tripped, self.over_since = False, None  # 0x3E drops; still disabled
                 self.reenable_at = t + REENABLE  # from the send, like the deaf window
                 self.deaf = (t + DEAF[0], t + DEAF[1])
+
         self._send(t, SERVICE, run)
 
     def request(self, t: float, fn) -> None:
@@ -173,9 +182,11 @@ class Drive:
         (reads it then: read_pos, read_abs, read_err, tripped, enabled).
         Lumped: answered at once."""
         if self.clock:
+
             def run(th):
                 done = self.served + REPLY_PROC
                 self._at(done, lambda th: fn(done))
+
             self._send(t, 0.0, run)
         else:
             self.heard = max(self.heard, t + SERVICE)
@@ -188,14 +199,18 @@ class Drive:
     def set_stall(self, t: float, err: float, time: float, fn=None) -> None:
         """0x9D write (motor rad, s; 0 turns it off): the drive's own flash.
         fn(t of its reply), WRITE after it is served."""
+
         def act():
             self.stall_err, self.stall_time = err, time
+
         self._write(t, act, WRITE, fn)
 
     def set_silence(self, t: float, silence: float, fn=None) -> None:
         """0x98 (s; 0 turns it off): fn(t of its reply)."""
+
         def act():
             self.silence = silence
+
         self._write(t, act, 0.0, fn)
 
     def stall_config(self) -> tuple[float, float]:
@@ -219,6 +234,7 @@ class Drive:
                 return
             done = self.busy = self.served + takes
             self._at(done, lambda th: fn(done))
+
         self._send(t, 0.0, run)
 
     # ---- transport (DriveView overrides these over the bank's arrays) ----
@@ -235,6 +251,12 @@ class Drive:
     def _servo_idle(self) -> None:
         """The servo's pending commands dropped (its reference holds or brakes)."""
         self.servo.queue.clear()
+
+    def found_enabled(self, th: float, delta: float = 0.0) -> None:
+        """Enabled when the firmware first asks (the G474 reset under it, or its supply cycled), holding where it stands (θ = `th`): its
+        own reference, not one a test left at 0. `delta`: its command coordinates' offset from its reading (§5), unreadable on the bus."""
+        self._hold_here(th)
+        self.enabled, self.delta = True, delta
 
     # ---- state changes ----
     def _hold_here(self, th: float) -> None:

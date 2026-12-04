@@ -120,23 +120,12 @@ static void the_unhardened_boot_is_the_pythons(void) {
     CHECK(w.f.state == FW_OFF);
 }
 
-static bool last_f5(int leg, int *rpm, int *acc, int32_t *counts) {
-    for (int k = w.n - 1; k >= 0; k--)
-        if (w.fr[k].id == leg + 1 && w.fr[k].d[0] == 0xF5) {
-            *rpm = (w.fr[k].d[1] << 8) | w.fr[k].d[2];
-            *acc = w.fr[k].d[3];
-            *counts = (int32_t)(((uint32_t)w.fr[k].d[4] << 16 | (uint32_t)w.fr[k].d[5] << 8 | w.fr[k].d[6]) << 8) >> 8;
-            return true;
-        }
-    return false;
-}
-
 /* B2: the drive's own 0x3A decides, not a reset flag: an enabled drive is adopted (nothing written, no 0x92), held
- * where it stands with a slow F5, its q relative (qok 0), the rest of the machine booted, and the boot ends in fault */
+ * where it stands (one F7, never an F5: its command coordinates are unknown), its q relative (qok 0), the rest of the machine booted, and the boot ends in fault */
 static void an_enabled_drive_is_adopted_and_held_not_written_or_zeroed(void) {
     memset(&b, 0, sizeof b);
     b.d[2].enabled = true;
-    b.d[2].pos = 12345;
+    b.d[2].pos = b.d[2].tgt = 12345; /* (holding its own reference) */
     start(true);
     ud_run(&w, &b, 1.0);
     CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "legs [2]: enabled at power-up") != NULL && w.f.booted_mask == 63);
@@ -144,9 +133,7 @@ static void an_enabled_drive_is_adopted_and_held_not_written_or_zeroed(void) {
     CHECK(b.d[2].writes == 1 && b.d[2].sent[0x92] == 0 && b.d[2].sent[0x9D] == 0 && b.d[2].sent[0x8C] == 0 && b.d[2].sent[0x98] == 1);
     for (int i = 0; i < FW_N; i++)
         if (i != 2) CHECK(b.d[i].writes == 10 && b.d[i].sent[0x92] == 1 && b.d[i].sent[0xF5] == 0); /* the rest is provisioned, left disabled */
-    int rpm, acc;
-    int32_t counts;
-    CHECK(last_f5(2, &rpm, &acc, &counts) && rpm == FW_ADOPT_RPM && acc == FW_ADOPT_ACC && counts == 12345); /* held where it was read */
+    CHECK(b.d[2].sent[0xF7] == 1 && b.d[2].sent[0xF5] == 0); /* braked to rest where it stands, no absolute target */
     fw_status_t st;
     fw_status(&w.f, w.now, &st);
     CHECK(st.qok == 0x3B && isnan(st.q[2]) && isnan(st.t[2]) && isfinite(st.q[0]) && isfinite(st.t[0])); /* STATUS: no pose for it */

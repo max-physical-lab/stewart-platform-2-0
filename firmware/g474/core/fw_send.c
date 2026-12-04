@@ -123,6 +123,11 @@ bool fw_reply_hazard(const fw_t *f, int leg) {
 
 void fw_f5(fw_t *f, int leg, double x) {
     fw_frame fr;
+    /* an adopted drive (enabled at power-up) is never sent an absolute target: its command coordinates are its 0x31's shifted by a Δ no
+     * register gives (servo42d-model §5), so "F5 where it reads" moves it by Δ, and the F3 0 of a Release then finds it running and is
+     * refused (bench 12-04: leg 4 after a motor power cycle, every Release, Stop between or not). It is held by its own reference,
+     * brought to rest by F7 (fw_boot.c adopted_at), and gets F5 only after a reboot's 0x92 */
+    if (f->leg[leg].adopted) return;
     if (f->nctl && fw_ctl_leg_waiting(f, leg)) return; /* a 0x92 or F3 for this drive is still waiting for its bus: its F5 would overtake it (the next tick sends it) */
     if (f->cfg.hardened) { /* a target the 24-bit F5 field cannot hold (or NaN) is a fault, not a clipped count or an undefined cast */
         double counts = x * (FW_ABS_AXIS / FW_TWO_PI);
@@ -133,9 +138,7 @@ void fw_f5(fw_t *f, int leg, double x) {
             return;
         }
     }
-    bool slow = f->leg[leg].adopted; /* a drive found running at power-up: held gently, never jumped */
-    if (can42d_f5(&fr, f->addr[leg], (uint16_t)(slow ? FW_ADOPT_RPM : f->cfg.rpm), (uint8_t)(slow ? FW_ADOPT_ACC : f->cfg.acc),
-                  (int32_t)can42d_quant(x)))
+    if (can42d_f5(&fr, f->addr[leg], (uint16_t)f->cfg.rpm, (uint8_t)f->cfg.acc, (int32_t)can42d_quant(x)))
         f->f5_clipped++;
     f->f5_sent++;
     f->f5_t = f->now;

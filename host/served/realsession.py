@@ -214,18 +214,15 @@ class Session:
         if st.state != "fault" or not silent:
             return []
         if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
-            for n in range(2):  # the G474 confirms a release over unknown legs: the first is refused, the second within 10 s takes
-                try:
-                    self.machine.power("release")
+            for attempt in range(2):  # a drive that refuses F3 0 (still running) is braked (Stop: F7, no coordinates) and released again
+                _release_confirmed(self.machine)
+                if _settled_off(self.machine, self.clock, off_wait):
                     break
-                except ValueError:
-                    if n == 1:
-                        raise
-            end = self.clock.now() + off_wait
-            while any(d != "off" for d in self.machine.status().drives):
-                if self.clock.now() >= end:
-                    raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(self.machine.status().drives)})")
-                self.clock.sleep(0.05)
+                if attempt == 1:
+                    raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(self.machine.status().drives)}; {self.machine.status().fault})")
+                self.log.add("reprobe_stop", drives=list(self.machine.status().drives), fault=self.machine.status().fault)
+                self.machine.power("stop")
+                self.clock.sleep(0.3)  # (F7 brakes to rest in ~0.1 s: servo42d-model id3 §2)
         for i in silent:
             self.machine.power("reboot", i)
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
@@ -351,3 +348,32 @@ class Session:
                 if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/served/realwall.py)
                     self._twin[1].close()
                     self._twin = None
+
+
+def _release_confirmed(machine) -> None:
+    """Release over legs of unknown height: the G474 refuses the first and takes the second within 10 s (controller-g474 §6)."""
+    for n in range(2):
+        try:
+            machine.power("release")
+            return
+        except ValueError:
+            if n == 1:
+                raise
+
+
+def _settled_off(machine, clock, wait: float, hold: float = 0.2) -> bool:
+    """Every drive off and the machine off for `hold` link s in a row, within `wait`: the G474 marks the drives off as it sends F3 0 and
+    judges their 0x3A FW_SETTLE later (fw_steps.c released), so a drive that refused reads off first, then on in a fault (bench 12-04)."""
+    end, since = clock.now() + wait, None
+    while clock.now() < end:
+        st = machine.status()
+        if st.state == "off" and all(d == "off" for d in st.drives):
+            since = clock.now() if since is None else since
+            if clock.now() - since >= hold:
+                return True
+        else:
+            since = None
+            if st.state == "fault":
+                return False
+        clock.sleep(0.02)
+    return False

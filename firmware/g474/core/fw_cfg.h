@@ -133,9 +133,6 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps (bench hang hunt arm: 255 = the gentlest ramp) */
 #endif
 #define FW_REWRITES 3
-/* a drive found enabled at power-up is held with a slow F5 (controller-g474 6): motor rpm, acc */
-#define FW_ADOPT_RPM 60
-#define FW_ADOPT_ACC 20
 /* the boot's other settings (controller-g474 §6 step 2; cfg.hardened only), the bench's values (servo42d-model) */
 #define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/base/currents.py CURRENT_*), within */
 #define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
