@@ -122,8 +122,17 @@ class Range:
     def rad_per_count(self) -> float:
         return np.radians(250 << self.gyro) / 32768.0
 
+    @property
+    def gyro_bw_hz(self) -> float:
+        """The gyro's filter bandwidth (register 0x1A DLPF_CFG: the MPU-6500 register map). The accelerometer's filter is not set by
+        firmware/esp32c3-link/src/imu.cpp (0x1D left at reset: 460 Hz), so at a rate under ~1 kHz its noise above Nyquist folds in."""
+        return (250.0, 184.0, 92.0, 41.0, 20.0, 10.0, 5.0)[self.dlpf]
 
-def parse(text: str, cfg: Range = Range()) -> tuple[np.ndarray, np.ndarray, float, float] | None:
+
+RESET = Range()  # the sensor's own full scales at power-up
+
+
+def parse(text: str, cfg: Range = RESET) -> tuple[np.ndarray, np.ndarray, float, float] | None:
     """An `imu` sample line -> (specific force (3,) g, rate (3,) rad/s, °C, the ESP's stamp s mod 100); None if it is no sample."""
     f = text.split()
     if len(f) != 9 or f[0] != "imu" or len(f[8]) != 7 or not f[8].isdigit():

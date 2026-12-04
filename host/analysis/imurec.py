@@ -41,10 +41,10 @@ HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the hold
 HOME_EVERY = 6
 SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
-RANGE = (1, 1, 2)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, DLPF 92 Hz (3.9 ms: 1 kHz sampling)
-RATE = 1000  # Hz
+RANGE = (1, 1, 3)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, gyro DLPF 41 Hz (under RATE's Nyquist)
+RATE = 200  # Hz: 1 kHz lines load the G474 (2026-12-04 A/B, held on: tx_refused 17-33/s -> 152-168/s, f5_deferred x1.8; 200 Hz as off)
 SEQ_MOD = 1 << 16  # the hub's line seq: 16 bits (it wraps every 65536 lines: 65 s at 1 kHz)
-POLL = 0.25  # s between `esp lines` reads: 250 lines a read at 1 kHz, under its 1024 and the hub's AUX_KEEP 16384
+POLL = 0.25  # s between `esp lines` reads: 50 lines a read at RATE (250 at 1 kHz), under its 1024 and the hub's AUX_KEEP 16384
 MOTIONS = (  # (script, params): each under the recorder's 2 min
     ("chirp", {"amp": [0, 0, 0, 4, 0, 0], "f0": 0.2, "f1": 5.0, "secs": 40.0}),
     ("chirp", {"amp": [0, 0, 0, 0, 4, 0], "f0": 0.2, "f1": 5.0, "secs": 40.0}),

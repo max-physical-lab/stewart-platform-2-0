@@ -55,9 +55,10 @@ def response(m: D.Motion, t: np.ndarray, w: np.ndarray, g: D.GyroFit, seg: float
     return {"axes": out, "seg_s": n / fs}
 
 
-def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float = 0.0) -> dict:
+def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float = 0.0, gyro_bw: float | None = None) -> dict:
     """The sensors' noise density at rest: Welch over each hold's samples (the IMU's own rate), the median over holds. -> gyro deg/s/√Hz,
-    accel µg/√Hz per axis, the rate, and the tilt noise of a 1 s mean (white: density / √(2 · 1 s), the axes' rms)."""
+    accel µg/√Hz per axis, the rate, and the tilt noise of a 1 s mean (white: density / √(2 · 1 s), the axes' rms). The gyro's band ends at
+    half its filter's bandwidth `gyro_bw` (Hz; host/sense/imumount.py Range): above it the filter, not the sensor, sets the density."""
     t = np.asarray(t, float)
     dt = float(np.median(np.diff(t)))
     gd, ad = [], []
@@ -69,7 +70,8 @@ def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float =
         fq, pg = welch(np.asarray(w, float)[j], 1 / dt, nperseg=n, axis=0)
         _, pa = welch(np.asarray(f, float)[j], 1 / dt, nperseg=n, axis=0)
         band = (fq > 2) & (fq < 0.4 / dt)
-        gd.append(np.sqrt(np.median(pg[band], axis=0)))  # (one-sided PSD: the datasheets' density, rms = it × √bandwidth)
+        gband = band & (fq < 0.5 * gyro_bw) if gyro_bw else band
+        gd.append(np.sqrt(np.median(pg[gband], axis=0)))  # (one-sided PSD: the datasheets' density, rms = it × √bandwidth)
         ad.append(np.sqrt(np.median(pa[band], axis=0)))
     if not gd:
         return {"holds": 0}
@@ -82,10 +84,10 @@ def _fits(m: D.Motion, t, w) -> tuple[D.GyroFit, dict]:
     return g, {"tau_ms": g.tau * 1e3, "corr": g.corr, "k": g.k.tolist(), "bias_dps": np.degrees(g.b).tolist(), "rms_dps": float(np.degrees(g.rms)), "n": g.n}
 
 
-def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad=None, spans: list | None = None) -> dict:
+def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad=None, spans: list | None = None, gyro_bw: float | None = None) -> dict:
     """One campaign's identification: the IMU's mapped times `t`, its rate `w` (rad/s) and specific force `f` (g); the encoders'
     `motions` (each a record of its own); the holds' attitudes `R_h` and the IMU's means there `f_h`; the CAD's lever arm `r_cad` (mm,
-    the start) and nominal frame `A_cad`; `spans` the holds' (start, end) host s for the noise floor. Each motion is fitted on its
+    the start) and nominal frame `A_cad`; `spans` the holds' (start, end) host s for the noise floor, `gyro_bw` its gyro filter's Hz. Each motion is fitted on its
     own: their spread is the identification's own uncertainty, not a covariance's."""
     gs = [_fits(m, t, w) for m in motions]
     best = int(np.argmax([g.corr * g.n for g, _ in gs]))
@@ -102,7 +104,7 @@ def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, 
         "holds": len(R_h),
     }
     if spans:
-        doc["floor"] = floor(t, w, f, spans, g.tau)
+        doc["floor"] = floor(t, w, f, spans, g.tau, gyro_bw)
     if len(R_h) < 4:
         return doc
     st = D.fit_static(R_h, f_h, g.A)

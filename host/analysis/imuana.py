@@ -130,7 +130,7 @@ def analyse(d: Path) -> dict:
         vb = values = None
     R_h, f_h, R_cam, spans = hold_data(ik, d, imu, t, g0.tau, vb, values)
     A_cad = IM.candidates(mount)[IM.pick(IM.candidates(mount), np.einsum("nji,j->ni", R_h, D.EZ), f_h)[0]] if len(R_h) else None
-    doc = RP.summary(ms, t, imu["w"], imu["f"], R_h, f_h, mount.r, A_cad, spans)
+    doc = RP.summary(ms, t, imu["w"], imu["f"], R_h, f_h, mount.r, A_cad, spans, cfg.gyro_bw_hz)
     fits = doc.pop("_fits", None)
     if fits is not None:
         cam = camera_tilts(fits["static"], fits["gyro"].A, R_cam, f_h)
