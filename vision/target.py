@@ -45,6 +45,10 @@ class Target:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "squares", tuple(self.squares))  # JSON gives a list: equal targets must compare equal
+        if self.plate is False:  # the flag's first form was a bool (stored files: "plate": false = a whole board)
+            object.__setattr__(self, "plate", None)
+        if self.plate is not None and (self.plate is True or self.plate <= 0 or self.marker is None):
+            raise ValueError(f"plate {self.plate!r}: the square (mm > 0) the layout was drawn with, and the marker's size with it (vision/plate.py plate_target)")
         if self.marker is None:
             object.__setattr__(self, "marker", MARKER_RATIO * self.square)
         if self.surface not in SURFACES:

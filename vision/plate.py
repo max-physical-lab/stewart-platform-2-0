@@ -37,7 +37,7 @@ whole inside the plate (`RIM` 1 mm from its edge, `HOLE_KEEP` from every hole) a
 **valid** when its four squares are printed (ChArUco needs the saddle); the detector's `minMarkers = 2` keeps only corners between two seen
 markers. Corner i is ChArUco id i, as everywhere (host/sense/marker.py); N is 289, 144 of them valid, 141 found in a home view (docs/process/479).
 
-    uv run python -m vision.plate [-o DIR] [--square 15]
+    uv run python -m vision.plate [-o DIR] [--design 15]
         plate_art.svg     the print: black on nothing, mm, origin the plate's centre, x right, y down, the face the camera sees
         plate_check.png   the artwork with the plate's outline and holes, to look at (not for printing)
         plate_a3.pdf      A3 portrait, vector, 1:1: the artwork, grey cut lines, centre ticks, a 100 mm bar to measure the print
@@ -245,9 +245,9 @@ def a3_pdf(target: Target, path: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
-    ap.add_argument("--square", type=float, default=SQUARE, help="the board's square, mm")
+    ap.add_argument("--design", type=float, default=SQUARE, help="the layout's square, mm (the print is drawn at it; the --square of the fits is the one measured on the print)")
     a = ap.parse_args()
-    t = plate_target(a.square)
+    t = plate_target(a.design, a.design)
     a.out.mkdir(parents=True, exist_ok=True)
     (a.out / "plate_art.svg").write_text(svg(t))
     (a.out / "plate_check.svg").write_text(svg(t, check=True))

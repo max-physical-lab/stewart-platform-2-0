@@ -126,6 +126,12 @@ def test_a_target_without_the_plate_is_the_whole_board_and_the_flag_round_trips(
     old = asdict(Target())
     old.pop("plate")  # a stored target of before the flag
     assert Target(**old) == Target()
+    assert Target(**{**asdict(Target()), "plate": False}) == Target()  # the flag's first form: a stored "plate": false is a whole board
+    for bad in (True, 0.0, -15.0):
+        with pytest.raises(ValueError, match="layout was drawn"):
+            Target(squares=(18, 18), square=15.0, marker=9.75, plate=bad)
+    with pytest.raises(ValueError, match="layout was drawn"):
+        Target(squares=(18, 18), square=15.0, marker=None, plate=15.0)  # no marker size: not a plate_target
 
 
 def test_the_a3_sheet_is_one_a3_page(tmp_path):

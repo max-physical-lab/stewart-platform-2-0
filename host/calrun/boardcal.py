@@ -63,6 +63,7 @@ def check_board(rec: Path, target: Target) -> None:
     differs from the camd's, or a recording of the paper board, would otherwise fit with the wrong layout and say nothing."""
     f = Path(rec) / "info.json"
     if not f.is_file():
+        print(f"warning: {rec.name} has no info.json: the board camd ran with is not checked", file=sys.stderr)
         return
     t = json.loads(f.read_text()).get("target")
     if t is not None and Target(**t) != target:
