@@ -22,6 +22,8 @@ from pathlib import Path
 import numpy as np
 
 from core.rig import rig_of
+from hw.params import drive
+from space.scene import home_pose
 
 POSES = [  # mm, deg from home (x y z roll pitch yaw): home, the tilts both ways, low and high, the yaws: each leg loaded both ways
     [0, 0, 0, 0, 0, 0],
@@ -55,8 +57,7 @@ def _log(c, fh, k: int, phase: str, secs: float) -> None:
 
 def record(c, out: Path, log=print) -> str:
     """The poses (client `c` holds the lease, the machine on). -> how it ended: done | stopped: <why>."""
-    from host.analysis.geomrec import _go, _state  # (the certified Go to rest, the power state)
-    from space.scene import home_pose
+    from host.analysis.geomrec import _go, _state  # lazy: numba (geomrec's fit; the certified Go to rest, the power state)
 
     out.mkdir(parents=True, exist_ok=True)
     home = np.asarray(home_pose(), float)
@@ -95,8 +96,7 @@ def _pose(dyn, rows: list[dict], k: int) -> dict | None:
 
 def analyse(out: Path) -> dict:
     """Per pose and leg: the drift over the hold (deg) and the crank's gravity torque (N·m); the holding lower bound."""
-    from hw.params import drive
-    from host.rules.dynamics import model_for
+    from host.rules.dynamics import model_for  # lazy: mujoco
 
     rig = rig_of()
     dyn = model_for(rig)

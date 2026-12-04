@@ -119,7 +119,7 @@ def test_a_build_of_these_inputs_is_kept_not_remade(tmp_path, monkeypatch):
 
 
 def test_each_input_the_tables_read_is_in_the_signature(monkeypatch):
-    """A change to the margin, the rig, a collidable part's geometry, the meshes or the code makes a new signature."""
+    """A change to the margin, the rig, a collidable part's geometry, the meshes or the tables' VERSION (space/clearstamp.py, #352) makes a new signature."""
     scene = load_scene()
     rig, cat = scene.rig, scene.catalog
     part = next(p for p in cat["parts"] if p.get("collide") is not False)
@@ -134,7 +134,7 @@ def test_each_input_the_tables_read_is_in_the_signature(monkeypatch):
         m.setattr(cleartables, "mesh_key", lambda: "another-meshes")
         changed["meshes"] = signature(rig, cat, CLEAR)
     with monkeypatch.context() as m:
-        m.setattr(cleartables, "code", lambda: "another-code")
-        changed["code"] = signature(rig, cat, CLEAR)
+        m.setattr(cleartables, "VERSION", cleartables.VERSION + 1)
+        changed["version"] = signature(rig, cat, CLEAR)
     assert all(s != base for s in changed.values()), changed
     assert signature(rig, cat, CLEAR) == base
