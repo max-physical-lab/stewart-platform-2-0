@@ -261,7 +261,8 @@ def test_a_busy_usb_pipe_drops_a_status_never_a_reply():
     sent, lost = ad.count(0), ad.count(1)
     ad.set_busy(True)
     go(w, 0.1)
-    assert ad.count(1) > lost + 50 and ad.count(0) == sent
+    # (the first STATUS after the edge is taken and waits behind the busy endpoint, as usb_cdc.c status_at keeps one: every later one is dropped)
+    assert ad.count(1) > lost + 50 and ad.count(0) == sent + 1
     r = ad.config(w.p.t, calib)
     assert r.ok  # (the reply got through the busy pipe)
     ad.set_busy(False)
