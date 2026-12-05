@@ -88,8 +88,10 @@ OK_LINES = [{"name": n, "ok": True, "warn": False, "value": "", "expect": "", "w
 
 
 class FakeHub:
-    """hc.Client as the hub answers it (host/safety/powerrules.py STATES, the firmware's release): Enable only from off/stopped, a
-    refused Enable turns nothing on; Stop never refused; Release refused while off; after a release, `after_off` scripts the states the
+    """hc.Client as the hub answers it (host/safety/powerrules.py STATES, firmware/g474/core/fw_power.c): Enable only from off/stopped,
+    a refused Enable turns nothing on; Stop from on/enabling ends stopped, from off/stopped it is refused, in a trip fault it never takes
+    effect (power() times out); Release refused while off or moving (power_can.release "moving" on the frame after); `ended`: how the
+    probe ended and the state it left ("stopped": cut by a Stop, "fault": a trip); after a release, `after_off` scripts the states the
     next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0)."""
 
     def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=("off",), braking=()):
@@ -120,35 +122,47 @@ class FakeHub:
 
     def power(self, action, timeout=5.0, **f):
         self.calls.append(action)
-        if action == "enable":
-            if self.state not in ("off", "stopped") or isinstance(self.enable_raises, Refused):
-                raise self.enable_raises or Refused("enable: not now", re="power")
-            self.state = "on"  # (another error: the hub may have enabled before the reply was lost)
-            if self.enable_raises is not None:
-                raise self.enable_raises
-        elif action == "stop":
-            self.state = "stopped" if self.state != "off" else "off"
-            self.moving = list(self.braking)  # (the Stop's braking: each frame after it, moving or not)
-        elif action == "release":
-            if self.state == "off":
-                raise Refused("release: not while off", re="power")
-            if self.now or (self.moving and self.moving[0]):
-                raise Refused("release: the platform is moving (stop, let it come to rest)", re="power")
-            if self.release_raises:
-                raise self.release_raises.pop(0)
-            self.state = "released"
+        getattr(self, f"_{action}")()
+
+    def _enable(self):
+        if self.state not in ("off", "stopped") or isinstance(self.enable_raises, Refused):
+            raise self.enable_raises or Refused("enable: not now", re="power")
+        self.state = "on"  # (another error: the hub may have enabled before the reply was lost)
+        if self.enable_raises is not None:
+            raise self.enable_raises
+
+    def _stop(self):
+        if self.state in ("off", "stopped"):
+            raise Refused(f"stop: not while {self.state}", re="power")
+        if self.state == "fault":
+            raise TimeoutError("power stop did not take effect within 10.0 s")
+        self.state = "stopped"
+        self.moving = list(self.braking)  # (the Stop's braking: each frame after it, moving or not)
+
+    def _release(self):
+        if self.state == "off":
+            raise Refused("release: not while off", re="power")
+        if self.now or (self.moving and self.moving[0]):
+            raise Refused("release: the platform is moving (stop, let it come to rest)", re="power")
+        if self.release_raises:
+            err = self.release_raises.pop(0)
+            if "moving" in str(err):
+                self.moving = [True]  # (the hub's own refusal: the next frame says so)
+            raise err
+        self.state = "released"
 
     def record(self, name, script, timeout=0, **p):
         self.calls.append("record")
 
     def wait_recorded(self, name, timeout=60.0):
+        self.state = {"stopped": "stopped", "fault": "fault"}.get(self.ended, self.state)
         return {"name": name, "ended": self.ended}
 
     def close(self):
         self.calls.append("close")
 
 
-def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None):
+def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None, sleep=lambda s: None):
     from ident import step_homing
 
     def analyse(ctx, npz):
@@ -161,7 +175,7 @@ def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None):
 
     monkeypatch.setattr(WM.hc, "Client", hub)
     monkeypatch.setattr(WM, "_ik", lambda: None)
-    monkeypatch.setattr(WM.time, "sleep", lambda s: None)
+    monkeypatch.setattr(WM.time, "sleep", sleep)
     monkeypatch.setattr(WM.legmap_pose, "probe_pose", lambda ik, home, s: np.asarray(home, float) + 1.0)
     monkeypatch.setattr(WM.calmarks, "collect_holds", lambda tape, dest: str(dest))
     monkeypatch.setattr(step_homing, "analyse_legmap_probe", analyse)
@@ -244,10 +258,33 @@ def test_an_analysis_that_raises_after_the_release_is_a_fail_not_a_refusal(monke
     assert code == WM.FAIL and _failed(lines) == {"probe analysed"} and _off(hub)
 
 
-def test_a_probe_cut_short_is_not_analysed(monkeypatch, tmp_path):
-    hub = FakeHub(ended="stopped")
+@pytest.mark.parametrize("ended", ["stopped", "fault"])
+def test_a_probe_cut_short_is_not_analysed_and_released_from_where_it_stopped(monkeypatch, tmp_path, ended):
+    """Cut by a Stop (stopped) or a trip (fault): the release is sent at once (a Stop there is refused, or never takes effect)."""
+    hub = FakeHub(ended=ended)
     lines, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.FAIL and _failed(lines) == {"probe ran to its end"} and _off(hub)
+    after = hub.calls[hub.calls.index("record") :]
+    assert "stop" not in after and after.count("release") == 1
+
+
+def test_a_release_refused_as_moving_is_tried_again(monkeypatch, tmp_path):
+    hub = FakeHub(release_raises=[Refused("release: the platform is moving (stop, let it come to rest)", re="power")])
+    _, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.PASS and hub.calls.count("release") == 2 and _off(hub)
+
+
+def test_a_ctrl_c_in_the_pause_between_tries_is_one_failed_try(monkeypatch, tmp_path):
+    pauses = []
+
+    def sleep(s):
+        pauses.append(s)
+        if s == 1.0 and len(pauses) == 1:
+            raise KeyboardInterrupt
+
+    hub = FakeHub(release_raises=[TimeoutError("no answer")])
+    _, code = _run(monkeypatch, tmp_path, hub, sleep=sleep)
+    assert code == WM.PASS and hub.calls.count("release") == 2 and _off(hub) and pauses.count(1.0) == 2  # (a second between tries)
 
 
 @pytest.mark.parametrize("wiring", [{"ok": False}, {"lines": []}])

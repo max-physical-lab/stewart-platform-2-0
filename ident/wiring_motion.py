@@ -24,6 +24,7 @@ import time
 import uuid
 from pathlib import Path
 
+import aiohttp
 import numpy as np
 
 from host import client as hc
@@ -99,56 +100,74 @@ def _log(path: Path, what: str) -> None:
         pass
 
 
-ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError)  # what a hub's verb or frame raises
-RELEASE_TRIES = 3  # a release lost on the link (a timeout, a closed socket) is asked again, a second apart; then the run FAILs
+# what a hub's verb, frame or socket raises (aiohttp's ClientError: a send on a closed websocket)
+ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError, aiohttp.ClientError)
+RELEASE_TRIES = 3  # release tries in all, a second apart (a release lost on the link, refused as moving); then the run FAILs
 # s: off must hold this long to count. The firmware says off at once and sends each drive F3 0 FW_RELEASE_AFTER + FW_SETTLE (0.06 s)
 # later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
 OFF_HOLD = 0.5
+REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
+STOP_FROM = ("on", "enabling")  # the states a Stop is sent from first (the others: the firmware refuses it, stopped, or stays in it, fault)
 
 
 def _state(cl) -> str:
     return cl.frame(fresh=True)["host"]["power"]["state"]
 
 
-REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
+def _release_can(cl) -> str | None:
+    """frame.power_can.release on a fresh frame: None, may; a code (host/safety/powerrules.py), may not."""
+    return (cl.frame(fresh=True).get("power_can") or {}).get("release")
 
 
 def _at_rest(cl, timeout: float) -> bool:
     """Until REST_FRAMES fresh frames in a row allow a release (the hub refuses one while a crank moves); False after `timeout` s."""
     end, run = time.monotonic() + timeout, 0
     while time.monotonic() < end:
-        run = run + 1 if (cl.frame(fresh=True).get("power_can") or {}).get("release") is None else 0
+        run = run + 1 if _release_can(cl) is None else 0
         if run >= REST_FRAMES:
             return True
     return False
 
 
+def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
+    """One try: (its line when it settles the release, why not, whether to try again). A machine that reads off is released; on (or
+    enabling): Stop first, so the cranks come to rest; stopped or in fault: the firmware releases from there (a Stop is refused, or never
+    leaves a trip fault). A release refused as moving is tried again; another refusal is not: it may ask the person to confirm (legs with
+    no crank angle, FW_RELEASE_CONFIRM), which a retry would give for them."""
+    st = _state(cl)
+    if st == "off":
+        return line("released", True, "off", "off"), "", False
+    _log(log, f"release from {st} (try {k + 1})")
+    if st in STOP_FROM:
+        cl.power("stop", 10.0)
+    _at_rest(cl, 10.0)
+    try:
+        cl.power("release")
+    except Refused as e:
+        return None, f"Refused: {e}", _release_can(cl) == "moving"
+    if not cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
+        return None, f"state {_state(cl)}", True
+    time.sleep(OFF_HOLD)
+    if (s := _state(cl)) == "off":
+        return line("released", True, "off", "off"), "", False
+    return None, f"off, then {s}", False
+
+
 def _release(cl, log: Path) -> dict:
-    """Stop, then release the drives and see the machine stay off; never raises (it runs in a finally, after whatever ended the probe;
-    a Ctrl-C during it does not end it). Its line. A release the hub refuses is not asked again: a refusal that asks for a confirmation
-    (legs with no crank angle, FW_RELEASE_CONFIRM) is the person's to give."""
+    """Release the drives and see the machine stay off: its line. Never raises (it runs in a finally, after whatever ended the probe; a
+    Ctrl-C during it is one failed try)."""
     why = ""
     for k in range(RELEASE_TRIES):
         try:
-            if _state(cl) == "off":
-                return line("released", True, "off", "off")
-            _log(log, f"stop, then release (try {k + 1})")
-            cl.power("stop", 10.0)  # (never refused: the cranks come to rest, so the release is not refused as moving)
-            _at_rest(cl, 10.0)
-            cl.power("release", 30.0)
-            if cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
-                time.sleep(OFF_HOLD)
-                if (s := _state(cl)) == "off":
-                    return line("released", True, "off", "off")
-                why = f"off, then {s}"
-                break
-            why = f"state {_state(cl)}"
-        except Refused as e:
-            why = f"Refused: {e}"
+            if k:
+                time.sleep(1.0)
+            done, why, again = _release_once(cl, log, k)
+            if done is not None:
+                return done
+        except (*ERRORS, KeyboardInterrupt) as e:  # (a timeout, a closed link, Ctrl-C: tried again)
+            why, again = f"{type(e).__name__}: {e}", True
+        if not again:
             break
-        except (*ERRORS, KeyboardInterrupt) as e:  # (a timeout, a closed link: asked again)
-            why = f"{type(e).__name__}: {e}"
-            time.sleep(1.0)
     _log(log, f"release NOT confirmed: {why}")
     return line("released", False, why, "off", "the drives may still be on: Stop or release from the page, then look at the machine")
 
@@ -222,10 +241,10 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
 
 def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
     """The probe's lines (after the release: whatever goes wrong here is a FAIL line, not a refusal: the machine moved)."""
-    from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
-    from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
-
     try:
+        from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
+        from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
+
         npz = calmarks.collect_holds(str(realrecord.tape_path(name)), out / f"{name}.npz")
         o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
         lines = compare(o.values, legmap, o.checks)
