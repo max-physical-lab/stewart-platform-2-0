@@ -117,8 +117,10 @@ def refuse_if_over(theta_deg: ArrayLike, dt: float, what: str) -> None:
     """ValueError when the path's crank acceleration is over a plan's room (A_PLAN): names the time, the leg and the value."""
     acc, k, leg = peak_accel(theta_deg, dt)
     if not plannable(acc):
-        raise ValueError(f"{what}: crank acceleration {acc:,.0f} deg/s² at t = {k * dt:.4f} s (leg {leg}) > {A_PLAN:,.0f} deg/s² "
-                         f"(the cap {A_LIM:,.0f} less the trim's {A_TRIM:.0f}; {A_LIM_NOTE}): refused, not smoothed")
+        raise ValueError(
+            f"{what}: crank acceleration {acc:,.0f} deg/s² at t = {k * dt:.4f} s (leg {leg}) > {A_PLAN:,.0f} deg/s² "
+            f"(the cap {A_LIM:,.0f} less the trim's {A_TRIM:.0f}; {A_LIM_NOTE}): refused, not smoothed"
+        )
 
 
 def guard_reading(dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64], dt_prev: float) -> NDArray[np.float64]:
@@ -141,17 +143,21 @@ class AccelGuard:
         self.prev_q: NDArray[np.float64] = np.zeros(6)
         self.prev_v: NDArray[np.float64] = np.zeros(6)
         self.prev_dt: float = 0.0
+        self.a: NDArray[np.float64] | None = None  # the last push's reading per leg (deg/s²; None: no reading yet), with its step:
+        self.dq: NDArray[np.float64] = np.zeros(6)  # (deg) over dt after dt_prev (s): what realrun logs past half the cap (#384)
+        self.dt = self.dt_prev = 0.0
 
     def push(self, t: float, q_rad: ArrayLike) -> None:
         q = np.degrees(np.asarray(q_rad, float))
+        self.a = None
         if self.n >= 1 and t > self.prev_t:
             dt = t - self.prev_t
             if self.n >= 2:
-                a = guard_reading(q - self.prev_q, dt, self.prev_v, self.prev_dt)
+                a = self.a = guard_reading(q - self.prev_q, dt, self.prev_v, self.prev_dt)
+                self.dq, self.dt, self.dt_prev = q - self.prev_q, dt, self.prev_dt
                 leg = int(np.argmax(a))
                 if not within(float(a[leg])):
-                    raise RuntimeError(f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > "
-                                       f"{A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped")
+                    raise RuntimeError(f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > {A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped")
             self.prev_v, self.prev_dt = (q - self.prev_q) / dt, dt
         self.n += 1
         self.prev_t, self.prev_q = t, q
@@ -185,8 +191,7 @@ class CrankCap:
         assert self.q is not None
         return 0.0 if self.dt <= 0 else float(guard_reading(q1 - self.q, dt, self.qv, self.dt).max())
 
-    def fit(self, x0: NDArray[np.float64], v0: NDArray[np.float64], x1: NDArray[np.float64], v1: NDArray[np.float64],
-            dt: float) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    def fit(self, x0: NDArray[np.float64], v0: NDArray[np.float64], x1: NDArray[np.float64], v1: NDArray[np.float64], dt: float) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The kernel's step x0, v0 -> x1, v1 over dt, within the cap as the guard reads it (x, v)."""
         if dt <= 0 or self.q is None:
             return x1, v1
@@ -206,4 +211,3 @@ class CrankCap:
         if ok.all():
             self.qv, self.dt, self.q = (q1 - self.q) / dt, dt, q1
         return x1, v1
-

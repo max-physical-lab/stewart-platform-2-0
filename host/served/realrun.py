@@ -25,7 +25,7 @@ import numpy as np
 from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
-from ..safety.accel import AccelGuard
+from ..safety.accel import A_LIM, AccelGuard
 from host.session.host import Host
 from ..link.fwcfg import const
 from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
@@ -79,6 +79,9 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
         jsonlog.event(logging.getLogger(__name__), logging.WARNING, "time_constraint_failed", f"realrun: thread_policy_set(time constraint) failed (kern {kr}): the tick has no real-time policy")
 
 
+STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
+
+
 class RealRunner:
     def __init__(self, host: Host, machine: ServedMachine, clock: Clock, rate: float = HOST_HZ, log=None, sensor=None):
         """sensor: the camera on the tick (host/served/realsensor.py RealSensor; None: no camera), its frames in before each tick."""
@@ -94,6 +97,7 @@ class RealRunner:
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._sent_t = 0.0  # and the link time they were sent at
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
+        self._trim_deg: np.ndarray | None = None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
@@ -184,13 +188,40 @@ class RealRunner:
             if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()
-            self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
+            try:
+                self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
+            finally:
+                self.note_step(t, q)
         elif (m := self.machine.msg) is None or m.status.state != "on":  # the G474 says its drives do not follow: the next Enable starts over
             self._sent = None  # (a host-side stale status, its own stall past LINK_TIMEOUT, reads `fault` while the G474 still plays: kept,
             self.accel.reset()  # 12-05 c1205g; a real loss writes `stop` (host/link/linksup.py _lose), so a STATUS says so before any Enable)
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def note_step(self, t: float, q) -> None:
+        """A tick whose guard reading passed half the cap: logged (`cmd_step`) with what the host commanded from and the trim's own
+        step, so a step the guard stops on names its writer (#384: a still Hold's leg stepped 0.07° after tick gaps, writer unknown)."""
+        a = self.accel.a
+        trim = getattr(self.host, "trim", None)
+        trim = None if trim is None else np.degrees(np.asarray(trim, float))
+        dtrim, self._trim_deg = (None if trim is None or self._trim_deg is None else trim - self._trim_deg), trim
+        if a is None or self.log is None or not a.max() > STEP_NOTE * A_LIM:
+            return
+        leg = int(np.argmax(a))
+        self.log.add(
+            "cmd_step",
+            t=t,
+            leg=leg,
+            a=round(float(a[leg]), 1),
+            dq_deg=np.round(self.accel.dq, 5).tolist(),
+            dt_ms=round(self.accel.dt * 1e3, 3),
+            dt_prev_ms=round(self.accel.dt_prev * 1e3, 3),
+            path=getattr(self.host, "path", None),
+            state=self.host.power,
+            dtrim_deg=None if dtrim is None else np.round(dtrim, 5).tolist(),
+            mode=type(self.host.mode).__name__,
+        )
 
     def _look(self, sensor) -> None:
         """The camera's frames in, under the lock, before the tick. A camera that fails is not the host's death: its first fault is

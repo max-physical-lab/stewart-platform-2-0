@@ -154,6 +154,7 @@ class Host:
         self.rebased = 0  # times the command was let go (a stop, a release); only the crank rig's Engine counts them (host/cranklevel/rigengine.py)
         self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
+        self.path = "mode"  # the last tick's command source: "mode" (the mode's pose) or "truth: …" (held at the reads, and why) (#384)
         self.cancelled: str | None = None  # the running motion a transition into "on" dropped, and why (`resynced`); cleared by the next motion
         self._cut: tuple[str, str] | None = None  # (the mode's name, the status's fault or state) when the machine last stopped being driven under a motion
         self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
@@ -200,6 +201,7 @@ class Host:
         if was == "on" and self.power != "on" and not isinstance(self.mode, Hold):
             self._cut = (type(self.mode).__name__, status.fault or status.state)
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
+            self.path = f"truth: power {self.power}, was {was}, lost {self.lost}"
             now = self.enc.at(self.sync.local(t))
             self._seen = None
             pose, why = self.solve_fk(now)
@@ -218,6 +220,7 @@ class Host:
                 self.mode = Hold(self.setpoint)
                 self.resynced += 1
             return self._keep(t)
+        self.path = "mode"
         if not isinstance(self.mode, Hold):
             self.cancelled = None  # a motion runs: the one a gap cut (if any) is no longer what the machine is doing
         pose = np.asarray(self.mode.pose(t, self), float)
