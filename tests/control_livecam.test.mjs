@@ -63,6 +63,49 @@ test('frames are drawn as they arrive, split by Content-Length, even across chun
   assert.equal(cam.node.querySelector('img'), null, 'a canvas, not an <img> that would sit on a last frame');
 });
 
+test('no picture is shown before a frame has come, nor after the panel was shut and opened again', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  assert.ok(off(cam), 'built: nothing to show');
+  cam.show(true);
+  await tick();
+  assert.ok(off(cam));
+  assert.match(note(cam), /connecting/);
+  h.push(part([1]));
+  await tick();
+  assert.ok(!off(cam));
+  cam.show(false);
+  assert.ok(off(cam), 'shut: the last frame is not left on show');
+  cam.show(true);
+  await tick();
+  assert.ok(off(cam), 'opened again: the old frame is not shown while the new stream connects');
+});
+
+test('every frame re-arms the stall watch: a healthy stream is not cut after policy.camera.stall', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
+  h.push(Uint8Array.from([...part([1]), ...part([2])]));
+  await tick();
+  const watches = h.timers.filter((t) => t.ms === policy.camera.stall);
+  assert.equal(watches.length, 3, 'one at connect, one per frame');
+  assert.deepEqual(watches.map((t) => t.fn !== null), [false, false, true], 'only the newest is armed');
+});
+
+test('a stream that cannot be read is let go, not left holding a slot', async () => {
+  for (const how of ['no Content-Length', 'decode fails']) {
+    const h = hub();
+    const cam = liveCam({ decode: how === 'decode fails' ? async () => { throw new Error('bad jpeg'); } : decode });
+    cam.show(true);
+    await tick();
+    h.push(how === 'decode fails' ? part([1]) : enc.encode('--frame\r\nContent-Type: image/jpeg\r\n\r\n'));
+    await tick();
+    assert.ok(h.signal.aborted, how);
+    assert.ok(off(cam), how);
+  }
+});
+
 test('shut: the stream is aborted (the proxy slot freed) and nothing is retried', async () => {
   const h = hub();
   const cam = liveCam({ decode });
@@ -72,7 +115,7 @@ test('shut: the stream is aborted (the proxy slot freed) and nothing is retried'
   await tick();
   assert.ok(h.signal.aborted);
   assert.equal(h.asked.filter((u) => u === '/api/camera/status').length, 0, 'a shut stream is not a failure');
-  assert.ok(!off(cam));
+  assert.ok(off(cam));
   assert.equal(note(cam), '');
 });
 
@@ -112,7 +155,7 @@ test('a stream that ends, or sends no frame for policy.camera.stall, leaves the 
     if (how === 'end') h.end(); else h.fire(policy.camera.stall);
     await tick();
     assert.ok(off(cam), `${how}: the picture is hidden`);
-    assert.match(note(cam), /stopped: camd sent no frame/, how);
+    assert.match(note(cam), /stopped: no more frames/, how);
     assert.equal(h.timers.at(-1).ms, policy.camera.retry, how);
   }
 });

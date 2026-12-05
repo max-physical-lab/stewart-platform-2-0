@@ -2,10 +2,11 @@
 // (host/camera/camproxy.py: /api/camera/stream, grey 640x480, camd's 5 fps cap), in place of the model's view (eyeview.js).
 // Nothing is drawn over it and no offset is applied: the picture is the camera's own. The stream is read here, frame by frame
 // (multipart/x-mixed-replace, each part with its Content-Length), not given to an <img>: an <img> says nothing when the stream
-// ends or stalls and would sit on the last frame as if it were live. A stream that is refused, ends, or sends no frame for
-// policy.camera.stall ms leaves the box saying why (camd not running, the device lost, every client slot taken, stopped) and is
-// asked for again every policy.camera.retry ms; it never falls back to the model's view, which would pass for the real one.
-// The stream is held only while shown (the proxy gives 2 clients, camd 3).
+// ends or stalls and would sit on the last frame as if it were live. The picture is shown only once a frame has come, and is
+// hidden again (the words in its place) when the stream is refused, ends, or sends no frame for policy.camera.stall ms: camd not
+// running, the device lost, every client slot taken, stopped. It is asked for again every policy.camera.retry ms and never falls
+// back to the model's view, which would pass for the real one. The stream is held only while shown (the proxy gives 2 clients,
+// camd 3) and its connection is let go on every way out.
 import { policy } from '../policy.js';
 import { el } from '../ui.js';
 import { stateWord } from '../notice/index.js';
@@ -54,7 +55,7 @@ async function why(refused) {
     const s = await (await fetch(STATUS, { cache: 'no-store' })).json();
     if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another page, the Calibrate vision card)'
-      : 'camera stream stopped: camd sent no frame';
+      : 'camera stream stopped: no more frames arrived';
   } catch {
     return 'camera unreachable: the hub did not answer';
   }
@@ -66,35 +67,35 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   [canvas.width, canvas.height] = SIZE;
   const ctx = canvas.getContext('2d', { alpha: false });
   const note = el('div', { class: 'livecam-note' }, '');
-  const node = el('div', { class: 'livecam-box' }, canvas, note);
+  const node = el('div', { class: 'livecam-box off' }, canvas, note); // no picture until a frame has come: never a stale one
+  const say = (words) => { node.classList.add('off'); stateWord(note, words); };
   let run = null, retry = null; // the stream being read (its AbortController), the timer of the next ask
   const stop = () => { clearTimeout(retry); retry = null; run?.abort(); run = null; };
   async function open() {
     const ctl = new AbortController();
     run = ctl;
-    let stall = null;
+    say('camera: connecting');
+    let stall = null, refused = false;
     const watch = () => { clearTimeout(stall); stall = setTimeout(() => ctl.abort(), policy.camera.stall); };
-    let refused = false;
     try {
       watch();
       const r = await fetch(STREAM, { signal: ctl.signal });
       if (!r.ok || !r.body) { refused = true; throw new Error(`stream ${r.status}`); }
       for await (const jpeg of parts(r.body)) {
         const pic = await decode(new Blob([jpeg]));
-        if (run !== ctl) { pic.close?.(); return; }
-        ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
-        pic.close?.();
-        node.classList.remove('off');
-        stateWord(note, '');
+        try {
+          if (run !== ctl) return; // shut (or shut and opened again) while the frame was decoded
+          ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
+        } finally { pic.close?.(); }
+        if (node.classList.contains('off')) { node.classList.remove('off'); stateWord(note, ''); }
         watch();
       }
-    } catch { /* the words below say what happened */ }
-    clearTimeout(stall);
-    if (run !== ctl) return; // shut (or shut and opened again) meanwhile
-    node.classList.add('off');
+    } catch { /* the words below say what happened */ } finally { clearTimeout(stall); ctl.abort(); }
+    if (run !== ctl) return;
+    say('camera: asking the hub'); // the stale picture is gone while the status is asked
     const words = await why(refused);
     if (run !== ctl) return;
-    stateWord(note, words);
+    say(words);
     retry = setTimeout(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
   }
   return {
@@ -102,7 +103,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     show(on) {
       if (on === (run !== null)) return;
       stop();
-      if (on) open(); else { node.classList.remove('off'); stateWord(note, ''); }
+      if (on) open(); else say('');
     },
   };
 }

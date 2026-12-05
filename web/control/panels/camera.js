@@ -12,10 +12,12 @@ export function cameraPanel(desk, app, kind) {
   const view = real ? liveCam() : eyeView(app), picture = real ? view.node : view.canvas;
   // drawn (or the stream held) only while it can be seen: open, and on screen (a phone's sheet scrolled past it, another
   // tab of it, hidden: a second render of the scene saved on every frame the model moves; a stream slot freed)
-  let open = true, seen = true;
-  const draw = () => view.show(open && seen);
+  // `seen` starts false: desk.add() sizes the panel at once, before the observer has said it is on screen
+  let open = true, seen = false;
+  const draw = () => view.show(open && seen && !document.hidden); // a hidden browser tab holds no stream slot
   desk.add({ id: 'camera', kind: 'panel', title: 'Camera', sizes: ['s', 'm', 'l'], widths: { s: 220, m: 300, l: 440 },
     end: [el('span', { class: 'muted', 'data-min': 'm' }, `${app.rig.camera.model} `)],
     body: [picture], sized: (s) => { open = s !== 'c'; draw(); } }).root.classList.add('cam');
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; draw(); }).observe(picture);
+  document.addEventListener('visibilitychange', draw);
 }

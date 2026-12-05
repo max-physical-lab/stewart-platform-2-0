@@ -25,9 +25,9 @@ function app() {
     addPass: (fn) => passes.push(fn) };
   return { v, rig: { camera: cam }, parts: { root: { traverse() {} } }, passes };
 }
-// a desk that keeps the window the panel adds
+// a desk that keeps the window the panel adds and sizes it at once, as the real desk's add() does (win/desk.js setSize)
 function desk() {
-  const d = { added: null, add(w) { d.added = w; return { root: document.createElement('div') }; } };
+  const d = { added: null, add(w) { d.added = w; w.sized('m'); return { root: document.createElement('div') }; } };
   return d;
 }
 // the hub: a stream that never sends; the panel's requests and whether the last one is still open are what the test reads
