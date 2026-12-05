@@ -9,7 +9,7 @@ import { openGate } from '../gate/gate.js';
 import { arming, button, el, num, put, tag, textField } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
-import { playedWord, routineSub } from '../routinefacts.js';
+import { playedWord, routineSub, unrunWord } from '../routinefacts.js';
 
 const MB = 1e6;
 const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden = !on; };
@@ -17,7 +17,7 @@ const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
 const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [r.kind ?? '?', `${num(r.duration_s ?? 0, 1)} s`, r.ended ?? '?', `${r.events ?? 0} events`, size(r), playedWord(r)].filter(Boolean).join(' · '));
 // a saved routine no run has played: it has a plan and no data yet (planned and run on /script.html)
-const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ' not run yet'), el('div', { class: 'muted' }, routineSub(r))),
+const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ` ${unrunWord}`), el('div', { class: 'muted' }, routineSub(r))),
   el('div', { class: 'rec-act' }, el('a', { href: '/script.html', target: '_blank', rel: 'noopener' }, 'Plan')));
 
 /** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */

@@ -4,6 +4,7 @@
 // Playground's own modules. This file only joins them: the host's messages go to compileloop.js (the compile loop), shelf.js (the catalogue) and the lease.
 import { makeLink } from '../link.js';
 import { makeLease } from '../lease.js';
+import { unbindLock } from '../gate/bind.js';
 import { createGate, gateFacts } from '../gate/gate.js';
 import { stateOf, stateValue } from '../gate/powerstate.js';
 import { createPageState } from '../state/pageState.js';
@@ -58,6 +59,7 @@ function onHello(m) {
   const key = JSON.stringify(m.generators);
   if (!app.editor || app.gens !== key) { // the first hello, or a host of another build: the forms are that host's schema
     app.gens = key;
+    for (const b of app.editor?.root.querySelectorAll('button') ?? []) unbindLock(b); // (the old forms' gate subscriptions go with them)
     app.editor = makeEditor({ generators: m.generators, plan, send, gate, say });
     editorSlot.replaceChildren(app.editor.root);
   }

@@ -5,6 +5,9 @@ import { num } from './ui.js';
 /** `unrun`, `ran × n` or `unreadable` @param {any} r a catalogue routine */
 export const stateWord = (r) => (r.error ? 'unreadable' : r.state === 'ran' ? `ran × ${r.runs}` : 'unrun');
 
+/** the Recorder's words for a routine no run has played (its row has no Play: there is no run) */
+export const unrunWord = 'not run yet';
+
 /** what a routine is: its length and generator (or why it cannot be read) @param {any} r */
 export const routineSub = (r) => (r.error ? r.error : `${num(r.duration_us / 1e6, 1)} s · ${r.recipe?.gen ?? '?'}`);
 

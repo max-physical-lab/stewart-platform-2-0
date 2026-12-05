@@ -165,6 +165,9 @@
 <a id="real-host-group"></a>
 ## 實機主機（tick、卡死的回收）
 
+<a id="worker-cancel-watermark"></a>
+- **worker 的 cancel 是 id 高水位，不是只取消那一筆**（`host/base/worker.py` `cancel()`＝`max(cancelled, f.id)`，`_serve` 拒絕所有 id ≤ 水位且尚未開始的呼叫）：取消一個呼叫會連帶殺掉排在它前面、還沒開始的 `save_run`（錄製檔遺失）或另一個 script 的 certify；水位升高後，id 較小、仍在跑的呼叫在下個取樣點 `cancelled()` 回 True，`admission.script` 回的是 `bad` 而非例外（假拒絕）。所以 Routine 的 compile（`host/served/realroutines.py`）與 start 共用同一個 worker 卻**永不取消**，compile 傳入永遠 False 的 `cancelled`，被水位拒絕的回 `interrupted`（頁面重送一次）。現行 Stop 取消 Watch 有同樣性質，未改。
+
 <a id="jump-per-elapsed-tick"></a>
 - **跳變守衛要以「經過的 tick」計，不是「跑過的 tick」**：2026-12-01 REAL 在 felix（load 22–31）上主機今天死了四次，每次都在動作中把機器停住。從 raw link log 解出來：計畫中的 move 內兩個 tick 相隔 22 ms（另一次 47 ms），下一個點就是同一條軌跡上 3.5°（9.3°）之後，被當成「一個 tick 跳 3.5°」（上限 2°）殺掉主機。TARGET 帶時間標籤，G474 依序播，餓死的 tick 送出的是同一條軌跡，不是跳變。`host/served/realrun.py` 改為每經過一個 tick 允許 `JUMP`；同樣的步距只隔一個 tick 仍拒絕（`tests/test_real_jump_guard.py`）。tick 執行緒被餓死本身沒有解決：REAL hub 約 1.2 核、SIM hub＋模擬器約 2.2 核長駐、lane 降級後仍 load 22，tick overruns 3,751／25 分鐘。
 
