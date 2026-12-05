@@ -107,7 +107,8 @@ RELEASE_TRIES = 3  # release tries in all, a second apart (a release lost on the
 # later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
 OFF_HOLD = 0.5
 REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
-STOP_FROM = ("on", "enabling")  # the states a Stop is sent from first (the others: the firmware refuses it, stopped, or stays in it, fault)
+SETTLED = ("off", "on", "stopped", "fault")  # the states a release is decided from (enabling, clearing, booting end in one of them)
+UNTOUCHED = "off, nothing sent"  # the released line's value when the machine was off before any release: nothing was let go
 
 
 def _state(cl) -> str:
@@ -130,27 +131,30 @@ def _at_rest(cl, timeout: float) -> bool:
 
 
 def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
-    """One try: (its line when it settles the release, why not, whether to try again). A machine that reads off is released; on (or
-    enabling): Stop first, so the cranks come to rest; stopped or in fault: the firmware releases from there (a Stop is refused, or never
-    leaves a trip fault). A release refused as moving is tried again; another refusal is not: it may ask the person to confirm (legs with
-    no crank angle, FW_RELEASE_CONFIRM), which a retry would give for them."""
+    """One try: (its line when it settles the release, why not, whether to try again). A state on its way (enabling, clearing, booting)
+    is waited out first. Off: released, nothing sent (UNTOUCHED, on the first try). On: Stop first, so the cranks come to rest; stopped or
+    in fault: the firmware releases from there (a Stop is refused, or never leaves a trip fault). Off that turns into fault (a drive
+    refused F3 0) is tried again: the firmware releases from fault. A release refused as moving (the hub's own words for it,
+    hello.powerWords) is tried again; another refusal is not: it may ask the person to confirm (legs with no crank angle,
+    FW_RELEASE_CONFIRM), which a retry would give for them."""
+    cl.wait(SETTLED, 10.0)
     st = _state(cl)
     if st == "off":
-        return line("released", True, "off", "off"), "", False
+        return line("released", True, UNTOUCHED if k == 0 else "off", "off"), "", False
     _log(log, f"release from {st} (try {k + 1})")
-    if st in STOP_FROM:
+    if st == "on":
         cl.power("stop", 10.0)
     _at_rest(cl, 10.0)
     try:
         cl.power("release")
     except Refused as e:
-        return None, f"Refused: {e}", _release_can(cl) == "moving"
+        return None, f"Refused: {e}", cl.hello()["powerWords"]["moving"] in str(e)
     if not cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
         return None, f"state {_state(cl)}", True
     time.sleep(OFF_HOLD)
     if (s := _state(cl)) == "off":
         return line("released", True, "off", "off"), "", False
-    return None, f"off, then {s}", False
+    return None, f"off, then {s}", True
 
 
 def _release(cl, log: Path) -> dict:
@@ -199,9 +203,9 @@ def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | N
 
 
 def _cut(carried: list[dict], refused: dict | None, failed: dict | None, released: dict) -> tuple[list[dict], int] | None:
-    """The run's end when the probe is not analysed: a refused Enable that left the machine off (REFUSED), anything else that went wrong
-    (FAIL); None: analyse it."""
-    if refused is not None and failed is None and released["ok"]:
+    """The run's end when the probe is not analysed: a refused Enable on a machine that was off, so nothing was let go (REFUSED);
+    anything else that went wrong, a refused Enable whose release let a held plate go included (FAIL); None: analyse it."""
+    if refused is not None and failed is None and released["value"] == UNTOUCHED:
         return carried + [refused], REFUSED
     if refused is not None or failed is not None or not released["ok"]:
         return carried + [x for x in (refused, failed, released) if x is not None], FAIL

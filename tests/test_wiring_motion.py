@@ -94,10 +94,10 @@ class FakeHub:
     probe ended and the state it left ("stopped": cut by a Stop, "fault": a trip); after a release, `after_off` scripts the states the
     next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0)."""
 
-    def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=("off",), braking=()):
-        self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], "off", [], braking, [], False
+    def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off"):
+        self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], state, [], braking, [], False
         self.wiring = {"lines": OK_LINES} if wiring is None else wiring
-        self.enable_raises, self.release_raises, self.ended, self.after_off = enable_raises, list(release_raises), ended, list(after_off)
+        self.enable_raises, self.release_raises, self.ended, self.after_off = enable_raises, list(release_raises), ended, [list(x) for x in after_off]
 
     def __call__(self, url, timeout=30.0, who=None):  # (stands for hc.Client)
         return self
@@ -111,11 +111,19 @@ class FakeHub:
 
     def frame(self, fresh=False, timeout=5.0):
         if self.state == "released":
-            self.pending, self.state = list(self.after_off), "off"
+            self.pending, self.state = (self.after_off.pop(0) if self.after_off else ["off"]), "off"
         if self.pending:
             self.state = self.pending.pop(0)
         self.now = self.moving.pop(0) if self.moving else False
         return {"host": {"power": {"state": self.state}}, "power_can": {"release": "moving"} if self.now else {}}
+
+    def hello(self):
+        return {"powerWords": {"moving": "the platform is moving (stop, let it come to rest)"}}
+
+    def wait(self, state, timeout=20.0):
+        if self.state in ("enabling", "clearing", "booting"):
+            self.state = "stopped"  # (a clear ends stopped or off: fw_steps.c cleared)
+        return self.state in state
 
     def wait_for(self, pred, timeout=20.0):
         return pred(self.frame())
@@ -140,14 +148,14 @@ class FakeHub:
         self.moving = list(self.braking)  # (the Stop's braking: each frame after it, moving or not)
 
     def _release(self):
-        if self.state == "off":
-            raise Refused("release: not while off", re="power")
+        if self.state not in ("on", "stopped", "fault"):  # (fw_power.c release_from)
+            raise Refused(f"release: not while {self.state}", re="power")
         if self.now or (self.moving and self.moving[0]):
             raise Refused("release: the platform is moving (stop, let it come to rest)", re="power")
         if self.release_raises:
             err = self.release_raises.pop(0)
-            if "moving" in str(err):
-                self.moving = [True]  # (the hub's own refusal: the next frame says so)
+            if isinstance(err, Refused):
+                self.moving = [True]  # (the next frame may read moving after any refusal: the host's crank reads are not the firmware's)
             raise err
         self.state = "released"
 
@@ -155,7 +163,7 @@ class FakeHub:
         self.calls.append("record")
 
     def wait_recorded(self, name, timeout=60.0):
-        self.state = {"stopped": "stopped", "fault": "fault"}.get(self.ended, self.state)
+        self.state = {"stopped": "stopped", "fault": "fault", "clearing": "clearing"}.get(self.ended, self.state)
         return {"name": name, "ended": self.ended}
 
     def close(self):
@@ -238,11 +246,27 @@ def test_a_release_the_hub_refuses_is_not_asked_again(monkeypatch, tmp_path):
     assert "Refused" in next(x["value"] for x in lines if x["name"] == "released")
 
 
-def test_off_that_does_not_hold_is_not_released(monkeypatch, tmp_path):
-    hub = FakeHub(after_off=("off", "fault"))
+def test_off_that_turns_to_fault_is_released_again_from_the_fault(monkeypatch, tmp_path):
+    hub = FakeHub(after_off=[("off", "fault")])
+    _, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.PASS and hub.calls.count("release") == 2 and _off(hub)
+    hub = FakeHub(after_off=[("off", "fault")] * WM.RELEASE_TRIES)
     lines, code = _run(monkeypatch, tmp_path, hub)
-    assert code == WM.FAIL and _failed(lines) == {"released"}
+    assert code == WM.FAIL and _failed(lines) == {"released"} and hub.calls.count("release") == WM.RELEASE_TRIES
     assert next(x["value"] for x in lines if x["name"] == "released") == "off, then fault"
+
+
+def test_a_state_on_its_way_is_waited_out_before_the_release(monkeypatch, tmp_path):
+    hub = FakeHub(ended="clearing")
+    lines, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.FAIL and _failed(lines) == {"probe ran to its end"} and hub.calls.count("release") == 1 and _off(hub)
+
+
+def test_a_refused_enable_on_a_held_plate_is_a_fail_not_nothing_moved(monkeypatch, tmp_path):
+    """Enable refused while the machine held (stopped): the release lets the plate go, so the run did move something."""
+    hub = FakeHub(enable_raises=Refused("enable: not now", re="power"), state="stopped")
+    lines, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.FAIL and _failed(lines) == {"enable"} and hub.calls.count("release") == 1 and _off(hub)
 
 
 def test_an_unwritable_log_does_not_skip_the_release(monkeypatch, tmp_path):
