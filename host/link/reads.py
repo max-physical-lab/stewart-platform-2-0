@@ -63,18 +63,24 @@ def ages(t_read: np.ndarray, t: np.ndarray) -> np.ndarray:
 
 
 def follow_stalls(t_read: np.ndarray, q: np.ndarray, t_sent: np.ndarray, sent: np.ndarray) -> list[float]:
-    """Host times (s) at which the firmware's follow check would fire on this drive: no read has moved FOLLOW_MOVE (crank deg) for
-    FOLLOW_WIN while the targets sent moved more than FOLLOW_SPAN in that window. Reads and sent are crank rad. The caller picks
-    the stretch (the firmware checks only while the drive is on and following); after a stall the window starts again, as there."""
+    """Host times (s) at which the firmware's follow check (firmware/g474/core/fw_reads.c follow_check) would fire on this drive: the
+    reads have spanned less than FOLLOW_MOVE (crank deg) for FOLLOW_WIN after the targets sent first spanned more than FOLLOW_SPAN in
+    that window. Reads and sent are crank rad. The caller picks the stretch (the firmware checks only while the drive is on and
+    following); after a fire the window starts again, as there."""
     move, span = np.radians(FOLLOW_MOVE), np.radians(FOLLOW_SPAN)
     target = sent[np.clip(np.searchsorted(t_sent, t_read, side="right") - 1, 0, None)]
-    out, anchor, r0, lo, hi = [], None, 0.0, 0.0, 0.0
+    out: list[float] = []
+    anchor: float | None = None
+    rlo = rhi = lo = hi = 0.0
+    spanned: float | None = None  # when the targets first spanned more than FOLLOW_SPAN (the firmware's fz_c)
     for t, r, g in zip(t_read, q, target, strict=True):
-        if anchor is None or abs(r - r0) > move:
-            anchor, r0, lo, hi = t, r, g, g
+        if anchor is None or max(rhi, r) - min(rlo, r) > move:
+            anchor, rlo, rhi, lo, hi, spanned = t, r, r, g, g, None
             continue
-        lo, hi = min(lo, g), max(hi, g)
-        if t - anchor > FOLLOW_WIN and hi - lo > span:
+        rlo, rhi, lo, hi = min(rlo, r), max(rhi, r), min(lo, g), max(hi, g)
+        if spanned is None and hi - lo > span:
+            spanned = t
+        if spanned is not None and t - spanned > FOLLOW_WIN:
             out.append(float(t))
             anchor = None
     return out

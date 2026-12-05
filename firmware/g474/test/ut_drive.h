@@ -4,6 +4,7 @@
  * real Drive models; this is for the cases only C can reach). Identity wiring: address leg + 1, bus leg / 2. */
 #ifndef UT_DRIVE_H
 #define UT_DRIVE_H
+#include <math.h>
 #include <string.h>
 
 #include "ut_world.h"
@@ -13,6 +14,7 @@ typedef struct {
     int len[256][3];         /* its length, 0: never written */
     int refuse;              /* a write of this code is answered with status 0 (0: none) */
     bool mute, enabled, tripped;
+    double lag;              /* s: > 0, the shaft follows its F5 target with this first-order lag (a loaded drive behind a swing, #382); 0: at the ceiling */
     bool frozen;             /* an F5 does not move it (the silent hang of bench 2026-11-25: on, untripped, deaf to F5); else its position becomes the F5's at once */
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
@@ -47,6 +49,7 @@ static inline void ud_track(udrive *d, double now) {
     d->t_mv = now;
     if (dt <= 0 || d->frozen) return;
     double step = dt * FW_SLEW * 16.0 * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
+    if (d->lag > 0) e *= 1.0 - exp(-dt / d->lag);
     d->pos += (int64_t)llround(e > step ? step : e < -step ? -step : e);
 }
 

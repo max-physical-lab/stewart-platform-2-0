@@ -161,6 +161,28 @@ static void a_step_gives_a_still_drive_the_window_to_answer(void) {
     CHECK(w.now - t_step > 0.25 && w.now - t_step < 0.45); /* FW_FOLLOW_WIN after the travel began */
 }
 
+static void a_lagged_drive_that_follows_a_swing_is_not_a_fault(void) { /* #382: 12-05, five faults on following drives */
+    int k = 0;
+    on_and_streaming(&k);
+    for (int i = 0; i < FW_N; i++) { b.d[i].frozen = false; b.d[i].lag = 0.1; }
+    double t0 = w.now, qq[FW_N];
+    while (w.now < t0 + 3.0 && w.f.state == FW_ON) { /* ±0.29 deg at 1.5 Hz: the reads swing ~0.44 deg about where a window began */
+        for (int i = 0; i < FW_N; i++) qq[i] = 0.00506 * sin(2 * M_PI * 1.5 * (w.now - t0));
+        fw_usb(&w.f, w.now, qq, 10.0 + k++ * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    CHECK(w.f.state == FW_ON);
+    b.d[2].frozen = true; /* and the same swing with one drive hung: still a fault */
+    t0 = w.now;
+    while (w.now < t0 + 2.0 && w.f.state == FW_ON) {
+        for (int i = 0; i < FW_N; i++) qq[i] = 0.00506 * sin(2 * M_PI * 1.5 * (w.now - t0));
+        fw_usb(&w.f, w.now, qq, 10.0 + k++ * 1.25e-3, true);
+        ud_run(&w, &b, w.now + 1.25e-3);
+    }
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL);
+    for (int i = 0; i < FW_N; i++) b.d[i].lag = 0.0;
+}
+
 static void a_frozen_drive_under_a_constant_command_is_not_a_fault(void) {
     int k = 0;
     on_and_streaming(&k);
@@ -216,6 +238,7 @@ void ut_silent(void) {
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);
     RUN(a_drive_that_stops_following_f5_is_a_fault);
+    RUN(a_lagged_drive_that_follows_a_swing_is_not_a_fault);
     RUN(a_drive_that_hangs_under_a_slow_small_move_is_a_fault);
     RUN(a_frozen_drive_under_a_constant_command_is_not_a_fault);
     RUN(a_step_gives_a_still_drive_the_window_to_answer);

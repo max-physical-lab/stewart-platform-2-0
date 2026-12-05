@@ -71,8 +71,18 @@ def test_old_files_roundtrip(tmp_path):
     run.save(tmp_path / "new.npz")
     back = RunLog.load(tmp_path / "new.npz")
     assert back.exact and np.array_equal(back.stamp, run.stamp, equal_nan=True) and np.array_equal(back.theta, run.theta)
-    np.savez_compressed(tmp_path / "old.npz", tick_t=run.tick_t, sent=run.sent, setpoint=run.setpoint, read_t=run.read_t, read_q=run.read_q,
-                        frame_t=run.frame_t, frame_px=np.zeros((0, 1, 2)), frame_truth_t=np.zeros(0), meta="{}")
+    np.savez_compressed(
+        tmp_path / "old.npz",
+        tick_t=run.tick_t,
+        sent=run.sent,
+        setpoint=run.setpoint,
+        read_t=run.read_t,
+        read_q=run.read_q,
+        frame_t=run.frame_t,
+        frame_px=np.zeros((0, 1, 2)),
+        frame_truth_t=np.zeros(0),
+        meta="{}",
+    )
     old = RunLog.load(tmp_path / "old.npz")
     assert not old.exact
     assert [len(old.reads(i)[0]) for i in range(2)] == [len(back.reads(i)[0]) for i in range(2)]
@@ -95,6 +105,19 @@ def test_follow_stalls_replays_the_firmwares_check():
     assert hits and 10.0 + reads.FOLLOW_WIN < hits[0] < 10.0 + reads.FOLLOW_WIN + 0.05  # the window, then the first read after it
 
 
+def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
+    """#382 (12-05): a drive 0.1 s behind a ±0.29° 1.5 Hz swing reads within ±0.25° of its window's first read while it moves 0.44°:
+    the reads' span is the rule, as the firmware's (fw_reads.c follow_check); a hung drive under the same swing still fires."""
+    t = np.arange(0.0, 6.0, 1 / 800)
+    sent = np.radians(0.29) * np.sin(2 * np.pi * 1.5 * t)
+    lagged = np.zeros_like(sent)
+    for i in range(1, len(t)):
+        lagged[i] = lagged[i - 1] + (sent[i - 1] - lagged[i - 1]) * (1 - np.exp(-(t[i] - t[i - 1]) / 0.1))
+    tr = t[::8]  # (reads every 10 ms)
+    assert reads.follow_stalls(tr, lagged[::8], t, sent) == []
+    assert reads.follow_stalls(tr, np.zeros_like(tr), t, sent)
+
+
 def test_thresholds_are_the_firmwares():
     """The header's numbers, read independently of host/link/fwcfg.py (its own parse of each #define line), match host.link.reads."""
     text = fwcfg.CFG.read_text()
@@ -102,14 +125,17 @@ def test_thresholds_are_the_firmwares():
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)
     from host.session.host import AGE_MAX  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
+
     assert AGE_MAX == reads.READ_FRESH
 
 
 def test_the_headers_constants_are_read_as_c_reads_them_and_the_rest_refused(tmp_path):
     cfg = tmp_path / "fw_cfg.h"
-    cfg.write_text("#define FW_A 0.3 /* s: a comment */\n#define FW_B 2e-3\n#define FW_C (FW_A * 2)\n#define FW_D 1/2\n#define FW_I 1.0/2\n"
-                   "#define FW_E 0.3f\n#define FW_F 7// c\n#ifndef FW_G\n#define FW_G\n#endif\n#define FW_J FW_FT(8)\n#define FW_K (int)FW_A\n"
-                   "#define FW_L (FW_M + 1)\n#define FW_M (FW_L)\n#define FW_N (1 + /* why */\n 2)\n")
+    cfg.write_text(
+        "#define FW_A 0.3 /* s: a comment */\n#define FW_B 2e-3\n#define FW_C (FW_A * 2)\n#define FW_D 1/2\n#define FW_I 1.0/2\n"
+        "#define FW_E 0.3f\n#define FW_F 7// c\n#ifndef FW_G\n#define FW_G\n#endif\n#define FW_J FW_FT(8)\n#define FW_K (int)FW_A\n"
+        "#define FW_L (FW_M + 1)\n#define FW_M (FW_L)\n#define FW_N (1 + /* why */\n 2)\n"
+    )
     got = [fwcfg.const(n, cfg) for n in ("A", "B", "C", "D", "I", "F")]
     assert got == [0.3, 2e-3, 0.6, 0.0, 0.5, 7.0]  # (1/2: C's int quotient)
     for bad in ("E", "G", "H", "J", "K", "L", "N"):  # suffixed, empty, undefined, a macro call, a cast, a cycle, split over lines
@@ -135,6 +161,5 @@ def test_a_g474_restart_is_a_new_read_with_no_negative_interval():
     d = reads.intervals_ms(stamp)
     assert list(np.round(d, 3)) == [11.0, 23.0, 11.0, 23.0] and (d > 0).all()
     t = np.arange(len(stamp)) * 1e-3
-    run = RunLog(t, np.zeros((len(t), 6)), np.zeros((len(t), 6)), np.repeat(stamp[:, None], 6, 1), np.zeros(len(t)),
-              np.zeros((len(t), 6)), np.zeros(0), [], Health.absent())
+    run = RunLog(t, np.zeros((len(t), 6)), np.zeros((len(t), 6)), np.repeat(stamp[:, None], 6, 1), np.zeros(len(t)), np.zeros((len(t), 6)), np.zeros(0), [], Health.absent())
     assert len(run.reads(0)[0]) == 6

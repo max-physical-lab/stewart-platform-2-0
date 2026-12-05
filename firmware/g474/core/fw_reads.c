@@ -89,7 +89,30 @@ void fw_read(fw_t *f, unsigned which, int reg) {
 }
 
 /* a drive that reports on and untripped yet no longer follows its F5s (it holds its last read for seconds; not a bus fault, F5s go out and
- * nothing is lost) is found by the read alone: a window since the read last moved FW_FOLLOW_MOVE, with the F5s' travel in it */
+ * nothing is lost) is found by the read alone: a window in which the reads have spanned less than FW_FOLLOW_MOVE, with the F5s' travel in
+ * it. The reads' span, not their distance from the window's first read: a drive that follows a swing with lag swings about that read and
+ * stayed within ±FW_FOLLOW_MOVE of it while it moved 0.44 deg (12-05: five faults on following drives, #382) */
+static double read_span(const fw_leg *l, double r) { /* the window's reads' span (motor rad) with r taken in */
+    return (r > l->fz_rhi ? r : l->fz_rhi) - (r < l->fz_rlo ? r : l->fz_rlo);
+}
+
+static void follow_widen(fw_leg *l, double r) { /* the window takes in this read and the target now */
+    if (r < l->fz_rlo) l->fz_rlo = r;
+    if (r > l->fz_rhi) l->fz_rhi = r;
+    if (l->target < l->fz_lo) l->fz_lo = l->target;
+    if (l->target > l->fz_hi) l->fz_hi = l->target;
+}
+
+static void follow_fault(fw_t *f, int i, double t, double k) {
+    fw_leg *l = &f->leg[i];
+    char s[96];
+    snprintf(s, sizeof s, "leg %d: drive does not follow F5 (reads within %.2f deg for %.0f ms, target moved %.2f deg)", i,
+             (l->fz_rhi - l->fz_rlo) / k, (t - l->fz_t) * 1e3, (l->fz_hi - l->fz_lo) / k);
+    l->fz_t = l->fz_c = NAN;
+    l->diag = 1;
+    fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
+}
+
 static void follow_check(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     double k = f->cfg.ratio * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
@@ -97,26 +120,18 @@ static void follow_check(fw_t *f, int i, double r, double t) {
         l->fz_t = l->fz_c = NAN;
         return;
     }
-    if (isnan(l->fz_t) || fabs(r - l->fz_r) > FW_FOLLOW_MOVE * k) { /* moved (or no window): a new one from here */
+    if (isnan(l->fz_t) || read_span(l, r) > FW_FOLLOW_MOVE * k) { /* moved (or no window): a new one from here */
         l->fz_t = t;
-        l->fz_r = r;
+        l->fz_rlo = l->fz_rhi = r;
         l->fz_lo = l->fz_hi = l->target;
         l->fz_c = NAN;
         return;
     }
-    if (l->target < l->fz_lo) l->fz_lo = l->target;
-    if (l->target > l->fz_hi) l->fz_hi = l->target;
+    follow_widen(l, r);
     /* the drive gets FW_FOLLOW_WIN to answer the travel from when it began (a step of the target begins it at once: a still drive
      * is not judged before it could have moved) */
     if (isnan(l->fz_c) && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN * k) l->fz_c = t;
-    if (!isnan(l->fz_c) && t - l->fz_c > FW_FOLLOW_WIN) {
-        char s[96];
-        snprintf(s, sizeof s, "leg %d: drive does not follow F5 (read still for %.0f ms, target moved %.1f deg)", i, (t - l->fz_t) * 1e3,
-                 (l->fz_hi - l->fz_lo) / k);
-        l->fz_t = l->fz_c = NAN;
-        l->diag = 1;
-        fw_fail(f, s, false, true); /* (held at the commands: a read that froze is not where the leg is, so the stale read is no hold point) */
-    }
+    if (!isnan(l->fz_c) && t - l->fz_c > FW_FOLLOW_WIN) follow_fault(f, i, t, k);
 }
 
 void fw_got_pos(fw_t *f, int i, double r, double t) {
