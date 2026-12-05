@@ -1,6 +1,8 @@
 """host/analysis/imurec.py --wide: every pose axis is swept in each of the three bands (space: large and slow; time: up to fast and small) and
 all at once in three noise bands; a script the hub refuses is asked again smaller (nothing moved), anything else is not asked again."""
 
+from typing import Any, cast
+
 import numpy as np
 import pytest
 
@@ -79,7 +81,7 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
             return {"ok": True, "stopped": True}
 
     fake = Fake()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(fake, threading.Semaphore(2)))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(cast(Any, fake), threading.Semaphore(2)))
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{server.server_address[1]}")
     try:
