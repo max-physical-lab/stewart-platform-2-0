@@ -8,7 +8,8 @@ network delay (ordered, as over one socket); the host takes the latest arrival e
 filter's target is the latest arrival), `interp_arr` (the arrivals linearly interpolated in arrival time, one nominal interval late),
 `interp_page` (the same in the page's send time: what a page timestamp would buy; an upper bound: the page clock's offset is taken
 from the whole run and has no drift), `hold` (the latest arrival, played back by the filter itself: host/rules/playout.py, the product's
-interp_arr with no sender's interval known: its delay is the median of the spacings seen). Per run, on the commanded cranks (deg): the acceleration's
+interp_arr with no sender's interval known: its delay is the median of the last spacings and one tick,
+at most HOLD_MAX). Per run, on the commanded cranks (deg): the acceleration's
 ripple above ~25 Hz (the stair's; a 40 ms mean taken off: 77 % passes at 25 Hz, ~13 % of a flick's own ~7 Hz leaks in), its jerk p99 / max, the
 share of ticks near the crank cap, the ticks whose IK did not close, and the lag and rms error of x against the hand, all from SKIP s on (the
 filter starts at home at rest, the hand fades in from zero, host/analysis/streamreplay.py hand). Arm `nocap` is the same with the crank cap's trim off (the filter's

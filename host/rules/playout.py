@@ -11,8 +11,9 @@ the slider, for 9-16 ms more lag.
 
 D is the median of the last GAPS spacings and one tick (at most `hold`, HOLD_MAX): the host knows no sender's cadence and finds it;
 a target is stamped at the last tick before it came (the filter's clock, StreamFilter.last), so at D the median alone the clock reaches
-the newest a tick before the next is taken and holds there (offline at ωn 50: ripple 100 → 91 on a drag, 63 → 56 on the slider, for
-1.2 ms; a larger margin is less ripple for more lag, which ωn already trades). The playout clock
+the newest a tick before the next is taken and holds there, a kink every spacing. A larger margin is less ripple for more lag, a
+trade ωn already makes, so the margin is that one tick. With it the filter matches the arrivals interpolated on the sender's own
+nominal spacing, which the host does not know (kinks.py interp_arr: drag at ωn 50 rippled 94 there, 83 here; 1-2 ms more lag). The playout clock
 chases t − D at a rate within 1 ± WARP (a change of D never jumps the target, it bends its speed a little), so it plays the line late by D.
 A target that comes after the clock has run past the newest one (a pause, a late arrival) starts its segment where the clock holds, so
 the line stays continuous. Several in one tick: the latest stands for them.

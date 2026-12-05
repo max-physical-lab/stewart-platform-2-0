@@ -24,7 +24,7 @@ a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
 The spring does not pull toward the latest target (`goal`) as a step: the targets are played back a spacing late as a polyline
 (`target`, host/rules/playout.py: #390, a step of Δr jumps the acceleration by ωn²·Δr and the page's staircase ripples as ωn²).
-ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 %, measured: 144 ms at 50).
+ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 % on a free step: 132 ms at 50, 83 at 80; tests/test_stream_omega.py).
 A step too large for the room to follow linearly is approached at the speed
 the room can stop, √(2A·|e|) (setpoint_kernel.shape_accel, ArduPilot's
 sqrt_controller), so a raised ωn never runs past a large step.
