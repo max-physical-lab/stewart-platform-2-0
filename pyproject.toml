@@ -143,6 +143,7 @@ strict = [
     "host/machine/realdiag.py",
     "host/rules/__init__.py",
     "host/rules/opening.py",
+    "host/rules/playout.py",
     "host/safety",
     "host/sense/__init__.py",
     "host/served/__init__.py",

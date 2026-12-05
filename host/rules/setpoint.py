@@ -22,6 +22,8 @@ Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
+The spring does not pull toward the latest target (`goal`) as a step: the targets are played back a spacing late as a polyline
+(`target`, host/rules/playout.py: #390, a step of Δr jumps the acceleration by ωn²·Δr and the page's staircase ripples as ωn²).
 ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 %, measured: 144 ms at 50).
 A step too large for the room to follow linearly is approached at the speed
 the room can stop, √(2A·|e|) (setpoint_kernel.shape_accel, ArduPilot's
@@ -41,6 +43,7 @@ import numpy as np
 
 from host.rules import setpoint_kernel as kern
 from host.rules import streamband
+from host.rules.playout import HOLD_MAX, Playout
 from host.safety.accel import CrankCap
 from host.rules.streamparts import Budget, GravityLimit, Local
 
@@ -59,13 +62,16 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None):
+    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None, hold: float = HOLD_MAX):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
-        own): after a refusal a new target is taken only where it holds (None: every one). crank: each step read as
+        own): after a refusal a new target is taken only where it holds (None: every one). hold: the playout's longest delay (s,
+        host/rules/playout.py HOLD_MAX; 0: every target a step, as before #390). crank: each step read as
         the runtime guard reads the commanded crank, and scaled back within the cap (host/safety/accel.py; None: J = I, the kernel's is exact)."""
         self.budget, self.omega, self.holds, self.crank = budget, omega, holds, crank
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
-        self.target = self.x.copy()
+        self.target = self.x.copy()  # what the spring pulls toward now: the targets played back (set, _aim)
+        self.goal = self.x.copy()  # the latest target taken
+        self.play = Playout(hold)
         self.last: float | None = None
         self.local: Local | None = None
         self.since = -np.inf
@@ -94,6 +100,8 @@ class StreamFilter:
             if self.local is None:
                 raise
             self.target, self.since, self.blocked = self.good.copy(), t, True
+            self.goal = self.target
+            self.play.clear()
             self.refused = f"stopped short: {e}"
             return
         if local is not None and not self.blocked:  # blocked: braking on, maybe through the limit and out past it
@@ -107,6 +115,11 @@ class StreamFilter:
         """Why the stream last stopped short (once), else None."""
         out, self.refused = self.refused, None
         return out
+
+    def _aim(self, t: float, h: float) -> None:
+        """The spring's target at host time t, a step of h s on: the targets played back (host/rules/playout.py)."""
+        if (aim := self.play.at(t, h)) is not None:
+            self.target = aim
 
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
@@ -126,6 +139,7 @@ class StreamFilter:
         # stall is not walked on the J it started at
         n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))
         for k in range(1, n + 1):
+            self._aim(self.last - dt + k * dt / n, dt / n)  # (before the refresh: a gravity refusal there takes the target over)
             self._refresh(self.last - dt + k * dt / n)
             L = self.local
             assert L is not None  # _refresh raises where it has none
@@ -140,13 +154,21 @@ class StreamFilter:
         return x
 
     def set(self, pose) -> None:
-        """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds)."""
+        """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds), played back a spacing late
+        (host/rules/playout.py; at once before the first tick: there is no clock yet, or with hold 0). The same target again is no new one."""
         pose = np.array(pose, float)
         if self.blocked and self.holds is not None and not self.holds(pose):
             return
+        if not self.blocked and np.array_equal(pose, self.goal):
+            return
         if self.moving() and float(self.v @ (pose - self.x)) < 0:  # a flip: the new target is behind the stream's motion
             self.braking = True
-        self.blocked, self.target = False, pose
+        self.blocked, self.goal = False, pose
+        if self.last is None or self.play.hold <= 0:
+            self.target = pose
+            self.play.clear()
+        else:
+            self.play.take(self.last, pose, self.target)
 
     def reset(self, pose, vel=None) -> None:
         """Take over at a pose and velocity (pose units/s), aiming there: a
@@ -154,6 +176,7 @@ class StreamFilter:
         self.x = np.array(pose, float)
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
         self.target, self.good, self.blocked, self.braking = self.x.copy(), self.x.copy(), False, False
+        self.goal, self.play = self.target, Playout(self.play.hold)
         self.last, self.since = None, -np.inf
         if self.crank is not None:
             self.crank.reset(self.x, self.v)

@@ -2,12 +2,13 @@
 file's outputs are in deg: deg/s² and deg/s³).
 
 Offline: the real machine's stream filter (host/rules/streambudget.py stream_filter, on the built assets) and crank IK (kin/crank.py), fed a
-hand's motion the way the page sends it, at ωn 25 / 50 / 80. Senders (web/control/drag.js once per frame, web/control/target.js a verdict-gated
+hand's motion the way the page sends it, at ωn 25 / 50 / 80 / 120. Senders (web/control/drag.js once per frame, web/control/target.js a verdict-gated
 slider ≥ 33 ms apart, read on main c009d775): `tick` (the hand at every host tick: the reference), `drag60`, `slider30`, each with a send jitter and a
 network delay (ordered, as over one socket); the host takes the latest arrival each tick (hwc Inbox coalescing). Conditioners: `raw` (the
 filter's target is the latest arrival), `interp_arr` (the arrivals linearly interpolated in arrival time, one nominal interval late),
 `interp_page` (the same in the page's send time: what a page timestamp would buy; an upper bound: the page clock's offset is taken
-from the whole run and has no drift). Per run, on the commanded cranks (deg): the acceleration's
+from the whole run and has no drift), `hold` (the latest arrival, played back by the filter itself: host/rules/playout.py, the product's
+interp_arr with no sender's interval known: its delay is the median of the spacings seen). Per run, on the commanded cranks (deg): the acceleration's
 ripple above ~25 Hz (the stair's; a 40 ms mean taken off: 77 % passes at 25 Hz, ~13 % of a flick's own ~7 Hz leaks in), its jerk p99 / max, the
 share of ticks near the crank cap, the ticks whose IK did not close, and the lag and rms error of x against the hand, all from SKIP s on (the
 filter starts at home at rest, the hand fades in from zero, host/analysis/streamreplay.py hand). Arm `nocap` is the same with the crank cap's trim off (the filter's
@@ -38,10 +39,10 @@ from space.scene import ASSETS
 SECS = 7.0
 SKIP = 1.0  # s: the metrics start here
 SEEDS = (1, 2, 3, 4, 5)
-OMEGAS = (25.0, 50.0, 80.0)
+OMEGAS = (25.0, 50.0, 80.0, 120.0)
 SENDERS = {"tick": None, **PAGE}  # the reference (the hand at every tick) and the page's senders (host/analysis/streamreplay.py)
 NET = (0.002, 0.003)  # s: the network's base delay and its exponential jitter's mean (one socket: arrivals keep their order)
-CONDS = ("raw", "interp_arr", "interp_page")
+CONDS = ("raw", "interp_arr", "interp_page", "hold")
 
 
 def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int, cap: bool = True) -> dict:
@@ -54,6 +55,8 @@ def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int, c
     f.omega = omega
     if not cap:
         f.crank = None
+    if cond != "hold":  # (the others hand the filter its target ready: each a step, as before the filter's own ramp)
+        f.play.hold = 0.0
     if sender != "tick":
         st = sends(sender, SECS, rng)
         arr = np.maximum.accumulate(st + NET[0] + rng.exponential(NET[1], st.size))
@@ -71,7 +74,7 @@ def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int, c
                 j += 1
             if j == 0:
                 tgt = np.zeros(6)
-            elif cond == "raw":
+            elif cond in ("raw", "hold"):
                 tgt = val[j - 1]
             else:
                 when, ref = (arr[:j], t - iv) if cond == "interp_arr" else (st[:j], t - off - iv)

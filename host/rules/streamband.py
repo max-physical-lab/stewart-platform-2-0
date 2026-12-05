@@ -16,11 +16,13 @@ import math
 
 from host.base.rate import HOST_HZ
 
-# rad/s: the default, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
-# rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at
-# 60 Hz; peak acceleration held to the room at every ωn): 25 → 50 lag 86 → 46 ms, 1 Hz gain 0.935 → 0.982, a 10 mm step 90 % in
-# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show (#390: it grows as ωn²)
-OMEGA = 50.0
+# rad/s: the default, chosen on the page's targets as the filter plays them back (host/rules/playout.py: a staircase drag ~60 Hz and the
+# slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.py, the
+# built rig's filter, crank cap and IK; medians of 5 seeds, smooth hand): at 80 a drag lags 47.5 ms and ripples 185 deg/s², the slider
+# 63.8 ms and 111, where the filter before #390 (each target a step) at 50 lagged 52.5 / 60 ms and rippled 254 / 419: the same lag, a
+# third to two thirds of the ripple. Played back, 50 ripples half as much again for 10-19 ms more lag; 120 lags 39 / 55 ms and ripples
+# 334 / 204. The ripple still grows as ωn² (#390): the page's knob trades the two
+OMEGA = 80.0
 H_MAX = 0.5  # ωn·dt: the most a step may span and still settle without ringing (module docstring)
 OMEGA_MIN = 1.0  # rad/s: refuses 0 (module docstring; mine, not numerical)
 OMEGA_MAX = H_MAX * HOST_HZ  # rad/s: 400

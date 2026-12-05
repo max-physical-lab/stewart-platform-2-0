@@ -93,6 +93,14 @@ def _sim_hello(live, plant, tilt_max: float) -> dict:
     return {} if sim is None else {"sim": sim}
 
 
+_MODE_STATES = (("script", ScriptRun), ("move", Go), ("stream", Stream))  # (stream: its filter's bandwidth, what the follow knob set, #390)
+
+
+def _mode_states(h) -> dict:
+    """The running mode's own state under its frame key (script, move, stream); the others None. Under the tick's lock."""
+    return {key: h.mode.state(h.t) if isinstance(h.mode, kind) else None for key, kind in _MODE_STATES}
+
+
 def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
     from host.session import hostframe  # see hello  # lazy: defers coal/mujoco/numba/scipy
@@ -107,10 +115,8 @@ def frame(live) -> dict:
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
-        script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
-        move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
+        states = _mode_states(h)
         board = boardstate.classify(facts(s.machine, isinstance(s.machine, AbsentMachine), st, lost, failed, mode, h.lost))
-        stream = h.mode.state(h.t) if isinstance(h.mode, Stream) else None  # (its filter's bandwidth: what the page's follow knob set, #390)
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -143,7 +149,7 @@ def frame(live) -> dict:
             **blk,
             "target": blk["setpoint"],
             "targetJoints": tj,
-            **hostframe.no_mode(script=script, move=move, stream=stream, certifying=_planning(live), **_walk(live)),
+            **hostframe.no_mode(**states, certifying=_planning(live), **_walk(live)),
             "link": json_safe(link),
             "tick": run.jitter(),
             "failed": failed,

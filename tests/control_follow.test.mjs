@@ -31,7 +31,7 @@ test('the hello builds the knob on the row\'s range at its default, and its valu
   assert.deepEqual(f.arg(), { omega: omegaRow.defaults.omega });
   assert.deepEqual(omegaRow.bounds.omega, [1, 400]); // host/rules/streamband.py: OMEGA_MIN, H_MAX·HOST_HZ
   const m = cmd.build('stream', null, { target: [0, 0, 0, 0, 0, 0], ...f.arg() });
-  assert.equal(m.omega, 50);
+  assert.equal(m.omega, 80); // host/rules/streamband.py OMEGA
 });
 
 test('Stream shows it, other modes hide it; letting it go at a new value calls changed', () => {

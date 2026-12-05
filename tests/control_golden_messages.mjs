@@ -42,7 +42,7 @@ export const GOLDEN = [
     pin: "cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r))" },
 
   // ---- Target, mode, ranges, timescale, pause (web/control/main.js wiring; web/control/link.js sim helper) ----
-  { id: 'stream', control: 'Target sliders (Stream)', trigger: 'a slider drag lands (the stream of the pose)', messages: [{ type: 'stream', target: POSE, omega: 50 }], viaVerbMsg: true, site: ["drag.js > if (at) send(press.last = dragPose(", "page.js > cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r))"], driven: 'main',
+  { id: 'stream', control: 'Target sliders (Stream)', trigger: 'a slider drag lands (the stream of the pose)', messages: [{ type: 'stream', target: POSE, omega: 80 }], viaVerbMsg: true, site: ["drag.js > if (at) send(press.last = dragPose(", "page.js > cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r))"], driven: 'main',
     pin: "cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r))" },
   { id: 'ranges', control: 'Target band walls', trigger: 'a slider move in Stream or Move asks the walls', messages: [{ type: 'ranges', pose: POSE, box: [[0, 1], [0, 1], [0, 1], [0, 0], [0, 0], [0, 0]] }], viaVerbMsg: true, site: "sync.js > return cmd.run(send, 'ranges', null, { pose, box }, onRefused)", driven: 'main',
     pin: "askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) })" },

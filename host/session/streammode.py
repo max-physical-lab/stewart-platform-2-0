@@ -35,7 +35,7 @@ class Stream:
 
     def state(self, t: float) -> dict:
         """The frame's `stream`: the target it follows, whether it is still on its way, and its filter's bandwidth (rad/s, host/rules/streamband.py)."""
-        return {"target": self.filter.target.tolist(), "moving": self.filter.moving(), "omega": self.filter.omega}
+        return {"target": self.filter.goal.tolist(), "moving": self.filter.moving(), "omega": self.filter.omega}
 
     def take_refusal(self) -> str | None:
         """Why the stream last stopped short of a gravity limit (once), else None."""
