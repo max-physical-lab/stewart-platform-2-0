@@ -77,3 +77,16 @@ test('Delete takes two presses; a redraw of the catalogue leaves no gate subscri
   assert.equal(t.root.querySelector('.rec-player').hidden, true);
   assert.match(t.root.textContent, /b moved to the trash/);
 });
+
+test('a saved routine no run has played is listed first with no Play; a run of a routine says which; a `runs` message without routines leaves only the runs', () => {
+  const t = build(PLATFORM);
+  const rt = (name, state, extra = {}) => ({ name, id: `id-${name}`, state, runs: state === 'ran' ? 1 : 0, duration_us: 12e6, recipe: { gen: 'sweep' }, ...extra });
+  t.panel.runs({ runs: [{ ...run('wobble-0101'), routine: { name: 'wobble', id: 'id-wobble' }, amp: 0.5 }], routines: [rt('wobble', 'ran'), rt('fresh', 'unrun'), rt('torn', 'unrun', { error: 'damaged' })] });
+  const lis = [...t.root.querySelectorAll('.rec-list li')];
+  assert.equal(lis.length, 2, 'one unrun routine and one run (a ran routine and an unreadable one have no row of their own)');
+  assert.match(lis[0].textContent, /fresh.*not run yet.*12\.0 s · sweep/);
+  assert.equal([...lis[0].querySelectorAll('button')].length, 0, 'no Play, no Delete: it has no run');
+  assert.match(lis[1].textContent, /routine wobble · amp 0\.50/);
+  t.panel.runs({ runs: [] });
+  assert.match(t.root.querySelector('.rec-list').textContent, /no recorded runs yet/);
+});

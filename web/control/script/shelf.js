@@ -1,10 +1,9 @@
 // The routines the host keeps (`runs` messages carry {runs, routines}: host/served/routinebook.py) as a list: a routine is `unrun` until a run names its id
 // (the Recorder lists the same state; the id joins, never the name). Choosing one shows it in detail.js (run, stop, delete, its runs).
 import { unbindLock } from '../gate/bind.js';
-import { button, el, num } from '../ui.js';
+import { routineSub, stateWord } from '../routinefacts.js';
+import { button, el } from '../ui.js';
 import { makeDetail } from './detail.js';
-
-const stateWord = (r) => (r.error ? 'unreadable' : r.state === 'ran' ? `ran × ${r.runs}` : 'unrun');
 
 /** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o `load(doc)`: put a routine's recipe in the editor; `say`: the page's status line */
 export function makeShelf({ send, gate, load, say }) {
@@ -15,7 +14,7 @@ export function makeShelf({ send, gate, load, say }) {
 
   const row = (r) => el('li', { class: 'rrow', ...(r.name === held.name ? { 'aria-current': 'true' } : {}) },
     button(el('span', { class: 'rlabel' }, el('strong', {}, r.name), el('span', { class: `rstate ${r.state ?? 'unrun'}` }, stateWord(r)),
-      el('span', { class: 'muted' }, r.error ? r.error : `${num(r.duration_us / 1e6, 1)} s · ${r.recipe?.gen ?? '?'}`)),
+      el('span', { class: 'muted' }, routineSub(r))),
     () => { held.name = r.name; draw(); }, { variant: 'quiet', attrs: { class: 'rpick' } }));
 
   function draw() {

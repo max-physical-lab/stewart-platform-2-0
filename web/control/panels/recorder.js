@@ -2,18 +2,23 @@
 // machine does, host/served/realsessionrec.py), list the recorded runs (runs list: tape + replay document + manifest, host/served/runbundle.py), play one
 // back in place (the replay page, /replay.html, in the window at its large size: one player for the page and for this window), delete one (to the trash,
 // two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
-// (host.recording: {name, kind, t}) and the catalogue in `runs` messages; a `recorded` message (a file written) asks for the catalogue again.
+// (host.recording: {name, kind, t}) and the catalogue in `runs` messages (the runs, and the saved routines: one a run has not played yet is listed first, with
+// no Play: it has no run; a run of a routine says which, host/served/routinebook.py); a `recorded` message (a file written) asks for the catalogue again.
 import { bindLock, unbindLock } from '../gate/bind.js';
 import { openGate } from '../gate/gate.js';
 import { arming, button, el, num, put, tag, textField } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
+import { playedWord, routineSub } from '../routinefacts.js';
 
 const MB = 1e6;
 const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden = !on; };
 const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
-const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : `${r.kind ?? '?'} · ${num(r.duration_s ?? 0, 1)} s · ${r.ended ?? '?'} · ${r.events ?? 0} events · ${size(r)}`);
+const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [r.kind ?? '?', `${num(r.duration_s ?? 0, 1)} s`, r.ended ?? '?', `${r.events ?? 0} events`, size(r), playedWord(r)].filter(Boolean).join(' · '));
+// a saved routine no run has played: it has a plan and no data yet (planned and run on /script.html)
+const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ' not run yet'), el('div', { class: 'muted' }, routineSub(r))),
+  el('div', { class: 'rec-act' }, el('a', { href: '/script.html', target: '_blank', rel: 'noopener' }, 'Plan')));
 
 /** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function recorderPanel(desk, send, gate = openGate()) {
@@ -29,7 +34,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   const list = el('ul', { class: 'rec-list' });
   const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
   const arm = arming();
-  let runs = [], playing = null, large = false, win = null;
+  let runs = [], routines = [], playing = null, large = false, win = null;
 
   const paintPlayer = () => {
     const want = large && playing ? `/replay.html?run=${encodeURIComponent(playing)}` : '';
@@ -44,7 +49,8 @@ export function recorderPanel(desk, send, gate = openGate()) {
   }
   function draw() {
     for (const b of list.querySelectorAll('button')) unbindLock(b); // the rows about to go: their gate subscriptions go with them (web/control/gate/bind.js)
-    list.replaceChildren(...runs.map((r) => el('li', { class: 'rec-run', ...(r.name === playing ? { 'aria-current': 'true' } : {}) },
+    const unrun = routines.filter((r) => r.state === 'unrun' && !r.error);
+    list.replaceChildren(...unrun.map(unrunRow), ...runs.map((r) => el('li', { class: 'rec-run', ...(r.name === playing ? { 'aria-current': 'true' } : {}) },
       el('div', { class: 'rec-what' }, el('strong', {}, r.label && r.label !== r.name ? r.label : r.name), el('span', { class: 'muted' }, r.label && r.label !== r.name ? ` ${r.name}` : ''),
         el('div', { class: 'muted' }, facts(r))),
       el('div', { class: 'rec-act' },
@@ -53,7 +59,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
           if (!arm.press(r.name)) { say.set(`press Delete again to move ${r.name} to the trash`, 'warn'); return; }
           cmd.run(send, 'runs', 'delete', { name: r.name }, refuse); // the player lets go of it when the catalogue says it is gone (runs())
         }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
-    if (!runs.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
+    if (!runs.length && !unrun.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
   }
   win = desk.add({ id: 'recorder', kind: 'card', title: 'Recorder', sizes: ['m', 'l'], widths: { m: 340, l: 780 }, end: [mini],
     body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list, player],
@@ -75,6 +81,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     /** a `runs` message: the catalogue (a reply to this page's list, or any page's delete) */
     runs(m) {
       runs = m.runs ?? [];
+      routines = m.routines ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
       if (playing && !runs.some((r) => r.name === playing)) { playing = null; paintPlayer(); }
       draw();
