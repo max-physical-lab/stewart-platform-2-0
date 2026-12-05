@@ -33,7 +33,7 @@ ALLOWED: dict[str, int] = {  # file -> its reaches, exact
     "tests/test_cores.py": 1,
     "tests/test_deflection.py": 2,
     "tests/test_deploy_gate.py": 1,
-    "tests/test_emu_stall_deaf.py": 6,
+    "tests/test_emu_stall_deaf.py": 1,
     "tests/test_emuworld.py": 1,
     "tests/test_g474c_admit.py": 1,
     "tests/test_g474c_wire.py": 3,

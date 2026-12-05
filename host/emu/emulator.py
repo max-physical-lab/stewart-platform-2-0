@@ -72,7 +72,7 @@ class Emulator:
         self.room = room  # bytes the host's side takes now without a loss (pty_room: what the pty's queue has left of PTY_HELD)
         self.world = world  # a host/emu/worldwire.py WorldWire (the disturbances, the world report), or None (the crude plant)
         self.wires = [x for x in (cam, world) if x is not None]  # each: next_event() (the world stops there), pump() after
-        self.base, self.c0 = board.world.p.t, clock.linear()  # plant s and link s at serving's start (the mapping both ways: _plant_now, _stamp)
+        self.base, self.c0 = board.world.p.t, clock.linear()  # plant s and link s at serving's start (the mapping both ways: _plant_now, stamp)
         self.mute = self.deaf = False
         self.cmds: queue.SimpleQueue = queue.SimpleQueue()
         self.stats = {"down": 0, "up": 0, "dropped_up": 0, "behind_max": 0.0}  # behind_max: plant s the clock ran ahead
@@ -233,7 +233,7 @@ class Emulator:
         return rx
 
     def _drain(self, tp: FdTransport, rx: queue.SimpleQueue) -> None:
-        """What the pty holds now, read and queued frame by frame, each stamped (`_stamp`). Both the receive thread and the serving loop
+        """What the pty holds now, read and queued frame by frame, each stamped (`stamp`). Both the receive thread and the serving loop
         call it (one at a time: the lock), so the loop, draining before it moves the world, never passes a packet the host has written:
         on a loaded computer the thread may run late, and a packet it read then was stamped then (a burst of 150 ms of TARGETs at once,
         their count standing still on the G474's own clock: deaf, to the host, 11-30)."""
@@ -244,15 +244,17 @@ class Emulator:
                 while (i := self._rx_buf.find(0)) >= 0:
                     frame = bytes(self._rx_buf[: i + 1])
                     del self._rx_buf[: i + 1]
-                    rx.put((self._stamp(frame[:-1], got), frame))
+                    rx.put((self.stamp(frame[:-1], got), frame))
                 if len(self._rx_buf) > 2 * wire.MAX_FRAME:  # (no delimiter in a frame's length: noise, passed on as it came)
-                    rx.put((self._stamp(b"", got), bytes(self._rx_buf)))
+                    rx.put((self.stamp(b"", got), bytes(self._rx_buf)))
                     self._rx_buf.clear()
 
-    def _stamp(self, raw: bytes, got: float) -> float:
+    def stamp(self, raw: bytes, got: float) -> float:
         """The plant s a host frame reached the board: a TARGET's at its tag (the host's link time, the clock this world shares) plus
-        the wire's way, never later than this process read it (`got`) and never before the last; anything else (or no shared clock)
-        when it was read. The board receives in an interrupt as the host writes; this process reads when the computer lets it."""
+        the wire's way, never later than this process read it (`got`) and never before the last; another frame on a shared clock when it
+        was read but never past the world's now (stamped at `got` by a world behind the line, an AUX ahead in the inbox held back the
+        TARGETs due after it until the world caught up: their count stood, deaf to the host, #376); with no shared clock, when it was
+        read. The board receives in an interrupt as the host writes; this process reads when the computer lets it."""
         at = got
         if self.clock.path is not None and raw:
             try:
@@ -261,6 +263,8 @@ class Emulator:
                 m = None
             if isinstance(m, wire.Target):
                 at = min(got, self.base + m.tag - self.c0 + USB_ONE_WAY)
+            else:
+                at = min(got, self.board.world.p.t)
         self._rx_last = max(self._rx_last, at)
         return self._rx_last
 

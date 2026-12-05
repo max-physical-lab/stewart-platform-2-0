@@ -2,6 +2,7 @@
 The camera (camd), the machine's status and the judge child are faked; no hardware."""
 
 import math
+import time
 from concurrent.futures import Future
 from types import SimpleNamespace
 from typing import cast
@@ -256,3 +257,38 @@ def test_a_judge_without_a_plate_gives_no_plate_pose():
     s.submit(det(1, mono=2.0))
     drain(s)
     assert rows[0]["ok"] and got == []
+
+
+def test_a_restarted_camd_is_followed_from_its_new_head():
+    """12-05: a REAL deploy restarted camd; its detections numbered from 0 again, the stream asked past the new head and every call was
+    refused (25 min of rows lost, the slip guard blind). After a failed call the stream reads the head: behind it, it starts there."""
+    import threading
+
+    rows: list = []
+    s = make(rows)
+    calls, seen = [], threading.Event()
+
+    class Camd:
+        head, restarted = 500, False
+
+    def fetch(since, wait):
+        calls.append(since)
+        if since is None:
+            return {"head": Camd.head, "dets": []}
+        if since > Camd.head:
+            raise RuntimeError(f"camd /detections: 400 since {since} is past the head {Camd.head}")
+        if Camd.restarted and since == 3:
+            seen.set()
+        return {"head": Camd.head, "gap": 0, "dets": []}
+
+    s.fetch = fetch
+    s.start()
+    try:
+        deadline = time.monotonic() + 5
+        while 500 not in calls and time.monotonic() < deadline:
+            time.sleep(0.01)
+        Camd.head, Camd.restarted = 3, True  # (a new camd: its numbers start again, behind the stream's)
+        assert seen.wait(5), calls[-5:]
+        assert s.counts["restarts"] == 1
+    finally:
+        s.stop()

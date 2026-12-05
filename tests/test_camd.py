@@ -275,3 +275,17 @@ def test_http_host_and_origin_rule(out):
     finally:
         server.shutdown()
         d.src.close()
+
+
+def test_run_as_a_module_the_daemon_is_the_imported_modules_whose_errors_its_http_face_catches(monkeypatch):
+    """`python -m vision.camd` runs camd.py as __main__: a second copy of BadRequest/Unavailable that camd_http's `except` does not catch
+    (12-05: every 400/503 a dropped connection; the hub's stream, past a restarted camd's head, never recovered). The entry runs
+    vision.camd's own main."""
+    import runpy
+
+    import vision.camd as C
+
+    called = []
+    monkeypatch.setattr(C, "main", lambda: called.append(True))
+    runpy.run_module("vision.camd", run_name="__main__")
+    assert called == [True]

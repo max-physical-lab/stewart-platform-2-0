@@ -346,4 +346,9 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    # `python -m vision.camd` runs this file as __main__; camd_http catches vision.camd's errors, a second copy of these classes. Run the
+    # imported module's main, so the daemon raises the very classes its HTTP face catches (12-05: a BadRequest from __main__ passed its
+    # `except BadRequest`, every 400/503 became a dropped connection, and the hub's stream, asking past a restarted camd's head, never recovered).
+    from vision.camd import main as _main
+
+    _main()

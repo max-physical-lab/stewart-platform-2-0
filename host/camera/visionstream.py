@@ -65,7 +65,7 @@ class VisionStream:
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
-        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0}
+        self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0, "restarts": 0}
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
         self._samples: deque[tuple[float, np.ndarray]] = deque(maxlen=SAMPLES)  # (arrival, the camera's crank angles, rad) of the ok rows
@@ -112,6 +112,7 @@ class VisionStream:
             except Exception as e:  # noqa: BLE001 camd down, the machine's link: said in `error`; the stream carries on when they answer
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
+                since = self._resync(since)
                 continue
             try:
                 self.counts["gap"] += int(got.get("gap", 0))
@@ -124,6 +125,21 @@ class VisionStream:
                 self.counts["errors"] += 1
                 self.error = f"{type(e).__name__}: {e}"
                 self._stop.wait(RETRY_S)
+
+    def _resync(self, since: int | None) -> int | None:
+        """After a failed call: camd's head now. Behind `since`, camd restarted (its numbers start again; asked past its head, it refuses
+        every call: 12-05, the stream stood 25 min after a REAL deploy restarted camd): from its head on, counted in `restarts`. camd still
+        down, or no `since` yet: kept (the next try asks again)."""
+        if since is None:
+            return None
+        try:
+            head = int(self.fetch(None, 0.0)["head"])
+        except Exception:  # noqa: BLE001 camd still down: the loop's next call says so
+            return since
+        if head >= since:
+            return since
+        self.counts["restarts"] += 1
+        return head
 
     def submit(self, d: dict) -> None:
         t_exp = d["mono"] - self.tau
