@@ -23,6 +23,7 @@ CAMD = paths.url("camd")
 STATUS_TTL = 1.0  # s: health() asks camd at most this often (calreads.status and frame.cal read it per frame)
 STREAM_CLIENTS = 2  # stream clients served at once; a third gets 503
 STREAM_QUERY = "/stream?fps=10&w=640"
+UP_TIMEOUT = 5.0  # s: camd silent this long (a stalled camera) ends the stream, so a gone client's slot is freed and the page's retry finds one
 _cache: dict = {"t": -1e9, "v": {"camera": "down"}}
 _cache_lock = threading.Lock()
 _streams = threading.BoundedSemaphore(STREAM_CLIENTS)
@@ -76,7 +77,7 @@ async def stream(request: web.Request) -> web.StreamResponse:
     if not _streams.acquire(blocking=False):
         return web.json_response({"ok": False, "msg": f"{STREAM_CLIENTS} stream clients already"}, status=503)
     try:
-        up = await asyncio.to_thread(urllib.request.urlopen, CAMD + STREAM_QUERY, None, 5.0)
+        up = await asyncio.to_thread(urllib.request.urlopen, CAMD + STREAM_QUERY, None, UP_TIMEOUT)
     except urllib.error.HTTPError as e:  # camd refused the stream (its limit, or the camera is dead)
         _streams.release()
         return web.json_response({"ok": False, "msg": f"camd: {e.code}"}, status=e.code)
@@ -88,8 +89,8 @@ async def stream(request: web.Request) -> web.StreamResponse:
         await resp.prepare(request)
         while chunk := await asyncio.to_thread(up.read1, 65536):
             await resp.write(chunk)
-    except (ConnectionResetError, ConnectionError):
-        pass  # the page went away
+    except OSError:
+        pass  # the page went away (a reset), or camd went silent for UP_TIMEOUT (a socket timeout): the stream ends, the slot is freed below
     finally:
         up.close()
         _streams.release()

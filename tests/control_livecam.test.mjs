@@ -18,7 +18,8 @@ const part = (payload) => { // one multipart part as camd writes it (vision/camd
   return Uint8Array.from([...head, ...payload, 13, 10]);
 };
 const tick = () => new Promise((r) => setImmediate(r));
-const decode = async () => ({ close() {} });
+const closed = []; // the decoded pictures that were closed (an ImageBitmap holds memory until it is)
+const decode = async (blob) => { const pic = { blob, close() { closed.push(pic); } }; return pic; };
 
 // the hub: /api/camera/stream answers per `stream` (a status code, or 'live' for a body the test feeds), /api/camera/status says `camera`.
 // setTimeout is recorded, not run: the test fires the timers it means to.
@@ -26,7 +27,7 @@ function hub({ stream = 'live', camera = 'ok' } = {}) {
   const h = { asked: [], timers: [], signal: null, push: null, end: null };
   globalThis.fetch = async (url, init) => {
     h.asked.push(url);
-    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); return { json: async () => ({ camera }) }; }
+    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); if (camera === 'hang') return new Promise(() => {}); return { json: async () => ({ camera }) }; }
     if (stream !== 'live') return { ok: false, status: stream, body: null };
     h.signal = init.signal;
     const body = new ReadableStream({ start(c) {
@@ -45,22 +46,27 @@ afterEach(() => Object.assign(globalThis, realTimers)); // the recorded timers a
 const note = (cam) => cam.node.querySelector('.livecam-note').textContent;
 const off = (cam) => cam.node.classList.contains('off');
 
-test('frames are drawn as they arrive, split by Content-Length, even across chunk edges', async () => {
+test('frames are drawn as they arrive, split by Content-Length, even across chunk edges, and each decoded picture is closed', async () => {
   const h = hub();
   const cam = liveCam({ decode });
   drawn.length = 0;
+  closed.length = 0;
   cam.show(true);
   await tick();
   const a = part([1, 2, 3]), b = part([4, 5, 6, 7]), both = Uint8Array.from([...a, ...b]);
   h.push(both.slice(0, 10)); // a chunk ends inside the header
   await tick();
   assert.equal(drawn.length, 0);
-  h.push(both.slice(10, a.length + 6)); // the first part whole, the second cut in its header
+  const mid = a.length + b.length - 4; // two bytes into the second payload
+  h.push(both.slice(10, mid)); // the first part whole, the second cut inside its payload
   await tick();
-  assert.equal(drawn.length, 1);
-  h.push(both.slice(a.length + 6)); // the rest of the second
+  assert.equal(drawn.length, 1, 'a part cut inside its payload is waited for, not drawn short');
+  h.push(both.slice(mid));
   await tick();
   assert.equal(drawn.length, 2);
+  assert.deepEqual([...new Uint8Array(await drawn[0][0].blob.arrayBuffer())], [1, 2, 3], 'the picture drawn is the decoded payload');
+  assert.deepEqual([...new Uint8Array(await drawn[1][0].blob.arrayBuffer())], [4, 5, 6, 7]);
+  assert.equal(closed.length, 2, 'every decoded picture is closed');
   assert.ok(!off(cam));
   assert.equal(cam.node.querySelector('img'), null, 'a canvas, not an <img> that would sit on a last frame');
 });
@@ -198,4 +204,46 @@ test('a failure after the panel was shut is not retried', async () => {
   await tick();
   assert.equal(h.timers.filter((t) => t.ms === policy.camera.retry && t.fn).length, 0);
   assert.equal(note(cam), '');
+});
+
+test('a status that never answers does not end the retries', async () => {
+  const h = hub({ stream: 503, camera: 'hang' });
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
+  assert.match(note(cam), /asking the hub/);
+  const before = h.asked.filter((u) => u === '/api/camera/stream').length;
+  h.fire(policy.camera.retry);
+  await tick();
+  assert.equal(h.asked.filter((u) => u === '/api/camera/stream').length, before + 1, 'asked for again though the status is still pending');
+});
+
+test('shut while the retry is waiting: the retry does not fire', async () => {
+  const h = hub({ stream: 503, camera: 'down' });
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
+  assert.equal(h.timers.filter((t) => t.ms === policy.camera.retry && t.fn).length, 1, 'a retry is waiting');
+  cam.show(false);
+  assert.equal(h.timers.filter((t) => t.ms === policy.camera.retry && t.fn).length, 0, 'the shut cleared it');
+  assert.equal(note(cam), '');
+});
+
+test('a frame decoded for a stream that was shut and opened again is not drawn on the new one', async () => {
+  const h = hub();
+  const pending = [];
+  const slow = (blob) => new Promise((resolve) => { const pic = { blob, close() {} }; pending.push(() => resolve(pic)); });
+  const cam = liveCam({ decode: slow });
+  cam.show(true);
+  await tick();
+  drawn.length = 0;
+  h.push(part([1]));
+  await tick();
+  cam.show(false);
+  cam.show(true); // a new stream; the old frame is still being decoded
+  await tick();
+  pending[0]();
+  await tick();
+  assert.equal(drawn.length, 0, 'the old stream\'s frame is not drawn');
+  assert.ok(off(cam));
 });

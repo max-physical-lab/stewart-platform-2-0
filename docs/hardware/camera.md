@@ -24,7 +24,7 @@
 | `sim`、`emu` | 沒有實體相機：同一個場景用針孔模型再渲染一次（不畫折射） | `eyeview.js` |
 
 - **不退回模擬畫面**：real 的相機拿不到（camd 沒開、裝置掉了、名額滿）、串流結束、或 `policy.camera.stall`（3 s）沒有新幀時，面板顯示原因（問一次 `/api/camera/status`），每 `policy.camera.retry`（2 s）重連；退回模型畫面會讓人誤以為在看實景。`<img>` 吃 MJPEG 在 hub 結束串流時沒有任何事件、會停在最後一幀，所以 `livecam.js` 用 `fetch` 自己按 `Content-Length` 切幀、畫進 canvas。
-- **只在看得到時佔名額**：面板收合、捲出視野時中止串流（proxy 同時 2 個客戶端、camd 3 個，與 Calibrate 的 Vision 卡共用）。
+- **只在看得到時佔名額**：面板收合、捲出視野、瀏覽器分頁隱藏時中止串流（proxy 同時 2 個客戶端、camd 3 個，每個開著的控制頁分頁各佔一格）。camd 靜默超過 `camproxy.UP_TIMEOUT`（5 s）時 proxy 結束該串流並放出名額，頁面的重連才不會誤讀成「名額滿」。
 - 回放頁的 eyecam（`web/replay/eyecam.js`）與 agent 頁的 `twin.eye()` 仍是模型畫面：錄製檔沒有影像、agent 頁唯讀。
 
 ## 兩片壓克力（PMMA，n≈1.49）

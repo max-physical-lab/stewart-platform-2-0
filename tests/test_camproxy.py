@@ -51,6 +51,39 @@ def test_proxy_returns_503_when_camd_down(monkeypatch):
     asyncio.run(_with_client(check))
 
 
+class SilentCamd(BaseHTTPRequestHandler):
+    """one frame, then nothing and no close: a stalled camera behind a live camd."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+        self.end_headers()
+        self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 6\r\n\r\nFRAME0\r\n")
+        self.wfile.flush()
+        threading.Event().wait(3)
+
+    def log_message(self, *a):
+        pass
+
+
+def test_a_silent_camd_ends_the_stream_and_frees_the_slot(monkeypatch):
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), SilentCamd)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{srv.server_address[1]}")
+    monkeypatch.setattr(camproxy, "UP_TIMEOUT", 0.3)
+
+    async def check(client):
+        r = await client.get("/api/camera/stream")
+        assert b"FRAME0" in await r.read()  # the body ends cleanly after the silence, not with a broken connection
+        assert camproxy._streams.acquire(blocking=False), "the slot was not freed"
+        camproxy._streams.release()
+
+    try:
+        asyncio.run(_with_client(check))
+    finally:
+        srv.shutdown()
+
+
 def test_proxy_streams_bytes_and_reports_status(monkeypatch):
     srv = ThreadingHTTPServer(("127.0.0.1", 0), FakeCamd)
     threading.Thread(target=srv.serve_forever, daemon=True).start()

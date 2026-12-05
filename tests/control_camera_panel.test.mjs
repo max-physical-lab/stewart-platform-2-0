@@ -41,7 +41,7 @@ globalThis.fetch = async (url, init) => {
   asked.push(url);
   if (url === '/api/camera/status') return { json: async () => ({ camera: 'ok' }) };
   signal = init?.signal ?? null;
-  return { ok: true, status: 200, body: new ReadableStream({ start(c) { init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
+  return { ok: true, status: 200, body: new ReadableStream({ start(c) { init?.signal?.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
 };
 const held = () => asked.length > 0 && signal && !signal.aborted;
 
@@ -88,4 +88,5 @@ test('the real stream is held only while the panel is open and on screen', () =>
   hidden = false;
   document.dispatchEvent(new window.Event('visibilitychange'));
   assert.ok(held(), 'shown again: the stream is asked for again');
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); // not left hidden for a later test
 });

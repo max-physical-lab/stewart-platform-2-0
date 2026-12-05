@@ -18,6 +18,7 @@ const WORDS = {
   dead: 'camera lost: camd cannot read the device',
 };
 const CRLF2 = [13, 10, 13, 10];
+const MAX_PART = 4 * 1024 * 1024; // bytes: a 640x480 grey JPEG is tens of kB; a length beyond this is a broken stream, not a frame to wait for
 
 // the index of the first CRLFCRLF in bytes, or -1
 function headerEnd(bytes) {
@@ -34,7 +35,7 @@ async function* parts(body) {
       const end = headerEnd(buf);
       if (end < 0) break;
       const len = Number(/content-length:\s*(\d+)/i.exec(head.decode(buf.subarray(0, end)))?.[1]);
-      if (!(len > 0)) throw new Error('a stream part with no Content-Length');
+      if (!(len > 0 && len <= MAX_PART)) throw new Error(`a stream part with Content-Length ${len}`); // none (NaN), 0, or beyond a frame
       if (buf.length < end + 4 + len) break;
       yield buf.slice(end + 4, end + 4 + len);
       buf = buf.slice(end + 4 + len);
@@ -52,9 +53,9 @@ async function* parts(body) {
 // to the request itself, otherwise a stream that began and then ended or stalled
 async function why(refused) {
   try {
-    const s = await (await fetch(STATUS, { cache: 'no-store' })).json();
+    const s = await (await fetch(STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) })).json();
     if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
-    return refused ? 'camera busy: every stream slot is taken (another page, the Calibrate vision card)'
+    return refused ? 'camera busy: every stream slot is taken (another control page tab)'
       : 'camera stream stopped: no frame could be shown';
   } catch {
     return 'camera unreachable: the hub did not answer';
@@ -70,13 +71,13 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
   const node = el('div', { class: 'livecam-box off' }, canvas, note); // no picture until a frame has come: never a stale one
   const say = (words) => { node.classList.add('off'); stateWord(note, words); };
   let run = null, retry = null; // the stream being read (its AbortController), the timer of the next ask
-  const stop = () => { clearTimeout(retry); retry = null; run?.abort(); run = null; };
+  const stop = () => { policy.clear(retry); retry = null; run?.abort(); run = null; };
   async function open() {
     const ctl = new AbortController();
     run = ctl;
     say('camera: connecting');
     let stall = null, refused = false;
-    const watch = () => { clearTimeout(stall); stall = setTimeout(() => ctl.abort(), policy.camera.stall); };
+    const watch = () => { policy.clear(stall); stall = policy.after(() => ctl.abort(), policy.camera.stall); };
     try {
       watch();
       const r = await fetch(STREAM, { signal: ctl.signal });
@@ -90,13 +91,13 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
         if (node.classList.contains('off')) { node.classList.remove('off'); stateWord(note, ''); }
         watch();
       }
-    } catch { /* the words below say what happened */ } finally { clearTimeout(stall); ctl.abort(); }
+    } catch { /* the words below say what happened */ } finally { policy.clear(stall); ctl.abort(); }
     if (run !== ctl) return;
     say('camera: asking the hub'); // the stale picture is gone while the status is asked
+    // the next ask is timed before the status is asked: a status that never answers (a hub with its loop blocked) must not end the retries
+    retry = policy.after(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
     const words = await why(refused);
-    if (run !== ctl) return;
-    say(words);
-    retry = setTimeout(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
+    if (run === ctl) say(words); // not if shut, or already asking again (a newer stream's words are its own)
   }
   return {
     node,
