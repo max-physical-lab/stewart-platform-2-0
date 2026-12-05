@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stewart Twin · agent</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/hwc/look/tokens.css">
+<style>
+  #status { position: fixed; left: 8px; bottom: 6px; white-space: pre; pointer-events: none;
+    font: var(--text-data) var(--font-mono); }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "/vendor/three/build/three.module.js",
+  "three/addons/": "/vendor/three/examples/jsm/",
+  "hwc/": "/hwc/"
+} }
+</script>
+</head>
+<body>
+<div id="status">loading…</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

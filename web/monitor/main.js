@@ -1,0 +1,85 @@
+// The monitor page's entry (web/index.html): the real machine, watched read-only. Its one socket is /ws/monitor (host/tools/monitorfeed.py:
+// the hub serving this page relays the real hub's frames one way); this page never sends on it, and imports no command module (CLAUDE.md
+// rule 6, tests/test_repo_rules.py). The toggle turns the watching on or off (off: the socket closes, and with the last page the hub's own
+// connection to the real hub); its choice is kept in this browser. The 3D view draws the platform where the host's frame says (its pose
+// and joints: no IK in the page).
+import { boot } from '../shared/boot.js';
+import { monitorView } from './view.js';
+import { monitorPage } from './render.js';
+
+const KEY = 'sp2-monitor-on';
+const readOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
+const writeOn = (on) => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private window: this page's only */ } };
+
+const page = monitorPage(document.getElementById('panels'));
+const toggle = document.getElementById('toggle');
+const feedLine = document.getElementById('feed');
+const status = document.getElementById('status');
+
+// link: this page's socket (opening, open, lost); state, why, source: the relay's last `monitor` message
+let feed = { on: readOn(), link: 'opening', state: 'connecting', why: null, source: null };
+let hello = null, frame = null, at = 0, ws = null, rate = 0, count = 0, countAt = performance.now();
+let drawn = null, dirty = true, retry = null;
+
+function connect() {
+  clearTimeout(retry);
+  if (!feed.on || ws) return;
+  const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/monitor`);
+  ws = sock;
+  sock.onopen = () => { feed = { ...feed, link: 'open' }; dirty = true; };
+  sock.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'monitor') feed = { ...feed, state: m.state, why: m.why, source: m.source };
+    else if (m.type === 'hello') hello = m;
+    else if (m.type === 'frame') { frame = m; at = performance.now(); count++; }
+    dirty = true;
+  };
+  sock.onclose = () => {
+    if (ws !== sock) return; // a socket this page already let go (the toggle)
+    ws = null;
+    feed = { ...feed, link: 'lost', state: 'connecting', why: null };
+    hello = null; frame = null;
+    dirty = true;
+    retry = setTimeout(connect, 2000);
+  };
+}
+
+function setOn(on) {
+  feed = { ...feed, on, link: 'opening', state: 'connecting', why: null };
+  writeOn(on);
+  if (on) connect();
+  else { clearTimeout(retry); const s = ws; ws = null; s?.close(); hello = null; frame = null; }
+  dirty = true;
+}
+toggle.addEventListener('click', () => setOn(!feed.on));
+
+function paintFeedLine(v) {
+  toggle.setAttribute('aria-pressed', String(feed.on));
+  toggle.textContent = feed.on ? 'Monitor on' : 'Monitor off';
+  const where = feed.source ? feed.source.replace(/^wss?:\/\//, '').replace(/\/ws$/, '') : 'the real hub';
+  feedLine.dataset.state = v.feed?.state ?? 'live';
+  feedLine.textContent = v.feed ? `${v.feed.title}${v.feed.why ? ` · ${v.feed.why}` : ''}`
+    : `Live from ${where} · ${rate.toFixed(0)} frames/s`;
+}
+
+function tick(now) {
+  if (now - countAt >= 1000) { rate = (count * 1000) / (now - countAt); count = 0; countAt = now; dirty = true; }
+  const age = frame ? (now - at) / 1000 : Infinity;
+  if (dirty || (frame && age > 1)) {
+    dirty = false;
+    const v = monitorView({ feed, hello, frame, age });
+    page.paint(v, hello?.boardStates);
+    paintFeedLine(v);
+    document.body.dataset.feed = v.feed?.state ?? 'live';
+    if (drawn && frame?.q?.length === 36 && feed.on) {
+      const joints = [0, 1, 2, 3, 4, 5].map((i) => frame.q.slice(i * 6, i * 6 + 6));
+      drawn.place(frame.base.pose, joints);
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+boot(document.getElementById('view'), status, { coalesce: true }).then((ctx) => { drawn = ctx.kin; dirty = true; status.textContent = ''; })
+  .catch((e) => { status.textContent = `3D view: ${e.message}`; });
+if (feed.on) connect();
+requestAnimationFrame(tick);

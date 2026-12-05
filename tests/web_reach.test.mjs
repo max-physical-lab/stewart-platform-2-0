@@ -220,10 +220,10 @@ function surfaceOf(html) {
   const map = els.find((el) => el.tagName === 'script' && attr(el, 'type') === 'importmap');
   return { surface, refused, importmap: map ? JSON.parse(map.childNodes[0].value) : null };
 }
-const IMPORTS = surfaceOf(readFileSync(join(ROOT, 'web/index.html'), 'utf8')).importmap.imports;
+const IMPORTS = surfaceOf(readFileSync(join(ROOT, 'web/agent.html'), 'utf8')).importmap.imports;
 
 test("the agent page's HTML: the pinned loading surface and importmap, nothing refused", () => {
-  const { surface, refused, importmap } = surfaceOf(readFileSync(join(ROOT, 'web/index.html'), 'utf8'));
+  const { surface, refused, importmap } = surfaceOf(readFileSync(join(ROOT, 'web/agent.html'), 'utf8'));
   assert.deepEqual([refused, surface, importmap], [[], SURFACE, IMPORTMAP]);
 });
 test('the HTML check refuses an on* handler (`one` too), a javascript: URL (tab-split, any case), a data: value, and reads rel as lower-cased tokens', () => {

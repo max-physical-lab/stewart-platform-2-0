@@ -18,7 +18,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
    │ --machine（host/session/machsel.py）
    ├─ emu    RealLive + RealMachine ─── host/emu/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
-介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
+介面：web/control.html（playground）· web/index.html（實機監控，唯讀）· web/agent.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
 相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 
@@ -32,7 +32,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
-  - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
+  - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
   - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。control.html 的 Recorder 視窗（`web/control/panels/recorder.js`）把它嵌在視窗的大尺寸裡播放，同一個播放器。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
   - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；禁手寫按鈕、輸入、選項、`.disabled`／`.title`（含 setAttribute、el() 的 disabled／title 鍵）與 toFixed；手刻的可點節點（`onclick`／`onkeydown` 等鍵、`.onclick =`、`addEventListener` 的 click／dblclick／keydown／keyup／keypress）、`role`（控件角色與 `tabindex`）、鎖的繞過（`aria-disabled`、`inert`、`pointer-events: none`）、以及 kit 控件 `attrs` 內的禁用鍵，皆在守則內。指標拖曳、滾輪、輸入、變更、焦點、失焦的監聽器不在禁止之列；守則與機械檢查見 `tests/control_kit_ast.test.mjs`（acorn AST 掃描，掃描器 `tests/control_kit_scan.mjs`，同 `web_reach` 的解析）。例外在 `tests/control_kit_allow.mjs`，逐 (檔, 種類, 該節點的原文) 記一筆並附理由：改了的行是新命中而失敗，無對應命中的舊項目是失效而失敗。可例外的種類：`title write`（文字節點、連結的 title）、`attr key`（el() 的 disabled／title 鍵，用於非控件的 span、i、div 與拖曳把手）、`on-class`（hwc desk.css 的 toast 狀態）、`clickable`（鍵盤快捷鍵與面板的全域監聽、調色盤的 Escape／↑↓Enter 路徑、遮罩點擊關閉，各附理由）、`role`（3D 方塊的鍵盤焦點停靠）、`lock-bypass`（目前無）；按鈕、輸入、disabled 寫入、kit 控件的 `attrs` 禁用鍵等不可例外。已知限制（掃描器只讀字面名稱）：動態標籤 `el(kind, …)`、展開的屬性 `{...attrs}`、解構寫入與解構的內建方法（`const {toFixed} = Number.prototype`）、變數名的鍵、變數裡的 role／style／監聽事件名、變數裡的 `attrs` 物件、`innerHTML = html`。
@@ -176,7 +176,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 ## Viewer（唯讀，由 agent 操作）
 
-agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者操作與回放各有自己的頁，各頁各一份場景。
+agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者操作與回放各有自己的頁，各頁各一份場景。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
 - `await twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[], why, stale?}`：從上一個畫出的姿態走過去，走不過去就從零位解。失敗保持原狀；被之後的操作超過的答案不畫（`stale: true`）。
@@ -431,4 +431,4 @@ host 回應
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。推送閘規則見 `workflow.md`。
 - 驅動模擬 live session 的測試共用 `tests/simworld.py` 的 `World`（`advance(s)`）；控制頁與回放頁的 JS 測試用 `tests/dom.mjs`（happy-dom）。
-- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`。
+- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。監控頁 `/`，agent 頁 `/agent.html`，使用者頁 `/control.html`，回放頁 `/replay.html`。

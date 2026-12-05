@@ -3,7 +3,7 @@
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
 // commands over /ws (link.js) and draws what it reports. Its own tab, its own
-// scene: what the user does here never touches the agent's page (index.html).
+// scene: what the user does here never touches the agent's page (agent.html).
 //
 // The solid machine is the platform where the machine says it is (the
 // simulated world's true pose; a real machine's encoders); the translucent
