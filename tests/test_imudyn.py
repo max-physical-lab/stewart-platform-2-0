@@ -101,6 +101,30 @@ def test_a_one_axis_motion_leaves_the_other_turns_at_the_prior_and_says_so(mount
     assert g.k * (g.A.T @ u) == pytest.approx(tr.kg * (tr.A.T @ u), abs=3e-3)
 
 
+def test_single_axis_motions_fitted_as_one_pin_the_whole_mount(mount):
+    """12-05 imu-1205g: one chirp per axis, each pinning the mount about two axes only; the report took the best one's mount (5.2° from
+    the CAD's, spread 9.4°) into the static fit (tilt vs the encoders 0.97° rms). A roll and a pitch fitted as one pin all three turns."""
+    A0 = IM.candidates(mount)[0]
+    tr = S.Truth(A=A0 @ Rotation.from_rotvec(np.radians([1.5, -2.0, 1.0])).as_matrix(), r=mount.r)
+    ms, ts, ws, at = [], [], [], 0.0
+    for moves in ((0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0)):  # (the two records laid end to end on one clock, as one tap's)
+        rec = S.record(tr, secs=40, moves=moves)
+        t = D.host_times(rec["stamp"], rec["arrive"])
+        shift = at - min(t.min(), rec["enc_t"].min())
+        ms.append(D.motion(rec["enc_t"] + shift, rec["enc_pose"]))
+        ts.append(t + shift)
+        ws.append(rec["w"])
+        at = max(ts[-1].max(), ms[-1].t.max()) + 5.0
+    t, w = np.concatenate(ts), np.concatenate(ws)
+    one = [D.fit_gyro(m, t, w, A0) for m in ms]
+    g = D.fit_gyro(ms, t, w, A0)
+    assert all((np.asarray(h.sd["rot"]) < 0.5 * D.ROT_TOL).sum() == 2 for h in one)
+    assert (np.asarray(g.sd["rot"]) < 0.5 * D.ROT_TOL).all()
+    assert np.degrees(D.angle(g.A, tr.A)) < 0.2
+    for u in np.eye(3)[:2]:  # (the gyro's reading of each turned axis; the yaw's sensor axis is not turned here: its k stays at the prior)
+        assert g.k * (g.A.T @ u) == pytest.approx(tr.kg * (tr.A.T @ u), abs=3e-3)
+
+
 def test_the_holds_give_level_sensitivity_and_bias_the_motion_the_lever_arm(campaign):
     tr, _, _, doc = campaign
     s = doc["static"]

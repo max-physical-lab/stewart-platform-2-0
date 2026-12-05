@@ -79,7 +79,7 @@ def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float =
     return {"holds": len(gd), "rate_hz": 1 / dt, "gyro_dps_rthz": np.degrees(g).tolist(), "accel_ug_rthz": (a * 1e6).tolist(), "tilt_1s_deg": float(np.degrees(np.sqrt(np.mean(a**2)) / np.sqrt(2.0)))}
 
 
-def _fits(m: D.Motion, t, w, A0) -> tuple[D.GyroFit, dict]:
+def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
     g = D.fit_gyro(m, t, w, A0)
     sd = g.sd
     return g, {
@@ -99,14 +99,14 @@ def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, 
     """One campaign's identification: the IMU's mapped times `t`, its rate `w` (rad/s) and specific force `f` (g); the encoders'
     `motions` (each a record of its own); the holds' attitudes `R_h` and the IMU's means there `f_h`; the CAD's lever arm `r_cad` (mm,
     the start) and frame `A_cad` (the gyro fit's prior); `spans` the holds' (start, end) host s for the noise floor, `gyro_bw` its gyro filter's Hz. Each motion is fitted on its
-    own: their spread is the identification's own uncertainty, not a covariance's."""
+    own (their spread against the joint fit: what each one alone pins) and all as one (`joint`: the mount, τ, k and b the static and
+    lever fits take; a motion that turns about one axis pins the mount about the other two only)."""
     gs = [_fits(m, t, w, A_cad) for m in motions]
-    best = int(np.argmax([g.corr * g.n for g, _ in gs]))
-    g = gs[best][0]
+    g, joint = _fits(motions, t, w, A_cad)
     doc: dict = {
         "gyro": {
             "per_motion": [d for _, d in gs],
-            "best": best,
+            "joint": joint,
             "A": g.A.tolist(),
             "mount_spread_deg": float(max(np.degrees(D.angle(g.A, h.A)) for h, _ in gs)),
             "vs_cad_deg": float(np.degrees(D.angle(g.A, A_cad))),

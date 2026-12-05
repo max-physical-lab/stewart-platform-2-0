@@ -29,6 +29,7 @@ itself, the sensor's filter) is τ, fitted.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -188,20 +189,27 @@ ROT_TOL = np.radians(5.0)  # the module on the plate, placed and screwed by hand
 KG_TOL = 0.03  # the gyro's sensitivity, its tolerance (MPU-6500 datasheet: ±3%)
 
 
-def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:
+def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:
     """The gyro against the encoders' rates: τ from the cross-correlation of the two |rates| (invariant to the mount), then τ, the mount
     (the CAD's mount, turned by a rotvec), k and b by MAP: the data's residual over its own rms, one sample per smoothing window
-    (the residuals' correlation), and the priors' terms. `t` (host s, mapped), `w` (n, 3) rad/s raw; `span` s: the τ searched either way."""
+    (the residuals' correlation), and the priors' terms. `t` (host s, mapped), `w` (n, 3) rad/s raw; `span` s: the τ searched either way.
+    Several motions are fitted as one (one τ, mount, k, b): a motion that turns the plate about one axis pins the mount about the other
+    two only (12-05 imu-1205g: single-axis chirps' own mounts 2.4–9.0° from the one all of them pin, which is 2.0° from the CAD's)."""
+    ms = [ms] if isinstance(ms, Motion) else list(ms)
     t, w = np.asarray(t, float), np.asarray(w, float)
-    keep = _inner(m, t, span)
-    fw = m.filt(m.w)[keep]
-    b0 = m.data(t, w, 0.0)[keep].mean(axis=0)  # (the rates' mean over a record that returns to where it began is the bias: ∫ω is the net turn)
+    keeps = [_inner(m, t, span) for m in ms]
+    fw = np.concatenate([m.filt(m.w)[k] for m, k in zip(ms, keeps, strict=True)])
+
+    def seen(tau: float) -> np.ndarray:
+        return np.concatenate([m.data(t, w, tau)[k] for m, k in zip(ms, keeps, strict=True)])
+
+    b0 = seen(0.0).mean(axis=0)  # (the rates' mean over records that return to where they began is the bias: ∫ω is the net turn)
     xn = np.linalg.norm(fw, axis=1)
     xc = xn - xn.mean()
     grid = np.arange(-span, span, 1e-3)
     c = np.empty(len(grid))
     for i, tau in enumerate(grid):
-        y = np.linalg.norm(m.data(t, w, tau)[keep] - b0, axis=1)
+        y = np.linalg.norm(seen(tau) - b0, axis=1)
         yc = y - y.mean()
         c[i] = float(xc @ yc / np.sqrt((xc @ xc) * (yc @ yc) + 1e-300))
     i = int(np.argmax(c))
@@ -213,7 +221,7 @@ def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: floa
 
     def data(p):
         tau, rv, k, b = p[0], p[1:4], p[4:7], p[7:10]
-        return (k * (fw @ (A0 @ Rotation.from_rotvec(rv).as_matrix())) + b - m.data(t, w, tau)[keep]).ravel()
+        return (k * (fw @ (A0 @ Rotation.from_rotvec(rv).as_matrix())) + b - seen(tau)).ravel()
 
     def resid(p, s):
         return np.concatenate([data(p) / s, p[1:4] / ROT_TOL, (p[4:7] - 1.0) / KG_TOL])
@@ -223,7 +231,7 @@ def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: floa
     r = least_squares(lambda p: resid(p, 1.0), p0, x_scale=xs)  # (a first pass, the priors near weightless: what the data alone leaves)
     for _ in range(2):  # (then the data weighed by the residual it leaves, counted by its correlation: a weight from a fit that held the mount would carry the mount's error)
         e = data(r.x)
-        s = float(np.sqrt(np.mean(e**2)) * np.sqrt(max(m.win / m.dt, corr_len(e.reshape(-1, 3)))))
+        s = float(np.sqrt(np.mean(e**2)) * np.sqrt(max(ms[0].win / ms[0].dt, corr_len(e.reshape(-1, 3)))))
         r = least_squares(lambda p, s=s: resid(p, s), r.x, x_scale=xs)
     try:
         sd = np.sqrt(np.clip(np.diag(np.linalg.inv(np.asarray(r.jac).T @ np.asarray(r.jac))), 0, None))
@@ -231,7 +239,7 @@ def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: floa
         sd = np.full(10, np.nan)
     Af = A0 @ Rotation.from_rotvec(r.x[1:4]).as_matrix()
     rms = float(np.sqrt(np.mean(data(r.x) ** 2)))
-    return GyroFit(float(r.x[0]), Af, r.x[4:7], r.x[7:10], rms, float(c[i]), int(keep.sum()), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]})
+    return GyroFit(float(r.x[0]), Af, r.x[4:7], r.x[7:10], rms, float(c[i]), len(fw), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]})
 
 
 @dataclass(frozen=True)

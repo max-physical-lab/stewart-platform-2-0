@@ -123,7 +123,7 @@ def analyse(d: Path) -> dict:
     ms = [tape_motion(ik, Path(r["tape"])) for r in map(json.loads, (d / "motions.jsonl").read_text().splitlines())]
     mount = IM.plate_frame(rig=rig)
     A_cad = IM.candidates(mount)[IM.FRAME]  # (the bench's frame, 12-04: the gyro fit's prior)
-    g0 = max((D.fit_gyro(m, t, imu["w"], A_cad) for m in ms), key=lambda g: g.corr * g.n)
+    g0 = D.fit_gyro(ms, t, imu["w"], A_cad)  # (the joint fit's τ: the holds' IMU means are taken that late)
     try:
         vb, values = GS.board(hdr["store"], rig)
     except Exception:  # noqa: BLE001 no board model stored: the holds' camera tilts are left out
@@ -170,7 +170,7 @@ def synthetic(secs: float) -> dict:
 
 
 def headline(doc: dict) -> str:
-    g = doc["gyro"]["per_motion"][doc["gyro"]["best"]]
+    g = doc["gyro"]["joint"]
     out = [
         f"gyro: τ {g['tau_ms']:.2f} ms, |ω| corr {g['corr']:.4f}, k {np.round(g['k'], 4).tolist()}, rms {g['rms_dps']:.3f} °/s, "
         f"mount {doc['gyro'].get('vs_cad_deg', float('nan')):.2f}° from the CAD's, spread {doc['gyro']['mount_spread_deg']:.3f}°"
