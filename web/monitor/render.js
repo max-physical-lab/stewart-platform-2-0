@@ -9,13 +9,14 @@ const h = (tag, attrs = {}, ...kids) => {
   return n;
 };
 const put = (n, text) => { const t = text == null || text === '' ? '–' : String(text); if (n.textContent !== t) n.textContent = t; };
+const say = (n, text) => { const t = text ?? ''; if (n.textContent !== t) n.textContent = t; };
 const shown = (n, text) => { n.hidden = !text; put(n, text); };
 const fixed = (x, d) => (x == null ? null : x.toFixed(d));
 const MARK = { ok: 'ok', here: 'here', unjudged: 'not judged' };
 
 // the state: its title in its tone, what it means, the machine's own words, what to do next, the legs it names
 function bannerSection() {
-  const [title, means, why, next, named] = [h('h1', { class: 'state-title' }), h('p', { class: 'means' }), h('p', { class: 'why' }),
+  const [title, means, why, next, named] = [h('p', { class: 'state-title' }), h('p', { class: 'means' }), h('p', { class: 'why' }),
     h('p', { class: 'next' }), h('p', { class: 'named' })];
   const node = h('section', { class: 'banner', 'aria-live': 'polite' }, h('div', { class: 'label' }, 'Board state'), title, means, why, next, named);
   return {
@@ -47,7 +48,7 @@ function layersSection() {
         li.dataset.mark = r.mark;
         li.dataset.tone = here?.tone ?? '';
         put(li.children[1], MARK[r.mark]);
-        put(li.children[2], here ? here.title : words);
+        say(li.children[2], here ? here.title : ''); // the other layers' states: in the title, and in the definitions
         li.children[2].title = words;
       });
     },
@@ -120,7 +121,6 @@ export function monitorPage(root) {
       legs.paint(v.legs);
       facts.paint(v.facts);
       defs.paint(table);
-      root.dataset.feed = v.feed?.state ?? 'live';
     },
   };
 }

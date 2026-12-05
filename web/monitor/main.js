@@ -19,7 +19,8 @@ const status = document.getElementById('status');
 // link: this page's socket (opening, open, lost); state, why, source: the relay's last `monitor` message
 let feed = { on: readOn(), link: 'opening', state: 'connecting', why: null, source: null };
 let hello = null, frame = null, at = 0, ws = null, rate = 0, count = 0, countAt = performance.now();
-let drawn = null, dirty = true, retry = null;
+let drawn = null, dirty = true, retry = null, painted = 0;
+const SLOW_MS = 250; // a stalled feed's age is repainted this often, not every animation frame
 
 function connect() {
   clearTimeout(retry);
@@ -28,9 +29,13 @@ function connect() {
   ws = sock;
   sock.onopen = () => { feed = { ...feed, link: 'open' }; dirty = true; };
   sock.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.type === 'monitor') feed = { ...feed, state: m.state, why: m.why, source: m.source };
-    else if (m.type === 'hello') hello = m;
+    if (ws !== sock) return;
+    let m;
+    try { m = JSON.parse(e.data); } catch { return; } // (the relay passes the real hub's frames unparsed: a broken one is skipped)
+    if (m.type === 'monitor') {
+      feed = { ...feed, state: m.state, why: m.why, source: m.source };
+      if (m.state !== 'up') { hello = null; frame = null; } // the real hub lost: nothing of it is shown as if current
+    } else if (m.type === 'hello') hello = m;
     else if (m.type === 'frame') { frame = m; at = performance.now(); count++; }
     dirty = true;
   };
@@ -54,8 +59,9 @@ function setOn(on) {
 toggle.addEventListener('click', () => setOn(!feed.on));
 
 function paintFeedLine(v) {
-  toggle.setAttribute('aria-pressed', String(feed.on));
+  toggle.dataset.on = String(feed.on);
   toggle.textContent = feed.on ? 'Monitor on' : 'Monitor off';
+  toggle.title = feed.on ? 'Stop watching (closes this page\'s feed)' : 'Watch the real machine';
   const where = feed.source ? feed.source.replace(/^wss?:\/\//, '').replace(/\/ws$/, '') : 'the real hub';
   feedLine.dataset.state = v.feed?.state ?? 'live';
   feedLine.textContent = v.feed ? `${v.feed.title}${v.feed.why ? ` · ${v.feed.why}` : ''}`
@@ -65,12 +71,13 @@ function paintFeedLine(v) {
 function tick(now) {
   if (now - countAt >= 1000) { rate = (count * 1000) / (now - countAt); count = 0; countAt = now; dirty = true; }
   const age = frame ? (now - at) / 1000 : Infinity;
-  if (dirty || (frame && age > 1)) {
+  if (dirty || (frame && age > 1 && now - painted > SLOW_MS)) {
     dirty = false;
+    painted = now;
     const v = monitorView({ feed, hello, frame, age });
     page.paint(v, hello?.boardStates);
     paintFeedLine(v);
-    document.body.dataset.feed = v.feed?.state ?? 'live';
+    document.body.dataset.feed = v.feed?.state ?? 'live'; // (web/look/monitor.css dims what is not now by it)
     if (drawn && frame?.q?.length === 36 && feed.on) {
       const joints = [0, 1, 2, 3, 4, 5].map((i) => frame.q.slice(i * 6, i * 6 + 6));
       drawn.place(frame.base.pose, joints);

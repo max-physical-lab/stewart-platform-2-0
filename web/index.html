@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -16,24 +16,20 @@
 </script>
 </head>
 <body>
-<header class="mast">
-  <div>
+<aside class="col">
+  <header class="mast">
     <div class="kicker">Stewart 2.0 · read-only</div>
-    <div class="masthead">Real machine monitor</div>
-  </div>
-  <div class="feedbox">
-    <p id="feed" class="feed">–</p>
-    <button id="toggle" class="toggle" type="button" aria-pressed="true">Monitor on</button>
-  </div>
-</header>
-<main class="grid">
+    <h1 class="masthead">Real machine monitor</h1>
+    <div class="feedbox">
+      <p id="feed" class="feed" aria-live="polite">–</p>
+      <button id="toggle" class="toggle" type="button" data-on="true">Monitor on</button>
+    </div>
+  </header>
   <div id="panels" class="panels"></div>
-  <figure class="viewbox">
-    <div id="view" class="view"></div>
-    <figcaption>The platform where the real host's frames place it · <a href="./control.html">Playground</a> · <a href="./agent.html">agent page</a></figcaption>
-    <div id="status" class="vstatus">loading the model…</div>
-  </figure>
-</main>
+  <footer class="foot">The 3D view places the platform where the real host's frames say (their pose and joints). · <a href="./control.html">Playground</a> · <a href="./agent.html">agent page</a></footer>
+</aside>
+<div id="view" class="view"></div>
+<div id="status" class="vstatus">loading the model…</div>
 <script type="module" src="./monitor/main.js"></script>
 </body>
 </html>

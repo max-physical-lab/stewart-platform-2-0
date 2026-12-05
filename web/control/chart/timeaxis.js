@@ -88,16 +88,3 @@ export function spread(ys, gap, lo = -Infinity, hi = Infinity) {
   order.forEach(([, i], k) => { res[i] = out[k]; });
   return res;
 }
-
-// Crank limits for one chart of all six legs: a leg whose limits are leg 0's
-// mirrored (odd legs: the mirrored motor mount) is drawn in its own sense
-// (sign −1), so one pair of limit bands holds for all. limits: [{min, max}]
-// deg per leg (motion_space JSON crank). -> {sign: [±1], lo, hi} (lo, hi: the
-// bands' edges: the widest that every leg's own-sense limits allow)
-export function crankSense(limits, eps = 1e-3) {
-  const [a] = limits;
-  const sign = limits.map((l) => (Math.abs(l.min + a.max) < eps && Math.abs(l.max + a.min) < eps
-    && Math.abs(l.min - a.min) > eps ? -1 : 1));
-  const own = limits.map((l, i) => (sign[i] > 0 ? [l.min, l.max] : [-l.max, -l.min]));
-  return { sign, lo: Math.max(...own.map((o) => o[0])), hi: Math.min(...own.map((o) => o[1])) };
-}

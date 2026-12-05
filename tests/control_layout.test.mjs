@@ -8,7 +8,8 @@ import test from 'node:test';
 import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
 import { clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
 import { stripLayout } from '../web/control/win/strip.js';
-import { SPAN_MAX, SPAN_MIN, crankSense, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
+import { crankSense } from '../web/shared/crank.js';
+import { SPAN_MAX, SPAN_MIN, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
   from '../web/control/chart/timeaxis.js';
 import { policy } from '../web/control/policy.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';

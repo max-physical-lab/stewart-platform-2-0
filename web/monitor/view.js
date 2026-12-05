@@ -2,7 +2,8 @@
 // (frame.board's state, hello.boardStates' words: host/safety/boardstate.py, the one table and the one rule); this file only lays it
 // out. The feed is the monitor's own layer, above the machine's: off (the toggle), connecting, the real hub away, or its frames late.
 
-const DEG = 180 / Math.PI;
+import { crankDeg, crankRate, crankSense } from '../shared/crank.js';
+
 export const STALE_S = 2; // s without a frame: what is shown is no longer now
 
 // The feed's own states (the monitor's, not the machine's): the toggle, this page's socket to the hub serving it, the relay's
@@ -26,7 +27,7 @@ export function monitorView({ feed, hello, frame, age }) {
     feed: feedState,
     banner: feedState && feedState.state !== 'stale' ? feedState : bannerOf(board, table),
     layers: layersOf(board, table, !!feedState && feedState.state !== 'stale'),
-    legs: legsOf(frame, board),
+    legs: legsOf(frame, board, hello),
     facts: factsOf(hello, frame),
   };
 }
@@ -62,16 +63,15 @@ function layersOf(board, table, blind) {
   });
 }
 
-function legsOf(frame, board) {
+// the six legs: the drive's state, the crank in the pages' θ (deg: 0 out, 90 up; web/shared/crank.js) and its rate (deg/s)
+function legsOf(frame, board, hello) {
   const h = frame?.host;
   const drives = h?.power?.drives ?? [];
   const named = new Set(board?.legs ?? []);
+  const sense = hello?.crank ? crankSense(hello.crank) : { sign: [1, 1, 1, 1, 1, 1] };
+  const rest = hello?.restDeg ?? 0;
   return [0, 1, 2, 3, 4, 5].map((i) => ({
-    leg: i,
-    drive: drives[i] ?? null,
-    crankDeg: Number.isFinite(h?.q?.[i]) ? h.q[i] * DEG : null,
-    speedDps: Number.isFinite(h?.qd?.[i]) ? h.qd[i] * DEG : null,
-    named: named.has(i),
+    leg: i, drive: drives[i] ?? null, crankDeg: crankDeg(h?.q, i, sense, rest), speedDps: crankRate(h?.qd, i, sense), named: named.has(i),
   }));
 }
 

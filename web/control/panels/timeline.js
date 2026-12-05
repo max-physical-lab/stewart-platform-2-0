@@ -4,13 +4,12 @@
 // operator's or the host's), the actual solid (the encoders: FK for the pose).
 // Pose from home (hello.home), mm and deg, scales automatic and symmetric;
 // cranks in degrees, each in its own sense (odd legs mirrored, so one pair of
-// limit bands holds: web/control/chart/timeaxis.js crankSense) against the motion space's
+// limit bands holds: web/shared/crank.js crankSense) against the motion space's
 // crank limits (motion_space JSON crank, shaded past them). Sizes: s, the
 // values now; h, the charts at half width; m, full width; l, taller.
 import { setVar } from '../style.js';
 import { LEGS } from '../common.js';
-import { DEG_PER_RAD } from '../../shared/units.js';
-import { crankSense } from '../chart/timeaxis.js';
+import { crankDeg, crankSense } from '../../shared/crank.js';
 import { timeChart } from '../chart/timechart.js';
 import { el, num, put, seg } from '../ui.js';
 
@@ -28,7 +27,7 @@ export function timelinePanel(desk, feed) {
   /** @type {{ range: number[] | { sym: number }, ticks: number[] | undefined, bands: number[][] }} */
   const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
-  const own = (q, i) => (q ? rest - sense.sign[i] * q[i] * DEG_PER_RAD : null);
+  const own = (q, i) => crankDeg(q, i, sense, rest);
   const series = (ks, get, color) => ks.flatMap((k) => [
     { get: (b) => get(b, k, 'target'), color: color(k), dash: true },
     { get: (b) => get(b, k, 'actual'), color: color(k), label: (b) => `${SHORT[k]} ${num(get(b, k, 'actual'), 1)}` }]);

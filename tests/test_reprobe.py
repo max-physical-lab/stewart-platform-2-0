@@ -13,6 +13,8 @@ import pytest
 from host.link.linkio import LinkError
 from host.link.wiremsg import Status
 from host.served.realsession import Session
+from host.served.relink import cause_of
+from host.session.ready import NotReady
 
 NAN = float("nan")
 FAULT = "legs [0]: no reply 3× 150 ms; legs [1]: …"
@@ -110,3 +112,20 @@ def test_nothing_is_done_unless_the_g474_is_off_or_in_fault_with_a_leg_unread():
         g = FakeG474(st)
         s, _ = _session(g)
         assert Session.reprobe(s) == [] and g.sent == []
+
+
+def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
+    """12-05, REAL with the motor power off: the G474 sends status (every leg NaN) but gives no reply to `power reboot` (it waits on a
+    silent drive). That is the legs' state (host/safety/boardstate.py no_motor_power), not the board's silence (no_answer)."""
+    g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("off",) * 6, fault=FAULT))
+
+    def power(action, leg=None):
+        g.sent.append((action, leg))
+        raise LinkError("power reboot: no reply to command 3")
+
+    g.power = power
+    s, _ = _session(g)
+    with pytest.raises(NotReady) as e:
+        Session.reprobe(s)
+    assert e.value.legs == list(range(6)) and "no reply to command 3" in str(e.value)
+    assert cause_of(e.value) == ("unread", list(range(6)))

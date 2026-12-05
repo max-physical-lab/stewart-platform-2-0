@@ -23,4 +23,4 @@ def test_monitor_page_sends_nothing() -> None:
     sends = {str(f.relative_to(ROOT)): SENDS.findall(f.read_text()) for f in own if SENDS.search(f.read_text())}
     assert not sends, f"the monitor page sends (it only watches: /ws/monitor, one way): {sends}"
     sockets = [m for f in own for m in SOCKET.findall(f.read_text())]
-    assert sockets and all(m.rstrip("`").endswith("/ws/monitor") for m in sockets), f"the monitor page's sockets: {sockets} (only /ws/monitor)"
+    assert sockets and all("${location.host}/ws/monitor`" in m for m in sockets), f"the monitor page's sockets: {sockets} (only /ws/monitor)"
