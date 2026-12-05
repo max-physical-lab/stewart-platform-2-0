@@ -55,3 +55,37 @@ def test_refused_every_time_or_any_other_error_is_raised():
     with pytest.raises(TimeoutError):
         IR.run_motion(hub, "t", "chirp", {"amp": [10.0] * 6, "secs": 30.0}, log=lambda s: None)
     assert len(hub.asked) == 1
+
+
+def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
+    """camd's HTTP face (vision/camd_http.py) reads only the query: imurec.camd's arguments arrive there, and camd's own refusal comes back (#380)."""
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    from host.camera import camproxy
+    from vision import camd_http
+    from vision.camd import BadRequest
+
+    class Fake:
+        dead, asked = None, []
+
+        def record(self, name, mode, seconds):
+            if not name:
+                raise BadRequest("name: 1 to 40 of a-z 0-9 _ -")
+            self.asked.append((name, mode, seconds))
+            return {"ok": True}
+
+        def stop(self):
+            return {"ok": True, "stopped": True}
+
+    fake = Fake()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(fake, threading.Semaphore(2)))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{server.server_address[1]}")
+    try:
+        assert IR.camd("/record", {"name": "imu-follow-1205-0", "mode": "plate", "seconds": 210.0}) == {"ok": True}
+        assert fake.asked == [("imu-follow-1205-0", "plate", 210.0)]
+        assert IR.camd("/stop") == {"ok": True, "stopped": True}
+        assert IR.camd("/record", {"mode": "plate"}) == {"ok": False, "msg": "HTTP 400: name: 1 to 40 of a-z 0-9 _ -"}
+    finally:
+        server.shutdown()

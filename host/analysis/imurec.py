@@ -174,16 +174,24 @@ def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str
     return "done"
 
 
-def camd(path: str, body: dict | None = None) -> dict:
-    """POST camd's `path` (loopback: this process runs on camd's computer, felix) -> its answer; an error answer as {ok: False, msg}."""
+def camd(path: str, query: dict | None = None) -> dict:
+    """POST camd's `path` with its arguments in the query (vision/camd_http.py reads only the query; host/calrun/boardrec.py camd_post) -> its
+    answer; an error answer as {ok: False, msg}. 12-05: the arguments went in a JSON body camd never reads, so every recording was refused
+    (400, name "") and record follow-1205 has no camera (#380)."""
     import urllib.error  # lazy: --wide only
-    import urllib.request  # lazy: --wide only
+    from urllib.parse import urlencode  # lazy: --wide only
 
-    req = urllib.request.Request(f"http://127.0.0.1:{paths.port('camd')}{path}", json.dumps(body or {}).encode(), {"Content-Type": "application/json"})
+    from host.calrun.boardrec import camd_post  # lazy: --wide only
+
     try:
-        with urllib.request.urlopen(req, timeout=5.0) as r:
-            return json.loads(r.read())
-    except (urllib.error.URLError, OSError, ValueError) as e:
+        return camd_post(path + (f"?{urlencode(query)}" if query else ""))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read()).get("msg")
+        except ValueError:
+            msg = None
+        return {"ok": False, "msg": f"HTTP {e.code}: {msg or e.reason}"}
+    except (OSError, ValueError) as e:
         return {"ok": False, "msg": f"{type(e).__name__}: {e}"}
 
 
