@@ -5,6 +5,8 @@ dir, so a run in a `.claude/worktrees/*` tree or in felix's `/tmp/sp2-run-*` wor
 place, and the history outlives the worktree it ran in.
   runs/<name>.json        this Mac's own runs; only this Mac writes here
   mirror/<peer>/runs/     the other Mac's runs, copied over ssh by `pull` (read-only here)
+  mirror/<peer>/.pulled   the last pull attempt's verdict; its mtime is when that attempt ended
+  mirror/<peer>/.claimed  a pull in progress (a claim older than CLAIM_S belongs to a pull that died)
 
 Identity: a record's file name is its identity. A stage record is `stage-<job>-<n>-<started ms>` and a direct one is
 `<machine>-<pid>-<ns>`, so a backfill or a pull that meets the same run again rewrites the same file: nothing counts twice.
@@ -16,6 +18,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -27,7 +30,8 @@ sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths rea
 from core import durable, paths  # (after the path above, as tools/stages.py does)
 
 PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/endpoints.json `hosts`, read by core.paths)
-MIRROR_TTL_S = 900  # at most one pull per this many seconds (a stale mirror only makes an estimate older, never wrong)
+MIRROR_TTL_S = 900  # at most one pull attempt per this many seconds; the attempt's verdict is kept in its stamp (a stale mirror is older, never wrong)
+CLAIM_S = 180  # a pull holds its claim while it runs: longer than its worst case (ssh and tar each time out at 60 s), so only a dead pull's claim is taken over
 
 
 @lru_cache(maxsize=1)
@@ -119,46 +123,128 @@ def backfill() -> int:
     return len(list((hist_dir() / "runs").glob("*.json"))) - before
 
 
+def _fresh(p: Path, ttl_s: float) -> bool:
+    """Touched less than ttl_s ago. A future mtime (a clock that moved back) is not fresh: it would hold the file for as long as the clock lags."""
+    try:
+        age = time.time() - p.stat().st_mtime
+    except OSError:
+        return False
+    return 0 <= age < ttl_s
+
+
+def _stamp(p: Path, text: str) -> None:
+    """The stamp's text is a pull attempt's verdict; its mtime is when the attempt ended."""
+    p.parent.mkdir(parents=True, exist_ok=True)
+    durable.replace_file(p, (text + "\n").encode(), fullsync=False)
+
+
+def _last(p: Path) -> str:
+    try:
+        return p.read_text().strip() or "unknown"
+    except OSError:
+        return "unknown"
+
+
+def _claim(claim: Path) -> bool:
+    """Take a pull's claim: an exclusive create, so callers that start together get one winner. A claim that is not fresh belongs to a
+    pull that died before releasing it, and is taken over. Two takeovers in the same instant can both win: one extra pull, and a reader
+    skips a record torn by it (_read_dir)."""
+    for _ in range(2):
+        try:
+            claim.touch(exist_ok=False)
+            return True
+        except FileExistsError:
+            if _fresh(claim, CLAIM_S):
+                return False
+            claim.unlink(missing_ok=True)
+    return False
+
+
+def _rel_home() -> str:
+    """This checkout's path under home: the peer's checkout is at the same path (both Macs keep the same home layout)."""
+    return os.path.relpath(root(), Path.home())
+
+
 def pull() -> str:
     """Copy the peer's records into mirror/<peer>/runs. The peer backfills its own history first (it writes only its own runs).
-    Returns a one-word verdict for the log; never raises (an unreachable peer is the normal case: asleep)."""
+    Returns the verdict: pulled, busy, fresh (last: <verdict>), unreachable, misconfigured (...), failed (...). Never raises for the peer's
+    state (an unreachable peer is the normal case: asleep). An attempt is made at most once per MIRROR_TTL_S, whatever its verdict: the
+    stamp keeps the verdict, so `pull` says why the mirror is stale."""
     me = machine()
     if me not in PEERS:
         return "no-peer"
+    rel = _rel_home()
+    if rel.startswith(".."):
+        return "not-under-home"  # the peer has no checkout at this path
     peer = PEERS[me]
+    mirror = hist_dir() / "mirror" / peer
+    stamp = mirror / ".pulled"
+    if _fresh(stamp, MIRROR_TTL_S):
+        return f"fresh (last: {_last(stamp)})"
+    mirror.mkdir(parents=True, exist_ok=True)
+    claim = mirror / ".claimed"
+    if not _claim(claim):
+        return "busy"  # another pull holds the mirror
+    try:
+        try:
+            verdict = _pull_once(peer, rel, mirror)
+        except Exception as e:  # noqa: BLE001 — the verdict is the report: a crash still leaves its stamp, which is the backoff
+            verdict = f"failed ({type(e).__name__})"
+        try:
+            _stamp(stamp, verdict)
+        except OSError:
+            pass  # an unwritable stamp costs only the backoff: the next call tries again
+        return verdict
+    finally:
+        claim.unlink(missing_ok=True)
+
+
+def _pull_once(peer: str, rel: str, mirror: Path) -> str:
+    """One attempt over ssh: the peer's backfill, then its runs, unpacked into the mirror. Returns the attempt's verdict."""
     try:
         target = paths.endpoints()["hosts"][peer]["ssh"]
-    except (KeyError, OSError, ValueError):
-        return "misconfigured"
-    rel = os.path.relpath(root(), Path.home())
-    if rel.startswith(".."):
-        return "not-under-home"
-    stamp = hist_dir() / "mirror" / peer / ".pulled"
-    if stamp.exists() and time.time() - stamp.stat().st_mtime < MIRROR_TTL_S:
-        return "fresh"
-    stamp.parent.mkdir(parents=True, exist_ok=True)
-    stamp.touch()  # (before the ssh: a second caller in the TTL does nothing)
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        return f"misconfigured ({type(e).__name__}: no ssh address for {peer} in deploy/endpoints.json)"
+    if not isinstance(target, str) or not target:
+        return f"misconfigured (no ssh address for {peer} in deploy/endpoints.json)"
     # the peer backfills its own history, then sends its runs; no runs yet is an empty archive, not a failure
-    remote = f"cd ~/{rel} && (uv run python tools/estimate.py backfill >/dev/null 2>&1; mkdir -p design/out/estimates/runs && tar -cf - -C design/out/estimates runs)"
+    remote = (
+        f'cd "$HOME"/{shlex.quote(rel)} || exit 3; '  # 3: no checkout at this path on the peer
+        "(uv run python tools/estimate.py backfill >/dev/null 2>&1; mkdir -p design/out/estimates/runs && tar -cf - -C design/out/estimates runs)"
+    )
     try:
         r = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", target, remote], capture_output=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
         return "unreachable"
-    if r.returncode != 0 or not r.stdout:
+    if r.returncode == 255:  # ssh's own failure: the peer is asleep, off, or refuses the key
         return "unreachable"
-    dest = hist_dir() / "mirror" / peer
-    subprocess.run(["tar", "-xf", "-", "-C", str(dest)], input=r.stdout, capture_output=True, timeout=60)
-    return "pulled"
+    if r.returncode == 3:
+        return f"misconfigured (no checkout at ~/{rel} on {peer})"
+    if r.returncode != 0:
+        return f"failed (peer exit {r.returncode})"
+    if not r.stdout:
+        return "failed (no archive)"
+    try:  # "pulled" only when it unpacked: a reply that is not an archive is a failure, not an empty mirror
+        x = subprocess.run(["tar", "-xf", "-", "-C", str(mirror)], input=r.stdout, capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return "failed (unpack)"
+    return "pulled" if x.returncode == 0 else "failed (unpack)"
 
 
 def pull_in_background() -> None:
-    """Start `pull` detached when the mirror is stale: a command never waits for the network to print its estimate."""
+    """Start `pull` detached when the mirror is stale: a command never waits for the network to print its estimate. The spawn only
+    throttles: `pull` takes the claim itself, so callers that start together run one pull between them."""
     me = machine()
     if me not in PEERS or os.environ.get("SP2_ESTIMATE_NO_PULL"):  # (tests set it: no network from a unit test)
         return
-    stamp = hist_dir() / "mirror" / PEERS[me] / ".pulled"
-    if stamp.exists() and time.time() - stamp.stat().st_mtime < MIRROR_TTL_S:
+    if _rel_home().startswith(".."):
+        return  # no checkout path on the peer for this one: `pull` would only say so
+    mirror = hist_dir() / "mirror" / PEERS[me]
+    if _fresh(mirror / ".pulled", MIRROR_TTL_S) or _fresh(mirror / ".claimed", CLAIM_S):
         return
-    subprocess.Popen(
-        ["uv", "run", "python", str(TOOLS / "estimate.py"), "pull"], cwd=str(root()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
-    )
+    try:
+        subprocess.Popen(
+            ["uv", "run", "python", str(TOOLS / "estimate.py"), "pull"], cwd=str(root()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+        )
+    except OSError:
+        pass  # no uv on this Mac: the estimate runs on the history it has
