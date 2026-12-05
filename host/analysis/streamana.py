@@ -8,7 +8,7 @@ A tape is a session recording (`rec start|end`, host/served/realsessionrec.py) w
   arrivals  n, the spacing (ms: median, p95, max), `ask_gaps` (commands the host never took: the inbox coalesced them
             away; a refused one arrived and is no gap; null: the targets carried no ask) and `omega`
             (the bandwidths the targets set, rad/s, in order; none: the hub's own)
-  ticks     the host loop's spacing (ms: median, p99, max), how many came a period or more late, and `repeated` (a time not advanced:
+  ticks     the host loop's spacing (ms: median, p99, max), how many came LATE (1.5) periods or more after the last, and `repeated` (a time not advanced:
             dropped from the rest)
   sent      the commanded cranks (deg): the acceleration's ripple (`ripple`), its jerk p99 and the largest acceleration, from SKIP s on
   follow    host/tapes/tapestat.py stat of the drives' reads against the commanded cranks (delay, rms)
@@ -43,7 +43,7 @@ def accel(q_deg: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     dt = np.diff(t)
     v = np.diff(q_deg, axis=0) / dt[:, None]
     acc = np.diff(v, axis=0) / ((dt[1:] + dt[:-1]) / 2)[:, None]
-    return acc, np.diff(acc, axis=0) / ((t[3:] - t[1:-2]) / 2)[:, None]
+    return acc, np.diff(acc, axis=0) / ((t[3:] - t[:-3]) / 3)[:, None]  # (acc is 2·q[t0,t1,t2]: the jerk 6·q[t0..t3], exact on a cubic)
 
 
 def ripple(acc: np.ndarray, start: int = 0) -> float:

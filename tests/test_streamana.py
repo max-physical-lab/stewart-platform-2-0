@@ -83,6 +83,16 @@ def test_acceleration_is_read_on_the_ticks_own_spacing():
     assert np.allclose(acc, 1000.0, rtol=1e-6) and np.abs(jerk).max() < 0.1  # (float cancellation: angles ~3e3 deg over ms steps)
 
 
+def test_jerk_is_the_third_divided_difference_on_jittered_ticks():
+    """A cubic's jerk is constant: on jittered ticks the divided differences read it exactly (the spacing of two accelerations is a third
+    of the four ticks' span, not their middle spacing)."""
+    rng = np.random.default_rng(7)
+    t = np.cumsum(rng.uniform(0.0004, 0.002, 500))
+    q = np.outer(1e4 * t**3, np.ones(6))  # jerk 6e4 deg/s³
+    _, jerk = streamana.accel(q, t)
+    assert np.allclose(jerk, 6e4, rtol=1e-4)
+
+
 def test_a_tick_that_repeats_a_time_is_dropped_and_counted_not_read_as_infinite(tmp_path):
     """A loaded emulator's tape repeated a tick's time (9 of 6,801): the spacing 0 read an infinite acceleration and NaN statistics. Dropped
     the guard's way (host/safety/accel.py AccelGuard.push), a smooth command stays smooth and the drop is counted."""
