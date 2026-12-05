@@ -91,41 +91,112 @@ def gate(lines: list[dict]) -> tuple[list[dict], list[dict]]:
 
 
 def _log(path: Path, what: str) -> None:
-    with path.open("a", encoding="utf-8") as f:
-        f.write(f"{time.strftime('%H:%M:%S')} {what}\n")
+    """A line of energized.log; a log that cannot be written (a full disk, a removed dir) stops nothing (the release runs after it)."""
+    try:
+        with path.open("a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')} {what}\n")
+    except OSError:
+        pass
 
 
 ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError)  # what a hub's verb or frame raises
-RELEASE_TRIES = 3  # a refused or unconfirmed release is asked again (a crank still settling refuses it); then the run FAILs, saying so
+RELEASE_TRIES = 3  # a release lost on the link (a timeout, a closed socket) is asked again, a second apart; then the run FAILs
+# s: off must hold this long to count. The firmware says off at once and sends each drive F3 0 FW_RELEASE_AFTER + FW_SETTLE (0.06 s)
+# later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
+OFF_HOLD = 0.5
+
+
+def _state(cl) -> str:
+    return cl.frame(fresh=True)["host"]["power"]["state"]
+
+
+REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
+
+
+def _at_rest(cl, timeout: float) -> bool:
+    """Until REST_FRAMES fresh frames in a row allow a release (the hub refuses one while a crank moves); False after `timeout` s."""
+    end, run = time.monotonic() + timeout, 0
+    while time.monotonic() < end:
+        run = run + 1 if (cl.frame(fresh=True).get("power_can") or {}).get("release") is None else 0
+        if run >= REST_FRAMES:
+            return True
+    return False
 
 
 def _release(cl, log: Path) -> dict:
-    """Release the drives and see the machine off; never raises (it runs in a finally, after whatever ended the probe). Its line."""
+    """Stop, then release the drives and see the machine stay off; never raises (it runs in a finally, after whatever ended the probe;
+    a Ctrl-C during it does not end it). Its line. A release the hub refuses is not asked again: a refusal that asks for a confirmation
+    (legs with no crank angle, FW_RELEASE_CONFIRM) is the person's to give."""
     why = ""
     for k in range(RELEASE_TRIES):
-        _log(log, f"release (try {k + 1})")
         try:
+            if _state(cl) == "off":
+                return line("released", True, "off", "off")
+            _log(log, f"stop, then release (try {k + 1})")
+            cl.power("stop", 10.0)  # (never refused: the cranks come to rest, so the release is not refused as moving)
+            _at_rest(cl, 10.0)
             cl.power("release", 30.0)
             if cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
-                return line("released", True, "off", "off")
-            why = f"state {cl.frame()['host']['power']['state']}"
-        except ERRORS as e:  # (a refusal, a timeout, a closed link: each is asked again)
+                time.sleep(OFF_HOLD)
+                if (s := _state(cl)) == "off":
+                    return line("released", True, "off", "off")
+                why = f"off, then {s}"
+                break
+            why = f"state {_state(cl)}"
+        except Refused as e:
+            why = f"Refused: {e}"
+            break
+        except (*ERRORS, KeyboardInterrupt) as e:  # (a timeout, a closed link: asked again)
             why = f"{type(e).__name__}: {e}"
+            time.sleep(1.0)
     _log(log, f"release NOT confirmed: {why}")
     return line("released", False, why, "off", "the drives may still be on: Stop or release from the page, then look at the machine")
 
 
+def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | None, dict]:
+    """Enable, record the probe, release: (refused, failed, released), each a line or None.
+
+    From the enable on, the drives may be on: every way out (a timeout, a closed link, Ctrl-C) goes through the release, which never
+    raises; a failure after the enable is a FAIL of the run (something may have moved), not a refusal. An Enable the hub refuses turned
+    nothing on: a refusal (the release then finds the machine off)."""
+    failed = refused = None
+    try:
+        _log(log, "enable (one probe pose, camera on)")
+        try:
+            cl.power("enable", 30.0)
+        except Refused as e:
+            refused = line("enable", False, f"Refused: {e}", "enabled", "the hub refused Enable: nothing moved")
+        if refused is None:
+            _log(log, f"record {name} (pose-hold, {len(offsets)} poses)")
+            cl.record(name, "pose-hold", poses=offsets, dwell=CAM_DWELL, move=CAM_MOVE)
+            ended = cl.wait_recorded(name, 180.0).get("ended")
+            if ended != "done":
+                failed = line("probe ran to its end", False, ended, "done", "the probe was cut short (a Stop, a refusal): its tape is not analysed")
+    except (*ERRORS, KeyboardInterrupt) as e:
+        failed = line("probe ran to its end", False, f"{type(e).__name__}: {e}", "done", "the probe did not complete: see energized.log")
+    finally:
+        released = _release(cl, log)
+    return refused, failed, released
+
+
+def _cut(carried: list[dict], refused: dict | None, failed: dict | None, released: dict) -> tuple[list[dict], int] | None:
+    """The run's end when the probe is not analysed: a refused Enable that left the machine off (REFUSED), anything else that went wrong
+    (FAIL); None: analyse it."""
+    if refused is not None and failed is None and released["ok"]:
+        return carried + [refused], REFUSED
+    if refused is not None or failed is not None or not released["ok"]:
+        return carried + [x for x in (refused, failed, released) if x is not None], FAIL
+    return None
+
+
 def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
     """The motion tier against the hub at `url`: (lines, exit code). Writes only under `out` (the collected probe and energized.log)."""
-    from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
-    from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
-
     out.mkdir(parents=True, exist_ok=True)
     log = out / "energized.log"
     cl = hc.Client(url, timeout=timeout, who="wiring-motion")
     try:
         no_motion = _doc(cl.ask({"type": "cal", "action": "wiring"}, timeout=30.0))
-        if not isinstance(no_motion.get("lines"), list):  # (fail closed: no lines is no check)
+        if not isinstance(no_motion.get("lines"), list) or not no_motion["lines"]:  # (fail closed: no lines is no check)
             return [line("no-motion check", False, "no lines", "the cal wiring lines", "the hub's cal wiring answered no lines")], REFUSED
         blocking, carried = gate(no_motion["lines"])
         if blocking:
@@ -140,31 +211,28 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
         cl.claim()
         if not cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60.0):
             return [line("power", False, cl.frame().get("power_can"), "enable allowed", "the hub refuses Enable: see the frame's power_can")], REFUSED
-        # from the enable on, the drives may be on: every way out (a refusal, a timeout, Ctrl-C) goes through the release, which never
-        # raises; a failure after the enable is a FAIL of this run (something may have moved), not a refusal
-        failed: dict | None = None
-        try:
-            _log(log, "enable (one probe pose, camera on)")
-            cl.power("enable", 30.0)
-            _log(log, f"record {name} (pose-hold, {len(offsets)} poses)")
-            cl.record(name, "pose-hold", poses=offsets, dwell=CAM_DWELL, move=CAM_MOVE)
-            ended = cl.wait_recorded(name, 180.0).get("ended")
-            if ended != "done":
-                failed = line("probe ran to its end", False, ended, "done", "the probe was cut short (a Stop, a refusal): its tape is not analysed")
-        except ERRORS as e:
-            failed = line("probe ran to its end", False, f"{type(e).__name__}: {e}", "done", "the probe did not complete: see energized.log")
-        finally:
-            released = _release(cl, log)
-        if failed is not None or not released["ok"]:
-            return carried + [x for x in (failed, released) if x is not None], FAIL
-        npz = calmarks.collect_holds(str(realrecord.tape_path(name)), out / f"{name}.npz")
-        o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
-        lines = carried + [released] + compare(o.values, legmap, o.checks)
-        after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")
-        lines.append(line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing"))
+        refused, failed, released = _energized(cl, log, name, offsets)
+        if (cut := _cut(carried, refused, failed, released)) is not None:
+            return cut
+        lines = carried + [released] + _analysed(cl, name, out, legmap, rev)
     finally:
         cl.close()
     return lines, PASS if all(x["ok"] for x in lines) else FAIL
+
+
+def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
+    """The probe's lines (after the release: whatever goes wrong here is a FAIL line, not a refusal: the machine moved)."""
+    from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
+    from ident.step_homing import analyse_legmap_probe  # lazy: defers numba
+
+    try:
+        npz = calmarks.collect_holds(str(realrecord.tape_path(name)), out / f"{name}.npz")
+        o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
+        lines = compare(o.values, legmap, o.checks)
+        after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")
+    except Exception as e:  # noqa: BLE001 the machine has moved: any error reading its probe is this run's FAIL, said as a line
+        return [line("probe analysed", False, f"{type(e).__name__}: {e}", "the probe's lines", "the tape could not be read or analysed: see the out dir")]
+    return lines + [line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing")]
 
 
 def _ik():
