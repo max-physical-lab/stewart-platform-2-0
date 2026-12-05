@@ -11,7 +11,7 @@ Before any move it runs the no-motion `cal wiring` and refuses unless every fail
     uv run python -m ident.wiring_motion --hub emu:<port>|sim|real|URL [--out DIR]
 
 Exit 0: every line passes. 1: a line fails (named by ID and leg). 2: refused, nothing moved (a line that makes a move unsafe fails, the
-hub does not allow Enable, or the calibration has no legmap).
+hub does not allow Enable or refuses it while the machine stays off, or the calibration has no legmap).
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from host.calrun.wiring import LANDING_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
 from host.base.refused import Refused
+from host.safety.powerrules import WORDS
 from host.served import realrecord
 
 PASS, FAIL, REFUSED = 0, 1, 2
@@ -102,7 +103,7 @@ def _log(path: Path, what: str) -> None:
 
 # what a hub's verb, frame or socket raises (aiohttp's ClientError: a send on a closed websocket)
 ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError, aiohttp.ClientError)
-RELEASE_TRIES = 3  # release tries in all, a second apart (a release lost on the link, refused as moving); then the run FAILs
+RELEASE_TRIES = 3  # release tries in all, a second apart (one that raised in the client, refused as moving, or off then fault); then FAIL
 # s: off must hold this long to count. The firmware says off at once and sends each drive F3 0 FW_RELEASE_AFTER + FW_SETTLE (0.06 s)
 # later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
 OFF_HOLD = 0.5
@@ -132,15 +133,17 @@ def _at_rest(cl, timeout: float) -> bool:
 
 def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     """One try: (its line when it settles the release, why not, whether to try again). A state on its way (enabling, clearing, booting)
-    is waited out first. Off: released, nothing sent (UNTOUCHED, on the first try). On: Stop first, so the cranks come to rest; stopped or
+    is waited out first. Off, and still off OFF_HOLD later: released, nothing sent (UNTOUCHED, on the first try). On: Stop first, so the cranks come to rest; stopped or
     in fault: the firmware releases from there (a Stop is refused, or never leaves a trip fault). Off that turns into fault (a drive
     refused F3 0) is tried again: the firmware releases from fault. A release refused as moving (the hub's own words for it,
-    hello.powerWords) is tried again; another refusal is not: it may ask the person to confirm (legs with no crank angle,
+    powerrules.WORDS) is tried again; another refusal is not: it may ask the person to confirm (legs with no crank angle,
     FW_RELEASE_CONFIRM), which a retry would give for them."""
     cl.wait(SETTLED, 10.0)
-    st = _state(cl)
-    if st == "off":
-        return line("released", True, UNTOUCHED if k == 0 else "off", "off"), "", False
+    if (st := _state(cl)) == "off":  # (held OFF_HOLD too: an Enable the board took without a reply shows as enabling or on by then)
+        time.sleep(OFF_HOLD)
+        if (st := _state(cl)) == "off":
+            return line("released", True, UNTOUCHED if k == 0 else "off", "off"), "", False
+        return None, f"off, then {st}", True
     _log(log, f"release from {st} (try {k + 1})")
     if st == "on":
         cl.power("stop", 10.0)
@@ -148,7 +151,7 @@ def _release_once(cl, log: Path, k: int) -> tuple[dict | None, str, bool]:
     try:
         cl.power("release")
     except Refused as e:
-        return None, f"Refused: {e}", cl.hello()["powerWords"]["moving"] in str(e)
+        return None, f"Refused: {e}", WORDS["moving"] in str(e)
     if not cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
         return None, f"state {_state(cl)}", True
     time.sleep(OFF_HOLD)
@@ -168,7 +171,7 @@ def _release(cl, log: Path) -> dict:
             done, why, again = _release_once(cl, log, k)
             if done is not None:
                 return done
-        except (*ERRORS, KeyboardInterrupt) as e:  # (a timeout, a closed link, Ctrl-C: tried again)
+        except (Exception, KeyboardInterrupt) as e:  # noqa: BLE001 it runs in a finally: a timeout, a closed link, Ctrl-C or anything unforeseen is one failed try, said in the line
             why, again = f"{type(e).__name__}: {e}", True
         if not again:
             break

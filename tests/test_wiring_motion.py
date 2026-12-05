@@ -94,8 +94,9 @@ class FakeHub:
     probe ended and the state it left ("stopped": cut by a Stop, "fault": a trip); after a release, `after_off` scripts the states the
     next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0)."""
 
-    def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off"):
+    def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off", enable_applied: bool | str = False):
         self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], state, [], braking, [], False
+        self.enable_applied = enable_applied  # (a refused Enable the board took: its reply lost, the hub says "no reply")
         self.wiring = {"lines": OK_LINES} if wiring is None else wiring
         self.enable_raises, self.release_raises, self.ended, self.after_off = enable_raises, list(release_raises), ended, [list(x) for x in after_off]
 
@@ -117,9 +118,6 @@ class FakeHub:
         self.now = self.moving.pop(0) if self.moving else False
         return {"host": {"power": {"state": self.state}}, "power_can": {"release": "moving"} if self.now else {}}
 
-    def hello(self):
-        return {"powerWords": {"moving": "the platform is moving (stop, let it come to rest)"}}
-
     def wait(self, state, timeout=20.0):
         if self.state in ("enabling", "clearing", "booting"):
             self.state = "stopped"  # (a clear ends stopped or off: fw_steps.c cleared)
@@ -134,6 +132,10 @@ class FakeHub:
 
     def _enable(self):
         if self.state not in ("off", "stopped") or isinstance(self.enable_raises, Refused):
+            if self.enable_applied == "late":  # (the frames say so a moment later)
+                self.pending = ["off", "on"]
+            elif self.enable_applied:
+                self.state = "on"
             raise self.enable_raises or Refused("enable: not now", re="power")
         self.state = "on"  # (another error: the hub may have enabled before the reply was lost)
         if self.enable_raises is not None:
@@ -260,6 +262,25 @@ def test_a_state_on_its_way_is_waited_out_before_the_release(monkeypatch, tmp_pa
     hub = FakeHub(ended="clearing")
     lines, code = _run(monkeypatch, tmp_path, hub)
     assert code == WM.FAIL and _failed(lines) == {"probe ran to its end"} and hub.calls.count("release") == 1 and _off(hub)
+
+
+def test_an_enable_refused_for_no_reply_that_the_board_took_is_released_and_fails(monkeypatch, tmp_path):
+    hub = FakeHub(enable_raises=Refused("power enable: no reply from the G474", re="power"), enable_applied=True)
+    lines, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.FAIL and _failed(lines) == {"enable"} and hub.calls.count("release") == 1 and _off(hub)
+
+
+def test_an_enable_the_board_took_that_the_frames_show_late_is_not_nothing_moved(monkeypatch, tmp_path):
+    """Off on the first frame after the refused Enable, on 0.5 s later: released and FAIL, not exit 2 (OFF_HOLD)."""
+    hub = FakeHub(enable_raises=Refused("power enable: no reply from the G474", re="power"), enable_applied="late")
+    lines, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.FAIL and _failed(lines) == {"enable"} and hub.calls.count("release") == 1 and _off(hub)
+
+
+def test_anything_unforeseen_in_the_release_is_a_failed_try_and_a_line(monkeypatch, tmp_path):
+    hub = FakeHub(release_raises=[AttributeError("frame has no host")] * WM.RELEASE_TRIES)
+    lines, code = _run(monkeypatch, tmp_path, hub)
+    assert code == WM.FAIL and _failed(lines) == {"released"} and hub.calls.count("release") == WM.RELEASE_TRIES
 
 
 def test_a_refused_enable_on_a_held_plate_is_a_fail_not_nothing_moved(monkeypatch, tmp_path):
