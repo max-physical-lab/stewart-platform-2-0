@@ -16,6 +16,7 @@ from ..session.ready import NotReady
 from .realsession import Session
 
 BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest
+RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries (1 + 2 + 4 + 5 s), then says why it fails
 
 
 def cause_of(e: BaseException) -> tuple[str, list[int]]:
@@ -82,7 +83,11 @@ class Relink:
                     self._let_go(token)
                     raise
             except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
-                self.live.session.machine.update(str(e), *cause_of(e))
+                m = self.live.session.machine
+                cause, legs = cause_of(e)
+                if m.cause == "restarting" and self.tries <= RESTART_TRIES:  # an emulator still starting: its failed tries are its start
+                    cause = "restarting"
+                m.update(str(e), cause, legs)
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
             with self.live.swap:  # the halt check and the adoption are one step against RealLive.demote and its shutdown, which swap the session

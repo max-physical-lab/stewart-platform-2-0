@@ -77,7 +77,7 @@ STATES: dict[str, dict[str, str]] = {
         "title": "fault",
         "tone": "alarm",
         "means": "the firmware stopped on a fault (a drive tripped or went silent); the other legs hold",
-        "next": "Clear a stall trip, or Release then Enable",
+        "next": "Clear the tripped legs, or Release then Enable",
     },
     "enabling": {"layer": "board", "title": "enabling", "tone": "hot", "means": "each drive is zeroed where it stands and enabled", "next": "wait"},
     "clearing": {"layer": "board", "title": "clearing", "tone": "hot", "means": "a tripped drive re-enables itself", "next": "wait"},
@@ -88,7 +88,13 @@ STATES: dict[str, dict[str, str]] = {
         "means": "the encoders' crank angles fit no platform pose: the host holds and refuses Enable",
         "next": "find the folded or mislabelled leg",
     },
-    "position_lost": {"layer": "position", "title": "position lost", "tone": "warn", "means": "legs lost their position after a reset (STATUS.qok)", "next": "power reboot each of those legs"},
+    "position_lost": {
+        "layer": "position",
+        "title": "position lost",
+        "tone": "warn",
+        "means": "legs lost their position after a reset (STATUS.qok)",
+        "next": "Release, then power reboot each of those legs",
+    },
     "turn_doubt": {
         "layer": "position",
         "title": "whole turn in doubt",
@@ -118,7 +124,7 @@ class Facts:
 
     absent: str | None = None  # why no session is open (host/machine/absent.py CAUSES); None: one is
     absent_why: str | None = None  # its words (the open's failure)
-    unread: tuple[int, ...] = ()  # absent `unread`: the legs with no encoder read
+    unread: tuple[int, ...] = ()  # the legs with no encoder read (absent `unread`, or an open session's STATUS: a leg's q or t not finite)
     host_dead: str | None = None
     link_lost: str | None = None  # an open session's link is down (RealMachine.lost)
     state: str = "off"  # the firmware's power state (STATUS)
@@ -144,13 +150,19 @@ def classify(f: Facts) -> Board:
         return _absent(f)
     if f.link_lost:
         return _out("link_down", f.link_lost)
+    if f.unread and f.state != "booting":  # (booting: no reads yet, by design) the drives' layer comes before the firmware's word for it
+        return _drives(f.unread, f.fault)
     return _firmware(f) or _position(f) or _ready(f)
+
+
+def _drives(unread: tuple[int, ...], why: str | None) -> Board:
+    return _out("no_motor_power" if len(unread) == 6 or not unread else "legs_unread", why, unread)
 
 
 def _absent(f: Facts) -> Board:
     """No session open: why (host/machine/absent.py CAUSES); `unread` is the drives' layer: all six (or none named) is the motor supply."""
     if f.absent == "unread":
-        return _out("no_motor_power" if len(f.unread) == 6 or not f.unread else "legs_unread", f.absent_why, f.unread)
+        return _drives(f.unread, f.absent_why)
     return _out(_ABSENT.get(f.absent or "", "refused"), f.absent_why)
 
 
@@ -167,7 +179,7 @@ def _position(f: Facts) -> Board | None:
 
     if f.pose_lost:
         return _out("pose_unknown", f.pose_lost)
-    if f.qok != QOK_ALL and f.state in ("off", "stopped"):
+    if f.qok != QOK_ALL:
         return _out("position_lost", None, [i for i in range(6) if not f.qok >> i & 1])
     if f.held and f.state != "on":
         return _out(held_code(f.held), f.held)

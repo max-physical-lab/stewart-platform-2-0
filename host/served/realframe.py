@@ -22,6 +22,8 @@ from host.session import leasing
 from host.contract import modereg
 from host.rules import robotjson
 from host.session import modegate
+from host.session.ready import unread
+from host.machine.absent import AbsentMachine
 from ..shadow import plantver
 from host.session.host import Hold
 from . import realsessionrec
@@ -107,7 +109,7 @@ def frame(live) -> dict:
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
-        board = boardstate.classify(facts(live, st, lost, failed, mode, h.lost))
+        board = boardstate.classify(facts(s.machine, isinstance(s.machine, AbsentMachine), st, lost, failed, mode, h.lost))
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -164,12 +166,13 @@ def _shadow_block(live) -> dict | None:
     return None if feed is None else feed.block()
 
 
-def facts(live, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None) -> boardstate.Facts:
-    """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `st` the machine's status, `lost` its link."""
-    m = live.session.machine
-    if live.absent:
-        return boardstate.Facts(absent=m.cause, absent_why=m.why, unread=tuple(m.legs), host_dead=failed)
-    return boardstate.Facts(host_dead=failed, link_lost=lost, state=st.state, fault=st.fault, pose_lost=pose_lost, qok=int(m.qok), held=m.hold_enable, mode=mode)
+def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None) -> boardstate.Facts:
+    """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `m` the session's machine (the one `st` was read
+    from: a swap meanwhile is the next frame's), `st` its status, `lost` its link."""
+    if absent:
+        cause, why, legs = m.reason()
+        return boardstate.Facts(absent=cause, absent_why=why, unread=legs, host_dead=failed)
+    return boardstate.Facts(host_dead=failed, link_lost=lost, unread=tuple(unread(st)), state=st.state, fault=st.fault, pose_lost=pose_lost, qok=int(m.qok), held=m.hold_enable, mode=mode)
 
 
 def machine(spec, lost: str | None, absent: bool = False) -> dict:

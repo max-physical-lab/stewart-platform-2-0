@@ -234,7 +234,7 @@ def hello_of(v: HelloView) -> dict:
     )
 
 
-def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, shadow, host, **extra) -> dict:
+def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, board, shadow, host, **extra) -> dict:
     """hwc/1's frame for either session: `q` (the joint vector, leg-major: the pages draw it with byLeg, no IK), `pose` (base.pose: where the
     plate is drawn), the machine-wide keys, `host` (the host's block: hostframe.block and the mode keys) and `extra` (`sim`, `legs`, `cal`)."""
     return {
@@ -251,6 +251,7 @@ def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, ma
         "lease": lease,
         "power_can": power_can,
         "machine": machine,
+        "board": board,
         "shadow": shadow,
         "host": host,
         **extra,

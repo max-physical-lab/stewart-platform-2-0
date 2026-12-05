@@ -27,6 +27,10 @@ CASES = [
     ("enabling", Facts(state="enabling")),
     ("clearing", Facts(state="clearing")),
     ("pose_unknown", Facts(state="off", pose_lost="folded", qok=0)),
+    ("no_motor_power", Facts(state="fault", fault="no reply", unread=(0, 1, 2, 3, 4, 5))),  # cut mid-session: the supply, not "Clear"
+    ("legs_unread", Facts(state="off", unread=(3,))),  # an open session's NaN leg: never "off: Enable may be pressed"
+    ("booting", Facts(state="booting", unread=(0, 1, 2, 3, 4, 5))),  # booting reads nothing yet, by design
+    ("position_lost", Facts(state="on", qok=0b011111)),  # on, a leg reset: not "on, holding"
     ("position_lost", Facts(state="off", qok=0b111011, held="turn_doubt: x")),
     ("turn_doubt", Facts(state="off", held="turn_doubt: continuity leg 3 k=+1")),
     ("cal_pending", Facts(state="stopped", held="cal_pending: rezero 7 outcome unknown")),
@@ -40,6 +44,15 @@ CASES = [
 @pytest.mark.parametrize(("want", "facts"), CASES, ids=[c[0] for c in CASES])
 def test_each_state_from_its_facts_the_higher_layer_first(want, facts):
     assert classify(facts)["state"] == want
+
+
+def test_the_schema_names_every_state_and_only_them():
+    import json
+    from pathlib import Path
+
+    schema = json.loads((Path(__file__).resolve().parents[1] / "host/schema/page.schema.json").read_text())["$defs"]
+    assert schema["frame_ext"]["properties"]["board"]["properties"]["state"]["enum"] == list(STATES)
+    assert schema["hello_ext"]["properties"]["boardStates"]["properties"]["states"]["required"] == list(STATES)
 
 
 def test_every_state_is_reached_and_has_its_words_in_a_known_layer():
@@ -73,4 +86,5 @@ def test_an_open_failure_is_sorted_into_its_cause():
     e = NotReady("motor power off", [0, 1, 2, 3, 4, 5])
     m.update(str(e), *cause_of(e))
     assert (m.cause, m.legs, m.why) == ("unread", [0, 1, 2, 3, 4, 5], "motor power off")
-    assert set(CAUSES) >= {m.cause, "no_board", "restarting"}
+    assert m.reason() == ("unread", "motor power off", (0, 1, 2, 3, 4, 5))
+    assert set(CAUSES) == {"no_board", "port_held", "refused", "no_answer", "unread", "restarting"}

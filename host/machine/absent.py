@@ -40,13 +40,18 @@ class AbsentMachine:
     reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
 
     def __init__(self, why: str, cause: str = "no_board", legs: list[int] | None = None):
-        self.why, self.cause, self.legs = why, cause, list(legs or [])
+        self.update(why, cause, legs)
         self.lost = f"no device: {why}"
         self.stats: dict = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0, "max_gap": 0.0, "log_errors": 0, "raw_dropped": 0}
 
     def update(self, why: str, cause: str = "no_board", legs: list[int] | None = None) -> None:
         """The reason the device is still not here (a retry's last word: host/served/relink.py), its cause (CAUSES) and unread legs."""
         self.why, self.cause, self.legs, self.lost = why, cause, list(legs or []), f"no device: {why}"
+        self._reason = (cause, why, tuple(self.legs))
+
+    def reason(self) -> tuple[str, str, tuple[int, ...]]:
+        """(cause, why, legs) as one read (the frames' thread reads while the relink writes: one tuple, never a torn mix)."""
+        return self._reason
 
     def status(self) -> Status:
         nan = np.full(6, math.nan)
