@@ -136,6 +136,9 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     live = SimpleNamespace(vision=vc)
     vc.start()
     try:
+        assert vc.on and vc.stream is not None  # Live from the start: the slip guard reads its rows (#374)
+        visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
+        vc.rows.clear()
         snap = visioncal.verb(live, {"type": "cal", "action": "vision.measure"})
         assert snap["live"] is False
         until(lambda: len(vc.rows) == 1 and not vc.busy)

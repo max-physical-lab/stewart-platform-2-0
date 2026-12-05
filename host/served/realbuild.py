@@ -54,7 +54,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
     the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
     live.rig_kind = rig_kind
-    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, off until cal.vision.live or a measure  # lazy: defers aiohttp/numba
+    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, Live on from the start (the slip guard, #374)  # lazy: defers aiohttp/numba
 
     rig = rig_of()
     judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
@@ -71,8 +71,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
             from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
 
-            live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply, settle=calwrites.settle_trim,
-                                make_run=ScriptRun.for_start)
+            live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply, settle=calwrites.settle_trim, make_run=ScriptRun.for_start)
             live.crank.on_install = live.stops.thaw_if_no_stop  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
             live.crank.stop_epoch = lambda: live.stops.admitted_epoch(None)  # the Stop admission the crank Enable checks (round 19 #219)
             live.crank.check_stop = live.stops.check
@@ -142,6 +141,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         attach(live, machsel.rig_kind(), str(paths.runs_dir()))
         if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
             from .relink import Unplug  # lazy: defers numba
+
             live.companions.append(Unplug(live))
         shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame

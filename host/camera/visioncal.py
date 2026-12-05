@@ -6,7 +6,7 @@ monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's r
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
 no encoder reads to pair the frames with, the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
 
-Live: the camera's rows stream (host/camera/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty), and
+Live (on from the hub's start: the slip guard reads every row, host/calrun/slipguard.py; #374): the camera's rows stream (host/camera/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty), and
 the page draws the rows as a timeline. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
@@ -30,6 +30,7 @@ from core import paths
 from host.cal.calstore import CalStore
 from host.camera import visionzero
 from host.calrun import zerocheck
+from host.calrun.slipguard import SlipGuard
 from host.cal import calib
 from host.calrun.skipmonitor import FRAMES, acquire
 from host.link.readhist import machine_feed
@@ -54,6 +55,7 @@ class VisionCal:
         self.store_path = store_path or str(calib.default_path())
         self.log = (log_dir or paths.board_dir()) / LOG
         self.on = False
+        self.slip = SlipGuard(live)  # every recorded row judged for a crank slipped past its encoder (#374)
         self.stream: VisionStream | None = None  # Live's rows (set_live)
         self.tau: tuple[float, float] = _stored_tau(self.store_path)  # the camera's offset (s, 1σ): the store's, else 0 and unknown
         self.lag = None  # the last measure_tau's answer (host/camera/visiondelay.py Lag)
@@ -71,6 +73,7 @@ class VisionCal:
 
     def start(self) -> None:
         self._thread.start()
+        self.set_live(True)  # on from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
         try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
             self._judge().call("warm", self.store_path, applied_geom(self.live))
         except Exception as e:  # noqa: BLE001 (a warm-up only: the first still builds it)
@@ -216,6 +219,7 @@ class VisionCal:
             "progress": self.progress,
             "result": self.result,
             "follow": self.follow.snapshot(),
+            "slip": self.slip.tripped,
             "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1], "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
             "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
         }
@@ -270,6 +274,7 @@ class VisionCal:
 
     def record(self, row: dict) -> None:
         self.rows.append(row)
+        self.slip.consume(row)  # (before Follow: a slipped leg is held, not trimmed after)
         self.follow.consume(row)
         try:
             self.log.parent.mkdir(parents=True, exist_ok=True)

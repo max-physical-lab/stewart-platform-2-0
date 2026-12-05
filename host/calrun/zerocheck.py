@@ -136,6 +136,17 @@ def _accuracy_refusal(row: dict, z: dict, e) -> str | None:
     return None
 
 
+def mark_unsafe(store: CalStore, e, why: str) -> None:
+    """The zeros marked unsafe (host/calrun/slipguard.py: a leg slipped past its encoder): the marker's rev kept (the file's rev when there
+    is none), `safe` and `checked` false, so a restart refuses Enable too and `run` checks them again."""
+
+    def fn(doc: dict) -> None:
+        z = doc.get("zeros") or {}
+        doc["zeros"] = {**z, "rev": z.get("rev", doc.get("rev")), "safe": False, "checked": False, "e_deg": [round(float(x), 4) for x in e], "why": why}
+
+    store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
+
+
 def _mark(store: CalStore, rev: int, e, accurate: bool) -> None:
     def fn(doc: dict) -> None:
         z = doc.get("zeros") or {}
