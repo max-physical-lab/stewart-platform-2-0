@@ -18,9 +18,10 @@ export const FEED = {
 
 // feed: {on, link: this page's socket (opening, open, lost), state: the relay's (connecting, up, down), why, source}; hello: the real
 // hub's (null until it comes); frame: its newest (null until one); age: s since it came
+// words: the last boardStates seen (the states' vocabulary is not the machine's state: kept while the feed is off or down)
 // -> {feed: null | {state, ...FEED[state], why}, banner, layers, legs, facts}
-export function monitorView({ feed, hello, frame, age }) {
-  const table = hello?.boardStates ?? { layers: [], states: {} };
+export function monitorView({ feed, hello, frame, age, words = null }) {
+  const table = hello?.boardStates ?? words ?? { layers: [], states: {} };
   const feedState = feedOf(feed, frame, age);
   const board = frame?.board ?? null;
   return {
@@ -79,7 +80,7 @@ function factsOf(hello, frame) {
   return [['machine', machineFacts(hello?.machineInfo ?? {}, frame?.machine ?? {})], ['host', hostFacts(frame ?? {})], ['link', linkFacts(frame?.host?.link ?? {})]];
 }
 
-const machineFacts = (info, m) => [['kind', info.kind], ['device', m.device ?? info.device], ['serial', m.sn], ['firmware link', m.link],
+const machineFacts = (info, m) => [['kind', info.kind], ['device', m.device ?? info.device], ['serial', m.sn], ['serial link', m.link],
   ['build', info.build?.slice(0, 8)], ['calibration rev', info.calibration?.rev]];
 
 function hostFacts(frame) {

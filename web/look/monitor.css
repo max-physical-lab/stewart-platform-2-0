@@ -63,9 +63,9 @@ td[data-drive="fault"], td[data-drive="tripped"] { color: var(--m-alarm); font-w
 td[data-drive="on"] { color: var(--m-fine); }
 
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 22px; }
-.facts dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
-.facts dt { font-size: 11.5px; }
-.facts dd { margin: 0; font-size: 12.5px; overflow-wrap: anywhere; text-align: left; }
+.facts dl { margin: 0; }
+.facts dt { margin-top: 7px; font-size: 11px; line-height: 1.2; }
+.facts dd { margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .defs summary { cursor: pointer; padding: 2px 0; }
 .dgroup { padding: 10px 0; border-top: 1px solid var(--m-rule); }

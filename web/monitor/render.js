@@ -85,7 +85,7 @@ function factsSection() {
     node,
     paint(groups) {
       if (!cells) {
-        cells = groups.map(([, rows]) => rows.map(() => h('dd', { class: 'num' })));
+        cells = groups.map(([, rows]) => rows.map(() => h('dd')));
         node.replaceChildren(...groups.map(([name, rows], g) => h('div', { class: 'fgroup' }, h('h2', {}, name),
           h('dl', {}, ...rows.flatMap(([k], j) => [h('dt', {}, k), cells[g][j]])))));
       }

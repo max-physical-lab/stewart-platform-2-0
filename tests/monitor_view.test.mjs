@@ -47,6 +47,9 @@ test('the layers: those above the state passed, its own here, those below not ju
   assert.deepEqual([v.banner.why, v.banner.next, v.banner.legs], ['no valid encoder read', 'turn it on', [0, 1, 2, 3, 4, 5]]);
   const off = monitorView({ feed: { ...LIVE, on: false }, hello: HELLO, frame: frame({ state: 'on', legs: [] }), age: 0 });
   assert.ok(off.layers.every((l) => l.mark === 'unjudged'));
+  // the feed off or down, the hello is dropped; the states' vocabulary (words) is kept: the ladder still lists every layer
+  const kept = monitorView({ feed: { ...LIVE, on: false }, hello: null, frame: null, age: Infinity, words: TABLE });
+  assert.deepEqual([kept.layers.length, kept.layers.every((l) => l.mark === 'unjudged')], [TABLE.layers.length, true]);
 });
 
 test('a state the page has no words for is shown by its key, as an alarm', () => {

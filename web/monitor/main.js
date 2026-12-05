@@ -18,7 +18,7 @@ const status = document.getElementById('status');
 
 // link: this page's socket (opening, open, lost); state, why, source: the relay's last `monitor` message
 let feed = { on: readOn(), link: 'opening', state: 'connecting', why: null, source: null };
-let hello = null, frame = null, at = 0, ws = null, rate = 0, count = 0, countAt = performance.now();
+let hello = null, words = null, frame = null, at = 0, ws = null, rate = 0, count = 0, countAt = performance.now();
 let drawn = null, dirty = true, retry = null, painted = 0;
 const SLOW_MS = 250; // a stalled feed's age is repainted this often, not every animation frame
 
@@ -35,7 +35,7 @@ function connect() {
     if (m.type === 'monitor') {
       feed = { ...feed, state: m.state, why: m.why, source: m.source };
       if (m.state !== 'up') { hello = null; frame = null; } // the real hub lost: nothing of it is shown as if current
-    } else if (m.type === 'hello') hello = m;
+    } else if (m.type === 'hello') { hello = m; words = m.boardStates ?? words; }
     else if (m.type === 'frame') { frame = m; at = performance.now(); count++; }
     dirty = true;
   };
@@ -74,8 +74,8 @@ function tick(now) {
   if (dirty || (frame && age > 1 && now - painted > SLOW_MS)) {
     dirty = false;
     painted = now;
-    const v = monitorView({ feed, hello, frame, age });
-    page.paint(v, hello?.boardStates);
+    const v = monitorView({ feed, hello, frame, age, words });
+    page.paint(v, words);
     paintFeedLine(v);
     document.body.dataset.feed = v.feed?.state ?? 'live'; // (web/look/monitor.css dims what is not now by it)
     if (drawn && frame?.q?.length === 36 && feed.on) {
