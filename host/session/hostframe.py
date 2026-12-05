@@ -83,13 +83,23 @@ def known(a) -> list | None:
     return a.tolist() if np.isfinite(a).all() else None
 
 
-def block(h, st) -> dict:
-    """The frame's host keys of the machine as its host knows it (`st`: the machine's status now)."""
+def block(h, st, held: str | None = None) -> dict:
+    """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
+    machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py)."""
     enc = h.enc
-    return {"power": {"state": st.state, "drives": list(st.drives), "fault": st.fault, "clearable": st.clearable},
-            "pose": h.measured().tolist(), "setpoint": h.setpoint.tolist(), "qTarget": known(h.q),
-            "q": None if enc is None else known(enc.q), "qd": None if enc is None else known(enc.qd),
-            "unreachable": h.unreachable, "lost": h.lost, "lostCamera": h.lost_camera, "folded": h.folded, "cancelled": h.cancelled}
+    return {
+        "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault, "clearable": st.clearable, "held": held},
+        "pose": h.measured().tolist(),
+        "setpoint": h.setpoint.tolist(),
+        "qTarget": known(h.q),
+        "q": None if enc is None else known(enc.q),
+        "qd": None if enc is None else known(enc.qd),
+        "unreachable": h.unreachable,
+        "lost": h.lost,
+        "lostCamera": h.lost_camera,
+        "folded": h.folded,
+        "cancelled": h.cancelled,
+    }
 
 
 # what only a running mode has (the frame: a move's progress, a script, Balance's estimate, the stream's limit and
@@ -107,8 +117,7 @@ def mode_keys(**v) -> dict:
 
 def no_mode(**running) -> dict:
     """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
-    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False,
-                               certifying=None), **running})
+    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False, certifying=None), **running})
 
 
 def move_limits() -> dict:
@@ -119,11 +128,21 @@ def move_limits() -> dict:
 def machine_hello(ratio, home, safety, balance: dict, rig: str, scripts=None) -> dict:
     """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target.
     moveLimits only on the crank-level rig (the platform has no crank move: the page's `?? null` refuses it there)."""
-    return {"rpmMax": RPM_MAX, "torqueShare": TORQUE_SHARE, "ratio": ratio,
-            "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
-            "f5Hz": round(1 / F5_TICK), "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
-            "home": home, "space": safety.extent, "crank": safety.crank, "restDeg": REST_DEG, "balance": balance,
-            "judge": judge_table(), **({"moveLimits": move_limits()} if rig == verbs.CRANK else {})}
+    return {
+        "rpmMax": RPM_MAX,
+        "torqueShare": TORQUE_SHARE,
+        "ratio": ratio,
+        "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
+        "f5Hz": round(1 / F5_TICK),
+        "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
+        "home": home,
+        "space": safety.extent,
+        "crank": safety.crank,
+        "restDeg": REST_DEG,
+        "balance": balance,
+        "judge": judge_table(),
+        **({"moveLimits": move_limits()} if rig == verbs.CRANK else {}),
+    }
 
 
 def calibration_info(kind: str, path=None) -> dict | None:
@@ -142,10 +161,14 @@ def calibration_info(kind: str, path=None) -> dict | None:
 
 def identity(kind: str, rig: str, spec: str, build: str | None, device: str | None = None, calib_path=None) -> dict:
     """hello's keys that say which machine this is and what it takes, the same on every kind."""
-    return {"kind": kind, "machine": spec,
-            "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build,
-                            "calibration": calibration_info(kind, calib_path)},
-            "verbs": verbs.hello_verbs(kind, rig), "leaseRenewS": LEASE_RENEW_S, "powerWords": dict(powerrules.WORDS)}
+    return {
+        "kind": kind,
+        "machine": spec,
+        "machineInfo": {"spec": spec, "kind": kind, "rig": rig, "device": device, "build": build, "calibration": calibration_info(kind, calib_path)},
+        "verbs": verbs.hello_verbs(kind, rig),
+        "leaseRenewS": LEASE_RENEW_S,
+        "powerWords": dict(powerrules.WORDS),
+    }
 
 
 def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
@@ -191,14 +214,43 @@ class HelloView:
 
 def hello_of(v: HelloView) -> dict:
     """hwc/1's hello for `v` (wire.hello's required keys) and the machine's keys (identity, machine_hello); `v.extra` on top."""
-    return wire.hello(v.robot, rate={"frame_hz": v.frame_hz, "ctrl_hz": v.ctrl_hz}, mode=v.mode, modes=v.modes, readiness=v.readiness,
-                      scene=v.scene, power=v.power, paused=v.paused, k=v.k, build=v.build,
-                      **identity(v.kind, v.rig, v.spec, v.build, v.device), shadow=v.shadow, calibratedSim=v.calibrated,
-                      **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig, scripts=v.scripts), **v.extra)
+    return wire.hello(
+        v.robot,
+        rate={"frame_hz": v.frame_hz, "ctrl_hz": v.ctrl_hz},
+        mode=v.mode,
+        modes=v.modes,
+        readiness=v.readiness,
+        scene=v.scene,
+        power=v.power,
+        paused=v.paused,
+        k=v.k,
+        build=v.build,
+        **identity(v.kind, v.rig, v.spec, v.build, v.device),
+        shadow=v.shadow,
+        calibratedSim=v.calibrated,
+        **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig, scripts=v.scripts),
+        **v.extra,
+    )
 
 
 def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, shadow, host, **extra) -> dict:
     """hwc/1's frame for either session: `q` (the joint vector, leg-major: the pages draw it with byLeg, no IK), `pose` (base.pose: where the
     plate is drawn), the machine-wide keys, `host` (the host's block: hostframe.block and the mode keys) and `extra` (`sim`, `legs`, `cal`)."""
-    return {"type": "frame", "t": t, "w": w, "q": q, "base": {"pose": pose}, "mode": mode, "paused": paused, "k": k, "rt": rt,
-            "driver": driver, "lease": lease, "power_can": power_can, "machine": machine, "shadow": shadow, "host": host, **extra}
+    return {
+        "type": "frame",
+        "t": t,
+        "w": w,
+        "q": q,
+        "base": {"pose": pose},
+        "mode": mode,
+        "paused": paused,
+        "k": k,
+        "rt": rt,
+        "driver": driver,
+        "lease": lease,
+        "power_can": power_can,
+        "machine": machine,
+        "shadow": shadow,
+        "host": host,
+        **extra,
+    }

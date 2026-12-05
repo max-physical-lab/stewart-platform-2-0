@@ -18,8 +18,7 @@ from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
-STATES: dict[str, tuple[str, ...]] = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"),
-                                     "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
+STATES: dict[str, tuple[str, ...]] = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"), "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
 PLATFORM, CRANK = "platform", "crank-level"
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
@@ -29,6 +28,7 @@ PLATFORM, CRANK = "platform", "crank-level"
 @dataclass(frozen=True)
 class View:
     """One instant of what the rules read (host/safety/powerview.py builds it)."""
+
     state: str
     drives: tuple[str, ...] = ()
     clearable: bool = False
@@ -36,7 +36,7 @@ class View:
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
-    held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable: a continuity or journal hold, `cal_pending: …`)
+    held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
 
 
 @dataclass(frozen=True)
@@ -54,18 +54,33 @@ class Verdict:
     hint: str = ""
 
 
-
-
 WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
     "unknown_action": "not a power action",
     "host_dead": "the host's tick died: restart the server",
-    "state_not_allowed": "not in this state", "tripped": "legs are tripped (0x3E): Clear first",
-    "pose_unknown": "the platform's pose is unknown", "cal_pending": "a leg's whole turn is in doubt: re-zero before Enable",
+    "state_not_allowed": "not in this state",
+    "tripped": "legs are tripped (0x3E): Clear first",
+    "pose_unknown": "the platform's pose is unknown",
+    "turn_doubt": "a leg may be a whole turn (22.5° of crank) off: confirm the landing, or let the IMU choose",
+    "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "qok_bad": "legs have no valid position (STATUS.qok)",
     "moving": "the platform is moving (stop, let it come to rest)",
     "not_clearable": "no drive is tripped",
-    "needs_leg": "power reboot needs a leg 0-5", "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
+    "needs_leg": "power reboot needs a leg 0-5",
+    "nothing_to_reboot": "no leg is disabled with an unknown crank angle",
 }
+
+
+# an Enable hold's code is its message's prefix: the whole-turn keeper's (host/safety/lastpose.py) or the calibration journal's
+# (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
+HELD_HINTS = {
+    "turn_doubt": "fix the whole turns first: cal zero --source imu|landing|manual (host/calrun/rezero.py)",
+    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile)",
+}
+
+
+def held_code(held: str) -> str:
+    code = held.split(":", 1)[0]
+    return code if code in HELD_HINTS else "cal_pending"
 
 
 def _no(code: str, message: str, hint: str = "") -> Verdict:
@@ -92,14 +107,18 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
     if action == "enable":
         if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
-            return _no("cal_pending", f"enable: {v.held}", "fix the whole turns first: cal zero --source manual|landing (host/calrun/rezero.py)")
+            code = held_code(v.held)
+            return _no(code, f"enable: {v.held}", HELD_HINTS[code])
         if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
             return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
         if platform and v.pose_lost:
             return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
         if v.qok != QOK_ALL:
-            return _no("qok_bad", f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
-                                  "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs")
+            return _no(
+                "qok_bad",
+                f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
+                "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs",
+            )
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
     if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):

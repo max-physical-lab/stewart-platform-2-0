@@ -31,7 +31,7 @@ from ..link.linkio import LinkError
 from ..machine.realmachine import RealMachine
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
-NO_REFERENCE = "cal_pending: no last_q — confirm landing"
+NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
 
 
 class Clock(Protocol):
@@ -123,7 +123,7 @@ class Keeper:
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
-        return "cal_pending: continuity " + "; ".join(_word(i, v) for i, v in bad)
+        return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad)
 
     def _hold(self, msg: str) -> None:
         self.held = msg
@@ -202,7 +202,7 @@ class Keeper:
                 c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:
-                    self._hold(f"cal_pending: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
+                    self._hold(f"turn_doubt: no last_q — confirm landing (the reference after rev {rev} was not recorded: {e})")
                 return
             with self._lk:
                 self.seq += 1

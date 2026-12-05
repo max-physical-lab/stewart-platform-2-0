@@ -17,7 +17,7 @@ from host.sense import imumount as IM
 from tests.calfixtures import seed_cal
 from tests.emufix import crude_session
 
-HELD = "cal_pending: continuity leg 0 a whole turn off (test)"
+HELD = "turn_doubt: continuity leg 0 a whole turn off (test)"
 
 
 @pytest.fixture

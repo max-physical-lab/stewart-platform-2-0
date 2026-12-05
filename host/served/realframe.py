@@ -56,15 +56,32 @@ def hello(live) -> dict:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
     except RuntimeError:  # no certified Balance cone in motion_space JSON yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
         cap = 0.0
-    return hostframe.hello_of(hostframe.HelloView(
-        robot=robotjson.robot_of(live.rig), frame_hz=FRAME_HZ, ctrl_hz=live.session.runner.rate, mode=mode_of(live.session),
-        modes=modereg.hello_modes(), readiness=modegate.report(live, live.ready.revs), scene=robotjson.SCENE, power=live.session.status().state,
-        **emutime.state(live.session.clock), build=BUILD, kind=live.spec.kind, rig=live.rig_kind, spec=str(live.spec),
-        device=live.spec.device, shadow=_shadow_hello(live),
-        calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
-        ratio=live.ratio, home=plant.home.tolist(), safety=safety,
-        balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)}, scripts=live.scripts,
-        extra=_sim_hello(live, plant, min(spec.tilt_max, cap))))
+    return hostframe.hello_of(
+        hostframe.HelloView(
+            robot=robotjson.robot_of(live.rig),
+            frame_hz=FRAME_HZ,
+            ctrl_hz=live.session.runner.rate,
+            mode=mode_of(live.session),
+            modes=modereg.hello_modes(),
+            readiness=modegate.report(live, live.ready.revs),
+            scene=robotjson.SCENE,
+            power=live.session.status().state,
+            **emutime.state(live.session.clock),
+            build=BUILD,
+            kind=live.spec.kind,
+            rig=live.rig_kind,
+            spec=str(live.spec),
+            device=live.spec.device,
+            shadow=_shadow_hello(live),
+            calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
+            ratio=live.ratio,
+            home=plant.home.tolist(),
+            safety=safety,
+            balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)},
+            scripts=live.scripts,
+            extra=_sim_hello(live, plant, min(spec.tilt_max, cap)),
+        )
+    )
 
 
 def _sim_hello(live, plant, tilt_max: float) -> dict:
@@ -82,7 +99,7 @@ def frame(live) -> dict:
     h, run = s.host, s.runner
     with run.lock:
         st = s.machine.status()
-        blk = hostframe.block(h, st)
+        blk = hostframe.block(h, st, s.machine.hold_enable)
         can = hostframe.can(h, s.machine, live.spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
@@ -102,15 +119,36 @@ def frame(live) -> dict:
         live.joints = d.target([0, 0, 0, 0, 0, 0]) or []
     j = live.joints or []
     return hostframe.envelope(
-        t=round(t, 4), w=time.perf_counter(), q=[x for leg in j for x in leg], pose=drawn, mode=mode, **time_, rt=emuworld.rt(live, time_["k"]),
-        driver=leasing.driver(live), lease=leasing.lease_frame(live), power_can=can,
-        machine=machine(live.spec, lost, absent=live.absent), shadow=_shadow_block(live),
-        host={"t": t, "mode": mode, **blk, "target": blk["setpoint"], "targetJoints": tj,
-              **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)), "link": json_safe(link), "tick": run.jitter(), "failed": failed,
-              "late_frames": live.late_frames, "recording": realsessionrec.state(live, t), "zeros": zerocheck.frame_block(live)},
+        t=round(t, 4),
+        w=time.perf_counter(),
+        q=[x for leg in j for x in leg],
+        pose=drawn,
+        mode=mode,
+        **time_,
+        rt=emuworld.rt(live, time_["k"]),
+        driver=leasing.driver(live),
+        lease=leasing.lease_frame(live),
+        power_can=can,
+        machine=machine(live.spec, lost, absent=live.absent),
+        shadow=_shadow_block(live),
+        host={
+            "t": t,
+            "mode": mode,
+            **blk,
+            "target": blk["setpoint"],
+            "targetJoints": tj,
+            **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)),
+            "link": json_safe(link),
+            "tick": run.jitter(),
+            "failed": failed,
+            "late_frames": live.late_frames,
+            "recording": realsessionrec.state(live, t),
+            "zeros": zerocheck.frame_block(live),
+        },
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
-        **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}))
+        **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}),
+    )
 
 
 def _shadow_hello(live) -> dict | None:

@@ -251,7 +251,7 @@ class RealMachine:
             return self._stop()
         if action == "enable" and self.enable_check is not None:
             self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
-        if action == "enable" and self.hold_enable:  # (the message starts `cal_pending:`, which becomes the verdict code)
+        if action == "enable" and self.hold_enable:  # (its prefix, `turn_doubt:` or `cal_pending:`, is the verdict code: powerrules.held_code)
             raise ValueError(f"enable: {self.hold_enable}")
         if action == "enable" and self.zeros_unverified:  # (the hub's own check clears it; the page's gate asks for it first)
             raise ValueError(f"enable: {self.zeros_unverified}")

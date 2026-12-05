@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.safety import continuity as c
-from host.session import machsel
+from host.session import hostframe, machsel
 from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
@@ -56,6 +56,9 @@ def test_no_last_q_fails_closed_then_seeds(emu):
     assert not os.path.exists(_path(s))
     with pytest.raises(ValueError, match="no last_q"):
         s.drive_power("enable")
+    with s.runner.lock:  # (#389) the frame says it before Enable is pressed: its code, and its words for the page (host.power.held)
+        assert hostframe.can(s.host, s.machine, "emu")["enable"] == "turn_doubt"
+        assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable)["power"]["held"] == s.keeper.held
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, [0])  # a rezero commit is the one seed, and it lifts the hold
     verify_zeros(s)

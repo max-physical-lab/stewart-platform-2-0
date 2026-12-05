@@ -65,14 +65,14 @@ def test_legs_rig_skips_pose_only():
 def test_messages_keep_the_substrings_the_old_tests_match():
     def msg(a, view, **kw):
         return R.verdict(a, view, Ctx("real", **kw)).message
+
     assert "not while the pose is unknown" in msg("enable", v(state="off", pose_lost="folded"))
     assert "not while" in msg("enable", GOOD)
     assert "needs a leg 0-5" in msg("reboot", v(state="off"))
     with pytest.raises(ValueError, match="not while") as e:
         R.check("release", v(state="off"), Ctx("real"))
     assert e.value.code == "state_not_allowed"  # pyright: ignore[reportAttributeAccessIssue]  (Refused carries it)
-    assert set(R.WORDS) >= {c for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS
-                                        for w in (v(state="off"), v(crank_speed=1.0), GOOD)) if c != "ok"}
+    assert set(R.WORDS) >= {c for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS for w in (v(state="off"), v(crank_speed=1.0), GOOD)) if c != "ok"}
 
 
 def test_reboot_legs_follow_the_c_rule():
@@ -107,9 +107,14 @@ def test_power_can_matches_check():
 
     rng = random.Random(4)
     for _ in range(200):
-        v = R.View(rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
-                    tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)), rng.random() < 0.3, rng.choice([0x3F, 0x3E, 0x1F]),
-                    rng.choice([None, "pose lost"]), crank_speed=rng.choice([None, 0.0, 1.0]))
+        v = R.View(
+            rng.choice(["off", "on", "stopped", "fault", "booting", "unknown"]),
+            tuple(rng.choice(["on", "off", "stopped"]) for _ in range(6)),
+            rng.random() < 0.3,
+            rng.choice([0x3F, 0x3E, 0x1F]),
+            rng.choice([None, "pose lost"]),
+            crank_speed=rng.choice([None, 0.0, 1.0]),
+        )
         c = R.Ctx(rng.choice(["emu", "real"]), rng.choice(["platform", "crank-level"]))
         enc = hostframe.power_can(R.can_all(v, c))
         for a in ("enable", "release", "clear"):
@@ -123,7 +128,23 @@ def test_power_can_matches_check():
 def test_a_continuity_hold_is_drawn_before_enable_is_pressed():
     from host.safety.powerrules import Ctx, View, can_all
 
-    v = View("off", ("off",) * 6, held="cal_pending: continuity leg 4 k=+1 Δ=22.5°")
+    v = View("off", ("off",) * 6, held="turn_doubt: continuity leg 4 k=+1 Δ=22.5°")
     got = can_all(v, Ctx("real"))["enable"]
-    assert not got["ok"] and got["code"] == "cal_pending" and "leg 4" in str(got["message"])
+    assert not got["ok"] and got["code"] == "turn_doubt" and "leg 4" in str(got["message"])
+    assert "imu" in R.verdict("enable", v, Ctx("real")).hint
     assert can_all(View("off", ("off",) * 6), Ctx("real"))["enable"]["ok"]
+
+
+def test_a_journal_hold_is_not_a_whole_turn_in_doubt():
+    """#389: the journal's holds (rezero outcome unknown, a voided write) are not cleared by a re-zero: their own code and way out; a hold
+    that names neither prefix is the journal's (the stricter)."""
+    from host.safety.lastpose import NO_REFERENCE
+    from host.safety.powerrules import WORDS, Ctx, View, can_all
+
+    def code(held):
+        return can_all(View("off", ("off",) * 6, held=held), Ctx("real"))["enable"]["code"]
+
+    assert code("cal_pending: rezero abc outcome unknown (test)") == "cal_pending"
+    assert code("something else: test") == "cal_pending"
+    assert code(NO_REFERENCE) == "turn_doubt"
+    assert "turn_doubt" in WORDS and "cal_pending" in WORDS
