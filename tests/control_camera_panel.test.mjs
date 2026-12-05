@@ -48,6 +48,7 @@ test('a real machine shows the camera stream and builds no model view', () => {
   seen.fn([{ isIntersecting: true }]); // a browser's observer reports once on observe()
   assert.deepEqual(asked, ['/api/camera/stream']);
   assert.match(d.added.end[0].textContent, /DECXIN/, 'titled with the camera model');
+  d.added.sized('c'); // a stream held open would keep the test process alive
 });
 
 test('the sim and the emulator show the model view', () => {
@@ -74,4 +75,5 @@ test('the real stream is held only while the panel is open and on screen', () =>
   seen.fn([{ isIntersecting: true }]);
   assert.ok(held());
   assert.equal(seen.node, d.added.body[0], 'the visibility of the picture itself is watched');
+  d.added.sized('c');
 });

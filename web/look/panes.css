@@ -111,7 +111,7 @@
 .livecam-box { display: grid; border-radius: var(--radius-chip); }
 .livecam-box.off { min-height: 6rem; place-items: center; }
 .livecam-box.off canvas { display: none; }
-.livecam-note { padding: var(--space-3); text-align: center; color: var(--panel-muted); font-size: var(--text-micro); }
+.livecam-note { padding: var(--space-3); text-align: center; color: var(--panel-muted); font-size: var(--text-ui-s); }
 .livecam-note:empty { display: none; }
 .cam .muted { color: var(--panel-muted); }
 .legbars .meter > span:first-child, .drives-meters .meter > span:first-child { color: var(--panel-muted); } /* the leg labels L0..L5 (chart/legbars.js), the drives' τ labels (panels/drives.js) */

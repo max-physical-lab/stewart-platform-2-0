@@ -14,6 +14,19 @@
 - 推得 FOV：水平 89.3°、垂直 73.1°。影像 +x 假設沿世界 +X（感光元件長邊方向在實板上未確認）。
 - Viewer：`twin.eye()` 或 `?eye` 從相機位置看出去（純針孔，不畫折射），`twin.view()` 回到一般視角。
 
+## 控制頁的 Camera 面板（`web/control/panels/camera.js`）
+
+畫面依 `hello.kind` 決定來源，一個頁面一個 hub、一種 kind：
+
+| kind | 畫面 | 模組 |
+|---|---|---|
+| `real` | **真實相機**：hub 的 `/api/camera/stream`（`host/camera/camproxy.py` 轉送 camd 的 MJPEG：灰階 640×480，camd 上限 5 fps）；沒有疊圖、不補任何方向偏移（+x、102° 對角或水平仍待確認，見 CLAUDE.md〈待使用者決定〉） | `panels/livecam.js` |
+| `sim`、`emu` | 沒有實體相機：同一個場景用針孔模型再渲染一次（不畫折射） | `eyeview.js` |
+
+- **不退回模擬畫面**：real 的相機拿不到（camd 沒開、裝置掉了、名額滿）、串流結束、或 `policy.camera.stall`（3 s）沒有新幀時，面板顯示原因（問一次 `/api/camera/status`），每 `policy.camera.retry`（2 s）重連；退回模型畫面會讓人誤以為在看實景。`<img>` 吃 MJPEG 在 hub 結束串流時沒有任何事件、會停在最後一幀，所以 `livecam.js` 用 `fetch` 自己按 `Content-Length` 切幀、畫進 canvas。
+- **只在看得到時佔名額**：面板收合、捲出視野時中止串流（proxy 同時 2 個客戶端、camd 3 個，與 Calibrate 的 Vision 卡共用）。
+- 回放頁的 eyecam（`web/replay/eyecam.js`）與 agent 頁的 `twin.eye()` 仍是模型畫面：錄製檔沒有影像、agent 頁唯讀。
+
 ## 兩片壓克力（PMMA，n≈1.49）
 
 相機往上依序穿過 `frame/cover`（2 mm，z 47–49）和 `platform/moving_plate`（6 mm）。平行平板不改變光線在空氣中的角度，只做側移，入射角愈大側移愈大：

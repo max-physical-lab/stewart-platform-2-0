@@ -117,6 +117,17 @@ test('a stream that ends, or sends no frame for policy.camera.stall, leaves the 
   }
 });
 
+test('a failure of a stream that was shut and opened again does not touch the new one', async () => {
+  const h = hub({ stream: 503, camera: 'down' });
+  const cam = liveCam({ decode });
+  cam.show(true);
+  cam.show(false);
+  cam.show(true); // the first stream's refusal and status are still in flight
+  await tick();
+  const retries = h.timers.filter((t) => t.ms === policy.camera.retry && t.fn);
+  assert.equal(retries.length, 1, 'one retry timer: the live stream\'s, not the shut one\'s too');
+});
+
 test('a failure after the panel was shut is not retried', async () => {
   const h = hub({ stream: 503, camera: 'down' });
   const cam = liveCam({ decode });

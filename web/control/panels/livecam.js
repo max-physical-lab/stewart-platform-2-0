@@ -50,8 +50,8 @@ async function* parts(body) {
 // to the request itself, otherwise a stream that began and then ended or stalled
 async function why(refused) {
   try {
-    const s = await (await fetch(STATUS)).json();
-    if (s?.camera !== 'ok') return WORDS[s?.camera] ?? `camera unavailable (${s?.camera ?? 'no status'})`;
+    const s = await (await fetch(STATUS, { cache: 'no-store' })).json();
+    if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another page, the Calibrate vision card)'
       : 'camera stream stopped: camd sent no frame';
   } catch {
