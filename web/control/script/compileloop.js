@@ -16,6 +16,8 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
   let seq = 0, timer = 0, want = null, asked = null, retried = false; // want: the form's now; asked: what the newest ask was sent with
   const state = { phase: 'idle', stage: '', fraction: null, error: '', shown: null };
   const set = (patch) => { Object.assign(state, patch); changed(); };
+  // the ask's wait lapsed with no word (policy.inflight.planning): the form says so (a wait that ends in a reply is `compiled` or `superseded` above)
+  inflight.on(() => { if (state.phase === 'compiling' && inflight.get('routines.compile')?.state === 'timeout') set({ phase: 'failed', error: 'the host did not answer the compile in time', shown: null }); });
 
   function fire() {
     timer = 0;

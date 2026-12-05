@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 class Walks:
     """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
 
+    uncancellable = frozenset({"save_run", "reindex"})  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
+
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
 

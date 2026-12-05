@@ -114,7 +114,7 @@ _ROWS: tuple[Verb, ...] = (
         rigs=BOTH,
         args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str params?:params record?:slug routine?:slug amp?:num"),
         widget="script.run",
-        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID] [--routine NAME [--amp A]]",
+        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID] | run routine --routine NAME [--amp A]",
         summary="run a script: a registry script (its params), a saved routine (`run routine --routine NAME`, amp 0<amp≤1 its dry-run multiplier (the table's, a routine is not on the ladder); always recorded, never slowed: refused past the crank's limits), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
     ),
     Verb("script", "pause", drives=True, power="on", rigs=BOTH, cli="script pause", summary="pause the run (holds where it stands; the one script clock on both rigs)"),

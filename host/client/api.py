@@ -201,7 +201,7 @@ class Client:
         self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout)
         with self._cv:
             answer = self.answers.pop(mid)
-        if answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
+        if answer.get("type") == "routines" and answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
             raise Refused(str(answer.get("error") or answer.get("action")))
         return answer.get("data")
 

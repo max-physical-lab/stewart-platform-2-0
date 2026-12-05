@@ -161,7 +161,7 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
-COMPILE_WAIT_S = 150.0  # s a `routines compile` is waited for (the host gives a compile up at CERTIFY_S = 120 s: host/served/realroutines.py COMPILE_S, and its answer is the reason)
+COMPILE_WAIT_S = 250.0  # s a `routines compile` is waited for: it may wait behind an older compile of the page (COMPILE_S = CERTIFY_S = 120 s: host/served/realroutines.py) and then run its own; the host's answer is the reason a compile fails
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 

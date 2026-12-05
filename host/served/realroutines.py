@@ -20,6 +20,7 @@ slot is a start's). The compiled routines of this hub are kept (CACHE of them) s
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -181,7 +182,7 @@ def _data(r: Routine, got: dict) -> dict:
     peak, accel, cap = check["peak"], check["accel"], check["cap"]
     amp_max = None
     if check["bad"] is None and peak > 0:  # (the crank's peak and acceleration scale with amp, the first about linearly: an estimate the run's own check settles)
-        amp_max = round(min(1.0, cap / peak, A_PLAN / accel if accel > 0 else 1.0), 3)
+        amp_max = math.floor(1000 * min(1.0, cap / peak, A_PLAN / accel if accel > 0 else 1.0)) / 1000  # (rounded down: the amp shown is one a run is not refused at)
     return {
         "id": r.id,
         "n": r.n,

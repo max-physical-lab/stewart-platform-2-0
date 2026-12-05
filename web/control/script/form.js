@@ -38,7 +38,7 @@ function table(p, onChange) {
       cells.set(c.key, ctl);
       return el('td', {}, ctl.root);
     }), el('td', {}, button('×', () => { if (rows.length > p.min_rows) { rows.splice(rows.findIndex((r) => r.tr === tr), 1); tr.remove(); count(); onChange(); } },
-      { size: 'sm', variant: 'quiet', title: 'remove this row' })));
+      { size: 'sm', variant: 'quiet', title: 'remove this row', attrs: { 'aria-label': 'remove this row' } })));
     rows.push({ tr, cells });
     body.append(tr);
     count();

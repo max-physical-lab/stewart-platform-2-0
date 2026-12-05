@@ -89,6 +89,7 @@ function down(text) {
   lease.forget();
   plan.forget();
   inflight.clear();
+  stateWord(runWord, '');
   store.setLink(false);
   store.setLease(null);
   say.set(text, 'warn');

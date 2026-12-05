@@ -23,8 +23,7 @@ export function makeReadout() {
       put(verdictLine, v?.text ?? '');
       verdictLine.dataset.tone = v?.tone ?? '';
       grid.replaceChildren(...(d ? facts(d).flatMap(([k, val]) => [el('dt', {}, k), el('dd', {}, val)]) : []));
-      if (d) plot.draw(d.plot);
-      else if (s.phase === 'idle' || s.phase === 'failed') plot.draw(null);
+      plot.draw(d ? d.plot : null); // (an edit not compiled yet: the last routine's curve is not the form's any more)
     },
   };
 }

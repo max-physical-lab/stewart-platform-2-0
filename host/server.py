@@ -215,7 +215,7 @@ def main() -> None:
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = fatal_exit
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html)")
+    jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)")
     serve(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening), host, port)
 
 

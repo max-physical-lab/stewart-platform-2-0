@@ -52,7 +52,7 @@ def runs_dir() -> Path:
 
 def routines_dir() -> Path:
     """SP2_ROUTINES_DIR, else <state>/routines: the saved routines (host/routines/store.py). Absolute like SP2_STATE_DIR; a hub may point at another
-    hub's tree so two hubs see one set (felix: both at the real hub's, which the backup covers)."""
+    hub's tree so two hubs see one set (the deployment's choice: felix's SIM and REAL are meant to point at the real hub's, which the backup covers; until sim.env and real.env set it each hub keeps its own)."""
     raw = os.environ.get("SP2_ROUTINES_DIR")
     if not raw:
         return state_dir() / "routines"

@@ -34,6 +34,8 @@ class Echo:  # the child's state: built there, from this module
             time.sleep(0.01)
         return "done"
 
+    uncancellable = frozenset({"add"})  # (the worker skips a queued call the cancel mark passed, except these)
+
     def refuse(self, call):
         raise ValueError("no")
 
@@ -82,6 +84,21 @@ def test_cancel_reaches_its_call_only(worker):
     with pytest.raises(ValueError, match="cancelled"):
         a.result(10)
     assert b.result(10) == "done"
+
+
+def test_a_queued_call_the_cancel_mark_passes_is_skipped_unless_its_state_keeps_it(worker):
+    a = worker.call("spin", 30)  # running
+    kept = worker.call("add", 1)  # queued behind it, a call the state keeps
+    skipped = worker.call("spin", 0.05)  # queued behind it, one it does not
+    later = worker.call("spin", 30)  # cancelled: the mark rises past everything queued before it
+    worker.cancel(later)
+    with pytest.raises(ValueError, match="cancelled"):
+        a.result(10)
+    assert kept.result(10) == 11
+    with pytest.raises(ValueError, match="cancelled before it started"):
+        skipped.result(10)
+    with pytest.raises(ValueError, match="cancelled before it started"):
+        later.result(10)
 
 
 def test_a_closed_gate_holds_a_call_between_samples(worker):
@@ -149,7 +166,11 @@ def test_a_failed_build_answers_one_call_and_the_next_builds_anew(tmp_path):
 def test_a_child_held_at_its_gate_ends_when_its_parent_is_gone():
     """The server killed while a way out is parked (paused): no EOF reaches a child that is not
     reading its pipe, so the gate's poll looks for its parent, and an orphan ends itself."""
-    parent = subprocess.run([sys.executable, "-c", f"""
+    parent = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            f"""
 import os, sys, time
 sys.path.insert(0, {str(Path(__file__).parent)!r})
 from host.base.worker import Worker
@@ -160,7 +181,13 @@ w.call("add", 1)  # held at the gate
 time.sleep(0.3)
 print(w.proc.pid, flush=True)
 os._exit(0)  # killed: no cleanup, no close
-"""], capture_output=True, text=True, timeout=120, cwd=Path(__file__).parent.parent)
+""",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=Path(__file__).parent.parent,
+    )
     pid = int(parent.stdout.split()[-1])
 
     def gone() -> bool:

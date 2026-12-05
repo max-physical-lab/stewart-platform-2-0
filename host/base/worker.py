@@ -254,7 +254,8 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     while (msg := _recv(conn)) is not None:
         i, method, a = msg
         gate.wait()
-        if cancelled.value >= i:  # cancelled while it waited: not started at all
+        # cancelled while it waited: not started at all (a state names the methods whose work must not be lost, e.g. a recording's files)
+        if cancelled.value >= i and method not in getattr(state, "uncancellable", ()):
             conn.send(("refused", i, NOT_STARTED))
             continue
         conn.send(("start", i, None))
