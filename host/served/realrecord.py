@@ -26,7 +26,7 @@ from host.tapes.tape import json_safe
 # machine's process imports this module without the simulator.
 
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
-TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line (a channel of its own in the tape's ticks), not an event
+TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
@@ -65,8 +65,11 @@ class ServedRecording:
 
     def _tee(self, ev: dict) -> None:
         """One event-log line, kept (the log's observer)."""
-        if ev["kind"] in TEE_SKIP:
-            return
+        if ev["kind"] not in TEE_SKIP:
+            self.keep(ev)
+
+    def keep(self, ev: dict) -> None:
+        """One event, kept with the run's (the log's lines, and what is kept here only: each stream target as it arrived, host/session/streamverb.py)."""
         with self._tee_lock:
             if len(self.events) >= EVENTS_MAX:
                 self.events_dropped += 1
