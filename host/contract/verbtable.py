@@ -123,7 +123,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("name?:slug label?:str"),
         widget="rec.start",
         cli="rec start [--name N] [--label L]",
-        summary="record the session from now, whatever the machine does (every tick, the camera's frames, the event log) as a tape and a replay document, until rec end (at most 2 min)",
+        summary="record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)",
     ),
     Verb("rec", "end", lease="free", paused_ok=True, widget="rec.end", cli="rec end", summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)"),
     Verb(

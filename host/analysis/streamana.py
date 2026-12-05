@@ -1,0 +1,138 @@
+"""How a recorded Stream went, from its tape (#390): the page's targets as they arrived, the host's ticks, the commanded cranks' acceleration
+ripple and jerk, and how the drives followed.
+
+    uv run python -m host.analysis.streamana TAPE [TAPE …] [--plot PNG] [--leg N]
+
+A tape is a session recording (`rec start|end`, host/served/realsessionrec.py) whose Stream targets are `stream_in` events
+(host/served/realrecord.py arrived). Per tape, one JSON line:
+  arrivals  n, the spacing (ms: median, p95, max) and `ask_gaps` (page commands the host never took: coalesced or refused)
+  ticks     the host loop's spacing (ms: median, p99, max) and how many came a period or more late
+  sent      the commanded cranks (deg): the acceleration's ripple (`ripple`), its jerk p99 and the largest acceleration, from SKIP s on
+  follow    host/tapes/tapestat.py stat of the drives' reads against the commanded cranks (delay, rms)
+`--plot` draws one leg's target-side and drive-side lines on one time axis (the page's target as the host held it, the filter's output,
+the commanded crank, the encoder) in the academic figure style (bench/plot_style.py). The camera is not here: host/analysis/camtrack.py
+reads the same tape.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+import numpy as np
+
+from host.tapes import tape as _tape
+from host.tapes import tapestat
+from host.tapes.runlog import RunLog
+
+HP = 32  # ticks of the moving mean taken off the acceleration (40 ms at 800 Hz): what is left is the ripple above ~25 Hz
+SKIP = 1.0  # s: the metrics start here (the stream is starting)
+LATE = 1.5  # periods: a tick spaced this far from the last is late
+
+
+def accel(q_deg: np.ndarray, hz: float) -> tuple[np.ndarray, np.ndarray]:
+    """(acceleration deg/s², jerk deg/s³) of crank angles sampled at hz, by finite differences (N−2 and N−3 rows)."""
+    acc = np.diff(q_deg, 2, axis=0) * hz**2
+    return acc, np.diff(acc, axis=0) * hz
+
+
+def ripple(acc: np.ndarray, start: int = 0) -> float:
+    """The rms of `acc` less its HP-tick moving mean (per column), from row `start`: the acceleration above ~25 Hz at 800 Hz (77 % passes at
+    25 Hz; a motion's own few-Hz acceleration leaks in a little, ~13 % at 7 Hz)."""
+    mean = np.apply_along_axis(lambda c: np.convolve(c, np.ones(HP) / HP, mode="same"), 0, acc)
+    r = (acc - mean)[max(start, HP) : len(acc) - HP]
+    return float(np.sqrt(np.mean(r**2))) if r.size else float("nan")
+
+
+def arrivals(rec: _tape.TapeFile) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """(link s, ask, target (N×6, mm and deg)) of the tape's stream_in events, in time order."""
+    ev = sorted((e for e in rec.events if e.get("type") == "stream_in"), key=lambda e: e["t"])
+    t = np.array([e["t"] for e in ev], float)
+    ask = np.array([np.nan if e["ask"] is None else e["ask"] for e in ev], float)
+    tgt = np.array([e["target"] for e in ev], float).reshape(-1, 6)
+    return t, ask, tgt
+
+
+def _spacing(t: np.ndarray, q: tuple[float, ...]) -> list[float | None]:
+    d = np.diff(t) * 1e3
+    return [round(float(np.percentile(d, x)), 3) if d.size else None for x in q]
+
+
+def analyse(path: str | Path) -> dict:
+    """The tape's numbers (module docstring)."""
+    rec, run = _tape.read(str(path)), RunLog.from_tape(path)
+    t = run.tick_t
+    hz = float(rec.header.get("hz") or round(1 / np.median(np.diff(t))))
+    at, ask, _ = arrivals(rec)
+    gaps = np.diff(ask[np.isfinite(ask)])
+    k0 = int(np.searchsorted(t, t[0] + SKIP))
+    sent = np.degrees(run.sent)
+    acc, jerk = accel(sent, hz)
+    dt = np.diff(t)
+    return {
+        "tape": Path(path).name,
+        "secs": round(float(t[-1] - t[0]), 3),
+        "arrivals": {"n": int(at.size), "ms_p50_p95_max": _spacing(at, (50, 95, 100)), "ask_gaps": int(np.clip(gaps - 1, 0, None).sum())},
+        "ticks": {"ms_p50_p99_max": _spacing(t, (50, 99, 100)), "late": int((dt > LATE / hz).sum())},
+        "sent": {
+            "ripple": round(ripple(acc, k0), 2),
+            "jerk_p99": round(float(np.percentile(np.abs(jerk[k0:]), 99)), 1) if jerk[k0:].size else None,
+            "acc_max": round(float(np.abs(acc[k0:]).max()), 1) if acc[k0:].size else None,
+        },
+        "follow": tapestat.stat(t[k0:], sent[k0:], np.degrees(run.read_q[k0:])),
+    }
+
+
+def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
+    """One leg's lines on one time axis (module docstring): the held target and the filter's output as that leg's crank (the platform's IK),
+    the commanded crank, the encoder."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    from bench.plot_style import apply_common_style, create_figure, style_axes
+    from kin.crank import CrankIK
+    from space.scene import ASSETS
+
+    rec, run = _tape.read(str(path)), RunLog.from_tape(path)
+    ik = CrankIK(json.loads((ASSETS / "rig.json").read_text()))
+    t = run.tick_t
+    at, _, tgt = arrivals(rec)
+    j = np.clip(np.searchsorted(at, t, side="right") - 1, 0, None)
+    held = tgt[j] if at.size else run.setpoint  # the latest target that had arrived at each tick (before the first: the setpoint)
+
+    def crank(poses: np.ndarray) -> np.ndarray:
+        out, prev = np.empty(len(poses)), None
+        for k, p in enumerate(poses):
+            q, _ = ik.reach(p, prev=prev)
+            out[k], prev = np.degrees(q[leg]), q
+        return out
+
+    apply_common_style()
+    fig, ax, _ = create_figure()
+    x = t - t[0]
+    for y, label in ((crank(held), "page target (held)"), (crank(run.setpoint), "filter output"), (np.degrees(run.sent[:, leg]), "commanded"), (np.degrees(run.read_q[:, leg]), "encoder")):
+        ax.plot(x, y, lw=0.8, label=label)
+    style_axes(ax)
+    ax.set_xlabel("time (s)")
+    ax.set_ylabel(f"leg {leg} crank ($^{{\\circ}}$)")
+    ax.legend(frameon=False)
+    p = Path(out)
+    fig.savefig(p, dpi=300)
+    return p
+
+
+def main() -> None:
+    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a.add_argument("tapes", nargs="+")
+    a.add_argument("--plot", help="PNG of the first tape's --leg")
+    a.add_argument("--leg", type=int, default=0)
+    ns = a.parse_args()
+    for p in ns.tapes:
+        print(json.dumps(analyse(p), default=float))
+    if ns.plot:
+        print(f"wrote {plot(ns.tapes[0], ns.plot, ns.leg)}")
+
+
+if __name__ == "__main__":
+    main()

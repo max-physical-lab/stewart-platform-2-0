@@ -1,0 +1,67 @@
+"""host/analysis/streamana.py and host/analysis/streamreplay.py (#390): a Stream's tape read back as its arrivals, ticks, ripple and follow;
+the replay plays targets at their own spacing under one session recording."""
+
+import json
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.analysis import streamana, streamreplay
+from host.tapes import tape
+from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
+
+HZ = 800.0
+
+
+def _run(sent):
+    from host.tapes.runlog import Health, RunLog
+
+    n = len(sent)
+    t = 100.0 + np.arange(n) / HZ
+    return RunLog(t, sent, np.zeros((n, 6)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], np.zeros(n), sent, np.zeros(0), [], Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
+
+
+def _tape(tmp_path, sent, arrivals):
+    hdr = {"schema": tape.SCHEMA, "run_kind": "session", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": HZ}
+    ev = [{"t": t, "kind": "stream_in", "ask": a, "target": [x, 0, 0, 0, 0, 0]} for t, a, x in arrivals]
+    return write_run(tmp_path / "s.tape.jsonl.gz", hdr, _run(sent), trim=None, loop=None, ended="done", events=ev)
+
+
+def test_a_smooth_command_has_no_ripple_and_a_staircase_has_ripple(tmp_path):
+    t = np.arange(int(3 * HZ)) / HZ
+    smooth = np.radians(np.outer(np.sin(2 * np.pi * 0.5 * t), np.ones(6)))
+    stairs = np.radians(np.outer(np.floor(t * 60) / 60, np.ones(6)) * 10)  # 10°/s held 60 times a second
+    arr = [(100.0 + k / 60, k, 0.0) for k in range(120)]
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    quiet, loud = streamana.analyse(_tape(tmp_path / "a", smooth, arr)), streamana.analyse(_tape(tmp_path / "b", stairs, arr))
+    assert quiet["sent"]["ripple"] < 1.0 < 100.0 < loud["sent"]["ripple"]
+
+
+def test_arrivals_are_spaced_and_the_asks_the_host_never_took_are_counted(tmp_path):
+    asks = [1, 2, 3, 5, 6, 9]  # 4, 7 and 8 never came (coalesced or refused)
+    arr = [(100.0 + k / 60, a, 0.0) for k, a in enumerate(asks)]
+    out = streamana.analyse(_tape(tmp_path, np.zeros((int(2 * HZ), 6)), arr))
+    assert out["arrivals"]["n"] == 6 and out["arrivals"]["ask_gaps"] == 3
+    assert out["arrivals"]["ms_p50_p95_max"][0] == pytest.approx(1e3 / 60, abs=1e-3)
+    assert out["ticks"]["late"] == 0 and out["ticks"]["ms_p50_p99_max"][0] == pytest.approx(1e3 / HZ, abs=1e-3)
+    json.dumps(out, default=float)  # one JSON line
+
+
+def test_the_synthetic_hand_starts_at_rest_and_the_senders_keep_their_spacing():
+    rng = np.random.default_rng(1)
+    for kind in ("smooth", "flick"):
+        assert np.allclose(streamreplay.hand(kind, np.array([0.0]), 1), 0.0)
+    ts = streamreplay.sends("slider30", 3.0, rng)
+    assert np.all(np.diff(ts) >= 0) and abs(np.median(np.diff(ts)) - 1 / 30) < 3e-3
+
+
+def test_play_sends_every_target_in_order_inside_one_recording():
+    sent = []
+    c = SimpleNamespace(command=lambda m: sent.append(dict(m)), send=lambda m: sent.append(dict(m)), wait_recorded=lambda name, timeout: {"name": name, "path": "/runs/x.json"})
+    t = np.array([0.0, 0.01, 0.02])
+    out = streamreplay.play(c, t, np.arange(18.0).reshape(3, 6), "r1", hold=0.0)
+    assert [m["type"] for m in sent] == ["rec", "stream", "stream", "stream", "rec"]
+    assert sent[0]["action"] == "start" and sent[-1]["action"] == "end" and sent[2]["target"][0] == 6.0
+    assert out["targets"] == 3 and out["path"] == "/runs/x.json"
