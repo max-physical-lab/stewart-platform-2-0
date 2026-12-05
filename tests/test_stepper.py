@@ -1,6 +1,6 @@
-"""plant/stepper.py (the plant step in numba) against Plant STEP (Python):
+"""plant/stepper.py (the plant step in numba, run by plant/stepbind.py) against Plant STEP (Python):
 the same commands, bit for bit — qpos, qvel, α, the load — through moves,
-a released drive (passive torque), a platform wrench, a ball with drag and a
+a released drive (passive torque, the gearbox's hold), a platform wrench, a ball with drag and a
 push, on lumped and clocked drives; the drives' ceiling the dq motor's at
 the machine's 24 V (its tables) and the bench's fitted P/|ω| (vdc=None)."""
 
@@ -9,7 +9,7 @@ import pytest
 
 from plant import plant as P
 from plant.plant import Plant
-from plant.stepper import LREC
+from plant.stepbind import LREC
 from tests.helpers import bits
 
 pytestmark = pytest.mark.usefixtures("single_rate")  # the Python plant's bits (tests/conftest.py)
@@ -24,8 +24,7 @@ def _pair(clocks, vdc=P.MACHINE_VDC):
 
 @pytest.mark.parametrize("clocked,vdc", [(False, P.MACHINE_VDC), (True, P.MACHINE_VDC), (False, None)])
 def test_stepper_matches_plant_step(clocked, vdc, monkeypatch):
-    monkeypatch.setattr(P, "FRICTION", 2e-3)  # placeholders 0: nonzero, so the passive torque counts (read at Plant())
-    monkeypatch.setattr(P, "DETENT", 1e-3)
+    monkeypatch.setattr(P, "DETENT", 1e-3)  # placeholder 0: nonzero, so the passive torque counts (read at Plant())
     clocks = [(0.995e-3 * (1 + 0.003 * i), 0.15e-3 * i) for i in range(6)] if clocked else None
     ref, fast = _pair(clocks, vdc)
     rng = np.random.default_rng(4)
@@ -35,7 +34,7 @@ def test_stepper_matches_plant_step(clocked, vdc, monkeypatch):
             x = rng.normal(0, 0.4, 6)
             ref.f5(x, 3000, 0)
             fast.f5(x, 3000, 0)
-        if s >= 2000 and ref.drives[2].enabled:  # leg 2 released: back-driven against its detent and friction
+        if s >= 2000 and ref.drives[2].enabled:  # leg 2 released: back-driven against its detent, held by the gearbox's friction
             for p in (ref, fast):
                 p.drives[2].enabled = False
         if s >= 3000 and not ref.wrench.any():

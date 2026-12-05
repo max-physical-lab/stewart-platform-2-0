@@ -195,7 +195,7 @@ def test_pairs_stay_apart_where_the_motion_space_reaches(model, rig_json, motion
 def released(mjcf_path, motion_space_json):
     """Three collapses at rest, and the collider's verdict on where they rest."""
     out = {}
-    plant = Plant(ball=None, xml=mjcf_path, powered=False)  # booted unpowered: at zero, every drive released
+    plant = Plant(ball=None, xml=mjcf_path, powered=False, hold=0.0)  # booted unpowered: at zero, every drive released, free (the worst case)
     out["all six"] = (plant, fall(plant, 3.0))
     home, yaw = place([motion_space_json["home"]["pose"], YAW])
     out["0, 1, 2"] = release(mjcf_path, home, (0, 1, 2), t_max=3.0)  # at home, the others holding

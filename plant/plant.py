@@ -20,7 +20,7 @@ frames (`f5` to all, or `drives[i]`) and hold their last target; the firmware th
 angles into frames, and the host itself, are host/machine/machine.py and host/session/host.py. `powered`: the drives
 start enabled, zeroed at pose 0 (a booted machine: a plant nobody commands holds pose 0); else disabled,
 the shaft free. A disabled drive gives no torque: the cranks are back-driven by the load against the
-motor's detent and friction (hw/params.py `DETENT`, `FRICTION`: placeholders, docs/simulation.md).
+motor's detent (hw/params.py `DETENT`: a placeholder) and held by the gearbox's dry friction (`HOLD`, measured: docs/simulation.md).
 `clocks` (period, phase per drive): the drives take frames off the CAN buses, one per tick
 (hw/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
 The model must be constrained for the current motion space (space/constrain.py: its R1 ranges and
@@ -54,7 +54,7 @@ from kin import mech as MK
 from kin.crank import CrankIK, pose_of
 from kin.lash import LashIK
 from plant.identified import overlay
-from hw.params import DETENT, DETENTS, FRICTION, OMEGA_C, drive
+from hw.params import DETENT, DETENTS, HOLD, HOLD_SOLIMP, HOLD_SOLREF, drive
 from plant.bank import DriveBank
 from plant.gate import Gate
 from hw.drive import Drive
@@ -62,7 +62,8 @@ from plant.loads import External, add_load, to_xfrc, total
 from plant.fresh import admit
 from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
-from plant.stepper import BIG, Q0, Stepper
+from plant.stepbind import BIG, Stepper
+from plant.stepper import Q0
 from plant.visual import Visual, split, world_lowest
 from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
@@ -92,12 +93,14 @@ class Plant:
         mech: np.ndarray | None = None,
         lash: np.ndarray | None = None,
         gating: bool = True,
+        hold: float = HOLD,
     ):
         """mech: the identified legs (kin/mech.py: 66, zeros in z), the plant is that machine, its links laid out from the identified
         rig (plant/identified.py). lash: each drive's backlash (rad, 6; kin/lash.py): each encoder reads its crank less the offset
         `self.off` at the plate's pose (`sync_backlash`). None: none (lash without mech: CAD's legs with it). `self.encoder0`: the encoders' angles at pose 0, no backlash
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
-        without its gate (plant/gate.py), the ungated reference its bits are checked against."""
+        without its gate (plant/gate.py), the ungated reference its bits are checked against. hold: a released crank's dry friction, N·m
+        (hw/params.py HOLD; 0: the free fall, evals/collapse.py)."""
         rig_cad = rig_of(xml.parent)
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
         if mech is None:  # CAD's legs; a backlash on them (lash alone) is in the encoders' readings, the host's IK stays CAD's reach
@@ -118,7 +121,7 @@ class Plant:
         for j in spec.joints:
             j.damping = np.zeros_like(j.damping)
             if j.name.startswith("A"):
-                j.armature = self.drive["inertia"]
+                j.armature, j.solref_friction, j.solimp_friction = self.drive["inertia"], HOLD_SOLREF, HOLD_SOLIMP  # (frictionloss: per step, released drives only)
         for a in spec.actuators:
             a.set_to_motor()
             a.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
@@ -166,12 +169,12 @@ class Plant:
             dv.enabled = powered
         self.push = np.zeros(3)  # N (world) on the ball's center: a disturbance (a finger, wind)
         self.wrench = np.zeros(6)  # N, N·m (world) on the platform about its center: a script's push
-        self.s, self.alpha, self.load = 0, np.zeros(self.n), np.zeros(self.n)  # load: peak |α|/ceiling since take_load()
+        self.s, self.alpha, self.load, self.hold = 0, np.zeros(self.n), np.zeros(self.n), hold  # load: peak |α|/ceiling since take_load()
         self._stepper = (
             Stepper(
                 self,
                 self.bank,
-                (DETENT, DETENTS, FRICTION, OMEGA_C),  # read once
+                (DETENT, DETENTS, hold),  # read once
                 macro=macro_steps() if macro is None else macro,
                 gating=gating,
             )
@@ -303,7 +306,7 @@ class Plant:
 
     def take_load(self) -> np.ndarray:
         """Peak |α_cmd| of each drive's ceiling (1 = saturated) since the last call (zeroed in place: the
-        kernel's argument stays the same array, plant/stepper.py _call)."""
+        kernel's argument stays the same array, plant/stepbind.py _call)."""
         out = self.load.copy()
         self.load[:] = 0.0
         return out
@@ -315,7 +318,7 @@ class Plant:
 
     @property
     def batches(self) -> bool:
-        """The runner may hand it runs of steps (`run`: the kernel's, plant/stepper.py), not one
+        """The runner may hand it runs of steps (`run`: the kernel's, plant/stepbind.py), not one
         `step` at a time (a Python plant; a subclass that reads every step, as the retired scripted machine did)."""
         return self._stepper is not None
 
@@ -324,7 +327,7 @@ class Plant:
         self.step_py() if self._stepper is None else self.run(self.s + 1)
 
     def run(self, s_stop: int = BIG, **limits) -> None:
-        """Steps up to s_stop, a limit (plant/stepper.py Stepper.run: the caller's next event; `force`:
+        """Steps up to s_stop, a limit (plant/stepbind.py Stepper.run: the caller's next event; `force`:
         the first step whatever they say) or the end of a step a drive's Python callback ran in; none for
         a Python plant."""
         if self._stepper is None:
@@ -356,7 +359,8 @@ class Plant:
         t, N, d, hits = self.t, self.drive["ratio"], self.d, self.world.hits
         self.sync_backlash()
         q, qd = (d.qpos[self.a_adr] - self.q0 - self.off).tolist(), d.qvel[self.a_dof].tolist()  # floats: numpy scalars are slow
-        passive = None  # motor N·m: a disabled drive's detent and friction (not in alpha)
+        passive = None  # motor N·m: a disabled drive's detent (not in alpha)
+        frl = self.m.dof_frictionloss
         for i, dv in enumerate(self.drives):
             th, om = N * q[i], N * qd[i]
             a = self.alpha[i] = dv.step(t, th, om)
@@ -364,7 +368,8 @@ class Plant:
                 self.load[i] = max(self.load[i], abs(a) / ceiling(self.servo_p, a, om))
             elif not dv.enabled:
                 passive = np.zeros(self.n) if passive is None else passive
-                passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0)) - FRICTION * math.tanh(om / OMEGA_C)
+                passive[i] = -DETENT * math.sin(DETENTS * (th + dv.abs0))
+            frl[self.a_dof[i]] = 0.0 if dv.enabled else self.hold  # the gearbox's hold, released only (as the kernel)
         d.ctrl[:] = self.j0 * self.alpha
         k, dg = 1, self._drag  # plant/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:

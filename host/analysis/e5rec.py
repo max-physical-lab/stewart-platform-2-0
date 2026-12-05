@@ -6,7 +6,7 @@ angles go to <dir>/frames.jsonl, one line per pose to <dir>/poses.jsonl (raw: no
 The analysis: per pose and leg, the crank's step at the release (its angle TAKEUP_S after it − the last angle on: the gearbox's lash and
 compliance taken up the way gravity loads it), its creep after that (end − at TAKEUP_S), and its gravity torque there (host/rules/dynamics.py
 model_for: g(q), N·m). A leg that did not creep held at least |g|: the lower bound of the released drive's holding torque is the largest |g| a
-held leg carried (at the crank; at the motor ·η/N, hw/params.py FRICTION's frame). 12-05 e5-1205b (REAL): every step is over by 0.3 s.
+held leg carried (at the crank: hw/params.py HOLD's frame; at the motor ·η/N). 12-05 e5-1205b (REAL): every step is over by 0.3 s.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.e5rec record NAME [--hub real]    (moves and releases the machine)
     uv run python -m host.analysis.e5rec analyse NAME

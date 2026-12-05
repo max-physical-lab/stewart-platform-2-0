@@ -245,8 +245,8 @@ def test_on_the_machine_f7_holds_on_numpy_state():
     assert np.abs(p.cranks()[0] - q0).max() < 1e-4  # holding the platform after F7
 
 
-def test_released_drives_let_the_platform_fall():
-    p = Plant(None)
+def test_released_drives_give_no_torque_the_platform_falls_where_nothing_holds_it():
+    p = Plant(None, hold=0.0)  # (the gearbox's hold off: tests/test_release_hold.py has it on)
     p.advance(0.2)
     z0 = p.pose()[2]
     for dv in p.drives:
@@ -256,7 +256,7 @@ def test_released_drives_let_the_platform_fall():
         p.advance(t0 + 0.01 * k)
         peak = max(peak, float(np.abs(p.cranks()[1]).max()))
     assert all(not dv.enabled for dv in p.drives)
-    assert p.pose()[2] < z0 - 5  # falls under its own weight (no detent or friction: placeholders 0)
+    assert p.pose()[2] < z0 - 5  # falls under its own weight (no hold, the detent a placeholder 0)
     assert peak > 2.0  # the cranks are back-driven (3.56 rad/s at 0.10 s)
 
 

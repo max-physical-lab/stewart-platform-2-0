@@ -13,19 +13,24 @@ from __future__ import annotations
 from twin.massmodel import ASSUMED, gearbox
 
 # A disabled drive's shaft (motor side): a hybrid stepper's detent, period one
-# full step (200/turn), and Coulomb friction (smoothed below OMEGA_C, so it
-# cannot hold a static load: it creeps at ω_c·atanh(load/F) — a stiction
-# model must replace it when a real value comes). Reflected to the crank
-# back-driving: × N/η (right for friction, which only takes power; the detent
-# also gives it back, where the gear passes it forward at N·η: to split by
-# the sign of power once DETENT is real). PLACEHOLDERS, both 0 until measured (mechanics.md E5):
-# 0 is the worst case for safety (a released platform falls freely). On
-# this plant gravity loads each crank at pose 0 with 0.146 N·m, which back-
-# drives the motor past G·η/N = 0.0082 N·m; the bench's starting friction,
-# 40–70 mA × 0.19 N·m/A ≈ 8–13 mN·m (id3 §7, under power), straddles it:
-# whether the real machine falls or holds when released is open.
+# full step (200/turn), reflected to the crank back-driving × N/η. PLACEHOLDER 0
+# until measured (the detent gives power back too: to split by its sign then).
 DETENT, DETENTS = 0.0, 200
-FRICTION, OMEGA_C = 0.0, 0.5  # N·m, rad/s
+# A disabled drive's gearbox holds (mechanics.md E5, #297): dry friction at the
+# crank, MuJoCo's own (dof frictionloss: it holds a static load, sticks and
+# slips, Coulomb), on a released drive's crank only (a powered one's losses are
+# in the servo fit and η). 12-05 e5-1205b (REAL, host/analysis/e5rec.py): at 10
+# poses every released leg stopped after its backlash's step (≤ 4.9°, over in
+# 0.3 s) and then crept ≤ 7e-4 °/s; the largest gravity torque a held leg carried
+# was 0.3463 N·m (yaw +15°), so the hold is at least that: HOLD 0.35 is that
+# bound rounded up (at the bound the plant slips there 0.1 °/s). A lower bound:
+# the plant falls where the machine may still hold. HOLD 0 (evals/collapse.py)
+# is the free fall, the worst case the contact proxies are verified on.
+HOLD = 0.35  # N·m at the crank
+# The friction constraint's softness (dof solref, solimp): MuJoCo's default
+# (0.02, 0.9–0.95) creeps under a held load at 0.44 °/s; these 2e-4 °/s, the
+# machine's 7e-4 (the weld's timeconst, twin/mjcf.py WELD_SOLREF: 2 macro steps).
+HOLD_SOLREF, HOLD_SOLIMP = (0.001, 1.0), (0.999, 0.9999, 0.001, 0.5, 2.0)
 
 
 def drive(rig: dict, j0: float) -> dict:

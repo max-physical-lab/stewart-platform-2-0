@@ -73,8 +73,7 @@ from plant.mjlib import LIBMUJOCO
 fresh(__file__)
 llvm.load_library_permanently(LIBMUJOCO)
 _ptr = types.uintp
-_mj_geomDistance = types.ExternalFunction("mj_geomDistance",
-                                          types.float64(_ptr, _ptr, types.intc, types.intc, types.float64, _ptr))
+_mj_geomDistance = types.ExternalFunction("mj_geomDistance", types.float64(_ptr, _ptr, types.intc, types.intc, types.float64, _ptr))
 
 SLACK = 1e-5  # m: above the distance's own tolerance (GJK at ccd_tolerance 1e-6)
 DMAX = 1.0  # m: mj_geomDistance's cut (a pair farther apart reads as this)
@@ -97,7 +96,7 @@ def reach(m: mujoco.MjModel, d: mujoco.MjData, j: int, g: int) -> float:
     js = joints(m, int(m.geom_bodyid[g]))
     if j not in js:
         raise ValueError(f"geom {g} is not below joint {j}")
-    below = js[js.index(j) + 1:]
+    below = js[js.index(j) + 1 :]
     if m.jnt_type[j] != mujoco.mjtJoint.mjJNT_SLIDE and (m.jnt_type[below] == mujoco.mjtJoint.mjJNT_SLIDE).any():
         raise ValueError(f"a slide between joint {j} and geom {g}: their distance is not fixed")
     pts = [d.xanchor[k] for k in below] + [d.geom_xpos[g]]
@@ -123,10 +122,10 @@ class Gate:
                 slot[g, cut] = len(self.items)
                 self.items.append((g, cut))
             return slot[g, cut]
+
         p1, p2, frame = [], [], []
         for a, b in zip(g1.tolist(), g2.tolist(), strict=True):
-            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y),
-                       min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
+            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y), min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
             p1.append(item(a, cut))
             p2.append(item(b, cut))
             # 0: world poses; 1: geom 2's pose in geom 1's frame; 2: the other way (the smaller bounding radius turns)
@@ -163,20 +162,40 @@ class Gate:
 
     def arrays(self) -> tuple:
         """The kernel's arguments (`update`; geoms: their ids, then the views of m and d it reads their
-        poses and bounding radii from: made again where d is another, plant/stepper.py `_bind`)."""
+        poses and bounding radii from: made again where d is another, plant/stepbind.py `_bind`)."""
         m, d = self.m, self.d
         geoms = (self.geom, d.geom_xpos, d.geom_xmat, m.geom_rbound)
-        return (m.pair_margin, self.margin0, self.thr, self.shut, self.p1, self.p2, self.pg, geoms, self.gr,
-                self.gj, self.gv, self.jt, self.ja, self.qprev, self.dist, self.acc, self.gated, self.due, self.turn,
-                self.shift, self.D, self.stats)
+        return (
+            m.pair_margin,
+            self.margin0,
+            self.thr,
+            self.shut,
+            self.p1,
+            self.p2,
+            self.pg,
+            geoms,
+            self.gr,
+            self.gj,
+            self.gv,
+            self.jt,
+            self.ja,
+            self.qprev,
+            self.dist,
+            self.acc,
+            self.gated,
+            self.due,
+            self.turn,
+            self.shift,
+            self.D,
+            self.stats,
+        )
 
     @staticmethod
     def none() -> tuple:
         """arrays() of no pairs (a kernel without a gate still takes them)."""
         f, i = np.zeros(0), np.zeros(0, np.int64)
         geoms = (i, np.zeros((0, 3)), np.zeros((0, 9)), f)
-        return (f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f,
-                np.zeros((0, 25)), f, i, i, f, f, f, np.zeros(4, np.int64))
+        return (f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f, np.zeros((0, 25)), f, i, i, f, f, f, np.zeros(4, np.int64))
 
     def open_all(self) -> None:
         """Every pair back to its margin (a model to be read or changed from outside)."""
@@ -206,8 +225,7 @@ def rel(gx, gR, a, b, i):
     """Entry i of geom b's pose in geom a's frame: i < 3 its centre R_aᵀ(x_b − x_a), else R_aᵀR_b's
     entry i − 3 (row-major; xmat rows: R[k, i] = gR[3k + i])."""
     if i < 3:
-        return (gR[a, i] * (gx[b, 0] - gx[a, 0]) + gR[a, 3 + i] * (gx[b, 1] - gx[a, 1])
-                + gR[a, 6 + i] * (gx[b, 2] - gx[a, 2]))
+        return gR[a, i] * (gx[b, 0] - gx[a, 0]) + gR[a, 3 + i] * (gx[b, 1] - gx[a, 1]) + gR[a, 6 + i] * (gx[b, 2] - gx[a, 2])
     r, c = (i - 3) // 3, (i - 3) % 3
     return gR[a, r] * gR[b, c] + gR[a, 3 + r] * gR[b, 3 + c] + gR[a, 6 + r] * gR[b, 6 + c]
 
@@ -228,8 +246,7 @@ def moved_rel(gx, gR, rb, a, b, dist, p):
 
 
 @numba.njit(cache=True)
-def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj, gv, jt, ja, qprev, dist, acc,
-           gated, due, turn, shift, D, stats):
+def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj, gv, jt, ja, qprev, dist, acc, gated, due, turn, shift, D, stats):
     """Before the collision at qpos (step s): each pair's lower bound brought up to date; a shut one
     whose bound reached its threshold renewed from its geoms' own motion since it was measured (their
     poses then and the ones MuJoCo last computed, at qprev, plus this step's bound) or else measured, as
@@ -254,8 +271,7 @@ def update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geoms, gr, gj,
             turn[j] = 2.0 * math.atan2(math.sqrt(rx * rx + ry * ry + rz * rz), abs(rw)) * (1 + 1e-12)
             shift[j] = 0.0
             if jt[j] == 0:
-                shift[j] = math.sqrt((qpos[a] - qprev[a]) ** 2 + (qpos[a + 1] - qprev[a + 1]) ** 2
-                                     + (qpos[a + 2] - qprev[a + 2]) ** 2)
+                shift[j] = math.sqrt((qpos[a] - qprev[a]) ** 2 + (qpos[a + 1] - qprev[a + 1]) ** 2 + (qpos[a + 2] - qprev[a + 2]) ** 2)
     for k in range(qpos.shape[0]):
         qprev[k] = qpos[k]
     for k in range(geom.shape[0]):

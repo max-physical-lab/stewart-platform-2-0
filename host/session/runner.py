@@ -11,7 +11,7 @@ runs, validation) as above: at once, the machine's now.
 `advance` hands the plant the steps nothing outside it is due on (no
 disturbance, host tick, link frame, firmware wake, bus frame or camera
 frame: each `due` as `step` checks it), to step in its own loop
-(plant/stepper.py), and steps the others here.
+(plant/stepbind.py), and steps the others here.
 """
 
 from __future__ import annotations
@@ -124,7 +124,6 @@ class Runner:
         step this one, its work before it done: one kernel call with the steps after it; the work
         after it, `_post`, is due only when the limits stop the run there)."""
         link, cam = self.link, self.sensor
-        pre = min(self.machine.idle_until(), self.next - 1e-12, self.events[0][0] if self.events else math.inf,
-                  math.inf if link is None else link.wake)
+        pre = min(self.machine.idle_until(), self.next - 1e-12, self.events[0][0] if self.events else math.inf, math.inf if link is None else link.wake)
         post, ready = (math.inf, math.inf) if cam is None else cam.idle_until()
         self.machine.plant.run(pre=pre, end=end, post=post, ready=ready, force=force)

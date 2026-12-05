@@ -6,9 +6,9 @@ released there, or some of them: the others enabled where they stand, so
 they hold (F3, as a drive does). `fall` steps the plant and keeps
 a sample whenever the plate or a crank tip has moved PATH since the last
 one, and stops once every speed has stayed under REST for REST_S (or at
-t_max). The released shafts are free (hw/params.py: DETENT and FRICTION
-are placeholders at 0, the worst case), so the platform comes to rest only
-on its stops: the R1 ranges and the declared contact proxies.
+t_max). The released shafts are free (Plant hold=0, DETENT a placeholder 0:
+the worst case; the machine's gearbox holds, hw/params.py HOLD), so the
+platform comes to rest only on its stops: the R1 ranges and the contact proxies.
 Units: mm, deg, s (the plant's API).
 """
 
@@ -43,7 +43,7 @@ def put(plant: Plant, at: dict) -> None:
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, R.ravel())
     a = m.joint("plate").qposadr[0]
-    qpos[a:a + 7] = [*((R @ plant.center + t) * MM), *quat]
+    qpos[a : a + 7] = [*((R @ plant.center + t) * MM), *quat]
     shafts = [(plant.ratio * (qpos[adr] - q0), 0.0) for adr, q0 in zip(plant.a_adr, plant.q0, strict=True)]
     plant.restore(plant.s, qpos, np.zeros(plant.m.nv), shafts)
 
@@ -66,14 +66,13 @@ class Fall:
         d = plant.d
         self.lows.append([[float(d.joint(f"{j}{i}").qpos[0]) for j in ("A", "Rc", "R1")] for i in range(plant.n)])
         self.qpos.append(d.qpos.tolist())
-        self.gaps.append(max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos)
-                             for i in range(plant.n)) / MM)
+        self.gaps.append(max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) for i in range(plant.n)) / MM)
 
 
 def _speeds(plant: Plant) -> tuple[float, float, float]:
     """(plate mm/s, plate deg/s, fastest crank tip mm/s)."""
     j = plant.m.joint("plate")
-    v = plant.d.qvel[j.dofadr[0]:j.dofadr[0] + 6]
+    v = plant.d.qvel[j.dofadr[0] : j.dofadr[0] + 6]
     _, qd = plant.cranks()
     tip = float(np.max(np.abs(qd))) * plant.rig["legs"][0]["crank_len"]
     return float(np.linalg.norm(v[:3])) / MM, float(np.degrees(np.linalg.norm(v[3:]))), tip
@@ -91,8 +90,7 @@ def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float
         pose, (q, _) = plant.pose(), plant.cranks()
         cranks = np.degrees(q - plant.q0)
         dp, dc = np.abs(pose - out.poses[-1]), np.abs(cranks - out.cranks[-1])
-        if (np.linalg.norm(dp[:3]) > PATH[0] or dp[3:].max() > PATH[1]
-                or np.radians(dc.max()) * crank_len > PATH[0]):
+        if np.linalg.norm(dp[:3]) > PATH[0] or dp[3:].max() > PATH[1] or np.radians(dc.max()) * crank_len > PATH[0]:
             out.add(plant)
         if until is not None:
             if plant.t >= until:
@@ -111,7 +109,7 @@ def fall(plant: Plant, t_max: float = 2.0, out: Fall | None = None, until: float
 def release(xml: Path, at: dict, legs: Sequence[int] = range(6), t_max: float = 2.0) -> tuple[Plant, Fall]:
     """A plant (no ball) at rest at a placement (space/trajectory.place), `legs` released
     there: the other drives enabled where they stand (they hold)."""
-    plant = Plant(ball=None, xml=xml, powered=False)
+    plant = Plant(ball=None, xml=xml, powered=False, hold=0.0)  # the free fall: the worst case
     put(plant, at)
     for i in sorted(set(range(plant.n)) - set(legs)):
         plant.drives[i].f3(plant.t, True)

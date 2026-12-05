@@ -134,7 +134,7 @@ def analyse_h5(ctx: Ctx) -> Outcome:
         "homing": {"option": "A+C", "landing_deg": land.mean(0).tolist(), "landing_spread_deg": spread, "h5": {"repeats": len(land), "fell_deg": fell, "creep_deg_per_h": creep}, "backdrive_nm": None}
     }
     o.next = [
-        "Back-drive friction per crank is still the sim's 0 (a placeholder): the fall's dynamics are not mined yet.",
+        "The sim's released crank is held by the gearbox's dry friction (hw/params.py HOLD, a lower bound from REAL e5-1205b, #297).",
         "Next: legmap (marker camera on, plate at home; others held, <= 1 A, +-3 deg).",
     ]
     return o

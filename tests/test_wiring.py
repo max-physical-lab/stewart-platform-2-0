@@ -97,10 +97,11 @@ def test_the_check_writes_nothing(tmp_path):
 
 
 def _cold(addr=None):
-    """A cold machine lying on its stops (ident/step_can.py `cold`'s recipe), configured, its drives off: the rest pose the file records."""
+    """A cold machine lying on its stops (ident/step_can.py `cold`'s recipe), configured, its drives off: the rest pose the file records.
+    hold=0: the free fall onto the stops the landing lines assume (the machine's gearbox holds where it was released: #297)."""
     from plant.plant import Plant  # lazy: defers the MuJoCo model
 
-    p = Plant(None, powered=False)
+    p = Plant(None, powered=False, hold=0.0)
     p.advance(1.5)
     m = CMachine(plant=p, booted=False, addr=addr)
     m.configure()
