@@ -28,6 +28,7 @@ from host.camera import visiondelay as VD
 
 BANDS = ((0.1, 1.0), (1.0, 3.0), (3.0, 7.5))  # Hz: the camera's ~15 Hz frames
 SEG_S = 8.0  # s: Welch segments (0.125 Hz bins)
+MOVING = 0.05  # rad/s of crank: a leg faster than this is moving (12-05 follow-1205c: at rest the reads differentiate to ≤ 0.012, p99 0.005; moving 92 % of rows above)
 REFINE_S, STEP_S = 0.02, 2.5e-4  # s: τ refined within ±20 ms of the hub's estimate, on a 0.25 ms grid
 
 
@@ -135,8 +136,14 @@ def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, ever
     reads = [run.reads(i) for i in range(6)]
     t0, t1 = max(r[0][0] for r in reads), min(r[0][-1] for r in reads)
     t = np.arange(t0, t1, 0.002)
-    read_at = reader(t, np.column_stack([np.interp(t, *r) for r in reads]))
+    q = np.column_stack([np.interp(t, *r) for r in reads])
+    read_at = reader(t, q)
     t_recv, obs = frames(OUT / row["tag"][-40:], off, every)
+    moving = np.flatnonzero(np.abs(np.gradient(q, t, axis=0)).max(axis=1) > MOVING)
+    if len(moving):  # only the frames while the cranks move: a still crank carries no τ, and a motion that faulted keeps recording at rest
+        a, b = t[moving[0]] + tau0, t[moving[-1]] + tau0  # (12-05 follow-1205c: 23 s of motion in 200 s of recording read "velocity barely changes")
+        keep = [k for k, x in enumerate(t_recv) if a <= x <= b]
+        t_recv, obs = t_recv[keep], [obs[k] for k in keep]
     q0, _ = read_at(t_recv - tau0)
     theta, kept, rms = [], [], []
     for k, (ids, px) in enumerate(obs):
