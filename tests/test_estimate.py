@@ -235,6 +235,9 @@ def test_a_quoted_angle_bracket_is_data_not_a_redirection():
     assert a == "pytest -k a>b tests/x.py" and b == "pytest -k a>c tests/x.py"
     assert est.family(est.signature('uv run pytest -k "not (a>b)" tests/x.py')) == "pytest:file"
     assert est.signature("uv run pytest -n 2 tests/a.py > log") == "pytest tests/a.py"  # (a worker count is no fd)
+    assert est.signature("uv run pytest -k '>' tests/x.py") == "pytest -k > tests/x.py"  # (a quoted operator eats no argument)
+    assert est.signature("2>/dev/null uv run pytest tests/a.py") == "pytest tests/a.py"  # (a leading redirection)
+    assert est.signature('uv run pytest -k "x 2>y" tests/a.py') != est.signature("uv run pytest -k 'x >y' tests/a.py")  # (quoted text kept)
 
 
 def test_the_repo_pytest_runner_keys_without_its_worker_count():
