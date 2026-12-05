@@ -20,8 +20,8 @@ from host.base.rate import HOST_HZ
 # slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.py, the
 # built rig's filter, crank cap and IK; medians of 5 seeds, smooth hand): at 80 a drag lags 47.5 ms and ripples 174 deg/s², the slider
 # 63.8 ms and 110, where the filter before #390 (each target a step) at 50 lagged 52.5 / 60 ms and rippled 254 / 419: about the same lag
-# (5 ms less on a drag, 4 more on the slider) with 68 % / 26 % of the ripple. Played back, 50 ripples 0.45 times as much for 15 ms more
-# lag; 120 lags 40 / 55 ms and ripples 311 / 203. 80 is a point of that grid, between the drag's and the slider's equal-lag points
+# (5 ms less on a drag, 4 more on the slider) with 68 % / 26 % of the ripple. Played back, 50 ripples 0.45 times as much as 80 for 15 ms
+# more lag; 120 lags 40 / 55 ms and ripples 311 / 203. 80 is a point of that grid, between the drag's and the slider's equal-lag points
 # (~70 and ~95, interpolated, not measured). The ripple still grows as ωn² (#390): the page's knob trades the two
 OMEGA = 80.0
 H_MAX = 0.5  # ωn·dt: the most a step may span and still settle without ringing (module docstring)

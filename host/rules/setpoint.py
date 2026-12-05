@@ -50,7 +50,7 @@ from host.rules.streamparts import Budget, GravityLimit, Local
 from host.rules.setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
 OMEGA = streamband.OMEGA  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
-# s: the longest gap a tick integrates. A stalled tick is integrated whole (in substeps, at): the filter's time stays the tick's, so the
+# s: the longest gap a tick integrates. A stalled tick is integrated in substeps (at) up to this: the filter's time stays the tick's, so the
 # commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
 # streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
 # holds by itself (host/machine/realmachine.py): the stream is over there anyway.

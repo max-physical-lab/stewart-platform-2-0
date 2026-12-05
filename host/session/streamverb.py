@@ -35,8 +35,10 @@ def _platform(live, page, msg: dict) -> None:
     target = as_pose(msg.get("target"))
     omega = None if msg.get("omega") is None else streamband.check(msg["omega"])
     wall, s = live.wall, live.session
-    if (rec := live.session_rec) is not None:  # each target as it arrived (link s; `ask`, the page's command count: its gaps are the coalesced ones),
-        rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)  # (#390; not the event log: 60 a second. Kept before any refusal)
+    # each target as it arrived (link s; `ask`, the page's command count: its gaps are the coalesced ones; #390, not the event log: 60 a
+    # second). Kept before the walk's refusals; an omega out of range is refused before it, as no target
+    if (rec := live.session_rec) is not None:
+        rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
     epoch = live.admitted_epoch()  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
