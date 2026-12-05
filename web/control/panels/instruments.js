@@ -14,7 +14,7 @@ export function instrumentsPanel(desk, app, feed, first, { now, disturbs, catche
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
-  cameraPanel(desk, app);
+  cameraPanel(desk, app, first.kind);
   const sample = (f, host, goal, mode, h) => {
     const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
     const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();

@@ -1,0 +1,68 @@
+// web/control/panels/camera.js on happy-dom: the Camera panel's picture follows the machine's kind. A real machine shows the camera's own
+// stream (livecam.js) and never builds the model view; the sim and the emulator, which have no camera, show the model's view (eyeview.js).
+// Either way the picture is drawn or held only while the panel is open and on screen.
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import { install } from './dom.mjs';
+
+install();
+const proto = document.createElement('canvas').constructor.prototype;
+proto.getContext = function getContext() { return new Proxy({}, { get: (_, k) => (k === 'canvas' ? this : () => {}), set: () => true }); };
+globalThis.ResizeObserver = class { observe() {} };
+globalThis.MutationObserver = class { observe() {} };
+window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
+let seen = null; // the panel's IntersectionObserver callback and its target
+globalThis.IntersectionObserver = class { constructor(fn) { seen = { fn }; } observe(node) { seen.node = node; } };
+
+const { cameraPanel } = await import('../web/control/panels/camera.js');
+
+const cam = { model: 'DECXIN', resolution: [320, 240], fov_v_deg: 40, position: [0, -320, 140], up: [0, 0, 1], dir: [0, 0.36, -0.93], right: [1, 0, 0] };
+function app() {
+  const passes = [];
+  const v = { THREE, renderer: { getPixelRatio: () => 1, domElement: { width: 320, height: 240 }, shadowMap: {} },
+    scene: { children: [] }, stage: { watchTheme() {}, version: () => 1, shadowStale: () => false }, render() {}, flush() {}, later() {},
+    addPass: (fn) => passes.push(fn) };
+  return { v, rig: { camera: cam }, parts: { root: { traverse() {} } }, passes };
+}
+// a desk that keeps the window the panel adds
+function desk() {
+  const d = { added: null, add(w) { d.added = w; return { root: document.createElement('div') }; } };
+  return d;
+}
+const img = (w) => w.body[0].querySelector('img');
+
+test('a real machine shows the camera stream and builds no model view', () => {
+  const a = app(), d = desk();
+  cameraPanel(d, a, 'real');
+  assert.equal(a.passes.length, 0, 'no render pass of the scene on the real machine');
+  assert.ok(d.added.body[0].classList.contains('livecam-box'));
+  assert.equal(img(d.added).getAttribute('src'), null, 'no slot taken before the panel is seen');
+  seen.fn([{ isIntersecting: true }]); // a browser's observer reports once on observe()
+  assert.equal(img(d.added).getAttribute('src'), '/api/camera/stream');
+  assert.match(d.added.end[0].textContent, /DECXIN/, 'titled with the camera model');
+});
+
+test('the sim and the emulator show the model view', () => {
+  for (const kind of ['sim', 'emu']) {
+    const a = app(), d = desk();
+    cameraPanel(d, a, kind);
+    assert.equal(a.passes.length, 1, kind);
+    assert.equal(d.added.body[0].tagName, 'CANVAS', kind);
+  }
+});
+
+test('the real stream is held only while the panel is open and on screen', () => {
+  const d = desk();
+  cameraPanel(d, app(), 'real');
+  const src = () => img(d.added).getAttribute('src');
+  d.added.sized('c');
+  assert.equal(src(), null, 'collapsed: the slot is freed');
+  d.added.sized('m');
+  assert.equal(src(), '/api/camera/stream');
+  seen.fn([{ isIntersecting: false }]);
+  assert.equal(src(), null, 'scrolled away: the slot is freed');
+  seen.fn([{ isIntersecting: true }]);
+  assert.equal(src(), '/api/camera/stream');
+  assert.equal(seen.node, d.added.body[0], 'the visibility of the picture itself is watched');
+});
