@@ -78,8 +78,7 @@ def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, val
     for r in map(json.loads, (d / "holds.jsonl").read_text().splitlines()):
         if "q" not in r:
             continue
-        mono = np.asarray(r.get("mono") or [r["mono0"], r["mono1"]], float)
-        a, b = mono.min() + imu["off"], mono.max() + imu["off"]
+        a, b = r["mono0"] + imu["off"], r["mono1"] + imu["off"]  # the hold's own span (a camera still's `mono` is its one exposure: no span)
         j = (tmap >= a + tau) & (tmap <= b + tau)
         if j.sum() < 50:
             continue
