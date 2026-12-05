@@ -83,6 +83,7 @@ def test_relayed_one_way_open_only_while_watched_and_a_lost_hub_said():
             assert down["source"] == url
             hub.accept.set()  # back: the feed resumes by itself
             await _until(b, lambda m: m["type"] == "monitor" and m["state"] == "up")
+            assert (await _until(b, lambda m: m["type"] == "hello")) == HELLO  # the same hello again: the page dropped it when told down
             await _until(b, lambda m: m["type"] == "frame")
             hub.ended.clear()
             await a.close()

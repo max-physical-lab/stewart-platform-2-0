@@ -139,7 +139,9 @@ class Relay:
                     await self.changed.wait_for(lambda last=seen: self.n != last)
                     seen = self.n
                 for key, text in (("status", self.status), ("hello", self.hello), ("frame", self.frame)):
-                    if text is not None and text != sent[key]:
+                    if text is None:  # dropped (the upstream lost): the next one is sent even if it is the same text
+                        sent[key] = None
+                    elif text != sent[key]:
                         await ws.send_str(text)
                         sent[key] = text
         except (ConnectionError, RuntimeError):

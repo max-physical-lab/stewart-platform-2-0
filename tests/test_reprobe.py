@@ -124,8 +124,23 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
         raise LinkError("power reboot: no reply to command 3")
 
     g.power = power
+    g.lost = None
     s, _ = _session(g)
     with pytest.raises(NotReady) as e:
         Session.reprobe(s)
     assert e.value.legs == list(range(6)) and "no reply to command 3" in str(e.value)
     assert cause_of(e.value) == ("unread", list(range(6)))
+
+
+def test_a_reboot_lost_with_the_link_stays_a_link_error():
+    """The link itself gone during the reboot (machine.lost set): the board's silence, cause no_answer, not the legs'."""
+    g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("off",) * 6, fault=FAULT))
+
+    def power(action, leg=None):
+        raise LinkError("no reply to command 3 (/dev/cu.usbmodem101: hung up)")
+
+    g.power, g.lost = power, "/dev/cu.usbmodem101: hung up"
+    s, _ = _session(g)
+    with pytest.raises(LinkError) as e:
+        Session.reprobe(s)
+    assert not isinstance(e.value, NotReady) and cause_of(e.value) == ("no_answer", [])

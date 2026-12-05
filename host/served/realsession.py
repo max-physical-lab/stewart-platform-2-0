@@ -239,7 +239,9 @@ class Session:
         for i in silent:
             try:
                 self.machine.power("reboot", i)
-            except LinkError as e:  # the G474 answers status but not the reboot: it waits on a drive that is silent (no motor power)
+            except LinkError as e:  # the link up, the G474 answers status but not the reboot: it waits on a silent drive (no motor power)
+                if self.machine.lost is not None:
+                    raise  # the link itself went: the board's silence (no_answer), not the legs'
                 raise NotReady(f"{e}: legs {silent} give no read (is the motor power on?)", silent) from e
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent
