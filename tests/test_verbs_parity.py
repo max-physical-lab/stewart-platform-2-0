@@ -28,6 +28,7 @@ SAMPLE = {
     "legs": ("0,4", [0, 4]),
     "pose|deg6|num": ("1,2,3,4,5,6", [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]),
     "traj": (str(Path(__file__).parent / "fixtures" / "crank_traj_sample.json"), [[0.0] * 6, [1.0] * 6, [2.0] * 6]),
+    "json": (str(Path(__file__).parent / "fixtures" / "routine_params_sample.json"), {"secs": 6.0}),
     "blob": (str(_BLOB), base64.b64encode(_BLOB.read_bytes()).decode()),
 }
 

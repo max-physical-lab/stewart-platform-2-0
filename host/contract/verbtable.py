@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
+from host.contract.routinerows import ROWS as ROUTINE_ROWS
 from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
 from host.world.actions import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
@@ -109,10 +110,10 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         crank_power="on-or-stopped",
         rigs=BOTH,
-        args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str params?:params record?:slug"),
+        args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str params?:params record?:slug routine?:slug"),
         widget="script.run",
-        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID]",
-        summary="run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
+        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v …] [--record ID] [--routine NAME]",
+        summary="run a script: a registry script (its params), a saved routine (`run routine --routine NAME`, amp=0..1 its dry-run multiplier; always recorded, never slowed: refused past the crank's limits), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
     ),
     Verb("script", "pause", drives=True, power="on", rigs=BOTH, cli="script pause", summary="pause the run (holds where it stands; the one script clock on both rigs)"),
     Verb("script", "resume", drives=True, power="on", rigs=BOTH, cli="script resume", summary="resume the run (the one script clock on both rigs)"),
@@ -146,6 +147,7 @@ _ROWS: tuple[Verb, ...] = (
         cli="runs delete NAME",
         summary="move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page",
     ),
+    *ROUTINE_ROWS,  # (the routines: host/contract/routinerows.py)
     Verb("stopScript", None, rigs=BOTH, lease="free", paused_ok=True, stop_now=True, stop=True, widget="script.stop", cli="stop-script", summary="end the running script"),
     Verb("ranges", None, lease="free", coalesced=True, args=args("pose:pose box?:vec"), widget=None, cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes"),
     # ---- the simulated world ----

@@ -20,7 +20,7 @@ from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
-from host.served import realmodes, realmove, realrecord, realruns, realscripts, realsessionrec
+from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, routinerun
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -125,7 +125,7 @@ def mode_verb(live, page, msg: dict) -> None:
 def script(live, page, msg: dict) -> None:
     """A script: the platform's start (host/served/realscripts.py), or the crank-level rig's (host/session/scriptverb.py, which also takes a
     pause and a resume on either rig). `record` (a slug, or "" for a stamped name) is the platform's recorded run (its file is the platform's)."""
-    if live.crank is None and msg.get("action") is None and msg.get("record") is not None:
+    if live.crank is None and msg.get("action") is None and (msg.get("record") is not None or msg.get("name") == realscripts.ROUTINE):
         record(live, page, msg)
     elif live.crank is None and msg.get("action") not in ("pause", "resume"):
         realscripts.start(live, page, msg.get("name"), msg)
@@ -160,13 +160,20 @@ def ranges(live, page, msg: dict) -> None:
 
 def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
-    (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone.)"""
+    (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone.) A routine is always recorded, under
+    `<routine>-<MMDDHHMMSS>` unless `record` names it (host/served/routinerun.py): its table is loaded here, once, for the label, the check and the run."""
     name = realscripts.known(msg.get("name"))
-    meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
-    label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
-    rec = realrecord.ServedRecording(msg.get("record") or realrecord.stamp_name(str(live.spec), name), label, meta)
+    loaded = routinerun.resolve(msg) if name == realscripts.ROUTINE else None
+    if loaded is not None:
+        meta = {"script": name, "params": loaded.params, **loaded.meta, "machine": str(live.spec)}
+        label, default = f"{live.spec} machine: {loaded.script().label}", routinerun.run_name(loaded.name)
+    else:
+        meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
+        label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
+        default = realrecord.stamp_name(str(live.spec), name)
+    rec = realrecord.ServedRecording(msg.get("record") or default, label, meta)
     realmodes.refuse_second_tap(live, rec)  # (before the two certifications: drive checks it again under the tick's lock)
-    realscripts.start(live, page, name, msg, rec)
+    realscripts.start(live, page, name, msg, rec, loaded)
 
 
 # calrun.record's served entries (host/calrun/calrecord.py Hub): the script path above, the balance trial and the recording's tape path
@@ -181,6 +188,7 @@ REAL_HANDLERS = {
     "readiness": readiness,
     "rec": realsessionrec.verb,
     "runs": realruns.verb,
+    "routines": realroutines.verb,
     "script": script,
     "stopScript": stop_script,
     "move": move,

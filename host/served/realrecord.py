@@ -25,6 +25,16 @@ from host.tapes.tape import json_safe
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
+TICK_BYTES = 1100  # bytes the tap holds per host tick (a Recorder row and the runner's sent-log tuple; measured 1008, tests/test_session_rec.py)
+EVENT_BYTES = 700  # bytes one logged event holds (measured, the same test)
+TAP_BUDGET = 150e6  # bytes a recording may hold until its files are made
+
+
+def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
+    """The longest recording (s) `budget` bytes hold at `hz` ticks a second of `per_tick` bytes each: the one derivation of every length limit."""
+    return budget / (hz * per_tick)
+
+
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
 TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line (a channel of its own in the tape's ticks), not an event
 RESERVED = {"index"}  # the run list's own file (index JSON)

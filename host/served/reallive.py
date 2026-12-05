@@ -36,7 +36,7 @@ from host.session import machsel
 from host.contract import verbs
 from core import paths
 from host import jsonlog
-from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realscripts, realsessionrec
+from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realscripts, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -88,6 +88,7 @@ class RealLive:
         self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.ready = readypush.ReadyPush(None if session is None else session.log)  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
+        self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
         self.policy = verbs.policy_for(spec.kind)  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)

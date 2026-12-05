@@ -25,7 +25,24 @@ ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host
 PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 POWER_STATES = ("any", "on", "off", "off-or-stopped", "on-or-stopped")  # a row's machine-state need (Verb.power)
-ARG_TYPES = ("num", "int", "bool", "str", "slug", "leg", "legs", "pose", "deg6", "ma6", "enum", "params", "traj", "vec", "blob")  # blob: a file, sent base64
+ARG_TYPES = (
+    "num",
+    "int",
+    "bool",
+    "str",
+    "slug",
+    "leg",
+    "legs",
+    "pose",
+    "deg6",
+    "ma6",
+    "enum",
+    "params",
+    "json",
+    "traj",
+    "vec",
+    "blob",
+)  # blob: a file, sent base64; json: one JSON value (the CLI reads it from a file)
 CODE = re.compile(r"^([a-z]+(?:_[a-z]+)+): ")  # a refusal's stable code: "no_device: …", "take_gui_only: …" (underscored, as the hosts write them)
 
 

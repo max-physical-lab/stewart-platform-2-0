@@ -10,7 +10,7 @@ POSES = [[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0]]
 
 
 def test_both_script_names_are_known_and_excite_is_unchanged():
-    assert RS.KNOWN == (*RS.REGISTRY, RS.POSE_HOLD) and RS.KNOWN[0] == "excite"  # the served scripts (ea41ee99: wave, brown, chirp too)
+    assert RS.KNOWN == (*RS.REGISTRY, RS.POSE_HOLD, RS.ROUTINE) and RS.KNOWN[0] == "excite"  # the served scripts (ea41ee99: wave, brown, chirp too)
     p = RS.params_for("excite", {"scale": 0.25, "secs": 6.0, "taper": 1.0})
     assert p == {"scale": 0.25, "secs": 6.0, "taper": 1.0, "vmax": 0.0}  # vmax 0: Excite keeps its own speed (ea41ee99)
     assert RS.build("excite", p).duration == pytest.approx(6.0)

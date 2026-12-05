@@ -132,6 +132,7 @@ strict = [
     "host/clock/__init__.py",
     "host/clock/registry.py",
     "host/contract/__init__.py",
+    "host/contract/routinerows.py",
     "host/cranklevel/__init__.py",
     "host/cranklevel/stoptail.py",
     "host/emu/__init__.py",

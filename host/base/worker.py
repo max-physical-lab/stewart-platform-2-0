@@ -117,8 +117,7 @@ class Worker:
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running = False, None  # the child built; the call it runs (its id)
         self.ended = False  # the child said it ends (its build failed): the next call starts another
-        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos),
-                                     name=f"worker {self.factory}", daemon=True)
+        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos), name=f"worker {self.factory}", daemon=True)
         self.proc.start()
         child.close()
         self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)
@@ -223,6 +222,9 @@ class Worker:
         conn.close()
 
 
+NOT_STARTED = "cancelled before it started"  # the refusal of a call the cancel mark (an id high-water mark: Worker.cancel) passed while it queued
+
+
 class _Call:
     def __init__(self, conn, i: int, cancelled, gate):
         self.conn, self.i, self._cancelled, self.gate, self.last = conn, i, cancelled, gate, None
@@ -253,7 +255,7 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
         i, method, a = msg
         gate.wait()
         if cancelled.value >= i:  # cancelled while it waited: not started at all
-            conn.send(("refused", i, "cancelled before it started"))
+            conn.send(("refused", i, NOT_STARTED))
             continue
         conn.send(("start", i, None))
         call = _Call(conn, i, cancelled, gate)

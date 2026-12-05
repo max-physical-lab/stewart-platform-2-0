@@ -36,6 +36,7 @@ from host.session.policy import CERTIFY_S
 from host.session.posehold import pose_hold
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
+from . import routinerun
 from host.rules.scriptmath import Script
 from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
 
@@ -45,7 +46,8 @@ LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its coll
 
 REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
 POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/session/posehold.py): a min-jerk move to each, a measured dwell
-KNOWN = (*REGISTRY, POSE_HOLD)  # the script names a command may name
+ROUTINE = routinerun.NAME  # a saved routine (host/served/routinerun.py): its own numbers, its own start; not in REGISTRY (hello.scripts lists only the registry's)
+KNOWN = (*REGISTRY, POSE_HOLD, ROUTINE)  # the script names a command may name
 
 
 INTS = ("mix", "seed")
@@ -133,12 +135,12 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     return got
 
 
-def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watch: certify.Watch | None = None):
+def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watch: certify.Watch | None = None, samples=None):
     """The script's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/safety/certify.py: its own process,
     so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker, about `rig`: the
-    session's twin's rig, the one the planner and the judge use), the check: {peak, cap} deg/s, k the slow-down the cap needs (1: none))."""
+    session's twin's rig, the one the planner and the judge use), the check: {peak, cap} deg/s, k the slow-down the cap needs (1: none)). `samples`: a routine's table, given to the worker whole (not a path to read)."""
     try:
-        got = ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, watch=watch, share=CHECK_SHARE)
+        got = ask(walks, "script_check", name, params, np.asarray(home, float).tolist(), rate, samples, watch=watch, share=CHECK_SHARE)
     except CertifyTimeout:
         raise
     except Exception as e:  # a worker that failed or is not there is a refusal, not a run
@@ -150,9 +152,11 @@ def certified(walks, name: str, params: dict, home, rate: float, rig: dict, watc
     return (lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
 
 
-def start(live, page, name, msg: dict, recording=None) -> None:
+def start(live, page, name, msg: dict, recording=None, loaded: routinerun.Loaded | None = None) -> None:
     """A script's start, refused (ValueError) before anything changes: a known name, the machine on, nothing running, the whole trajectory
     and the way home in the motion space. Then it is the host's, under `page`'s lease (and `recording`, if any, taps the host).
+    A routine (`name` "routine") is `loaded` once by the command (routinerun.resolve; here when a start came through another door), is not a rung of the
+    ladder (its scale is 0: `completed` never moves), is refused rather than slowed past its limits (routinerun.refuse) and is always recorded.
     Both certifications are said in the frames (`certifying`: kind script, or record when recorded, and the name); a Stop during them refuses it."""
     known(name)
     s = live.session
@@ -161,10 +165,14 @@ def start(live, page, name, msg: dict, recording=None) -> None:
     s.require_on()
     if (why := zerogate.gate(live)) is not None:  # a script drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
-    pr = params_for(name, msg)
-    script = build(name, pr)
-    # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
-    scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed), name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
+    if name == ROUTINE:
+        loaded = loaded or routinerun.resolve(msg)
+        pr, script, scale = loaded.params, loaded.script(), 0.0
+    else:
+        pr = params_for(name, msg)
+        script = build(name, pr)
+        # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
+        scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed), name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
         raise ValueError("the twin's home is not the stream's (host/rules/excite.py home): not run")
@@ -177,9 +185,12 @@ def start(live, page, name, msg: dict, recording=None) -> None:
         walks = watch.worker = certify.worker(p.signature)  # (made under the Watch: a Stop while it is made is seen)
         if watch.stopped:
             raise ValueError(f"{name}: not run: a Stop came while it was certified")
-        plan, got = certified(walks, name, pr, p.home, s.runner.rate, p.rig, watch)
+        plan, got = certified(walks, name, pr, p.home, s.runner.rate, p.rig, watch, None if loaded is None else loaded.routine.samples)
         way = s.way_home(plan)
-        script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
+        if loaded is None:
+            script = scriptmath.stretched(script, got["k"])  # the speed and acceleration caps (scriptmath.speed): the same path, slower
+        else:
+            routinerun.refuse(loaded, got, way.T)  # (a routine is never slowed: it is refused past its caps)
         t0 = s.runner.next
         if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
             recording.meta["script_t0"] = t0 + way.T

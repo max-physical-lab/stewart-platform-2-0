@@ -47,6 +47,12 @@ export const CONFIRM = Object.freeze({
     return r != null && typeof r === 'object' && !r.legs.includes(v.leg);
   } },
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
+  // the routines page's verbs (host/served/realroutines.py): each is answered to this page ({type: routines, action}); a compile is asked again at each
+  // edit (rearm: the newer replaces the older, whose answer is `superseded`) and takes the planning wait (a 120 s routine's walk)
+  'routines.compile': { by: 'reply', timeout: 'planning', rearm: true },
+  'routines.get': { by: 'reply', timeout: 'ask' },
+  'routines.save': { by: 'reply', timeout: 'ask' },
+  'routines.delete': { by: 'reply', timeout: 'ask' },
   move: { by: 'reply', timeout: 'planning' }, // the host's planned reply (move.js), or its refusal
   claim: { by: 'none', timeout: 'ask', rearm: true }, // the lease renewal: the lease frame is the lease's own view (lease.js)
   stream: { by: 'none', timeout: 'ask', rearm: true }, // a drag's target: each one supersedes (the host's walk decides)

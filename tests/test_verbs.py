@@ -37,6 +37,7 @@ REC = (
     ("rec", "end"),
     ("runs", "list"),
 )  # 12-02: the session recording and the runs' list, every page's (passive: they tap or read, move nothing: host/served/realsessionrec.py, host/served/realruns.py)
+ROUTINES_FREE = ("routines", "compile"), ("routines", "get")  # 12-06: the routines page's compile (answered later, to its page) and read: free (nothing moves or is written)
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
     ("free", "real"): (
@@ -62,12 +63,13 @@ DELIBERATE = {
             VISION_STILL,
             JOB_STOP,
             *REC,
+            *ROUTINES_FREE,
         },
         set(),
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "shadow", "ladder", "rec", "runs"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "shadow", "ladder", "rec", "runs", "routines"},
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; shadow; ladder
 }
@@ -87,7 +89,19 @@ def test_derived_policy_equals_previous_except_listed():
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
     assert (
         verbs.taken("emu") - OLD_TAKEN
-        == {("claim", None), READY, ("ladder", "status"), ("calrun", "job.stop"), ("cal", "status"), ("cal", "history"), ("cal", "diff"), ("cal", "vision"), ("rec", "end"), ("runs", "list")}
+        == {
+            ("claim", None),
+            READY,
+            ("ladder", "status"),
+            ("calrun", "job.stop"),
+            ("cal", "status"),
+            ("cal", "history"),
+            ("cal", "diff"),
+            ("cal", "vision"),
+            ("rec", "end"),
+            ("runs", "list"),
+            ("routines", "get"),
+        }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
     assert verbs.message_types() == OLD_KINDS - {"record", "rally", "return"} | {
@@ -99,6 +113,7 @@ def test_derived_policy_equals_previous_except_listed():
         "ladder",
         "rec",
         "runs",
+        "routines",
         "esp",
     }  # (no legs type; no rally or return type)
 

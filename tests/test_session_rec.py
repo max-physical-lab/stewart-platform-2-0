@@ -12,7 +12,7 @@ from hwc import run as hwcrun
 
 from host import client as hc
 from host.rules import robotjson
-from host.served import realsessionrec, runbundle
+from host.served import realrecord, realsessionrec, runbundle
 from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
@@ -45,6 +45,9 @@ def test_the_length_limit_is_what_the_memory_holds():
     tracemalloc.stop()
     assert realsessionrec.MAX_S * HOST_HZ * per_tick + EVENTS_MAX * event < 150e6, per_tick
     assert realsessionrec.MAX_S * 1.5 * HOST_HZ * per_tick + EVENTS_MAX * event >= 150e6  # (and no tighter: the limit is the budget's, not a guess)
+    # the constants the limits are derived from (realrecord.tap_limit_s: the session recording's MAX_S and a routine run's ROUTINE_MAX_S) are what was measured, rounded up
+    assert realrecord.TICK_BYTES >= per_tick and realrecord.TICK_BYTES <= 1.3 * per_tick and realrecord.EVENT_BYTES >= event and realrecord.EVENT_BYTES <= 1.5 * event
+    assert realsessionrec.MAX_S * HOST_HZ * realrecord.TICK_BYTES + EVENTS_MAX * realrecord.EVENT_BYTES <= realrecord.TAP_BUDGET
 
 
 def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(tmp_path, monkeypatch):

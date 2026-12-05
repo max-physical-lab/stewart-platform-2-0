@@ -58,6 +58,8 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
         "samples": len(t),
         "ticks": (end or {}).get("ticks"),
         "events": len(meta.get("events") or ()),
+        "routine": meta.get("routine"),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
+        "amp": meta.get("amp"),  # its dry-run multiplier, else null
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
         "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size},
     }

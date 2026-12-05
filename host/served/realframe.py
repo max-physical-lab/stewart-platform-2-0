@@ -26,7 +26,7 @@ from host.session.ready import unread
 from host.machine.absent import AbsentMachine
 from ..shadow import plantver
 from host.session.host import Hold
-from . import realsessionrec
+from . import realroutines, realsessionrec
 from .realmove import Go
 from host.session.streammode import Stream
 from host.session.scriptrun import ScriptRun
@@ -82,7 +82,7 @@ def hello(live) -> dict:
             safety=safety,
             balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)},
             scripts=live.scripts,
-            extra=_sim_hello(live, plant, min(spec.tilt_max, cap)),
+            extra={**_sim_hello(live, plant, min(spec.tilt_max, cap)), **realroutines.hello(live)},
         )
     )
 

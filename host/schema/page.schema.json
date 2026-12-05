@@ -122,6 +122,16 @@
         "scripts": {
           "type": "object"
         },
+        "generators": {
+          "description": "The routine generators and their parameters (host/routines/generators catalogue); a hub without the routines verb has none",
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        },
+        "routinesDir": {
+          "type": "string"
+        },
         "f5Hz": {
           "type": "number"
         },

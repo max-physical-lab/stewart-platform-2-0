@@ -162,6 +162,9 @@
    },
    "record": {
     "type": "slug"
+   },
+   "routine": {
+    "type": "slug"
    }
   }
  },
@@ -200,6 +203,51 @@
  {
   "verb": "runs.delete",
   "widget": "runs.delete",
+  "args": {
+   "name": {
+    "type": "slug"
+   }
+  }
+ },
+ {
+  "verb": "routines.compile",
+  "widget": null,
+  "args": {
+   "gen": {
+    "type": "str"
+   },
+   "params": {
+    "type": "json"
+   },
+   "req": {
+    "type": "int"
+   }
+  }
+ },
+ {
+  "verb": "routines.get",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   }
+  }
+ },
+ {
+  "verb": "routines.save",
+  "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   },
+   "compiled": {
+    "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "routines.delete",
+  "widget": null,
   "args": {
    "name": {
     "type": "slug"

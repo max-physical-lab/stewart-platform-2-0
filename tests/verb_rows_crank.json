@@ -218,7 +218,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "script.run",
-    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID]",
+    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID] [--routine NAME]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
@@ -234,9 +234,10 @@
       "cmd_sha1?": "str",
       "replay_of?": "str",
       "params?": "params",
-      "record?": "slug"
+      "record?": "slug",
+      "routine?": "slug"
     },
-    "summary": "run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
+    "summary": "run a script: a registry script (its params), a saved routine (`run routine --routine NAME`, amp=0..1 its dry-run multiplier; always recorded, never slowed: refused past the crank's limits), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
   },
   {
     "type": "script",

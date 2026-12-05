@@ -25,30 +25,62 @@ class Walks:
 
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
+
         self.safety = Safety(signature, walks=True)
         from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
+
         try:
             model_for(rig_of())  # the plans' drive model (compiled once: 1.4 s on felix), built with the worker, not in the first Go
         except Exception as e:  # noqa: BLE001 a warm-up only: plan_home builds it (and says why it cannot) when asked
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
-    def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
+    def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float, samples: NDArray[np.int32] | None = None) -> dict[str, object]:
         """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
-        (the judgement: host/safety/admission.py script)."""
+        (the judgement: host/safety/admission.py script). A routine (`name` "routine") is its `samples` table, given whole with the call."""
         from . import realscripts  # lazy: importing source installs its recorder
 
-        script = realscripts.build(name, params)
+        if name == realscripts.ROUTINE:
+            from host.routines.model import Routine  # lazy: defers scipy
+
+            assert samples is not None and isinstance(params["dt_us"], int)
+            script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
+        else:
+            script = realscripts.build(name, params)
         return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+
+    def routine_compile(self, call: Call, gen: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
+        """Generator `gen` with `params` compiled (host/routines/compile.py) and its table judged about `home` at amp 1, off the session's GIL:
+        {samples, dt_us, recipe, roundtrip, check: {bad, peak, cap, k, accel}}. The walk is never cancelled (`cancelled` is never true): a Stop
+        or a later start raises the worker's cancel mark above every call that is under way (host/base/worker.py), and a compile must not take that for
+        its own cancel (a false "leaves the motion space"). The routine is the one the run will certify again (host/served/realscripts.py)."""
+        from host.routines import compile as routine_compile  # lazy: defers scipy
+
+        call.progress("compiling the routine", None)
+        c = routine_compile.compile_routine(gen, params)  # RoutineError (a ValueError): the worker says it as a refusal
+        check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress)
+        return {"samples": c.routine.samples, "dt_us": c.routine.dt_us, "recipe": c.recipe, "roundtrip": c.roundtrip, "check": dict(check)}
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = 0.5) -> object:
         """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig JSON
         (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one)."""
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)
 
-    def save_run(self, call: Call, run: RunLog, trim: object, name: str, label: str, meta: dict[str, object], out: str,
-                 sent: list[object] | None = None, tapes: str | None = None, events: list[dict] | None = None,
-                 events_dropped: int = 0) -> dict[str, object]:
+    def save_run(
+        self,
+        call: Call,
+        run: RunLog,
+        trim: object,
+        name: str,
+        label: str,
+        meta: dict[str, object],
+        out: str,
+        sent: list[object] | None = None,
+        tapes: str | None = None,
+        events: list[dict] | None = None,
+        events_dropped: int = 0,
+    ) -> dict[str, object]:
         from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders  # lazy: defers cv2/numba
+
         return realrecord.make(run, trim, name, label, meta, out, sent, tapes, events, events_dropped)
 
     def reindex(self, call: Call, out: str) -> None:
@@ -58,6 +90,4 @@ class Walks:
         reindex(Path(out))
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
-        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress,
-                                enter)
-
+        return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress, enter)

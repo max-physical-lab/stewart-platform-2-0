@@ -95,6 +95,8 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
         sp.add_argument(f"--{a.name.replace('_', '-')}", dest=a.name, action=argparse.BooleanOptionalAction, default=None)
     elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
         sp.add_argument(a.name, metavar="FILE", type=lambda f: base64.b64encode(open(f, "rb").read()).decode())
+    elif a.type == "json":  # one JSON value, read from a file: `--<name> FILE`
+        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
     else:
@@ -241,7 +243,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "readiness":
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
-    elif kind in ("cal", "calrun", "fw", "esp"):  # (they answer: the reply's data is the command's output; fw log: the console text)
+    elif kind in ("cal", "calrun", "fw", "esp", "routines"):  # (they answer: the reply's data is the command's output; fw log: the console text)
         _ask(c, msg, timeout)
     else:
         c.command(msg)

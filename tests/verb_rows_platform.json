@@ -240,7 +240,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "script.run",
-    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID]",
+    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID] [--routine NAME]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
@@ -256,9 +256,10 @@
       "cmd_sha1?": "str",
       "replay_of?": "str",
       "params?": "params",
-      "record?": "slug"
+      "record?": "slug",
+      "routine?": "slug"
     },
-    "summary": "run a script: a registry script (its params), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
+    "summary": "run a script: a registry script (its params), a saved routine (`run routine --routine NAME`, amp=0..1 its dry-run multiplier; always recorded, never slowed: refused past the crank's limits), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
   },
   {
     "type": "script",
@@ -354,6 +355,77 @@
       "name": "slug"
     },
     "summary": "move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page"
+  },
+  {
+    "type": "routines",
+    "action": "compile",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines compile GEN --params FILE",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "gen": "str",
+      "params": "json",
+      "req?": "int"
+    },
+    "summary": "compile a generator's parameters (an object: --params FILE) to a routine and judge it about home (the motion space, the crank's speed and acceleration at amp 1); answered later, to the asking page: {type: routines, action: compiled|superseded|interrupted, id, req, ok, data|error} (progress words come before, without id/ok). Not run, not saved. A newer compile of the same page replaces one under way (the older is answered superseded)"
+  },
+  {
+    "type": "routines",
+    "action": "get",
+    "lease": "free",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines get NAME",
+    "drives": false,
+    "pausedOk": true,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "name": "slug"
+    },
+    "summary": "a saved routine's document (id, size, spacing, peak, recipe, a small preview), answered to this page: {type: routines, action: got, data: {routine}}"
+  },
+  {
+    "type": "routines",
+    "action": "save",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines save NAME --compiled ID",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "name": "slug",
+      "compiled": "str"
+    },
+    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME. A name that is taken, or a routine already saved, is refused with the name it is under"
+  },
+  {
+    "type": "routines",
+    "action": "delete",
+    "lease": "lease",
+    "urgent": false,
+    "widget": null,
+    "cli": "routines delete NAME",
+    "drives": false,
+    "pausedOk": false,
+    "stopNow": false,
+    "stop": false,
+    "power": "any",
+    "args": {
+      "name": "slug"
+    },
+    "summary": "move a saved routine's two files to the routines folder's .trash (never an unlink); the runs it made keep their record of it"
   },
   {
     "type": "stopScript",

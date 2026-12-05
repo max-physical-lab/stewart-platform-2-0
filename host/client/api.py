@@ -200,7 +200,10 @@ class Client:
             mid = f"cli-{self._ids}"
         self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout)
         with self._cv:
-            return self.answers.pop(mid).get("data")
+            answer = self.answers.pop(mid)
+        if answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
+            raise Refused(str(answer.get("error") or answer.get("action")))
+        return answer.get("data")
 
     def power(self, action: str, timeout: float = 5.0, **fields) -> None:
         state = EXPECT.get(action)
