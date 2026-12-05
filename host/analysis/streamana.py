@@ -33,15 +33,22 @@ SKIP = 1.0  # s: the metrics start here (the stream is starting)
 LATE = 1.5  # periods: a tick spaced this far from the last is late
 
 
-def accel(q_deg: np.ndarray, hz: float) -> tuple[np.ndarray, np.ndarray]:
-    """(acceleration deg/s², jerk deg/s³) of crank angles sampled at hz, by finite differences (N−2 and N−3 rows)."""
-    acc = np.diff(q_deg, 2, axis=0) * hz**2
-    return acc, np.diff(acc, axis=0) * hz
+def accel(q_deg: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(acceleration deg/s², jerk deg/s³) of crank angles at times t (s), by divided differences on the samples' own spacing (N−2 and
+    N−3 rows): the acceleration is the runtime guard's reading (host/safety/accel.py guard_reading). A tape's ticks are jittered (0.4-2 ms
+    on the emulator): read at the nominal rate instead, one 1.25 ms tick taken 0.4 ms after the last read 26,289 deg/s² where the guard
+    read 2,097 (#390)."""
+    t = np.asarray(t, float)
+    dt = np.diff(t)
+    v = np.diff(q_deg, axis=0) / dt[:, None]
+    acc = np.diff(v, axis=0) / ((dt[1:] + dt[:-1]) / 2)[:, None]
+    return acc, np.diff(acc, axis=0) / ((t[3:] - t[1:-2]) / 2)[:, None]
 
 
 def ripple(acc: np.ndarray, start: int = 0) -> float:
     """The rms of `acc` less its HP-tick moving mean (per column), from row `start`: the acceleration above ~25 Hz at 800 Hz (77 % passes at
-    25 Hz; a motion's own few-Hz acceleration leaks in a little, ~13 % at 7 Hz)."""
+    25 Hz; a motion's own few-Hz acceleration leaks in a little, ~13 % at 7 Hz). Over samples, not time: a tape's jittered ticks shift
+    those corners by their spread."""
     mean = np.apply_along_axis(lambda c: np.convolve(c, np.ones(HP) / HP, mode="same"), 0, acc)
     r = (acc - mean)[max(start, HP) : len(acc) - HP]
     return float(np.sqrt(np.mean(r**2))) if r.size else float("nan")
@@ -70,7 +77,7 @@ def analyse(path: str | Path) -> dict:
     gaps = np.diff(ask[np.isfinite(ask)])
     k0 = int(np.searchsorted(t, t[0] + SKIP))
     sent = np.degrees(run.sent)
-    acc, jerk = accel(sent, hz)
+    acc, jerk = accel(sent, t)
     dt = np.diff(t)
     return {
         "tape": Path(path).name,

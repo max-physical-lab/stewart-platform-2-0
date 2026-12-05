@@ -83,7 +83,7 @@ def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int, c
         prev = q[k]
     s0 = int(SKIP * HOST_HZ)
     qd = np.degrees(q)
-    acc, jerk = accel(qd, HOST_HZ)
+    acc, jerk = accel(qd, np.arange(len(qd)) / HOST_HZ)
     rip = ripple(acc, s0)
     acc, jerk = acc[s0:], jerk[s0:]
     ex = x[:, 0] - home[0]

@@ -71,3 +71,13 @@ def test_play_sends_every_target_in_order_inside_one_recording():
     assert sent[0]["action"] == "start" and sent[-1]["action"] == "end" and sent[2]["target"][0] == 6.0
     assert [m["ask"] for m in sent if m["type"] == "stream"] == [1, 2, 3]  # counted, so ask_gaps can see what the inbox coalesced
     assert out["targets"] == 3 and out["path"] == "/runs/x.json"
+
+
+def test_acceleration_is_read_on_the_ticks_own_spacing():
+    """A constant 1000 deg/s² on jittered ticks (0.4-2 ms, as the emulator's) reads 1000, not the jitter (#390: read at the nominal
+    rate, a tape read 26,289 deg/s² where the guard read 2,097)."""
+    rng = np.random.default_rng(5)
+    t = np.cumsum(rng.uniform(0.0004, 0.002, 2000))
+    q = np.outer(0.5 * 1000.0 * t**2, np.ones(6))
+    acc, jerk = streamana.accel(q, t)
+    assert np.allclose(acc, 1000.0, rtol=1e-6) and np.abs(jerk).max() < 0.1  # (float cancellation: angles ~3e3 deg over ms steps)
