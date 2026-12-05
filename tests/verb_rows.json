@@ -182,9 +182,19 @@
     "stop": false,
     "power": "on",
     "args": {
-      "target": "pose|deg6|num"
+      "target": "pose|deg6|num",
+      "omega?": "num"
     },
-    "summary": "the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet). Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)"
+    "summary": "the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth (rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",
+    "bounds": {
+      "omega": [
+        1.0,
+        400.0
+      ]
+    },
+    "defaults": {
+      "omega": 50.0
+    }
   },
   {
     "type": "move",
@@ -906,7 +916,7 @@
       "name?": "slug",
       "label?": "str"
     },
-    "summary": "record the session from now, whatever the machine does (every tick, the camera's frames, the event log) as a tape and a replay document, until rec end (at most 2 min)"
+    "summary": "record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)"
   },
   {
     "type": "rec",

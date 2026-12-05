@@ -49,6 +49,11 @@ def test_arrivals_are_spaced_and_the_asks_the_host_never_took_are_counted(tmp_pa
     json.dumps(out, default=float)  # one JSON line
 
 
+def test_targets_without_an_ask_have_no_gap_count_not_a_zero(tmp_path):
+    arr = [(100.0 + k / 60, None, 0.0) for k in range(6)]
+    assert streamana.analyse(_tape(tmp_path, np.zeros((int(2 * HZ), 6)), arr))["arrivals"]["ask_gaps"] is None
+
+
 def test_the_synthetic_hand_starts_at_rest_and_the_senders_keep_their_spacing():
     rng = np.random.default_rng(1)
     for kind in ("smooth", "flick"):
@@ -64,4 +69,5 @@ def test_play_sends_every_target_in_order_inside_one_recording():
     out = streamreplay.play(c, t, np.arange(18.0).reshape(3, 6), "r1", hold=0.0)
     assert [m["type"] for m in sent] == ["rec", "stream", "stream", "stream", "rec"]
     assert sent[0]["action"] == "start" and sent[-1]["action"] == "end" and sent[2]["target"][0] == 6.0
+    assert [m["ask"] for m in sent if m["type"] == "stream"] == [1, 2, 3]  # counted, so ask_gaps can see what the inbox coalesced
     assert out["targets"] == 3 and out["path"] == "/runs/x.json"

@@ -2,7 +2,8 @@
 
 The backend is the rig (host/session/backends.py `rig_kind_of`): the crank-level rig (host/cranklevel/rigverbs.py stream: the one stream filter on the rig's
 budget) or the platform (host/session/streammode.py: the simulation's stream filter, host/rules/streambudget.py stream_filter; a pose with no budget, the edge of reach
-or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired).
+or a gravity limit, is refused before anything moves). The key is `target` on every rig (the wire's `pose` key is retired). `omega` (optional,
+rad/s, host/rules/streamband.py) sets the filter's bandwidth from this target on, on either rig; left out, the filter keeps its own.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ from host.cranklevel import rigverbs
 from host.contract import verbs
 from host.session.backends import rig_kind_of
 from host.base.poseio import as_pose
+from host.rules import streamband
 from host.session.streammode import Stream
 
 
@@ -31,9 +33,10 @@ def _platform(live, page, msg: dict) -> None:
     target past what it holds is stopped short there, never refused whole). A running stream takes the new target; otherwise it is anchored
     where the host rests (outside the wall: refused, as the simulation's) and installed (live.drive)."""
     target = as_pose(msg.get("target"))
+    omega = None if msg.get("omega") is None else streamband.check(msg["omega"])
     wall, s = live.wall, live.session
     if (rec := live.session_rec) is not None:  # each target as it arrived (link s; `ask`, the page's command count: its gaps are the coalesced ones),
-        rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist())  # (#390; not the event log: 60 a second. Kept before any refusal)
+        rec.arrived(round(s.clock.now(), 6), msg.get("ask"), target.tolist(), omega)  # (#390; not the event log: 60 a second. Kept before any refusal)
     if wall is None:
         raise ValueError("stream: this rig has no motion space to walk (the crank-level rig)")
     epoch = live.admitted_epoch()  # (a re-target is a command too: one admitted before a Stop is refused, the Stop wins)
@@ -41,13 +44,18 @@ def _platform(live, page, msg: dict) -> None:
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
             live.stops.check(epoch)
+            if omega is not None:
+                s.host.mode.filter.omega = omega  # (the tick reads it under this lock: its next step takes it)
             wall.stream(target)
             return
     s.require_on()
     s.ready()
     with s.runner.lock:
         since = s.host.setpoint.copy()
-    mode = Stream(_filter(s, since), s.runner.next)  # holds at `since` until the wall's first certified pose
+    filt = _filter(s, since)
+    if omega is not None:
+        filt.omega = omega
+    mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
     wall.anchor(mode, since)
     live.drive(page, mode, None, since, epoch, label="stream")  # (the session's label, as a Go's "move" and a script's "script": the frames say Stream, and a Hold after it keeps it)
     wall.stream(target)

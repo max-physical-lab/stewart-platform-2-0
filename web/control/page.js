@@ -1,4 +1,4 @@
-// Size: 285 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 287 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -35,6 +35,7 @@ import { machineOn, stateOf, stateValue } from './gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
+import { followPanel } from './follow.js';
 import { pauseControl } from './pause.js';
 import { reloadPrompt } from './rebuilt.js';
 import { consoleRefusal, makeRefusals } from './refusals.js';
@@ -86,7 +87,8 @@ export function build(app, link, first) {
   // shown (the last drawn pose and joints, the redraw check), h (the latest hello), powered (the power last applied to the ghost), modes (the host's, hello)
   let ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
   const store = createPageState({ link: link.up(), ready: first.readiness }), modeOf = () => store.get().mode; // the shared facts (state/pageState.js)
-  const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() });
+  const follow = followPanel({ changed: () => { if (modeOf() === 'stream') pose.retell(); } }); // Stream's knob: its omega rides on every stream target
+  const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() });
   const { lead, wanted, built } = target; // the target as it agrees with the host (state/targetController.js)
 
   // ---- windows, in the order a phone stacks them ----
@@ -112,7 +114,7 @@ export function build(app, link, first) {
     onAsk: (p, box) => { // band.js; paused: asked on Resume
       askRanges({ slider: slider(modeOf()), up: link.up(), hasRanges: has(h, 'ranges'), isPaused: pause.paused(), wanted, send: link.send, pose: p, box, onRefused: (r) => refusals.refused(r) });
     },
-    tail: move.tail, after: move.notes,
+    tail: [...follow.tail, ...move.tail], after: move.notes,
   });
   const camera = orbit(app.v);
   const slider = isSlider; // the target is the sliders'
@@ -159,7 +161,7 @@ export function build(app, link, first) {
     pick: (m) => poseCtl.select(m), collision: (on) => collision.show(on, 'Streaming or Move'), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
     nowReset: () => now.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(), inspectClear: () => inspect.clear(),
     sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
-    hint: (m) => pose.hint(targetHint(m, sendWhy(m))), redraw: () => pose.redraw(), streaming: (on) => pose.streaming(on),
+    hint: (m) => pose.hint(targetHint(m, sendWhy(m))), redraw: () => pose.redraw(), streaming: (on) => { pose.streaming(on); follow.show(on); },
     adoptEnter: (m) => target.enter(m), adoptDrop: () => target.drop(), idle: () => pose.idle(), leads: () => pose.leads(), retell: () => pose.retell() } });
   // m chosen here (send: tell the host) or on another page (shown only)
   // the host's machine was built anew (another ball on any page, a reset, a restart after a failure): nobody's target there
@@ -201,7 +203,7 @@ export function build(app, link, first) {
     words: { hello: (m) => { h = m; setWords(m); sw.retitle('stream', `streaming: sliders streamed live (${show(words.f5Hz)} Hz)`); poseCtl.hello(m.modes); } },
     lead: { hello: (m) => lead.hello(m.you) },
     modes: { hello: (m) => { modes = modeNames(m); store.setReady(adoptHello(m)); } }, // hello.modes: the host's registry (host/contract/modereg.py MODES)
-    verbs: { hello: (m) => setVerbs(m.verbs) }, // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
+    verbs: { hello: (m) => { setVerbs(m.verbs); follow.hello(); } }, // the verb rows: every card builds its messages from them (verbmsg.js); before the cards' hellos
     lease: { hello: (m) => { lease.hello(m); pill.hello(m); store.setLease(lease.view().lead); }, frame: (f) => { lease.frame(f); pill.frame(f); legs.frame(f.legs); store.setLease(lease.view().lead); } },
     power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them

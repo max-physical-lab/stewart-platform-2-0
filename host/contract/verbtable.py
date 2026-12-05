@@ -9,6 +9,7 @@ from dataclasses import replace
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
 from host.contract.verbs import BOTH, CRANK, EMU, Verb, args
+from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS  # the world's hand and its disturbances: the verb rows name them
 
 SIMULATED = frozenset({EMU})  # the simulated machine: a time to stop (pause, timescale), a world to touch (the hand)
@@ -85,10 +86,11 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         coalesced=True,
         rigs=BOTH,
-        args=args("target:pose|deg6|num"),
+        args=args(f"target:pose|deg6|num omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
         widget="target.sliders",
         cli_why=GESTURE,
-        summary="the sliders' target, streamed (the sim's pose; the crank-level rig's theta, one or six; the platform's real stream is not built yet). "
+        summary="the sliders' target, streamed (the platform's pose; the crank-level rig's theta, one or six); omega: the stream filter's bandwidth "
+        "(rad/s) from this target on, left out: the filter keeps its own (host/rules/streamband.py: its range is the filter's integration). "
         "Crank rig: a stopped machine refuses it (its pose is dropped by the stopped tick; rigengine.stream_target); refused while a move or a run is under way (press-then-refuse, known gap)",
     ),
     Verb(

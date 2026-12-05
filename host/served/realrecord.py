@@ -75,14 +75,15 @@ class ServedRecording:
             else:
                 self.events.append(ev)
 
-    def arrived(self, t: float, ask, target: list) -> None:
+    def arrived(self, t: float, ask, target: list, omega: float | None = None) -> None:
         """A stream target as it reached the host (host/session/streamverb.py; link s, the page's command count `ask`: its gaps are the
-        targets the inbox coalesced away, or refused ones). Kept apart from the log's lines, under its own cap (#390: ~60 a second)."""
+        targets the inbox coalesced away, or refused ones; `omega`, the bandwidth it set, None: none). Kept apart from the log's lines,
+        under its own cap (#390: ~60 a second)."""
         with self._tee_lock:
             if len(self.arrivals) >= ARRIVALS_MAX:
                 self.meta["stream_in_dropped"] = self.meta.get("stream_in_dropped", 0) + 1
             else:
-                self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target})
+                self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target, "omega": omega})
 
     def attach(self, host, machine, runner=None, log=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's

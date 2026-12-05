@@ -46,7 +46,7 @@ SCRIPT_CHANNELS = {
         "health": "one G474 HEALTH frame: t, core, leg",
         "sent": "one sent sample of the runner's log: t, q (rad)",
         "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
-        "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg)",
+        "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg), omega (the bandwidth it set, rad/s; null: none)",
     },
 }
 
@@ -93,7 +93,7 @@ def _sent(sent) -> Iterator[dict]:
 def _logs(events) -> Iterator[dict]:
     for ev in [] if events is None else events:
         if ev["kind"] == "stream_in":  # a stream target as it arrived (host/served/realrecord.py arrived): its own type, not a log line
-            yield {"kind": "event", "type": "stream_in", "t": json_safe(ev["t"]), "ask": ev["ask"], "target": json_safe(ev["target"])}
+            yield {"kind": "event", "type": "stream_in", "t": json_safe(ev["t"]), "ask": ev["ask"], "target": json_safe(ev["target"]), "omega": ev.get("omega")}
             continue
         fields = {k: v for k, v in ev.items() if k not in ("t", "kind")}
         yield {"kind": "event", "type": "log", "t": json_safe(ev["t"]), "what": ev["kind"], "fields": json_safe(json.loads(json.dumps(fields, default=str)))}

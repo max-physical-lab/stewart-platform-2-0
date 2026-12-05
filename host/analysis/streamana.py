@@ -5,7 +5,9 @@ ripple and jerk, and how the drives followed.
 
 A tape is a session recording (`rec start|end`, host/served/realsessionrec.py) whose Stream targets are `stream_in` events
 (host/served/realrecord.py arrived). Per tape, one JSON line:
-  arrivals  n, the spacing (ms: median, p95, max) and `ask_gaps` (page commands the host never took: coalesced or refused)
+  arrivals  n, the spacing (ms: median, p95, max), `ask_gaps` (commands the host never took: the inbox coalesced them
+            away; a refused one arrived and is no gap; null: the targets carried no ask) and `omega`
+            (the bandwidths the targets set, rad/s, in order; none: the hub's own)
   ticks     the host loop's spacing (ms: median, p99, max) and how many came a period or more late
   sent      the commanded cranks (deg): the acceleration's ripple (`ripple`), its jerk p99 and the largest acceleration, from SKIP s on
   follow    host/tapes/tapestat.py stat of the drives' reads against the commanded cranks (delay, rms)
@@ -73,7 +75,12 @@ def analyse(path: str | Path) -> dict:
     return {
         "tape": Path(path).name,
         "secs": round(float(t[-1] - t[0]), 3),
-        "arrivals": {"n": int(at.size), "ms_p50_p95_max": _spacing(at, (50, 95, 100)), "ask_gaps": int(np.clip(gaps - 1, 0, None).sum())},
+        "arrivals": {
+            "n": int(at.size),
+            "ms_p50_p95_max": _spacing(at, (50, 95, 100)),
+            "ask_gaps": int(np.clip(gaps - 1, 0, None).sum()) if np.isfinite(ask).any() else None,
+            "omega": list(dict.fromkeys(e["omega"] for e in rec.events if e.get("type") == "stream_in" and e.get("omega") is not None)),
+        },
         "ticks": {"ms_p50_p99_max": _spacing(t, (50, 99, 100)), "late": int((dt > LATE / hz).sum())},
         "sent": {
             "ripple": round(ripple(acc, k0), 2),
@@ -123,7 +130,7 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
 
 
 def main() -> None:
-    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     a.add_argument("tapes", nargs="+")
     a.add_argument("--plot", help="PNG of the first tape's --leg")
     a.add_argument("--leg", type=int, default=0)

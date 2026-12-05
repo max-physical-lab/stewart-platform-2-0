@@ -110,6 +110,7 @@ def frame(live) -> dict:
         script = h.mode.state(h.t) if isinstance(h.mode, ScriptRun) else None
         move = h.mode.state(h.t) if isinstance(h.mode, Go) else None
         board = boardstate.classify(facts(s.machine, isinstance(s.machine, AbsentMachine), st, lost, failed, mode, h.lost))
+        stream = h.mode.state(h.t) if isinstance(h.mode, Stream) else None  # (its filter's bandwidth: what the page's follow knob set, #390)
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -142,7 +143,7 @@ def frame(live) -> dict:
             **blk,
             "target": blk["setpoint"],
             "targetJoints": tj,
-            **hostframe.no_mode(script=script, move=move, certifying=_planning(live), **_walk(live)),
+            **hostframe.no_mode(script=script, move=move, stream=stream, certifying=_planning(live), **_walk(live)),
             "link": json_safe(link),
             "tick": run.jitter(),
             "failed": failed,

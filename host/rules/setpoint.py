@@ -35,20 +35,23 @@ now most of the filter's cost) and the state.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from host.rules import setpoint_kernel as kern
+from host.rules import streamband
 from host.safety.accel import CrankCap
 from host.rules.streamparts import Budget, GravityLimit, Local
 
 from host.rules.setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
-# rad/s: the setpoint's bandwidth, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
-# rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at
-# 60 Hz; peak acceleration held to the room at every ωn): 25 → 50 lag 86 → 46 ms, 1 Hz gain 0.935 → 0.982, a 10 mm step 90 % in
-# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show
-OMEGA = 50.0
-MAX_DT = 0.01  # s
+OMEGA = streamband.OMEGA  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
+# s: the longest gap a tick integrates. A stalled tick is integrated whole (in substeps, at): the filter's time stays the tick's, so the
+# commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
+# streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
+# holds by itself (host/machine/realmachine.py): the stream is over there anyway.
+MAX_DT = 0.25
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured
 # 2 % at 8 ms on a fast stream at x = ±25 mm (W 458 RPM; slower W, less)
@@ -108,15 +111,12 @@ class StreamFilter:
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
         nx, nv = np.empty(6), np.empty(6)
-        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank,
-                  self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
+        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank, self.omega**2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
         self.x, self.v = nx, nv
         return nx.copy()
 
     def at(self, t: float) -> np.ndarray:
         """Advance the shaped setpoint to host time t (s); the pose."""
-        # a long gap (e.g. after a planned move held the setpoint) is not one
-        # explicit-Euler step: the filter is at rest there anyway
         dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
         self._refresh(self.last)
@@ -125,7 +125,12 @@ class StreamFilter:
         if self._packed[0] is not L:
             self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
         x0, v0 = self.x, self.v
-        x = self._step(L.y, dt)
+        # a step spans at most H_MAX/ωn, past which it would ring (streamband.py): a late tick is integrated in as many substeps (MAX_DT),
+        # and the crank cap reads the whole tick, as the guard does (a step shortened instead read 22,873 deg/s² at ωn 224 after one tick
+        # 3 ms late, #390)
+        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))
+        for _ in range(n):
+            x = self._step(L.y, dt / n)
         if self.crank is not None:
             self.x, self.v = self.crank.fit(x0, v0, self.x, self.v, dt)
             x = self.x.copy()

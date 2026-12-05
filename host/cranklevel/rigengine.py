@@ -179,10 +179,10 @@ class Engine:
     def run_after_lock(self, tail: Tail) -> None:
         stopstate.run_after_lock(self, tail)
 
-    def stream_target(self, th, epoch: int) -> None:
+    def stream_target(self, th, epoch: int, omega: float | None = None) -> None:
         """A stream of target thetas (deg: one for every leg, or six): the one stream filter follows it (host/rules/setpoint.py: the velocity and the
         acceleration limited by the rig's budget, host/rules/streamparts.py CrankBudget), a re-target at any time. Refused while a move or a run is
-        under way (the stream is the page's gesture: it takes the legs when they are free)."""
+        under way (the stream is the page's gesture: it takes the legs when they are free). omega: the filter's bandwidth from now (rad/s; None: its own)."""
         if self.ramp_deg is not None or self.run_live():
             raise Refused("a move or a run is under way: stop it first")
         if self.c_deg is None:
@@ -191,6 +191,8 @@ class Engine:
         if self.stream_rad is None:
             self.stream_rad = StreamFilter(CrankBudget(MOVE_PEAK_MAX, accel.A_PLAN), start=np.radians(self.c_deg))
             self.stream_rad.reset(np.radians(self.c_deg))
+        if omega is not None:
+            self.stream_rad.omega = omega
         self.stream_rad.set(target)
         self.installed(epoch)
 

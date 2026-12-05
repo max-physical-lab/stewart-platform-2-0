@@ -2,6 +2,7 @@
 
     uv run python -m host.analysis.streamreplay --tape TAPE [--hub sim|emu:<port>|real|URL] [--name N] [--hold S]
     uv run python -m host.analysis.streamreplay --synth smooth|flick [--sender drag60|slider30] [--seed N] [--secs S] [--hub …]
+    … [--omega W]   the stream filter's bandwidth (rad/s, host/rules/streamband.py) sent with every target; left out: the hub's own
 
 `--tape`: the stream_in targets of a session recording (host/analysis/streamana.py arrivals), sent at their recorded spacing.
 `--synth`: a hand (`hand`: smooth sines, or 15 mm flicks with rests) as the page would send it (`sends`: drag once per frame, or a slider
@@ -65,15 +66,18 @@ def from_tape(path: str) -> tuple[np.ndarray, np.ndarray]:
     return t - t[0], tgt
 
 
-def play(c, t: np.ndarray, targets: np.ndarray, name: str, hold: float = 1.0) -> dict:
-    """Under `rec start name`: each target sent as a `stream` command at its time (s from now), then `hold` s, then `rec end`."""
+def play(c, t: np.ndarray, targets: np.ndarray, name: str, hold: float = 1.0, omega: float | None = None) -> dict:
+    """Under `rec start name`: each target sent as a `stream` command at its time (s from now; with `omega`, rad/s), then `hold` s, then
+    `rec end`."""
+    extra = {} if omega is None else {"omega": float(omega)}  # (each with `ask`, counted from 1 as the page counts its commands: the
+    # host's stream_in keeps it, so streamana's ask_gaps counts what the inbox coalesced; host/client/api.py send adds none)
     c.command({"type": "rec", "action": "start", "name": name})
     t0 = time.perf_counter()
     try:
-        for when, tgt in zip(t, targets, strict=True):
+        for ask, (when, tgt) in enumerate(zip(t, targets, strict=True), 1):
             while (left := t0 + float(when) - time.perf_counter()) > 0:
-                time.sleep(min(left, 0.002) if left > 0.004 else 0)
-            c.send({"type": "stream", "target": [float(v) for v in tgt]})
+                time.sleep(left - 0.001 if left > 0.002 else 0)  # (asleep to 1 ms before, then a short spin)
+            c.send({"type": "stream", "target": [float(v) for v in tgt], "ask": ask, **extra})
         time.sleep(hold)
     finally:
         c.command({"type": "rec", "action": "end"})
@@ -82,7 +86,7 @@ def play(c, t: np.ndarray, targets: np.ndarray, name: str, hold: float = 1.0) ->
 
 
 def main() -> None:
-    a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    a = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     src = a.add_mutually_exclusive_group(required=True)
     src.add_argument("--tape")
     src.add_argument("--synth", choices=("smooth", "flick"))
@@ -92,6 +96,7 @@ def main() -> None:
     a.add_argument("--hub", default="sim")
     a.add_argument("--name")
     a.add_argument("--hold", type=float, default=1.0)
+    a.add_argument("--omega", type=float)
     ns = a.parse_args()
     c = hc.Client(hub_url(ns.hub))
     try:
@@ -104,8 +109,8 @@ def main() -> None:
             rng = np.random.default_rng(ns.seed)
             t = sends(ns.sender, ns.secs, rng)
             targets = np.asarray(c.hello()["home"], float) + hand(ns.synth, t, ns.seed)
-        name = ns.name or f"stream-{Path(ns.tape).name.split('.')[0] if ns.tape else f'{ns.synth}-{ns.sender}-{ns.seed}'}-{time.strftime('%m%d-%H%M%S')}"
-        print(json.dumps(play(c, t, targets, name, ns.hold)))
+        name = ns.name or f"stream-{Path(ns.tape).name.split('.')[0] if ns.tape else f'{ns.synth}-{ns.sender}-{ns.seed}'}{'' if ns.omega is None else f'-w{ns.omega:g}'}-{time.strftime('%m%d-%H%M%S')}"
+        print(json.dumps(play(c, t, targets, name, ns.hold, ns.omega)))
     finally:
         c.close()
 
