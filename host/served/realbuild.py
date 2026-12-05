@@ -13,6 +13,7 @@ from host.contract import verbs
 from host.base import progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict
+from ..link.linkio import LinkError
 from . import realwarm
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
@@ -130,9 +131,11 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
             raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
         s = Session.opened(spec, opening)
-    except BaseException:
+    except BaseException as e:
         if token is not None:
             CalStore().release_serial(token)
+        if isinstance(e, LinkError):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
+            return absent(spec, opening, emit, lease, str(e))  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)
         raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does

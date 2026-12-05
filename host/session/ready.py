@@ -25,7 +25,7 @@ def missing(st: Status, enc, lost: str | None) -> list[str]:
         out.append(f"the link ({lost})")
     bad = [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
     if bad:
-        out.append(f"legs {bad} (no valid encoder read)")
+        out.append(f"legs {bad} (no valid encoder read: is the motor power on?)")
     if enc is None:
         out.append("the clock map (no status ingested by the host yet)")
     elif np.abs(enc.qd).max() > REST:
