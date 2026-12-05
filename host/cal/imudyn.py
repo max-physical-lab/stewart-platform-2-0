@@ -15,8 +15,11 @@ mapped time):
     gyro   w(t) = k_g ⊙ (A_gᵀ ω(t − τ)) + b_g
     accel  f(t) = k_a ⊙ (A_aᵀ [Rᵀ (ä/g0 + v) + (α × r + ω × (ω × r))/g0]) (t − τ) + b_a,   v = rotvec([lx, ly, 0]) e_z
 with ω, α the plate's rate and its derivative (body), ä the plate origin's acceleration (base), R its attitude, r the IMU's place on
-the plate (mm) and v the true vertical in the base's frame. The gyro alone fixes A_g whole (rates turn about every axis, unlike
-gravity); A_a is fitted on its own and their angle checks both (one die: they agree to the chip's cross-axis error, ~1-2°).
+the plate (mm) and v the true vertical in the base's frame. The gyro fixes A_g only about the axes the motion turns: a
+record that turns about one axis (12-05 c1205h, c1205i: rates 25 : 1.4 : 0.9 °/s rms) leaves the turn about that axis and the other
+axes' k free, and a free fit took them to 0.19 and 2.09 and the mount 34-42° off the CAD's. So the fit starts from what is known: the
+CAD's frame within ROT_TOL and the datasheet's k within KG_TOL, each a prior term (MAP), the data weighed by its own residual; what the
+motion does not excite stays at the prior, and its posterior sd says so (`GyroFit.sd`, against the tolerance). A_a = A_g (one die).
 
 The encoders' side is differentiated: it is smoothed (a Savitzky-Golay window `win`), and the IMU's side by the same window so that
 both carry the same low-pass. Times: the IMU's stamps are the ESP's clock (unwrapped: `unwrap`), mapped to the host's by the least
@@ -155,12 +158,7 @@ class GyroFit:
     rms: float  # rad/s residual
     corr: float  # the |rate| cross-correlation's peak (how alike the two are, before any fit)
     n: int
-
-
-def _kabsch(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """A with b ≈ a A (rows): the rotation that best turns the plate's rates into the sensor's."""
-    r, _ = Rotation.align_vectors(b, a)  # b = r.apply(a) = a rᵀ: A = rᵀ
-    return r.as_matrix().T
+    sd: dict  # posterior sd: tau s, rot rad (about the CAD frame's axes: near ROT_TOL = not excited), k (near KG_TOL = not excited), b rad/s
 
 
 def _inner(m: Motion, t: np.ndarray, span: float) -> np.ndarray:
@@ -168,9 +166,32 @@ def _inner(m: Motion, t: np.ndarray, span: float) -> np.ndarray:
     return (m.t - span > t[0] + m.win) & (m.t + span < t[-1] - m.win)
 
 
-def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, span: float = 0.5) -> GyroFit:
-    """The gyro against the encoders' rates: τ from the cross-correlation of the two |rates| (invariant to the mount), A from Kabsch,
-    then all of τ, A, k, b by least squares. `t` (host s, mapped), `w` (n, 3) rad/s raw; `span` s: the τ searched either way."""
+def corr_len(e: np.ndarray) -> float:
+    """Samples per independent one in the residual `e` (n, k): its integrated autocorrelation time (1 + 2 Σ ρ, summed to the first ρ ≤ 0),
+    the largest of its columns. A residual the model leaves (the plate's backlash and flex the FK does not have) keeps its sign for
+    the motion's own period, seconds: counted as white, it would outweigh any prior (12-05 c1205h: 2.3 °/s of it against 1.4 °/s of motion)."""
+    out = 1.0
+    for x in np.asarray(e, float).T:
+        x = x - x.mean()
+        n = len(x)
+        f = np.fft.rfft(x, 2 * n)
+        ac = np.fft.irfft(f * np.conj(f))[:n]
+        if ac[0] <= 0:
+            continue
+        rho = ac / ac[0]
+        neg = np.flatnonzero(rho <= 0)
+        out = max(out, 1.0 + 2.0 * float(rho[1 : neg[0] if len(neg) else n].sum()))
+    return out
+
+
+ROT_TOL = np.radians(5.0)  # the module on the plate, placed and screwed by hand: the CAD's frame within this (1 σ)
+KG_TOL = 0.03  # the gyro's sensitivity, its tolerance (MPU-6500 datasheet: ±3%)
+
+
+def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:
+    """The gyro against the encoders' rates: τ from the cross-correlation of the two |rates| (invariant to the mount), then τ, the mount
+    (A0, the CAD's frame, turned by a rotvec), k and b by MAP: the data's residual over its own rms, one sample per smoothing window
+    (the residuals' correlation), and the priors' terms. `t` (host s, mapped), `w` (n, 3) rad/s raw; `span` s: the τ searched either way."""
     t, w = np.asarray(t, float), np.asarray(w, float)
     keep = _inner(m, t, span)
     fw = m.filt(m.w)[keep]
@@ -188,16 +209,29 @@ def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, span: float = 0.5) -> Gyro
     if 0 < i < len(c) - 1:  # (a parabola through the peak: sub-ms)
         den = c[i - 1] - 2 * c[i] + c[i + 1]
         tau0 += 0.5 * 1e-3 * (c[i - 1] - c[i + 1]) / den if den < 0 else 0.0
-    A = _kabsch(fw, m.data(t, w, tau0)[keep] - b0)
+    A0 = np.asarray(A0, float)
 
-    def resid(p):
+    def data(p):
         tau, rv, k, b = p[0], p[1:4], p[4:7], p[7:10]
-        return (k * (fw @ (A @ Rotation.from_rotvec(rv).as_matrix())) + b - m.data(t, w, tau)[keep]).ravel()
+        return (k * (fw @ (A0 @ Rotation.from_rotvec(rv).as_matrix())) + b - m.data(t, w, tau)[keep]).ravel()
+
+    def resid(p, s):
+        return np.concatenate([data(p) / s, p[1:4] / ROT_TOL, (p[4:7] - 1.0) / KG_TOL])
 
     p0 = np.concatenate([[tau0], np.zeros(3), np.ones(3), b0])
-    r = least_squares(resid, p0, x_scale=np.concatenate([[1e-3], [1e-2] * 3, [1e-2] * 3, [1e-2] * 3]))
-    Af = A @ Rotation.from_rotvec(r.x[1:4]).as_matrix()
-    return GyroFit(float(r.x[0]), Af, r.x[4:7], r.x[7:10], float(np.sqrt(np.mean(r.fun**2))), float(c[i]), int(keep.sum()))
+    xs = np.concatenate([[1e-3], [1e-2] * 3, [1e-2] * 3, [1e-2] * 3])
+    r = least_squares(lambda p: resid(p, 1.0), p0, x_scale=xs)  # (a first pass, the priors near weightless: what the data alone leaves)
+    for _ in range(2):  # (then the data weighed by the residual it leaves, counted by its correlation: a weight from a fit that held the mount would carry the mount's error)
+        e = data(r.x)
+        s = float(np.sqrt(np.mean(e**2)) * np.sqrt(max(m.win / m.dt, corr_len(e.reshape(-1, 3)))))
+        r = least_squares(lambda p, s=s: resid(p, s), r.x, x_scale=xs)
+    try:
+        sd = np.sqrt(np.clip(np.diag(np.linalg.inv(np.asarray(r.jac).T @ np.asarray(r.jac))), 0, None))
+    except np.linalg.LinAlgError:
+        sd = np.full(10, np.nan)
+    Af = A0 @ Rotation.from_rotvec(r.x[1:4]).as_matrix()
+    rms = float(np.sqrt(np.mean(data(r.x) ** 2)))
+    return GyroFit(float(r.x[0]), Af, r.x[4:7], r.x[7:10], rms, float(c[i]), int(keep.sum()), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]})
 
 
 @dataclass(frozen=True)

@@ -123,13 +123,13 @@ def analyse(d: Path) -> dict:
     t = D.host_times(imu["stamp"], imu["arrive"])
     ms = [tape_motion(ik, Path(r["tape"])) for r in map(json.loads, (d / "motions.jsonl").read_text().splitlines())]
     mount = IM.plate_frame(rig=rig)
-    g0 = max((D.fit_gyro(m, t, imu["w"]) for m in ms), key=lambda g: g.corr * g.n)
+    A_cad = IM.candidates(mount)[IM.FRAME]  # (the bench's frame, 12-04: the gyro fit's prior)
+    g0 = max((D.fit_gyro(m, t, imu["w"], A_cad) for m in ms), key=lambda g: g.corr * g.n)
     try:
         vb, values = GS.board(hdr["store"], rig)
     except Exception:  # noqa: BLE001 no board model stored: the holds' camera tilts are left out
         vb = values = None
     R_h, f_h, R_cam, spans = hold_data(ik, d, imu, t, g0.tau, vb, values)
-    A_cad = IM.candidates(mount)[IM.pick(IM.candidates(mount), np.einsum("nji,j->ni", R_h, D.EZ), f_h)[0]] if len(R_h) else None
     doc = RP.summary(ms, t, imu["w"], imu["f"], R_h, f_h, mount.r, A_cad, spans, cfg.gyro_bw_hz)
     fits = doc.pop("_fits", None)
     if fits is not None:
@@ -153,7 +153,7 @@ def synthetic(secs: float) -> dict:
     t = D.host_times(rec["stamp"], rec["arrive"])
     m = D.motion(rec["enc_t"], rec["enc_pose"])
     sp = D.holds(m)
-    g = D.fit_gyro(m, t, rec["w"])
+    g = D.fit_gyro(m, t, rec["w"], IM.candidates(mount)[0])
     R, fm = D.hold_means(m, t, rec["f"], g.tau, sp)
     doc = RP.summary([m], t, rec["w"], rec["f"], R, fm, mount.r, IM.candidates(mount)[0], sp)
     doc.pop("_fits", None)

@@ -30,7 +30,7 @@ def campaign(mount):
     t = D.host_times(rec["stamp"], rec["arrive"])
     m = D.motion(rec["enc_t"], rec["enc_pose"])
     sp = D.holds(m)
-    g = D.fit_gyro(m, t, rec["w"])
+    g = D.fit_gyro(m, t, rec["w"], IM.candidates(mount)[0])
     R, fm = D.hold_means(m, t, rec["f"], g.tau, sp)
     doc = RP.summary([m], t, rec["w"], rec["f"], R, fm, mount.r, IM.candidates(mount)[0], sp)
     return tr, rec, t, doc
@@ -83,6 +83,22 @@ def test_the_gyro_gives_the_lag_the_mount_its_sensitivity_and_bias(campaign):
     assert D.angle(np.array(doc["gyro"]["A"]), tr.A) < np.radians(0.05)
     assert np.array(g["k"]) == pytest.approx(tr.kg, abs=3e-3)
     assert np.array(g["bias_dps"]) == pytest.approx(np.degrees(tr.bg), abs=0.02)
+
+
+def test_a_one_axis_motion_leaves_the_other_turns_at_the_prior_and_says_so(mount):
+    """The bench's 12-05 records rolled only (rates 25 : 1.4 : 0.9 °/s): a free fit took k to 0.19 and 2.09 and the mount 34-42° off. With
+    the priors, k stays in the datasheet's band, the mount near the CAD's, and the turns the roll leaves free report their prior's sd."""
+    A0 = IM.candidates(mount)[0]
+    tr = S.Truth(A=A0 @ Rotation.from_rotvec(np.radians([1.5, -2.0, 1.0])).as_matrix(), r=mount.r)
+    rec = S.record(tr, secs=40, moves=(0, 0, 0, 1, 0, 0))  # (roll only, holds and waves: a c1205 chirp record)
+    t = D.host_times(rec["stamp"], rec["arrive"])
+    m = D.motion(rec["enc_t"], rec["enc_pose"])
+    g = D.fit_gyro(m, t, rec["w"], A0)
+    assert np.abs(g.k - 1).max() < 2 * D.KG_TOL and D.angle(g.A, A0) < 2 * D.ROT_TOL
+    pinned = np.asarray(g.sd["rot"]) < 0.5 * D.ROT_TOL
+    assert pinned.sum() == 2  # (a roll pins the two turns that would tilt the roll axis in the sensor's frame; the turn about it stays free)
+    u = np.array([1.0, 0, 0])  # (what one axis's turning does fix: the gyro's reading of it, k ⊙ Aᵀu, the roll axis lying between the sensor's y and z)
+    assert g.k * (g.A.T @ u) == pytest.approx(tr.kg * (tr.A.T @ u), abs=3e-3)
 
 
 def test_the_holds_give_level_sensitivity_and_bias_the_motion_the_lever_arm(campaign):

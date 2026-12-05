@@ -79,17 +79,28 @@ def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float =
     return {"holds": len(gd), "rate_hz": 1 / dt, "gyro_dps_rthz": np.degrees(g).tolist(), "accel_ug_rthz": (a * 1e6).tolist(), "tilt_1s_deg": float(np.degrees(np.sqrt(np.mean(a**2)) / np.sqrt(2.0)))}
 
 
-def _fits(m: D.Motion, t, w) -> tuple[D.GyroFit, dict]:
-    g = D.fit_gyro(m, t, w)
-    return g, {"tau_ms": g.tau * 1e3, "corr": g.corr, "k": g.k.tolist(), "bias_dps": np.degrees(g.b).tolist(), "rms_dps": float(np.degrees(g.rms)), "n": g.n}
+def _fits(m: D.Motion, t, w, A0) -> tuple[D.GyroFit, dict]:
+    g = D.fit_gyro(m, t, w, A0)
+    sd = g.sd
+    return g, {
+        "tau_ms": g.tau * 1e3,
+        "corr": g.corr,
+        "k": g.k.tolist(),
+        "k_sd": np.asarray(sd["k"]).tolist(),
+        "rot_sd_deg": np.degrees(sd["rot"]).tolist(),
+        "excited": [bool(x) for x in (np.asarray(sd["rot"]) < 0.5 * D.ROT_TOL)],  # (a turn the data pins to under half its prior)
+        "bias_dps": np.degrees(g.b).tolist(),
+        "rms_dps": float(np.degrees(g.rms)),
+        "n": g.n,
+    }
 
 
-def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad=None, spans: list | None = None, gyro_bw: float | None = None) -> dict:
+def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad: np.ndarray, spans: list | None = None, gyro_bw: float | None = None) -> dict:
     """One campaign's identification: the IMU's mapped times `t`, its rate `w` (rad/s) and specific force `f` (g); the encoders'
     `motions` (each a record of its own); the holds' attitudes `R_h` and the IMU's means there `f_h`; the CAD's lever arm `r_cad` (mm,
-    the start) and nominal frame `A_cad`; `spans` the holds' (start, end) host s for the noise floor, `gyro_bw` its gyro filter's Hz. Each motion is fitted on its
+    the start) and frame `A_cad` (the gyro fit's prior); `spans` the holds' (start, end) host s for the noise floor, `gyro_bw` its gyro filter's Hz. Each motion is fitted on its
     own: their spread is the identification's own uncertainty, not a covariance's."""
-    gs = [_fits(m, t, w) for m in motions]
+    gs = [_fits(m, t, w, A_cad) for m in motions]
     best = int(np.argmax([g.corr * g.n for g, _ in gs]))
     g = gs[best][0]
     doc: dict = {
@@ -98,7 +109,7 @@ def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, 
             "best": best,
             "A": g.A.tolist(),
             "mount_spread_deg": float(max(np.degrees(D.angle(g.A, h.A)) for h, _ in gs)),
-            **({"vs_cad_deg": float(np.degrees(D.angle(g.A, A_cad)))} if A_cad is not None else {}),
+            "vs_cad_deg": float(np.degrees(D.angle(g.A, A_cad))),
         },
         "response": [response(m, t, w, h) for m, (h, _) in zip(motions, gs, strict=True)],
         "holds": len(R_h),
