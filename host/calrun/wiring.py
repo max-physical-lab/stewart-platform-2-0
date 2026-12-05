@@ -283,7 +283,7 @@ def check(machine, calib, wait, seconds: float = WINDOW_S, polls: int = POLLS, l
 
 
 # The lines the motion tier (ident/wiring_motion.py) resolves: a landing line ("ID k (leg i) at landing") that fails while its drive's own
-# line passes (a swap: the drive answers, from the wrong leg), and the encoders' stillness. A failing line of any other name is a fact that
+# line passes (a swap: the drive answers, from the wrong leg; or a plate off its blocks), and the encoders' stillness: the camera decides which. A failing line of any other name is a fact that
 # makes a move unsafe or meaningless, so the motion tier refuses (one owner: this module; the motion tier imports it).
 LANDING_SUFFIX = " at landing"
 RESOLVED_BY_MOTION = ("encoders still",)

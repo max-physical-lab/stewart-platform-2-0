@@ -33,6 +33,7 @@ from host.calrun.calrecord import CAM_DWELL, CAM_MOVE
 from host.calrun.wiring import LANDING_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
+from host.base.refused import Refused
 from host.served import realrecord
 
 PASS, FAIL, REFUSED = 0, 1, 2
@@ -43,8 +44,9 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
     """The lines of one analysed probe (analyse_legmap_probe's values) against the calibration's legmap (1-based IDs, leg order).
 
     A leg passes when its command moves that leg (leg_of_address[i] == i) with sign +1. A command that moved another leg j names the two
-    IDs as swapped; a sign -1 names the ID that turns its leg the wrong way. The margin and the board-in-view checks are lines of their own."""
-    lines = [line(c.name, c.ok, c.value, c.limit, c.note, warn=c.warn) for c in checks if c.name.startswith("board in view")]
+    IDs as swapped; a sign -1 names the ID that turns its leg the wrong way. Every check of the analysis (the board in view, the margin,
+    each command matching its leg's camera change) is a line of its own: a probe the camera does not explain passes no leg."""
+    lines = [line(c.name, c.ok, c.value, c.limit, c.note, warn=c.warn) for c in checks]
     legs, signs = values.get("leg_of_address"), values.get("sign_of_address")
     if legs is None or signs is None:
         return lines + [line("probe analysed", False, "no legmap", "the probe's six legs", "the probe did not separate the legs: board in view? re-run")]
@@ -59,6 +61,8 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
             lines.append(line(name, False, "sign -1", "sign +1", f"ID {ident} turns leg {i} the wrong way: the motor's phase wiring or the calibration's sign"))
         else:
             lines.append(line(name, True, "moves its leg, sign +1", "moves its leg, sign +1"))
+    if any("(margin)" in c.name for c in checks):  # (the analysis' own margin line stands)
+        return lines
     margin = float(values.get("margin", 0.0))
     lines.append(line("probe margin", margin >= legmap_pose.MARGIN_MIN, f"{margin:.2f}", f">= {legmap_pose.MARGIN_MIN}", "the probe did not separate the legs: board in view? re-run"))
     return lines
@@ -91,6 +95,26 @@ def _log(path: Path, what: str) -> None:
         f.write(f"{time.strftime('%H:%M:%S')} {what}\n")
 
 
+ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError)  # what a hub's verb or frame raises
+RELEASE_TRIES = 3  # a refused or unconfirmed release is asked again (a crank still settling refuses it); then the run FAILs, saying so
+
+
+def _release(cl, log: Path) -> dict:
+    """Release the drives and see the machine off; never raises (it runs in a finally, after whatever ended the probe). Its line."""
+    why = ""
+    for k in range(RELEASE_TRIES):
+        _log(log, f"release (try {k + 1})")
+        try:
+            cl.power("release", 30.0)
+            if cl.wait_for(lambda f: f["host"]["power"]["state"] == "off", 10.0):
+                return line("released", True, "off", "off")
+            why = f"state {cl.frame()['host']['power']['state']}"
+        except ERRORS as e:  # (a refusal, a timeout, a closed link: each is asked again)
+            why = f"{type(e).__name__}: {e}"
+    _log(log, f"release NOT confirmed: {why}")
+    return line("released", False, why, "off", "the drives may still be on: Stop or release from the page, then look at the machine")
+
+
 def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
     """The motion tier against the hub at `url`: (lines, exit code). Writes only under `out` (the collected probe and energized.log)."""
     from ident.ctx import Ctx  # lazy: the analysis loads the camera and the IK
@@ -101,7 +125,9 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
     cl = hc.Client(url, timeout=timeout, who="wiring-motion")
     try:
         no_motion = _doc(cl.ask({"type": "cal", "action": "wiring"}, timeout=30.0))
-        blocking, carried = gate(no_motion.get("lines", []))
+        if not isinstance(no_motion.get("lines"), list):  # (fail closed: no lines is no check)
+            return [line("no-motion check", False, "no lines", "the cal wiring lines", "the hub's cal wiring answered no lines")], REFUSED
+        blocking, carried = gate(no_motion["lines"])
         if blocking:
             return blocking + [line("refused", False, "not moved", "no line that makes a move unsafe fails", "fix the failing lines above, then run again")], REFUSED
         status = _doc(cl.ask({"type": "cal", "action": "status"}))
@@ -109,26 +135,31 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
         if legmap is None:
             return [line("calibration legmap", False, "none", "a legmap in the calibration file", "run the bring-up step that writes it")], REFUSED
         name = f"{TAPE}_{uuid.uuid4().hex[:8]}"
+        probe = legmap_pose.probe_pose(_ik(), HOME, legmap_pose.SIGMA_RAD)  # (before the claim: a pose it cannot reach refuses, nothing moved)
+        offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
         cl.claim()
         if not cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60.0):
             return [line("power", False, cl.frame().get("power_can"), "enable allowed", "the hub refuses Enable: see the frame's power_can")], REFUSED
-        enabled = False
+        # from the enable on, the drives may be on: every way out (a refusal, a timeout, Ctrl-C) goes through the release, which never
+        # raises; a failure after the enable is a FAIL of this run (something may have moved), not a refusal
+        failed: dict | None = None
         try:
             _log(log, "enable (one probe pose, camera on)")
             cl.power("enable", 30.0)
-            enabled = True
-            probe = legmap_pose.probe_pose(_ik(), HOME, legmap_pose.SIGMA_RAD)
-            offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
             _log(log, f"record {name} (pose-hold, {len(offsets)} poses)")
             cl.record(name, "pose-hold", poses=offsets, dwell=CAM_DWELL, move=CAM_MOVE)
-            cl.wait_recorded(name, 180.0)
+            ended = cl.wait_recorded(name, 180.0).get("ended")
+            if ended != "done":
+                failed = line("probe ran to its end", False, ended, "done", "the probe was cut short (a Stop, a refusal): its tape is not analysed")
+        except ERRORS as e:
+            failed = line("probe ran to its end", False, f"{type(e).__name__}: {e}", "done", "the probe did not complete: see energized.log")
         finally:
-            if enabled:
-                _log(log, "release (back at home)")
-                cl.power("release", 30.0)
+            released = _release(cl, log)
+        if failed is not None or not released["ok"]:
+            return carried + [x for x in (failed, released) if x is not None], FAIL
         npz = calmarks.collect_holds(str(realrecord.tape_path(name)), out / f"{name}.npz")
         o = analyse_legmap_probe(Ctx(dir=out, mode="real", cal=None), npz)  # type: ignore[arg-type]  # cal=None: no calibration read here
-        lines = carried + compare(o.values, legmap, o.checks)
+        lines = carried + [released] + compare(o.values, legmap, o.checks)
         after = _doc(cl.ask({"type": "cal", "action": "status"})).get("rev")
         lines.append(line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing"))
     finally:
@@ -158,7 +189,7 @@ def main(argv=None) -> int:
     out = ns.out or Path(tempfile.mkdtemp(prefix="wiring-motion-"))
     try:
         lines, code = run(hub_url(ns.hub), out, ns.timeout)
-    except (ConnectionError, TimeoutError, RuntimeError) as e:
+    except (ConnectionError, TimeoutError, RuntimeError, Refused, ValueError) as e:  # (raised before the enable: run turns any after it into a FAIL)
         print(f"refused: {e}", file=sys.stderr)
         return REFUSED
     _show(lines)
