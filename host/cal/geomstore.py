@@ -84,7 +84,7 @@ def board(doc: dict, rig: dict, target=None):
 
 def seed_place(vb, p: dict, poses, obs) -> tuple[np.ndarray, float]:
     """(place [x, y mm, yaw deg], px rms): the board's placement that best explains stills at known plate poses (`poses`, mm/deg, from
-    the encoders; `obs`: (ids, raw px) each), the camera held, from each of the plate's flats (boardstore.FLATS: a turn of 120° is a local minimum of the others)."""
+    the encoders; `obs`: (ids, raw px) each), the camera held, from each of the plate's flats (boardstore.FLATS: a guard only; 12-05 synthetic stills, home alone, converged from 0° to ±120°)."""
     from scipy.optimize import least_squares  # lazy: defers scipy
 
     from host.cal.boardstore import FLATS  # lazy: defers cv2

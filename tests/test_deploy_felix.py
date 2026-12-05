@@ -141,7 +141,7 @@ def test_a_deploy_that_answers_goes_live(tmp_path, svc):
     r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
     assert os.readlink(deploys / svc) == f"sp2-{sha12}"
-    assert log_lines(tmp_path)[-1]["phase"] == "live"
+    assert [x["phase"] for x in log_lines(tmp_path) if x["phase"] in ("live", "camd")][0] == "live"  # (a real deploy then logs camd's restart, #368)
 
 
 @pytest.mark.parametrize("svc", ["sim", "real", "camd"])
@@ -180,3 +180,16 @@ def test_build_assets_starts_the_build_in_the_background_and_switches_nothing(tm
     assert not (deploys / svc).exists() and "kickstart" not in (tmp_path / "calls").read_text()
     assert log_lines(tmp_path)[-1]["phase"] == "building"
     assert (tmp_path / "state/logs" / f"assets-{sha12}.log").exists()
+
+
+def test_a_real_deploy_restarts_camd_and_waits_for_its_new_sha(tmp_path):
+    """#368: camd runs ~/deploy/real's code from its Terminal loop, which restarts it only when it exits; a REAL deploy ends the running
+    camd and waits for /status to answer the deploy's sha (12-05: camd kept tracking the old board, 0 corners, until killed by hand)."""
+    pid = int(subprocess.run(["sh", "-c", "sleep 60 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True, check=True).stdout)  # (detached: no zombie)
+    try:
+        r, _, sha12 = felix_deploy(tmp_path, svc="real", answers=True, camd_pid=pid)
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert f"camd: restarted at {sha12}" in r.stdout and subprocess.run(["kill", "-0", str(pid)], capture_output=True).returncode != 0
+        assert [x["restarted"] for x in log_lines(tmp_path) if x["phase"] == "camd"] == [True]
+    finally:
+        subprocess.run(["kill", str(pid)], capture_output=True)

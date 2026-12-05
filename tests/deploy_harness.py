@@ -78,11 +78,13 @@ def felix_deploy(
     args: tuple[str, ...] = (),
     reject_push: bool = False,
     prev_answers: bool = False,
+    camd_pid: int | None = None,
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh <svc> <HEAD> *args in a sandbox: a repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the stale-assets check answers fresh_rc; `dirty` leaves a stray file in the staged checkout), launchctl
     (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on the path the service's probe names:
-    the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
+    the sim hub's /api/deploy and the poll both; camd's /status only, so a camd poll of /api/deploy finds nothing). `camd_pid`: a REAL deploy's
+    camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls."""
     git = ("git", "-c", "user.name=t", "-c", "user.email=t@t")
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
@@ -118,15 +120,16 @@ def felix_deploy(
     # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
     new_ans = f"'{answer}'" if answer else "''"
     prev_ans = f'"$(git -C "{deploys}/$cur" rev-parse --short=12 HEAD)"' if prev_answers else "''"
+    camd = f'case "$*" in *":8751/status"*) kill -0 {camd_pid} 2>/dev/null && exit 7; echo \'{{"sha": "{sha12}"}}\'; exit 0;; esac\n' if camd_pid else ""
     curl = (
-        f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
+        camd + f'case "$*" in *"{probe}"*) ;; *) exit 7;; esac\n'
         f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
         f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans};; esac\n'
         'test -n "$s" || exit 7\n'
         'echo "{\\"sha\\": \\"$s\\"}"'
     )
     env = {
-        **shims(tmp, uv=uv, launchctl=lc, curl=curl),
+        **shims(tmp, uv=uv, launchctl=lc, curl=curl, **({"lsof": f"echo {camd_pid}"} if camd_pid else {})),
         "HOME": str(tmp),
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),
