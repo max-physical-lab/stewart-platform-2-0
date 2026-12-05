@@ -22,11 +22,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from host.base.rate import HOST_HZ  # noqa: E402
-from host.rules import streambudget  # noqa: E402
-from host.safety.accel import A_PLAN  # noqa: E402
-from kin.crank import CrankIK  # noqa: E402
-from space.scene import ASSETS  # noqa: E402
+from host.base.rate import HOST_HZ
+from host.rules import streambudget
+from host.safety.accel import A_PLAN
+from kin.crank import CrankIK
+from space.scene import ASSETS
 
 SECS = 6.0
 OMEGAS = (25.0, 50.0, 80.0)
@@ -62,7 +62,7 @@ def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int) -
     rng = np.random.default_rng(seed)
     n = int(SECS * HOST_HZ)
     tt = (np.arange(n) + 1) / HOST_HZ
-    hand_at = lambda ts: hand(kind, np.asarray(ts, float), np.random.default_rng(seed + 1000))  # noqa: E731 (one hand per seed)
+    hand_at = lambda ts: hand(kind, np.asarray(ts, float), np.random.default_rng(seed + 1000))
     H = hand_at(tt)
     f = streambudget.stream_filter(rig, HOST_HZ, home)
     f.omega = omega
@@ -101,11 +101,20 @@ def run(rig, home, kind: str, sender: str, cond: str, omega: float, seed: int) -
     lags = np.arange(0, int(0.15 * HOST_HZ))
     errs = [np.sqrt(np.mean((ex[L:] - H[: n - L, 0]) ** 2)) for L in lags]
     best = int(np.argmin(errs))
-    return {"hand": kind, "sender": sender, "cond": cond, "omega": omega, "seed": seed,
-            "ripple_rms": float(np.sqrt(np.mean(ripple**2))), "jerk_p99": float(np.percentile(np.abs(jerk), 99)),
-            "jerk_max": float(np.abs(jerk).max()), "acc_max": float(np.abs(acc).max()),
-            "near_cap": float(np.mean(np.abs(acc).max(axis=1) > 0.9 * A_PLAN)),
-            "lag_ms": best / HOST_HZ * 1e3, "err_rms_mm": float(errs[best])}
+    return {
+        "hand": kind,
+        "sender": sender,
+        "cond": cond,
+        "omega": omega,
+        "seed": seed,
+        "ripple_rms": float(np.sqrt(np.mean(ripple**2))),
+        "jerk_p99": float(np.percentile(np.abs(jerk), 99)),
+        "jerk_max": float(np.abs(jerk).max()),
+        "acc_max": float(np.abs(acc).max()),
+        "near_cap": float(np.mean(np.abs(acc).max(axis=1) > 0.9 * A_PLAN)),
+        "lag_ms": best / HOST_HZ * 1e3,
+        "err_rms_mm": float(errs[best]),
+    }
 
 
 def main() -> None:
@@ -115,7 +124,7 @@ def main() -> None:
     with out.open("w") as fh:
         for kind in ("smooth", "flick"):
             for sender in SENDERS:
-                for cond in (("raw",) if sender == "tick" else CONDS):
+                for cond in ("raw",) if sender == "tick" else CONDS:
                     for omega in OMEGAS:
                         for seed in (1, 2):
                             r = run(rig, home, kind, sender, cond, omega, seed)
