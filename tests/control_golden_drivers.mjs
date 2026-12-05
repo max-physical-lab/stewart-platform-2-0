@@ -359,7 +359,7 @@ export const drivers = {
   'power.stop': () => powerDriver('on', ON, (r) => click(r, 'E-stop')),
   'power.clear': () => powerDriver('fault', { ...ON, clear: null }, (r) => click(r, 'Clear')),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
-  'power.landing': () => powerDriver('on', ON, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
+  'power.landing': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
 
   'script.run': () => {
     const { link, wire } = line();

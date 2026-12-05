@@ -307,8 +307,7 @@ test('Confirm landing on an on machine stays locked: the card repaints without u
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
   c.hello(HELLO);
-  c.failed('no last_q: the host has no reference'); // shows the landing row
-  c.frame(P('on'), ON);
+  c.frame(P('on'), ON); // (on: no hold is drawn, the row is hidden; its button's lock is the gate's alone)
   const land = byLabel(c.root, 'Confirm landing');
   assert.equal(locked(land), true, 'locked by the gate at creation');
   c.gate(null); // the card's own reasons clear: the paint must not unlock the landing button

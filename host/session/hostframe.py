@@ -1,7 +1,7 @@
 """What a hello and a frame say of the machine itself, for any session that has a Host: the served one's
 (host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
 
-- `block(h, st)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
+- `block(h, st, held)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/session/host.py);
 - `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance,
   moveLimits from `move_limits()`);

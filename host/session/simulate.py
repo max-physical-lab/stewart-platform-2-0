@@ -73,17 +73,31 @@ def run(name: str, spaces: dict | None = None) -> dict:
         # s into the script on the host's clock: negative on the way home, past T into the tail
         elapsed = host.t - start
         if elapsed >= 0:
-            h = block(host, machine.status())
-            frames.append({"t": round(elapsed, 5), "pose": _round(p.pose()),
-                           "joints": joints.rounded(p.d.qpos[adr]),  # per leg, as the run files and the agent page have them
-                           "setpoint": _round(h["setpoint"]), "q": _round(h["q"], 6),
-                           "qTarget": _round(h["qTarget"], 6), "qd": _round(h["qd"], 5),
-                           "load": _round(machine.take_load(), 4)})
+            h = block(host, machine.status(), machine.hold_enable)
+            frames.append(
+                {
+                    "t": round(elapsed, 5),
+                    "pose": _round(p.pose()),
+                    "joints": joints.rounded(p.d.qpos[adr]),  # per leg, as the run files and the agent page have them
+                    "setpoint": _round(h["setpoint"]),
+                    "q": _round(h["q"], 6),
+                    "qTarget": _round(h["qTarget"], 6),
+                    "qd": _round(h["qd"], 5),
+                    "load": _round(machine.take_load(), 4),
+                }
+            )
         if elapsed >= T + TAIL - 1e-9:
             # T: the run's duration (the script stretched by k, the speed cap); label: the script's own, unstretched
-            return {"name": name, "label": SCRIPTS[name].label, "T": T, "k": k, "fps": FPS,
-                    "ratio": model_for(p.rig).drive["ratio"], "frames": frames,
-                    "ms": round(1e3 * (time.perf_counter() - t_wall))}
+            return {
+                "name": name,
+                "label": SCRIPTS[name].label,
+                "T": T,
+                "k": k,
+                "fps": FPS,
+                "ratio": model_for(p.rig).drive["ratio"],
+                "frames": frames,
+                "ms": round(1e3 * (time.perf_counter() - t_wall)),
+            }
     raise RuntimeError(f"{name} did not finish in {HOME_TIMEOUT_S + T + TAIL:.1f} s of simulated time")
 
 
@@ -113,6 +127,7 @@ class Simulator:
         if not isinstance(name, str) or name not in SCRIPTS:
             raise Refused(f"scenario {name!r}: one of {list(SCRIPTS)}")
         from space.scene import stamp
+
         if stamp() == self._built and (kept := self._runs.get(name)):
             return kept  # not behind another script's run
         with self._lock:
@@ -125,6 +140,7 @@ class Simulator:
 
     def _in_child(self, name: str) -> dict:
         from host.base.worker import DEFAULT, Worker
+
         if self._worker is None:
             self._worker = Worker("host.session.simulate:Runs", qos=DEFAULT)
         return self._worker.call("run", name).result()

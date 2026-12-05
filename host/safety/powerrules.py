@@ -60,7 +60,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "state_not_allowed": "not in this state",
     "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown",
-    "turn_doubt": "a leg may be a whole turn (22.5° of crank) off: confirm the landing, or let the IMU choose",
+    "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or let the IMU choose",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
     "qok_bad": "legs have no valid position (STATUS.qok)",
     "moving": "the platform is moving (stop, let it come to rest)",
@@ -74,7 +74,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
 # (host/calrun/rezero.py, calwrites.py); a hold that names neither is the journal's, the stricter way out
 HELD_HINTS = {
     "turn_doubt": "fix the whole turns first: cal zero --source imu|landing|manual (host/calrun/rezero.py)",
-    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile)",
+    "cal_pending": "restart the server: its open reconciles the journal (host/calrun/rezero.py reconcile; still held: the log says why it could not)",
 }
 
 

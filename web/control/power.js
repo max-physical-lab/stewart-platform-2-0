@@ -1,4 +1,4 @@
-// Size: 131 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// Size: 134 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
 // wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
 // card's sender, gate and two-press arming as parameters. powerView, the pure part, is web/control/power/view.js.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
@@ -51,7 +51,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     'power.stop', 'power.stop'); // never disabled (DV8, see the header)
   const reboot = tag(el('div', { class: 'cells reboot', hidden: '' }), 'power.reboot', 'power.reboot');
   const rebootRow = makeReboot({ cell: reboot, act }); // the Reboot row: power/reboot.js
-  // the landing confirmation (Enable held for want of a reference): power/landing.js
+  // the landing confirmation (Enable held while a leg may be a whole turn off: power_can.enable turn_doubt): power/landing.js
   const landing = makeLanding({ send, gate, status, twice: (what, go) => twice(what, go) });
   const w = desk.add({ id: 'power', kind: 'card', title: 'Power', sizes: ['s', 'm'], widths: { s: 220, m: 268 }, pinned: true, // the page's one E-stop: never off the desk
     head: [word, dots], body: [cells, say, el('div', { class: 'cells three' }, enable, clear, release, stop), reboot, landing.row, lockLine.root, stopCue.root, status.root] });
@@ -67,6 +67,8 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
   const busyOr = (node, key, busyText, label, name) => { if (inflight.asking(key)) busyAnnounce(node, busyText, name); else { busyAnnounce(node, null, name, endWord(key)); node.textContent = label; } };
   const no = (action) => (can ? can[action] : 'no_report'); // null: may
   const sayNo = (code) => (code == null ? null : wordsOf[code] ?? (code === 'no_report' ? 'no frame from the host yet' : code));
+  // the host's words for a whole turn in doubt (host.power.held: which legs, how far; its code's own words when a frame carries none), else null
+  const turnDoubt = () => (no('enable') === 'turn_doubt' ? (p0?.held || sayNo('turn_doubt')) : null);
 
   // the state as the card shows it: the word, its say-line, a cell and a dot per drive (none without a state: p null)
   function showState(p) {
@@ -93,6 +95,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     const relBlock = no('release') !== null || !!held;
     lockNode(release, relBlock ? (held || sayNo(no('release')) || NO_REASON) : null);
     busyOr(release, 'power.release', 'releasing…', live('release') ? 'Confirm release' : 'Release', 'Release');
+    landing.show(turnDoubt());
     landing.btn.textContent = live('land') ? 'Yes: it stands as drawn' : 'Confirm landing';
     rebootRow.paint(can?.reboot, legs, why);
   }
@@ -114,7 +117,7 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
     hello(m) { wordsOf = m.powerWords ?? {}; legs = !!has(m, 'power', 'reboot'); paint(); },
     // the host went away or a new session said hello: the state shown is the last session's, so it goes until a frame says it (#245)
     forget() { last = ''; p0 = null; can = null; status.set(''); showState(null); paint(); },
-    // host.power {state, drives, fault} | undefined (a host without power); can: frame.power_can
+    // host.power {state, drives, fault, held} | undefined (a host without power); can: frame.power_can
     frame(p, can_) {
       can = can_ ?? null;
       const key = p ? `${p.state}|${p.drives.join()}|${p.fault}|${JSON.stringify(can)}` : '';
@@ -126,6 +129,6 @@ export function powerCard(desk, send, { clock = () => performance.now(), later =
       paint();
     },
     status, // the window's one status line (window/defineWindow.js)
-    failed: (msg) => { status.set(msg, 'bad'); if (/no last_q/.test(msg)) { landing.show(); paint(); } },
+    failed: (msg) => status.set(msg, 'bad'),
   };
 }
