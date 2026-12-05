@@ -98,6 +98,7 @@ REGISTRY: dict[str, str] = {
     "SP2_REMOTE": "the other Mac a job goes to: felix or oscar (tools/felix-lib.sh, run.sh)",
     "SP2_REPO": "the checkout deploy-felix.sh deploys (default: the checkout it runs from)",
     "SP2_RIG": "the rig a hub serves (default platform); read by host/session/machsel.py (rig_kind), set in ~/sp2-state/env",
+    "SP2_ROUTINES_DIR": "the saved routines' folder, an absolute path (default <state>/routines); two hubs set one path to share them (core/paths.py routines_dir)",
     "SP2_RTF_LOAD": "test override: a fixed one-minute load for tools/rtf.sh",
     "SP2_RTF_LOAD_BEFORE": "the load rtf.sh records before a job (set by rtf.sh for the job)",
     "SP2_RTF_LOCK": "lock file that serializes RTF jobs (default /tmp/sp2-rtf.lock) (tools/rtf.sh)",

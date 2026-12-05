@@ -29,6 +29,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `machine/`：機器狀態與時鐘（`machine.py` 的 `MachineView`、`absent`、`timing`、`realmachine`、`realdiag`）。`emu/`：模擬器子行程與其幾何（emulator、world、geomsim）；`sense/`：相機、IMU、板幾何；`world/`：球、擾動、配方（`recipes.py`）、讀出。
   - `cal/`：純校正模型（store、擬合、幾何求解、跳過規則）；`safety/`：安全閘；`rules/`：規劃數學（plan、setpoint、stream budget、dynamics、admit）；`contract/`：動詞表（`verbtable.py`、`verbs.py`）與模式註冊表（`modereg.py`）；`tapes/`：錄製格式。
   - `session/`：模式機與腳本（host、modes、scripts、runner、leasing、policy、modegate、holdtap）；`calrun/`：校正工作（zero、homing、skips、boards）；`served/`：實機與 emu 的 session；`camera/`、`shadow/`、`cranklevel/`。
+  - `routines/`：軌跡規劃器的核心（純函式，在 session 之上、served 之下）：生成器＋參數 → 編譯成不可變的 Routine（整數微單位取樣表＋id）→ 存取（`store.py` 是唯一知道檔案怎麼放的模組，`SP2_ROUTINES_DIR`）；`generators/` 加一個檔＋清單一行即新增一種生成器。
   - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。

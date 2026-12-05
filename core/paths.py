@@ -50,6 +50,18 @@ def runs_dir() -> Path:
     return state_dir() / "runs"
 
 
+def routines_dir() -> Path:
+    """SP2_ROUTINES_DIR, else <state>/routines: the saved routines (host/routines/store.py). Absolute like SP2_STATE_DIR; a hub may point at another
+    hub's tree so two hubs see one set (felix: both at the real hub's, which the backup covers)."""
+    raw = os.environ.get("SP2_ROUTINES_DIR")
+    if not raw:
+        return state_dir() / "routines"
+    p = Path(raw).expanduser()
+    if not p.is_absolute():
+        raise ValueError(f"SP2_ROUTINES_DIR={raw!r} is not an absolute path")
+    return p
+
+
 def board_dir() -> Path:
     return state_dir() / "board"
 

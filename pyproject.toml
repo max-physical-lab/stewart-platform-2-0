@@ -143,6 +143,7 @@ strict = [
     "host/machine/realdiag.py",
     "host/rules/__init__.py",
     "host/rules/opening.py",
+    "host/routines/__init__.py",
     "host/safety",
     "host/sense/__init__.py",
     "host/served/__init__.py",
@@ -340,12 +341,12 @@ allow_indirect_imports = false
 # host's internal layers, listed high to low: a layer may import the layers below it, never above. "a : b" puts packages in one
 # floor that may import each other (import-linter does not check that pair); "a | b" would make them independent (no imports either way).
 # The floors, from the top: the command table and the real machine's served session (served) > the shadow beside the machine (shadow)
-# > calibration writers and the camera's calibration (calrun : camera, which import each other) > the session's modes and scripts
-# (session) > the crank-level rig's engine (cranklevel) > the calibration store and rules (cal : contract : rules : safety : tapes)
+# > calibration writers and the camera's calibration (calrun : camera, which import each other) > the routine planner (routines: it samples the session's scripts into saved routines)
+# > the session's modes and scripts (session) > the crank-level rig's engine (cranklevel) > the calibration store and rules (cal : contract : rules : safety : tapes)
 # > the emulated and real machine's wiring and the world (emu : machine : sense : world) > link > base.
 # The command-line tools, clients, analysis and server sit above served (analysis : client : server : tools).
 [[tool.importlinter.contracts]]
-name = "host is layered: served > shadow > calrun : camera > session > cranklevel > cal > emu > link > base : clock"
+name = "host is layered: served > shadow > calrun : camera > routines > session > cranklevel > cal > emu > link > base : clock"
 type = "layers"
 containers = ["host"]
 layers = [
@@ -353,6 +354,7 @@ layers = [
     "served",
     "shadow",
     "calrun : camera",
+    "routines",
     "session",
     "cranklevel",
     "cal : contract : rules : safety : tapes",

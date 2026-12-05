@@ -137,4 +137,26 @@ def replace_file(path: str | Path, data: bytes, *, fullsync: bool = True, exclus
     write_file(path, lambda f: f.write(data), fullsync=fullsync, exclusive=exclusive)
 
 
-__all__ = ["AtomicWriter", "DEFAULT_MODE", "fsync_dir", "replace_file", "replace_path", "write_file"]
+def free_name(base: Path) -> Path:
+    """`base`, or the first of `base`-2, `base`-3 … that does not exist (a trash folder named by a timestamp and a record, twice in a second)."""
+    return next(d for d in (base, *(base.with_name(f"{base.name}-{n}") for n in range(2, 1000))) if not d.exists())
+
+
+def move_all(files: list[Path], dest: Path, *, fullsync: bool = True) -> None:
+    """Move `files` into the new folder `dest` (made here; FileExistsError when it is there), in order, each by an atomic rename (the folders
+    are one volume: a move that cannot be one raises). When one fails, what was moved goes back, `dest` is removed and the error is raised:
+    a set of files is never half moved, and nothing is unlinked."""
+    dest.mkdir(parents=True)
+    done: list[Path] = []
+    try:
+        for f in files:
+            replace_path(f, dest / f.name, fullsync=fullsync)
+            done.append(f)
+    except OSError:
+        for f in done:
+            replace_path(dest / f.name, f, fullsync=fullsync)
+        dest.rmdir()
+        raise
+
+
+__all__ = ["AtomicWriter", "DEFAULT_MODE", "free_name", "fsync_dir", "move_all", "replace_file", "replace_path", "write_file"]

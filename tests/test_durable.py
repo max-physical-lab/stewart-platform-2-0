@@ -207,3 +207,34 @@ def test_a_failed_start_leaves_neither_the_descriptor_nor_the_temporary(tmp_path
     with pytest.raises(OSError, match="chmod refused"):
         durable.AtomicWriter(tmp_path / "x.bin")
     assert os.listdir(tmp_path) == []
+
+
+def test_move_all_moves_in_order_and_a_failure_puts_back_what_moved_and_removes_the_folder(tmp_path, monkeypatch):
+    for n in ("a", "b", "c"):
+        (tmp_path / n).write_text(n)
+    files = [tmp_path / n for n in ("a", "b", "c")]
+    real, calls = os.replace, []
+
+    def flaky(src, dst):
+        calls.append(Path(src).name)
+        if len(calls) == 3:
+            raise OSError("another volume")
+        real(src, dst)
+
+    monkeypatch.setattr(os, "replace", flaky)
+    with pytest.raises(OSError, match="another volume"):
+        durable.move_all(files, tmp_path / "dest")
+    monkeypatch.undo()
+    assert calls == ["a", "b", "c", "a", "b"] and not (tmp_path / "dest").exists() and [f.read_text() for f in files] == ["a", "b", "c"]
+    durable.move_all(files, tmp_path / "t" / "dest")
+    assert sorted(p.name for p in (tmp_path / "t" / "dest").iterdir()) == ["a", "b", "c"] and not any(f.exists() for f in files)
+    with pytest.raises(FileExistsError):
+        durable.move_all([], tmp_path / "t" / "dest")  # a folder that is there is never moved into
+
+
+def test_free_name_is_the_base_or_the_first_numbered_one_not_there(tmp_path):
+    base = tmp_path / "x"
+    assert durable.free_name(base) == base
+    base.mkdir()
+    (tmp_path / "x-2").mkdir()
+    assert durable.free_name(base) == tmp_path / "x-3"

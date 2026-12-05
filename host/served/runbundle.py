@@ -120,17 +120,6 @@ def trash(name: str) -> list[str]:
     m = _manifest(name)
     tape = paths.tapes_dir() / m["tape"]["file"] if m is not None else tape_file(name)  # (a tape exported under another stem is still the bundle's)
     parts = [f for f in (tape, manifest_file(name), doc_file(name)) if f.exists()]
-    base = trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}"
-    dest = next(d for d in (base, *(base.with_name(f"{base.name}-{n}") for n in range(2, 1000))) if not d.exists())
-    dest.mkdir(parents=True)
-    done: list[Path] = []
-    try:
-        for f in parts:
-            durable.replace_path(f, dest / f.name)
-            done.append(f)
-    except OSError:
-        for f in done:
-            durable.replace_path(dest / f.name, f)
-        dest.rmdir()
-        raise
+    dest = durable.free_name(trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
+    durable.move_all(parts, dest)
     return [f.name for f in parts]
