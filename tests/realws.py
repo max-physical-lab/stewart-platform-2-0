@@ -112,13 +112,18 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
 
 
 @contextlib.asynccontextmanager
-async def emu_server(booted: bool = False, camera: str | None = None):
+async def emu_server(booted: bool = False, camera: str | None = None, addr: list[int] | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts
-    on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home."""
+    on at home (host/emu/emulator.py --booted): a cold one rests on its blocks, outside the motion space, where a script has no way home.
+    `addr`: the drive ID of each leg (the emulator's --addr: a wiring the firmware's CONFIG does not know)."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
     real = Session.open.__func__
-    if booted or camera:
-        extra: dict = {"emu": {"booted": True, "seed": 3}} if booted else {}
+    if booted or camera or addr:
+        extra: dict = {}
+        if booted:
+            extra["emu"] = {"booted": True, "seed": 3}
+        if addr:
+            extra.setdefault("emu", {})["addr"] = addr
         if camera:
             extra["camera"] = camera
         Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
