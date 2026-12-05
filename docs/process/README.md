@@ -466,3 +466,4 @@
 | 481 | ![](481-three-r170-agent-page.jpg) | three r170＋hwc 5854153（每個標準材質明確掛舞台環境貼圖，保住各自的反射強度）：同一視角，平均亮度 40.6→41.1、差異 >20 灰階的像素 0.17%；698 個標準材質全掛環境、7 種強度保留，`stage.reflect()` 每次繪製 0.12 ms、75 fps。 |
 | 482 | ![](482-three-r170-agent-page-whole.jpg) | three r170（hwc 5854153）agent 頁 `twin.view(35, 25, 900, [0,0,150])`：升 r187 的對照基準（#327）。 |
 | 483 | ![](483-three-r187-agent-page-whole.jpg) | three r187＋hwc 72a0aad：同一視角平均亮度 26.94→26.27（−2.5%）；近距（`view(35,25,0.9,…)`，貼近外殼）139.54→148.25（+6%），來自 three 自己改的 RoomEnvironment（房間下移 3.5、盒子改 Lambert），屬上游變更、照收；698 個標準材質全掛環境、7 種強度不變；控制頁與回放頁正常。 |
+| 484 | ![](484-routines-page-sweep-ran-once.jpg) | `/script.html`（emu）：sweep（z 5 mm，0.1→2 Hz，20 s）編譯、存成 wobble、以 amp 1 跑完：預覽、曲柄檢查「21 / 938 °/s、246 / 4943 °/s²」、右欄 `ran × 1` 與該 run；run 共 4.3 MB／20 s（推算 120 s 約 26 MB）。 |
