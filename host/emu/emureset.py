@@ -29,4 +29,4 @@ def reopen(live, page, msg: dict) -> None:
         o = replace(o, booted=False)
     live.opening = replace(o, scale=live.session.clock.k)
     live.throw = None  # (the ball it told of is gone with its world)
-    live.demote(f"sim.{act}: a new emulator ({o.ball}, {'on at pose 0' if o.booted else 'cold'}) is starting", first=0.0)
+    live.demote(f"sim.{act}: a new emulator ({o.ball}, {'on at pose 0' if o.booted else 'cold'}) is starting", first=0.0, cause="restarting")

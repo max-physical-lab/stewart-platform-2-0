@@ -28,7 +28,7 @@ from space.tracked_platform import Platform
 from host.link.fwcfg import const
 from host.cal import calib
 from host.contract import verbs
-from host.safety import powerrules, powerview
+from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.rules.plan import TORQUE_SHARE
@@ -168,6 +168,7 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
         "verbs": verbs.hello_verbs(kind, rig),
         "leaseRenewS": LEASE_RENEW_S,
         "powerWords": dict(powerrules.WORDS),
+        "boardStates": {"layers": list(boardstate.LAYERS), "states": boardstate.STATES},
     }
 
 

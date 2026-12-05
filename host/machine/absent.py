@@ -10,8 +10,19 @@ import math
 
 import numpy as np
 
+
 from host.link.wiremsg import Status
 from host.machine.realmachine import DiagRefused
+
+
+# why no session is open on the device (`AbsentMachine.cause`, sorted by host/served/relink.py cause_of; host/safety/boardstate.py says each to the pages):
+#   no_board   no USB device with the G474's serial is plugged in (machsel.NoDevice; the port went: Unplug)
+#   port_held  another process holds the port, or the calibration's lock stayed taken (owner.Owned, CalStore Conflict)
+#   refused    the host refuses this machine (machsel.MachineRefused: the calibration gate, the firmware's identity)
+#   no_answer  the port opened but the G474 gave no status (a LinkError that is not NotReady, or NotReady with the link down)
+#   unread     the G474 answers but legs give no valid encoder read (host/session/ready.py NotReady: `legs`)
+#   restarting the hub opens the machine again on purpose (an emulator restarted: host/emu/emureset.py)
+CAUSES = ("no_board", "port_held", "refused", "no_answer", "unread", "restarting")
 
 
 class AbsentMachine:
@@ -28,14 +39,14 @@ class AbsentMachine:
     expect = 0
     reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
 
-    def __init__(self, why: str):
-        self.why = why
+    def __init__(self, why: str, cause: str = "no_board", legs: list[int] | None = None):
+        self.why, self.cause, self.legs = why, cause, list(legs or [])
         self.lost = f"no device: {why}"
         self.stats: dict = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0, "max_gap": 0.0, "log_errors": 0, "raw_dropped": 0}
 
-    def update(self, why: str) -> None:
-        """The reason the device is still not here (a retry's last word: host/served/relink.py)."""
-        self.why, self.lost = why, f"no device: {why}"
+    def update(self, why: str, cause: str = "no_board", legs: list[int] | None = None) -> None:
+        """The reason the device is still not here (a retry's last word: host/served/relink.py), its cause (CAUSES) and unread legs."""
+        self.why, self.cause, self.legs, self.lost = why, cause, list(legs or []), f"no device: {why}"
 
     def status(self) -> Status:
         nan = np.full(6, math.nan)

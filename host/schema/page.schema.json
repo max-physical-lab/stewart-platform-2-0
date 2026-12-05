@@ -12,6 +12,7 @@
         "verbs",
         "leaseRenewS",
         "powerWords",
+        "boardStates",
         "readiness",
         "shadow",
         "calibratedSim",
@@ -194,6 +195,54 @@
         "you": {},
         "sim": {
           "$ref": "#/$defs/hello_sim"
+        },
+        "boardStates": {
+          "type": "object",
+          "required": [
+            "layers",
+            "states"
+          ],
+          "properties": {
+            "layers": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "host",
+                  "connection",
+                  "drives",
+                  "board",
+                  "position",
+                  "ready"
+                ]
+              }
+            },
+            "states": {
+              "type": "object",
+              "required": [
+                "host_dead",
+                "no_board",
+                "port_held",
+                "refused",
+                "restarting",
+                "no_answer",
+                "link_down",
+                "no_motor_power",
+                "legs_unread",
+                "booting",
+                "fault",
+                "enabling",
+                "clearing",
+                "pose_unknown",
+                "position_lost",
+                "turn_doubt",
+                "cal_pending",
+                "off",
+                "stopped",
+                "on",
+                "running"
+              ]
+            }
+          }
         }
       }
     },
@@ -330,6 +379,7 @@
         "lease",
         "power_can",
         "machine",
+        "board",
         "shadow",
         "host"
       ],
@@ -402,6 +452,53 @@
         },
         "cal": {
           "type": "object"
+        },
+        "board": {
+          "type": "object",
+          "required": [
+            "state",
+            "why",
+            "legs"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "host_dead",
+                "no_board",
+                "port_held",
+                "refused",
+                "restarting",
+                "no_answer",
+                "link_down",
+                "no_motor_power",
+                "legs_unread",
+                "booting",
+                "fault",
+                "enabling",
+                "clearing",
+                "pose_unknown",
+                "position_lost",
+                "turn_doubt",
+                "cal_pending",
+                "off",
+                "stopped",
+                "on",
+                "running"
+              ]
+            },
+            "why": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "legs": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          }
         }
       }
     },
@@ -671,7 +768,10 @@
         },
         "recording": {
           "description": "the recording this host runs, or null (host/served/realsessionrec.py state): its name, kind (session or script) and t (s since it began).",
-          "type": ["object", "null"]
+          "type": [
+            "object",
+            "null"
+          ]
         },
         "certifying": {
           "description": "a certification a command waits for (host/safety/certify.py Watch): kind and name always; move and mode for a Go (and mode for Balance); its stage and percent (the percent never goes back within one start: its worker calls share the whole).",

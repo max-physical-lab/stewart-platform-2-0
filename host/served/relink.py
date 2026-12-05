@@ -12,9 +12,25 @@ from host.session import machsel
 from core import owner
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
+from ..session.ready import NotReady
 from .realsession import Session
 
 BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest
+
+
+def cause_of(e: BaseException) -> tuple[str, list[int]]:
+    """An open's failure -> (cause, the legs that give no read: only for `unread`)."""
+    if isinstance(e, machsel.NoDevice):
+        return "no_board", []
+    if isinstance(e, (owner.Owned, Conflict)):
+        return "port_held", []
+    if isinstance(e, machsel.MachineRefused):
+        return "refused", []
+    if isinstance(e, NotReady) and e.link is None and e.legs:
+        return "unread", list(e.legs)
+    if isinstance(e, LinkError):
+        return "no_answer", []
+    return "refused", []
 
 
 class Relink:
@@ -66,7 +82,7 @@ class Relink:
                     self._let_go(token)
                     raise
             except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
-                self.live.session.machine.update(str(e))
+                self.live.session.machine.update(str(e), *cause_of(e))
                 wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
                 continue
             with self.live.swap:  # the halt check and the adoption are one step against RealLive.demote and its shutdown, which swap the session

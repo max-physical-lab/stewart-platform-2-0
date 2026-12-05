@@ -333,11 +333,11 @@ class Session:
         }
 
     @classmethod
-    def absent(cls, why: str) -> Session:
+    def absent(cls, why: str, cause: str = "no_board", legs: list[int] | None = None) -> Session:
         """A session with no machine behind it yet (host/machine/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
         and nothing is driven; host/served/relink.py takes it over when the device comes (RealLive.adopt)."""
         clock = Clock(1.0)
-        return cls(AbsentMachine(why), IDENTITY, clock, EventLog(None, clock, raw=False))
+        return cls(AbsentMachine(why, cause, legs), IDENTITY, clock, EventLog(None, clock, raw=False))
 
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""

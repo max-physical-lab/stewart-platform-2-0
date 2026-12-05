@@ -89,7 +89,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
         raise
 
 
-def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
+def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseException):
     """The hub's live session with no device behind it (host/machine/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
     from hw.params import drive  # lazy: keeps host.server startup unchanged
@@ -98,7 +98,9 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, why: str):
     from .relink import Relink  # lazy: defers numba
 
     rig = rig_of()
-    live = RealLive(Session.absent(why), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+    from .relink import cause_of  # lazy: defers numba
+
+    live = RealLive(Session.absent(str(e), *cause_of(e)), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
     live.companions.append(Relink(live, spec))
     return live
 
@@ -115,7 +117,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)
-        return absent(spec, opening, emit, lease, str(e))
+        return absent(spec, opening, emit, lease, e)
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
     realwarm.models(rig, HOST_HZ)  # before the link opens: its tick starts with it
@@ -135,7 +137,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         if token is not None:
             CalStore().release_serial(token)
         if isinstance(e, LinkError):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
-            return absent(spec, opening, emit, lease, str(e))  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)
+            return absent(spec, opening, emit, lease, e)  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)
         raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does

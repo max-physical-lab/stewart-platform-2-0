@@ -155,11 +155,11 @@ class RealLive:
         """No device behind the session yet (host/machine/absent.py): nothing drives, and the frames say `no_device`."""
         return isinstance(self.session.machine, AbsentMachine)
 
-    def demote(self, why: str, first: float | None = None) -> None:
+    def demote(self, why: str, first: float | None = None, cause: str = "no_board") -> None:
         """The device's port is gone (host/served/relink.py Unplug), or the emulated machine is opened again (host/emu/emureset.py): this session becomes
         an absent one, the old session is closed (its drives told stop; for a device that is gone the stop cannot reach it, and the firmware's
         silence handling holds the drives). The host commands nothing while absent. The device is looked for again, as live.opening says
-        (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` from the next frame."""
+        (a Relink, started now, its first try `first` s on); the pages see `no_device` with `why` and `cause` (host/machine/absent.py CAUSES) from the next frame."""
         from .relink import Relink  # lazy: defers numba
 
         done = [c for c in self.companions if isinstance(c, Relink)]  # (an earlier one has adopted: connected now)
@@ -170,7 +170,7 @@ class RealLive:
                 realsessionrec.finish(self, "closed")
             except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
                 jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", f"demote: ending the recording failed: {type(e).__name__}: {e}")
-            old, self.session = self.session, Session.absent(why)
+            old, self.session = self.session, Session.absent(why, cause)
             self.stops.bind(self.session)  # (the freeze outlives the session: round 12 #145)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself

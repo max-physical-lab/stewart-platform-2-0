@@ -17,9 +17,10 @@ from host.rules.opening import Opening
 
 def _live(state="on", k=0.5):
     told = []
-    live = SimpleNamespace(absent=False, opening=Opening(0.25, "/tmp/x.log", "golf", False, "emu"), throw={"id": 1},
-                           session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k)))
-    live.demote = lambda why, first=None: told.append((why, first))
+    live = SimpleNamespace(
+        absent=False, opening=Opening(0.25, "/tmp/x.log", "golf", False, "emu"), throw={"id": 1}, session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k))
+    )
+    live.demote = lambda why, first=None, cause="no_board": told.append((why, first))
     return live, told
 
 
@@ -50,8 +51,7 @@ def test_an_unknown_ball_or_an_emulator_still_starting_is_refused_and_nothing_is
 def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone():
     """End to end on the emulator (lane n = 2): the hub goes absent saying why, the new emulator (pingpong) is adopted, the old process ended."""
     out: list = []
-    live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))), out.append,
-                          Lease(verbs.policy_for("emu")))
+    live = reallive.build(machsel.parse("emu"), Opening(float(os.environ.get("SP2_EMU_SCALE", "0.25"))), out.append, Lease(verbs.policy_for("emu")))
     live.start()
     try:
         first = live.session.emulator

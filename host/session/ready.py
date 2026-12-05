@@ -18,13 +18,27 @@ from host.link.wiremsg import Status
 REST = const("REST")  # rad/s of crank: at rest (the firmware's, fw_cfg.h)
 
 
+class NotReady(LinkError):
+    """The G474 answered but the session is not ready within the wait (await_ready): `legs`, the legs with no valid encoder read (all six: the
+    motor power is off, or no drive answers; some: those drives) and `link`, why the link is down (None: the G474 answers), so the frames can say
+    which (host/machine/absent.py, host/safety/boardstate.py)."""
+
+    def __init__(self, message: str, legs: list[int], link: str | None = None):
+        super().__init__(message)
+        self.legs, self.link = legs, link
+
+
+def unread(st: Status) -> list[int]:
+    """The legs whose encoder read is not valid (q or t not finite: a leg the G474 does not know is NaN)."""
+    return [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
+
+
 def missing(st: Status, enc, lost: str | None) -> list[str]:
     """What is not ready yet (empty: ready). `enc`: the host's newest reading (Host.enc; None until a status arrives); `lost`: why the link is down."""
     out = []
     if lost is not None:
         out.append(f"the link ({lost})")
-    bad = [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
-    if bad:
+    if bad := unread(st):
         out.append(f"legs {bad} (no valid encoder read: is the motor power on?)")
     if enc is None:
         out.append("the clock map (no status ingested by the host yet)")
@@ -43,5 +57,5 @@ def await_ready(s, timeout: float) -> None:
         if not why:
             return
         if s.clock.now() >= end:
-            raise LinkError(f"not ready after {timeout:g} s: missing " + "; ".join(why))
+            raise NotReady(f"not ready after {timeout:g} s: missing " + "; ".join(why), unread(st), s.machine.lost)
         s.clock.sleep(0.01)
