@@ -125,6 +125,7 @@ echo "ci $*" >>"$FAKE_NPM_LOG"
 prefix=""
 while [ $# -gt 0 ]; do case $1 in --prefix) prefix=$2; shift ;; esac; shift; done
 if [ "${FAKE_NPM_RC:-0}" = 0 ]; then mkdir -p "$prefix/node_modules" && : >"$prefix/node_modules/.package-lock.json"; else mkdir -p "$prefix/node_modules"; fi
+[ -z "${FAKE_NPM_HANG:-}" ] || { sleep 600 & echo $! >"$FAKE_NPM_HANG.child"; echo $$ >"$FAKE_NPM_HANG"; wait; }  # (a hung install, a child under it)
 exit "${FAKE_NPM_RC:-0}"
 """
 
@@ -212,3 +213,47 @@ def test_gc_over_the_sp2_node_cache_removes_an_idle_node_home_and_keeps_the_used
     out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
     assert out.returncode == 0 and f"removed {old}" in out.stdout
     assert not old.exists() and used.exists()
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("Z", "")
+
+
+def _hung(tmp_path):
+    co, cache, hang = _node_checkout(tmp_path), tmp_path / "sp2-node", tmp_path / "npm.pid"
+    return co, cache, hang, {**_node_env(tmp_path), "FAKE_NPM_HANG": str(hang)}
+
+
+def test_an_install_past_its_bound_is_killed_with_its_children_and_leaves_no_stamp(tmp_path):
+    """The bound kills the install's whole tree (alarm-then-exec killed only the sh: an orphaned npm ci kept writing the key's directory)."""
+    co, cache, hang, env = _hung(tmp_path)
+    out = _run(["ensure-node", str(cache)], co, {**env, "SP2_FELIX_SYNC_S": "2"})
+    assert out.returncode == 1 and "did not finish" in out.stderr
+    npm, child = int(hang.read_text()), int(Path(f"{hang}.child").read_text())
+    assert not _alive(npm) and not _alive(child)
+    assert not list(cache.glob("*/.sp2-stamp"))
+
+
+def test_a_build_killed_with_its_callers_group_takes_the_install_along(tmp_path):
+    """The lock holder killed whole (its process group): the install is in that group, so it dies too and leaves no writer behind the
+    released lock (an install moved to a group of its own outlived it, review r2)."""
+    import signal
+    import time
+
+    co, cache, hang, env = _hung(tmp_path)
+    p = subprocess.Popen(["sh", SCRIPT, "ensure-node", str(cache)], cwd=co, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    end = time.time() + 20
+    while not Path(f"{hang}.child").exists():
+        assert time.time() < end, "the fake install never started"
+        time.sleep(0.05)
+    npm, child = int(hang.read_text()), int(Path(f"{hang}.child").read_text())
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait(10)
+    end = time.time() + 5
+    while (_alive(npm) or _alive(child)) and time.time() < end:
+        time.sleep(0.05)
+    assert not _alive(npm) and not _alive(child)

@@ -22,7 +22,9 @@ SSH_STUB = """#!/bin/sh
 for last; do :; done
 [ ! -e "$FAKE_SSH_DOWN" ] || exit 255
 # ensure-node: the run's own command runs (its link is what is tested), the keyed directory being FAKE_NODE
-case $last in *ensure-node*) last=$(printf '%s' "$last" | sed "s|sh tools/felix-venv.sh ensure-node [^|)]*|echo $FAKE_NODE|"); cd "$HOME" || exit 1; exec sh -c "$last" ;; esac
+case $last in *ensure-node*) last=$(printf '%s' "$last" | sed "s|sh tools/felix-venv.sh ensure-node [^|)]*|echo $FAKE_NODE|")
+  case $last in *ensure-node*) echo "fake ssh: felix-run's ensure-node call changed shape; update SSH_STUB" >&2; exit 97 ;; esac  # (never a real npm ci)
+  cd "$HOME" || exit 1; exec sh -c "$last" ;; esac
 case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV"; echo "$FAKE_VENV"; exit 0 ;; esac
 # FAKE_SSH_DROP_START set: the start runs on felix and its reply is lost (the connection drops after the remote side acted)
 case $last in *"-- 'start'"*) if [ -e "$FAKE_SSH_DROP_START" ]; then sh -c "$last" >/dev/null 2>&1; exit 255; fi ;; esac

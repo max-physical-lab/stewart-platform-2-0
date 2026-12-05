@@ -42,10 +42,12 @@ _build() {  # _build <venv> <key> <bound> [<kind>]: the one build, run under the
   if stamp_ok "$venv" "$key" "$kind"; then return 0; fi  # another run built it while we waited
   rm -rf "$venv"
   s=$(date +%s)
-  # bounded in its own process group, all of it killed at the bound: alarm-then-exec killed only the sh, and an orphaned `npm ci` kept
-  # writing the key's directory after the build lock was released, beside the next run's build of the same key
-  if ! perl -e '$b = shift; $p = fork; defined $p or exit 1; if (!$p) { setpgrp(0, 0); exec @ARGV or exit 127 }
-      $SIG{ALRM} = sub { kill "KILL", -$p }; alarm $b; waitpid($p, 0); exit($? & 127 ? 1 : $? >> 8)' \
+  # bounded, and the whole install tree killed at the bound (stopped first, so it spawns nothing while it is walked): alarm-then-exec
+  # killed only the sh and an orphaned `npm ci` kept writing the key's directory after the lock was released. The install stays in its
+  # caller's process group, so a caller killed whole (the lock holder's group) takes it along
+  if ! perl -e '$b = shift; $p = fork; defined $p or exit 1; if (!$p) { exec @ARGV or exit 127 }
+      sub tree { my @q = @_; my @all; while (@q) { my $x = shift @q; push @all, $x; push @q, split " ", `pgrep -P $x`; } @all }
+      $SIG{ALRM} = sub { kill "STOP", tree($p); kill "KILL", tree($p) }; alarm $b; waitpid($p, 0); exit($? & 127 ? 1 : $? >> 8)' \
       "$bound" sh "$0" _install "$venv" "$kind" >"$venv.log" 2>&1; then
     echo "venv $key: the $kind install did not finish ($bound s, or it failed); its log: $venv.log" >&2
     tail -n 8 "$venv.log" >&2
