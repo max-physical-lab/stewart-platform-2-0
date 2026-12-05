@@ -119,12 +119,12 @@ test('every frame re-arms the stall watch: a healthy stream is not cut after pol
 });
 
 test('a stream that cannot be read is let go, not left holding a slot', async () => {
-  for (const how of ['no Content-Length', 'decode fails']) {
+  for (const how of ['no Content-Length', 'decode fails', 'no header at all']) {
     const h = hub();
     const cam = liveCam({ decode: how === 'decode fails' ? async () => { throw new Error('bad jpeg'); } : decode });
     cam.show(true);
     await tick();
-    h.push(how === 'decode fails' ? part([1]) : enc.encode('--frame\r\nContent-Type: image/jpeg\r\n\r\n'));
+    h.push(how === 'decode fails' ? part([1]) : how === 'no header at all' ? new Uint8Array(2048).fill(65) : enc.encode('--frame\r\nContent-Type: image/jpeg\r\n\r\n'));
     await tick();
     assert.ok(h.signal.aborted, how);
     assert.ok(off(cam), how);
@@ -246,4 +246,57 @@ test('a frame decoded for a stream that was shut and opened again is not drawn o
   await tick();
   assert.equal(drawn.length, 0, 'the old stream\'s frame is not drawn');
   assert.ok(off(cam));
+});
+
+test('the frame is drawn at the canvas size, and the connecting note is gone once a frame is shown', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
+  assert.match(note(cam), /connecting/);
+  drawn.length = 0;
+  h.push(part([1]));
+  await tick();
+  assert.equal(drawn.length, 1);
+  assert.deepEqual(drawn[0].slice(1), [0, 0, 640, 480], 'the whole 640x480 canvas, no offset');
+  assert.equal(note(cam), '', 'no words left over the live picture');
+});
+
+test('show(true) again on a live stream asks for nothing and keeps the picture', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
+  h.push(part([1]));
+  await tick();
+  cam.show(true);
+  cam.show(true);
+  await tick();
+  assert.equal(h.asked.filter((u) => u === '/api/camera/stream').length, 1, 'one request');
+  assert.ok(!off(cam), 'the picture stays');
+  assert.ok(!h.signal.aborted);
+});
+
+test('the status of an old failed stream, arriving late, does not touch the new stream\'s picture', async () => {
+  const h = hub({ stream: 503, camera: 'ok' });
+  let answer = null, streams = 0;
+  const first = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (url === '/api/camera/status') return new Promise((resolve) => { answer = () => resolve({ json: async () => ({ camera: 'down' }) }); });
+    if (++streams === 1) return first(url, init); // the first ask is refused
+    return { ok: true, status: 200, body: new ReadableStream({ start(c) { h.push = (b) => c.enqueue(b); init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
+  };
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick(); // refused; its status is pending
+  cam.show(false);
+  cam.show(true); // a new stream, live
+  await tick();
+  h.push(part([1]));
+  await tick();
+  assert.ok(!off(cam), 'the new stream shows its picture');
+  answer(); // the old stream's status arrives now
+  await tick();
+  assert.ok(!off(cam), 'the old words did not cover the live picture');
+  assert.equal(note(cam), '');
 });

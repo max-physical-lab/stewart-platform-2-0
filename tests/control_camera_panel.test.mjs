@@ -82,11 +82,14 @@ test('the real stream is held only while the panel is open and on screen', () =>
   assert.ok(held());
   assert.equal(seen.node, d.added.body[0], 'the visibility of the picture itself is watched');
   let hidden = true; // a browser tab sent to the background: the observer may say nothing, the document does
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-  document.dispatchEvent(new window.Event('visibilitychange'));
-  assert.ok(!held(), 'a hidden tab holds no slot');
-  hidden = false;
-  document.dispatchEvent(new window.Event('visibilitychange'));
-  assert.ok(held(), 'shown again: the stream is asked for again');
-  Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); // not left hidden for a later test
+  try {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    assert.ok(!held(), 'a hidden tab holds no slot');
+    hidden = false;
+    document.dispatchEvent(new window.Event('visibilitychange'));
+    assert.ok(held(), 'shown again: the stream is asked for again');
+  } finally {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); // not left hidden for a later test, whatever failed
+  }
 });

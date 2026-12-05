@@ -8,6 +8,7 @@ here, a third gets 503. camd unreachable: 503 {"camera": "down"}.
 from __future__ import annotations
 
 import asyncio
+import http.client
 import json
 import threading
 import time
@@ -81,15 +82,18 @@ async def stream(request: web.Request) -> web.StreamResponse:
     except urllib.error.HTTPError as e:  # camd refused the stream (its limit, or the camera is dead)
         _streams.release()
         return web.json_response({"ok": False, "msg": f"camd: {e.code}"}, status=e.code)
-    except OSError:
+    except (OSError, http.client.HTTPException):  # camd unreachable, or the port answers in something that is not HTTP
         _streams.release()
         return _down()
+    except BaseException:  # cancelled, or anything unforeseen: the slot is not kept
+        _streams.release()
+        raise
     resp = web.StreamResponse(headers={"Content-Type": up.headers.get("Content-Type", "multipart/x-mixed-replace")})
     try:
         await resp.prepare(request)
         while chunk := await asyncio.to_thread(up.read1, 65536):
             await resp.write(chunk)
-    except OSError:
+    except (OSError, http.client.HTTPException):
         pass  # the page went away (a reset), or camd went silent for UP_TIMEOUT (a socket timeout): the stream ends, the slot is freed below
     finally:
         up.close()

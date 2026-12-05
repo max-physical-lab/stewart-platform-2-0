@@ -3,6 +3,7 @@
 import asyncio
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from aiohttp import web
@@ -51,8 +52,11 @@ def test_proxy_returns_503_when_camd_down(monkeypatch):
     asyncio.run(_with_client(check))
 
 
-class SilentCamd(BaseHTTPRequestHandler):
-    """one frame, then nothing and no close: a stalled camera behind a live camd."""
+GO = threading.Event()  # set in a test's teardown: lets every fake camd that holds its stream open end it
+
+
+class HoldCamd(BaseHTTPRequestHandler):
+    """one frame, then nothing and no close until GO: a stalled camera behind a live camd (or a client that stays)."""
 
     def do_GET(self):
         self.send_response(200)
@@ -60,27 +64,130 @@ class SilentCamd(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: 6\r\n\r\nFRAME0\r\n")
         self.wfile.flush()
-        threading.Event().wait(3)
+        GO.wait(30)
 
     def log_message(self, *a):
         pass
 
 
-def test_a_silent_camd_ends_the_stream_and_frees_the_slot(monkeypatch):
-    srv = ThreadingHTTPServer(("127.0.0.1", 0), SilentCamd)
+class RefusingCamd(BaseHTTPRequestHandler):
+    """camd's own refusal: every client slot taken, or the camera dead."""
+
+    def do_GET(self):
+        body = b'{"ok": false}'
+        self.send_response(503)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *a):
+        pass
+
+
+class GarbageCamd(BaseHTTPRequestHandler):
+    """something that is not camd answers on its port: bytes that are not an HTTP response."""
+
+    def do_GET(self):
+        self.wfile.write(b"garbage\r\n\r\n")
+
+    def log_message(self, *a):
+        pass
+
+
+def _serve(monkeypatch, handler, up_timeout=None):
+    GO.clear()
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     monkeypatch.setattr(camproxy, "CAMD", f"http://127.0.0.1:{srv.server_address[1]}")
-    monkeypatch.setattr(camproxy, "UP_TIMEOUT", 0.3)
+    if up_timeout is not None:
+        monkeypatch.setattr(camproxy, "UP_TIMEOUT", up_timeout)
+    return srv
+
+
+def _free() -> int:
+    return camproxy._streams._value  # slots not held; STREAM_CLIENTS when none is
+
+
+async def _all_free(budget=3.0) -> bool:
+    end = time.monotonic() + budget
+    while _free() != camproxy.STREAM_CLIENTS and time.monotonic() < end:
+        await asyncio.sleep(0.05)
+    return _free() == camproxy.STREAM_CLIENTS
+
+
+def test_a_silent_camd_ends_the_stream_and_frees_the_slot(monkeypatch):
+    srv = _serve(monkeypatch, HoldCamd, up_timeout=0.3)
 
     async def check(client):
+        t0 = time.monotonic()
         r = await client.get("/api/camera/stream")
         assert b"FRAME0" in await r.read()  # the body ends cleanly after the silence, not with a broken connection
-        assert camproxy._streams.acquire(blocking=False), "the slot was not freed"
-        camproxy._streams.release()
+        assert time.monotonic() - t0 < 2.5, "the stream waited for camd far beyond UP_TIMEOUT"  # camd itself stays silent for 30 s
+        assert await _all_free(), f"a slot was not freed ({_free()} of {camproxy.STREAM_CLIENTS})"
 
     try:
         asyncio.run(_with_client(check))
     finally:
+        GO.set()
+        srv.shutdown()
+
+
+def test_a_refused_or_unreachable_camd_never_leaks_a_slot(monkeypatch):
+    srv = _serve(monkeypatch, RefusingCamd)
+
+    async def check(client):
+        for _ in range(camproxy.STREAM_CLIENTS + 2):  # more asks than slots: a leak per ask would run dry
+            r = await client.get("/api/camera/stream")
+            assert r.status == 503
+            assert _free() == camproxy.STREAM_CLIENTS
+        monkeypatch.setattr(camproxy, "CAMD", "http://127.0.0.1:9")  # nothing listens: camd down
+        for _ in range(camproxy.STREAM_CLIENTS + 2):
+            r = await client.get("/api/camera/stream")
+            assert r.status == 503 and (await r.json())["camera"] == "down"
+            assert _free() == camproxy.STREAM_CLIENTS
+
+    try:
+        asyncio.run(_with_client(check))
+    finally:
+        srv.shutdown()
+
+
+def test_a_port_that_is_not_camd_never_leaks_a_slot(monkeypatch):
+    srv = _serve(monkeypatch, GarbageCamd)
+
+    async def check(client):
+        for _ in range(camproxy.STREAM_CLIENTS + 2):  # a leak per ask would run the slots dry (every later ask a 503 "already")
+            r = await client.get("/api/camera/stream")
+            assert r.status == 503 and (await r.json())["camera"] == "down"
+            assert _free() == camproxy.STREAM_CLIENTS
+
+    try:
+        asyncio.run(_with_client(check))
+    finally:
+        srv.shutdown()
+
+
+def test_the_proxy_serves_two_clients_and_a_third_gets_503(monkeypatch):
+    srv = _serve(monkeypatch, HoldCamd, up_timeout=5.0)
+
+    async def check(client):
+        held = [await client.get("/api/camera/stream") for _ in range(camproxy.STREAM_CLIENTS)]
+        assert all(r.status == 200 for r in held) and _free() == 0
+        third = await client.get("/api/camera/stream")
+        assert third.status == 503 and (await third.json())["ok"] is False
+        GO.set()  # camd ends both streams
+        for r in held:
+            await r.read()
+        assert await _all_free(), "the slots did not come back"
+        again = await client.get("/api/camera/stream")
+        assert again.status == 200  # and a new client is served
+        await again.read()
+
+    try:
+        asyncio.run(_with_client(check))
+    finally:
+        GO.set()
         srv.shutdown()
 
 

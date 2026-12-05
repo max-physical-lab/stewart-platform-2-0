@@ -18,6 +18,7 @@ const WORDS = {
   dead: 'camera lost: camd cannot read the device',
 };
 const CRLF2 = [13, 10, 13, 10];
+const MAX_HEAD = 1024; // bytes: a part's header is ~70; none found within this is not a multipart stream
 const MAX_PART = 4 * 1024 * 1024; // bytes: a 640x480 grey JPEG is tens of kB; a length beyond this is a broken stream, not a frame to wait for
 
 // the index of the first CRLFCRLF in bytes, or -1
@@ -33,7 +34,10 @@ async function* parts(body) {
   for (;;) {
     for (;;) { // every whole part in the buffer
       const end = headerEnd(buf);
-      if (end < 0) break;
+      if (end < 0) {
+        if (buf.length > MAX_HEAD) throw new Error('no part header in the stream');
+        break;
+      }
       const len = Number(/content-length:\s*(\d+)/i.exec(head.decode(buf.subarray(0, end)))?.[1]);
       if (!(len > 0 && len <= MAX_PART)) throw new Error(`a stream part with Content-Length ${len}`); // none (NaN), 0, or beyond a frame
       if (buf.length < end + 4 + len) break;
