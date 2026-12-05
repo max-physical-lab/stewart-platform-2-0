@@ -14,18 +14,18 @@ from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 HZ = 800.0
 
 
-def _run(sent):
+def _run(sent, t=None):
     from host.tapes.runlog import Health, RunLog
 
     n = len(sent)
-    t = 100.0 + np.arange(n) / HZ
+    t = 100.0 + np.arange(n) / HZ if t is None else t
     return RunLog(t, sent, np.zeros((n, 6)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], np.zeros(n), sent, np.zeros(0), [], Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
 
 
-def _tape(tmp_path, sent, arrivals):
+def _tape(tmp_path, sent, arrivals, t=None):
     hdr = {"schema": tape.SCHEMA, "run_kind": "session", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": HZ}
     ev = [{"t": t, "kind": "stream_in", "ask": a, "target": [x, 0, 0, 0, 0, 0]} for t, a, x in arrivals]
-    return write_run(tmp_path / "s.tape.jsonl.gz", hdr, _run(sent), trim=None, loop=None, ended="done", events=ev)
+    return write_run(tmp_path / "s.tape.jsonl.gz", hdr, _run(sent, t), trim=None, loop=None, ended="done", events=ev)
 
 
 def test_a_smooth_command_has_no_ripple_and_a_staircase_has_ripple(tmp_path):
@@ -81,3 +81,15 @@ def test_acceleration_is_read_on_the_ticks_own_spacing():
     q = np.outer(0.5 * 1000.0 * t**2, np.ones(6))
     acc, jerk = streamana.accel(q, t)
     assert np.allclose(acc, 1000.0, rtol=1e-6) and np.abs(jerk).max() < 0.1  # (float cancellation: angles ~3e3 deg over ms steps)
+
+
+def test_a_tick_that_repeats_a_time_is_dropped_and_counted_not_read_as_infinite(tmp_path):
+    """A loaded emulator's tape repeated a tick's time (9 of 6,801): the spacing 0 read an infinite acceleration and NaN statistics. Dropped
+    the guard's way (host/safety/accel.py AccelGuard.push), a smooth command stays smooth and the drop is counted."""
+    n = int(3 * HZ)
+    t = 100.0 + np.arange(n) / HZ
+    t[[700, 1500]] = t[[699, 1499]]  # two ticks stamped with the time before them
+    sent = np.radians(np.outer(np.sin(2 * np.pi * 0.5 * (t - 100.0)), np.ones(6)))
+    out = streamana.analyse(_tape(tmp_path, sent, [(100.0 + k / 60, k, 0.0) for k in range(120)], t))
+    assert out["ticks"]["repeated"] == 2
+    assert np.isfinite(out["sent"]["acc_max"]) and out["sent"]["ripple"] < 1.0

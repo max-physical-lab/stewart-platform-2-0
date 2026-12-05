@@ -8,7 +8,8 @@ A tape is a session recording (`rec start|end`, host/served/realsessionrec.py) w
   arrivals  n, the spacing (ms: median, p95, max), `ask_gaps` (commands the host never took: the inbox coalesced them
             away; a refused one arrived and is no gap; null: the targets carried no ask) and `omega`
             (the bandwidths the targets set, rad/s, in order; none: the hub's own)
-  ticks     the host loop's spacing (ms: median, p99, max) and how many came a period or more late
+  ticks     the host loop's spacing (ms: median, p99, max), how many came a period or more late, and `repeated` (a time not advanced:
+            dropped from the rest)
   sent      the commanded cranks (deg): the acceleration's ripple (`ripple`), its jerk p99 and the largest acceleration, from SKIP s on
   follow    host/tapes/tapestat.py stat of the drives' reads against the commanded cranks (delay, rms)
 `--plot` draws one leg's target-side and drive-side lines on one time axis (the page's target as the host held it, the filter's output,
@@ -71,12 +72,15 @@ def _spacing(t: np.ndarray, q: tuple[float, ...]) -> list[float | None]:
 def analyse(path: str | Path) -> dict:
     """The tape's numbers (module docstring)."""
     rec, run = _tape.read(str(path)), RunLog.from_tape(path)
-    t = run.tick_t
+    # a tick whose time does not advance past the next one's is dropped (the guard reads nothing there and keeps the later angle,
+    # host/safety/accel.py AccelGuard.push): on a loaded emulator 9 of 6,801 ticks repeated a time, and a zero spacing reads infinite
+    keep = np.r_[np.diff(run.tick_t) > 0, True]
+    t, sent_rad, read_rad = run.tick_t[keep], run.sent[keep], run.read_q[keep]
     hz = float(rec.header.get("hz") or round(1 / np.median(np.diff(t))))
     at, ask, _ = arrivals(rec)
     gaps = np.diff(ask[np.isfinite(ask)])
     k0 = int(np.searchsorted(t, t[0] + SKIP))
-    sent = np.degrees(run.sent)
+    sent = np.degrees(sent_rad)
     acc, jerk = accel(sent, t)
     dt = np.diff(t)
     return {
@@ -88,13 +92,13 @@ def analyse(path: str | Path) -> dict:
             "ask_gaps": int(np.clip(gaps - 1, 0, None).sum()) if np.isfinite(ask).any() else None,
             "omega": list(dict.fromkeys(e["omega"] for e in rec.events if e.get("type") == "stream_in" and e.get("omega") is not None)),
         },
-        "ticks": {"ms_p50_p99_max": _spacing(t, (50, 99, 100)), "late": int((dt > LATE / hz).sum())},
+        "ticks": {"ms_p50_p99_max": _spacing(t, (50, 99, 100)), "late": int((dt > LATE / hz).sum()), "repeated": int((~keep).sum())},
         "sent": {
             "ripple": round(ripple(acc, k0), 2),
             "jerk_p99": round(float(np.percentile(np.abs(jerk[k0:]), 99)), 1) if jerk[k0:].size else None,
             "acc_max": round(float(np.abs(acc[k0:]).max()), 1) if acc[k0:].size else None,
         },
-        "follow": tapestat.stat(t[k0:], sent[k0:], np.degrees(run.read_q[k0:])),
+        "follow": tapestat.stat(t[k0:], sent[k0:], np.degrees(read_rad[k0:])),
     }
 
 
