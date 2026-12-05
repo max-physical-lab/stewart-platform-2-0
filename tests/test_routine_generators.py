@@ -6,6 +6,7 @@ import json
 import numpy as np
 import pytest
 
+from core.profile import smoothstep
 from host.routines import compile as C
 from host.routines import generators
 from host.routines.model import RoutineError
@@ -166,7 +167,7 @@ def test_an_empty_table_a_bad_ramp_and_a_path_the_table_cannot_follow_are_refuse
         sweep([])
     with pytest.raises(RoutineError, match="ramp"):
         sweep([row()], secs=2.0, ramp=1.5)
-    with pytest.raises(RoutineError, match=r"does not follow it.*µs would hold") as e:
+    with pytest.raises(RoutineError, match=r"does not follow it.*would not hold") as e:
         sweep([row(amp=50.0, f0=60.0, f1=100.0)])  # 100 Hz in rows 2.5 ms apart: 4 rows per period
     assert "z" in str(e.value)
 
@@ -189,6 +190,14 @@ def test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last():
     assert r.dt_us == 10_000
 
 
+def _old_pose_hold(poses, dwell: float, move: float, t: float):
+    """The pose-hold path as it was written before `waypoints` (a copy, the reference the segment edges are checked against)."""
+    P, seg = np.asarray(poses, float), move + dwell
+    k = min(int(t // seg), len(P) - 1)
+    prev = P[k - 1] if k else np.zeros(6)
+    return prev + (P[k] - prev) * smoothstep((t - k * seg) / move)
+
+
 def test_pose_hold_is_waypoints_with_one_move_and_one_dwell_and_its_path_is_unchanged():
     """Golden hashes of the pose-hold script's path (rounded to 1e-9) taken before it was written as a case of `waypoints`."""
     import hashlib
@@ -202,8 +211,11 @@ def test_pose_hold_is_waypoints_with_one_move_and_one_dwell_and_its_path_is_unch
         s = pose_hold(poses, dwell, move)
         ts = np.arange(0, s.duration + 0.5, 0.01)
         assert hashlib.sha256(np.round(np.array([s.trajectory(float(t)) for t in ts]), 9).tobytes()).hexdigest()[:16] == want
-        w = waypoints(poses, [move] * len(poses), [dwell] * len(poses))
-        assert all(np.array_equal(w.trajectory(float(t)), s.trajectory(float(t))) for t in ts[::7]) and w.duration == pytest.approx(s.duration)
+        assert s.duration == pytest.approx(len(poses) * (move + dwell))
+        seg = move + dwell
+        edges = np.array([k * seg + d for k in range(len(poses) + 1) for d in (-1e-9, 0.0, 1e-9)])
+        for t in np.concatenate([ts, edges[edges >= 0]]):
+            assert np.allclose(s.trajectory(float(t)), _old_pose_hold(poses, dwell, move, float(t)), atol=1e-6, rtol=0), t
 
 
 def test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists():
@@ -229,3 +241,14 @@ def test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routi
     assert np.abs(c.routine.at(t) - np.array([ideal.trajectory(float(x)) for x in t])).max() < 2e-3
     assert C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0}).routine.id == c.routine.id
     assert C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 4, "ramp": 1.0}).routine.id != c.routine.id
+
+
+def test_a_huge_integer_is_a_refusal_not_an_overflow():
+    with pytest.raises(RoutineError, match="finite number"):
+        C.compile_routine("sweep", {"secs": 10**400})
+
+
+def test_the_last_row_is_held_past_the_end_not_stretched():
+    """A path whose length is not a whole number of rows: the last row is the held end value, the check reads the spline where it is, not clamped."""
+    c = C.compile_routine("waypoints", {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.505}]})
+    assert c.routine.duration >= 1.505 and abs(c.routine.offsets[-1, 2] - 2.0) < 1e-6

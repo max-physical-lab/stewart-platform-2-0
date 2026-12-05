@@ -66,8 +66,8 @@ def compile_routine(gen: str, params: dict) -> Compiled:
 
 def _roundtrip(r: Routine, script, dt_us: int, n: int) -> float:
     """The spline's largest error against the ideal path, read halfway between rows; RoutineError when it exceeds the tolerance."""
-    mid = np.minimum((np.arange(n - 1) + 0.5) * (dt_us / 1e6), script.duration)
-    ideal = np.array([script.trajectory(float(x)) for x in mid])
+    mid = (np.arange(n - 1) + 0.5) * (dt_us / 1e6)  # (the routine's time; the script is held at its end when the last row lies past it)
+    ideal = np.array([script.trajectory(float(min(x, script.duration))) for x in mid])
     err = np.abs(r.at(mid) - ideal)
     tol = ROUNDTRIP_REL * np.abs(r.offsets).max(axis=0) + ROUNDTRIP_ABS
     over = (err / tol).max(axis=0)
@@ -76,8 +76,6 @@ def _roundtrip(r: Routine, script, dt_us: int, n: int) -> float:
         row = int((err[:, a] / tol[a]).argmax())
         # a cubic spline's error goes as dt⁴: the spacing that would hold
         need = math.floor(dt_us / over.max() ** 0.25)
-        raise RoutineError(
-            f"{script.label}: the table at {dt_us} µs does not follow it: {err[row, a]:.4g} mm or deg off on {model.AXES[a]} at {mid[row]:.3f} s "
-            f"(tolerance {tol[a]:.4g}); about {need} µs would hold" + (f", below the {model.DT_MIN_US} µs a routine may have" if need < model.DT_MIN_US else "")
-        )
+        hold = f"about {need} µs would hold" if need >= DT_FLOOR_US else f"even {DT_FLOOR_US} µs, the finest a routine is compiled at, would not hold"
+        raise RoutineError(f"{script.label}: the table at {dt_us} µs does not follow it: {err[row, a]:.4g} mm or deg off on {model.AXES[a]} at {mid[row]:.3f} s (tolerance {tol[a]:.4g}); {hold}")
     return float(err.max())

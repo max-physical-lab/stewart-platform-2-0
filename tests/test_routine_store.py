@@ -140,3 +140,22 @@ def test_a_delete_that_cannot_finish_puts_the_routine_back(tmp_path, monkeypatch
         store.delete(tmp_path, "a")
     monkeypatch.undo()
     assert store.load(tmp_path, "a")[1].id == routine().id and not list((tmp_path / ".trash").iterdir())
+
+
+def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_time(tmp_path, monkeypatch):
+    root = tmp_path / "r"
+    store.save(root, "a", routine(), None, now=1.0)
+    (root / "b.routine.json").write_text(json.dumps({**model.meta_of("b", routine(2.0), None), "created": "x"}))
+    (root / "c.routine.json").write_text("{}")
+    names = [d["name"] for d in store.listing(root)]
+    assert sorted(names) == ["a", "b", "c"]
+    real = store._read_doc
+
+    def deny(r, name):
+        if name == "a":
+            raise PermissionError("no")
+        return real(r, name)
+
+    monkeypatch.setattr(store, "_read_doc", deny)
+    got = {d["name"]: d for d in store.listing(root)}
+    assert "error" in got["a"] and sorted(got) == ["a", "b", "c"]

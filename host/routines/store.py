@@ -87,6 +87,8 @@ def load(root: Path, name: str) -> tuple[dict, Routine]:
         data = f.read_bytes()
     except FileNotFoundError:
         raise RoutineError(f"routine {name!r}: its table file is missing") from None
+    if len(data) != want:
+        raise RoutineError(f"routine {name!r}: its table changed while it was read ({len(data)} bytes, want {want})")
     r = Routine(np.frombuffer(data, dtype="<i4").reshape(-1, 6), doc["dt_us"])
     if r.id != doc["id"]:
         raise RoutineError(f"routine {name!r}: its table does not hash to its id (damaged)")
@@ -99,13 +101,17 @@ def listing(root: Path) -> list[dict]:
         return []
     out = []
     for f in root.glob("*.routine.json"):
-        name = f.name.removesuffix(".routine.json")
         if f.name.startswith("."):
             continue
+        name = f.name.removesuffix(".routine.json")
         try:
             out.append(_read_doc(root, name))
-        except (RoutineError, FileNotFoundError) as e:
-            out.append({"name": name, "error": str(e), "created": int(f.stat().st_mtime) if f.exists() else 0})
+        except (RoutineError, OSError) as e:  # (unreadable: a permission, a file gone while listing)
+            try:
+                created = int(f.stat().st_mtime)
+            except OSError:
+                created = 0
+            out.append({"name": name, "error": str(e), "created": created})
     return sorted(out, key=lambda d: (d["created"], d["name"]), reverse=True)
 
 

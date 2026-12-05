@@ -41,9 +41,15 @@ class Param:
 
 
 def _number(path: str, v) -> float:
-    if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise ValueError(f"{path}: want a finite number, not {v!r}")
-    return float(v)
+    try:
+        x = float(v)  # (an int past the float range raises here)
+    except OverflowError:
+        raise ValueError(f"{path}: want a finite number, not a number of {len(str(abs(v)))} digits") from None
+    if not math.isfinite(x):
+        raise ValueError(f"{path}: want a finite number, not {v!r}")
+    return x
 
 
 def _in_range(path: str, p: Param, v: float) -> float:

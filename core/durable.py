@@ -152,7 +152,7 @@ def move_all(files: list[Path], dest: Path, *, fullsync: bool = True) -> None:
         for f in files:
             replace_path(f, dest / f.name, fullsync=fullsync)
             done.append(f)
-    except OSError:
+    except BaseException:  # (an interrupt too: the set is never left half moved)
         for f in done:
             replace_path(dest / f.name, f, fullsync=fullsync)
         dest.rmdir()

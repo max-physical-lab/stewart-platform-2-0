@@ -56,7 +56,7 @@ class Routine:
             raise RoutineError(f"a routine of {self.duration:g} s: the longest is {MAX_DURATION_S:g} s")
         if s[0].any():
             raise RoutineError(f"the first row is {(s[0] / UNIT).tolist()}: a routine starts at home (all zero)")
-        s.flags.writeable = False
+        s.flags.writeable = False  # (the caller's array: from_offsets and the store hand over arrays they own)
 
     @property
     def n(self) -> int:
@@ -99,14 +99,14 @@ class Routine:
 def from_offsets(offsets, dt_us: int) -> Routine:
     """A Routine from (n, 6) offsets in mm and deg: quantized to whole micro-units. RoutineError: not finite, out of the int32 range, bad shape."""
     a = np.asarray(offsets, float)
-    if a.ndim != 2 or a.shape[1] != 6:
-        raise RoutineError(f"offsets: want shape (n, 6), not {a.shape}")
+    if a.ndim != 2 or a.shape[1] != 6 or len(a) < 2:
+        raise RoutineError(f"offsets: want shape (n, 6) with at least 2 rows, not {a.shape}")
     if not np.isfinite(a).all():
         raise RoutineError("offsets: finite numbers (a NaN or infinity at row %d)" % int(np.argmax(~np.isfinite(a).all(axis=1))))
     big = np.abs(a).max() * UNIT
     if big > INT32_MAX:
         raise RoutineError(f"offsets: {np.abs(a).max():g} mm or deg is beyond the table's range (±{INT32_MAX / UNIT:g})")
-    return Routine(np.rint(a * UNIT).astype("<i4"), int(dt_us))
+    return Routine(np.rint(a * UNIT).astype("<i4"), dt_us)
 
 
 def scale_samples(samples: np.ndarray, amp) -> np.ndarray:
@@ -150,6 +150,10 @@ def check_meta(doc) -> dict:
     for key in ("n", "dt_us", "duration_us"):
         if not _is_int(doc.get(key)):
             raise RoutineError(f"{key} {doc.get(key)!r}: want an integer")
+    if not _is_int(doc.get("created")):
+        raise RoutineError(f"created {doc.get('created')!r}: want an integer (seconds)")
+    if not DT_MIN_US <= doc["dt_us"] <= DT_MAX_US:
+        raise RoutineError(f"dt_us {doc['dt_us']}: want {DT_MIN_US} … {DT_MAX_US}")
     if not (isinstance(doc.get("id"), str) and len(doc["id"]) == 64 and isinstance(doc.get("name"), str)):
         raise RoutineError("the routine document has no name or no 64-character id")
     if doc["n"] < 2 or doc["n"] > MAX_N or doc["duration_us"] != (doc["n"] - 1) * doc["dt_us"]:
