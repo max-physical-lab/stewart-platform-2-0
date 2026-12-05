@@ -134,7 +134,7 @@ class StreamFilter:
         dt = min(real, MAX_DT)
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
         x0, v0, x = self.x, self.v, self.x.copy()
-        # a step spans at most H_MAX/ωn, past which it would ring (streamband.py): a late tick is integrated in as many substeps (MAX_DT),
+        # a step spans at most H_MAX/ωn, past which it would ring (streamband.py): a late tick (up to MAX_DT of it) is integrated in as many substeps,
         # and the crank cap reads the whole tick, as the guard does (a step shortened instead read 22,873 deg/s² at ωn 224 after one tick
         # 3 ms late, #390). Each substep refreshes the budget as a tick does (at its end's time: one substep, the tick's own), so a long
         # stall is not walked on the J it started at
