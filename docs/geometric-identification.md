@@ -454,7 +454,7 @@ uv run python -m ident.geomstudy summary                                       #
 1. 改 `BOARD`，push，先部署 SIM 再部署 REAL（部署 REAL 時 camd 會自動重啟，換成新板的字典）。
 2. 零點檢查（`cal vision`，或嘗試 Enable 時 hub 自己拍檢查靜照）：store 的模型是舊板時，judge 用舊板的相機與鏡頭，新板放在三個面向上逐一試，取 rms 最小的（`boardstore.mounted`、`skipwatch.Model.flats`）。另外兩個面向沒有任何腿到得了，所以不會選錯。
 3. `geomrec record <name>`：header 記下 `target`。
-4. `geomfit geom <dir>`：新板的 map 從 0 開始，place 由 home 靜照從三個面向起點求出（`geomstore.seed_place`）；不同板的錄製不能混在一起擬合（`record_target`）。
+4. `geomfit geom <dir>`：新板的 map 從 0 開始，place 由 home 靜照從三個面向起點求出、取最好的（`geomstore.seed_place`；12-05 合成靜照實測只從 0° 起點也收斂到 ±120°，另外兩個起點是保險）；不同板的錄製不能混在一起擬合（`record_target`）。
 5. 擬合被接受後，下次 hub 啟動時生效（judge 改用 `GeomModel`）。
 
 12-05 實測：板在 +120°，靜止影像 0.61–0.68 px，122–126 個角點。

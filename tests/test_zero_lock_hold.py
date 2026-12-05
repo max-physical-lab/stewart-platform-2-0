@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from host.calrun import caltrim, calwrites, rezero
+from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
 from host.cal import calib
@@ -133,6 +134,7 @@ class FakeVC:
 
     def __init__(self, live, err: float):
         self.live, self.err = live, err
+        self.slip = SlipGuard(live)  # (zerocheck.run's clear takes its lock)
 
     def stopping(self) -> bool:
         return False

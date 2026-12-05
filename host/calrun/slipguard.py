@@ -40,12 +40,21 @@ class SlipGuard:
         self.live, self.k = live, k
         self.run: dict[int, int] = {}  # leg -> rows in a row over
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
-        self._lock = threading.Lock()  # (rows come from the stream's thread and the vision thread's Measure and checks)
+        self.lock = threading.Lock()  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
+
+    def clear_if(self, machine, before) -> bool:
+        """The zero check's clear (host/calrun/zerocheck.py run): `machine.zeros_unverified` set to None only while it still is `before`,
+        under the lock a trip sets it under, so a trip between the check's compare and its clear is never wiped. False: it changed."""
+        with self.lock:
+            if machine.zeros_unverified != before:
+                return False
+            machine.zeros_unverified = None
+            return True
 
     def consume(self, row: dict) -> bool:
         """True when this row trips the guard (the host held, the zeros refused and marked)."""
         legs = over(row)
-        with self._lock:
+        with self.lock:
             self.run = {i: self.run.get(i, 0) + 1 for i in legs}
             hit = sorted(i for i, n in self.run.items() if n >= self.k)
             s = self.live.session

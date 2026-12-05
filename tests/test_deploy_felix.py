@@ -141,7 +141,8 @@ def test_a_deploy_that_answers_goes_live(tmp_path, svc):
     r, deploys, sha12 = felix_deploy(tmp_path, svc=svc, answers=True)
     assert r.returncode == 0, r.stdout + r.stderr
     assert os.readlink(deploys / svc) == f"sp2-{sha12}"
-    assert [x["phase"] for x in log_lines(tmp_path) if x["phase"] in ("live", "camd")][0] == "live"  # (a real deploy then logs camd's restart, #368)
+    tail = ["live", "camd"] if svc == "real" else ["live"]  # (a real deploy then logs camd's restart, #368: nothing after it)
+    assert [x["phase"] for x in log_lines(tmp_path)][-len(tail) :] == tail
 
 
 @pytest.mark.parametrize("svc", ["sim", "real", "camd"])

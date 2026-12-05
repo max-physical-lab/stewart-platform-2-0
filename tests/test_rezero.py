@@ -12,7 +12,7 @@ from host.link import calmodel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
-from tests.calfixtures import seed_cal
+from tests.calfixtures import check_vc, seed_cal
 from tests.emufix import crude_session
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
@@ -44,11 +44,10 @@ def test_keep_fraction_changes_only_the_whole_turn_and_keeps_the_calibrated_zero
 
 def _verify_zeros(s, monkeypatch) -> None:
     """A still taken after the re-zero that reads every leg on the camera (zero error): the hub's own check clears the hold."""
-    from types import SimpleNamespace
     from host.calrun import zerocheck
 
     monkeypatch.setattr(zerocheck, "trusted_still", lambda vc, label: {"e_deg": [0.0] * 6, "ok": True, "trusted": True})
-    out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+    out = zerocheck.run(check_vc(s))
     assert out["ok"] and s.machine.zeros_unverified is None
 
 

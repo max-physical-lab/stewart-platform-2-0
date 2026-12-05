@@ -97,10 +97,10 @@ def run(vc) -> dict:
     not the re-zero's pose, within threshold()). Never raises."""
     s = vc.live.session
     store = calreads.store(s)
+    before = s.machine.zeros_unverified  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
-    before = s.machine.zeros_unverified  # (the refusal this check may clear: one set while its still is taken, the slip guard's, is not it)
     try:
         row = trusted_still(vc, "zero check")
     except ValueError as e:
@@ -122,9 +122,8 @@ def run(vc) -> dict:
             _mark(store, z, e, accurate=why is None)
         except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
             return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
-    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands
+    if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this check ran: its refusal stands
         return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    s.machine.zeros_unverified = None
     s.machine.zeros_accuracy = None if why is None else flags(z)[1]
     msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"
     return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": msg, "accurate": why is None}

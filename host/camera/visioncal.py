@@ -111,7 +111,10 @@ class VisionCal:
 
     def _ensure_stream(self) -> None:
         """The stream of the camera's rows (host/camera/visionstream.py: each detection paired with the crank at its exposure), running. It
-        runs from the hub's start whatever the page's Live: the slip guard judges every row (#374); Live decides only which rows are kept."""
+        runs from the hub's start whatever the page's Live: the slip guard judges every row (#374); Live decides only which rows are kept.
+        After stop(), nothing: a stream (re)started then would outlive the session it judges."""
+        if self._stop.is_set():
+            return
         if self.stream is None:
             reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(

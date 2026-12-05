@@ -41,6 +41,11 @@ mkdir -p "$SP2_STATE_DIR"
 port=$(jq -r ".services.$svc.port" "$ep") bind=$(jq -r ".services.$svc.bind" "$ep") host=$(jq -r ".services.$svc.host" "$ep")
 if [ "$bind" = tailnet ]; then ip=$(jq -r ".hosts.$host.ip" "$ep"); else ip=127.0.0.1; fi
 
+grace=${SP2_STOP_GRACE_S:-30} every=${SP2_PROBE_S:-10} most=${SP2_PROBE_FAILS:-6}
+for k in grace every most; do  # (checked before the tailnet wait: a bad knob is told at once; whole seconds/counts of at least 1: a 0 or a word would break the arithmetic below)
+  eval "v=\$$k"; case $v in ''|*[!0-9]*|0) echo "sp2-host: $k=$v is not a whole number >= 1" >&2; exit 78;; esac
+done
+
 waited=0 limit=${SP2_WAIT_S:-180}
 until ifconfig 2>/dev/null | grep -q "inet $ip "; do
   if [ "$waited" -ge "$limit" ]; then
@@ -77,10 +82,6 @@ else
   module=host.server
 fi
 probe=$(sp2_probe "$ep" "$svc")
-grace=${SP2_STOP_GRACE_S:-30} every=${SP2_PROBE_S:-10} most=${SP2_PROBE_FAILS:-6}
-for k in grace every most; do  # (whole seconds/counts of at least 1: a 0 or a word would break the arithmetic below)
-  eval "v=\$$k"; case $v in ''|*[!0-9]*|0) echo "sp2-host: $k=$v is not a whole number >= 1" >&2; exit 78;; esac
-done
 child= stopping= wedged= answered= fails=0
 end_child() {  # TERM to the child; still running after $grace s (inside the plist's ExitTimeOut 60): KILL to it and its own child (uv's python)
   kill -TERM "$child" 2>/dev/null

@@ -335,8 +335,9 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
         vc.stop()
 
 
-def test_with_live_on_a_trip_row_is_logged_once_and_live_off_after_stop_makes_no_stream(tmp_path, store, monkeypatch):
-    """#374 review r2: the trip's row is kept once when Live keeps rows anyway; Live off after the session's stop() builds nothing."""
+def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_stream(tmp_path, store, monkeypatch):
+    """#374 review r2/r3: the trip's row is kept once when Live keeps rows anyway; Live off or on after the session's stop() builds nothing
+    (a stream started then would outlive the session it judges)."""
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     held: list = []
@@ -349,4 +350,6 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_off_after_stop_makes_no
     assert len({r["at"] for r in logged}) == len(logged)  # (no row twice)
     assert vc.stop() and vc.stream is None
     vc.set_live(False)
+    assert vc.stream is None
+    vc.set_live(True)
     assert vc.stream is None

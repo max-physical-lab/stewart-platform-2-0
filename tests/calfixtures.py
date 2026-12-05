@@ -10,8 +10,15 @@ import pytest
 from host.link import calmodel
 from host.cal.calstore import CalStore
 
-GOOD: dict[str, Any] = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-                        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD: dict[str, Any] = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 
 
 def seed_cal(c: calmodel.Calib, path) -> Path:
@@ -34,15 +41,24 @@ def cal_file(tmp_path, monkeypatch):
     return write_cal_file(tmp_path, monkeypatch)
 
 
+def check_vc(s):
+    """The vision thread's surface zerocheck.run uses: the session's live, and its slip guard (whose lock the check's clear takes)."""
+    from types import SimpleNamespace
+
+    from host.calrun.slipguard import SlipGuard
+
+    live = SimpleNamespace(session=s)
+    return SimpleNamespace(live=live, slip=SlipGuard(live))
+
+
 def verify_zeros(s) -> None:
     """The zeros check (host/calrun/zerocheck.py run) after a re-zero, on a trusted still that reads the emulator's zeros as true: the
     emulator's reads are the truth a rezero makes (the camera's error is 0 on the emulator). Enable is refused until this runs."""
-    from types import SimpleNamespace
     from unittest import mock
 
     from host.calrun import zerocheck
 
     row = {"e_deg": [0.0] * 6, "ok": True, "trusted": True}
     with mock.patch.object(zerocheck, "trusted_still", lambda vc, label: row):
-        out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+        out = zerocheck.run(check_vc(s))
     assert out["ok"], out

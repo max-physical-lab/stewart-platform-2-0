@@ -13,7 +13,7 @@ from host.cal.calstore import CalStore
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN as MODEL_TURN
 from space.scene import home_pose
-from tests.calfixtures import seed_cal
+from tests.calfixtures import check_vc, seed_cal
 from tests.emufix import crude_session
 
 # The 2026-12-04 REAL readings (camera minus read, deg per leg). Off home, a correct zero read leg 1 at 2.97°: the deadlock (issue #310).
@@ -45,7 +45,7 @@ def _still(s, e_deg, plate, later_deg=0.0):
 
 def _run(monkeypatch, s, row):
     monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)
-    return zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+    return zerocheck.run(check_vc(s))
 
 
 def test_safety_bound_is_the_midpoint_between_a_correct_zero_and_the_smallest_whole_turn():
@@ -204,12 +204,12 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
             return row
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
-        out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+        out = zerocheck.run(check_vc(s))
         z = CalStore(path).read()["zeros"]
         assert out["ok"] is False and "changed since this check" in out["msg"]
         assert z["safe"] is False and z["why"] == why and s.machine.zeros_unverified is not None
         monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)  # (the leg fixed: the next check clears it, and its reason)
-        assert zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))["ok"] is True
+        assert zerocheck.run(check_vc(s))["ok"] is True
         z = CalStore(path).read()["zeros"]
         assert z["safe"] is True and "why" not in z and s.machine.zeros_unverified is None
     finally:
@@ -229,7 +229,7 @@ def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_pat
             return row
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
-        out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+        out = zerocheck.run(check_vc(s))
         assert out["ok"] is False and "refused while this check ran" in out["msg"]
         assert s.machine.zeros_unverified == "legs [2] slipped (test)" and CalStore(path).read()["zeros"] == before
     finally:
