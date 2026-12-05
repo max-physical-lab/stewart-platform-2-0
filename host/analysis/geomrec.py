@@ -358,7 +358,7 @@ def main() -> None:
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
     doc, rig = store().read(), rig_of()
-    vb, values = GS.board(doc, rig)
+    vb, values = GS.board(doc, rig, GS.tracked())  # (the board camd tracks: a new one is planned with the store's camera, its place unknown)
     ik = GS.ik(doc, rig)  # (the legs as the store has them, backlash included: the frame the encoders read)
     legs = None if a.legs is None else [int(x) for x in a.legs.split(",")]
     if a.step == "scan" and not legs:
@@ -386,6 +386,7 @@ def main() -> None:
         "scan_load": SCAN_LOAD if legs else None,
         "approach_deg": APPROACH_DEG,
         "frames": FRAMES,
+        "target": GS.target_json(vb.target),  # (the board the stills see: geomfit's)
         "hub": a.hub,
         "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
     }

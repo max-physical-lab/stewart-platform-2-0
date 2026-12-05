@@ -23,6 +23,18 @@ from host.emu.geomread import FIT, MECH, SENSE, legs, lash
 ACTOR = "ident:geom"
 
 
+def tracked():
+    """The board camd tracks now (host/sense/marker.py BOARD): what a new record's stills see."""
+    from host.sense.marker import BOARD  # lazy: defers cv2
+
+    return BOARD
+
+
+def target_json(t) -> dict:
+    """A Target (vision/target.py) as the store and a record's header keep it (target_of reads it back)."""
+    return {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(t).items()}
+
+
 def target_of(doc: dict):
     """The board's Target (vision/target.py): sense.board's, else board.model's, else the paper board (a store older than the stored target)."""
     from vision.target import PAPER_BOARD, Target  # cv2: loaded with the vision model  # lazy: defers cv2
@@ -47,12 +59,18 @@ def lens_of(doc: dict):
     return Lens.from_json(b["lens"]) if b is not None else Lens.of(hand_held(doc))
 
 
-def board(doc: dict, rig: dict):
-    """(VisionBoard, its values) as the store has them: a lens correction of zero on the stored lens."""
+def board(doc: dict, rig: dict, target=None):
+    """(VisionBoard, its values) as the store has them: a lens correction of zero on the stored lens. `target`: the board the stills saw
+    (geomrec's header); another than the store's (a new board on the plate) keeps the lens and the camera, its map at zero and its place
+    unknown (zeros: `seed_place` finds it from stills)."""
     from host.sense.board import VisionBoard  # lazy: defers cv2/numba
 
-    vb = VisionBoard(rig, target_of(doc), lens_of(doc), through_cover(doc))
+    stored = target_of(doc)
+    vb = VisionBoard(rig, stored if target is None else target, lens_of(doc), through_cover(doc))
     p = vb.zeros()
+    if target is not None and target != stored:
+        p["camera"] = np.array(doc[SENSE]["board"]["camera"] if SENSE in doc else doc["board"]["model"]["cam"], float)
+        return vb, p
     b = doc.get(SENSE, {}).get("board")
     if b is not None:
         p["camera"], p["map"], p["place"] = (np.array(b[k], float) for k in ("camera", "map", "place"))
@@ -61,6 +79,24 @@ def board(doc: dict, rig: dict):
     elif isinstance(m := doc.get("board", {}).get("model"), dict):
         p["camera"], p["place"] = np.array(m["cam"], float), np.array(m["board"][:3], float)
     return vb, p
+
+
+PLACE_YAWS = (0.0, 120.0, -120.0)  # deg: the starts of `seed_place` (the plate's three flats: a board put on turned by one of them)
+
+
+def seed_place(vb, p: dict, poses, obs) -> tuple[np.ndarray, float]:
+    """(place [x, y mm, yaw deg], px rms): the board's placement that best explains stills at known plate poses (`poses`, mm/deg, from
+    the encoders; `obs`: (ids, raw px) each), the camera held, from each of PLACE_YAWS (a turn of 120° is a local minimum of the others)."""
+    from scipy.optimize import least_squares  # lazy: defers scipy
+
+    def r(x):
+        q = {**p, "place": x}
+        return np.concatenate([(vb.predict(pose, q, ids) - raw).ravel() for pose, (ids, raw) in zip(poses, obs, strict=True)])
+
+    best = min((least_squares(r, [0.0, 0.0, y]) for y in PLACE_YAWS), key=lambda s: s.cost)
+    x = best.x.copy()
+    x[2] = (x[2] + 180.0) % 360.0 - 180.0
+    return x, float(np.sqrt(np.mean(best.fun**2)))
 
 
 def ik(doc: dict, rig: dict):
@@ -77,8 +113,14 @@ def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
     from kin import mech as MK  # lazy: defers numba
 
     vb1, p1 = vb.fold(p)
-    tgt = {k: (list(v) if isinstance(v, tuple) else v) for k, v in asdict(vb1.target).items()}
-    sense = {"board": {"target": tgt, "through_cover": bool(vb1.through_cover), "lens": vb1.lens0.to_json(), **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")}}}
+    sense = {
+        "board": {
+            "target": target_json(vb1.target),
+            "through_cover": bool(vb1.through_cover),
+            "lens": vb1.lens0.to_json(),
+            **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")},
+        }
+    }
     from kin import lash as LA  # lazy: defers numba
 
     mech = {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}
