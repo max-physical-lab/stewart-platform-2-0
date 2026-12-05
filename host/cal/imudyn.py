@@ -190,7 +190,7 @@ KG_TOL = 0.03  # the gyro's sensitivity, its tolerance (MPU-6500 datasheet: ±3%
 
 def fit_gyro(m: Motion, t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:
     """The gyro against the encoders' rates: τ from the cross-correlation of the two |rates| (invariant to the mount), then τ, the mount
-    (A0, the CAD's frame, turned by a rotvec), k and b by MAP: the data's residual over its own rms, one sample per smoothing window
+    (the CAD's mount, turned by a rotvec), k and b by MAP: the data's residual over its own rms, one sample per smoothing window
     (the residuals' correlation), and the priors' terms. `t` (host s, mapped), `w` (n, 3) rad/s raw; `span` s: the τ searched either way."""
     t, w = np.asarray(t, float), np.asarray(w, float)
     keep = _inner(m, t, span)
