@@ -38,6 +38,7 @@ from space.scene import home_pose
 from .geomrec import _go, _power, _space_refusal, _state, release, still
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
+WIDE_SPAN = np.array([25, 25, 15, 14, 14, 20.0])  # mm, deg: --wide's holds, the task space's box (a pose the space refuses is skipped)
 HOME_EVERY = 6
 SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
@@ -57,11 +58,40 @@ MOTIONS = (  # (script, params): each under the recorder's 2 min
 )
 
 
-def plan(n: int, seed: int = 1) -> list[dict]:
-    """n holds: home every HOME_EVERY-th, the rest uniform in HOLD_SPAN about home (in random order: no tour)."""
+# --wide (user 12-05: the camera, the IMU and the encoders compared over a wide space and time, 6 pose axes x frequency): per axis three
+# chirps, slow and large (the space), mid, fast and small (the time: up to the IMU's 41 Hz DLPF / 5), then all axes at once, Brownian in
+# three bands and a multisine. Peak amplitudes per axis (mm, deg); a script the hub refuses is asked again at SCALE_DOWN of it.
+BANDS = (  # (f0, f1 Hz, secs, peak per axis): the large ones near the task space's box, the fast ones at ~0.3 g / ~60 dps
+    (0.05, 0.6, 60.0, np.array([22, 22, 14, 12, 12, 18.0])),
+    (0.5, 3.0, 40.0, np.array([8, 8, 5, 5, 5, 6.0])),
+    (2.0, 8.0, 30.0, np.array([1.5, 1.5, 1.0, 1.0, 1.0, 1.2])),
+)
+SCALE_DOWN, SCALE_TRIES = 0.7, 4  # a refused script's amplitude: x0.7 each time, at most 4 asks
+
+
+def wide_motions() -> tuple:
+    """The --wide campaign's motions: each axis's three chirps (BANDS), then all axes: brown at 0.3, 1.5 and 5 Hz, a 1.5 Hz multisine."""
+    out = []
+    for f0, f1, secs, peak in BANDS:
+        for ax in range(6):
+            amp = np.zeros(6)
+            amp[ax] = peak[ax]
+            out.append(("chirp", {"amp": amp.tolist(), "f0": f0, "f1": f1, "secs": secs}))
+    big, mid, fast = (b[3] for b in BANDS)
+    out += [
+        ("brown", {"amp": (0.8 * big).tolist(), "fc": 0.3, "secs": 90.0, "seed": 2}),
+        ("brown", {"amp": (1.5 * mid).tolist(), "fc": 1.5, "secs": 60.0, "seed": 3}),
+        ("brown", {"amp": (2.0 * fast).tolist(), "fc": 5.0, "secs": 60.0, "seed": 4}),
+        ("wave", {"amp": mid.tolist(), "hz": 1.5, "secs": 60.0, "mix": 3, "seed": 5}),
+    ]
+    return tuple(out)
+
+
+def plan(n: int, seed: int = 1, span=HOLD_SPAN) -> list[dict]:
+    """n holds: home every HOME_EVERY-th, the rest uniform in `span` about home (in random order: no tour)."""
     rng = np.random.default_rng(seed)
     h = home_pose()
-    return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * HOLD_SPAN).tolist()} for k in range(n)]
+    return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist()} for k in range(n)]
 
 
 def out_dir(name: str) -> Path:
@@ -144,24 +174,58 @@ def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str
     return "done"
 
 
-def motions(c, name: str, out: Path, log=print) -> str:
+def camd(path: str, body: dict | None = None) -> dict:
+    """POST camd's `path` (loopback: this process runs on camd's computer, felix) -> its answer; an error answer as {ok: False, msg}."""
+    import urllib.error  # lazy: --wide only
+    import urllib.request  # lazy: --wide only
+
+    req = urllib.request.Request(f"http://127.0.0.1:{paths.port('camd')}{path}", json.dumps(body or {}).encode(), {"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5.0) as r:
+            return json.loads(r.read())
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return {"ok": False, "msg": f"{type(e).__name__}: {e}"}
+
+
+def scaled(params: dict, k: float) -> dict:
+    return {**params, "amp": (np.asarray(params["amp"], float) * k).round(4).tolist()}
+
+
+def run_motion(c, tag: str, script: str, params: dict, log=print) -> tuple[dict, dict]:
+    """(the params run, the recording): asked again at SCALE_DOWN of the amplitude while the hub refuses it (nothing moved), at most SCALE_TRIES."""
+    for k in range(SCALE_TRIES):
+        p = scaled(params, SCALE_DOWN**k)
+        try:
+            c.record(tag, script, **p)
+        except Exception as e:  # (only the hub's refusal is asked again smaller)
+            if type(e).__name__ != "Refused" or k == SCALE_TRIES - 1:
+                raise
+            log(json.dumps({"motion": tag, "refused": f"{e}"[:160], "next_scale": round(SCALE_DOWN ** (k + 1), 3)}))
+            continue
+        if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=p["secs"] * 3 + 30):
+            raise TimeoutError(f"{script} {tag} did not end")
+        return p, c.wait_recorded(tag, timeout=120.0)
+    raise AssertionError("unreachable")
+
+
+def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False, log=print) -> str:
     with out.open("a") as fh:
-        for i, (script, params) in enumerate(MOTIONS):
+        for i, (script, params) in enumerate(todo):
             tag = f"imu-{name}-{i}"
             m0 = time.monotonic()
+            cam = camd("/record", {"name": tag[-40:], "mode": "plate", "seconds": params["secs"] * 3 + 30}) if camera else None
             try:
-                c.record(tag, script, **params)
-                if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=params["secs"] * 3 + 30):
-                    return f"stopped: {script} {i} did not end"
-                rec = c.wait_recorded(tag, timeout=120.0)
+                ran, rec = run_motion(c, tag, script, params, log)
             except Exception as e:  # noqa: BLE001 a script the hub refuses is skipped (the machine stays on); anything else ends the campaign
                 if type(e).__name__ == "Refused" and _state(c) == "on":
                     log(json.dumps({"motion": i, "skip": f"{e}"[:200]}))
                     continue
                 return f"stopped: {script} {i}: {type(e).__name__}: {e}"
-            fh.write(
-                json.dumps({"i": i, "script": script, "params": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic(), "tape": str(paths.tapes_dir() / f"{tag}.tape.jsonl.gz")}) + "\n"
-            )
+            finally:
+                cam_end = camd("/stop") if camera else None
+            row = {"i": i, "script": script, "params": ran, "asked": params, "tag": tag, "rec": rec, "mono0": m0, "mono1": time.monotonic()}
+            row |= {"tape": str(paths.tapes_dir() / f"{tag}.tape.jsonl.gz"), "camd": cam, "camd_end": cam_end}
+            fh.write(json.dumps(row) + "\n")
             fh.flush()
             log(json.dumps({"motion": i, "script": script, "ended": rec.get("ended")}))
             if _state(c) != "on":
@@ -178,6 +242,7 @@ def _args() -> argparse.Namespace:
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
     ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
+    ap.add_argument("--wide", action="store_true", help="the wide campaign: holds over WIDE_SPAN, wide_motions() each under a camd recording")
     return ap.parse_args()
 
 
@@ -192,7 +257,8 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], d: Path) -> str:
         ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
         if ended == "done":
             _go(c, home_pose())
-            ended = motions(c, a.name, d / "motions.jsonl", log)
+            todo = wide_motions() if a.wide else MOTIONS
+            ended = motions(c, a.name, d / "motions.jsonl", todo, camera=a.wide and not a.no_camera, log=log)
         if ended == "done":
             _go(c, home_pose())
             _go(c, np.zeros(6))
@@ -218,9 +284,9 @@ def _close(c, ended: str) -> str:
 
 def main() -> None:
     a = _args()
-    rows = plan(a.holds, a.seed)
+    rows, todo = plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
     if a.plan:
-        json.dump({"holds": rows, "motions": MOTIONS}, sys.stdout, indent=1)
+        json.dump({"holds": rows, "motions": todo}, sys.stdout, indent=1)
         return
     if not os.environ.get("SP2_STATE_DIR"):
         raise SystemExit("imurec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real): its store and tapes")
@@ -235,7 +301,7 @@ def main() -> None:
     d.mkdir(parents=True)
     ok = esp(c, "imu id")
     cfg = esp(c, "imu cfg {} {} {}".format(*RANGE))
-    header = {"store": store().read(), "holds": rows, "motions": MOTIONS, "range": RANGE, "rate": STREAM_HZ, "id": ok, "cfg": cfg, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    header = {"store": store().read(), "holds": rows, "motions": todo, "wide": a.wide, "range": RANGE, "rate": STREAM_HZ, "id": ok, "cfg": cfg, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
     (d / "header.json").write_text(json.dumps(header, indent=1))
     ended = "stopped: did not start"
     try:
