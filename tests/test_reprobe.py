@@ -28,6 +28,7 @@ class FakeG474:
     def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
         self.st, self.stuck, self.refuses, self.sent, self.asked, self.t = st, stuck, refuses, [], 0, [0.0]
         self.refused_at: float | None = None
+        self.lost: str | None = None  # the link's (machine.lost): up
 
     def status(self) -> Status:
         if self.refused_at is not None and self.t[0] >= self.refused_at + 0.05:
@@ -124,7 +125,6 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
         raise LinkError("power reboot: no reply to command 3")
 
     g.power = power
-    g.lost = None
     s, _ = _session(g)
     with pytest.raises(NotReady) as e:
         Session.reprobe(s)
