@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from host.base.rate import HOST_HZ
+from host.rules import playout
 from host.rules.playout import HOLD_MAX, WARP
 from host.rules.setpoint import OMEGA, StreamFilter
 from host.rules.streamparts import CrankBudget
@@ -125,3 +126,106 @@ def test_hold_zero_is_each_target_a_step():
     f.at(H)
     f.set(np.r_[1.0, np.zeros(5)])
     assert f.target[0] == 1.0
+
+
+def _fifo(f: StreamFilter, every: float, jitter: float, secs: float, seed: int):
+    """The hand's ramp sent every `every` s, each handed over up to `jitter` s late but in order (a late one holds up the next: the wall's
+    walk, the socket); per tick the spring's target."""
+    rng = np.random.default_rng(seed)
+    send = np.arange(0.0, secs, every)
+    arrive = np.maximum.accumulate(send + rng.uniform(0, jitter, send.size))
+    out, i = [], 0
+    for k in range(1, int(secs * HOST_HZ)):
+        t = k * H
+        while i < send.size and arrive[i] <= t:
+            f.set(np.r_[SPEED * send[i], np.zeros(5)])
+            i += 1
+        f.at(t)
+        out.append(f.target[0])
+    return np.array(out)
+
+
+@pytest.mark.parametrize("every", [1 / 60, 1 / 30])
+def test_targets_bunched_by_a_late_one_are_not_a_step(every):
+    """In-order arrivals up to 20 ms late come a tick apart behind a late one: each is stamped at least half a spacing after the last
+    (playout.py BUNCH), so the target's step per tick stays within a few times the hand's (stamped at arrival: 13 times on a drag)."""
+    for seed in range(5):
+        x = _fifo(_filter(), every, 0.02, 3.0, seed)[int(0.5 * HOST_HZ) :]
+        assert np.abs(np.diff(x)).max() / (SPEED * H) < 4.0, seed
+
+
+def test_bunching_never_drifts_the_playback_later(monkeypatch):
+    """The stamps pushed later behind a late arrival come back to the arrivals: over 20 s of 40 ms in-order jitter on a drag the target
+    is on average within 1 ms as late as stamped at the arrivals (measured 0.5-0.7 ms; 60 s: no trend), and never later than the
+    jitter, the longest delay and its tick."""
+
+    def lateness(bunch):
+        monkeypatch.setattr(playout, "BUNCH", bunch)
+        x = _fifo(_filter(), 1 / 60, 0.04, 20.0, 1)[int(2 * HOST_HZ) :]
+        return np.arange(int(2 * HOST_HZ) + 1, int(2 * HOST_HZ) + 1 + x.size) * H - x / SPEED
+
+    late, stamped = lateness(playout.BUNCH), lateness(0.0)
+    assert 0.0 <= late.mean() - stamped.mean() < 1e-3 and late.max() < 0.04 + HOLD_MAX + 2 * H
+
+
+def test_a_stall_past_max_dt_leaves_the_playback_on_the_hosts_clock():
+    """A 1 s stall: the spring integrates at most MAX_DT of it, but the playout's clock is the host's: the next targets are played the
+    spacing late at once, not 0.7-1 s late and caught up at WARP."""
+    f = _filter()
+    t, nxt, lates = 0.0, 0.0, []
+    for k in range(int(3 * HOST_HZ)):
+        t += H if k != int(HOST_HZ) else 1.0
+        if t >= nxt:
+            f.set(np.r_[SPEED * t, np.zeros(5)])
+            nxt = t + 1 / 60
+        f.at(t)
+        lates.append(t - f.target[0] / SPEED)
+    after = np.array(lates[int(HOST_HZ) + int(0.1 * HOST_HZ) :])  # (from 0.1 s past the stall)
+    assert after.max() < HOLD_MAX + H
+
+
+def test_a_clock_going_back_moves_nothing():
+    f = _filter()
+    f.at(0.0)
+    f.set(np.r_[1.0, np.zeros(5)])
+    for k in range(1, 20):
+        f.at(k * H)
+    x, target, clock = f.x.copy(), f.target.copy(), f.play.t
+    f.at(5 * H)
+    assert np.array_equal(f.x, x) and np.array_equal(f.target, target) and f.play.t == clock
+
+
+def test_a_reset_mid_stream_drops_the_playback():
+    """A move cutting in (reset): nothing played back is left to pull the spring on, the next target starts its line where it was reset."""
+    f = _filter()
+    a = _stairs(f, 1 / 60, secs=0.3)
+    assert a[-1, 2] < SPEED * 0.3  # (playing back, behind the hand)
+    f.reset(np.r_[-5.0, np.zeros(5)])
+    f.at(1.0)
+    assert f.target[0] == -5.0 and f.play.pts == []
+    f.set(np.r_[0.0, np.zeros(5)])
+    f.at(1.0 + H)
+    assert -5.0 <= f.target[0] < -4.0  # (on its line from −5, not a step to 0)
+
+
+def test_a_gravity_refusal_drops_the_playback_and_stops_short():
+    """A target where gravity takes a drive's room: the stream stops at the last pose a budget held at; nothing played back pulls it on,
+    and targets past the limit are not taken (holds)."""
+    from host.rules.streamparts import GravityLimit
+
+    class Gated(CrankBudget):
+        def at(self, pose):
+            if pose[0] >= 5.0:
+                raise GravityLimit(pose, [0])
+            return super().at(pose)
+
+    f = StreamFilter(Gated(1e6, 1e9), np.zeros(6), omega=OMEGA, holds=lambda p: p[0] < 5.0)
+    t, nxt = 0.0, 0.0
+    for _ in range(int(1.0 * HOST_HZ)):
+        t += H
+        if t >= nxt:
+            f.set(np.r_[SPEED * t, np.zeros(5)])
+            nxt = t + 1 / 60
+        f.at(t)
+    assert f.take_refusal() is not None and f.blocked
+    assert f.x[0] < 5.0 and f.target[0] == f.good[0] < 5.0 and f.play.pts == []
