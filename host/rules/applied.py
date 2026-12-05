@@ -55,7 +55,7 @@ class Applied:
     model: dict | None = None  # board.model, when the baseline is done and the model is neither stale nor a twin's case
     lens: dict | None = None  # the lens section the model was fitted through (vision/intrinsics json)
     geom: dict | None = None  # the accepted geometric identification's sections {sense, mech, geomfit} (host/cal/geomstore.py): the legs the
-                              # host drives and the vision judge reads (`legs_ik`); None: CAD's
+    # host drives and the vision judge reads (`legs_ik`); None: CAD's
     done: tuple = ()  # the steps whose results are in here
 
     @classmethod
@@ -92,11 +92,20 @@ class Applied:
         bm = (d.get("board") or {}).get("model")
         base = (d.get("steps") or {}).get("baseline", {}).get("status") == "done"
         model_ok = base and isinstance(bm, dict) and not bm.get("stale") and not bm.get("twin_suspect")
-        return cls(None if z is None else np.asarray(z, float), None if cam is None else np.asarray(cam["delta"], float),
-                   None if lat is None else lat["tau_use"], None if cam is None else cam["noise_px"],
-                   None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")}, None if sv is None else sv["j0"],
-                   balls or None, None if rally is None else rally["wall"], bm if model_ok else None,
-                   d.get("lens") if model_ok else None, geom, tuple(sorted(ok)))
+        return cls(
+            None if z is None else np.asarray(z, float),
+            None if cam is None else np.asarray(cam["delta"], float),
+            None if lat is None else lat["tau_use"],
+            None if cam is None else cam["noise_px"],
+            None if sv is None else {k: sv[k] for k in ("kp", "kv", "td")},
+            None if sv is None else sv["j0"],
+            balls or None,
+            None if rally is None else rally["wall"],
+            bm if model_ok else None,
+            d.get("lens") if model_ok else None,
+            geom,
+            tuple(sorted(ok)),
+        )
 
     # the host
     def legs_ik(self, rig: dict):
@@ -105,6 +114,7 @@ class Applied:
         if self.geom is None:
             return None
         from host.cal import geomstore as GS  # lazy: keeps host.server startup unchanged
+
         return GS.ik(self.geom, rig)
 
     def trim(self, host) -> None:
@@ -117,20 +127,25 @@ class Applied:
         builds it) when it is applied; else the camera step's delta; else the rig's own."""
         from host.cal.boardfit import BoardCal  # plant.camera: mujoco  # lazy: defers cv2/numba
         from host.sense.geometry import moved  # lazy: defers cv2/numba
+
         intr = self._board_lens()
         if self.model is not None and intr is not None:
-            m = self.model
+            from host.cal.boardstore import mounted  # lazy: defers cv2
+
+            m = mounted(self.model)  # (a new board on the plate: the camera through its slabs, as the judge's: skipwatch.Mounted)
             return BoardCal.of_baseline(m["cam"], m["board"], m["rms_px"], m["stills"], m.get("target"), intr.through_cover).camera(cam)
         return cam if self.cam_delta is None else moved(cam, self.cam_delta)
 
     def _board_lens(self):
         """The lens the board's model was fitted through (None unless both the model and its lens are applied)."""
         from vision.intrinsics import Intrinsics  # lazy: defers cv2
+
         return None if self.model is None or self.lens is None else Intrinsics.from_json(self.lens)
 
     def pixel_map(self, cam):
         """raw pixels -> the model's ideal pixels for the rig's `cam` (identity unless the board's lens is applied)."""
         from vision.intrinsics import to_model  # lazy: defers cv2
+
         intr = self._board_lens()
         if intr is None:
             return lambda px: px
@@ -148,6 +163,7 @@ class Applied:
         """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),
         or None when the camera step has not measured it (the caller keeps its defaults)."""
         from control.estimator import KFSpec  # balance: mujoco  # lazy: defers numba
+
         if self.noise_px is None:
             return None
         plate = cam.center + np.array([0.0, 0.0, cam.plate_top])
@@ -164,13 +180,14 @@ class Applied:
 
     def describe(self) -> str:
         z = "-" if self.zero is None else " ".join(f"{x:+.3f}" for x in np.degrees(self.zero))
-        rows = [f"homing offsets (deg)   {z}",
-                f"camera                 {'board model' if self.model else 'rig' if self.cam_delta is None else np.round(self.cam_delta, 3).tolist()}"
-                f"  latency {self.tau}  noise {self.noise_px}",
-                f"drive                  {'nominal' if self.servo is None else {k: round(v, 5) for k, v in self.servo.items()}}  J0 {self.j0}",
-                f"balls fitted           {sorted(self.balls or {})}",
-                f"wall                   {self.wall}",
-                f"legs                   {_legs_text(self.geom)}"]
+        rows = [
+            f"homing offsets (deg)   {z}",
+            f"camera                 {'board model' if self.model else 'rig' if self.cam_delta is None else np.round(self.cam_delta, 3).tolist()}  latency {self.tau}  noise {self.noise_px}",
+            f"drive                  {'nominal' if self.servo is None else {k: round(v, 5) for k, v in self.servo.items()}}  J0 {self.j0}",
+            f"balls fitted           {sorted(self.balls or {})}",
+            f"wall                   {self.wall}",
+            f"legs                   {_legs_text(self.geom)}",
+        ]
         return "\n".join(rows)
 
 
@@ -186,9 +203,11 @@ def _legs_text(geom: dict | None) -> str:
     cad = fit.get("cad") or {}
     reg = fit.get("region") or {}
     card = (reg.get("cards") or {}).get(str(reg.get("rho"))) or {}
-    return (f"identified ({','.join(fit.get('recs') or [])} {fit.get('at')}: crank tip p95 {_tip95(card)} mm within {reg.get('rho')} of "
-            f"home, {_tip95(fit.get('held_out') or {})} mm over the box; {cad.get('max_mm')} mm from CAD"
-            f"{'; the motion space wants recertifying on them' if cad.get('recertify') else ''})")
+    return (
+        f"identified ({','.join(fit.get('recs') or [])} {fit.get('at')}: crank tip p95 {_tip95(card)} mm within {reg.get('rho')} of "
+        f"home, {_tip95(fit.get('held_out') or {})} mm over the box; {cad.get('max_mm')} mm from CAD"
+        f"{'; the motion space wants recertifying on them' if cad.get('recertify') else ''})"
+    )
 
 
 def _tip95(card: dict):

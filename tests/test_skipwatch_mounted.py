@@ -1,0 +1,42 @@
+"""host/calrun/skipwatch.py Model.from_store: a store whose board model is the old board's still judges the mounted board (its camera and lens kept,
+the board on its screws at one of the plate's three flats): the flat is the one whose pixels fit, and the crank errors are recovered.
+Without it a new board locked Enable (the zero check's judge refused every frame: "the stored board has 88 corners", 12-05)."""
+
+from dataclasses import asdict
+
+import numpy as np
+import pytest
+
+from host.calrun import skipwatch as SW
+from host.sense.marker import BOARD, pixels
+from hw.camera import Camera
+from vision.target import PAPER_BOARD
+
+
+def _doc(rig_json):
+    cam = Camera(rig_json)
+    lens = {"K": [[cam.f, 0, cam.cx - 0.5], [0, cam.f, cam.cy - 0.5], [0, 0, 1.0]], "dist": [0.0] * 5, "size": [cam.w, cam.h], "rms": 0.6, "views": 40, "through_cover": True}
+    model = {"cam": [0.0] * 6, "board": [0.0, 0.0, -120.0, 0.0], "rod_mm": [0.0] * 6, "rms_px": 0.6, "stills": 38, "target": asdict(PAPER_BOARD)}
+    return {"lens": lens, "board": {"model": model}}
+
+
+@pytest.mark.parametrize("flat", [0, 1, 2])
+def test_the_mounted_board_is_judged_on_the_flat_that_fits(rig_json, flat):
+    doc = _doc(rig_json)
+    m = SW.Model.from_store(doc, rig_json)
+    assert m.flats is not None and len(m.flats) == 3
+    truth = m.flats[flat]
+    q = np.radians([-10.0, 2.0, -15.0, 3.0, -2.0, 1.0])
+    e = np.radians([1.5, -0.8, 0.0, 2.0, -3.0, 0.5])  # each crank's true − read
+    pose = truth.ik.forward(q + e)
+    ids = np.flatnonzero(BOARD.usable())
+    px = pixels(pose, truth.cam, truth.L[ids])
+    ok = (px[:, 0] > 5) & (px[:, 0] < truth.cam0.w - 5) & (px[:, 1] > 5) & (px[:, 1] < truth.cam0.h - 5)
+    got, rms, _ = m.judge(q, ids[ok], px[ok] - 0.5)
+    assert rms < 0.05 and np.allclose(got, np.degrees(e), atol=0.02)
+
+
+def test_the_stores_own_board_keeps_its_fitted_model(rig_json):
+    doc = _doc(rig_json)
+    doc["board"]["model"]["target"] = asdict(BOARD)
+    assert SW.Model.from_store(doc, rig_json).flats is None

@@ -71,6 +71,7 @@ class Model:
         self.board = BoardCal.of_baseline(bl.cam, bl.board, bl.rms_px, bl.stills, bl.target, self.intr.through_cover)
         self.cam, self.L = self.board.camera(self.cam0), self.board.local(self.cam0)
         self.ik = with_rods(CrankIK(rig), bl.rod_mm)
+        self.flats: list[Model] | None = None  # a mounted board's model on each flat of the plate (from_store), judged on the best
 
     @classmethod
     def from_store(cls, doc: dict, rig: dict) -> Model:
@@ -80,12 +81,37 @@ class Model:
         m = doc.get("board", {}).get("model")
         if not isinstance(m, dict):
             raise ValueError("no board.model in the calibration store: run `skipwatch baseline <recs>` first")
-        return cls(rig, Baseline(m["cam"], m["board"], m["rod_mm"], BS.lens_of(doc).to_json(), m["rms_px"], m["stills"], m.get("target") or asdict(PAPER_BOARD)))
+        intr = BS.lens_of(doc).to_json()
+
+        def of(f: dict) -> Model:
+            return cls(rig, Baseline(f["cam"], f["board"], f["rod_mm"], intr, m["rms_px"], m["stills"], f.get("target") or asdict(PAPER_BOARD)))
+
+        if BS.mounted(m) is m:
+            return of(m)
+        # A new board on the plate, the store's model the old one's (12-05: the calibration plate, the store's the paper board's): the
+        # store's camera and lens, the mounted board where its holes put it, CAD's rods (boardstore.mounted), on each of the plate's
+        # flats; a still is judged on the flat whose pixels fit best (12-05 rest still: 0.61 px at +120°, no leg reaches at 0°, −120°).
+        # Its error is the camera model's, this board not fitted yet: a check, not a calibration (host/cal/geomfit.py is).
+        flats = [of(BS.mounted(m, y)) for y in BS.FLATS]
+        flats[0].flats = flats
+        return flats[0]
 
     def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, None]:
-        """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's)."""
-        e, rms = self.crank_error(q, ids, px_raw)
-        return e, rms, None
+        """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's). A
+        mounted board's (`flats`, from_store): the flat whose pixels fit best; one that no leg reaches (FK does not converge) is passed."""
+        best = None
+        for m in self.flats or [self]:
+            try:
+                e, rms = m.crank_error(q, ids, px_raw)
+            except ValueError:
+                if self.flats is None:
+                    raise
+                continue
+            if best is None or rms < best[1]:
+                best = (e, rms)
+        if best is None:
+            raise ValueError("the mounted board fits no flat of the plate: the camera's pose, or the board is not on its screws")
+        return best[0], best[1], None
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         need_ids(ids, len(self.L))

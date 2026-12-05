@@ -15,6 +15,30 @@ ACTOR = {"lens": "boardcal:lens", "selfcal": "boardcal:selfcal", "model": "skipw
 PARAMS = ("eye_x", "eye_y", "eye_z", "turn_x", "turn_y", "turn_z", "place_x", "place_y", "place_yaw", "scale")  # boardcal's p[:10]
 
 
+FLATS = (0.0, 120.0, -120.0)  # deg: a mounted board's yaw on the plate, by construction (its six Ø6 holes on the mounts' screw heads put
+# x, y at 0 within the holes' 0.25 mm; which of the plate's three flats it was put on by is not known)
+
+
+def same_board(a, b) -> bool:
+    """Two Targets (vision/target.py) are one board when their printed layout is: the grid, the dictionary, the design square (which
+    squares exist), the face; the measured square (a ruler's 15.05 for 15.0) and marker scale it, never make it another board."""
+    return (a.squares, a.dictionary, a.plate, a.surface) == (b.squares, b.dictionary, b.plate, b.surface)
+
+
+def mounted(m: dict, yaw: float = 0.0) -> dict:
+    """The board model to use for `board.model` m: m itself when it is of the board camd tracks (host/sense/marker.py BOARD), else the
+    mounted board with m's camera, on its screws at `yaw` (a flat), CAD's rods (12-05: the plate replaced the paper board, the store's model
+    is the paper board's; the camera did not move). The one rule the judge (skipwatch.Mounted) and the host's camera (applied) share."""
+    from dataclasses import asdict  # lazy: dataclasses only
+
+    from host.sense.marker import BOARD  # lazy: defers cv2
+    from vision.target import PAPER_BOARD, Target  # lazy: defers cv2
+
+    if same_board(Target(**(m.get("target") or asdict(PAPER_BOARD))), BOARD):
+        return m
+    return {**m, "board": [0.0, 0.0, float(yaw), 0.0], "rod_mm": [0.0] * 6, "target": asdict(BOARD), "mounted": True}
+
+
 def canonical(obj) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
 
@@ -49,17 +73,28 @@ def params_of(p) -> dict:
     return {k: float(v) for k, v in zip(PARAMS, p, strict=True)}
 
 
-def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str,
-                     basis: dict, noise_px: float, at: str) -> tuple[dict, dict]:
+def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str, basis: dict, noise_px: float, at: str) -> tuple[dict, dict]:
     """(board.selfcal, board.zero_proposal): the camera, the board and the zeros, from one fit over every given recording."""
     params = params_of(p[:10])
     twin = twin_suspect(params["place_yaw"])
-    selfcal = {"params": params, "sd": {k: float(v) for k, v in zip(PARAMS, sd[:10], strict=True)}, "z_rad": [float(x) for x in z_rad],
-               "z_sd_rad": [float(x) for x in z_sd_rad], "rms_px": float(rms), "per_still_px": [float(x) for x in per], "stills": int(stills),
-               "recs": list(recs), "lens_sha": lens_sha_, "rig_sha": rig_sha, "basis": basis, "twin_suspect": twin,
-               "noise_px": float(noise_px), "noise_label": "corner noise (per still, px), not ball noise", "at": at}
-    proposal = {"z_rad": [float(x) for x in z_rad], "sd_rad": [float(x) for x in z_sd_rad], "from_rev": basis["rev"], "basis": basis,
-                "applied_rev": None, "twin_suspect": twin}
+    selfcal = {
+        "params": params,
+        "sd": {k: float(v) for k, v in zip(PARAMS, sd[:10], strict=True)},
+        "z_rad": [float(x) for x in z_rad],
+        "z_sd_rad": [float(x) for x in z_sd_rad],
+        "rms_px": float(rms),
+        "per_still_px": [float(x) for x in per],
+        "stills": int(stills),
+        "recs": list(recs),
+        "lens_sha": lens_sha_,
+        "rig_sha": rig_sha,
+        "basis": basis,
+        "twin_suspect": twin,
+        "noise_px": float(noise_px),
+        "noise_label": "corner noise (per still, px), not ball noise",
+        "at": at,
+    }
+    proposal = {"z_rad": [float(x) for x in z_rad], "sd_rad": [float(x) for x in z_sd_rad], "from_rev": basis["rev"], "basis": basis, "applied_rev": None, "twin_suspect": twin}
     return selfcal, proposal
 
 

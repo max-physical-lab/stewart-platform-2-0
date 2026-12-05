@@ -268,9 +268,10 @@ def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[
 def seed_new_board(doc: dict, rig: dict, vb, p0: dict, rows: list[dict], fr: dict, target, log=print) -> dict | None:
     """When the records saw another board than the store's: its place (into p0) from the home stills in the store's frame, their plate
     poses by CAD's FK of the encoders (GS.seed_place). -> what was seeded, None: the store's own board."""
+    from host.cal.boardstore import same_board  # lazy: defers cv2
     from kin.crank import CrankIK  # lazy: defers numba
 
-    if target is None or target == GS.target_of(doc):
+    if target is None or same_board(target, GS.target_of(doc)):
         return None
     home = [r for r in rows if r["tag"] == "home" and not fr[r.get("rev")]] or [r for r in rows if not fr[r.get("rev")]][:8]
     if not home:

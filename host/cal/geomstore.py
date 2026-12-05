@@ -63,12 +63,13 @@ def board(doc: dict, rig: dict, target=None):
     """(VisionBoard, its values) as the store has them: a lens correction of zero on the stored lens. `target`: the board the stills saw
     (geomrec's header); another than the store's (a new board on the plate) keeps the lens and the camera, its map at zero and its place
     unknown (zeros: `seed_place` finds it from stills)."""
+    from host.cal.boardstore import same_board  # lazy: defers cv2
     from host.sense.board import VisionBoard  # lazy: defers cv2/numba
 
     stored = target_of(doc)
     vb = VisionBoard(rig, stored if target is None else target, lens_of(doc), through_cover(doc))
     p = vb.zeros()
-    if target is not None and target != stored:
+    if target is not None and not same_board(target, stored):
         p["camera"] = np.array(doc[SENSE]["board"]["camera"] if SENSE in doc else doc["board"]["model"]["cam"], float)
         return vb, p
     b = doc.get(SENSE, {}).get("board")
