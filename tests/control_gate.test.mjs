@@ -205,7 +205,8 @@ test('the landing confirmation follows the frame: shown on turn_doubt with the h
   assert.equal(row.hidden, true, 'a journal hold: no re-zero clears it, so no landing');
   c.frame({ ...POWER('off'), held: HELD }, can);
   assert.equal(row.hidden, false, 'shown while a whole turn is in doubt');
-  assert.ok(row.textContent.includes('leg 3 k=+1'), 'with the host\'s words: which leg, how far');
+  assert.ok(row.textContent.includes('continuity leg 3 k=+1'), 'with the host\'s words: which leg, how far');
+  assert.ok(!row.textContent.includes('turn_doubt'), 'without the code prefix');
   byLabel(row, 'Confirm landing').dispatchEvent(new Event('click'));
   assert.deepEqual(sent, [], 'the first press arms, sends nothing');
   now = 100;

@@ -307,7 +307,8 @@ test('Confirm landing on an on machine stays locked: the card repaints without u
   const sent = [];
   const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
   c.hello(HELLO);
-  c.frame(P('on'), ON); // (on: no hold is drawn, the row is hidden; its button's lock is the gate's alone)
+  c.frame(P('stopped'), { ...ON, enable: 'turn_doubt' }); // the row shown (the gate's facts still say on: its button stays locked)
+  assert.equal(c.root.querySelector('.landing').hidden, false, 'the landing row is shown');
   const land = byLabel(c.root, 'Confirm landing');
   assert.equal(locked(land), true, 'locked by the gate at creation');
   c.gate(null); // the card's own reasons clear: the paint must not unlock the landing button
