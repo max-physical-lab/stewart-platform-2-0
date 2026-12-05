@@ -12,7 +12,7 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.link.linkio import Clock, EventLog, FdTransport, LinkError
+from host.link.linkio import Clock, EventLog, FdTransport, LinkError, Unanswered
 from host.link.linklog import DOWN, UP, replay
 from host.machine.realmachine import LINK_TIMEOUT, RealMachine
 from tests.fake_g474 import FakeG474
@@ -141,7 +141,7 @@ def test_a_command_the_g474_does_not_process_is_told_apart_from_a_lost_reply(mak
     m = machine(g, link_timeout=2.0).open()
     try:
         g.deaf = True
-        with pytest.raises(LinkError, match="no reply"):
+        with pytest.raises(Unanswered, match="no reply.*never processed"):  # (STATUS flowed: realsession.py reprobe tells it apart; the note says which)
             m.power("enable")
         assert "never processed" in m.log.events("no_reply")[0]["note"] and m.link.lost
     finally:

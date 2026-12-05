@@ -35,7 +35,7 @@ class FakeCrank:
     def start_move(self, legs, th, speed, epoch=0):
         self.calls.append(("move",))
 
-    def stream_target(self, th, epoch=0):
+    def stream_target(self, th, epoch=0, omega=None):
         self.calls.append(("stream",))
 
     def installed(self, epoch):  # (the crank choke: the fake installs nothing)

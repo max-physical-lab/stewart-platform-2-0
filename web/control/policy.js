@@ -68,6 +68,9 @@ export const policy = Object.freeze({
   gesture: Object.freeze({ send: 33, beat: 200, window: 2500 }),
   // a moving model is shot at most every this (every other frame at 60 Hz)
   eyeview: Object.freeze({ shot: 29 }),
+  // a real machine's camera stream (panels/livecam.js): no frame for stall ms is a stopped stream (camd's cap is 5 fps); a stream that
+  // could not be had or stopped is asked for again every retry ms
+  camera: Object.freeze({ retry: 2000, stall: 3000 }),
   // a key held this long is borrowed, not chosen; a hover is redrawn at most this often
   pointer: Object.freeze({ hold: 350, hover: 50 }),
   // the drop's settle (dragmath settler: the host's target once it has stopped changing for this long) and the leader's grace (sync.js)

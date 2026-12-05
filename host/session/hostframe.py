@@ -103,9 +103,9 @@ def block(h, st, held: str | None = None) -> dict:
 
 
 # what only a running mode has (the frame: a move's progress, a script, Balance's estimate, the stream's limit and
-# walk, a way out being certified, whose target it is): the real machine runs none yet, so a frame says none (tests/test_real_live.py
-# keeps this list to the simulated frame's keys)
-MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying"))
+# walk and its filter (host/session/streammode.py Stream.state: target, moving, omega), a way out being certified, whose target it is):
+# a frame says none of what its mode has not
+MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying", "stream"))
 
 
 def mode_keys(**v) -> dict:
@@ -117,7 +117,7 @@ def mode_keys(**v) -> dict:
 
 def no_mode(**running) -> dict:
     """The mode keys of a frame whose mode has none of them, but for `running` (the real machine's `script`)."""
-    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False, certifying=None), **running})
+    return mode_keys(**{**dict(move=None, targetBy=None, script=None, est=None, limit=None, walking=False, certifying=None, stream=None), **running})
 
 
 def move_limits() -> dict:

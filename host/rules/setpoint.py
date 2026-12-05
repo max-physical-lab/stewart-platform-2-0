@@ -22,7 +22,9 @@ Taken over faster than W (a planned move cut short: its peak is past W), the
 filter first brakes along v until the crank rates are back within W, never
 a jump in speed: as hard as the room left by the extra chatter, (over − 1)·C,
 allows (at least BRAKE_MIN of it), so the brake firms up as it slows.
-ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 %, measured: 144 ms at 50).
+The spring does not pull toward the latest target (`goal`) as a step: the targets are played back a spacing late as a polyline
+(`target`, host/rules/playout.py: #390, a step of Δr jumps the acceleration by ωn²·Δr and the page's staircase ripples as ωn²).
+ωn sets how quickly a held target is reached (≈ 6.6/ωn s to 1 % on a free step: 132 ms at 50, 83 at 80; tests/test_stream_omega.py).
 A step too large for the room to follow linearly is approached at the speed
 the room can stop, √(2A·|e|) (setpoint_kernel.shape_accel, ArduPilot's
 sqrt_controller), so a raised ωn never runs past a large step.
@@ -35,20 +37,24 @@ now most of the filter's cost) and the state.
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from host.rules import setpoint_kernel as kern
+from host.rules import streamband
+from host.rules.playout import HOLD_MAX, Playout
 from host.safety.accel import CrankCap
 from host.rules.streamparts import Budget, GravityLimit, Local
 
 from host.rules.setpoint_kernel import BRAKE_MIN, MOVING, SNAP  # noqa: F401 (BRAKE_MIN, SNAP re-exported: the filter's constants)
 
-# rad/s: the setpoint's bandwidth, bounded by what it reconstructs: the page's targets, a 60 Hz staircase (the drives' loop is 250-330
-# rad/s, ζ 0.3: not binding). (50/377)² = 1.8 % of the stair's fundamental passes. Measured on the filter (11-30, a ±8 mm sine sent at
-# 60 Hz; peak acceleration held to the room at every ωn): 25 → 50 lag 86 → 46 ms, 1 Hz gain 0.935 → 0.982, a 10 mm step 90 % in
-# 156 → 85 ms and 99 % in 270 → 144 ms. Past ~60 the stair's acceleration ripple starts to show
-OMEGA = 50.0
-MAX_DT = 0.01  # s
+OMEGA = streamband.OMEGA  # rad/s: the default bandwidth (host/rules/streamband.py: its derivation, the range a client may set)
+# s: the longest gap a tick integrates. A stalled tick is integrated in substeps (at) up to this: the filter's time stays the tick's, so the
+# commanded crank's velocity is the one the runtime guard reads (host/safety/accel.py AccelGuard). Held to 10 ms, a tick 15 ms late while
+# streaming read as a velocity jump the guard stopped the host on: 5,064-5,826 deg/s² at ωn 50 (#393). Past 250 ms of silence the G474
+# holds by itself (host/machine/realmachine.py): the stream is over there anyway.
+MAX_DT = 0.25
 # s of host time between budget evaluations while moving (a dynamics model,
 # ~1 ms): the crank rates overrun W by the change of J in between, measured
 # 2 % at 8 ms on a fast stream at x = ±25 mm (W 458 RPM; slower W, less)
@@ -56,13 +62,16 @@ REFRESH = 8e-3
 
 
 class StreamFilter:
-    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None):
+    def __init__(self, budget: Budget, start=None, omega: float = OMEGA, holds=None, crank: CrankCap | None = None, hold: float = HOLD_MAX):
         """holds(pose) -> bool: gravity leaves the drives room there (StreamBudget.holds on a model of its
-        own): after a refusal a new target is taken only where it holds (None: every one). crank: each step read as
+        own): after a refusal a new target is taken only where it holds (None: every one). hold: the playout's longest delay (s,
+        host/rules/playout.py HOLD_MAX; 0: every target a step, as before #390). crank: each step read as
         the runtime guard reads the commanded crank, and scaled back within the cap (host/safety/accel.py; None: J = I, the kernel's is exact)."""
         self.budget, self.omega, self.holds, self.crank = budget, omega, holds, crank
         self.x, self.v = np.zeros(6) if start is None else np.array(start, float), np.zeros(6)
-        self.target = self.x.copy()
+        self.target = self.x.copy()  # what the spring pulls toward now: the targets played back (set, _aim)
+        self.goal = self.x.copy()  # the latest target taken
+        self.play = Playout(hold)
         self.last: float | None = None
         self.local: Local | None = None
         self.since = -np.inf
@@ -91,6 +100,8 @@ class StreamFilter:
             if self.local is None:
                 raise
             self.target, self.since, self.blocked = self.good.copy(), t, True
+            self.goal = self.target
+            self.play.clear()
             self.refused = f"stopped short: {e}"
             return
         if local is not None and not self.blocked:  # blocked: braking on, maybe through the limit and out past it
@@ -105,27 +116,38 @@ class StreamFilter:
         out, self.refused = self.refused, None
         return out
 
+    def _aim(self, t: float, h: float) -> None:
+        """The spring's target at host time t, a step of h s on: the targets played back (host/rules/playout.py)."""
+        if (aim := self.play.at(t, h)) is not None:
+            self.target = aim
+
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
         nx, nv = np.empty(6), np.empty(6)
-        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank,
-                  self.omega ** 2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
+        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank, self.omega**2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
         self.x, self.v = nx, nv
         return nx.copy()
 
     def at(self, t: float) -> np.ndarray:
         """Advance the shaped setpoint to host time t (s); the pose."""
-        # a long gap (e.g. after a planned move held the setpoint) is not one
-        # explicit-Euler step: the filter is at rest there anyway
-        dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
+        real = 0.0 if self.last is None else max(0.0, t - self.last)
+        dt = min(real, MAX_DT)
         self.last = t if self.last is None else max(self.last, t)  # a clock going back integrates nothing twice
-        self._refresh(self.last)
-        L = self.local
-        assert L is not None  # _refresh raises where it has none
-        if self._packed[0] is not L:
-            self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
-        x0, v0 = self.x, self.v
-        x = self._step(L.y, dt)
+        x0, v0, x = self.x, self.v, self.x.copy()
+        # a step spans at most H_MAX/ωn, past which it would ring (streamband.py): a late tick (up to MAX_DT of it) is integrated in as many substeps,
+        # and the crank cap reads the whole tick, as the guard does (a step shortened instead read 22,873 deg/s² at ωn 224 after one tick
+        # 3 ms late, #390). Each substep refreshes the budget as a tick does (at its end's time: one substep, the tick's own), so a long
+        # stall is not walked on the J it started at
+        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))
+        for k in range(1, n + 1):
+            # the playout's clock is the host's, MAX_DT or not: held to it, a 1 s stall left the targets played 0.7-1 s late, caught up at WARP
+            self._aim(self.last - real + k * real / n, real / n)  # (before the refresh: a gravity refusal there takes the target over)
+            self._refresh(self.last - dt + k * dt / n)
+            L = self.local
+            assert L is not None  # _refresh raises where it has none
+            if self._packed[0] is not L:
+                self._packed = (L, kern.pack(L.J, L.A, L.VA, L.V, L.room))
+            x = self._step(L.y, dt / n)
         if self.crank is not None:
             self.x, self.v = self.crank.fit(x0, v0, self.x, self.v, dt)
             x = self.x.copy()
@@ -134,13 +156,21 @@ class StreamFilter:
         return x
 
     def set(self, pose) -> None:
-        """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds)."""
+        """The latest command from the UI (stopped short of a gravity limit: taken only where gravity holds), played back a spacing late
+        (host/rules/playout.py; at once before the first tick: there is no clock yet, or with hold 0). The same target again is no new one."""
         pose = np.array(pose, float)
         if self.blocked and self.holds is not None and not self.holds(pose):
             return
+        if not self.blocked and np.array_equal(pose, self.goal):
+            return
         if self.moving() and float(self.v @ (pose - self.x)) < 0:  # a flip: the new target is behind the stream's motion
             self.braking = True
-        self.blocked, self.target = False, pose
+        self.blocked, self.goal = False, pose
+        if self.last is None or self.play.hold <= 0:
+            self.target = pose
+            self.play.clear()
+        else:
+            self.play.take(self.last, pose, self.target)
 
     def reset(self, pose, vel=None) -> None:
         """Take over at a pose and velocity (pose units/s), aiming there: a
@@ -148,6 +178,7 @@ class StreamFilter:
         self.x = np.array(pose, float)
         self.v = np.zeros(6) if vel is None else np.array(vel, float)
         self.target, self.good, self.blocked, self.braking = self.x.copy(), self.x.copy(), False, False
+        self.goal, self.play = self.target, Playout(self.play.hold)
         self.last, self.since = None, -np.inf
         if self.crank is not None:
             self.crank.reset(self.x, self.v)

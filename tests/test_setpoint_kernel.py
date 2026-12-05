@@ -10,12 +10,14 @@ the two trajectories part by 1e-2 within 100 ticks, measured on the AWS box). Th
 the clamp's ulp at the cap cannot pick a branch (issue #331): a tick is skipped only within NOISE of that threshold."""
 
 import copy
+import math
 from typing import cast
 
 import numpy as np
 import pytest
 
 from host.rules import setpoint_kernel as kern
+from host.rules import streamband
 from host.rules.dynamics import Dynamics
 from host.rules.streambudget import Local, StreamBudget
 from host.session.scripts import SCRIPTS
@@ -53,9 +55,19 @@ class Numpy(StreamFilter):
         self.since = t
 
     def at(self, t):
-        dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
+        real = 0.0 if self.last is None else max(0.0, t - self.last)
+        dt = min(real, MAX_DT)
         self.last = t if self.last is None else max(self.last, t)
-        self._refresh(self.last)
+        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))  # (the filter's substeps, setpoint.py at: each refreshes)
+        for k in range(1, n + 1):
+            self._aim(self.last - real + k * real / n, real / n)  # (the playback is the filter's, on the host's clock: setpoint.py at)
+            self._refresh(self.last - dt + k * dt / n)
+            self._tick(dt / n)
+        if self.braking and not self.moving():
+            self.braking = False
+        return self.x.copy()
+
+    def _tick(self, dt):
         assert self.local is not None
         J, room = self.local.J, self.local.room
         w_cap = np.full(6, self.budget.W)
@@ -69,9 +81,7 @@ class Numpy(StreamFilter):
             f = 1 - s * dt
             self.v *= max(f, 1 / over) if hot else max(f, 0.0)
             self.x = self.x + self.v * dt
-            if self.braking and not self.moving():
-                self.braking = False
-            return self.x.copy()
+            return
         a = self._shaped(J, room)
         a_cap = np.full(6, self.budget.a_crank)
         v = self.v + _fit(J, a, a_cap, _cap(self.local.peak(a), room)) * a * dt
@@ -83,9 +93,6 @@ class Numpy(StreamFilter):
         self.x = self.x + self.v * dt
         if not self.moving() and np.abs(self.target - self.x).max() < SNAP:
             self.x, self.v = self.target.copy(), np.zeros(6)
-        if self.braking and not self.moving():
-            self.braking = False
-        return self.x.copy()
 
     def _shaped(self, J, room):
         """setpoint_kernel.shape_accel in numpy: its sums in its order (a loop, not BLAS's dot)."""
@@ -206,6 +213,7 @@ def test_a_clock_going_back_a_long_gap_and_a_jittery_drag_are_the_numpy_filters(
 def test_a_tick_rebinds_x_and_v_and_never_writes_into_them(budget):
     # a copy.copy(filter) rolls a failed rebuild back: ticks rebind, never write into x and v
     _, new = _pair(budget)
+    new.omega = 50.0  # (still on its way at tick 200: at the default 80 it has settled)
     new.set([5, 0, 3, 0, 0, 0])
     for j in range(100):
         new.at(j / RATE)
@@ -267,7 +275,7 @@ class _Fixed:
 def _numpy_tick(x, v, target, J, parts, y, dt, braking):
     """One tick of the numpy filter from the given state and budget: `Numpy.at` with the clock set so that it integrates dt and does not refresh."""
     A, V, VA, room = parts
-    f = Numpy(cast(StreamBudget, _Fixed()), x)
+    f = Numpy(cast(StreamBudget, _Fixed()), x, omega=50.0)  # (tests/kernel_inputs.py setpoint_run steps the kernel at ωn 50)
     f.v, f.target, f.braking = v.copy(), target.copy(), braking
     f.local = Local(J=J, A=A, V=V, y=y, VA=VA, room=room)
     f.last, f.since = 0.0, dt

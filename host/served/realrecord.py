@@ -35,8 +35,9 @@ def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
     return budget / (hz * per_tick)
 
 
+ARRIVALS_MAX = 20_000  # stream targets one recording keeps: a session recording's MAX_S (120 s) at the page's fastest sender, a 120 Hz display's frame (14,400)
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
-TEE_SKIP = frozenset({"ticks"})  # the log's periodic jitter line (a channel of its own in the tape's ticks), not an event
+TEE_SKIP = frozenset({"ticks"})  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 
@@ -67,6 +68,7 @@ class ServedRecording:
         self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
         self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
         self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
+        self.arrivals: list[dict] = []  # the stream targets as they arrived (`arrived`); written to the tape only, never the document's events
         self._runner, self._mark, self._log = None, None, None
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
@@ -82,6 +84,16 @@ class ServedRecording:
                 self.events_dropped += 1
             else:
                 self.events.append(ev)
+
+    def arrived(self, t: float, ask, target: list, omega: float | None = None) -> None:
+        """A stream target as it reached the host (host/session/streamverb.py; link s, the page's command count `ask`: its gaps are the
+        targets the inbox coalesced away, or refused ones; `omega`, the bandwidth it set, None: none). Kept apart from the log's lines,
+        under its own cap (#390: ~60 a second)."""
+        with self._tee_lock:
+            if len(self.arrivals) >= ARRIVALS_MAX:
+                self.meta["stream_in_dropped"] = self.meta.get("stream_in_dropped", 0) + 1
+            else:
+                self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target, "omega": omega})
 
     def attach(self, host, machine, runner=None, log=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
@@ -193,7 +205,17 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
     try:
         walks = certify.worker(live.session.ready()[0].signature)
         walks.call(
-            "save_run", rec.run(), rec.trim, rec.name, rec.label, {**rec.meta, "ended": ended}, str(paths.runs_dir()), rec.sent, str(paths.tapes_dir()), rec.events, rec.events_dropped
+            "save_run",
+            rec.run(),
+            rec.trim,
+            rec.name,
+            rec.label,
+            {**rec.meta, "ended": ended},
+            str(paths.runs_dir()),
+            rec.sent,
+            str(paths.tapes_dir()),
+            [*rec.events, *rec.arrivals],
+            rec.events_dropped,
         ).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.saving.discard(rec.name)

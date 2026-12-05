@@ -1,4 +1,4 @@
-// The agent page's reach rule (CLAUDE.md rule 6). Read-only: web/index.html's module entry (web/main.js) and every module under
+// The agent page's reach rule (CLAUDE.md rule 6). Read-only: web/agent.html's module entry (web/main.js) and every module under
 // web/shared and web/look must not reach hwc's ui kit (hwc/web/ui/) nor web/control/ui.js (which re-exports it).
 //
 // Threat model: a developer's ACCIDENTAL import, static or literal dynamic, written directly, through a relative path, through a link

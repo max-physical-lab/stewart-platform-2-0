@@ -1,7 +1,7 @@
 """CLAUDE.md's iron rules 2 and 6 as tests: they had no check, and files went over.
 
 2. Every .py/.js/.mjs/.c/.h/.sh file is at most 500 lines (split by responsibility, never a class into mixins to fit).
-6. The agent page (web/index.html, web/main.js) takes no input, nor do the
+6. The agent page (web/agent.html, web/main.js) takes no input, nor do the
    modules it shares with the other pages; no page runs IK (the slider preview's
    JS IK is gone: the pages draw the host's joint vectors).
 """
@@ -150,7 +150,7 @@ KNOWN_SUBCLASS_READERS: dict[str, str] = {}
 
 
 # Agent page: every operation goes through window.twin or the URL, so it has no input at all.
-AGENT_PAGE = ("web/index.html", "web/main.js")
+AGENT_PAGE = ("web/agent.html", "web/main.js")
 MARKUP = ("OrbitControls", "<button", "<input", "<select", "<textarea")
 INPUT_EVENT = r"(?:click|dblclick|contextmenu|wheel|input|(?:pointer|mouse|touch|key|drag)\w*)"
 LISTENER = re.compile(rf"""addEventListener\(\s*['"]{INPUT_EVENT}['"]""")
@@ -182,7 +182,7 @@ def test_input_detector_sees_input() -> None:
 
 
 def test_agent_page_has_no_input() -> None:
-    """web/index.html and web/main.js: no OrbitControls, button, input, listener, handler."""
+    """web/agent.html and web/main.js: no OrbitControls, button, input, listener, handler."""
     assert set(AGENT_PAGE) <= set(tracked(".html", ".js")), "the agent page moved: update AGENT_PAGE"
     for f in AGENT_PAGE:
         found = takes_input((ROOT / f).read_text(), any_listener=True)
@@ -270,10 +270,10 @@ def resolve_import(importer: Path, spec: str, hwc: Path) -> Path | None:
     return imported(str(importer), spec)
 
 
-def agent_page_closure(hwc: Path) -> set[Path]:
-    """Every file the agent page loads, transitively (web/index.html -> script src and ES imports, `hwc/…` through hwc's web)."""
+def agent_page_closure(hwc: Path, entry: str = "web/agent.html") -> set[Path]:
+    """Every file a page loads, transitively (its HTML -> script src and ES imports, `hwc/…` through hwc's web); the agent page's by default."""
     seen: set[Path] = set()
-    todo = [(ROOT / "web/index.html").resolve()]
+    todo = [(ROOT / entry).resolve()]
     while todo:
         f = todo.pop()
         if f in seen:

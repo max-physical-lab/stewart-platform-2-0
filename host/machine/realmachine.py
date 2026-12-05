@@ -31,7 +31,7 @@ from host.machine import espflash, realdiag, realesp
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
-from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
+from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport, Unanswered
 from host.link.linksup import Supervisor, running
 from host.link.wiremsg import Status
 
@@ -242,7 +242,8 @@ class RealMachine:
     def power(self, action: str, leg: int | None = None) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
         reason, or here: enable while a leg's position is unknown; the G474 itself asks twice for a release over unknown legs);
-        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on)."""
+        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on);
+        Unanswered (a LinkError): no answer while STATUS flowed, with the G474's own ack note (processed, or never heard)."""
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
         if (leg is not None) != (action in wire.LEG_ACTIONS) or (leg is not None and not 0 <= leg < wire.N):
@@ -305,7 +306,9 @@ class RealMachine:
             raise LinkError(f"origin not sent: {e}") from e
         except LinkError as e:
             if link.lost is None:
-                self.supervisor._lose(f"no reply to origin: {link._ack_note(seq)}")
+                note = link._ack_note(seq)
+                self.supervisor._lose(f"no reply to origin: {note}")
+                raise Unanswered(f"origin: {e}: {note}") from e
             raise LinkError(f"origin: {e}") from e
         finally:
             link._end_origin(old, applied=ok)
@@ -350,6 +353,7 @@ class RealMachine:
                 note = link._ack_note(seq)
                 link.log.add("no_reply", action=action, seq=seq, note=note)
                 self.supervisor._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                raise Unanswered(f"power {action}: {e}: {note}") from e
             raise LinkError(f"power {action}: {e}") from e
         link.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
         if not rep.ok:

@@ -1,4 +1,4 @@
-/* Size: 182 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
+/* Size: 189 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
 /* What the control page's windows hold (control/panels/*, power.js,
    pose.js, scriptcard.js, catch/pitcher.js, catch/balldash.js): built from
    look/tokens.css; the windows themselves are look/desk.css, the buttons
@@ -44,10 +44,12 @@
 .win .vals b { font-weight: var(--weight-regular); color: var(--ink); }
 .win.panel .vals b { color: var(--panel-ink); }
 .lastrow { grid-template-columns: auto 1fr auto; align-items: center; }
-.lastrow .speed { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font: var(--text-label) var(--font-mono);
+.lastrow :is(.speed, .follow) { display: flex; align-items: center; gap: var(--space-2); min-width: 0; font: var(--text-label) var(--font-mono);
   color: var(--ink-muted); }
-.lastrow .speed input { min-width: 0; }
-.lastrow .speed output { width: 5ch; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.lastrow :is(.speed, .follow) input { min-width: 0; }
+.lastrow :is(.speed, .follow) output { flex: none; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+.lastrow .speed output { width: 5ch; }
+.lastrow .follow output { width: 11ch; } /* ω 400 rad/s */
 .end-hint { color: var(--ink-muted); }
 
 /* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
@@ -108,6 +110,11 @@
 
 /* Camera */
 .cam canvas { width: 100%; display: block; border-radius: var(--radius-chip); }
+.livecam-box { display: grid; border-radius: var(--radius-chip); }
+.livecam-box.off { min-height: 6rem; place-items: center; }
+.livecam-box.off canvas { display: none; }
+.livecam-note { padding: var(--space-3); text-align: center; color: var(--panel-muted); font-size: var(--text-ui-s); }
+.livecam-note:empty { display: none; }
 .cam .muted { color: var(--panel-muted); }
 .legbars .meter > span:first-child, .drives-meters .meter > span:first-child { color: var(--panel-muted); } /* the leg labels L0..L5 (chart/legbars.js), the drives' τ labels (panels/drives.js) */
 

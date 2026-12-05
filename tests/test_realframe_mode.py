@@ -22,3 +22,22 @@ def test_the_frame_says_the_mode_that_runs():
     assert mode_of(_s(object(), "balance")) == "balance"
     assert mode_of(_s(Hold.__new__(Hold), "stream")) == "stream" and mode_of(_s(Hold.__new__(Hold), "idle")) == "idle"
     assert mode_of(_s(Hold.__new__(Hold), "balance")) == "idle"  # (a trial's label on a Hold: not a run mode, so idle)
+
+
+def test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others():
+    """realframe's `host.script` / `host.move` / `host.stream`: the running mode's state(t), the others None (#390: the stream's omega and
+    target are read there)."""
+    import numpy as np
+
+    from host.rules.setpoint import StreamFilter
+    from host.rules.streamparts import CrankBudget
+    from host.served.realframe import _mode_states
+
+    stream = Stream(StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6), omega=120.0), t0=0.0)
+    states = _mode_states(SimpleNamespace(mode=stream, t=0.0))
+    assert states["script"] is None and states["move"] is None and states["stream"] is not None
+    assert states["stream"]["omega"] == 120.0
+    assert _mode_states(SimpleNamespace(mode=object(), t=0.0)) == {"script": None, "move": None, "stream": None}
+    for kind, key in ((Go, "move"), (ScriptRun, "script")):  # (each mode under its own key: a swapped pair fails here, not only in the rig runs)
+        mode = type(kind.__name__, (kind,), {"state": lambda self, t: {"t": t}})
+        assert _mode_states(SimpleNamespace(mode=mode.__new__(mode), t=1.5)) == {"script": None, "move": None, "stream": None, key: {"t": 1.5}}

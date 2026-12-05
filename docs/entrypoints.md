@@ -6,7 +6,7 @@
 
 | 我想 | 開 | 備註 |
 |---|---|---|
-| 看孿生、拖姿態、跑模式（emu） | `npm run serve -- --camera emu`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/index.html`（唯讀）；頁面先 `claim` 租約才能下指令 |
+| 看孿生、拖姿態、跑模式（emu） | `npm run serve -- --camera emu`（`host.server`）→ `/control.html`（Playground） | 使用者操作頁；agent 用 `/agent.html`（唯讀）；`/` 是實機監控頁（唯讀，經 `/ws/monitor` 看 REAL）；頁面先 `claim` 租約才能下指令 |
 | 同一頁但接實機 | `host.server --machine real:<dev>` | 同上 |
 | 規劃、存、跑動作（Routine） | `/script.html`（hub 與租約同 Playground）；`host.client routines compile\|get\|save\|delete`；執行是 `script` 動詞的 `name=routine`（`routine`、`amp`） | 一個動作＝生成器＋參數編譯出的不可變取樣表，存於 `SP2_ROUTINES_DIR`（預設 `<state>/routines`）；跑它一律錄製，run 的 manifest 帶 `routine`／`amp` |
 | 錄製、管理、回放 | `/control.html` 的 Recorder 視窗（Components → Monitor）；`/replay.html`（獨立回放）；`host.client rec start\|end`、`runs list\|delete` | 一個 run 是一包：`<state>/tapes/<name>.tape.jsonl.gz`＋`<state>/runs/<name>.json`（`/runs/*.json`）＋manifest；細節見 architecture〈Session 錄製與錄製目錄〉 |

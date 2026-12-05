@@ -116,3 +116,144 @@ def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothin
     out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
     assert out.returncode == 0 and f"removed {old}" in out.stdout
     assert not old.exists() and not (cache / f"{'a' * 64}.log").exists() and used.exists()
+
+
+# ---- ensure-node (#367): node_modules keyed by package-lock.json, built by `npm ci`, never felix main's ----
+FAKE_NPM = """#!/bin/sh
+# a fake npm: `npm ci --prefix DIR ...` records the call, writes DIR/node_modules/.package-lock.json (npm's own marker) and exits FAKE_NPM_RC
+echo "ci $*" >>"$FAKE_NPM_LOG"
+prefix=""
+while [ $# -gt 0 ]; do case $1 in --prefix) prefix=$2; shift ;; esac; shift; done
+if [ "${FAKE_NPM_RC:-0}" = 0 ]; then mkdir -p "$prefix/node_modules" && : >"$prefix/node_modules/.package-lock.json"; else mkdir -p "$prefix/node_modules"; fi
+[ -z "${FAKE_NPM_HANG:-}" ] || { sleep 600 & echo $! >"$FAKE_NPM_HANG.child"; echo $$ >"$FAKE_NPM_HANG"; wait; }  # (a hung install, a child under it)
+exit "${FAKE_NPM_RC:-0}"
+"""
+
+
+def _node_env(tmp: Path, rc: int = 0) -> dict:
+    fake = tmp / "fakebin"
+    fake.mkdir(exist_ok=True)
+    npm = fake / "npm"
+    npm.write_text(FAKE_NPM)
+    npm.chmod(npm.stat().st_mode | stat.S_IXUSR)
+    return {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "FAKE_NPM_LOG": str(tmp / "npm.log"), "FAKE_NPM_RC": str(rc), "SP2_FELIX_SYNC_S": "30"}
+
+
+def _node_checkout(tmp: Path, lock: str = '{"lockfileVersion": 3}\n') -> Path:
+    co = tmp / "co"
+    co.mkdir(exist_ok=True)
+    (co / "package.json").write_text("{}\n")
+    (co / "package-lock.json").write_text(lock)
+    return co
+
+
+def _npm_builds(tmp: Path) -> int:
+    log = tmp / "npm.log"
+    return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def test_the_node_key_is_the_package_lock(tmp_path):
+    co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
+    venv = Path(_run(["ensure-node", str(cache)], co, _node_env(tmp_path)).stdout.strip())
+    assert venv.name == _run(["key", "package-lock.json"], co, _env(tmp_path)).stdout.strip()  # keyed by the lock, not uv.lock
+    assert venv.parent == cache and (venv / "node_modules" / ".package-lock.json").exists()
+
+
+def test_a_node_build_is_stamped_and_the_next_ensure_node_is_present_with_no_npm_call(tmp_path):
+    co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
+    env = _node_env(tmp_path)
+    first = _run(["ensure-node", str(cache)], co, env)
+    assert first.returncode == 0 and _npm_builds(tmp_path) == 1, first.stderr
+    venv = Path(first.stdout.strip())
+    assert (venv / ".sp2-stamp").read_text().strip() == venv.name
+    second = _run(["ensure-node", str(cache)], co, env)
+    assert second.returncode == 0 and "present" in second.stderr and _npm_builds(tmp_path) == 1  # a matching stamp: no rebuild
+    assert second.stdout.strip() == str(venv)
+
+
+def test_a_missing_or_other_key_stamp_rebuilds_the_node_modules(tmp_path):
+    co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
+    env = _node_env(tmp_path)
+    venv = Path(_run(["ensure-node", str(cache)], co, env).stdout.strip())
+    (venv / ".sp2-stamp").unlink()
+    _run(["ensure-node", str(cache)], co, env)
+    assert _npm_builds(tmp_path) == 2 and (venv / ".sp2-stamp").read_text().strip() == venv.name
+    (venv / ".sp2-stamp").write_text("0" * 64 + "\n")  # a stamp for another lock
+    _run(["ensure-node", str(cache)], co, env)
+    assert _npm_builds(tmp_path) == 3 and (venv / ".sp2-stamp").read_text().strip() == venv.name
+
+
+def test_a_stamp_without_npms_marker_is_not_present(tmp_path):
+    """A build cut short after the stamp's directory exists but before npm wrote its marker counts as partial: rebuilt, stale files gone."""
+    co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
+    env = _node_env(tmp_path)
+    venv = Path(_run(["ensure-node", str(cache)], co, env).stdout.strip())
+    (venv / "node_modules" / ".package-lock.json").unlink()
+    (venv / "node_modules" / "stale").write_text("left by the partial build")
+    again = _run(["ensure-node", str(cache)], co, env)
+    assert again.returncode == 0 and _npm_builds(tmp_path) == 2
+    assert (venv / "node_modules" / ".package-lock.json").exists() and not (venv / "node_modules" / "stale").exists()
+
+
+def test_a_failed_npm_ci_removes_the_partial_build_and_leaves_no_stamp(tmp_path):
+    co, cache = _node_checkout(tmp_path), tmp_path / "sp2-node"
+    out = _run(["ensure-node", str(cache)], co, _node_env(tmp_path, rc=3))
+    assert out.returncode == 1 and "did not finish" in out.stderr and "its log:" in out.stderr
+    assert not list(cache.glob("*/.sp2-stamp")) and not list(cache.glob("*/node_modules"))  # the partial tree is gone
+    assert not [p for p in cache.glob("*") if p.is_dir()]  # no venv directory: the log and the lock beside it may stay
+
+
+def test_gc_over_the_sp2_node_cache_removes_an_idle_node_home_and_keeps_the_used_one(tmp_path):
+    cache = tmp_path / "sp2-node"
+    old, used = cache / ("c" * 64), cache / ("d" * 64)
+    for v in (old, used):
+        (v / "node_modules").mkdir(parents=True)
+        os.utime(v, (1_000_000_000, 1_000_000_000))
+    (used / ".sp2-used").write_text("")
+    out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
+    assert out.returncode == 0 and f"removed {old}" in out.stdout
+    assert not old.exists() and used.exists()
+
+
+def _alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()[:1] not in ("Z", "")
+
+
+def _hung(tmp_path):
+    co, cache, hang = _node_checkout(tmp_path), tmp_path / "sp2-node", tmp_path / "npm.pid"
+    return co, cache, hang, {**_node_env(tmp_path), "FAKE_NPM_HANG": str(hang)}
+
+
+def test_an_install_past_its_bound_is_killed_with_its_children_and_leaves_no_stamp(tmp_path):
+    """The bound kills the install's whole tree (alarm-then-exec killed only the sh: an orphaned npm ci kept writing the key's directory)."""
+    co, cache, hang, env = _hung(tmp_path)
+    out = _run(["ensure-node", str(cache)], co, {**env, "SP2_FELIX_SYNC_S": "2"})
+    assert out.returncode == 1 and "did not finish" in out.stderr
+    npm, child = int(hang.read_text()), int(Path(f"{hang}.child").read_text())
+    assert not _alive(npm) and not _alive(child)
+    assert not list(cache.glob("*/.sp2-stamp"))
+
+
+def test_a_build_killed_with_its_callers_group_takes_the_install_along(tmp_path):
+    """The lock holder killed whole (its process group): the install is in that group, so it dies too and leaves no writer behind the
+    released lock (an install moved to a group of its own outlived it, review r2)."""
+    import signal
+    import time
+
+    co, cache, hang, env = _hung(tmp_path)
+    p = subprocess.Popen(["sh", SCRIPT, "ensure-node", str(cache)], cwd=co, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    end = time.time() + 20
+    while not Path(f"{hang}.child").exists():
+        assert time.time() < end, "the fake install never started"
+        time.sleep(0.05)
+    npm, child = int(hang.read_text()), int(Path(f"{hang}.child").read_text())
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait(10)
+    end = time.time() + 5
+    while (_alive(npm) or _alive(child)) and time.time() < end:
+        time.sleep(0.05)
+    assert not _alive(npm) and not _alive(child)

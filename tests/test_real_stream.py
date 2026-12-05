@@ -58,7 +58,7 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
 
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
-    live = SimpleNamespace(crank=None, session=session_at(np.zeros(6)), wall=wall, admitted_epoch=lambda: 0, drive=lambda *a, **k: pytest.fail("nothing must be installed"))
+    live = SimpleNamespace(crank=None, session_rec=None, session=session_at(np.zeros(6)), wall=wall, admitted_epoch=lambda: 0, drive=lambda *a, **k: pytest.fail("nothing must be installed"))
     with pytest.raises(ValueError, match=why):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
 
@@ -68,7 +68,12 @@ def test_the_machine_must_be_on_before_a_stream_is_installed():
         raise ValueError("not on: enable it first")
 
     live = SimpleNamespace(
-        crank=None, session=session_at(np.zeros(6), require_on=not_on), wall=SimpleNamespace(mode=None), admitted_epoch=lambda: 0, drive=lambda *a, **k: pytest.fail("nothing must be installed")
+        session_rec=None,
+        crank=None,
+        session=session_at(np.zeros(6), require_on=not_on),
+        wall=SimpleNamespace(mode=None),
+        admitted_epoch=lambda: 0,
+        drive=lambda *a, **k: pytest.fail("nothing must be installed"),
     )
     with pytest.raises(ValueError, match="enable it first"):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
@@ -79,7 +84,7 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: crank_filter(start))
     seen = {}
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist()))
-    live = SimpleNamespace(crank=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
+    live = SimpleNamespace(crank=None, session_rec=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)
@@ -92,11 +97,34 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
     live = SimpleNamespace(
-        crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None, drive=lambda *a, **k: pytest.fail("a running stream is re-targeted, not reinstalled")
+        session_rec=None,
+        crank=None,
+        session=session,
+        wall=wall,
+        admitted_epoch=lambda: 0,
+        check_stop=lambda epoch: None,
+        drive=lambda *a, **k: pytest.fail("a running stream is re-targeted, not reinstalled"),
     )
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
     assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(mode.filter.target, 0)  # (the mode moves when the wall answers)
+
+
+def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
+    """#390: under `rec start` each target is kept with the link time it arrived and the page's command count (`ask`: its gaps are the
+    targets the inbox coalesced away), before it is walked; with no recording nothing is kept."""
+    from host.served.realrecord import ServedRecording
+
+    mode = Stream(crank_filter(), t0=0.0)
+    session = session_stub(host=SimpleNamespace(mode=mode), clock=SimpleNamespace(now=lambda: 12.5))
+    wall = SimpleNamespace(mode=mode, stream=lambda t: None)
+    rec = ServedRecording("r390", "session", {})
+    live = SimpleNamespace(session_rec=rec, crank=None, session=session, wall=wall, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    live.stops = stops_for(live)
+    streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
+    live.session_rec = None
+    streamverb.stream(live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 8})
+    assert rec.arrivals == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0], "omega": None}] and rec.events == []
 
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():

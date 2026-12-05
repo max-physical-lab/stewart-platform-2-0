@@ -25,7 +25,6 @@ import calendar
 import json
 import math
 import os
-import re
 import shlex
 import statistics
 import sys
@@ -37,90 +36,32 @@ from typing import TypeVar
 
 try:
     from . import estimate_history as hist
+    from .estimate_key import family, signature
 except ImportError:  # run as a script (tools/ is sys.path[0]); imported as tools.estimate the relative import works
     import estimate_history as hist
+    from estimate_key import family, signature
 
 T = TypeVar("T")
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parent
 SAMPLES = 30  # an estimate reads at most this many of the newest successful runs
 MIN_N = 3  # fewer runs of a command on this Mac than this: the line says "rough"
-WRAPPERS = frozenset({"uv", "run", "--frozen", "--no-sync", "nice", "env", "exec"})
-NOISE = frozenset({"-q", "-v", "-vv", "-s", "-x", "--no-header", "-rs", "-rfE", "-rfEs", "--no-warnings"})
-NOISE_WITH_VALUE = frozenset({"-n", "--dist", "-p", "-W", "--maxfail", "--durations"})  # workers, dist mode, plugins: not the work
-
-
-# ---- signature: which runs are "the same command" -------------------------------------------------------------------
-
-
-def _tokens(cmd: str) -> list[str]:
-    try:
-        return shlex.split(cmd)
-    except ValueError:
-        return cmd.split()
-
-
-def _strip_wrappers(toks: list[str]) -> list[str]:
-    while toks:
-        if toks[0] in WRAPPERS or re.fullmatch(r"[A-Za-z_]\w*=\S*", toks[0]):
-            toks = toks[1:]
-        elif toks[0] == "-n" and len(toks) > 1 and toks[1].isdigit():  # nice -n 10
-            toks = toks[2:]
-        else:
-            break
-    return toks
-
-
-def _drop_noise(toks: list[str]) -> list[str]:
-    out: list[str] = []
-    skip = False
-    for i, t in enumerate(toks):
-        if skip:
-            skip = False
-        elif t in NOISE or t == "":
-            continue
-        elif t in NOISE_WITH_VALUE or (t == "-m" and i + 1 < len(toks) and toks[i + 1] == ""):  # -m '' selects nothing
-            skip = True
-        else:
-            out.append(t)
-    return out
-
-
-def _relative(t: str) -> str:
-    if "/private/var/" in t or "/var/folders/" in t or t.startswith("/tmp/"):
-        return "<tmp>"
-    for base in (f"{ROOT}/", f"{hist.root()}/"):  # this checkout first: a worktree sits inside the main checkout's directory
-        if t.startswith(base):
-            return t[len(base) :]
-    return t
-
-
-def signature(cmd: str) -> str:
-    """The command as the estimate keys it."""
-    return " ".join(_relative(t) for t in _drop_noise(_strip_wrappers(_tokens(cmd))))
-
-
-def family(sig: str) -> str:
-    """The kind of command a signature belongs to, for the fallback: every pytest file together, every shell script together."""
-    toks = sig.split()
-    if toks[:1] == ["pytest"]:
-        return "pytest:file" if any(t.endswith(".py") or "::" in t for t in toks[1:]) else "pytest:suite"
-    if toks[:2] == ["npm", "run"]:  # each script is its own kind: `npm run delivery` is not `npm run build`
-        return sig
-    if "-c" in toks[:3]:  # an inline script: its kind says nothing about its length, so it has only its own history
-        return sig
-    return " ".join(toks[: 3 if toks[1:2] == ["-m"] else 2])
 
 
 # ---- statistics -----------------------------------------------------------------------------------------------------
 
 
+def _half_up(x: float) -> int:
+    return math.floor(x + 0.5)  # round() and :.0f round halves to even: 2.5 min would read "2 min"
+
+
 def fmt(s: float) -> str:
     if s < 90:
-        return f"{s:.0f} s"
-    if s < 3600:
-        return f"{s / 60:.0f} min"
-    h, m = divmod(round(s / 60), 60)
+        return f"{_half_up(s)} s"
+    m = _half_up(s / 60)  # rounded before the unit is chosen: 3575 s is an hour, not "60 min"
+    if m < 60:
+        return f"{m} min"
+    h, m = divmod(m, 60)
     return f"{h} h {m} min"
 
 

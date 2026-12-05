@@ -18,7 +18,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
    │ --machine（host/session/machsel.py）
    ├─ emu    RealLive + RealMachine ─── host/emu/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
-介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· web/script.html（Routine 規劃）· host.client（腳本、代理）
+介面：web/control.html（playground）· web/index.html（實機監控，唯讀）· web/agent.html（agent 唯讀）· web/replay.html（回放）· web/script.html（Routine 規劃）· host.client（腳本、代理）
 相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 
@@ -33,7 +33,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
-  - `web/index.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
+  - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
   - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1 再匯出）。control.html 的 Recorder 視窗（`web/control/panels/recorder.js`）把它嵌在視窗的大尺寸裡播放，同一個播放器。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
   - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；禁手寫按鈕、輸入、選項、`.disabled`／`.title`（含 setAttribute、el() 的 disabled／title 鍵）與 toFixed；手刻的可點節點（`onclick`／`onkeydown` 等鍵、`.onclick =`、`addEventListener` 的 click／dblclick／keydown／keyup／keypress）、`role`（控件角色與 `tabindex`）、鎖的繞過（`aria-disabled`、`inert`、`pointer-events: none`）、以及 kit 控件 `attrs` 內的禁用鍵，皆在守則內。指標拖曳、滾輪、輸入、變更、焦點、失焦的監聽器不在禁止之列；守則與機械檢查見 `tests/control_kit_ast.test.mjs`（acorn AST 掃描，掃描器 `tests/control_kit_scan.mjs`，同 `web_reach` 的解析）。例外在 `tests/control_kit_allow.mjs`，逐 (檔, 種類, 該節點的原文) 記一筆並附理由：改了的行是新命中而失敗，無對應命中的舊項目是失效而失敗。可例外的種類：`title write`（文字節點、連結的 title）、`attr key`（el() 的 disabled／title 鍵，用於非控件的 span、i、div 與拖曳把手）、`on-class`（hwc desk.css 的 toast 狀態）、`clickable`（鍵盤快捷鍵與面板的全域監聽、調色盤的 Escape／↑↓Enter 路徑、遮罩點擊關閉，各附理由）、`role`（3D 方塊的鍵盤焦點停靠）、`lock-bypass`（目前無）；按鈕、輸入、disabled 寫入、kit 控件的 `attrs` 禁用鍵等不可例外。已知限制（掃描器只讀字面名稱）：動態標籤 `el(kind, …)`、展開的屬性 `{...attrs}`、解構寫入與解構的內建方法（`const {toFixed} = Number.prototype`）、變數名的鍵、變數裡的 role／style／監聽事件名、變數裡的 `attrs` 物件、`innerHTML = html`。
@@ -177,7 +177,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 ## Viewer（唯讀，由 agent 操作）
 
-agent 頁（`web/index.html`）**畫面純觀看，沒有任何 UI 互動**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者操作與回放各有自己的頁，各頁各一份場景。
+agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，所有操作由 agent 透過 `window.twin` 或 URL 參數完成。使用者操作與回放各有自己的頁，各頁各一份場景。
 
 - URL：`?pose=x,y,z,r,p,y&view=az,el,dist&iso=<pattern>&collide=1&sim=<情境>&playback=0.25&eye`
 - `await twin.setPose([x,y,z,roll,pitch,yaw])` → `{ok, crankDeg[6], failed[], why, stale?}`：從上一個畫出的姿態走過去，走不過去就從零位解。失敗保持原狀；被之後的操作超過的答案不畫（`stale: true`）。
@@ -281,8 +281,8 @@ host 回應
 - **電源**（`power.js`，Power 視窗，每個模式都在）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream、Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
-  - **Stream**：滑桿即時送 `stream` 列（pose）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/rules/setpoint.py` 臨界阻尼濾波，`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
-  - **拖曳頂板**（`drag.js`、`dragmath.js`，Drag 工具；Stream 與 Move 模式）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流，放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
+  - **Stream**：滑桿即時送 `stream` 列（pose）；主機在運動空間裡從上一個認證點走向它，被牆擋時沿牆滑（`space/project.py` `slide`）；每段是認證點；走不動就停在可達處，frame `host.limit` 說原因，狀態顯示 at the limit。`host/rules/setpoint.py` 臨界阻尼濾波（彈簧拉向的是目標晚 D 回放的折線，不是最新目標本身：`host/rules/playout.py`，#390），`StreamBudget` 約束關節空間加速度與速度；800 Hz 曲柄角送給機器。
+  - **拖曳頂板**（`drag.js`、`dragmath.js`，Drag 工具；Stream 與 Move 模式）：水平面上滑，Shift 升降，Alt 繞中心轉 yaw；指標下的姿態成為目標。Stream 裡即時串流（每個目標帶 follow 旋鈕的 `omega`，`follow.js`；執行中的濾波器在 frame 的 `host.stream`：target（最新收到的目標，不是回放中的點）、moving、omega），放開後等主機走完（`host.walking` false）再接手主機停的那一點。Move 裡放開是 `set`（設目標、檢查碰撞、問牆）。
   - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `move` 列（target、speed）。主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/rules/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min／T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/session/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`web/control/catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
 - **球**（`web/control/catch/pitcher.js`、`web/control/catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
@@ -342,7 +342,7 @@ host 回應
   - 已知韌體缺口（未修，`fw_reads.c` follow_check；改韌體會換 binary，列 controller-g474 §10）：靜止的驅動器遇到一步跳 > 2° 的目標，可能被判「does not follow F5」。主機的 Follow 從現在位置連續起步時不發生。
 - **入口**：`uv run python -m host.server [port] [addr] --machine emu|real:<dev> [--scale S] [--log PATH]`。一個行程擁有機器，所有人都能看，lease 決定誰能下指令。`RealLive` 不 park（G474 對靜默 250 ms 會 fault，`RealGate` 恆開）。Stop 永遠可送且不排隊；Release 與其他驅動指令只收 lease 持有者的。看門狗（20 Hz）：沒有 lease 的非 Hold 頁 → 換成 `Hold(setpoint)`，絕不 Release。每條執行緒有兜底：任一條死亡、連續 12 個 frame 失敗 → 對頁面發 fatal error、立刻 `close(stop=True)`，不自動重建。
 - **腳本與認證**（`host/served/realscripts.py`）：`{type: script, name: excite, scale, secs, taper}` 起跑前要求機器 `on`、位姿已知、scale 在階梯內（`host/safety/ladder.py` `max_scale`，bringup §3）；整條軌跡逐 tick 問動作空間與回 home 的路都認證，在 `host/safety/certify.py` 的 worker 行程做（不在 tick 的行程內，避免 tick 遲到）。認證完成後 tick 的鎖內再驗一次機器狀態與 lease，否則拒絕。腳本的 `record: <name>` 同時錄到 `<state>/runs/<name>.json`（hwc.run/1）。
-- **Session 錄製與錄製目錄**（`host/served/realsessionrec.py`、`host/served/runbundle.py`、`host/served/realruns.py`）：`{type: rec, action: start|end, name?, label?}` 從 start 到 end 掛住 host（任何模式、也可什麼都不做）：每個 tick、相機幀、事件日誌的每一行（`EventLog.observer` 的 tee：mode、move、power、stop…），一個 session 只有一個 tap（腳本／trial 的 `record` 與它互斥，`realmodes.refuse_second_tap`）。上限 `MAX_S` = 120 s（tap 的 rows 留在記憶體，上限由實測每 tick 位元組推導，`tests/test_session_rec.py`）；裝置被拔（demote）時以 `ended: "closed"` 盡力寫出。檔案在 certify worker 寫（tape → 匯出 → manifest），frame 的 `host.recording` 說正在錄什麼。**一個 run 是一包**：`<state>/tapes/<name>.tape.jsonl.gz`（原始紀錄）、`<state>/runs/<name>.json`（回放文件）、`<state>/tapes/<name>.manifest.json`（小檔：種類、長度、結束方式、大小、tape sha256，列表不必開 tape）；模擬試驗（`evals/record.py`）只寫文件，列表中標 `legacy`。`{type: runs, action: list|delete}`：list 回 `{type: runs, to, runs}`；delete 把整包移到 `<state>/trash/<時間>-<name>/`（rename，失敗就放回，從不 unlink；垃圾桶由使用者清）、回放頁的列表在 worker 重建，再向所有頁廣播新目錄；正在錄或寫檔的 run 拒絕刪。`host.client`：`rec start|end`、`runs list|delete NAME`。
+- **Session 錄製與錄製目錄**（`host/served/realsessionrec.py`、`host/served/runbundle.py`、`host/served/realruns.py`）：`{type: rec, action: start|end, name?, label?}` 從 start 到 end 掛住 host（任何模式、也可什麼都不做）：每個 tick、相機幀、事件日誌的每一行（`EventLog.observer` 的 tee：mode、move、power、stop…），以及 Stream 每個抵達主機的目標（`stream_in`：link 時間、頁面的 `ask` 序號、目標、它設的 `omega`；只進 tape，不進回放文件的 `meta.events`，上限 `ARRIVALS_MAX`，#390），一個 session 只有一個 tap（腳本／trial 的 `record` 與它互斥，`realmodes.refuse_second_tap`）。上限 `MAX_S` = 120 s（tap 的 rows 留在記憶體，上限由實測每 tick 位元組推導，`tests/test_session_rec.py`）；裝置被拔（demote）時以 `ended: "closed"` 盡力寫出。檔案在 certify worker 寫（tape → 匯出 → manifest），frame 的 `host.recording` 說正在錄什麼。**一個 run 是一包**：`<state>/tapes/<name>.tape.jsonl.gz`（原始紀錄）、`<state>/runs/<name>.json`（回放文件）、`<state>/tapes/<name>.manifest.json`（小檔：種類、長度、結束方式、大小、tape sha256，列表不必開 tape）；模擬試驗（`evals/record.py`）只寫文件，列表中標 `legacy`。`{type: runs, action: list|delete}`：list 回 `{type: runs, to, runs}`；delete 把整包移到 `<state>/trash/<時間>-<name>/`（rename，失敗就放回，從不 unlink；垃圾桶由使用者清）、回放頁的列表在 worker 重建，再向所有頁廣播新目錄；正在錄或寫檔的 run 拒絕刪。`host.client`：`rec start|end`、`runs list|delete NAME`。
 - **Routine 的錄製與目錄**（`host/served/routinerun.py`、`host/served/routinebook.py`、`host/routines/`）：`script{name:"routine", routine, amp}` 跑一個已存的 Routine，**一律錄製**、不被放慢（k>1 即拒絕）、不是 ladder 梯級（跑完 `live.completed` 不變；`amp` 0<amp≤1 是操作員的乾跑倍率）。run 的 manifest 與 tape header 多 `routine: {name, id}`、`amp`（非 routine 的 run 為 null；`scale` 為 null）。`routinebook.catalogue()` 是 `{type: "runs", runs, routines}` 的唯一組裝點（list 回覆、delete 與 Routine 存／刪的廣播都經它）；Routine 的狀態（unrun／ran×n）由 run 目錄依 **id**（不是名字）推導，各 hub 的 run 目錄獨立。Recorder 列出沒跑過的 Routine（無 Play）並在 run 上標明它跑的 Routine；規劃與執行在 `/script.html`。
 - **Release**（`host/safety/powerrules.py`）：不設位姿守衛；2.0 有 16:1 減速箱，任何機器到得了的姿態 release 後，平台會被摩擦力撐住或只下沉一點（使用者 12-01；舊的 5° 傾斜守衛與「手扶平台強制 release」是 1.0 的教訓，1.0 沒有減速箱）。只有狀態與韌體的靜止規則（`moving`）會拒絕。實機沒有球與相機，Balance 只是繞 home 的調平。
 
@@ -433,4 +433,4 @@ host 回應
 - 指令全表與旗標見 [`workflow.md`](workflow.md)；`npm run build` 約 70 s，一律背景跑。
 - `npm test`：pytest（含載入整份 STEP 的整合測試，約 25 s；MJCF 測試需先 build）+ `sh tools/node-test.sh tests/*.test.mjs`（node --test 加 hwc 的 resolver hook）。kin 測試需要先 build 出 `rig.json`。推送閘規則見 `workflow.md`。
 - 驅動模擬 live session 的測試共用 `tests/simworld.py` 的 `World`（`advance(s)`）；控制頁與回放頁的 JS 測試用 `tests/dom.mjs`（happy-dom）。
-- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。agent 頁 `/`，使用者頁 `/control.html`，回放頁 `/replay.html`，Routine 規劃頁 `/script.html`。
+- 預覽：`.claude/launch.json` 的 `twin`（port 8710，`host/server.py`：靜態伺服 `web/`，送 `Cache-Control: no-cache`，`/ws` 即時模擬機器）。監控頁 `/`，agent 頁 `/agent.html`，使用者頁 `/control.html`，回放頁 `/replay.html`，Routine 規劃頁 `/script.html`。

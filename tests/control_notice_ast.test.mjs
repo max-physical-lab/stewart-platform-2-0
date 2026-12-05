@@ -41,6 +41,10 @@ const ALLOW_TIMERS = {
     { fn: 'save', why: 'the revoke of a saved frame\'s blob URL (memory, 0 ms): not a message' },
     { fn: 'update', why: 'the vision read\'s fast repeat while the host is busy (policy.calibrate.fast): a read, the progress is redrawn by the row' },
   ],
+  'panels/livecam.js': [
+    { fn: 'watch', why: 'the real camera stream\'s stall watchdog (policy.camera.stall): aborts a stream that sent no frame, a command on the stream, not a message' },
+    { fn: 'open', why: 'the real camera stream\'s reconnect delay (policy.camera.retry): asks for the stream again, not a message' },
+  ],
   'catch/pitcher.js': [{ fn: 'ask', why: 'the aim preview\'s debounce (policy.pitcher.preview): a command timer, not a message' }],
   'disturb/gpacer.js': [
     { fn: 'push', why: 'the stream\'s send gap (policy.gesture.send): a command at a pace, not a message' },

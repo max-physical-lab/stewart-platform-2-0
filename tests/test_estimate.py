@@ -2,6 +2,10 @@
 history neither double-counts a run nor lets an estimate break the command it describes. No network, no subprocess but git/plat."""
 
 import json
+import os
+import shlex
+import subprocess
+import tarfile
 import time
 from pathlib import Path
 
@@ -106,7 +110,7 @@ def test_progress_against_the_estimate():
 def test_pipeline_total_is_the_sum_of_known_stages():
     runs = [run("npm run build", 100, started=i) for i in range(3)] + [run("npm run servo", 50, started=i) for i in range(3)]
     line = est.pipeline_line("assets", ["npm run build", "npm run servo", "npm run delivery"], "oscar", runs=runs)
-    assert "~2 min for 3 stages" in line and "1 with no history not counted" in line
+    assert "~3 min for 3 stages" in line and "1 with no history not counted" in line
 
 
 def test_record_stage_is_idempotent_and_skips_unfinished_stages(tmp_path):
@@ -199,3 +203,215 @@ def test_a_test_s_own_runs_are_not_history(tmp_path, monkeypatch):
     hist.record("sh tools/lint.sh", time.time(), 1.0, 0)  # what a stage run inside a test would write
     runs = tmp_path / "estimates" / "runs"
     assert not runs.exists() or not any(runs.glob("*.json"))
+
+
+def test_every_spelling_of_a_pytest_run_is_one_command():
+    same = est.signature("uv run pytest -n 2 tests/a.py")
+    assert same == "pytest tests/a.py"
+    for spelling in (
+        "uv run --frozen python -I -m pytest -n 2 tests/a.py",
+        "nice -n5 pytest -n 4 tests/a.py",
+        "/usr/bin/pytest --numprocesses 2 tests/a.py",
+        "pytest --maxfail=1 --numprocesses=2 tests/a.py",
+    ):
+        assert est.signature(spelling) == same, spelling
+
+
+def test_a_redirection_is_not_part_of_the_command():
+    """Where the output goes is not what runs: `> log 2>&1` keeps a pytest file in its pool, and is no compound."""
+    for base, spellings in (
+        ("uv run pytest tests/a.py", ("uv run pytest tests/a.py > log 2>&1", "uv run pytest tests/a.py 2>/dev/null", "uv run pytest tests/a.py>log", "uv run pytest tests/a.py &>> 'my log'")),
+        ("sh tools/lint.sh", ("sh tools/lint.sh 2>&1", "sh tools/lint.sh < /dev/null >&2")),
+    ):
+        for spelling in spellings:
+            assert est.signature(spelling) == est.signature(base), spelling
+    assert est.family(est.signature("uv run pytest tests/a.py > log 2>&1")) == "pytest:file"
+    assert est.family(est.signature("pytest tests/a.py 2>&1 | tee log")) != "pytest:file"  # (a pipe still is a compound)
+
+
+def test_a_quoted_angle_bracket_is_data_not_a_redirection():
+    """`-k 'a>b'` and `-k 'a>c'` select different tests: their keys differ, keep their quotes' text and stay in the pytest:file pool."""
+    a, b = est.signature("uv run pytest -k 'a>b' tests/x.py"), est.signature("uv run pytest -k 'a>c' tests/x.py")
+    assert a == "pytest -k a>b tests/x.py" and b == "pytest -k a>c tests/x.py"
+    assert est.family(est.signature('uv run pytest -k "not (a>b)" tests/x.py')) == "pytest:file"
+    assert est.signature("uv run pytest -n 2 tests/a.py > log") == "pytest tests/a.py"  # (a worker count is no fd)
+    assert est.signature("uv run pytest -k '>' tests/x.py") == "pytest -k > tests/x.py"  # (a quoted operator eats no argument)
+    assert est.signature("2>/dev/null uv run pytest tests/a.py") == "pytest tests/a.py"  # (a leading redirection)
+    assert est.signature('uv run pytest -k "x 2>y" tests/a.py') != est.signature("uv run pytest -k 'x >y' tests/a.py")  # (quoted text kept)
+
+
+def test_only_an_unquoted_ascii_number_written_against_a_redirection_is_its_fd():
+    """bash reads `'2'>x`, `\\2>x` and `²>x` as an argument then a redirection; `-k 2 >2>x` keeps its `2` (the `2` after `>` is a target)."""
+    for arg in ("'2'", "\\2", "\u00b2"):
+        assert est.signature(f"uv run pytest tests/x.py -k {arg}>x").endswith(" -k " + ("²" if arg == "\u00b2" else "2")), arg
+    assert est.signature("uv run pytest tests/x.py -k 2 >2>x") == "pytest tests/x.py -k 2"
+    assert est.signature("uv run pytest tests/x.py 2>x") == "pytest tests/x.py"  # (the fd itself still goes)
+
+
+def test_a_backslash_newline_continues_the_line():
+    one = est.signature("uv run pytest -q tests/x.py")
+    assert est.signature("uv run pytest \\\n  -q tests/x.py") == one == est.signature('uv run pytest "-\\\nq" tests/x.py')
+
+
+def test_the_repo_pytest_runner_keys_without_its_worker_count():
+    sigs = {est.signature(f"sh tools/pytest-run.sh -n {n} tests/a.py") for n in ("2", "4", "auto")}
+    assert sigs == {"sh tools/pytest-run.sh tests/a.py"}
+
+
+def test_a_compound_is_its_own_kind_not_its_first_commands():
+    for script in ("pytest tests/a.py && npm run build", "pytest tests/a.py; echo done"):
+        for spelling in (script, f"sh -c '{script}'"):
+            sig = est.signature(spelling)
+            assert est.family(sig) == sig != "pytest:file", spelling  # its length is the chain's, not the pytest file's
+
+
+def test_a_script_run_with_interpreter_options_is_its_own_kind():
+    assert est.family(est.signature("uv run python -I tools/y.py")) == "python -I tools/y.py"
+    assert est.family("python -I tools/z.py -n 500") == "python -I tools/z.py -n 500"
+
+
+def test_a_shell_script_keys_as_the_command_text_it_runs():
+    # tools/stages.py records a stage's command text and runs it as `sh -c`: the wrapper is not part of the command
+    assert est.signature("sh -c 'a && b'") == est.signature("a && b") == "a && b"
+
+
+def test_a_felix_job_wrapper_keys_like_the_same_command_run_here():
+    words = ["uv", "run", "pytest", "-q", "tests/test_estimate.py"]
+    wrapped = "sh -c " + shlex.quote(" ".join(f"'{w}'" for w in words))  # tools/felix-run.sh: each word quoted inside the sh -c script
+    assert est.signature(wrapped) == est.signature(" ".join(words)) == "pytest tests/test_estimate.py"
+    assert est.family(est.signature(wrapped)) == "pytest:file"
+
+
+def test_a_felix_job_recorded_without_its_inner_quotes_keys_the_same():
+    recorded = "sh -c 'npm' 'run' '-s' 'test:changed'"  # the lane's joined argv: the wrapper's quotes are gone, six tokens
+    assert est.signature(recorded) == est.signature("npm run -s test:changed") == "npm run test:changed"  # -s is NOISE, as run here
+    assert est.family(est.signature(recorded)) == "npm run test:changed"
+
+
+def test_a_felix_shell_script_job_keys_as_the_script_run_here():
+    """#316: a felix job whose argv is `sh -c <script>` is recorded joined, every word quoted, or that record shell-quoted once more.
+    Its key is the script's own: the key of the same script run here."""
+    script = "npm run lint && uv run pytest -q"
+    here = est.signature(f"sh -c '{script}'")
+    assert here == "npm run lint && uv run pytest"
+    assert est.signature(f"sh -c 'sh' '-c' '{script}'") == here
+    assert est.signature("sh -c " + shlex.quote(f"'sh' '-c' '{script}'")) == here
+
+
+def test_a_felix_job_argv_with_shell_characters_keys_as_its_argv():
+    words = ["uv", "run", "python", "-I", "-c", "print(1); import os"]  # `;` and `(` are data in a joined word, never syntax
+    joined = "sh -c " + " ".join(f"'{w}'" for w in words)
+    assert est.signature(joined) == est.signature("uv run python -I -c 'print(1); import os'") == "python -I -c print(1); import os"
+
+
+def test_fmt_rounds_halves_up():
+    assert est.fmt(150) == "3 min"  # 2.5 min
+    assert est.fmt(89.5) == "90 s"
+
+
+def test_fmt_rounds_before_it_picks_the_unit():
+    assert est.fmt(3575) == "1 h 0 min"  # 59.6 min rounds to 60: an hour, not "60 min"
+    assert est.fmt(3569) == "59 min"
+
+
+def _route(monkeypatch):
+    """The checkout sits under home (as on both Macs), and felix has an ssh address."""
+    monkeypatch.setattr(hist, "root", lambda: Path.home() / "checkout")
+    monkeypatch.setattr(hist.paths, "endpoints", lambda: {"hosts": {"felix": {"ssh": "felix-host"}}})
+
+
+def _ssh(monkeypatch, answer):
+    """Every ssh call gets `answer`; tar and git run for real. Returns the ssh calls made."""
+    real_run = subprocess.run
+    sent: list[list[str]] = []
+
+    def fake_run(args, **kw):
+        if args[0] == "ssh":
+            sent.append(list(args))
+            return answer
+        return real_run(args, **kw)
+
+    monkeypatch.setattr(hist.subprocess, "run", fake_run)
+    return sent
+
+
+def test_a_pull_that_does_not_unpack_is_failed_not_pulled(monkeypatch):
+    real_run = subprocess.run
+
+    def fake_run(args, **kw):
+        if args[0] == "ssh":  # the peer answers with bytes that are not an archive
+            return subprocess.CompletedProcess(args, 0, stdout=b"not a tar", stderr=b"")
+        if args[0] == "tar":
+            return subprocess.CompletedProcess(args, 2, stdout=b"", stderr=b"tar: not an archive")
+        return real_run(args, **kw)  # (git, for the checkout's root)
+
+    _route(monkeypatch)
+    monkeypatch.setattr(hist.subprocess, "run", fake_run)
+    assert hist.pull() == "failed (unpack)"
+
+
+def test_a_pull_with_no_ssh_address_is_misconfigured(monkeypatch):
+    _route(monkeypatch)
+    monkeypatch.setattr(hist.paths, "endpoints", lambda: {"hosts": {}})
+    assert hist.pull().startswith("misconfigured")
+
+
+def test_a_pull_that_cannot_reach_the_peer_says_so_and_backs_off(monkeypatch):
+    _route(monkeypatch)
+    sent = _ssh(monkeypatch, subprocess.CompletedProcess([], 255, stdout=b"", stderr=b"ssh: connect refused"))
+    assert hist.pull() == "unreachable"
+    assert hist.pull() == "fresh (last: unreachable)"  # the stamp keeps the verdict: no second attempt within the TTL
+    assert len(sent) == 1
+
+
+def test_a_pull_unpacks_the_peers_runs_into_the_mirror(monkeypatch, tmp_path):
+    _route(monkeypatch)
+    src = tmp_path / "peer" / "runs"
+    src.mkdir(parents=True)
+    (src / "stage-x-1-1.json").write_text(json.dumps({"machine": "felix", "cmd": "sh tools/lint.sh", "elapsed_s": 9, "rc": 0}))
+    archive = tmp_path / "peer.tar"
+    with tarfile.open(archive, "w") as t:
+        t.add(src, arcname="runs")
+    _ssh(monkeypatch, subprocess.CompletedProcess([], 0, stdout=archive.read_bytes(), stderr=b""))
+    assert hist.pull() == "pulled"
+    assert [(r["machine"], r["elapsed_s"]) for r in hist.load()] == [("felix", 9)]
+
+
+def test_a_peer_with_no_checkout_at_this_path_is_misconfigured(monkeypatch):
+    _route(monkeypatch)
+    _ssh(monkeypatch, subprocess.CompletedProcess([], 3, stdout=b"", stderr=b""))
+    assert hist.pull() == "misconfigured (no checkout at ~/checkout on felix)"
+
+
+def test_a_pull_in_progress_holds_the_mirror_and_a_dead_claim_gives_way(monkeypatch):
+    _route(monkeypatch)
+    claim = hist.hist_dir() / "mirror" / "felix" / ".claimed"
+    claim.parent.mkdir(parents=True)
+    claim.touch()
+    sent = _ssh(monkeypatch, subprocess.CompletedProcess([], 255, stdout=b"", stderr=b""))
+    assert hist.pull() == "busy" and sent == []  # a live claim: another pull has the mirror
+    dead = time.time() - 3600
+    os.utime(claim, (dead, dead))  # the claim of a pull that died
+    assert hist.pull() == "unreachable" and len(sent) == 1
+    assert not claim.exists()  # released when this pull ends
+
+
+def test_a_stamp_from_the_future_does_not_hold_the_mirror(monkeypatch):
+    _route(monkeypatch)
+    stamp = hist.hist_dir() / "mirror" / "felix" / ".pulled"
+    stamp.parent.mkdir(parents=True)
+    stamp.write_text("pulled\n")
+    later = time.time() + 3 * 365 * 86400
+    os.utime(stamp, (later, later))  # a clock that moved back: this stamp is not fresh
+    sent = _ssh(monkeypatch, subprocess.CompletedProcess([], 255, stdout=b"", stderr=b""))
+    assert hist.pull() == "unreachable" and len(sent) == 1
+
+
+def test_a_checkout_outside_home_is_never_pulled_in_the_background(monkeypatch):
+    monkeypatch.delenv("SP2_ESTIMATE_NO_PULL")
+    monkeypatch.setattr(hist, "root", lambda: Path("/elsewhere/checkout"))
+    spawned: list[tuple[object, ...]] = []
+    monkeypatch.setattr(hist.subprocess, "Popen", lambda *a, **k: spawned.append(a))
+    hist.pull_in_background()
+    assert spawned == []  # no spawn that would only say "not-under-home"
+    assert hist.pull() == "not-under-home"

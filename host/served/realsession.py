@@ -37,8 +37,8 @@ from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
-from ..link.linkio import LinkError
-from host.session.ready import await_ready
+from ..link.linkio import LinkError, Unanswered
+from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
@@ -237,7 +237,11 @@ class Session:
                 self.machine.power("stop")
                 self.clock.sleep(0.3)  # (F7 brakes to rest in ~0.1 s: servo42d-model id3 §2)
         for i in silent:
-            self.machine.power("reboot", i)
+            try:
+                self.machine.power("reboot", i)
+            except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
+                # that dropped under it stays a LinkError (the board's silence, no_answer)
+                raise NotReady(f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent) from e
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent
 

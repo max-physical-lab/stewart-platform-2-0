@@ -14,6 +14,7 @@ from host.safety import powerrules, powerview, recover
 from host.cranklevel.rigengine import Engine, Tail
 from host.base.refused import Refused
 from host.base.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
+from host.rules import streamband
 
 
 def legs_of(v) -> list[int]:
@@ -79,8 +80,9 @@ def script(eng: Engine, args: dict, epoch: int) -> str:
 
 
 def stream(eng: Engine, args: dict, epoch: int) -> str:
-    """`stream{target}` on the crank-level rig: the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
-    filtered by the one stream filter (host/rules/setpoint.py) on the rig's budget; a re-target replaces the last. Refused under a move or a run."""
+    """`stream{target, omega?}` on the crank-level rig: the target theta (deg: one for every leg, or six). The legs follow it, velocity- and
+    filtered by the one stream filter (host/rules/setpoint.py) on the rig's budget, at bandwidth `omega` (rad/s, host/rules/streamband.py; left out:
+    the filter keeps its own); a re-target replaces the last. Refused under a move or a run."""
     tgt = args.get("target")
     if tgt is None:
         raise Refused("stream: target (deg: one theta, or six) is needed")
@@ -92,7 +94,11 @@ def stream(eng: Engine, args: dict, epoch: int) -> str:
         raise Refused("stream: six thetas, or one")
     if not np.all((np.asarray(th) >= TH_MIN) & (np.asarray(th) <= TH_MAX)):
         raise Refused(f"stream: theta {TH_MIN:g}..{TH_MAX:g}")
-    eng.stream_target(th, epoch)
+    try:
+        omega = None if args.get("omega") is None else streamband.check(args["omega"])
+    except ValueError as e:
+        raise Refused(str(e)) from e
+    eng.stream_target(th, epoch, omega)
     return "stream " + str(np.round(np.broadcast_to(np.asarray(th, float), (6,)), 2).tolist())
 
 
