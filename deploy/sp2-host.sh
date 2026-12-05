@@ -11,7 +11,8 @@
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
 #   4. run as a child (not exec: the crash reporter runs after it). launchd's TERM/INT/HUP are passed on to it (the hub stops the drives
-#      and closes), and a stop this way is no crash. host.server <port> <ip> --machine M [--camera C: SP2_CAMERA, e.g. emu for the SIM
+#      and closes), and a stop this way is no crash; a child still running SP2_STOP_GRACE_S (30 s) later is killed (KILL), as is one that
+#      stops answering its probe (the liveness probe below: status 70, a crash). host.server <port> <ip> --machine M [--camera C: SP2_CAMERA, e.g. emu for the SIM
 #      hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
 #      [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an emulator's run is reproduced, not kept: an
 #      always-on SIM hub's raw wire at 800 Hz would only fill the disk]; camd: vision.camd --bind <ip> --port <port>.
@@ -74,13 +75,34 @@ else
   esac
   module=host.server
 fi
-child=
-stopping=
-trap 'stopping=1; [ -z "$child" ] || kill -TERM "$child" 2>/dev/null' TERM INT HUP
+probe=$(sp2_probe "$ep" "$svc")
+grace=${SP2_STOP_GRACE_S:-30} every=${SP2_PROBE_S:-10} most=${SP2_PROBE_FAILS:-6}
+child= stopping= wedged= answered= fails=0
+end_child() {  # TERM to the child; still running after $grace s (inside the plist's ExitTimeOut 60): KILL to it and its own child (uv's python)
+  kill -TERM "$child" 2>/dev/null
+  ( sleep "$grace"; kill -0 "$child" 2>/dev/null || exit 0; pkill -KILL -P "$child"; kill -KILL "$child" 2>/dev/null ) &
+}
+trap 'stopping=1; [ -z "$child" ] || end_child' TERM INT HUP
 uv run --frozen python -m "$module" "$@" &
 child=$!
+# the liveness probe: once the service has answered its probe (deploy/endpoints.json, as deploy-felix.sh polls it), `most` misses in a row
+# (every $every s) stop it the same way, and the wrapper's status is 70 (EX_SOFTWARE): a crash, filed (12-05: the REAL hub stopped answering
+# at 100% CPU for 9 min unseen; TERM did not stop it, launchd killed only this wrapper and the next hub died on bind: #375)
+tick=0
+while kill -0 "$child" 2>/dev/null; do
+  sleep 1 & wait $!  # (1 s ticks: an exit is seen within one; wait: a trapped stop interrupts it)
+  tick=$((tick + 1))
+  [ -z "$stopping$wedged" ] && [ $((tick % every)) -eq 0 ] && kill -0 "$child" 2>/dev/null || continue
+  if curl -sf -m 5 -o /dev/null "http://$ip:$port$probe"; then
+    answered=1 fails=0
+  elif [ -n "$answered" ] && fails=$((fails + 1)) && [ "$fails" -ge "$most" ]; then
+    echo "sp2-host: $svc has not answered $probe for $((fails * every)) s: stopping it (TERM, KILL after ${grace} s)" >&2
+    wedged=1
+    end_child
+  fi
+done
 wait "$child"; rc=$?
-while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done  # (a trapped stop returns from wait while the child still runs)
+[ -z "$wedged" ] || rc=70
 # a stop by signal (128+N, the reporter decides) is logged and never filed; any other non-zero status is a crash unless launchd asked for the stop
 if [ "$rc" -ne 0 ] && { [ -z "$stopping" ] || [ "$rc" -gt 128 ]; }; then
   sh "$here/crashreport.sh" "$svc" "$rc" "$state" "$root" || true
