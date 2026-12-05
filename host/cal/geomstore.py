@@ -82,19 +82,18 @@ def board(doc: dict, rig: dict, target=None):
     return vb, p
 
 
-PLACE_YAWS = (0.0, 120.0, -120.0)  # deg: the starts of `seed_place` (the plate's three flats: a board put on turned by one of them)
-
-
 def seed_place(vb, p: dict, poses, obs) -> tuple[np.ndarray, float]:
     """(place [x, y mm, yaw deg], px rms): the board's placement that best explains stills at known plate poses (`poses`, mm/deg, from
-    the encoders; `obs`: (ids, raw px) each), the camera held, from each of PLACE_YAWS (a turn of 120° is a local minimum of the others)."""
+    the encoders; `obs`: (ids, raw px) each), the camera held, from each of the plate's flats (boardstore.FLATS: a turn of 120° is a local minimum of the others)."""
     from scipy.optimize import least_squares  # lazy: defers scipy
+
+    from host.cal.boardstore import FLATS  # lazy: defers cv2
 
     def r(x):
         q = {**p, "place": x}
         return np.concatenate([(vb.predict(pose, q, ids) - raw).ravel() for pose, (ids, raw) in zip(poses, obs, strict=True)])
 
-    best = min((least_squares(r, [0.0, 0.0, y]) for y in PLACE_YAWS), key=lambda s: s.cost)
+    best = min((least_squares(r, [0.0, 0.0, y]) for y in FLATS), key=lambda s: s.cost)
     x = best.x.copy()
     x[2] = (x[2] + 180.0) % 360.0 - 180.0
     return x, float(np.sqrt(np.mean(best.fun**2)))
