@@ -18,7 +18,8 @@
 #      always-on SIM hub's raw wire at 800 Hz would only fill the disk]; camd: vision.camd --bind <ip> --port <port>.
 #      Exit status (docs/entrypoints.md): 128+N with N a stop signal (1, 2, 15) = a stop, logged by deploy/crashreport.sh, never filed;
 #      any other non-zero status without a stop from launchd is a crash (a crash signal such as 134 or 139 included): crashreport.sh
-#      counts it and reports it to GitHub (crash / severity:high). The status itself is passed on unchanged: launchd's KeepAlive
+#      counts it and reports it to GitHub (crash / severity:high); 137 (KILLed after the stop grace) and 70 (stopped by the liveness
+#      probe) are crashes too (#375). The status itself is passed on unchanged: launchd's KeepAlive
 #      {SuccessfulExit = false} restarts it.
 set -u
 svc=${1:-}
@@ -77,6 +78,9 @@ else
 fi
 probe=$(sp2_probe "$ep" "$svc")
 grace=${SP2_STOP_GRACE_S:-30} every=${SP2_PROBE_S:-10} most=${SP2_PROBE_FAILS:-6}
+for k in grace every most; do  # (whole seconds/counts of at least 1: a 0 or a word would break the arithmetic below)
+  eval "v=\$$k"; case $v in ''|*[!0-9]*|0) echo "sp2-host: $k=$v is not a whole number >= 1" >&2; exit 78;; esac
+done
 child= stopping= wedged= answered= fails=0
 end_child() {  # TERM to the child; still running after $grace s (inside the plist's ExitTimeOut 60): KILL to it and its own child (uv's python)
   kill -TERM "$child" 2>/dev/null

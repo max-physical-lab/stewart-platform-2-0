@@ -100,6 +100,7 @@ def run(vc) -> dict:
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
+    before = s.machine.zeros_unverified  # (the refusal this check may clear: one set while its still is taken, the slip guard's, is not it)
     try:
         row = trusted_still(vc, "zero check")
     except ValueError as e:
@@ -114,11 +115,15 @@ def run(vc) -> dict:
             "msg": f"legs {off} read {SAFE_DEG:g}° or more off the camera: a whole turn is wrong, the zeros stay unverified",
         }
     why = _accuracy_refusal(row, z, e)
+    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
+        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
     if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
         try:
             _mark(store, z, e, accurate=why is None)
         except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
             return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
+    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands
+        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
     s.machine.zeros_unverified = None
     s.machine.zeros_accuracy = None if why is None else flags(z)[1]
     msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"

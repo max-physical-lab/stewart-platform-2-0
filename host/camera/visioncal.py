@@ -133,19 +133,22 @@ class VisionCal:
         stream at the camera's rate is ~394 MB/day of log (12-05: 430 B a row, 10.6 rows/s)."""
         if self.on:
             self.record(row)
-        else:
-            self._guard(row)
+        elif self._guard(row):
+            self._log(row)  # (the trip's row is kept: Live off keeps no other)
 
-    def _guard(self, row: dict) -> None:
-        if self.slip.consume(row):  # a slipped leg: held, and Follow off (it would trim the loose crank back: #374)
-            self.follow.set_on(False)
-            self._log(row)
+    def _guard(self, row: dict) -> bool:
+        """The slip guard on a row; True: it tripped (the host held) and Follow is off (it would trim the loose crank back: #374)."""
+        if not self.slip.consume(row):
+            return False
+        self.follow.set_on(False)
+        return True
 
     def set_live(self, on: bool) -> None:
         """Live: the stream's rows kept (the page's timeline, Follow, the log) until it is off; off, the stream runs on for the slip guard."""
-        self._ensure_stream()
-        if not on:
-            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
+        if on:
+            self._ensure_stream()
+        else:
+            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it; the stream is not touched, nor made after a stop())
         self.on = bool(on)
 
     def set_follow(self, on: bool, who: str | None = None, client: str | None = None) -> None:

@@ -54,7 +54,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
     the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
     live.rig_kind = rig_kind
-    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, Live on from the start (the slip guard, #374)  # lazy: defers aiohttp/numba
+    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off  # lazy: defers aiohttp/numba
 
     rig = rig_of()
     judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call

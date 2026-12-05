@@ -1,6 +1,6 @@
 """The slip guard (#374): a crank that slips past its encoder after the zero check (the gearbox output, the crank's clamp) is invisible to the
-encoders, so the camera judges it while the machine moves. Every row the vision calibration records (Live's streamed rows, a Measure's
-still: host/camera/visioncal.py record) is read here. The rule is the Enable gate's (host/calrun/zerocheck.py SAFE_DEG), applied
+encoders, so the camera judges it while the machine moves. Every row of the vision calibration's stream (whatever the page's Live) and every
+Measure still (host/camera/visioncal.py `_guard`) is read here. The rule is the Enable gate's (host/calrun/zerocheck.py SAFE_DEG), applied
 continuously: K rows in a row that each put the same leg SAFE_DEG or more off its read, beyond the row's own uncertainty (3 σ), each with
 the board's pixels fitted (rms_px ≤ TRUST_PX), mean the leg is not where the host drives it. The guard then holds the host, and
 marks the zeros unsafe in the file (so a restart remembers). Enable and driving are then refused until the zero check passes again

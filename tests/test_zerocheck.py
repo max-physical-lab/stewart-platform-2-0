@@ -199,19 +199,38 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
         row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
         why = "legs [2] slipped (test)"
 
-        def still_while_it_slips(_vc, label):
+        def still_while_it_slips(_vc, label):  # (the file only: the compare-and-set's case; the machine's flag is the next test's)
             zerocheck.mark_unsafe(CalStore(path), [0.1, 0.0, 36.0, 0.2, -0.1, 0.0], why)
-            s.machine.zeros_unverified = why
             return row
 
         monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
         out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
         z = CalStore(path).read()["zeros"]
         assert out["ok"] is False and "changed since this check" in out["msg"]
-        assert z["safe"] is False and z["why"] == why and s.machine.zeros_unverified == why
+        assert z["safe"] is False and z["why"] == why and s.machine.zeros_unverified is not None
         monkeypatch.setattr(zerocheck, "trusted_still", lambda _vc, label: row)  # (the leg fixed: the next check clears it, and its reason)
         assert zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))["ok"] is True
         z = CalStore(path).read()["zeros"]
         assert z["safe"] is True and "why" not in z and s.machine.zeros_unverified is None
+    finally:
+        s.close()
+
+
+def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_path, monkeypatch):
+    """#374 review r2 B1: the guard sets the machine's refusal first and writes the file after; a check whose still spans that moment writes
+    nothing and leaves the refusal (it clears only the refusal it saw before its still)."""
+    s, path = _rezero_once(tmp_path, monkeypatch)
+    try:
+        before = CalStore(path).read()["zeros"]
+        row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
+
+        def still_while_it_slips(_vc, label):
+            s.machine.zeros_unverified = "legs [2] slipped (test)"
+            return row
+
+        monkeypatch.setattr(zerocheck, "trusted_still", still_while_it_slips)
+        out = zerocheck.run(SimpleNamespace(live=SimpleNamespace(session=s)))
+        assert out["ok"] is False and "refused while this check ran" in out["msg"]
+        assert s.machine.zeros_unverified == "legs [2] slipped (test)" and CalStore(path).read()["zeros"] == before
     finally:
         s.close()

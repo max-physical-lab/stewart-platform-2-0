@@ -333,3 +333,20 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
         assert len(held) == 1 and len(logged) == 1 and logged[0]["e_deg"][2] == 36.0  # (the trip's row only)
     finally:
         vc.stop()
+
+
+def test_with_live_on_a_trip_row_is_logged_once_and_live_off_after_stop_makes_no_stream(tmp_path, store, monkeypatch):
+    """#374 review r2: the trip's row is kept once when Live keeps rows anyway; Live off after the session's stop() builds nothing."""
+    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
+    monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
+    held: list = []
+    live = SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None), hold=held.append)
+    vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc.set_live(True)
+    until(lambda: held)
+    vc.set_live(False)
+    logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
+    assert len({r["at"] for r in logged}) == len(logged)  # (no row twice)
+    assert vc.stop() and vc.stream is None
+    vc.set_live(False)
+    assert vc.stream is None

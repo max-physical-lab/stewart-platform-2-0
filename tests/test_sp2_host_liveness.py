@@ -47,3 +47,17 @@ def test_launchds_stop_ends_a_hub_that_cannot_take_term(tmp_path):
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137 and time.monotonic() - t0 < 10  # (KILLed after the grace: 128 + 9)
     assert subprocess.run(["pgrep", "-f", f"{tmp_path}/bin/uv"], capture_output=True).returncode == 1  # (nothing of it left)
+
+
+def test_a_kill_after_the_grace_is_filed_and_a_bad_knob_is_refused(tmp_path):
+    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    time.sleep(2)
+    p.send_signal(signal.SIGTERM)
+    assert p.wait(timeout=15) == 137
+    assert (tmp_path / "state" / "crashes" / "sim.crashes").exists()  # (a hub that needed KILL is a wedge: counted, filed)
+    bad = tmp_path / "bad"
+    bad.mkdir()
+    env = _env(bad, POLITE, "exit 7")
+    (bad / "state" / "env" / "sim.env").write_text("SP2_MACHINE=emu\nSP2_WAIT_S=1\nSP2_PROBE_S=0\n")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 78 and "every=0 is not a whole number" in r.stderr
