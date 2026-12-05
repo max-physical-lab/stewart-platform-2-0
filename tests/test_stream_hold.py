@@ -229,3 +229,21 @@ def test_a_gravity_refusal_drops_the_playback_and_stops_short():
         f.at(t)
     assert f.take_refusal() is not None and f.blocked
     assert f.x[0] < 5.0 and f.target[0] == f.good[0] < 5.0 and f.play.pts == []
+
+
+def test_the_playout_clock_bends_its_rate_by_at_most_a_quarter():
+    """A change of cadence moves the delay; the playout clock catches up by running at most 25 % fast or slow (playout.py WARP, as the
+    docs say), never by a jump: measured on the clock itself, and it does bend (the bound is reached, not vacuous)."""
+    f = _filter()
+    rates = []
+    for k in range(1, int(2.0 * HOST_HZ)):
+        t = k * H
+        if k % (11 if t < 1.0 else 40) == 0:  # (a 73 Hz cadence, then 20 Hz: the delay grows by ~35 ms)
+            f.set(np.r_[SPEED * t, np.zeros(5)])
+        before = f.play.t
+        f.at(t)
+        if np.isfinite(before):
+            rates.append((f.play.t - before) / H)
+    rates = np.array(rates)
+    assert rates.min() >= 0.75 - 1e-9 and rates.max() <= 1.25 + 1e-9
+    assert rates.min() < 0.9  # (it slowed to take up the longer delay: the median moves in two steps, ~18 ms each, measured 0.82)
