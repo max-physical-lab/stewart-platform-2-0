@@ -60,22 +60,34 @@ _JOINED_JOB = re.compile(r"sh -c ('[^']*'(?: '[^']*')+)")  # tools/felix-run.sh 
 # ---- signature: which runs are "the same command" -------------------------------------------------------------------
 
 
-# a redirection with its fd and target (`> log`, `2>&1`, `2>/dev/null`, `&>>f`, `<in`): where the output goes is not what runs, and its
-# characters would otherwise read as a compound's operators (`pytest tests/a.py > log 2>&1` left the pytest:file pool, #318 review r3)
-_REDIRECT = re.compile(r"(?:(?:^|(?<=\s))\d+)?(?:&>>?|>>?&?|<&?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()<>]+)")
+# a redirection operator word (shlex with punctuation_chars: `>`, `>>`, `>&`, `&>`, `&>>`, `>|`, `<`, `<&`, `<<<`): it and its target are
+# dropped, as is an fd written against it (`2>`); where the output goes is not what runs, and its characters would otherwise read as a
+# compound's operators (`pytest tests/a.py > log 2>&1` left the pytest:file pool, #318 review r3). On the lexer's words, not the text:
+# a quoted `>` is data (`-k 'a>b'`)
+_REDIRECT_OP = re.compile(r"&?[<>]+[&|]?")
+_FD = re.compile(r"(?<=\s)\d+(?=[<>])")  # an fd against its operator: `2>&1`, not `-n 2 > log`
 
 
 def _tokens(cmd: str) -> list[str]:
     """The words of a command line, its redirections dropped. A shell operator is a word of its own (`a&&b` is three), so a compound shows
     as one."""
-    cmd = _REDIRECT.sub(" ", cmd)
     try:
-        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex = shlex.shlex(_FD.sub("", cmd), posix=True, punctuation_chars=True)
         lex.whitespace_split = True
         lex.commenters = ""  # (as shlex.split: a '#' is a word, not a comment)
-        return list(lex)
+        toks = list(lex)
     except ValueError:
         return cmd.split()
+    out: list[str] = []
+    skip = False
+    for t in toks:
+        if skip:
+            skip = False
+        elif _REDIRECT_OP.fullmatch(t):
+            skip = True
+        else:
+            out.append(t)
+    return out
 
 
 def _strip_wrappers(toks: list[str]) -> list[str]:
@@ -164,6 +176,8 @@ def _relative(t: str) -> str:
 def signature(cmd: str) -> str:
     """The command as the estimate keys it. Every spelling of a pytest run is one command: `pytest <args>`."""
     toks = _strip_wrappers(_unwrap(_joined_job(cmd) or _tokens(cmd)))
+    if toks[:1] == ["sh"] and os.path.basename(toks[1] if len(toks) > 1 else "") == "pytest-run.sh":  # the repo's pytest runner: its key
+        return " ".join(_relative(t) for t in [*toks[:2], *_drop_noise(toks[2:], True)])  # stays its own, its workers (-n) are not in it
     at = _pytest_at(toks)
     if at is not None:
         toks = ["pytest", *toks[at + 1 :]]

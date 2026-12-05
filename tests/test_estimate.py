@@ -229,6 +229,19 @@ def test_a_redirection_is_not_part_of_the_command():
     assert est.family(est.signature("pytest tests/a.py 2>&1 | tee log")) != "pytest:file"  # (a pipe still is a compound)
 
 
+def test_a_quoted_angle_bracket_is_data_not_a_redirection():
+    """`-k 'a>b'` and `-k 'a>c'` select different tests: their keys differ, keep their quotes' text and stay in the pytest:file pool."""
+    a, b = est.signature("uv run pytest -k 'a>b' tests/x.py"), est.signature("uv run pytest -k 'a>c' tests/x.py")
+    assert a == "pytest -k a>b tests/x.py" and b == "pytest -k a>c tests/x.py"
+    assert est.family(est.signature('uv run pytest -k "not (a>b)" tests/x.py')) == "pytest:file"
+    assert est.signature("uv run pytest -n 2 tests/a.py > log") == "pytest tests/a.py"  # (a worker count is no fd)
+
+
+def test_the_repo_pytest_runner_keys_without_its_worker_count():
+    sigs = {est.signature(f"sh tools/pytest-run.sh -n {n} tests/a.py") for n in ("2", "4", "auto")}
+    assert sigs == {"sh tools/pytest-run.sh tests/a.py"}
+
+
 def test_a_compound_is_its_own_kind_not_its_first_commands():
     for script in ("pytest tests/a.py && npm run build", "pytest tests/a.py; echo done"):
         for spelling in (script, f"sh -c '{script}'"):
