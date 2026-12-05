@@ -6,6 +6,8 @@
 #                                                            A stamp that is missing or names another key means a rebuild; a partial build
 #                                                            (no stamp) is removed first. Prints the venv path on stdout; "present" or
 #                                                            "built in N s" on stderr. Exit 1 with the log's tail when the build fails.
+# sh tools/felix-venv.sh ensure-node <cache dir>            — the same for node: <cache dir>/<sha256 of package-lock.json>, built by `npm ci` (its
+#                                                            node_modules stamped the same way); a run links it, never felix main's (#367).
 # sh tools/felix-venv.sh gc <cache dir> [<days>] [--report] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
 #                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock;
 #                                                            --report only names them (#349: a report-only gc let 27 venvs fill felix).
@@ -20,16 +22,27 @@ lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform 
 key_of() {  # key_of <lock>: the lock's hash
   plat_sha256 "$1" | cut -d' ' -f1
 }
-stamp_ok() {  # stamp_ok <venv> <key>: the stamp names this key and the venv's python is there (a partial build has no stamp)
-  [ -f "$1/.sp2-stamp" ] && [ "$(cat "$1/.sp2-stamp")" = "$2" ] && [ -e "$1/bin/python" ]
+lock_of() {  # lock_of <kind>: the lock file a kind is keyed by
+  if [ "$1" = node ]; then echo package-lock.json; else echo uv.lock; fi
 }
-_build() {  # _build <venv> <key> <bound>: the one build, run under the build lock (by build). Re-checks the stamp first.
-  venv=$1 key=$2 bound=$3
-  if stamp_ok "$venv" "$key"; then return 0; fi  # another run built it while we waited
+stamp_ok() {  # stamp_ok <venv> <key> [<kind>]: the stamp names this key and the env's own file is there (a partial build has no stamp)
+  if [ "${3:-uv}" = node ]; then own=node_modules/.package-lock.json; else own=bin/python; fi
+  [ -f "$1/.sp2-stamp" ] && [ "$(cat "$1/.sp2-stamp")" = "$2" ] && [ -e "$1/$own" ]
+}
+install() {  # install <venv> <kind>: the build itself, from this checkout's lock (bounded by the caller's alarm)
+  if [ "$2" = node ]; then
+    mkdir -p "$1" && cp package.json package-lock.json "$1/" && nice -n 10 npm ci --prefix "$1" --no-audit --no-fund
+  else
+    UV_PROJECT_ENVIRONMENT="$1" nice -n 10 uv sync --frozen
+  fi
+}
+_build() {  # _build <venv> <key> <bound> [<kind>]: the one build, run under the build lock (by build). Re-checks the stamp first.
+  venv=$1 key=$2 bound=$3 kind=${4:-uv}
+  if stamp_ok "$venv" "$key" "$kind"; then return 0; fi  # another run built it while we waited
   rm -rf "$venv"
   s=$(date +%s)
-  if ! UV_PROJECT_ENVIRONMENT="$venv" perl -e 'alarm shift; exec @ARGV' "$bound" nice -n 10 uv sync --frozen >"$venv.log" 2>&1; then
-    echo "venv $key: uv sync did not finish ($bound s, or it failed); its log: $venv.log" >&2
+  if ! perl -e 'alarm shift; exec @ARGV' "$bound" sh "$0" _install "$venv" "$kind" >"$venv.log" 2>&1; then
+    echo "venv $key: the $kind install did not finish ($bound s, or it failed); its log: $venv.log" >&2
     tail -n 8 "$venv.log" >&2
     rm -rf "$venv"
     return 1
@@ -37,25 +50,26 @@ _build() {  # _build <venv> <key> <bound>: the one build, run under the build lo
   printf '%s\n' "$key" >"$venv/.sp2-stamp.tmp" && mv "$venv/.sp2-stamp.tmp" "$venv/.sp2-stamp"  # the stamp is last, and atomic
   echo "venv $key: built in $(( $(date +%s) - s )) s" >&2
 }
-build() {  # build <venv> <key>: one build at a time per key; a waiter says so; the wait itself is bounded
+build() {  # build <venv> <key> [<kind>]: one build at a time per key; a waiter says so; the wait itself is bounded
   bound=${SP2_FELIX_SYNC_S:-900}
   if ! $lockf_cmd -k -s -t 0 "$1.build.lock" true 2>/dev/null; then
     echo "venv $2: another run is building it: waiting (its log: $1.log)" >&2
   fi
-  $lockf_cmd -k -t "$bound" "$1.build.lock" sh "$0" _build "$1" "$2" "$bound" || {
+  $lockf_cmd -k -t "$bound" "$1.build.lock" sh "$0" _build "$1" "$2" "$bound" "${3:-uv}" || {
     echo "venv $2: the build failed, or the wait for the build lock ran out ($bound s)" >&2
     return 1
   }
 }
-ensure() {  # ensure <cache dir>: this checkout's venv, built if need be; prints its path
-  cache=$1
-  [ -f uv.lock ] || { echo "venv: no uv.lock in $(pwd)" >&2; return 2; }
-  key=$(key_of uv.lock)
+ensure() {  # ensure <cache dir> [<kind>]: this checkout's venv (uv) or node_modules' home (node), built if need be; prints its path
+  cache=$1 kind=${2:-uv}
+  lock=$(lock_of "$kind")
+  [ -f "$lock" ] || { echo "venv: no $lock in $(pwd)" >&2; return 2; }
+  key=$(key_of "$lock")
   venv=$cache/$key
   mkdir -p "$cache"
-  if stamp_ok "$venv" "$key"; then echo "venv $key: present" >&2; : >"$venv/.sp2-used"; echo "$venv"; return 0; fi
-  build "$venv" "$key" || return 1
-  stamp_ok "$venv" "$key" || { echo "venv $key: no stamp after the build" >&2; return 1; }
+  if stamp_ok "$venv" "$key" "$kind"; then echo "venv $key: present" >&2; : >"$venv/.sp2-used"; echo "$venv"; return 0; fi
+  build "$venv" "$key" "$kind" || return 1
+  stamp_ok "$venv" "$key" "$kind" || { echo "venv $key: no stamp after the build" >&2; return 1; }
   : >"$venv/.sp2-used"  # the last use: what gc ages a venv by (its directory's mtime is its build)
   echo "$venv"
 }
@@ -79,7 +93,9 @@ gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and id
 case ${1:-} in
   key) key_of "${2:-uv.lock}" ;;
   ensure) shift; ensure "$@" ;;
+  ensure-node) ensure "$2" node ;;
+  _install) shift; install "$@" ;;
   gc) shift; gc "$@" ;;
   _build) shift; _build "$@" ;;
-  *) echo "usage: sh tools/felix-venv.sh key|ensure|gc ..." >&2; exit 2 ;;
+  *) echo "usage: sh tools/felix-venv.sh key|ensure|ensure-node|gc ..." >&2; exit 2 ;;
 esac

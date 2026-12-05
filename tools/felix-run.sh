@@ -18,7 +18,7 @@
 # for a job that rewrites them — `npm run assets` — a link would write into felix main's);
 # otherwise they are tarred over (tar | ssh: macOS openrsync cannot push), and only when this checkout's are fresh (host/tools/assetspair.py:
 # built from its current inputs, motion space and pair); stale or unknown, the run is refused and says how to fix it. venv: the keyed venv for this
-# checkout's uv.lock (tools/felix-venv.sh); node_modules: felix main's.
+# checkout's uv.lock (tools/felix-venv.sh); node_modules: the one for its package-lock.json (the same tool, ensure-node: #367).
 # REBOOT: a job does not survive a reboot of its Mac (its group dies with the machine; no rc is written). Its record then reads
 # "lost (rerunnable)" in --jobs; `sh tools/felix-run.sh --rerun <id>` starts it again from the beginning (same commit and command, a new id).
 # DETACHED (2026-12-02): the job starts on felix in its own session (tools/felix-job.sh: record ~/sp2-state/runs/<id>/), so a client that
@@ -103,7 +103,7 @@ main() {
   fetched=0  # (set -e: the status is taken, so the hold is dropped and the refusal named, whatever the fetch did)
   ssh_ "$target" "cd $repo && { git cat-file -e $ref 2>/dev/null && git update-ref refs/runs/$id/ref $ref \
     || $fetch; } \
-    && git worktree add -q --detach $run $ref && ln -s ~/$repo/node_modules $run/node_modules" || fetched=$?
+    && git worktree add -q --detach $run $ref" || fetched=$?
   [ -z "$hold" ] || git update-ref -d "$hold" 2>/dev/null || :
   [ "$fetched" = 0 ] || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
 
@@ -127,6 +127,12 @@ main() {
   }
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >&2 || :  # the venvs no run has used for 2 days (#349)
+  # node_modules the same way, keyed by package-lock.json (#367: a run linked felix main's, whatever three it held, and web_imports went red)
+  ssh_ "$target" "cd $run && d=\$(sh tools/felix-venv.sh ensure-node \$HOME/.cache/sp2-node | tail -n 1) && case \$d in /*) ln -sfn \"\$d/node_modules\" node_modules ;; *) exit 1 ;; esac" || {
+    echo "felix-run: node_modules for this package-lock.json are not ready on $target_name (see the lines above)" >&2
+    exit 1
+  }
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >&2 || :
 
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
   job="cd $(q "$run") && nice -n 10 env PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
