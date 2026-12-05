@@ -60,8 +60,15 @@ _JOINED_JOB = re.compile(r"sh -c ('[^']*'(?: '[^']*')+)")  # tools/felix-run.sh 
 # ---- signature: which runs are "the same command" -------------------------------------------------------------------
 
 
+# a redirection with its fd and target (`> log`, `2>&1`, `2>/dev/null`, `&>>f`, `<in`): where the output goes is not what runs, and its
+# characters would otherwise read as a compound's operators (`pytest tests/a.py > log 2>&1` left the pytest:file pool, #318 review r3)
+_REDIRECT = re.compile(r"(?:(?:^|(?<=\s))\d+)?(?:&>>?|>>?&?|<&?)\s*(?:'[^']*'|\"[^\"]*\"|[^\s;&|()<>]+)")
+
+
 def _tokens(cmd: str) -> list[str]:
-    """The words of a command line. A shell operator is a word of its own (`a&&b` is three), so a compound shows as one."""
+    """The words of a command line, its redirections dropped. A shell operator is a word of its own (`a&&b` is three), so a compound shows
+    as one."""
+    cmd = _REDIRECT.sub(" ", cmd)
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
