@@ -240,6 +240,19 @@ def test_a_quoted_angle_bracket_is_data_not_a_redirection():
     assert est.signature('uv run pytest -k "x 2>y" tests/a.py') != est.signature("uv run pytest -k 'x >y' tests/a.py")  # (quoted text kept)
 
 
+def test_only_an_unquoted_ascii_number_written_against_a_redirection_is_its_fd():
+    """bash reads `'2'>x`, `\\2>x` and `²>x` as an argument then a redirection; `-k 2 >2>x` keeps its `2` (the `2` after `>` is a target)."""
+    for arg in ("'2'", "\\2", "\u00b2"):
+        assert est.signature(f"uv run pytest tests/x.py -k {arg}>x").endswith(" -k " + ("²" if arg == "\u00b2" else "2")), arg
+    assert est.signature("uv run pytest tests/x.py -k 2 >2>x") == "pytest tests/x.py -k 2"
+    assert est.signature("uv run pytest tests/x.py 2>x") == "pytest tests/x.py"  # (the fd itself still goes)
+
+
+def test_a_backslash_newline_continues_the_line():
+    one = est.signature("uv run pytest -q tests/x.py")
+    assert est.signature("uv run pytest \\\n  -q tests/x.py") == one == est.signature('uv run pytest "-\\\nq" tests/x.py')
+
+
 def test_the_repo_pytest_runner_keys_without_its_worker_count():
     sigs = {est.signature(f"sh tools/pytest-run.sh -n {n} tests/a.py") for n in ("2", "4", "auto")}
     assert sigs == {"sh tools/pytest-run.sh tests/a.py"}

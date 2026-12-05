@@ -44,6 +44,9 @@ def _quoted(cmd: str, i: int) -> tuple[str, int]:
     if c == '"':
         out, j = "", i + 1
         while j < n and cmd[j] != '"':
+            if cmd[j] == "\\" and j + 1 < n and cmd[j + 1] == "\n":
+                j += 2
+                continue
             if cmd[j] == "\\" and j + 1 < n and cmd[j + 1] in '"\\$`':
                 j += 1
             out, j = out + cmd[j], j + 1
@@ -53,21 +56,26 @@ def _quoted(cmd: str, i: int) -> tuple[str, int]:
     return c, i
 
 
-def _words(cmd: str) -> list[tuple[str, bool, bool]]:
-    """(text, operator, glued) per word of a shell command line, quotes read as the shell reads them: a run of unquoted `();<>|&` is an
-    operator word of its own (`a&&b` is three words), a quoted one is data (`-k 'a>b'`, `'>'`); `glued`: the word starts right after
-    another (no blank between). An unclosed quote runs to the end."""
-    out: list[tuple[str, bool, bool]] = []
+def _words(cmd: str) -> list[tuple[str, bool, bool, bool]]:
+    """(text, operator, glued, digits) per word of a shell command line, quotes read as the shell reads them: a run of unquoted `();<>|&` is
+    an operator word of its own (`a&&b` is three words), a quoted one is data (`-k 'a>b'`, `'>'`); `glued`: the word starts right after
+    another (no blank between); `digits`: written as unquoted ASCII digits (what the shell takes as an fd before `>`). \\ and a newline
+    continue the line. An unclosed quote runs to the end."""
+    out: list[tuple[str, bool, bool, bool]] = []
     cur, op, start, i, n = "", False, -1, 0, len(cmd)
 
     def flush() -> None:
         nonlocal cur, op, start
         if start >= 0:
-            out.append((cur, op, start > 0 and not cmd[start - 1].isspace()))
+            raw = cmd[start:i]
+            out.append((cur, op, start > 0 and not cmd[start - 1].isspace(), raw.isascii() and raw.isdigit()))
         cur, op, start = "", False, -1
 
     while i < n:
         c = cmd[i]
+        if c == "\\" and cmd[i + 1 : i + 2] == "\n":
+            i += 2
+            continue
         if c.isspace():
             flush()
         elif c in OPERATOR_CHARS:
@@ -92,17 +100,17 @@ def _tokens(cmd: str) -> list[str]:
     """The words of a command line, its redirections dropped: an unquoted redirection operator, the word it sends to, and an fd written
     against it (`2>`). Where the output goes is not what runs, and its characters would otherwise read as a compound's operators (`> log
     2>&1` took a pytest file out of its pool, #318 review r3). A shell operator is a word of its own, so a compound shows as one."""
-    ws, out, skip = _words(cmd), [], False
-    for k, (t, op, glued) in enumerate(ws):
+    ws, out, skip, kept = _words(cmd), [], False, False  # kept: the word before was appended
+    for k, (t, op, glued, _) in enumerate(ws):
         if skip:
-            skip = False
+            skip, kept = False, False
         elif op and _REDIRECT.fullmatch(t):
-            prev = ws[k - 1] if k else None
-            if glued and prev is not None and not prev[1] and prev[0].isdigit() and out and out[-1] == prev[0]:
+            if glued and kept and ws[k - 1][3]:
                 out.pop()  # its fd
-            skip = k + 1 < len(ws) and not ws[k + 1][1]
+            skip, kept = k + 1 < len(ws) and not ws[k + 1][1], False
         else:
             out.append(t)
+            kept = True
     return out
 
 
