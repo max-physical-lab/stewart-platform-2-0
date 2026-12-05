@@ -10,7 +10,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link.linkio import LinkError
+from host.link.linkio import LinkError, Unanswered
 from host.link.wiremsg import Status
 from host.served.realsession import Session
 from host.served.relink import cause_of
@@ -28,7 +28,6 @@ class FakeG474:
     def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
         self.st, self.stuck, self.refuses, self.sent, self.asked, self.t = st, stuck, refuses, [], 0, [0.0]
         self.refused_at: float | None = None
-        self.lost: str | None = None  # the link's (machine.lost): up
 
     def status(self) -> Status:
         if self.refused_at is not None and self.t[0] >= self.refused_at + 0.05:
@@ -122,7 +121,7 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
 
     def power(action, leg=None):
         g.sent.append((action, leg))
-        raise LinkError("power reboot: no reply to command 3")
+        raise Unanswered("power reboot: no reply to command 3")
 
     g.power = power
     s, _ = _session(g)
@@ -133,13 +132,13 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
 
 
 def test_a_reboot_lost_with_the_link_stays_a_link_error():
-    """The link itself gone during the reboot (machine.lost set): the board's silence, cause no_answer, not the legs'."""
+    """The link itself gone during the reboot (a plain LinkError, not Unanswered): the board's silence, cause no_answer, not the legs'."""
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("off",) * 6, fault=FAULT))
 
     def power(action, leg=None):
         raise LinkError("no reply to command 3 (/dev/cu.usbmodem101: hung up)")
 
-    g.power, g.lost = power, "/dev/cu.usbmodem101: hung up"
+    g.power = power
     s, _ = _session(g)
     with pytest.raises(LinkError) as e:
         Session.reprobe(s)

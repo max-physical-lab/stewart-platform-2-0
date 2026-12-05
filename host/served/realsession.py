@@ -37,7 +37,7 @@ from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
-from ..link.linkio import LinkError
+from ..link.linkio import LinkError, Unanswered
 from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
@@ -239,9 +239,8 @@ class Session:
         for i in silent:
             try:
                 self.machine.power("reboot", i)
-            except LinkError as e:  # the link up, the G474 answers status but not the reboot: it waits on a silent drive (no motor power)
-                if self.machine.lost is not None:
-                    raise  # the link itself went: the board's silence (no_answer), not the legs'
+            except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
+                # that dropped under it stays a LinkError (the board's silence, no_answer)
                 raise NotReady(f"{e}: legs {silent} give no read (is the motor power on?)", silent) from e
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent

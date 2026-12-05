@@ -51,6 +51,12 @@ class LinkError(RuntimeError):
     """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
 
 
+class Unanswered(LinkError):
+    """A command the G474 did not answer while its STATUS still flowed (realmachine.power: the link is then declared lost, the G474 not
+    hearing us). Kept apart from a link that dropped under the command: with every leg silent it is the drives' state (a reboot waits on a
+    drive with no motor power: host/served/realsession.py reprobe), not the board's silence."""
+
+
 class LinkBusy(LinkError):
     """A write could not take the pipe within the lock wait: the frame was not sent. Contention, not a dead pipe, so it is never a loss by itself
     (a holder that overran its write budget fails its own write, which declares the loss)."""

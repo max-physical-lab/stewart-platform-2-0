@@ -31,7 +31,7 @@ from host.machine import espflash, realdiag, realesp
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
-from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
+from host.link.linkio import Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport, Unanswered
 from host.link.linksup import Supervisor, running
 from host.link.wiremsg import Status
 
@@ -350,6 +350,7 @@ class RealMachine:
                 note = link._ack_note(seq)
                 link.log.add("no_reply", action=action, seq=seq, note=note)
                 self.supervisor._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                raise Unanswered(f"power {action}: {e}") from e
             raise LinkError(f"power {action}: {e}") from e
         link.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
         if not rep.ok:
