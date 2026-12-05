@@ -55,7 +55,7 @@ async function why(refused) {
     const s = await (await fetch(STATUS, { cache: 'no-store' })).json();
     if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another page, the Calibrate vision card)'
-      : 'camera stream stopped: no more frames arrived';
+      : 'camera stream stopped: no frame could be shown';
   } catch {
     return 'camera unreachable: the hub did not answer';
   }
@@ -80,7 +80,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     try {
       watch();
       const r = await fetch(STREAM, { signal: ctl.signal });
-      if (!r.ok || !r.body) { refused = true; throw new Error(`stream ${r.status}`); }
+      if (!r.ok || !r.body) { refused = r.status === 503; throw new Error(`stream ${r.status}`); } // 503: the proxy's or camd's "full or down"
       for await (const jpeg of parts(r.body)) {
         const pic = await decode(new Blob([jpeg]));
         try {

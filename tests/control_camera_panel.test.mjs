@@ -2,7 +2,7 @@
 // stream (livecam.js) and never builds the model view; the sim and the emulator, which have no camera, show the model's view (eyeview.js).
 // Either way the picture is drawn or held only while the panel is open and on screen.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import * as THREE from 'three';
 import { install } from './dom.mjs';
 
@@ -26,15 +26,21 @@ function app() {
   return { v, rig: { camera: cam }, parts: { root: { traverse() {} } }, passes };
 }
 // a desk that keeps the window the panel adds and sizes it at once, as the real desk's add() does (win/desk.js setSize)
+const desks = [];
 function desk() {
   const d = { added: null, add(w) { d.added = w; w.sized('m'); return { root: document.createElement('div') }; } };
+  desks.push(d);
   return d;
 }
+// a failed assertion must not leave a stream held: its stall and retry timers would keep the test process alive
+afterEach(() => { for (const d of desks.splice(0)) d.added?.sized('c'); });
 // the hub: a stream that never sends; the panel's requests and whether the last one is still open are what the test reads
 const asked = [];
 let signal = null;
 globalThis.fetch = async (url, init) => {
-  asked.push(url); signal = init?.signal ?? null;
+  asked.push(url);
+  if (url === '/api/camera/status') return { json: async () => ({ camera: 'ok' }) };
+  signal = init?.signal ?? null;
   return { ok: true, status: 200, body: new ReadableStream({ start(c) { init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
 };
 const held = () => asked.length > 0 && signal && !signal.aborted;
@@ -75,5 +81,11 @@ test('the real stream is held only while the panel is open and on screen', () =>
   seen.fn([{ isIntersecting: true }]);
   assert.ok(held());
   assert.equal(seen.node, d.added.body[0], 'the visibility of the picture itself is watched');
-  d.added.sized('c');
+  let hidden = true; // a browser tab sent to the background: the observer may say nothing, the document does
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  assert.ok(!held(), 'a hidden tab holds no slot');
+  hidden = false;
+  document.dispatchEvent(new window.Event('visibilitychange'));
+  assert.ok(held(), 'shown again: the stream is asked for again');
 });

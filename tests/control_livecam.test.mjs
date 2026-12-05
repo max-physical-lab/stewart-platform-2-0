@@ -2,7 +2,7 @@
 // while shown; a stream that is refused, ends or stalls says why from the hub's status and is asked for again on policy's delay; the
 // box never turns into the model's view and never sits on a last frame as if it were live.
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { afterEach } from 'node:test';
 import { install } from './dom.mjs';
 
 install();
@@ -40,6 +40,8 @@ function hub({ stream = 'live', camera = 'ok' } = {}) {
   h.fire = (ms) => { const t = [...h.timers].reverse().find((x) => x.ms === ms && x.fn); const f = t.fn; t.fn = null; f(); };
   return h;
 }
+const realTimers = { setTimeout: globalThis.setTimeout, clearTimeout: globalThis.clearTimeout, fetch: globalThis.fetch };
+afterEach(() => Object.assign(globalThis, realTimers)); // the recorded timers and the fake hub do not outlive their test
 const note = (cam) => cam.node.querySelector('.livecam-note').textContent;
 const off = (cam) => cam.node.classList.contains('off');
 
@@ -79,6 +81,23 @@ test('no picture is shown before a frame has come, nor after the panel was shut 
   cam.show(true);
   await tick();
   assert.ok(off(cam), 'opened again: the old frame is not shown while the new stream connects');
+});
+
+test('a frame that was being decoded when the panel was shut is not drawn', async () => {
+  const h = hub();
+  let release = null;
+  const slow = () => new Promise((resolve) => { release = () => resolve({ close() {} }); });
+  const cam = liveCam({ decode: slow });
+  cam.show(true);
+  await tick();
+  drawn.length = 0;
+  h.push(part([1]));
+  await tick();
+  cam.show(false); // the decode is still pending
+  release();
+  await tick();
+  assert.equal(drawn.length, 0, 'the old frame does not come back after a shut');
+  assert.ok(off(cam));
 });
 
 test('every frame re-arms the stall watch: a healthy stream is not cut after policy.camera.stall', async () => {
@@ -155,7 +174,7 @@ test('a stream that ends, or sends no frame for policy.camera.stall, leaves the 
     if (how === 'end') h.end(); else h.fire(policy.camera.stall);
     await tick();
     assert.ok(off(cam), `${how}: the picture is hidden`);
-    assert.match(note(cam), /stopped: no more frames/, how);
+    assert.match(note(cam), /stopped: no frame could be shown/, how);
     assert.equal(h.timers.at(-1).ms, policy.camera.retry, how);
   }
 });
