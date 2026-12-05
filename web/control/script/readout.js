@@ -23,7 +23,8 @@ export function makeReadout() {
       put(verdictLine, v?.text ?? '');
       verdictLine.dataset.tone = v?.tone ?? '';
       grid.replaceChildren(...(d ? facts(d).flatMap(([k, val]) => [el('dt', {}, k), el('dd', {}, val)]) : []));
-      plot.draw(d ? d.plot : null); // (an edit not compiled yet: the last routine's curve is not the form's any more)
+      if (d) plot.draw(d.plot);
+      else if (s.phase === 'idle' || s.phase === 'failed') plot.draw(null); // (an edit under way keeps the last curve on show: `shown` gates Save and Run, not the drawing)
     },
   };
 }

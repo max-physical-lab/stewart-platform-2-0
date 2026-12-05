@@ -101,6 +101,12 @@ def test_a_queued_call_the_cancel_mark_passes_is_skipped_unless_its_state_keeps_
         later.result(10)
 
 
+def test_the_certify_workers_state_keeps_the_calls_that_write_a_runs_files():
+    from host.served.certjobs import Walks
+
+    assert Walks.uncancellable == {"save_run", "reindex"}
+
+
 def test_a_closed_gate_holds_a_call_between_samples(worker):
     samples = []
     f = worker.call("spin", 5.0, progress=lambda stage, n: samples.append(n))

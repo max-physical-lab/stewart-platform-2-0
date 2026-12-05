@@ -228,7 +228,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "script.run",
-    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID] | run routine --routine NAME [--amp A]",
+    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID] [--routine NAME [--amp A]]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,

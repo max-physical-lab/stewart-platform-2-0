@@ -49,7 +49,7 @@ export const CONFIRM = Object.freeze({
   'claim.take': { by: 'frame', timeout: 'ask', shown: (f, v) => f.lease?.holder != null && f.lease.holder === v.you }, // this page (its id, hello.you) holds the lease
   // the routines page's verbs (host/served/realroutines.py): each is answered to this page ({type: routines, action}); a compile is asked again at each
   // edit (rearm: the newer replaces the older, whose answer is `superseded`) and takes the planning wait (a 120 s routine's walk)
-  'routines.compile': { by: 'reply', timeout: 'planning', rearm: true },
+  'routines.compile': { by: 'reply', timeout: 'compile', rearm: true },
   'routines.get': { by: 'reply', timeout: 'ask' },
   'routines.save': { by: 'reply', timeout: 'ask' },
   'routines.delete': { by: 'reply', timeout: 'ask' },

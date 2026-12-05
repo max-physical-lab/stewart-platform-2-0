@@ -37,7 +37,7 @@ Until a call starts, `waiting(f)`
 says what it waits for: the child's build (at the default QoS class: a cold
 deploy compiles the space's kernels, at utility on a loaded felix that took
 minutes; its calls run at `qos`), a pause, or the call before it (a cancelled
-one stops at its next sample; a call cancelled before it starts is skipped).
+one stops at its next sample; a call cancelled before it starts is skipped (except a method its state lists in `uncancellable`)).
 """
 
 from __future__ import annotations
