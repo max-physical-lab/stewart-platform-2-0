@@ -1,6 +1,6 @@
 """The routines' folder: the one module that knows how a saved routine is laid out. A routine is two files beside each other,
 
-  <name>.routine.json   its document (model.meta_of: id, size, spacing, peak, recipe, a small preview) — a few KB, so a catalogue lists a thousand without
+  <name>.routine + .json  its document (model.meta_of: id, size, spacing, peak, recipe, a small preview) — a few KB, so a catalogue lists a thousand without
                         opening a table
   <name>.samples.bin    the table: the int32 little-endian bytes of `Routine.samples`, nothing else (n·6·4 bytes)
 

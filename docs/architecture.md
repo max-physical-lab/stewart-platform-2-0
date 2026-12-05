@@ -18,7 +18,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
    │ --machine（host/session/machsel.py）
    ├─ emu    RealLive + RealMachine ─── host/emu/emulator.py 子行程 ─── firmware/g474 C 核心（libg474sim）+ host/emu/
    └─ real   RealLive + RealMachine ─── serial/CDC ─── 實機 G474（firmware/g474/）
-介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· host.client（腳本、代理）
+介面：web/control.html（playground）· web/index.html（agent 唯讀）· web/replay.html（回放）· web/script.html（Routine 規劃）· host.client（腳本、代理）
 相機：camd（vision/camd.py，felix 常駐）─ host/camera/camproxy.py ─ /api/camera/*
 ```
 

@@ -6,7 +6,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
     SP2_ALLOW=<oscar ip> …                       # (deploy/endpoints.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (index.html: the agent's page; control.html: the operator's; replay.html: recorded
-  runs) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
+  runs; script.html: the routine planner) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
   `Cache-Control: no-cache`: the browser revalidates every file (unchanged ones come back as 304), so an
   edited ES module or a rebuilt asset is picked up on reload; large build products under /assets/ gzipped
   (hwc.serve.gzipped: model GLB 37 → 15.8 MB);

@@ -8,7 +8,7 @@ const path = require('path');
 // Every folder under web/control is one of two kinds, listed here once. A WINDOW folder is one window's code: it imports no other window.
 // A SUPPORT folder is code the windows share: it imports no window. A folder in neither list (or a listed one that is gone) makes this
 // config refuse to load, so `npm run lint` fails until a new folder is classified.
-const WINDOWS = ['bench', 'calibrate', 'catch', 'compare', 'console', 'disturb', 'panels', 'power', 'win'];
+const WINDOWS = ['bench', 'calibrate', 'catch', 'compare', 'console', 'disturb', 'panels', 'power', 'script', 'win']; // `script` is the routines page's folder (web/script.html, a second entry point): it imports no other window, none imports it
 const SUPPORT = {
   chart: 'drawings: the timeline and the leg bars (chart/legbars.js), shared by Tracking and Compare',
   gate: 'the page\'s one gate and its power vocabulary (gate.js, powerstate.js, bind.js)',

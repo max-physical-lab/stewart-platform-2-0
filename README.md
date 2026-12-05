@@ -30,10 +30,11 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 - **找球（相機）**：`vision/detect.py`（[`docs/hardware/camera.md`](docs/hardware/camera.md)）。
 - **崩潰回報**：`deploy/crashreport.sh`，由 `deploy/sp2-host.sh` 在非停止的異常結束時呼叫（[`docs/entrypoints.md`](docs/entrypoints.md)）。
 
-三個頁面，操作分開，各自一份場景：
+四個頁面，操作分開，各自一份場景：
 
 - **`/control.html`：Playground（使用者操作頁）**。常駐在 felix：`http://<felix>:8730/control.html`（位址：`deploy/endpoints.json`）。Python 主機（`npm run serve`）的操作面板：頁面經 WebSocket 送命令，控制全在主機。實體 = 機器回報的平台、半透明 = 目標；四種模式：Script（主機的腳本）、Stream（滑桿即時串流，主機整形成 800 Hz 曲柄角）、Move（設好目標後以單一速度參數跑 min-jerk 移動）、Balance（主機用相機自己平衡球）；深色儀表面板顯示追蹤誤差、每腿負載與轉速；碰撞檢查、零件顯示、拖曳轉視角與右下角視角方塊；元件依用途（控制、觀測、系統）外觀不同，數字跳動時欄位大小不變。見 [`docs/architecture.md`](docs/architecture.md#使用者操作頁controlhtml)。
-- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與操作頁。
+- **`/replay.html`：回放頁**，播放錄製的模擬（`uv run python -m evals.record` 產生，`<state>/runs/`，預設 `design/out/runs/`），UI 只加在這頁與另兩個操作頁。
+- **`/script.html`：Routine 規劃頁**。選生成器（`sweep`／`waypoints`／`brown`）與參數，主機編譯成不可變的動作（取樣表＋雜湊 id），看預覽與曲柄檢查，存檔、以 `amp` 乾跑倍率執行；每次執行都錄製並掛在該動作底下，Recorder 也列出尚未執行的動作。與操作頁同一個 hub 與租約。
 - **`/`：agent 頁**，純觀看，沒有任何互動元件，由 agent 透過 `window.twin.*` 或 URL（`?pose=0,0,20,5,0,0&view=-60,25,900&iso=legs/leg_0`）操作。API 見 [`docs/architecture.md`](docs/architecture.md#viewer唯讀由-agent-操作)。
 
 ## 現況
@@ -84,7 +85,7 @@ npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作�
 | 項目 | 內容 | 說明 |
 |---|---|---|
 | `host/` | 唯一控制器 `host.server`：動詞表、模式、安全閘、校正、錄製、主機端的 `host.client` | [`architecture.md`](docs/architecture.md)（主機、實機與模擬機、停止） |
-| `web/` | 三個頁面（`index.html` 唯讀、`control.html` 操作、`replay.html` 回放）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
+| `web/` | 四個頁面（`index.html` 唯讀、`control.html` 操作、`replay.html` 回放、`script.html` Routine 規劃）與其模組 | [`architecture.md`](docs/architecture.md)（介面、viewer、控制頁） |
 | `twin/` | CAD → 資產與 MJCF：STEP 讀取、零件分類、關節量測、GLB、碰撞網格 | [`architecture.md`](docs/architecture.md)（CAD → 資產管線） |
 | `space/` | 動作空間與碰撞：IK 分支追蹤、精確網格碰撞、`motion_space.json` 的生成 | [`architecture.md`](docs/architecture.md)（動作空間的 Python 實作） |
 | `kin/` | 運動學：姿態 ↔ 曲柄角（`CrankIK`、FK）與其 numba 核心 | [`mechanism.md`](docs/mechanism.md) |

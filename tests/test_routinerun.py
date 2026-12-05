@@ -105,4 +105,4 @@ def test_the_crank_level_rig_refuses_a_routine_instead_of_playing_something_else
 
 def test_a_routine_start_without_a_recording_is_refused_so_always_recorded_holds_at_the_one_door_it_does_not_have_to_guard():
     with pytest.raises(ValueError, match="always recorded"):
-        RS.start(None, 7, RS.ROUTINE, {"routine": "wobble"})  # type: ignore[arg-type]  # (refused before the live is touched)
+        RS.start(None, 7, RS.ROUTINE, {"routine": "wobble"})  # (refused before the live is touched)

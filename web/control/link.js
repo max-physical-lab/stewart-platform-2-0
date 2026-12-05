@@ -23,16 +23,19 @@ export function arrivalStamped(handOn) {
 
 export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onPlan = (..._a) => {}, onRanges = (..._a) => {},
   onRefused = (..._a) => {}, onError = (..._a) => {}, onDown = (..._a) => {}, onOpen = (..._a) => {}, onWarming = (..._a) => {},
-  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onJobStopped = (..._a) => {},
+  onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onJobStopped = (..._a) => {}, onRoutines = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
+  // the one type only the routines page reads (its own function: onMessage's chain stays under the complexity limit)
+  const routinesOnly = (m) => { if (m.type === 'routines') onRoutines(m); }; // a routines verb's answer, to this page only (web/control/script/main.js; the Playground gives no hook)
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   const line = makeHwcLink({
     url, now,
     playout: (deliver) => arrivalStamped(makeHandOn(deliver, () => performance.now() / 1000)),
     onHello, onFrame,
     onMessage: (m) => { // what is not a frame is handled in its place among them (hwc orders it after the frames sent before it)
+      routinesOnly(m);
       if (m.type === 'warming') onWarming(m); // while the host builds its session (?progress=1), before the hello
       else if (m.type === 'planned') onPlan(m);
       else if (m.type === 'ranges') onRanges(m);

@@ -125,7 +125,7 @@ const verbOfBound = (first) => {
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'calibrate/wiring.js': 1, 'compare/window.js': 1,
-  'console.js': 1, 'console/rate.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'scriptcard.js': 2,
+  'console.js': 1, 'console/rate.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'script/detail.js': 3, 'script/editor.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
@@ -150,6 +150,8 @@ const EXEMPT = {
   'disturb/card.js::endAll::sim.undisturb': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
   'disturb/pins.js::(anon)::sim.undisturb': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
   'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
+  'script/main.js::listRuns::runs.list': 'the routines page\'s read of the catalogue (runs list): free and taken while paused (verb table), so only the link holds it; the page sends it at each hello and after a recording',
+  'script/compileloop.js::fire::routines.compile': 'a compile is a read of the host\'s planner (lease free, paused ok, nothing driven): it is asked at each pause in editing, and its answer is the form\'s verdict; Save and Run are the gated commands',
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
   'panels/legs.js::attempt::?': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
@@ -187,7 +189,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 32);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 36);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {

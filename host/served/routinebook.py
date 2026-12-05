@@ -27,7 +27,8 @@ def catalogue(runs: list[dict] | None = None) -> list[dict]:
     by_id = runs_of(runbundle.listing() if runs is None else runs)
     out = []
     for d in store.listing(paths.routines_dir()):
-        mine = by_id.get(d.get("id"), []) if "error" not in d else []
+        rid = d.get("id")
+        mine = by_id.get(rid, []) if "error" not in d and isinstance(rid, str) else []
         last = {"name": mine[0]["name"], "at": mine[0].get("at"), "ended": mine[0].get("ended")} if mine else None
         out.append({**d, "state": "ran" if mine else "unrun", "runs": len(mine), "last": last})
     return out
