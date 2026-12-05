@@ -16,7 +16,7 @@
 #     deploy with no sp2-live either). A target that is gone is refused (exit 2): nothing is switched that cannot go back
 #   7 gate again (real), just before the switch; the symlink, launchctl kickstart -k (not installed yet: stop here, deploy/install.sh <svc>)
 #   8 poll the service's probe (endpoints.json `probe`: /api/deploy, camd /status; curl -f, so a 503 is no answer) until it answers with
-#     the new sha (SP2_POLL_S, 90 s); then tag it (deploy/<UTC>-<sha12>, pushed; a failed tag is
+#     the new sha (SP2_POLL_S, 90 s); a real deploy then restarts camd (its Terminal loop runs ~/deploy/real: restart_camd, #368); then tag it (deploy/<UTC>-<sha12>, pushed; a failed tag is
 #     logged as tag "none" and the deploy stays live); otherwise roll back: to prev_dir and kickstart, polled for the previous sha
 #     the same way (logged as live true|false); with no prev_dir stop the label (bootout: a failed first version is not left serving)
 #     exit 6 (the previous version answers, or there is none); exit 8 when the previous version does not answer either
@@ -208,6 +208,19 @@ answers() {  # answers <sha12>: poll $url$probe until it reports <sha12> (SP2_PO
   done
   return 1
 }
+restart_camd() {  # restart_camd <sha12>: camd runs ~/deploy/real's code from its Terminal loop (~/sp2-state/camd.command, camera TCC), which
+  # restarts it only when it exits: a real deploy ends the running camd and waits for the loop to bring up this deploy's (#368)
+  cport=$(jq -r '.services.camd.port' "$here/endpoints.json")
+  cpid=$(lsof -tnP -iTCP:"$cport" -sTCP:LISTEN 2>/dev/null | head -1)
+  if [ -z "$cpid" ]; then say "camd: nothing listens on $cport (is camd.command running in Terminal?)"; log camd restarted false; return 0; fi
+  kill "$cpid"
+  until_t=$(( $(date +%s) + ${SP2_POLL_S:-90} ))
+  while [ "$(date +%s)" -lt "$until_t" ]; do
+    [ "$(curl -sf -m 3 "http://127.0.0.1:$cport/status" | jq -r '.sha // empty' 2>/dev/null)" = "$1" ] && { say "camd: restarted at $1"; log camd restarted true; return 0; }
+    sleep 2
+  done
+  say "camd: not answering $1 within ${SP2_POLL_S:-90} s after its restart (see ~/sp2-state/logs/camd.out.log)"; log camd restarted false
+}
 if answers "$sha12"; then
   tag="deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha12"  # the name a rollback takes (docs/entrypoints.md)
   if git -C "$repo" tag -a "$tag" -m "$svc: $sha12 (replaces ${prev:-nothing})" "$sha" && git -C "$repo" push -q origin "$tag"; then
@@ -217,6 +230,7 @@ if answers "$sha12"; then
     log live tag '"none"'
     say "live: $url answers $sha12; the tag $tag was not made or pushed (git -C $repo push origin $tag)"
   fi
+  [ "$svc" = real ] && restart_camd "$sha12"
   sh "$here/prune-deploys.sh" "$deploys" | while IFS= read -r line; do say "$line"; done  # the releases this one leaves behind (#349)
   exit 0
 fi
