@@ -60,7 +60,8 @@ def test_the_script_command_names_it_but_the_registry_and_hello_do_not():
 
 
 def test_a_routine_is_refused_not_slowed_past_its_limits_and_past_what_a_recording_holds():
-    loaded = routinerun.resolve({"routine": saved().id and "wobble"})
+    saved()
+    loaded = routinerun.resolve({"routine": "wobble"})
     ok = {"k": 1.0, "peak": 50.0, "cap": 200.0, "accel": 100.0}
     routinerun.refuse(loaded, ok, 2.0)
     for k in (1.0000001, 1.5):
@@ -91,3 +92,17 @@ def test_the_run_name_is_the_routine_and_a_stamp_and_a_taken_one_gets_a_number(t
     from core import paths
 
     assert paths.RECORD_NAME.fullmatch(routinerun.run_name("x" * 40, 0) + "-99")  # (every name it makes is a record's)
+
+
+def test_the_crank_level_rig_refuses_a_routine_instead_of_playing_something_else():
+    from host.cranklevel import rigverbs
+    from host.cranklevel.rigverbs import Refused
+
+    for args in ({"name": "routine", "routine": "wobble"}, {"name": "arrive", "routine": "wobble"}):  # (never `arrive` under a routine's name)
+        with pytest.raises(Refused, match="platform rig"):
+            rigverbs.script(None, args, 0)  # type: ignore[arg-type]  # (refused before the engine is touched)
+
+
+def test_a_routine_start_without_a_recording_is_refused_so_always_recorded_holds_at_the_one_door_it_does_not_have_to_guard():
+    with pytest.raises(ValueError, match="always recorded"):
+        RS.start(None, 7, RS.ROUTINE, {"routine": "wobble"})  # type: ignore[arg-type]  # (refused before the live is touched)

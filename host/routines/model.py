@@ -28,6 +28,7 @@ DT_MIN_US, DT_MAX_US = 1_000, 100_000  # the spacing a routine may have
 MAX_N = 1_000_000  # rows (24 MB of samples)
 MAX_DURATION_S = 600.0
 PREVIEW_POINTS = 64
+PLOT_BINS = 800  # the envelope's columns: more than a plot is wide, so a fast sweep still shows its swing
 INT32_MAX = 2**31 - 1
 
 
@@ -121,6 +122,19 @@ def preview(r: Routine) -> dict:
     """About PREVIEW_POINTS rows spread over the routine ({t: s, v: mm and deg per axis}), for a list's small plot; not the routine."""
     idx = np.unique(np.linspace(0, r.n - 1, PREVIEW_POINTS).round().astype(int))
     return {"t": np.round(idx * (r.dt_us / 1e6), 6).tolist(), "v": np.round(r.offsets[idx], 4).tolist()}
+
+
+def plot(r: Routine, bins: int = PLOT_BINS) -> dict:
+    """The routine's envelope for a page's plot: per column of `bins` the lowest and highest row of each axis ({t: s at the column's start, end: the duration in s,
+    lo, hi: mm and deg per axis}). A sweep that turns many times in a column shows as its swing, which a spread of 64 points would alias away."""
+    off = r.offsets
+    edges = np.unique(np.linspace(0, r.n, min(bins, r.n) + 1).round().astype(int))
+    cols = [(a, b) for a, b in zip(edges[:-1], edges[1:], strict=True)]
+    # (a column ends on the next one's first row, so the envelope has no gap between columns)
+    lo = np.array([off[a : min(b + 1, r.n)].min(axis=0) for a, b in cols])
+    hi = np.array([off[a : min(b + 1, r.n)].max(axis=0) for a, b in cols])
+    step = r.dt_us / 1e6
+    return {"t": np.round(edges[:-1] * step, 6).tolist(), "end": round(float(r.duration), 6), "lo": np.round(lo, 4).tolist(), "hi": np.round(hi, 4).tolist()}
 
 
 def meta_of(name: str, r: Routine, recipe: dict | None, now: float | None = None) -> dict:

@@ -62,6 +62,7 @@ def fake_result(rows=SINE):
 @pytest.fixture
 def reg(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_ROUTINES_DIR", str(tmp_path / "routines"))
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     w = FakeWorker()
     monkeypatch.setattr(realroutines.certify, "worker", lambda sig: w)
     out = []
@@ -207,6 +208,8 @@ def test_save_stores_exactly_the_compiled_routine_and_get_and_delete_read_and_mo
     reg.save(7, {"type": "routines", "action": "save", "name": "wobble", "compiled": rid, "id": "cli-9"})
     (saved,) = answers(reg, "saved")
     assert saved["data"]["id"] == rid and saved["data"]["name"] == "wobble" and saved["id"] == "cli-9"
+    told = [m for m in reg.out if m["type"] == "runs"]  # (every page: the Recorder lists the new routine as unrun)
+    assert "to" not in told[-1] and [(d["name"], d["state"]) for d in told[-1]["routines"]] == [("wobble", "unrun")]
     reg.get(7, {"name": "wobble", "id": "cli-10"})
     assert answers(reg, "got")[0]["data"]["routine"]["recipe"]["gen"] == "sweep"
     with pytest.raises(ValueError, match="already saved|taken"):
@@ -215,6 +218,7 @@ def test_save_stores_exactly_the_compiled_routine_and_get_and_delete_read_and_mo
         reg.save(7, {"name": "x", "compiled": "0" * 64})
     reg.delete(7, {"name": "wobble", "id": "cli-11"})
     assert answers(reg, "deleted")[0]["data"] == {"name": "wobble"}
+    assert [m for m in reg.out if m["type"] == "runs"][-1]["routines"] == []
     with pytest.raises(ValueError, match="routines get"):
         reg.get(7, {"name": "wobble"})
     with pytest.raises(ValueError, match="routines delete"):
@@ -290,3 +294,13 @@ def test_two_threads_asking_at_once_leave_one_compile_under_way_and_the_newest_w
     reg.w.answer(1)
     idle(reg)
     assert len(answers(reg, "compiled")) == 1
+
+
+def test_a_compile_thread_that_cannot_start_leaves_no_compile_registered(reg, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("can't start new thread")
+
+    monkeypatch.setattr(realroutines.threading.Thread, "start", boom)
+    with pytest.raises(RuntimeError):
+        reg.compile(7, msg(1))
+    assert reg.running == {}  # (the page's next compile starts a thread again, it does not queue behind a ghost)

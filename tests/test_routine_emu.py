@@ -8,6 +8,7 @@ import pytest
 
 from host import client as hc
 from host.served import runbundle
+from host.session.scriptrun import ScriptRun
 
 from tests.realws import emu_server, run, until
 from tests.test_real_client import client_url, off_loop
@@ -76,9 +77,10 @@ def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compi
                 assert done["check"]["k"] > 1.0 and done["check"]["ampMax"] < 1.0  # (the page is told, and by how much to lower amp)
                 await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "buzz", "compiled": done["id"]}))
                 await off_loop(cl.power, "enable", 30.0)
+                mode = live.session.host.mode
                 with pytest.raises(hc.Refused, match="lower amp"):
-                    await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "buzz"}, None, 120.0))
-                assert live.session.host.mode.__class__.__name__ == "Hold"  # nothing started
+                    await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "buzz"}, until=lambda: False, timeout=120.0))
+                assert live.session.host.mode is mode and not isinstance(mode, ScriptRun)  # nothing started
             finally:
                 await off_loop(cl.close)
 

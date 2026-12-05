@@ -1,0 +1,39 @@
+"""The routines' catalogue, as the page and the Recorder list it: every saved routine's document with what the run folder says about it
+(`state` unrun | ran, how many runs, the newest). The state is derived from the runs' manifests at each call (host/served/runbundle.py listing),
+never kept: a run moved to the trash puts its routine back to unrun, and a routine deleted leaves its runs listed as theirs.
+The join key is the routine's id (its table's hash), not its name: a name can be reused after a delete."""
+
+from __future__ import annotations
+
+from core import paths
+from host.routines import store
+
+from . import runbundle
+
+
+def runs_of(runs: list[dict]) -> dict[str, list[dict]]:
+    """The runs of `runs` (newest first, as runbundle.listing gives them) by the id of the routine they played; a run of none is absent."""
+    by_id: dict[str, list[dict]] = {}
+    for r in runs:
+        rt = r.get("routine")
+        if isinstance(rt, dict) and isinstance(rt.get("id"), str):
+            by_id.setdefault(rt["id"], []).append(r)
+    return by_id
+
+
+def catalogue(runs: list[dict] | None = None) -> list[dict]:
+    """Every routine of this hub's folder, newest first, each with `state`, `runs` (a count) and `last` ({name, at, ended} of its newest run, else null).
+    A document that could not be read is listed with its `error` (store.listing)."""
+    by_id = runs_of(runbundle.listing() if runs is None else runs)
+    out = []
+    for d in store.listing(paths.routines_dir()):
+        mine = by_id.get(d.get("id"), []) if "error" not in d else []
+        last = {"name": mine[0]["name"], "at": mine[0].get("at"), "ended": mine[0].get("ended")} if mine else None
+        out.append({**d, "state": "ran" if mine else "unrun", "runs": len(mine), "last": last})
+    return out
+
+
+def message(to=None) -> dict:
+    """The `runs` message: the run catalogue and the routines' (one listing of the runs folder serves both), told to page `to` or, with none, to every page."""
+    runs = runbundle.listing()
+    return {"type": "runs", **({"to": to} if to is not None else {}), "runs": runs, "routines": catalogue(runs)}

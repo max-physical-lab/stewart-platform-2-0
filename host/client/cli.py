@@ -88,6 +88,11 @@ def params(pairs: list[str]) -> dict:
     return out
 
 
+def _json_file(path: str):
+    with open(path) as f:
+        return json.load(f)
+
+
 def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     if a.type == "params":
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
@@ -96,7 +101,7 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg) -> None:
     elif a.type == "blob":  # a file's bytes, base64 in the message (the hub's max_msg bounds it: host/server.py)
         sp.add_argument(a.name, metavar="FILE", type=lambda f: base64.b64encode(open(f, "rb").read()).decode())
     elif a.type == "json":  # one JSON value, read from a file: `--<name> FILE`
-        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
+        sp.add_argument(f"--{a.name}", dest=a.name, metavar="FILE", required=not a.optional, type=_json_file)
     elif a.type == "traj":
         sp.add_argument("--traj", dest=a.name, metavar="FILE", required=not a.optional, type=lambda f: json.loads(open(f).read()))
     else:
@@ -156,6 +161,7 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
+COMPILE_WAIT_S = 90.0  # s a `routines compile` is waited for (the host gives a compile up at 60 s: host/served/realroutines.py COMPILE_S, and its answer is the reason)
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
@@ -221,7 +227,11 @@ def _ask(c: Client, msg: dict, timeout: float) -> None:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
     label = " ".join(str(msg[k]) for k in ("type", "action") if msg.get(k))
-    wait = max(timeout, ESP_FLASH_S) if msg.get("action") == "flash" else timeout
+    wait = timeout
+    if msg.get("action") == "flash":
+        wait = max(timeout, ESP_FLASH_S)
+    elif (msg["type"], msg.get("action")) == ("routines", "compile"):
+        wait = max(timeout, COMPILE_WAIT_S)
     print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
 
 

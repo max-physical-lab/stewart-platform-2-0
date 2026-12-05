@@ -35,6 +35,7 @@ from host.routines.model import Routine
 from host.safety.accel import A_PLAN
 
 from ..safety import certify
+from . import routinebook
 
 COMPILE_S = 60.0  # s a compile may take before its worker is restarted (a 120 s routine's walk is the longest; measured on felix: docs/process)
 CACHE = 8  # compiled routines kept, for `save`
@@ -83,7 +84,11 @@ class Registry:
             run = self.running.get(page)
             if run is None:
                 self.running[page] = _Run(msg)
-                threading.Thread(target=self._serve, args=(page,), name="routine compile", daemon=True).start()
+                try:
+                    threading.Thread(target=self._serve, args=(page,), name="routine compile", daemon=True).start()
+                except BaseException:  # (no thread: the page must not be left with a compile that is never served)
+                    del self.running[page]
+                    raise
                 return
             if not run.superseded:
                 run.superseded = True
@@ -113,16 +118,22 @@ class Registry:
             walks = certify.worker(p.signature)
 
             def progress(stage: str, fraction: float | None) -> None:
-                if not run.superseded:
-                    self._progress(page, msg, stage, fraction)
+                with self.lock:  # (the lock the supersede takes: no word of progress follows a `superseded`)
+                    if not run.superseded:
+                        self._progress(page, msg, stage, fraction)
 
             f = walks.call("routine_compile", msg["gen"], msg["params"], np.asarray(p.home, float).tolist(), self.live.session.runner.rate, progress=progress)
             try:
                 got = f.result(COMPILE_S)
             except TimeoutError:
-                if not f.done() and walks.running == f.id:
+                restarted = not f.done() and walks.running == f.id
+                if restarted:
                     walks.restart()
-                return "compiled", False, {"error": f"not compiled within {COMPILE_S:g} s (the certify worker is slow or stuck: restarted)"}
+                return (
+                    "compiled",
+                    False,
+                    {"error": f"not compiled within {COMPILE_S:g} s ({'the certify worker was stuck: restarted' if restarted else 'it waited behind another call of the certify worker'})"},
+                )
             except ValueError as e:
                 if str(e) == worker.NOT_STARTED:
                     return "interrupted", False, {"error": "a Stop passed it while it waited: ask again"}
@@ -145,6 +156,7 @@ class Registry:
             raise ValueError(f"routines save: no routine compiled as {rid!r} on this hub (compile it again; this hub keeps the last {CACHE})")
         doc = store.save(paths.routines_dir(), name, hit[0], hit[1])  # RoutineError (NameTaken too): a refusal with its words
         self.say(page, msg, "saved", True, data={"name": doc["name"], "id": doc["id"], "routine": doc})
+        self.live._out(routinebook.message())  # (every page's catalogue: the Recorder lists the routine as unrun)
 
     def get(self, page, msg: dict) -> None:
         try:
@@ -159,6 +171,7 @@ class Registry:
         except (FileNotFoundError, OSError) as e:
             raise ValueError(f"routines delete: {e}") from e
         self.say(page, msg, "deleted", True, data={"name": msg.get("name")})
+        self.live._out(routinebook.message())
 
 
 def _data(r: Routine, got: dict) -> dict:
@@ -175,9 +188,10 @@ def _data(r: Routine, got: dict) -> dict:
         "duration": r.duration,
         "peak": [round(x, 4) for x in r.peak()],
         "preview": model.preview(r),
+        "plot": model.plot(r),
         "recipe": got["recipe"],
         "roundtrip": got["roundtrip"],
-        "check": {**check, "ampMax": amp_max},
+        "check": {**check, "ampMax": amp_max, "accelCap": A_PLAN},
     }
 
 

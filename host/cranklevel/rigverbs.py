@@ -64,6 +64,8 @@ def script(eng: Engine, args: dict, epoch: int) -> str:
     (crankmap.parse_start)."""
     traj = args.get("traj")
     name = args.get("name")
+    if args.get("routine") is not None or name == "routine":
+        raise Refused("script routine: routines are the platform rig's (a path of the plate); the crank-level rig runs arrive, roundtrip or a traj")
     if traj is not None:
         mode = "traj"
     elif name in ("arrive", "roundtrip"):

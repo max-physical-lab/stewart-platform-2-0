@@ -31,7 +31,7 @@ TAP_BUDGET = 150e6  # bytes a recording may hold until its files are made
 
 
 def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
-    """The longest recording (s) `budget` bytes hold at `hz` ticks a second of `per_tick` bytes each: the one derivation of every length limit."""
+    """The longest recording (s) `budget` bytes hold at `hz` ticks a second of `per_tick` bytes each: the derivation a routine's length limit takes (the session's MAX_S is held under the same budget by tests/test_session_rec.py)."""
     return budget / (hz * per_tick)
 
 

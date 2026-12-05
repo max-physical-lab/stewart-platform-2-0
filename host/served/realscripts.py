@@ -159,6 +159,8 @@ def start(live, page, name, msg: dict, recording=None, loaded: routinerun.Loaded
     ladder (its scale is 0: `completed` never moves), is refused rather than slowed past its limits (routinerun.refuse) and is always recorded.
     Both certifications are said in the frames (`certifying`: kind script, or record when recorded, and the name); a Stop during them refuses it."""
     known(name)
+    if name == ROUTINE and recording is None:
+        raise ValueError("a routine is always recorded: start it through the script command (host/served/realcmd.py record)")
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")

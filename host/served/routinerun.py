@@ -57,7 +57,7 @@ def resolve(msg: dict) -> Loaded:
     try:
         doc, r = store.load(paths.routines_dir(), name)
     except FileNotFoundError as e:
-        raise ValueError(f"routine {name!r}: {e}") from e
+        raise ValueError(str(e)) from e
     scaled = scale_samples(r.samples, amp)  # ValueError: amp not a number in (0, 1]
     return Loaded(name, doc["id"], float(amp), Routine(scaled, r.dt_us))
 
