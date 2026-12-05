@@ -37,20 +37,6 @@ def test_an_idle_process_is_no_stall():
     assert got == [] and w.n == 0
 
 
-def test_the_trace_catches_the_holder_while_it_holds(tmp_path):
-    trace = tmp_path / "stalls.log"
-    w = StallWatch(lambda **kw: None, trace=trace)
-    w.start()
-    try:
-        time.sleep(0.05)
-        _hold_the_interpreter()
-        time.sleep(0.05)
-    finally:
-        w.stop()
-    text = trace.read_text()
-    assert "Timeout" in text and "_hold_the_interpreter" in text and "--- stall 1:" in text, text[:2000]
-
-
 def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collector():
     """#344: a cyclic collection over many container objects holds the interpreter; the stall carries the collector's ms inside it."""
     import gc

@@ -3,10 +3,9 @@
 of ours was busy, holding the interpreter; near 0: the process was not run, the machine's other load or the OS), the 1-minute load, and each
 thread's innermost frames at the moment it got back in (the holder's call is where it let go). Cheap: one sleep every PERIOD s.
 
-With `trace` (a file path) it also catches the stall while it lasts: faulthandler's timer is re-armed at every wake, and its C thread (it needs
-no interpreter) dumps every Python thread's stack to the file when a wake is STALL_S late, during the stall (3.13 marks no holder: it is the
-thread whose innermost frame is not a wait, a select or a read).
-A line `--- stall <n>: <ms> ms` follows each dump the watch saw end.
+There is no dump during a stall: faulthandler's timer (dump_traceback_later) walks the running threads' frames without the interpreter,
+and on 12-05 its C thread spun in that walk (_PyFrame_SafeGetCode, its dump cut off mid-line) while every Python thread waited: the REAL
+hub stopped answering and took SIGKILL to stop (#372). The stacks taken when the watch gets back in (under the interpreter) are the record.
 
 Each stall also carries `gc_ms`, `gc_gens`: the cyclic collector's time inside its span, and the generations it ran (gc.callbacks times every
 collection: the dumps show a different thread each time, which a collection run by whichever thread allocated would; #344)."""
@@ -14,7 +13,6 @@ collection: the dumps show a different thread each time, which a collection run 
 from __future__ import annotations
 
 import collections
-import faulthandler
 import gc
 import os
 import sys
@@ -85,9 +83,8 @@ class GcTimes:
 class StallWatch:
     """`report(ms=, cpu_ms=, load1=, stacks=)` is called (from the watch's thread) for each stall; `start()`, `stop()`."""
 
-    def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S, trace: str | os.PathLike | None = None):
-        self.report, self.period, self.stall_s, self.trace = report, period, stall_s, trace
-        self._fh = None
+    def __init__(self, report: Callable[..., object], period: float = PERIOD, stall_s: float = STALL_S):
+        self.report, self.period, self.stall_s = report, period, stall_s
         self.n, self.max_ms = 0, 0.0
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
@@ -104,27 +101,12 @@ class StallWatch:
         self.gc.remove()
         if self.thread is not None:
             self.thread.join(1.0)
-        if self._fh is not None:
-            faulthandler.cancel_dump_traceback_later()
-            self._fh.close()
-            self._fh = None
-
-    def _arm(self) -> None:
-        if self._fh is not None:
-            faulthandler.dump_traceback_later(self.period + self.stall_s, file=self._fh)  # (re-arming cancels the last)
 
     def _run(self) -> None:
         me = threading.get_ident()
-        if self.trace is not None:
-            try:
-                self._fh = open(self.trace, "a", buffering=1)
-            except OSError:  # (no file: the events still say what it saw)
-                self._fh = None
-        self._arm()
         last, cpu = time.perf_counter(), time.process_time()
         while not self._stop.wait(self.period):
             now, cpu_now = time.perf_counter(), time.process_time()
-            self._arm()
             late = now - last - self.period
             if late >= self.stall_s:
                 self.n, self.max_ms = self.n + 1, max(self.max_ms, late * 1e3)
@@ -133,6 +115,4 @@ class StallWatch:
                     self.report(ms=round(late * 1e3, 1), cpu_ms=round((cpu_now - cpu) * 1e3, 1), load1=round(os.getloadavg()[0], 2), gc_ms=gc_ms, gc_gens=gc_gens, stacks=stacks(me))
                 except Exception:  # noqa: BLE001 a watch never takes the hub down; its counts still say what it saw
                     pass
-                if self._fh is not None:
-                    self._fh.write(f"--- stall {self.n}: {late * 1e3:.1f} ms at {time.strftime('%Y-%m-%dT%H:%M:%S')}\n")
             last, cpu = time.perf_counter(), time.process_time()
