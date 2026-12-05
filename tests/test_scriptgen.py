@@ -115,3 +115,17 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
         for i in range(int(slow.duration * HOST_HZ) + 2):
             g.push(t, _closed(crank_q(HOME + slow.trajectory(min((i + phase) / HOST_HZ, slow.duration)))))
             t += 1 / HOST_HZ
+
+
+def test_a_noise_scripts_acceleration_is_its_paths_not_its_sampling_kinks():
+    """#383: brown's path between its NOISE_DT samples is smooth, so the speed rule's peak acceleration (FINE × the tick) is the path's
+    own (the samples' second difference), not 64 × it from a velocity step at every sample (12-05: a 3× 2 Hz brown slowed 2.54×)."""
+    from host.base.rate import HOST_HZ
+
+    s = scriptgen.brown([36, 36, 22.5, 22.5, 22.5, 27], 2.0, 20, seed=7)
+    dt = 1 / (HOST_HZ * scriptmath.FINE)
+    fine = np.array([s.trajectory(t) for t in np.arange(0, s.duration, dt)])
+    knots = np.array([s.trajectory(t) for t in np.linspace(0, s.duration, int(round(s.duration / scriptgen.NOISE_DT)) + 1)])
+    a_fine = np.abs(np.diff(fine, 2, axis=0)).max(0) / dt**2
+    a_knots = np.abs(np.diff(knots, 2, axis=0)).max(0) / scriptgen.NOISE_DT**2
+    assert np.allclose(a_fine, a_knots, rtol=0.05), (a_fine, a_knots)

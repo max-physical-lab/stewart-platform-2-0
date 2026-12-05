@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 from scipy import signal
+from scipy.interpolate import CubicSpline
 
 
 from host.rules.scriptmath import Script
@@ -30,6 +31,8 @@ def sequence(shape: tuple[int, ...], T: int, beta: float, rng: np.random.Generat
     x = np.fft.irfft(z, n=T, axis=-1)
     x -= x.mean(-1, keepdims=True)
     return x / np.maximum(x.std(-1, keepdims=True), 1e-12)
+
+
 NOISE_DT = 0.01  # s: a noise script's own sampling (interpolated between)
 
 
@@ -60,12 +63,17 @@ def wave(amp, hz: float, secs: float, mix: int = 1, seed: int = 0, ramp: float =
     def trajectory(t: float) -> np.ndarray:
         s = (w[:, None] * np.sin(2 * np.pi * f[:, None] * t + ph)).sum(0) / norm
         return a * s * _fade(t, secs, ramp)
+
     return Script(f"wave {hz:g} Hz ×{mix}, {secs:g} s", trajectory, secs)
 
 
 def _sampled(x: np.ndarray, secs: float):
-    t = np.linspace(0.0, secs, len(x))
-    return lambda u: np.array([np.interp(u, t, x[:, i]) for i in range(6)])
+    """The path through a noise script's samples (NOISE_DT apart), smooth (a cubic spline: C², its acceleration the samples' own). Not a
+    straight line between them: its velocity steps at every sample, which the speed rule's second difference at FINE × the tick reads as
+    the step over its own spacing, 64 × the path's acceleration (12-05: a 3× brown at 2 Hz was slowed 2.54× for 31,905 deg/s² of crank,
+    its smooth path's under the cap), and which the drives are sent as a kink every sample (#383)."""
+    spline = CubicSpline(np.linspace(0.0, secs, len(x)), x, axis=0)
+    return lambda u: np.asarray(spline(min(max(float(u), 0.0), secs)), float)
 
 
 def brown(amp, fc: float, secs: float, seed: int = 0, ramp: float = 2.0) -> Script:
@@ -75,7 +83,7 @@ def brown(amp, fc: float, secs: float, seed: int = 0, ramp: float = 2.0) -> Scri
     n = int(round(secs / NOISE_DT)) + 1
     x = signal.sosfiltfilt(signal.butter(2, fc, fs=1 / NOISE_DT, output="sos"), sequence((6,), n, 2.0, np.random.default_rng(seed)).T, axis=0)
     x = (x - x.mean(0)) * np.array([_fade(i * NOISE_DT, secs, ramp) for i in range(n)])[:, None]
-    m = np.abs(x).max(0)
+    m = np.abs(CubicSpline(np.linspace(0.0, secs, n), x, axis=0)(np.linspace(0.0, secs, 8 * n))).max(0)  # (the path's peak, between samples too)
     x = x / np.where(m > 0, m, 1.0) * _six(amp)
     return Script(f"brown ≤{fc:g} Hz, {secs:g} s, seed {seed}", _sampled(x, secs), secs)
 
@@ -88,4 +96,5 @@ def chirp(amp, f0: float, f1: float, secs: float, ramp: float = 2.0) -> Script:
 
     def trajectory(t: float) -> np.ndarray:
         return a * float(signal.chirp(t, f0, secs, f1, method="linear", phi=-90)) * _fade(t, secs, ramp)
+
     return Script(f"chirp {f0:g}→{f1:g} Hz, {secs:g} s", trajectory, secs)
