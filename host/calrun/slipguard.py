@@ -14,11 +14,11 @@ marks the zeros unsafe in the file (so a restart remembers). Enable and driving 
 from __future__ import annotations
 
 import logging
+import threading
 
 import numpy as np
 
 from host import jsonlog
-from host.cal.calstore import Conflict
 from host.cal.skiprule import TRUST_PX
 from host.calrun import calreads, zerocheck
 
@@ -40,20 +40,24 @@ class SlipGuard:
         self.live, self.k = live, k
         self.run: dict[int, int] = {}  # leg -> rows in a row over
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
+        self._lock = threading.Lock()  # (rows come from the stream's thread and the vision thread's Measure and checks)
 
-    def consume(self, row: dict) -> None:
+    def consume(self, row: dict) -> bool:
+        """True when this row trips the guard (the host held, the zeros refused and marked)."""
         legs = over(row)
-        self.run = {i: self.run.get(i, 0) + 1 for i in legs}
-        hit = sorted(i for i, n in self.run.items() if n >= self.k)
-        s = self.live.session
-        if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
-            return
-        e = [round(float(x), 2) for x in row["e_deg"]]
-        why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding, Enable refused until the zero check passes"
-        s.machine.zeros_unverified = why
-        self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
+        with self._lock:
+            self.run = {i: self.run.get(i, 0) + 1 for i in legs}
+            hit = sorted(i for i, n in self.run.items() if n >= self.k)
+            s = self.live.session
+            if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
+                return False
+            e = [round(float(x), 2) for x in row["e_deg"]]
+            why = f"legs {hit} slipped: the camera reads them {zerocheck.SAFE_DEG:g}° or more off their encoders ({e}); holding, Enable refused until the zero check passes"
+            s.machine.zeros_unverified = why
+            self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
         self.live.hold(why)
         try:
             zerocheck.mark_unsafe(calreads.store(s), e, why)
-        except (Conflict, OSError) as err:  # (the flag holds in this session either way; a restart then reads the file's own marker)
+        except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
             jsonlog.event(logging.getLogger(__name__), logging.ERROR, "slip_marker_not_written", f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})")
+        return True

@@ -4,7 +4,6 @@ the snapshot (the rows after `since`). camd and the judge child are faked (no ca
 
 import json
 import threading
-from typing import Any, cast
 import time
 from types import SimpleNamespace
 
@@ -99,6 +98,7 @@ class FakeStream:
     """host/camera/visionstream.py's stand-in: a row every 20 ms while started (its own thread), as the stream would emit."""
 
     instances: list = []
+    E = (0.0,) * 6  # each row's e_deg
 
     def __init__(self, *, on_row, **kw):
         self.on_row, self.stopped, self.error, self.counts = on_row, False, None, {"rows": 0}
@@ -109,7 +109,7 @@ class FakeStream:
     def start(self):
         def run():
             while not self._stop.wait(0.02):
-                self.on_row({"at": time.time(), "ok": True, "e_deg": [0.0] * 6, "trusted": True, "rms_px": 0.3})
+                self.on_row({"at": time.time(), "ok": True, "e_deg": list(FakeStream.E), "trusted": True, "rms_px": 0.3})
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -136,9 +136,9 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
     live = SimpleNamespace(vision=vc)
     vc.start()
     try:
-        assert vc.on and vc.stream is not None  # Live from the start: the slip guard reads its rows (#374)
-        visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
-        vc.rows.clear()
+        assert not vc.on and vc.stream is not None  # the stream from the start (the slip guard reads its rows, #374); Live off keeps none
+        time.sleep(0.1)
+        assert len(vc.rows) == 0
         snap = visioncal.verb(live, {"type": "cal", "action": "vision.measure"})
         assert snap["live"] is False
         until(lambda: len(vc.rows) == 1 and not vc.busy)
@@ -148,7 +148,9 @@ def test_live_streams_rows_and_the_verb(tmp_path, store, monkeypatch):
         until(lambda: len(vc.rows) >= 4)
         since = vc.rows[1]["at"]
         visioncal.verb(live, {"type": "cal", "action": "vision.live", "on": False})
-        assert FakeStream.instances[-1].stopped and vc.stream is None
+        n = len(vc.rows)
+        time.sleep(0.1)
+        assert len(vc.rows) == n and not FakeStream.instances[-1].stopped and vc.stream is not None  # (the guard's stream runs on, nothing kept)
         snap = visioncal.verb(live, {"type": "cal", "action": "vision", "since": since})
         assert snap["live"] is False and all(r["at"] > since for r in snap["rows"]) and snap["last"] == vc.rows[-1]
     finally:
@@ -300,15 +302,6 @@ def test_an_injected_judge_is_not_closed_by_stop(store, tmp_path):
     assert judge.closed == 0
 
 
-def test_live_stays_on_while_its_stream_has_not_stopped(store, tmp_path):
-    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc.on = True
-    vc.stream = cast(Any, SimpleNamespace(stop=lambda: False, ended=lambda: False))
-    with pytest.raises(ValueError, match="stays on"):
-        vc.set_live(False)
-    assert vc.on and vc.stream is not None
-
-
 def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch):
     still = {"e_deg": [5.0, 0.0, 0.0, 0.0, 0.0, 0.0], "read_deg": [0.0] * 6, "ok": True, "trusted": True}
     monkeypatch.setattr(visionzero, "trusted_still", lambda vc, label: dict(still))
@@ -319,3 +312,24 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
     out = visionzero._run(vc, (None, None))
     assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []
+
+
+def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_only_the_trip(tmp_path, store, monkeypatch):
+    """#374 review: the page's Live off must not turn the slip guard off (B3), nor may the always-on stream fill the log (B4: 430 B a row,
+    10.6 rows/s); a trip turns Follow off, which would trim the loose crank back (B2)."""
+    monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
+    monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
+    held: list = []
+    live = SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None), hold=held.append)
+    vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc.follow.on = True
+    vc.start()
+    try:
+        until(lambda: held)
+        assert "legs [2] slipped" in held[0] and live.session.machine.zeros_unverified == held[0] and not vc.follow.on
+        assert len(vc.rows) == 0 and vc.snapshot()["slip"]["legs"] == [2]
+        time.sleep(0.1)
+        logged = [json.loads(x) for x in (tmp_path / visioncal.LOG).read_text().splitlines()]
+        assert len(held) == 1 and len(logged) == 1 and logged[0]["e_deg"][2] == 36.0  # (the trip's row only)
+    finally:
+        vc.stop()

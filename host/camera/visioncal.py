@@ -6,8 +6,9 @@ monitor). Its row: per leg e_deg = true − read (deg), their rms, the still's r
 trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too, with `why`: the board is not in view (no corner in any frame),
 no encoder reads to pair the frames with, the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
 
-Live (on from the hub's start: the slip guard reads every row, host/calrun/slipguard.py; #374): the camera's rows stream (host/camera/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty), and
-the page draws the rows as a timeline. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
+The stream (host/camera/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty) runs from the
+hub's start: the slip guard (host/calrun/slipguard.py, #374) reads every row. Live keeps the rows (the page draws them as a timeline,
+Follow reads them, the log keeps them); Live off keeps none. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
 the camera never drives a motor: the verbs are free (host/contract/verbtable.py cal.vision*).
@@ -73,7 +74,7 @@ class VisionCal:
 
     def start(self) -> None:
         self._thread.start()
-        self.set_live(True)  # on from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
+        self._ensure_stream()  # from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
         try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
             self._judge().call("warm", self.store_path, applied_geom(self.live))
         except Exception as e:  # noqa: BLE001 (a warm-up only: the first still builds it)
@@ -108,14 +109,15 @@ class VisionCal:
         """Set by stop(): a job checks it before it writes (host/camera/visionzero.py), so a stop that comes mid-job writes nothing more."""
         return self._stop.is_set()
 
-    def set_live(self, on: bool) -> None:
-        """Live: the camera's rows stream (host/camera/visionstream.py: each detection paired with the crank at its exposure) until it is off."""
-        if on and self.stream is None:
+    def _ensure_stream(self) -> None:
+        """The stream of the camera's rows (host/camera/visionstream.py: each detection paired with the crank at its exposure), running. It
+        runs from the hub's start whatever the page's Live: the slip guard judges every row (#374); Live decides only which rows are kept."""
+        if self.stream is None:
             reads = machine_feed(lambda: self.live.session)
             self.stream = VisionStream(
                 reads=reads,
                 store_path=self.store_path,
-                on_row=self.record,
+                on_row=self._streamed,
                 tau_s=self.tau[0],
                 tau_sd_s=self.tau[1],
                 worker=self._judge(),
@@ -123,12 +125,27 @@ class VisionCal:
                 on_pose=self._camera_pose,
             )
             self.stream.start()
-        elif not on:
-            if not self._end_stream():
-                raise ValueError("vision.live: the stream has not stopped yet (it is still reading): it stays on; turn it off again")
-            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
-        elif self.stream is not None and self.stream.ended():  # Live on again after its thread died (round 7 P7): the stream is kept, its thread replaced
+        elif self.stream.ended():  # (its thread died (round 7 P7): the stream is kept, its thread replaced)
             self.stream.start()
+
+    def _streamed(self, row: dict) -> None:
+        """A streamed row: the slip guard reads every one; Live on keeps it (the page's rows, Follow, the log). Off, nothing is kept: the
+        stream at the camera's rate is ~394 MB/day of log (12-05: 430 B a row, 10.6 rows/s)."""
+        if self.on:
+            self.record(row)
+        else:
+            self._guard(row)
+
+    def _guard(self, row: dict) -> None:
+        if self.slip.consume(row):  # a slipped leg: held, and Follow off (it would trim the loose crank back: #374)
+            self.follow.set_on(False)
+            self._log(row)
+
+    def set_live(self, on: bool) -> None:
+        """Live: the stream's rows kept (the page's timeline, Follow, the log) until it is off; off, the stream runs on for the slip guard."""
+        self._ensure_stream()
+        if not on:
+            self.follow.set_on(False)  # (Follow corrects from Live's rows: none without it)
         self.on = bool(on)
 
     def set_follow(self, on: bool, who: str | None = None, client: str | None = None) -> None:
@@ -149,7 +166,7 @@ class VisionCal:
         """The camera's time offset from the motion Live has streamed (host/camera/visiondelay.py); a measured one is used by the rows judged
         from now on. Refused unless Live is on (its rows and the encoders' history are the estimate's data)."""
         s = self.stream
-        if s is None:
+        if s is None or not self.on:
             raise ValueError("vision.tau: Live is off: turn it on, then move the cranks (an accelerating motion) while it streams")
         lag = s.estimate_tau()
         if lag.ok:
@@ -274,8 +291,11 @@ class VisionCal:
 
     def record(self, row: dict) -> None:
         self.rows.append(row)
-        self.slip.consume(row)  # (before Follow: a slipped leg is held, not trimmed after)
+        self._guard(row)  # (before Follow: a slipped leg is held and Follow turned off, not trimmed after)
         self.follow.consume(row)
+        self._log(row)
+
+    def _log(self, row: dict) -> None:
         try:
             self.log.parent.mkdir(parents=True, exist_ok=True)
             with self.log.open("a") as fh:

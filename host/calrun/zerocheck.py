@@ -116,9 +116,9 @@ def run(vc) -> dict:
     why = _accuracy_refusal(row, z, e)
     if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
         try:
-            _mark(store, z["rev"], e, accurate=why is None)
-        except Conflict as err:  # (a newer re-zero came since this still: its own check runs)
-            return {"ok": False, "rev": z["rev"], "msg": f"a newer re-zero came since this check: {err}"}
+            _mark(store, z, e, accurate=why is None)
+        except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
+            return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
     s.machine.zeros_unverified = None
     s.machine.zeros_accuracy = None if why is None else flags(z)[1]
     msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"
@@ -147,12 +147,16 @@ def mark_unsafe(store: CalStore, e, why: str) -> None:
     store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
 
 
-def _mark(store: CalStore, rev: int, e, accurate: bool) -> None:
+def _mark(store: CalStore, z: dict, e, accurate: bool) -> None:
+    """The marker `z` (as `run` read it before its still) marked safe (and accurate). Compare-and-set: a marker changed since (a re-zero, or
+    the slip guard marking it unsafe while the still was taken) is a Conflict, and nothing is written."""
+    rev = z["rev"]
+
     def fn(doc: dict) -> None:
-        z = doc.get("zeros") or {}
-        if z.get("rev") != rev:
-            raise Conflict(f"the file's zeros are not rev {rev}", "rev")
-        doc["zeros"] = {**z, "safe": True, "checked": accurate, "e_deg": [round(float(x), 4) for x in e]}
+        if doc.get("zeros") != z:
+            raise Conflict(f"the file's zeros marker changed since the check began (rev {rev})", "zeros")
+        kept = {k: v for k, v in z.items() if k != "why"}  # (a slip guard's reason is cleared with it)
+        doc["zeros"] = {**kept, "safe": True, "checked": accurate, "e_deg": [round(float(x), 4) for x in e]}
 
     what = "verified by a still" if accurate else "safe: no whole turn is wrong (accuracy still unverified)"
     store.update(ACTOR, f"zeros rev {rev} {what}", fn, origin=origin_of("zerocheck", verb="zero.check"))
