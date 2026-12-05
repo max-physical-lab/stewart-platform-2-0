@@ -16,6 +16,7 @@
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/lane-lib.sh"  # run_marker: the run worktrees' path (gc keeps a key one of them links)
 . "$here/plat.sh"  # plat_sha256, plat_mtime: one spelling on Darwin and Linux (every checkout that runs this has plat.sh beside it)
 lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (build below)
 
@@ -41,7 +42,11 @@ _build() {  # _build <venv> <key> <bound> [<kind>]: the one build, run under the
   if stamp_ok "$venv" "$key" "$kind"; then return 0; fi  # another run built it while we waited
   rm -rf "$venv"
   s=$(date +%s)
-  if ! perl -e 'alarm shift; exec @ARGV' "$bound" sh "$0" _install "$venv" "$kind" >"$venv.log" 2>&1; then
+  # bounded in its own process group, all of it killed at the bound: alarm-then-exec killed only the sh, and an orphaned `npm ci` kept
+  # writing the key's directory after the build lock was released, beside the next run's build of the same key
+  if ! perl -e '$b = shift; $p = fork; defined $p or exit 1; if (!$p) { setpgrp(0, 0); exec @ARGV or exit 127 }
+      $SIG{ALRM} = sub { kill "KILL", -$p }; alarm $b; waitpid($p, 0); exit($? & 127 ? 1 : $? >> 8)' \
+      "$bound" sh "$0" _install "$venv" "$kind" >"$venv.log" 2>&1; then
     echo "venv $key: the $kind install did not finish ($bound s, or it failed); its log: $venv.log" >&2
     tail -n 8 "$venv.log" >&2
     rm -rf "$venv"
@@ -73,6 +78,12 @@ ensure() {  # ensure <cache dir> [<kind>]: this checkout's venv (uv) or node_mod
   : >"$venv/.sp2-used"  # the last use: what gc ages a venv by (its directory's mtime is its build)
   echo "$venv"
 }
+linked() {  # linked <venv>: a run worktree links its node_modules (a node job's processes name the worktree, not the key: pgrep misses them)
+  for l in "$run_marker"*/node_modules; do
+    [ -L "$l" ] && [ "$(readlink "$l")" = "$1/node_modules" ] && return 0
+  done
+  return 1
+}
 gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and idle go (or, with --report, are named)
   cache=$1 days=${2:-2} report=${3:-}
   [ -d "$cache" ] || { echo "venv gc: no $cache"; return 0; }
@@ -83,7 +94,7 @@ gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and id
     if [ -e "$v/.sp2-used" ]; then mt=$(plat_mtime "$v/.sp2-used"); else mt=$(plat_mtime "$v"); fi
     age=$(( (now - mt) / 86400 ))
     [ "$age" -ge "$days" ] || continue
-    if pgrep -f "$v" >/dev/null 2>&1; then echo "venv gc: $v is $age days unused but in use: kept"; continue; fi
+    if pgrep -f "$v" >/dev/null 2>&1 || linked "$v"; then echo "venv gc: $v is $age days unused but in use: kept"; continue; fi
     if ! $lockf_cmd -k -s -t 0 "$v.build.lock" true 2>/dev/null; then echo "venv gc: $v is being built: kept"; continue; fi
     if [ "$report" = --report ]; then echo "venv gc: $v is $age days unused, idle (would be removed)"; continue; fi
     rm -rf "$v" "$v.log" "$v.build.lock" && echo "venv gc: removed $v ($age days unused)"
