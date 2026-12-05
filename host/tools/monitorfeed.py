@@ -5,9 +5,12 @@ server asks it, server to server, as /api/hubs does: one websocket to the real h
 least one monitor page is connected and closed when the last one goes (no monitor: no load on the real hub). Read-only by construction:
 what a monitor page sends is dropped here and nothing is ever sent upstream, so no command can reach the machine through it.
 
-Out to each page, in order: `{type: "monitor", up, why, source}` (the upstream's state, on every change), the real hub's latest hello,
-then its frames. A page that falls behind gets the newest frame, never a queue of old ones (as hwc.serve skips frames to a slow page);
-a message the real hub addressed to one page (`to`: a refusal, a fresh hello for the relay's own connection) is not relayed."""
+Out to each page, in order: `{type: "monitor", up, why, source}` (the upstream's state, on every change: up once its hello came), the real
+hub's latest hello, then its frames. A page that falls behind gets the newest frame, never a queue of old ones (as hwc.serve skips frames to
+a slow page); a message the real hub addressed to one page (`to`: a refusal, a fresh hello for the relay's own connection), and one that is
+not JSON, is not relayed. The upstream lost, its hello and frame are dropped (a page joining meanwhile is told it is down, not shown the
+last one). The real hub counts the relay as one page of its own (hwc.serve: an agent page, no lease): it keeps its frames coming, and
+nothing there decides on its pages' count."""
 
 from __future__ import annotations
 
@@ -27,8 +30,14 @@ BACKOFF = (1.0, 5.0)  # s: the first wait after the upstream fails, and the long
 
 def source(path: Path = ENDPOINTS) -> str:
     """The real hub's websocket URL (the `real` service of deploy/endpoints.json)."""
-    row = next(r for r in table(path) if r["name"] == "real" and r["view"] is None)
-    return row["origin"].replace("http://", "ws://", 1) + "/ws"
+    rows = [r for r in table(path) if r["name"] == "real" and r["view"] is None]
+    if not rows:
+        raise RuntimeError(f"{path}: no `real` service with a page: the monitor has no machine to watch")
+    return rows[0]["origin"].replace("http://", "ws://", 1) + "/ws"
+
+
+FRAME = '{"type": "frame"'  # how hwc.serve writes a frame (json.dumps of a dict whose first key is `type`): told apart without decoding it
+MAX_MSG = 64 << 20  # bytes: the largest upstream message taken (a hello carries the robot's scene)
 
 
 class Relay:
@@ -37,12 +46,15 @@ class Relay:
     def __init__(self, url: str, backoff: tuple[float, float] = BACKOFF):
         self.url, self.backoff = url, backoff
         self.pages = 0
-        self.status: dict = {"type": "monitor", "up": False, "why": "connecting", "source": url}
+        self.status = self._status(False, "connecting")
         self.hello: str | None = None
         self.frame: str | None = None
         self.n = 0  # bumped on every change of status, hello or frame
         self.changed = asyncio.Condition()
         self.task: asyncio.Task | None = None
+
+    def _status(self, up: bool, why: str | None) -> str:
+        return json.dumps({"type": "monitor", "up": up, "why": why, "source": self.url})
 
     async def _set(self, **kw) -> None:
         for k, v in kw.items():
@@ -52,34 +64,45 @@ class Relay:
             self.changed.notify_all()
 
     async def _upstream(self) -> None:
+        """Until cancelled: connected, the real hub's messages taken; lost, said and retried after the backoff. Nothing is ever sent."""
         wait = self.backoff[0]
         while True:
+            why = "the real hub closed the connection"
             try:
-                async with aiohttp.ClientSession() as s, s.ws_connect(self.url, max_msg_size=0, heartbeat=10.0) as ws:
-                    await self._set(status={**self.status, "up": True, "why": None})
-                    wait = self.backoff[0]
+                async with aiohttp.ClientSession() as s, s.ws_connect(self.url, max_msg_size=MAX_MSG, heartbeat=10.0) as ws:
+                    await self._set(status=self._status(False, "connected: waiting for the real hub's hello"))
                     async for m in ws:
-                        if m.type != aiohttp.WSMsgType.TEXT:
-                            continue
-                        await self._take(m.data)
-                why = "the real hub closed the connection"
-            except (aiohttp.ClientError, OSError, asyncio.TimeoutError) as e:
-                why = f"the real hub does not answer ({type(e).__name__})"
-            await self._set(status={**self.status, "up": False, "why": why}, frame=None)
+                        if m.type == aiohttp.WSMsgType.TEXT and await self._take(m.data):
+                            wait = self.backoff[0]
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:  # noqa: BLE001 (any failure is the feed's state, said to the pages; the relay retries)
+                why = f"the real hub does not answer ({type(e).__name__}: {e})"
+            await self._set(status=self._status(False, why), hello=None, frame=None)
             await asyncio.sleep(wait)
             wait = min(wait * 2, self.backoff[1])
 
-    async def _take(self, text: str) -> None:
-        msg = json.loads(text)
+    async def _take(self, text: str) -> bool:
+        """One upstream message -> whether it was the machine's (a hello or a frame); anything else is dropped."""
+        if text.startswith(FRAME):
+            await self._set(frame=text)
+            return True
+        try:
+            msg = json.loads(text)
+        except ValueError:
+            return False
+        if not isinstance(msg, dict) or msg.get("to") is not None:
+            return False  # one page's (the relay's own connection): not the machine's state
         if msg.get("type") == "frame":
             await self._set(frame=text)
-            return
-        if msg.get("to") is not None:
-            return  # one page's (the relay's own connection): not the machine's state
-        if msg.get("type") == "hello":
-            await self._set(hello=text)
-        elif msg.get("type") in ("warming", "error"):
-            await self._set(status={**self.status, "up": msg["type"] == "warming", "why": msg.get("message") or "the real hub is starting"})
+        elif msg.get("type") == "hello":
+            await self._set(hello=text, status=self._status(True, None))
+        elif msg.get("type") == "error":
+            await self._set(status=self._status(False, str(msg.get("message") or "the real hub's session stopped")))
+            return False
+        else:
+            return False
+        return True
 
     async def serve(self, request: web.Request) -> web.WebSocketResponse:
         ws = web.WebSocketResponse(heartbeat=10.0)
@@ -92,29 +115,33 @@ class Relay:
             async for _ in ws:  # read-only: what a page sends is dropped
                 pass
         finally:
+            self.pages -= 1
             writer.cancel()
+            if self.pages == 0 and self.task is not None:
+                task, self.task = self.task, None  # (taken before any await: a page that comes meanwhile starts its own upstream)
+                self.hello, self.frame, self.status = None, None, self._status(False, "connecting")
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await task
             with contextlib.suppress(asyncio.CancelledError):
                 await writer
-            self.pages -= 1
-            if self.pages == 0 and self.task is not None:
-                self.task.cancel()
-                with contextlib.suppress(asyncio.CancelledError):
-                    await self.task
-                self.task, self.hello, self.frame = None, None, None
-                self.status = {**self.status, "up": False, "why": "connecting"}
         return ws
 
     async def _write(self, ws: web.WebSocketResponse) -> None:
+        """The latest status, hello and frame to one page, each when it changed (a slow page skips frames). Ends with the page."""
         sent: dict[str, str | None] = {"status": None, "hello": None, "frame": None}
         seen = -1
-        while not ws.closed:
-            async with self.changed:
-                await self.changed.wait_for(lambda last=seen: self.n != last)
-                seen = self.n
-            for key, text in (("status", json.dumps(self.status)), ("hello", self.hello), ("frame", self.frame)):
-                if text is not None and text != sent[key]:
-                    await ws.send_str(text)
-                    sent[key] = text
+        try:
+            while not ws.closed:
+                async with self.changed:
+                    await self.changed.wait_for(lambda last=seen: self.n != last)
+                    seen = self.n
+                for key, text in (("status", self.status), ("hello", self.hello), ("frame", self.frame)):
+                    if text is not None and text != sent[key]:
+                        await ws.send_str(text)
+                        sent[key] = text
+        except (ConnectionError, RuntimeError):
+            await ws.close()  # (the page's socket went: its reader ends, and serve's finally counts it out)
 
 
 def handler(url: str | Callable[[], str] = source, backoff: tuple[float, float] = BACKOFF) -> Callable:
