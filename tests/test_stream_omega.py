@@ -40,11 +40,11 @@ def test_the_range_is_where_the_kernels_step_settles_without_ringing():
     assert OMEGA / HOST_HZ < streamband.H_MAX  # the default's tick is one step
 
 
-@pytest.mark.parametrize("bad", [0, 0.5, 400.5, float("nan"), float("inf"), "fast", None])
+@pytest.mark.parametrize("bad", [0, 0.5, 400.5, float("nan"), float("inf"), "fast", "80", True, None])
 def test_check_refuses_what_is_outside_the_range(bad):
     with pytest.raises(ValueError, match="omega"):
         streamband.check(bad)
-    assert streamband.check("80") == 80.0 and streamband.check(400) == 400.0
+    assert streamband.check(80) == 80.0 and streamband.check(400) == 400.0
 
 
 def _filter(omega: float, start=None) -> StreamFilter:

@@ -44,9 +44,9 @@ def _platform(live, page, msg: dict) -> None:
         running = isinstance(s.host.mode, Stream) and s.host.mode is wall.mode
         if running:
             live.stops.check(epoch)
-            if omega is not None:
-                s.host.mode.filter.omega = omega  # (the tick reads it under this lock: its next step takes it)
             wall.stream(target)
+            if omega is not None:  # (after the walk took the target: a refused one changes nothing; the tick reads it under this lock)
+                s.host.mode.filter.omega = omega
             return
     s.require_on()
     s.ready()

@@ -528,6 +528,7 @@
         "limit",
         "walking",
         "certifying",
+        "stream",
         "link",
         "tick",
         "failed",
@@ -765,6 +766,10 @@
         },
         "walking": {
           "type": "boolean"
+        },
+        "stream": {
+          "description": "the running Stream's filter, or null (host/session/streammode.py Stream.state): target (mm, deg), moving, omega (its bandwidth, rad/s: the page's follow knob, host/rules/streamband.py).",
+          "type": ["object", "null"]
         },
         "recording": {
           "description": "the recording this host runs, or null (host/served/realsessionrec.py state): its name, kind (session or script) and t (s since it began).",

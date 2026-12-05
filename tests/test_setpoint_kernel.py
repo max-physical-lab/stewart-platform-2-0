@@ -57,9 +57,9 @@ class Numpy(StreamFilter):
     def at(self, t):
         dt = 0.0 if self.last is None else min(max(0.0, t - self.last), MAX_DT)
         self.last = t if self.last is None else max(self.last, t)
-        self._refresh(self.last)
-        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))  # (the filter's substeps, setpoint.py at)
-        for _ in range(n):
+        n = max(1, math.ceil(dt * self.omega / streamband.H_MAX - 1e-9))  # (the filter's substeps, setpoint.py at: each refreshes)
+        for k in range(1, n + 1):
+            self._refresh(self.last - dt + k * dt / n)
             self._tick(dt / n)
         if self.braking and not self.moving():
             self.braking = False
