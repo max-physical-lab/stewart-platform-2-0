@@ -17,9 +17,25 @@ from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.rules.rigmap import to_crank
 
 # a script tape written before the header's `meta` (its run keys at the top level, as the tape writer had them)
-LEGACY_HEADER = {"schema": tape.SCHEMA, "run_kind": "script", "channels": SCRIPT_CHANNELS, "machine": "emu", "scale": None, "hz": 200.0,
-                 "fw": 1, "cfg": 2, "git": "abc1234", "calibration_sha": "cafe", "rig": "rig-x", "name": "old1", "label": "old run",
-                 "script": "excite", "params": {"secs": 5.0}, "ended": "done", "script_t0": 52.5}
+LEGACY_HEADER = {
+    "schema": tape.SCHEMA,
+    "run_kind": "script",
+    "channels": SCRIPT_CHANNELS,
+    "machine": "emu",
+    "scale": None,
+    "hz": 200.0,
+    "fw": 1,
+    "cfg": 2,
+    "git": "abc1234",
+    "calibration_sha": "cafe",
+    "rig": "rig-x",
+    "name": "old1",
+    "label": "old run",
+    "script": "excite",
+    "params": {"secs": 5.0},
+    "ended": "done",
+    "script_t0": 52.5,
+}
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "legs_realrun.jsonl.gz"
 
@@ -69,11 +85,21 @@ def _served_run(n: int = 1000):
     t = 50.0 + np.arange(n) * 0.005
     rng = np.random.default_rng(3)
     wave = 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
-    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
-                    {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
-    return RunLog(t, wave, np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
-                  rng.normal(size=n) * 0.001, wave, np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])], health,
-                  frame_truth_t=np.zeros(0), meta={}, exact=True)
+    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+    return RunLog(
+        t,
+        wave,
+        np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
+        np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+        rng.normal(size=n) * 0.001,
+        wave,
+        np.array([50.1, 50.3]),
+        [None, np.array([[10.0, 20.0]])],
+        health,
+        frame_truth_t=np.zeros(0),
+        meta={},
+        exact=True,
+    )
 
 
 def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
@@ -89,8 +115,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     rig = rig_of()
     n = 1000
     run = _served_run(n)
-    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
-            "loop": {"ticks": n}}
+    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
     realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
     res = tape_export.export(tmp_path / "tapes" / "syn1.tape.jsonl.gz", tmp_path / "exported")
@@ -126,12 +151,23 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     run = _served_run()
-    meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
-            "loop": {"ticks": 1000}, "mode": "balance", "stage": "s2", "scale": 0.5, "script_t0": 52.5}
+    meta = {
+        "script": "excite",
+        "params": {"secs": 5.0},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": 1000},
+        "mode": "balance",
+        "stage": "s2",
+        "scale": 0.5,
+        "script_t0": 52.5,
+    }
     realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "meta1.json").read_text())["meta"]
-    before_the_tape = {"script", "params", "machine", "rate", "fw", "cfg", "ended", "loop", "mode", "stage", "scale", "script_t0",
-                       "git", "calibration_sha", "kind", "trim"}
+    before_the_tape = {"script", "params", "machine", "rate", "fw", "cfg", "ended", "loop", "mode", "stage", "scale", "script_t0", "git", "calibration_sha", "kind", "trim"}
     assert before_the_tape <= m.keys() and m["tape"]["schema"] == tape.SCHEMA
     assert (m["mode"], m["stage"], m["scale"], m["script_t0"]) == ("balance", "s2", 0.5, 52.5)
     assert m["sent_mismatch"] == [0, len(run.tick_t)]
@@ -146,11 +182,23 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     p = write_run(tmp_path / "old1.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done")
     res = tape_export.export(p, tmp_path / "runs")
     m = json.loads(Path(res["path"]).read_text())["meta"]
-    assert m == {"calibration_sha": "cafe", "cfg": 2, "ended": "done", "fw": 1, "git": "abc1234", "kind": "script", "loop": {"ticks": 1000},
-                 "machine": "emu", "params": {"secs": 5.0}, "rate": 200.0, "script": "excite", "script_t0": 52.5,
-                 "settle_mm": judge_table()["settle"],
-                 "tape": {"file": "old1.tape.jsonl.gz", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
-                 "trim": [0.0] * 6}
+    assert m == {
+        "calibration_sha": "cafe",
+        "cfg": 2,
+        "ended": "done",
+        "fw": 1,
+        "git": "abc1234",
+        "kind": "script",
+        "loop": {"ticks": 1000},
+        "machine": "emu",
+        "params": {"secs": 5.0},
+        "rate": 200.0,
+        "script": "excite",
+        "script_t0": 52.5,
+        "settle_mm": judge_table()["settle"],
+        "tape": {"file": "old1.tape.jsonl.gz", "schema": tape.SCHEMA, "sha256": hashlib.sha256(p.read_bytes()).hexdigest()},
+        "trim": [0.0] * 6,
+    }
 
 
 def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_path):
@@ -182,9 +230,19 @@ def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypa
     from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    meta = {"script": "excite", "params": {"n": np.int64(3), "w": np.array([1.0, np.nan])}, "machine": "emu", "rate": 200.0, "fw": 1,
-            "cfg": 2, "ended": "done", "loop": {"ticks": np.int64(1000), "late": np.float64("nan")}, "mode": "balance", "stage": "s2",
-            "scale": np.float32(0.5)}
+    meta = {
+        "script": "excite",
+        "params": {"n": np.int64(3), "w": np.array([1.0, np.nan])},
+        "machine": "emu",
+        "rate": 200.0,
+        "fw": 1,
+        "cfg": 2,
+        "ended": "done",
+        "loop": {"ticks": np.int64(1000), "late": np.float64("nan")},
+        "mode": "balance",
+        "stage": "s2",
+        "scale": np.float32(0.5),
+    }
     realrecord.make(_served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "npy1.json").read_text())["meta"]
     assert m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
@@ -198,7 +256,20 @@ def test_unknown_run_kind_refused_with_list(tmp_path):
     t = 1.0 + np.arange(20) * 0.005
     z = np.zeros((20, 6))
     run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
-    p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None,
-                                                  "hz": None}, run, trim=None, loop=None, ended="done")
+    p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None, "hz": None}, run, trim=None, loop=None, ended="done")
     with pytest.raises(ValueError, match="one of \\['legs-run', 'script', 'session'\\]"):
         tape_export.export(p, tmp_path / "out")
+
+
+def test_stream_arrivals_are_tape_events_of_their_own_and_stay_out_of_the_documents_events(tmp_path):
+    """#390: a session recording's stream targets (realrecord.ServedRecording.arrived) are written as `stream_in` events with their link time,
+    ask and target, counted apart on the end line; the document's `meta.events` (the replay page's list) holds the log's lines only."""
+    log = {"t": 52.6, "kind": "mode", "mode": "stream"}
+    arr = [{"t": 52.6 + k / 60, "kind": "stream_in", "ask": 10 + k, "target": [0.1 * k, 0, 0, 0, 0, 0]} for k in range(3)]
+    p = write_run(tmp_path / "s.tape.jsonl.gz", LEGACY_HEADER, _served_run(1000), trim=None, loop={"ticks": 1000}, ended="done", events=[log, *arr])
+    lines = [json.loads(x) for x in gzip.open(p, "rt")]
+    got = [x for x in lines if x.get("type") == "stream_in"]
+    assert [(x["ask"], x["target"][0]) for x in got] == [(10, 0.0), (11, 0.1), (12, 0.2)]
+    assert lines[-1]["log_events"] == 1 and lines[-1]["stream_in"] == 3
+    m = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())["meta"]
+    assert [e["kind"] for e in m["events"]] == ["mode"]

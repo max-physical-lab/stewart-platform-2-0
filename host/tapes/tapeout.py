@@ -16,19 +16,21 @@ import numpy as np
 from core import durable
 from host.tapes.tape import json_safe
 
-LEGS_CHANNELS = {"tick": [
-    {"name": "theta_cmd", "shape": [6], "unit": "deg", "frame": "leg theta"},
-    {"name": "theta_read", "shape": [6], "unit": "deg", "frame": "leg theta"},
-    {"name": "c_deg", "shape": [6], "unit": "deg", "frame": "crank (sent)"},
-    {"name": "r_deg", "shape": [6], "unit": "deg", "frame": "crank (read, raw encoder)"},
-    {"name": "g474_t", "shape": [6], "unit": "s", "frame": "G474 clock"},
-    {"name": "state", "shape": [], "unit": ""},
-    {"name": "drives", "shape": [6], "unit": ""},
-    {"name": "fault", "shape": [], "unit": ""},
-    {"name": "phase", "shape": [], "unit": ""},
-    {"name": "prog", "shape": [], "unit": "s"},
-    {"name": "rate", "shape": [], "unit": ""},
-]}
+LEGS_CHANNELS = {
+    "tick": [
+        {"name": "theta_cmd", "shape": [6], "unit": "deg", "frame": "leg theta"},
+        {"name": "theta_read", "shape": [6], "unit": "deg", "frame": "leg theta"},
+        {"name": "c_deg", "shape": [6], "unit": "deg", "frame": "crank (sent)"},
+        {"name": "r_deg", "shape": [6], "unit": "deg", "frame": "crank (read, raw encoder)"},
+        {"name": "g474_t", "shape": [6], "unit": "s", "frame": "G474 clock"},
+        {"name": "state", "shape": [], "unit": ""},
+        {"name": "drives", "shape": [6], "unit": ""},
+        {"name": "fault", "shape": [], "unit": ""},
+        {"name": "phase", "shape": [], "unit": ""},
+        {"name": "prog", "shape": [], "unit": "s"},
+        {"name": "rate", "shape": [], "unit": ""},
+    ]
+}
 
 SCRIPT_CHANNELS = {
     "tick": [
@@ -39,9 +41,13 @@ SCRIPT_CHANNELS = {
         {"name": "theta", "shape": [], "unit": "s", "frame": "G474 minus host"},
         {"name": "read_q", "shape": [6], "unit": "rad", "frame": "crank (read, raw encoder)"},
     ],
-    "event": {"frame": "camera frame: t_ready, t_exp (sim only), px", "health": "one G474 HEALTH frame: t, core, leg",
-              "sent": "one sent sample of the runner's log: t, q (rad)",
-              "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields"},
+    "event": {
+        "frame": "camera frame: t_ready, t_exp (sim only), px",
+        "health": "one G474 HEALTH frame: t, core, leg",
+        "sent": "one sent sample of the runner's log: t, q (rad)",
+        "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
+        "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg)",
+    },
 }
 
 
@@ -52,8 +58,15 @@ def _row(a) -> list:
 
 
 def _tick(run, i: int) -> dict:
-    return {"kind": "tick", "t": json_safe(run.tick_t[i]), "sent": _row(run.sent[i]), "setpoint": _row(run.setpoint[i]),
-            "stamp": _row(run.stamp[i]), "theta": json_safe(run.theta[i]), "read_q": _row(run.read_q[i])}
+    return {
+        "kind": "tick",
+        "t": json_safe(run.tick_t[i]),
+        "sent": _row(run.sent[i]),
+        "setpoint": _row(run.setpoint[i]),
+        "stamp": _row(run.stamp[i]),
+        "theta": json_safe(run.theta[i]),
+        "read_q": _row(run.read_q[i]),
+    }
 
 
 def _frames(run) -> Iterator[dict]:
@@ -61,8 +74,7 @@ def _frames(run) -> Iterator[dict]:
     for i, t in enumerate(run.frame_t):
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
-        yield {"kind": "event", "type": "frame", "t_ready": json_safe(t), "t_exp": exp,
-               "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)]}
+        yield {"kind": "event", "type": "frame", "t_ready": json_safe(t), "t_exp": exp, "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)]}
 
 
 def _health(run) -> Iterator[dict]:
@@ -70,17 +82,19 @@ def _health(run) -> Iterator[dict]:
     if not h.present:
         return
     for k in range(len(h.t)):
-        yield {"kind": "event", "type": "health", "t": json_safe(h.t[k]), "core": {f: int(v[k]) for f, v in h.core.items()},
-               "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()}}
+        yield {"kind": "event", "type": "health", "t": json_safe(h.t[k]), "core": {f: int(v[k]) for f, v in h.core.items()}, "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()}}
 
 
 def _sent(sent) -> Iterator[dict]:
-    for t, q in ([] if sent is None else sent):
+    for t, q in [] if sent is None else sent:
         yield {"kind": "event", "type": "sent", "t": json_safe(t), "q": _row(q)}
 
 
 def _logs(events) -> Iterator[dict]:
     for ev in [] if events is None else events:
+        if ev["kind"] == "stream_in":  # a stream target as it arrived (host/served/realrecord.py arrived): its own type, not a log line
+            yield {"kind": "event", "type": "stream_in", "t": json_safe(ev["t"]), "ask": ev["ask"], "target": json_safe(ev["target"])}
+            continue
         fields = {k: v for k, v in ev.items() if k not in ("t", "kind")}
         yield {"kind": "event", "type": "log", "t": json_safe(ev["t"]), "what": ev["kind"], "fields": json_safe(json.loads(json.dumps(fields, default=str)))}
 
@@ -91,9 +105,19 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
     Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     path = Path(path)
-    end ={"kind": "end", "ended": ended, "trim": None if trim is None else _row(trim), "loop": loop, "ticks": len(run.tick_t),
-           "frames": len(run.frame_t), "dropped": 0, "sent_samples": None if sent is None else len(sent),  # (null: no sender was tapped)
-           "log_events": None if events is None else len(events), "log_events_dropped": events_dropped}  # (null: no log was tapped)
+    end = {
+        "kind": "end",
+        "ended": ended,
+        "trim": None if trim is None else _row(trim),
+        "loop": loop,
+        "ticks": len(run.tick_t),
+        "frames": len(run.frame_t),
+        "dropped": 0,
+        "sent_samples": None if sent is None else len(sent),  # (null: no sender was tapped)
+        "log_events": None if events is None else sum(e["kind"] != "stream_in" for e in events),
+        "log_events_dropped": events_dropped,  # (null: no log was tapped)
+        "stream_in": None if events is None else sum(e["kind"] == "stream_in" for e in events),
+    }
 
     def body(raw: IO[bytes]) -> None:
         with gzip.GzipFile(fileobj=raw, mode="wb") as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:

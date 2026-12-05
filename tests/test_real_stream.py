@@ -124,7 +124,7 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0], "ask": 7})
     live.session_rec = None
     streamverb.stream(live, 1, {"type": "stream", "target": [0.2, 0, 0, 0, 0, 0], "ask": 8})
-    assert rec.events == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0]}]
+    assert rec.arrivals == [{"t": 12.5, "kind": "stream_in", "ask": 7, "target": [0.1, 0, 0, 0, 0, 0]}] and rec.events == []
 
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
