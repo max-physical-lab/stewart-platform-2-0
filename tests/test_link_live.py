@@ -141,7 +141,7 @@ def test_a_command_the_g474_does_not_process_is_told_apart_from_a_lost_reply(mak
     m = machine(g, link_timeout=2.0).open()
     try:
         g.deaf = True
-        with pytest.raises(Unanswered, match="no reply"):  # (STATUS still flowed: host/served/realsession.py reprobe tells it apart)
+        with pytest.raises(Unanswered, match="no reply.*never processed"):  # (STATUS flowed: realsession.py reprobe tells it apart; the note says which)
             m.power("enable")
         assert "never processed" in m.log.events("no_reply")[0]["note"] and m.link.lost
     finally:

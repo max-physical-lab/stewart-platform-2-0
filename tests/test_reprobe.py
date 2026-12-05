@@ -131,8 +131,9 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
     assert cause_of(e.value) == ("unread", list(range(6)))
 
 
-def test_a_reboot_lost_with_the_link_stays_a_link_error():
-    """The link itself gone during the reboot (a plain LinkError, not Unanswered): the board's silence, cause no_answer, not the legs'."""
+def test_a_reboot_failed_otherwise_stays_a_link_error():
+    """Any other LinkError during the reboot (the link gone under it: realmachine raises Unanswered only while STATUS flowed): the
+    board's silence, cause no_answer, not the legs'."""
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("off",) * 6, fault=FAULT))
 
     def power(action, leg=None):

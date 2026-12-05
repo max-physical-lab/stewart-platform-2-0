@@ -241,7 +241,7 @@ class Session:
                 self.machine.power("reboot", i)
             except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
                 # that dropped under it stays a LinkError (the board's silence, no_answer)
-                raise NotReady(f"{e}: legs {silent} give no read (is the motor power on?)", silent) from e
+                raise NotReady(f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent) from e
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent
 
