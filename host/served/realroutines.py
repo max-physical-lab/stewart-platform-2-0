@@ -33,11 +33,12 @@ from host.base import worker
 from host.routines import generators, model, store
 from host.routines.model import Routine
 from host.safety.accel import A_PLAN
+from host.session.policy import CERTIFY_S
 
 from ..safety import certify
 from . import routinebook
 
-COMPILE_S = 60.0  # s a compile may take before its worker is restarted (a 120 s routine's walk is the longest; measured on felix: docs/process)
+COMPILE_S = CERTIFY_S  # s a compile may take before its worker is restarted: its walk is the walk of a start's certification (the same check), and a 120 s routine's takes ~0.4–1 s per routine second on a loaded oscar (2026-12-06: a 120 s two-component sweep 58 s at load ~7)
 CACHE = 8  # compiled routines kept, for `save`
 _LOG = logging.getLogger("host.served.realroutines")
 
