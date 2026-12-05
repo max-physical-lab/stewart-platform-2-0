@@ -25,7 +25,7 @@ function app() {
     addPass: (fn) => passes.push(fn) };
   return { v, rig: { camera: cam }, parts: { root: { traverse() {} } }, passes };
 }
-// a desk that keeps the window the panel adds and sizes it at once, as the real desk's add() does (win/desk.js setSize)
+// a desk that keeps the window the panel adds and sizes it at once, as the real desk's add() does (web/control/win/desk.js setSize)
 const desks = [];
 function desk() {
   const d = { added: null, add(w) { d.added = w; w.sized('m'); return { root: document.createElement('div') }; } };
