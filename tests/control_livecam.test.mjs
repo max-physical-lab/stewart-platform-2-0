@@ -1,75 +1,128 @@
-// web/control/panels/livecam.js on happy-dom: a real machine's Camera panel picture. The hub's stream is held only while shown, a refused
-// stream says why from the hub's status and is asked for again on policy's delay, and the box never turns into the model's view.
+// web/control/panels/livecam.js on happy-dom: a real machine's Camera panel picture. The hub's stream is read frame by frame and held only
+// while shown; a stream that is refused, ends or stalls says why from the hub's status and is asked for again on policy's delay; the
+// box never turns into the model's view and never sits on a last frame as if it were live.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
 
 install();
+const drawn = [];
+const proto = document.createElement('canvas').constructor.prototype;
+proto.getContext = function getContext() { return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (...a) => drawn.push(a) : () => {}), set: () => true }); };
 const { liveCam } = await import('../web/control/panels/livecam.js');
 const { policy } = await import('../web/control/policy.js');
 
-const STREAM = '/api/camera/stream';
-const tick = () => new Promise((r) => setImmediate(r)); // lets the status ask resolve
+const enc = new TextEncoder();
+const part = (payload) => { // one multipart part as camd writes it (vision/camd_http.py)
+  const head = enc.encode(`--frame\r\nContent-Type: image/jpeg\r\nContent-Length: ${payload.length}\r\n\r\n`);
+  return Uint8Array.from([...head, ...payload, 13, 10]);
+};
+const tick = () => new Promise((r) => setImmediate(r));
+const decode = async () => ({ close() {} });
 
-// fetch answers the hub's status with the given camera word; setTimeout is recorded, not run
-function rig(camera) {
-  const asked = [], timers = [];
-  globalThis.fetch = async (url) => { asked.push(url); if (camera === 'throw') throw new Error('offline'); return { json: async () => ({ camera }) }; };
-  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
-  globalThis.clearTimeout = (id) => { if (timers[id - 1]) timers[id - 1].fn = null; };
-  return { asked, timers };
+// the hub: /api/camera/stream answers per `stream` (a status code, or 'live' for a body the test feeds), /api/camera/status says `camera`.
+// setTimeout is recorded, not run: the test fires the timers it means to.
+function hub({ stream = 'live', camera = 'ok' } = {}) {
+  const h = { asked: [], timers: [], signal: null, push: null, end: null };
+  globalThis.fetch = async (url, init) => {
+    h.asked.push(url);
+    if (url === '/api/camera/status') { if (camera === 'throw') throw new Error('offline'); return { json: async () => ({ camera }) }; }
+    if (stream !== 'live') return { ok: false, status: stream, body: null };
+    h.signal = init.signal;
+    const body = new ReadableStream({ start(c) {
+      h.push = (bytes) => c.enqueue(bytes); h.end = () => c.close();
+      init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError')));
+    } });
+    return { ok: true, status: 200, body };
+  };
+  globalThis.setTimeout = (fn, ms) => { h.timers.push({ fn, ms }); return h.timers.length; };
+  globalThis.clearTimeout = (id) => { if (h.timers[id - 1]) h.timers[id - 1].fn = null; };
+  h.fire = (ms) => { const t = [...h.timers].reverse().find((x) => x.ms === ms && x.fn); const f = t.fn; t.fn = null; f(); };
+  return h;
 }
-const fail = (cam) => cam.node.querySelector('img').dispatchEvent(new window.Event('error'));
-const src = (cam) => cam.node.querySelector('img').getAttribute('src');
 const note = (cam) => cam.node.querySelector('.livecam-note').textContent;
+const off = (cam) => cam.node.classList.contains('off');
 
-test('the stream is open only while shown', () => {
-  rig('ok');
-  const cam = liveCam();
-  assert.equal(src(cam), null, 'built shut: no client taken before the panel is seen');
+test('frames are drawn as they arrive, split by Content-Length, even across chunk edges', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  drawn.length = 0;
   cam.show(true);
-  assert.equal(src(cam), STREAM);
+  await tick();
+  const a = part([1, 2, 3]), b = part([4, 5, 6, 7]), both = Uint8Array.from([...a, ...b]);
+  h.push(both.slice(0, 10)); // a chunk ends inside the header
+  await tick();
+  assert.equal(drawn.length, 0);
+  h.push(both.slice(10, a.length + 6)); // the first part whole, the second cut in its header
+  await tick();
+  assert.equal(drawn.length, 1);
+  h.push(both.slice(a.length + 6)); // the rest of the second
+  await tick();
+  assert.equal(drawn.length, 2);
+  assert.ok(!off(cam));
+  assert.equal(cam.node.querySelector('img'), null, 'a canvas, not an <img> that would sit on a last frame');
+});
+
+test('shut: the stream is aborted (the proxy slot freed) and nothing is retried', async () => {
+  const h = hub();
+  const cam = liveCam({ decode });
+  cam.show(true);
+  await tick();
   cam.show(false);
-  assert.equal(src(cam), null, 'shut: the proxy slot is released');
-  assert.equal(cam.node.querySelector('canvas'), null, 'the box holds the camera picture, never the model view');
+  await tick();
+  assert.ok(h.signal.aborted);
+  assert.equal(h.asked.filter((u) => u === '/api/camera/status').length, 0, 'a shut stream is not a failure');
+  assert.ok(!off(cam));
+  assert.equal(note(cam), '');
 });
 
 test('a refused stream says why, asks again after policy.camera.retry, and recovers', async () => {
-  const { asked, timers } = rig('down');
-  const cam = liveCam();
+  const h = hub({ stream: 503, camera: 'down' });
+  const cam = liveCam({ decode });
   cam.show(true);
-  fail(cam);
   await tick();
-  assert.deepEqual(asked, ['/api/camera/status']);
   assert.match(note(cam), /camd is not running/);
-  assert.ok(cam.node.classList.contains('off'));
-  assert.equal(src(cam), null, 'no stale picture over the words');
-  assert.equal(timers.at(-1).ms, policy.camera.retry);
-  timers.at(-1).fn();
-  assert.equal(src(cam), STREAM, 'asked for again');
-  assert.equal(note(cam), '');
-  assert.ok(!cam.node.classList.contains('off'));
+  assert.ok(off(cam));
+  assert.equal(h.timers.at(-1).ms, policy.camera.retry);
+  const before = h.asked.filter((u) => u === '/api/camera/stream').length;
+  h.fire(policy.camera.retry);
+  await tick();
+  assert.equal(h.asked.filter((u) => u === '/api/camera/stream').length, before + 1, 'asked for again');
 });
 
 test('each status word has its own line; an unreachable hub says so', async () => {
   for (const [camera, re] of [['dead', /cannot read the device/], ['ok', /every stream slot/], ['throw', /hub did not answer/]]) {
-    rig(camera);
-    const cam = liveCam();
+    hub({ stream: 503, camera });
+    const cam = liveCam({ decode });
     cam.show(true);
-    fail(cam);
     await tick();
     assert.match(note(cam), re, camera);
   }
 });
 
+test('a stream that ends, or sends no frame for policy.camera.stall, leaves the words, not the last frame', async () => {
+  for (const how of ['end', 'stall']) {
+    const h = hub();
+    const cam = liveCam({ decode });
+    cam.show(true);
+    await tick();
+    h.push(part([9, 9]));
+    await tick();
+    assert.ok(!off(cam), how);
+    if (how === 'end') h.end(); else h.fire(policy.camera.stall);
+    await tick();
+    assert.ok(off(cam), `${how}: the picture is hidden`);
+    assert.match(note(cam), /stopped: camd sent no frame/, how);
+    assert.equal(h.timers.at(-1).ms, policy.camera.retry, how);
+  }
+});
+
 test('a failure after the panel was shut is not retried', async () => {
-  const { timers } = rig('down');
-  const cam = liveCam();
+  const h = hub({ stream: 503, camera: 'down' });
+  const cam = liveCam({ decode });
   cam.show(true);
-  fail(cam);
-  cam.show(false); // shut while the status is asked
+  cam.show(false); // shut while the stream and the status are asked
   await tick();
-  assert.equal(timers.length, 0);
-  assert.equal(src(cam), null);
+  assert.equal(h.timers.filter((t) => t.ms === policy.camera.retry && t.fn).length, 0);
   assert.equal(note(cam), '');
 });

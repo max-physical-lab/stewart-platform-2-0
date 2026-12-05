@@ -25,7 +25,7 @@
 .vpose, .vcranks { height: var(--stack-h, auto); }
 .dot { background: var(--dot-ink, transparent); }
 .now .ring .word { font-size: var(--word-size, var(--text-data)); }
-.eyeview, .livecam-box:not(.off) { aspect-ratio: var(--aspect, auto); }
+.eyeview { aspect-ratio: var(--aspect, auto); }
 .ramp { background: var(--ramp, transparent); }
 .heat-legend.off { visibility: hidden; }
 .heat-legend .ticks span { left: var(--tick-x, auto); }

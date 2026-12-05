@@ -107,10 +107,10 @@
 .win table.grid { margin-top: var(--space-2); }
 
 /* Camera */
-.cam canvas, .cam .livecam { width: 100%; display: block; border-radius: var(--radius-chip); }
+.cam canvas { width: 100%; display: block; border-radius: var(--radius-chip); }
 .livecam-box { display: grid; border-radius: var(--radius-chip); }
 .livecam-box.off { min-height: 6rem; place-items: center; }
-.livecam-box.off .livecam { display: none; }
+.livecam-box.off canvas { display: none; }
 .livecam-note { padding: var(--space-3); text-align: center; color: var(--panel-muted); font-size: var(--text-micro); }
 .livecam-note:empty { display: none; }
 .cam .muted { color: var(--panel-muted); }

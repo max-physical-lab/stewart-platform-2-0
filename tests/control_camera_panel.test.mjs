@@ -30,16 +30,23 @@ function desk() {
   const d = { added: null, add(w) { d.added = w; return { root: document.createElement('div') }; } };
   return d;
 }
-const img = (w) => w.body[0].querySelector('img');
+// the hub: a stream that never sends; the panel's requests and whether the last one is still open are what the test reads
+const asked = [];
+let signal = null;
+globalThis.fetch = async (url, init) => {
+  asked.push(url); signal = init?.signal ?? null;
+  return { ok: true, status: 200, body: new ReadableStream({ start(c) { init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
+};
+const held = () => asked.length > 0 && signal && !signal.aborted;
 
 test('a real machine shows the camera stream and builds no model view', () => {
   const a = app(), d = desk();
   cameraPanel(d, a, 'real');
   assert.equal(a.passes.length, 0, 'no render pass of the scene on the real machine');
   assert.ok(d.added.body[0].classList.contains('livecam-box'));
-  assert.equal(img(d.added).getAttribute('src'), null, 'no slot taken before the panel is seen');
+  assert.deepEqual(asked, [], 'no slot taken before the panel is seen');
   seen.fn([{ isIntersecting: true }]); // a browser's observer reports once on observe()
-  assert.equal(img(d.added).getAttribute('src'), '/api/camera/stream');
+  assert.deepEqual(asked, ['/api/camera/stream']);
   assert.match(d.added.end[0].textContent, /DECXIN/, 'titled with the camera model');
 });
 
@@ -55,14 +62,16 @@ test('the sim and the emulator show the model view', () => {
 test('the real stream is held only while the panel is open and on screen', () => {
   const d = desk();
   cameraPanel(d, app(), 'real');
-  const src = () => img(d.added).getAttribute('src');
-  d.added.sized('c');
-  assert.equal(src(), null, 'collapsed: the slot is freed');
-  d.added.sized('m');
-  assert.equal(src(), '/api/camera/stream');
-  seen.fn([{ isIntersecting: false }]);
-  assert.equal(src(), null, 'scrolled away: the slot is freed');
+  asked.length = 0;
   seen.fn([{ isIntersecting: true }]);
-  assert.equal(src(), '/api/camera/stream');
+  assert.ok(held());
+  d.added.sized('c');
+  assert.ok(!held(), 'collapsed: the slot is freed');
+  d.added.sized('m');
+  assert.ok(held());
+  seen.fn([{ isIntersecting: false }]);
+  assert.ok(!held(), 'scrolled away: the slot is freed');
+  seen.fn([{ isIntersecting: true }]);
+  assert.ok(held());
   assert.equal(seen.node, d.added.body[0], 'the visibility of the picture itself is watched');
 });

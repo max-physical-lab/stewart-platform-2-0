@@ -1,53 +1,106 @@
 // The Camera panel's picture on a real machine: what the camera under the cover really sees, the hub's MJPEG proxy of camd
 // (host/camera/camproxy.py: /api/camera/stream, grey 640x480, camd's 5 fps cap), in place of the model's view (eyeview.js).
-// Nothing is drawn over it and no offset is applied: the picture is the camera's own. When the camera cannot be had the box
-// says why (camd not running, the device lost, every client slot taken) and asks again; it never falls back to the model's
-// view, which would pass for the real one. The stream is held only while shown (the proxy gives 2 clients, camd 3).
-import { setVar } from '../style.js';
+// Nothing is drawn over it and no offset is applied: the picture is the camera's own. The stream is read here, frame by frame
+// (multipart/x-mixed-replace, each part with its Content-Length), not given to an <img>: an <img> says nothing when the stream
+// ends or stalls and would sit on the last frame as if it were live. A stream that is refused, ends, or sends no frame for
+// policy.camera.stall ms leaves the box saying why (camd not running, the device lost, every client slot taken, stopped) and is
+// asked for again every policy.camera.retry ms; it never falls back to the model's view, which would pass for the real one.
+// The stream is held only while shown (the proxy gives 2 clients, camd 3).
 import { policy } from '../policy.js';
 import { el, put } from '../ui.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status';
-const SHAPE = '640 / 480'; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
+const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
 const WORDS = {
   down: 'camera offline: camd is not running (felix: deploy/camd.command, in Terminal)',
   dead: 'camera lost: camd cannot read the device',
-  ok: 'camera busy: every stream slot is taken (another page, the Calibrate vision card)',
 };
+const CRLF2 = [13, 10, 13, 10];
 
-// the words for a refused stream, from the hub's status (asked once per refusal, never polled)
-async function why() {
+// the index of the first CRLFCRLF in bytes, or -1
+function headerEnd(bytes) {
+  for (let i = 0; i + 3 < bytes.length; i++) if (CRLF2.every((c, k) => bytes[i + k] === c)) return i;
+  return -1;
+}
+
+// body (a ReadableStream of multipart parts) -> each part's payload (a Uint8Array); returns when the stream ends
+async function* parts(body) {
+  const reader = body.getReader(), head = new TextDecoder();
+  let buf = new Uint8Array(0);
+  for (;;) {
+    for (;;) { // every whole part in the buffer
+      const end = headerEnd(buf);
+      if (end < 0) break;
+      const len = Number(/content-length:\s*(\d+)/i.exec(head.decode(buf.subarray(0, end)))?.[1]);
+      if (!(len > 0)) throw new Error('a stream part with no Content-Length');
+      if (buf.length < end + 4 + len) break;
+      yield buf.slice(end + 4, end + 4 + len);
+      buf = buf.slice(end + 4 + len);
+    }
+    const { done, value } = await reader.read();
+    if (done) return;
+    const next = new Uint8Array(buf.length + value.length);
+    next.set(buf);
+    next.set(value, buf.length);
+    buf = next;
+  }
+}
+
+// the words for a stream that did not run, from the hub's status (asked once per failure, never polled): `refused` is the hub's answer
+// to the request itself, otherwise a stream that began and then ended or stalled
+async function why(refused) {
   try {
     const s = await (await fetch(STATUS)).json();
-    return WORDS[s?.camera] ?? `camera unavailable (${s?.camera ?? 'no status'})`;
+    if (s?.camera !== 'ok') return WORDS[s?.camera] ?? `camera unavailable (${s?.camera ?? 'no status'})`;
+    return refused ? 'camera busy: every stream slot is taken (another page, the Calibrate vision card)'
+      : 'camera stream stopped: camd sent no frame';
   } catch {
     return 'camera unreachable: the hub did not answer';
   }
 }
 
-// -> {node, show(on)}: the stream is open only while on
-export function liveCam() {
-  const img = el('img', { class: 'livecam', alt: 'the real camera' });
+// -> {node, show(on)}: the stream is open only while on. decode(jpeg Blob) -> a drawable with close(): the browser's createImageBitmap
+export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
+  const canvas = el('canvas', { class: 'livecam' });
+  [canvas.width, canvas.height] = SIZE;
+  const ctx = canvas.getContext('2d', { alpha: false });
   const note = el('div', { class: 'livecam-note' }, '');
-  const node = setVar(el('div', { class: 'livecam-box' }, img, note), '--aspect', SHAPE);
-  let on = false, timer = null;
-  const release = () => { clearTimeout(timer); timer = null; img.removeAttribute('src'); };
-  const open = () => { node.classList.remove('off'); put(note, ''); img.setAttribute('src', STREAM); };
-  img.addEventListener('error', async () => {
-    if (!on) return;
-    release();
+  const node = el('div', { class: 'livecam-box' }, canvas, note);
+  let run = null, retry = null; // the stream being read (its AbortController), the timer of the next ask
+  const stop = () => { clearTimeout(retry); retry = null; run?.abort(); run = null; };
+  async function open() {
+    const ctl = new AbortController();
+    run = ctl;
+    let stall = null;
+    const watch = () => { clearTimeout(stall); stall = setTimeout(() => ctl.abort(), policy.camera.stall); };
+    let refused = false;
+    try {
+      watch();
+      const r = await fetch(STREAM, { signal: ctl.signal });
+      if (!r.ok || !r.body) { refused = true; throw new Error(`stream ${r.status}`); }
+      for await (const jpeg of parts(r.body)) {
+        const pic = await decode(new Blob([jpeg], { type: 'image/jpeg' }));
+        if (run !== ctl) { pic.close?.(); return; }
+        ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
+        pic.close?.();
+        node.classList.remove('off');
+        put(note, '');
+        watch();
+      }
+    } catch { /* the words below say what happened */ }
+    clearTimeout(stall);
+    if (run !== ctl) return; // shut (or shut and opened again) meanwhile
     node.classList.add('off');
-    const words = await why();
-    if (!on) return; // shut while the status was asked
+    const words = await why(refused);
+    if (run !== ctl) return;
     put(note, words);
-    timer = setTimeout(open, policy.camera.retry);
-  });
+    retry = setTimeout(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
+  }
   return {
     node,
-    show(next) {
-      if (next === on) return;
-      on = next;
-      release();
+    show(on) {
+      if (on === (run !== null)) return;
+      stop();
       if (on) open(); else { node.classList.remove('off'); put(note, ''); }
     },
   };
