@@ -133,7 +133,7 @@ def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, ever
     from vision.camd import OUT  # lazy: the daemon's module (cv2)
 
     run = RunLog.from_tape(Path(row["tape"]))
-    reads = [run.reads(i) for i in range(6)]
+    reads = [run.host_reads(i) for i in range(6)]  # (the hub's frame: its judge's, Follow's)
     t0, t1 = max(r[0][0] for r in reads), min(r[0][-1] for r in reads)
     t = np.arange(t0, t1, 0.002)
     q = np.column_stack([np.interp(t, *r) for r in reads])

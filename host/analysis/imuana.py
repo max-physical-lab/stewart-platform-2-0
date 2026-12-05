@@ -63,7 +63,7 @@ def tape_motion(ik, path: Path) -> D.Motion:
     from host.tapes.runlog import RunLog  # lazy: the tape reader
 
     run = RunLog.from_tape(path)
-    reads = [run.reads(i) for i in range(6)]
+    reads = [run.host_reads(i) for i in range(6)]  # (the hub's frame: the FK's)
     t0, t1 = max(r[0][0] for r in reads), min(r[0][-1] for r in reads)
     t = np.arange(t0, t1, GRID)
     q = np.column_stack([np.interp(t, *r) for r in reads])

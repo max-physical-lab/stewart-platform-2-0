@@ -21,13 +21,23 @@ def _run(health_present=True, truth=None) -> RunLog:
     theta = rng.normal(size=n)
     theta[5] = np.nan
     if health_present:
-        h = Health(True, np.array([100.2, 100.4]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
-                   {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+        h = Health(True, np.array([100.2, 100.4]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
     else:
         h = Health.absent()
-    return RunLog(t, rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), rng.normal(size=(n, 6)), theta, read_q,
-               np.array([100.1, 100.3, 100.5]), [np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[5.0, 6.0], [np.nan, np.nan]])], h,  # board corners at their ids, NaN unseen (a3ff067c)
-               frame_truth_t=truth if truth is not None else np.zeros(0), meta={"a": 1}, exact=True)
+    return RunLog(
+        t,
+        rng.normal(size=(n, 6)),
+        rng.normal(size=(n, 6)),
+        rng.normal(size=(n, 6)),
+        theta,
+        read_q,
+        np.array([100.1, 100.3, 100.5]),
+        [np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[5.0, 6.0], [np.nan, np.nan]])],
+        h,  # board corners at their ids, NaN unseen (a3ff067c)
+        frame_truth_t=truth if truth is not None else np.zeros(0),
+        meta={"a": 1},
+        exact=True,
+    )
 
 
 def _same(a: RunLog, b: RunLog) -> None:
@@ -88,12 +98,21 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
     t = 50.0 + np.arange(n) * 0.005
     home = np.zeros(6)
     rng = np.random.default_rng(3)
-    run = RunLog(t, home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
-              np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], rng.normal(size=n) * 0.001,
-              home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])],
-              Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
-    meta = {"script": "excite", "params": {}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done",
-            "loop": {"ticks": n}}
+    run = RunLog(
+        t,
+        home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)),
+        np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
+        np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+        rng.normal(size=n) * 0.001,
+        home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)),
+        np.array([50.1, 50.3]),
+        [None, np.array([[10.0, 20.0]])],
+        Health.absent(),
+        frame_truth_t=np.zeros(0),
+        meta={},
+        exact=True,
+    )
+    meta = {"script": "excite", "params": {}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done", "loop": {"ticks": n}}
     out = realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     tp = tmp_path / "tapes" / "syn1.tape.jsonl.gz"
     samples = out["samples"]
@@ -103,3 +122,18 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
     again = tape_export.script_document(rig, RunLog.from_tape(tp), None, "syn1", "synthetic", doc["meta"])
     assert json.loads(json.dumps(again)) == json.loads(json.dumps(doc))  # the whole document, as the page reads it
     assert json.loads((tmp_path / "runs" / "index.json").read_text())[0]["name"] == "syn1"
+
+
+def test_the_host_frame_reads_add_the_tapes_trim(tmp_path):
+    """The hub's crank angles are the reads plus its trim (host/session/host.py tick): RunLog.host_reads gives them from the tape's end trim,
+    the frame the analyses (camtrack, imuana) compare with the hub's (12-05 follow-1205c: without it the camera read 3-11° off per leg, the trim)."""
+    run = _run()
+    trim = np.radians([5.7, -3.2, -2.5, 10.9, 9.6, 3.4])
+    back = RunLog.from_tape(write_run(tmp_path / "r.tape.jsonl.gz", HDR, run, trim=trim, loop=None, ended="done"))
+    assert back.trim is not None and np.allclose(back.trim, trim)
+    for leg in range(6):
+        t, q = back.reads(leg)
+        th, qh = back.host_reads(leg)
+        assert np.array_equal(t, th, equal_nan=True) and np.allclose(qh, q + trim[leg], equal_nan=True)
+    none = RunLog.from_tape(write_run(tmp_path / "n.tape.jsonl.gz", HDR, run, trim=None, loop=None, ended="done"))
+    assert none.trim is None and np.array_equal(none.host_reads(0)[1], none.reads(0)[1], equal_nan=True)

@@ -68,6 +68,13 @@ class RunLog:
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
     sent_log: list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
+    trim: np.ndarray | None = None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
+
+    def host_reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
+        """`reads` in the host's frame (read_q + trim: what the hub drives, judges and shows; host/session/host.py tick). The trim is the run's
+        end one: a trim that moved during the run (vision Follow's increments, ≤ a few tenths of a degree) is not on the tape."""
+        t, q = self.reads(leg)
+        return t, q + (0.0 if self.trim is None else float(self.trim[leg]))
 
     @property
     def read_t(self) -> np.ndarray:
@@ -168,6 +175,7 @@ class RunLog:
             meta={k: v for k, v in rec.header.items() if k != "kind"},
             exact=True,
             sent_log=sent or None,
+            trim=_trim(rec.end),
         )
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
@@ -226,3 +234,9 @@ class Recorder:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
         return RunLog(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames], health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)
+
+
+def _trim(end: dict | None) -> np.ndarray | None:
+    """A tape end line's trim (crank rad; a null entry NaN), None when it kept none."""
+    got = (end or {}).get("trim")
+    return None if got is None else np.array([np.nan if c is None else c for c in got], float)
