@@ -8,7 +8,7 @@ from tests.test_repo_rules import IMPORT, ROOT, agent_page_closure, hwc_web, inp
 
 SENDS = re.compile(r"\.send\(|\bfetch\(|\bXMLHttpRequest\b|\bsendBeacon\b|\bEventSource\b")
 SOCKET = re.compile(r"new WebSocket\(([^;]*)\);")
-URL = "`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/monitor`"  # the one socket, as main.js opens it
+URL = "`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/monitor`"  # the one socket, as web/monitor/main.js opens it
 SHARED_3D = ROOT / "web/shared/boot.js"  # the 3D stack, every page's (tests/test_repo_rules.py: shared modules take no input)
 
 
@@ -23,7 +23,9 @@ def page_modules(hwc: Path) -> list[Path]:
 def test_monitor_page_sends_nothing() -> None:
     """The monitor page (web/index.html, web/monitor/): read-only toward the machine. Its only input is its own on/off toggle; it opens
     one socket, /ws/monitor (host/tools/monitorfeed.py drops what a page sends there and sends nothing upstream), sends on none, fetches
-    nothing, and loads no other page's module (web/control's commands, web/replay; hwc's operator/, replay/)."""
+    nothing, and loads no other page's module (web/control's commands, web/replay; hwc's operator/, replay/). Its scan stops at the 3D stack
+    (web/shared/boot.js and what it loads, every page's): that asks only the hub serving the page (rig, /api/inspect's queries), never
+    the real one; the one way to the real hub is the relay, which sends it nothing (tests/test_monitorfeed.py)."""
     assert SENDS.search("ws.send(x)") and SENDS.search("await fetch('/api')") and not SENDS.search("sendStatus(); fetched")
     hwc = hwc_web()
     own = page_modules(hwc)

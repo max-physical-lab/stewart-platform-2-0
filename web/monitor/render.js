@@ -97,13 +97,14 @@ function factsSection() {
 // the states' definitions (hello.boardStates), by layer: drawn once per table
 function defsSection() {
   const node = h('section', { class: 'defs' });
-  let drawn = null;
+  let drawn = null; // the table drawn, by content: a reconnect's equal hello leaves the open definitions open
   const entry = ([, s]) => [h('dt', { 'data-tone': s.tone }, s.title), h('dd', {}, s.means, s.next ? h('span', { class: 'dnext' }, ` Next: ${s.next}.`) : '')];
   return {
     node,
     paint(table) {
-      if (!table || table === drawn) return;
-      drawn = table;
+      const key = table && JSON.stringify(table);
+      if (!key || key === drawn) return;
+      drawn = key;
       const byLayer = table.layers.map((layer) => h('div', { class: 'dgroup' }, h('h3', {}, layer),
         h('dl', {}, ...Object.entries(table.states).filter(([, s]) => s.layer === layer).flatMap(entry))));
       node.replaceChildren(h('details', {}, h('summary', {}, 'What each state means'), ...byLayer));

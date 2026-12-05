@@ -80,4 +80,8 @@ test('the page paints the state, the ladder, the legs and the definitions, and t
   assert.equal(root.querySelectorAll('button, input, select, textarea').length, 0);
   page.paint(monitorView({ feed: { ...LIVE, on: false }, hello: HELLO, frame: null, age: Infinity }), TABLE);
   assert.equal(root.querySelector('.state-title').textContent, FEED.off.title);
+  // the definitions stay open across a reconnect's equal hello (drawn by content, not by object)
+  root.querySelector('.defs details').open = true;
+  page.paint(monitorView({ feed: LIVE, hello: HELLO, frame: null, age: Infinity }), structuredClone(TABLE));
+  assert.equal(root.querySelector('.defs details').open, true);
 });
