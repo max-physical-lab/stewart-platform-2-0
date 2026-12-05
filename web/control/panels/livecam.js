@@ -7,7 +7,8 @@
 // asked for again every policy.camera.retry ms; it never falls back to the model's view, which would pass for the real one.
 // The stream is held only while shown (the proxy gives 2 clients, camd 3).
 import { policy } from '../policy.js';
-import { el, put } from '../ui.js';
+import { el } from '../ui.js';
+import { stateWord } from '../notice/index.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status';
 const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
@@ -79,12 +80,12 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
       const r = await fetch(STREAM, { signal: ctl.signal });
       if (!r.ok || !r.body) { refused = true; throw new Error(`stream ${r.status}`); }
       for await (const jpeg of parts(r.body)) {
-        const pic = await decode(new Blob([jpeg], { type: 'image/jpeg' }));
+        const pic = await decode(new Blob([jpeg]));
         if (run !== ctl) { pic.close?.(); return; }
         ctx.drawImage(pic, 0, 0, canvas.width, canvas.height);
         pic.close?.();
         node.classList.remove('off');
-        put(note, '');
+        stateWord(note, '');
         watch();
       }
     } catch { /* the words below say what happened */ }
@@ -93,7 +94,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     node.classList.add('off');
     const words = await why(refused);
     if (run !== ctl) return;
-    put(note, words);
+    stateWord(note, words);
     retry = setTimeout(() => { if (run === ctl) { run = null; open(); } }, policy.camera.retry);
   }
   return {
@@ -101,7 +102,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     show(on) {
       if (on === (run !== null)) return;
       stop();
-      if (on) open(); else { node.classList.remove('off'); put(note, ''); }
+      if (on) open(); else { node.classList.remove('off'); stateWord(note, ''); }
     },
   };
 }
