@@ -933,7 +933,7 @@
     "widget": null,
     "cli": "routines compile GEN --params FILE",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "stop": false,
     "power": "any",

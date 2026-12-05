@@ -13,6 +13,7 @@ ROWS: tuple[Verb, ...] = (
         "routines",
         "compile",
         lease="free",
+        paused_ok=True,  # a plan drives nothing: it is asked at each pause in editing, paused or not
         args=args("gen:str@ params:json req?:int"),
         cli="routines compile GEN --params FILE",
         summary="compile a generator's parameters (an object: --params FILE) to a routine and judge it about home (the motion space, the crank's speed and acceleration at amp 1); answered later, "

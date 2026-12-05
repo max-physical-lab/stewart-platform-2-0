@@ -23,8 +23,8 @@ export const ALLOW = {
       why: "the TIME row's div: a text node, not a kit control; its title explains the time ratio and the hatched past-max range" },
   ],
   "web/control/hubswitch.js": [
-    { kind: "title write", text: "s.a.title = !h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine`\n        : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`",
-      why: "the hub switch's <a>: a link, not a kit control (retitle takes a Lockable); its title is the hub's state" },
+    { kind: "title write", text: "s.a.title = how.title(h, v)",
+      why: "the hub pickers' <a> (paintHubs, shared by the switcher and the routines page): a link, not a kit control (retitle takes a Lockable); its title is the hub's state" },
   ],
   "web/control/inspect.js": [
     { kind: "title write", text: "legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`",

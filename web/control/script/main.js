@@ -22,7 +22,7 @@ const gate = createGate(() => { const s = store.get(); return { up: s.link, paus
 const say = inlineNote(1);
 say.root.classList.add('rsay');
 
-const app = { link: null, editor: null }; // the line (made below) and the editor (made at the first hello that has generators)
+const app = { link: null, editor: null, gens: '' }; // the line (made below) and the editor (made at the first hello that has generators)
 const send = (m, o) => app.link.send(m, o);
 const refuse = (r) => say.set(r.message, 'bad');
 
@@ -37,8 +37,8 @@ store.subscribe(gateFacts, lock);
 // the page's refusal path (web/control/proto/cmd.js: a command with no handler of its own): the ask it names ends, and the words are said on the page's line
 // (a refusal the host sent, or one this page shaped before sending: both come here)
 function refused(r) {
-  inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? ''));
-  if (r.re === 'routines' && r.action === 'compile') plan.refusal(String(r.message ?? ''));
+  const ended = inflight.refuse(r.re, r.action, { leg: r.leg }, r.ask, String(r.message ?? ''));
+  if (ended && r.re === 'routines' && r.action === 'compile') plan.refusal(String(r.message ?? '')); // (only the live ask's: an older ask's late refusal must not fail the newer compile)
   say.set(String(r.message ?? ''), 'bad');
 }
 cmd.setRefusalSink(refused);
@@ -55,7 +55,9 @@ function onHello(m) {
   if (ok) intro.clear(); else intro.set('this hub has no routines (an older build, or the crank-level rig): there is nothing to plan here', 'warn');
   main.hidden = !ok;
   if (!ok) return;
-  if (!app.editor) {
+  const key = JSON.stringify(m.generators);
+  if (!app.editor || app.gens !== key) { // the first hello, or a host of another build: the forms are that host's schema
+    app.gens = key;
     app.editor = makeEditor({ generators: m.generators, plan, send, gate, say });
     editorSlot.replaceChildren(app.editor.root);
   }

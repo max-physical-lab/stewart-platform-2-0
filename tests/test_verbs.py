@@ -101,6 +101,7 @@ def test_derived_policy_equals_previous_except_listed():
             ("rec", "end"),
             ("runs", "list"),
             ("routines", "get"),
+            ("routines", "compile"),
         }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)
