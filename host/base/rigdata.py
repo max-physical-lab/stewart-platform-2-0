@@ -25,8 +25,8 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 # The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/cranklevel/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
-# A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.4: the user's, 2026-12-07 (0.5 felt abrupt on the real machine).
-WAY_SPEED = 0.4
+# A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
+WAY_SPEED = 0.25
 RUN_PEAK = 600.0  # deg/s: chosen, no derivation (the physical candidate is the drive's rpm_max x RPM / N, host/rules/plan.py; not applied)
 TRIM_PEAK = 60.0
 TRAJ_TH_MAX = 100.0
