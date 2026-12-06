@@ -325,7 +325,7 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     vc.follow.on = True
     vc.start()
     try:
-        until(lambda: held)
+        until(lambda: held and not vc.follow.on)  # (the stream thread holds, then turns Follow off: waited for both)
         assert "legs [2] slipped" in held[0] and live.session.machine.zeros_unverified == held[0] and not vc.follow.on
         assert len(vc.rows) == 0 and vc.snapshot()["slip"]["legs"] == [2]
         time.sleep(0.1)
