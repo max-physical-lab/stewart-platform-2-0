@@ -24,8 +24,9 @@ def _live(kind: str, paused: bool = False):
     out: list = []
     lease = Lease(policy_for(kind), clock=Clock())
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
-    return SimpleNamespace(_out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind),
-                           rig_kind="platform", policy=policy_for(kind), session=SimpleNamespace(clock=LinkClock())), out
+    return SimpleNamespace(
+        _out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind), rig_kind="platform", policy=policy_for(kind), session=SimpleNamespace(clock=LinkClock())
+    ), out
 
 
 def _admit(kind):
@@ -52,7 +53,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
     assert admit(live, {"type": "stopScript"}, 8) is True
     assert admit(live, {"type": "power", "action": "release"}, 8) is False  # Release: the holder's (guarded on every kind)
     assert admit(live, {"type": "claim", "who": "bench script " * 9}, 7) == "claimed"
-    assert leasing.lease_frame(live) == {"holder": 7, "who": ("bench script " * 9)[:leasing.WHO_MAX], "ttl": LEASE}
+    assert leasing.lease_frame(live) == {"holder": 7, "who": ("bench script " * 9)[: leasing.WHO_MAX], "ttl": LEASE}
     assert "(bench script" in leasing.not_leading(live, mode)
 
 
@@ -71,9 +72,16 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
 def test_gui_role_needs_its_own_origin_or_a_sibling_hubs():
     lease = Lease(policy_for("real"))
     seen, live = leasing.on_page(lease), SimpleNamespace(lease=lease)
-    for page, req, role in ((1, _req("gui"), "gui"), (2, _req("gui", origin=None), "agent"), (3, _req("gui", origin="http://evil:1"), "agent"),
-                            (4, _req(None), "agent"), (5, _req("agent"), "agent"), (6, _req("gui", origin="http://h:8731"), "gui"),
-                            (7, _req("gui", origin="http://h:9999"), "agent"), (8, _req("gui", origin="http://other:8731"), "agent")):
+    for page, req, role in (
+        (1, _req("gui"), "gui"),
+        (2, _req("gui", origin=None), "agent"),
+        (3, _req("gui", origin="http://evil:1"), "agent"),
+        (4, _req(None), "agent"),
+        (5, _req("agent"), "agent"),
+        (6, _req("gui", origin="http://h:8731"), "gui"),
+        (7, _req("gui", origin="http://h:9999"), "agent"),
+        (8, _req("gui", origin="http://other:8731"), "agent"),
+    ):
         seen(page, req)
         assert leasing.role(live, page) == role, page
     seen(1, None)  # left
@@ -91,5 +99,3 @@ def test_take_is_a_persons_and_hands_the_lease_over():
         leasing.on_page(live.lease)(8, _req("gui"))
         assert admit(live, take, 8) == "claimed" and live.lease.holder == 8 and leasing.who(live, 8) == "max"
         assert admit(live, {"type": "claim", "action": "grab"}, 8) is False and "no action" in out[-1]["message"]
-
-

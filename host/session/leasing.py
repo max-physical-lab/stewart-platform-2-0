@@ -33,6 +33,7 @@ def _info(lease: Lease | None, page) -> dict:
 
 def on_page(lease: Lease):
     """hwc Config.on_page for this lease: a page joined (its request) or left (None)."""
+
     def seen(page: int, request: Any) -> None:
         pages = _PAGES.setdefault(lease, {})
         if request is None:
@@ -40,11 +41,12 @@ def on_page(lease: Lease):
             return
         own = request.app[ALLOW].own(request)
         pages[page] = {"role": "gui" if request.query.get("role") == "gui" and own else "agent", "who": None}
+
     return seen
 
 
 def role(live, page) -> str:
-    """"gui" or "agent" (a page this module never saw: an agent)."""
+    """ "gui" or "agent" (a page this module never saw: an agent)."""
     return _info(live.lease, page).get("role", "agent")
 
 
