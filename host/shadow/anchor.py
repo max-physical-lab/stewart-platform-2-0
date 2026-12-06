@@ -4,7 +4,7 @@ driven there the way the real one would be: its tape host sends, instead of the 
 encoder reading to the real one's (PULL_S) and holds it (HOLD_S), through the machine's send only. Encoder frame
 throughout: what goes down the wire. The plant's clock runs PULL_S + HOLD_S while the link's stands still (the engine adds
 that to its shift). When: every `every` s (`window`), or only at the start, after `lost` and power changes (`free`); the real
-machine on and still (all legs' |q̇| < STILL), deferred at most DEFER s, then forced (marked `moving`)."""
+machine on and still (all legs' |q̇| < STILL), deferred at most DEFER s, then forced."""
 
 from __future__ import annotations
 
@@ -38,7 +38,6 @@ class Anchors:
         self.mode, self.every = mode, every
         self.asked: float | None = None  # link s an anchor was asked at (None: none asked)
         self.last: float | None = None  # link s of the last anchor
-        self.moving = False  # the last one was forced on a moving machine
         self.why: str | None = None
 
     def want(self, t: float, why: str) -> None:
@@ -52,12 +51,9 @@ class Anchors:
         if self.asked is None:
             return False
         if still or t - self.asked >= DEFER:
-            self.moving, self.asked, self.last = not still, None, t
+            self.asked, self.last = None, t
             return True
         return False
 
     def settling(self, t: float) -> bool:
         return self.last is not None and t - self.last < SETTLE_S
-
-    def block(self, t: float) -> dict | None:
-        return None if self.last is None else {"t": self.last, "age_s": t - self.last, "mode": self.mode, "moving": self.moving}

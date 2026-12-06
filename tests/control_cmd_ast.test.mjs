@@ -356,7 +356,7 @@ test('a literal JSON text, a folded JSON text that spells no key, and a destruct
 test('the premise of the verbmsg allowance: the host verb table declares no arg named type or action (verb_rows.json and verbtable.py)', () => {
   const declared = [];
   for (const r of JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'))) declared.push(...Object.keys(r.args ?? {}));
-  const table = readFileSync(new URL('../host/contract/verbtable.py', import.meta.url), 'utf8');
+  const table = ['verbtable.py', 'calrows.py'].map((f) => readFileSync(new URL(`../host/contract/${f}`, import.meta.url), 'utf8')).join('\n');
   for (const m of table.matchAll(/args\(\s*"([^"]*)"\s*\)/g)) {
     for (const tok of m[1].split(/\s+/).filter(Boolean)) declared.push(tok.split(':')[0].replace(/\?$/, '')); // name?:type[bounds]
   }

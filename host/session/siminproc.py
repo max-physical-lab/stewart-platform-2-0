@@ -32,8 +32,7 @@ class Sim:
 
 
 def make_plant(ball, fit: dict | None, **kw):
-    """The sim hub's plant: nominal for fit None, else Plant with the calibration's servo fit and inertia (host/shadow/plantver.py
-    fit_from_calibration reads the fit)."""
+    """The sim hub's plant: nominal for fit None, else Plant with the fit's servo and inertia."""
     from plant.plant import Plant  # MuJoCo: loaded by whoever assembles one, not at this module's import
     from plant.whatif import set_j0
 
@@ -45,11 +44,25 @@ def make_plant(ball, fit: dict | None, **kw):
     return p
 
 
-def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = None, booted: bool = True,
-             rate: float = HOST_HZ, belief: str = "lagged", sensor=None, *, plant: Plant | None = None,
-             level: tuple | None = None, events=(), usb: bool = True, zero=None, cam_off=None, host_cal=None,
-             keep: int | None = KEEP) -> Sim:
-    """`fit`: a refit drive and inertia ({servo, j0}: host/shadow/plantver.py plant), None nominal. `booted`: on at pose 0; else powered
+def assemble(
+    rng: np.random.Generator,
+    ball: str = "golf",
+    fit: dict | None = None,
+    booted: bool = True,
+    rate: float = HOST_HZ,
+    belief: str = "lagged",
+    sensor=None,
+    *,
+    plant: Plant | None = None,
+    level: tuple | None = None,
+    events=(),
+    usb: bool = True,
+    zero=None,
+    cam_off=None,
+    host_cal=None,
+    keep: int | None = KEEP,
+) -> Sim:
+    """`fit`: a refit drive and inertia ({servo, j0}), None nominal. `booted`: on at pose 0; else powered
     up off where it lies (configured: CONFIG, the homing turns).
     `plant`: a plant the caller built (its magnets and clocks are its own; `ball` and `fit` unused), not yet stepped if booted.
     `level`: (roll, pitch) deg, pose 0's hidden mis-level, before the boot (host/emu/cmachine.py CMachine.level); None: none.
@@ -77,6 +90,7 @@ def assemble(rng: np.random.Generator, ball: str = "golf", fit: dict | None = No
         machine.set_zero(zero)
     if sensor is not None and cam_off is not None:
         from ..sense.geometry import moved
+
         sensor.cam = moved(sensor.cam, cam_off)
     if host_cal is not None:
         host.cal = np.asarray(host_cal, float)

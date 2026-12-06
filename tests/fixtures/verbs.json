@@ -700,15 +700,5 @@
     "type": "bool"
    }
   }
- },
- {
-  "verb": "shadow.on",
-  "widget": null,
-  "args": {}
- },
- {
-  "verb": "shadow.off",
-  "widget": null,
-  "args": {}
  }
 ]

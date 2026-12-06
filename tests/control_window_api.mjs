@@ -11,12 +11,12 @@ import { declaredNames } from './control_window_reach.mjs';
 export const MAIN_URL = new URL('../web/control/page.js', import.meta.url);
 export const MAIN = readFileSync(MAIN_URL, 'utf8');
 
-// build()'s text with the module constant it reads (the module constant BOTH in web/control/page.js): from that line to build's closing brace
+// build()'s text, from its declaration to its closing brace (the module's top level is the page's imports and build only)
 export function buildText(src = MAIN) {
   const lines = src.split('\n');
-  const s = lines.findIndex((l) => l.startsWith('const BOTH ='));
+  const s = lines.findIndex((l) => l.startsWith('export function build('));
   const e = lines.findIndex((l, i) => i > s && l === '}');
-  if (s < 0 || e < 0) throw new Error('page.js: no const BOTH or build closing brace where the test expects them');
+  if (s < 0 || e < 0) throw new Error('page.js: no export function build or its closing brace where the test expects them');
   return lines.slice(s, e + 1).join('\n').replace(/^export /m, ''); // the module's export is not part of the body
 }
 

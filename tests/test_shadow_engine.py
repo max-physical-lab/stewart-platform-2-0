@@ -1,6 +1,6 @@
 """The shadow's engine (host/shadow/engine.py), driven in process: the "real" machine is a second shadow machine (the C firmware; no Live, no
-emulator) whose TARGETs and STATUSes are encoded as the wire tap's records; the shadow replays them. Pull convergence, an
-identical machine's residual, the reply barrier, a zero change, the zero's sign."""
+emulator) whose TARGETs and STATUSes are encoded as the raw log's records; the shadow replays them. Pull convergence, an identical
+machine's residual, the reply barrier, the sign of the zero."""
 
 from typing import Any, cast
 
@@ -13,7 +13,7 @@ from host.session.runner import Runner
 from host.shadow import engine
 from host.shadow import machine as shm
 from host.shadow.engine import Shadow
-from host.link.wiretap import DOWN, UP
+from host.link.linklog import DOWN, UP
 
 SEED = 7
 
@@ -43,29 +43,33 @@ def real_run(seconds, f, cal=None, seed=SEED, extra=()):
         recs.append((t, DOWN, wire.encode(wire.Target(t, f(t)))))
         seq = (seq + 1) % 65536
         recs.append((t, UP, wire.encode(wire.StatusMsg(seq, m.status()))))
+
     r.on_tick.append(tap)
     r.advance(p.t + seconds)
     return recs, m.status().now - p.t, (p, m)  # θ: the G474's clock less the link's
 
 
-def replay(shadow, recs, theta, cal=None, every=0.05):
+def replay(shadow, recs, theta, every=0.05):
+    """Feeds the records in groups of `every` s of link time, then lets the shadow catch up; -> the newest window after each call."""
     out, i = [], 0
     while i < len(recs):
         t0 = recs[i][0]
         j = i
         while j < len(recs) and recs[j][0] < t0 + every:
             j += 1
-        out.append(shadow.feed(None, recs[i:j], {"theta": theta, "cal": cal, "recent": {}}))
+        shadow.feed(recs[i:j], theta)
+        out.append(dict(shadow.win.last or {}))
         i = j
     for _ in range(40):  # let it catch up to the last record
-        out.append(shadow.feed(None, [], {"theta": theta, "cal": cal, "recent": {}}))
+        shadow.feed([], theta)
+        out.append(dict(shadow.win.last or {}))
     return out
 
 
 @pytest.fixture(autouse=True)
 def _unhurried(monkeypatch):
-    """A feed call simulates as far as its records reach: the live engine's wall budget (BUDGET, 35 ms a call) is for the hub's
-    thread, and the C machine (RTF ~1.7) on a loaded box falls behind it and masks the windows these tests score (12-01)."""
+    """A feed call simulates as far as its records reach: the engine's wall budget (BUDGET, 35 ms a call) is for a loaded box, and the C
+    machine (RTF ~1.7) on a loaded box falls behind it and masks the windows these tests score (12-01)."""
     monkeypatch.setattr(engine, "BUDGET", 60.0)
 
 
@@ -93,11 +97,10 @@ def test_identical_machine_residual_near_zero():
     amp, hz = np.radians(3), 1.5
     f = lambda t: amp * np.sin(2 * np.pi * hz * max(0.0, t - 0.5)) * np.ones(6)
     recs, theta, _ = real_run(3.0, f)
-    blocks = replay(shadow(mode="free"), recs, theta)
-    res = [b["res"] for b in blocks if b["res"]["rms"] is not None]
+    wins = [w for w in replay(shadow(mode="free"), recs, theta) if w.get("rms") is not None]
     timing = amp * 2 * np.pi * hz / np.sqrt(2) * 0.5 / HOST_HZ
-    assert res and max(r["rms"] for r in res[1:] or res) < timing, (res[-1], timing)
-    assert max(abs(r["bias"]) for r in res) < 0.1 * timing, res[-1]
+    assert wins and max(w["rms"] for w in wins[1:] or wins) < timing, (wins[-1], timing)
+    assert max(abs(w["bias"]) for w in wins) < 0.1 * timing, wins[-1]
 
 
 def test_reply_barrier():
@@ -106,7 +109,7 @@ def test_reply_barrier():
     recs, theta, _ = real_run(0.6, hold(q1), extra=refused)
     sh = shadow()
     replay(sh, recs, theta)
-    assert sh.m.status().state == "on" and sh.refused is None  # the refused release is not applied
+    assert sh.m.status().state == "on" and sh.skipped == []  # the refused release is not applied (nor a machine refusal)
     taken = [(0.3, DOWN, wire.PowerCmd(902, "release")), (0.31, UP, wire.Reply(902, True, ""))]
     recs, theta, _ = real_run(0.6, hold(q1), extra=taken)
     sh = shadow()
@@ -114,20 +117,10 @@ def test_reply_barrier():
     assert sh.m.status().state != "on"  # the accepted one is
 
 
-def test_zero_change_moves_nothing():
-    recs, theta, _ = real_run(0.4, hold(np.zeros(6)))
-    sh = shadow()
-    replay(sh, recs, theta)
-    before = sh.p.cranks()[0].copy()
-    z = np.radians([1, -1, 2, 0, -2, 0.5])
-    sh.feed(None, [], {"theta": theta, "cal": z, "recent": {}})
-    assert np.allclose(sh.p.cranks()[0], before, atol=1e-6) and np.allclose(sh.m.zero, z)
-
-
 def test_sign_of_zero():
     z = np.radians([1.0, -1.5, 2.0, -0.5, 1.2, -2.0])
     f = lambda t: np.radians(2) * np.sin(2 * np.pi * max(0.0, t - 0.5)) * np.ones(6)
     recs, theta, _ = real_run(2.6, f, cal=z)
-    right = [b["res"]["rms"] for b in replay(shadow(cal=z, mode="free"), recs, theta, cal=z) if b["res"]["rms"]]
-    wrong = [b["res"]["rms"] for b in replay(shadow(cal=-z, mode="free"), recs, theta, cal=-z) if b["res"]["rms"]]
+    right = [w["rms"] for w in replay(shadow(cal=z, mode="free"), recs, theta) if w.get("rms")]
+    wrong = [w["rms"] for w in replay(shadow(cal=-z, mode="free"), recs, theta) if w.get("rms")]
     assert right and wrong and min(wrong) > 10 * max(right), (right, wrong)

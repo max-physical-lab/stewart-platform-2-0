@@ -40,7 +40,6 @@ export const PINNED = [
   [".win .big.amber", "--amber", null],
   [".win .big.sky", "--sky", null],
   [".win .mini.over", "--red", null],
-  [".shadow-tag", "--panel-ink", null],
   [".chart", "--chart-h", "auto"],
   [".vpose, .vcranks", "--stack-h", "auto"],
   [".dot", "--dot-ink", "transparent"],

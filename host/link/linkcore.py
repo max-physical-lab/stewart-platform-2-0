@@ -13,7 +13,7 @@ import math
 import threading
 import time
 from collections import deque
-from typing import TYPE_CHECKING, Callable
+from typing import Callable
 
 from . import wire
 from .calmodel import Calib
@@ -22,9 +22,6 @@ from .linkwatch import LinkWatch
 from .fwcfg import const
 from .rtt import Rtt
 from .turnjump import TurnJumps
-
-if TYPE_CHECKING:
-    from host.link.wiretap import WireTap
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
@@ -73,7 +70,6 @@ class LinkCore:
         self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
         self.cond = threading.Condition(self.lock)
         self.tp: Transport | None = None
-        self.tap: WireTap | None = None  # a read-only byte tap (host/link/wiretap.py WireTap): the raw log's bytes, also to the shadow
         self.dec = wire.Decoder()
         self.msg: wire.StatusMsg | None = None  # the newest STATUS (kept across a loss: its last word)
         self.conn_status = 0  # STATUS frames on this connection
@@ -280,8 +276,6 @@ class LinkCore:
                 self.log.add("slow_write", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
                 self.log.raw.down(data)
-            if (tap := self.tap) is not None:  # (the same bytes; it never raises either)
-                tap.down(data)
 
     def _send_config(self, wait: bool = True) -> int:
         """CONFIG; `wait`: somebody collects the REPLY (the handshake), else it is only logged (the runtime resend)."""
@@ -324,8 +318,6 @@ class LinkCore:
             now = self.clock.now()
             if self.log.raw is not None:
                 self.log.raw.up(data)
-            if (tap := self.tap) is not None:
-                tap.up(data)
             for m in self.dec.feed(data):
                 got = self.on_frame(m, now) or got
             data = tp.read(0.0)

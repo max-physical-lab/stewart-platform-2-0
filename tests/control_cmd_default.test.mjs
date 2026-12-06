@@ -77,8 +77,6 @@ const SITES = [
   ['scriptcard.js:25 (Run)', 'script', null, { name: 'sway' }, 'target'],
   ['scriptcard.js:28 (Stop)', 'stopScript', null, {}, 'target'],
   ['scriptcard.js:52 (loop)', 'script', null, { name: 'sway' }, 'target'],
-  ['compare/window.js:38', 'shadow', 'off', {}, 'compare'],
-  ['compare/shadow.js:33', 'shadow', 'on', {}, 'compare'],
   ['disturb/card.js:27', 'sim', 'undisturb', {}, 'disturb'],
   ['disturb/pins.js:46', 'sim', 'undisturb', { id: 3 }, 'disturb'],
   ['calibrate/vision.js:40', 'cal', 'vision.live', { on: true }, 'calibrate'],

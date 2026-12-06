@@ -1,5 +1,5 @@
 // web/control/hubtarget.js: the hub this tab's line talks to. A kept ?hub= is followed at load only to a hub a press could move to
-// (a sibling of the page's build, up, its plain view); per-machine URLs are relative on the page's own hub and absolute on another.
+// (a sibling of the page's build, up); per-machine URLs are relative on the page's own hub and absolute on another.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -10,9 +10,8 @@ globalThis.history = { state: null, replaceState(_s, _t, u) { url = new URL(Stri
 const at = (u) => { url = new URL(u); };
 const fresh = async (url) => { at(url); return (await import(`../web/control/hubtarget.js?${Math.random()}`)).hubTarget; };
 const HUBS = { hubs: [
-  { name: 'sim', port: 8730, view: null, self: true, up: true, sha: 'a' },
-  { name: 'real', port: 8731, view: null, self: false, up: true, sha: 'a' },
-  { name: 'both', port: 8731, view: 'both', self: false, up: true, sha: 'a' }] };
+  { name: 'sim', port: 8730, self: true, up: true, sha: 'a' },
+  { name: 'real', port: 8731, self: false, up: true, sha: 'a' }] };
 const get = (doc) => () => Promise.resolve(doc);
 
 test('on the page\'s own hub the URLs are relative; on a sibling they name it', async () => {
@@ -32,19 +31,18 @@ test('an IPv6 host keeps its brackets once', async () => {
   assert.equal(t.origin(), 'http://[::1]:8731');
 });
 
-test('a kept ?hub= is followed only to a sibling of the page\'s build that is up, in the plain view', async () => {
+test('a kept ?hub= is followed only to a sibling of the page\'s build that is up', async () => {
   const cases = [
-    ['a sibling of the build, up', 'http://h:8730/control.html?hub=8731', HUBS, null, 8731],
-    ['another build', 'http://h:8730/control.html?hub=8731', { hubs: HUBS.hubs.map((h) => (h.port === 8731 ? { ...h, sha: 'b' } : h)) }, null, 8730],
-    ['down', 'http://h:8730/control.html?hub=8731', { hubs: HUBS.hubs.map((h) => (h.port === 8731 ? { ...h, up: false } : h)) }, null, 8730],
-    ['not a hub', 'http://h:8730/control.html?hub=22', HUBS, null, 8730],
-    ['out of range', 'http://h:8730/control.html?hub=99999', HUBS, null, 8730],
-    ['a view page', 'http://h:8730/control.html?view=both&hub=8731', HUBS, 'both', 8730],
-    ['no answer', 'http://h:8730/control.html?hub=8731', null, null, 8730],
+    ['a sibling of the build, up', 'http://h:8730/control.html?hub=8731', HUBS, 8731],
+    ['another build', 'http://h:8730/control.html?hub=8731', { hubs: HUBS.hubs.map((h) => (h.port === 8731 ? { ...h, sha: 'b' } : h)) }, 8730],
+    ['down', 'http://h:8730/control.html?hub=8731', { hubs: HUBS.hubs.map((h) => (h.port === 8731 ? { ...h, up: false } : h)) }, 8730],
+    ['not a hub', 'http://h:8730/control.html?hub=22', HUBS, 8730],
+    ['out of range', 'http://h:8730/control.html?hub=99999', HUBS, 8730],
+    ['no answer', 'http://h:8730/control.html?hub=8731', null, 8730],
   ];
-  for (const [what, url, doc, view, port] of cases) {
+  for (const [what, url, doc, port] of cases) {
     const t = await fetch_(url);
-    await t.settle({ get: doc ? get(doc) : () => Promise.reject(new Error('down')), view });
+    await t.settle({ get: doc ? get(doc) : () => Promise.reject(new Error('down')) });
     assert.equal(t.port(), port, what);
     if (port === 8730) assert.ok(!new URLSearchParams(location.search).has('hub'), `${what}: the parameter is dropped`);
   }
@@ -74,20 +72,20 @@ test('a /api/hubs that does not answer is given up after policy.hub.settle; a pa
   });
   try {
     const t = await fetch_('http://h:8730/control.html?hub=8731');
-    await t.settle({ view: null }); // the default get: the page's own /api/hubs, with its deadline
+    await t.settle(); // the default get: the page's own /api/hubs, with its deadline
     assert.deepEqual(asked, [policy.hub.settle]);
     assert.equal(seen.length, 1);
     assert.ok(seen[0] && seen[0] === made[0], 'the fetch carries the deadline');
     assert.equal(t.port(), 8730, 'no answer: the own hub, not a page held on connecting');
     AbortSignal.timeout = undefined; // a browser without it: the default get throws before its fetch, and that is a refusal too
     const u = await fetch_('http://h:8730/control.html?hub=8731');
-    await u.settle({ view: null });
+    await u.settle();
     assert.equal(u.port(), 8730, 'a throwing get: the own hub, settle() does not reject');
   } finally {
     AbortSignal.timeout = timeout;
     globalThis.fetch = fetch0;
   }
   const t = await fetch_('http://localhost:8730/control.html?hub=8731'); // loaded by a name the hubs table does not list: no self row
-  await t.settle({ get: get({ hubs: HUBS.hubs.map((h) => ({ ...h, self: false })) }), view: null });
+  await t.settle({ get: get({ hubs: HUBS.hubs.map((h) => ({ ...h, self: false })) }) });
   assert.equal(t.port(), 8730);
 });

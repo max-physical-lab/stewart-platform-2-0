@@ -14,8 +14,6 @@
         "powerWords",
         "boardStates",
         "readiness",
-        "shadow",
-        "calibratedSim",
         "rpmMax",
         "torqueShare",
         "ratio",
@@ -96,18 +94,6 @@
           "type": "object",
           "required": [
             "modes"
-          ]
-        },
-        "shadow": {
-          "type": [
-            "object",
-            "null"
-          ]
-        },
-        "calibratedSim": {
-          "type": [
-            "object",
-            "null"
           ]
         },
         "rpmMax": {
@@ -390,7 +376,6 @@
         "power_can",
         "machine",
         "board",
-        "shadow",
         "host"
       ],
       "properties": {
@@ -444,12 +429,6 @@
               ]
             }
           }
-        },
-        "shadow": {
-          "type": [
-            "object",
-            "null"
-          ]
         },
         "host": {
           "$ref": "#/$defs/frame_host"

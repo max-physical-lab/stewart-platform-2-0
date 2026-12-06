@@ -160,14 +160,6 @@ class RealMachine:
         self.link.calib = calib
 
     @property
-    def tap(self):
-        return self.link.tap
-
-    @tap.setter
-    def tap(self, tap) -> None:
-        self.link.tap = tap
-
-    @property
     def adoptable(self) -> frozenset[int]:
         return self.link.adoptable
 

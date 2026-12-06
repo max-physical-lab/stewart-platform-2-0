@@ -1,9 +1,10 @@
-"""The shadow twin: a simulator fed the bytes that crossed a real (or emulated) machine's link, beside it.
+"""The shadow: a simulator fed the bytes that crossed a real (or emulated) machine's link, run offline on a raw log (python -m
+host.shadow.replay) to measure the residual between the sim and the real machine. Not on any live page.
 
-  wiretap   the read-only byte tap on LinkCore (both directions, link-clock stamps; never blocks, never raises)
-  machine   the shadow's C firmware machine on a ball-less Plant, in the real host's encoder frame (child process only)
-  events    the link's records decoded into typed events (live and offline share it)
-  metrics   residuals in encoder space at the real read times, windows, the state machine
+  machine   the shadow's C firmware machine on a ball-less Plant, in the real host's encoder frame
+  events    the link's records decoded into typed events
+  metrics   residuals in encoder space at the real read times, and the windows
   anchor    servo-pull anchoring (min-jerk to the real reading)
-  engine    the child-process Shadow: tape host, runner, metrics; feed(records, info) -> frame.shadow block
+  engine    Shadow: tape host, runner, metrics; feed(records, theta) replays the records
+  replay    the raw log through Shadow, in link time: the offline entry point
 """

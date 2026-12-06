@@ -7,11 +7,8 @@ is watching. What is shared is each machine's state, because each has one host (
 Each hub is the others' sibling (hwc.serve.access siblings: `siblings`): a page of one may hold the other's socket, so the playground
 switches machines without loading again (web/control/hubswitch.js), at the hub's `port` on the page's own host name. This server
 asks each hub's /api/deploy (server to server, no Origin) and says what it heard:
-{hubs: [{name, url, port, view, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down.
-
-A service's `views` are more segments on the same hub, one per view of its page (`?view=<name>`): the real hub's "both" (user 11-30:
-the real machine and its shadow simulator side by side, one console: web/control/compare/twin.js). `self` is the hub's; which view
-the tab shows is the page's to tell (web/control/hubswitch.js)."""
+{hubs: [{name, url, port, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down.
+`self` is the hub's (web/control/hubswitch.js: the segment this tab is on)."""
 
 from __future__ import annotations
 
@@ -29,15 +26,14 @@ TIMEOUT_S = 1.0
 
 
 def table(path: Path = ENDPOINTS) -> list[dict]:
-    """The hubs a page can be (services with a `page`), each followed by its views, in the table's order: [{name, origin, port, url, view}]."""
+    """The hubs a page can be (services with a `page`), in the table's order: [{name, origin, port, url}]."""
     ep = json.loads(path.read_text())
     out = []
     for name, s in ep["services"].items():
         if "page" not in s or s.get("host") not in ep["hosts"]:
             continue
         origin = f"http://{ep['hosts'][s['host']]['ip']}:{s['port']}"
-        out.append({"name": name, "origin": origin, "port": s["port"], "url": origin + s["page"], "view": None})
-        out += [{"name": v, "origin": origin, "port": s["port"], "url": f"{origin}{s['page']}?view={v}", "view": v} for v in s.get("views", [])]
+        out.append({"name": name, "origin": origin, "port": s["port"], "url": origin + s["page"]})
     return out
 
 
@@ -76,8 +72,7 @@ async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
     return {
         "schema": SCHEMA,
         "hubs": [
-            {"name": r["name"], "url": r["url"], "port": r["port"], "view": r["view"], "self": r["origin"].endswith("//" + here), **p}
-            for r, p in zip(rows, probes, strict=True)
+            {"name": r["name"], "url": r["url"], "port": r["port"], "self": r["origin"].endswith("//" + here), **p} for r, p in zip(rows, probes, strict=True)
         ],
     }
 

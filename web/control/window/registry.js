@@ -1,5 +1,5 @@
 // The page's windows, declared once (the contract: web/control/window/defineWindow.js). Each entry names a window, the commands a refusal of which it
-// answers (`owns`), and its desk layout (`layout`; none: not a desk window, the top bar). `owns`: a key is a command type ('shadow'), a
+// answers (`owns`), and its desk layout (`layout`; none: not a desk window, the top bar). `owns`: a key is a command type ('calrun'), a
 // type and action ('sim.pause'), or a prefix of the verb row's widget (a key ending in `.` or `-`: 'power.' owns widget 'power.reboot').
 // A refusal's owner: its widget's prefix first, then type.action, then type (route). No owner: the Now panel (the page's fallback).
 //
@@ -28,7 +28,6 @@ const SOURCE = {
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
   ball: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },
   camera: { owns: [], library: { group: 'Monitor', rank: 5 }, layout: { column: 'right', size: 's', shrink: 8, strip: 5 } },
-  compare: { owns: ['shadow'], library: { group: 'Monitor', rank: 6 }, layout: { column: 'right', size: 'm', shrink: 9, strip: 6 } },
   // calibrate: job_stopped is the host's Stop report (an event routed by its type: the window's event member, defineWindow.js)
   calibrate: { owns: ['cal', 'calrun', 'cal-', 'job_stopped'], library: { group: 'Calibration', rank: 0 }, layout: { column: 'right', size: 'm', shrink: 10 } },
   now: { owns: [], library: { group: 'Monitor', rank: 0, default: true }, layout: { column: 'bottom', size: 'm', shrink: 3, narrow: { shrink: 3 } } }, // the Now panel: the page's fallback

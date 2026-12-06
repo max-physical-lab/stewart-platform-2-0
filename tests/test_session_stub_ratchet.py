@@ -40,7 +40,6 @@ SESSION_STUBS: dict[str, int] = {
     "test_realwall.py": 1,
     "test_relink_swap.py": 3,
     "test_script_verb.py": 1,
-    "test_shadow_feed.py": 1,
     "test_stop_admission_latency.py": 2,
     "test_stop_install_window.py": 1,
     "test_stop_never_lost.py": 3,

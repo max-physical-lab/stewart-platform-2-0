@@ -1,7 +1,6 @@
-"""The shadow offline: a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the
-same Shadow the live feed runs (host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link
-time, the live feed's rhythm) and theta_track() (the G474's clock minus the host's, from the STATUS records by their arrival time:
-the G474 ClockModel rule the live feed uses, host/clock/model.py). The loop: one Shadow, fed each chunk until it has caught up with the
+"""The shadow offline: a raw log (host/link/linklog.py read_raw: every byte the link carried) fed through the Shadow
+(host/shadow/engine.py), in link time, in this process. Pure parts: chunks() (the records by link time, 20 Hz) and theta_track()
+(the G474's clock minus the host's, from the STATUS records by their arrival time: the G474 ClockModel rule, host/clock/model.py). The loop: one Shadow, fed each chunk until it has caught up with the
 newest record; every completed window is kept.
 
     uv run python -m host.shadow.replay RAWBASE [--bench] [--mode window|free] [--calibration FILE]
@@ -28,16 +27,8 @@ from host.cal import calib
 from host.clock.model import ClockModel
 from host.link.fwcfg import const
 
-CHUNK_S = 0.05  # s of link time per feed call (the live feed's rhythm: 20 Hz)
-ZERO_RECENT = {"p99_ms": None, "max_ms": None, "overruns": 0}  # offline: no tick lateness to report
+CHUNK_S = 0.05  # s of link time per feed call (20 Hz)
 CATCH_UP_CALLS = 400  # feed calls per group at most (a bound: the budget per call is wall time, so a slow run needs many)
-
-
-class _Call:
-    """What Shadow.feed reads off its call: whether the caller cancelled it (never, offline)."""
-
-    def cancelled(self) -> bool:
-        return False
 
 
 def chunks(records, dt: float = CHUNK_S) -> list[list]:
@@ -91,13 +82,12 @@ def replay(records: list, rig: dict, cal=None, *, mode: str = "window") -> dict:
     simulated0 = sh.t
     for group in chunks(records):
         i, theta = _theta_at(track, i, group[-1][0])
-        info = {"theta": theta, "paused": False, "cal": None if cal is None else np.asarray(cal, float), "gap": False, "recent": ZERO_RECENT, "tap_dropped": 0}
-        sh.feed(_Call(), group, info)
+        sh.feed(group, theta)
         for _ in range(CATCH_UP_CALLS):  # caught up with the group before the next one (a call that moves nothing ends it)
             if sh.latest - sh.t <= LEAD + CHUNK_S:
                 break
             before = sh.t
-            sh.feed(_Call(), [], info)
+            sh.feed([], theta)
             if sh.t == before:
                 break
         if sh.win.last is not None and sh.win.last is not seen:

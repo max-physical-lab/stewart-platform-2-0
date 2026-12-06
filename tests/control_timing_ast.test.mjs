@@ -29,10 +29,8 @@ const UPPER_WORDS = new Set(['MS', 'DELAY', 'POLL', 'HOLD', 'STALL', 'LATE', 'GA
   'LOOP', 'CHARGE', 'EASE', 'FLICK']);
 // the names a timing word does not make a wait: a fraction, a layout figure (the reason is the entry's)
 const ALLOW = [
-  { file: 'compare/twin.js', name: 'GAP', why: 'a fraction of the machine width between the two machines (0.1), not a time' },
   { file: 'disturb/gloop.js', name: 'MIN_SPAN', why: 'a peak-to-peak amplitude of the hand stream (0.15 of its cap), not a time span' },
   { file: 'disturb/draw.js', name: 'span', why: 'the hit ring\'s scale in px (6 + span × k), not a time: the fade is PULSE' },
-  { file: 'compare/window.js', name: 's', why: 'a window size key (sizes s/m), not a time' },
   { file: 'panels/drives.js', name: 'LAG_SCALE', why: 'a crank lag bar\'s full width in degrees, not a time' },
 ];
 const CAMEL_WORDS = new Set(['ms', 'delay', 'timeout', 'wait', 'sec', 'span', 'period', 'fade', 'pulse', 'ttl', 'rest', 'lag', 'interval', 'loop', 'charge', 'ease']);

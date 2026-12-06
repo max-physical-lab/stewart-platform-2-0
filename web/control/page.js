@@ -1,4 +1,4 @@
-// Size: 287 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 281 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -47,8 +47,6 @@ import { modeNames, PLAN } from './plan.js';
 import { BUS } from './window/registry.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
-import { shadowTwin } from './compare/shadow.js';
-import { twinBeside, widenView } from './compare/twin.js';
 import { calibratePanel } from './calibrate/panel.js';
 import { library, libraryMenu } from './library.js';
 import { palette } from './palette.js';
@@ -73,11 +71,8 @@ import { legsPanel } from './panels/legs.js';
 import { recorderPanel } from './panels/recorder.js';
 import { busFrom } from './bus.js';
 import { createPageState } from './state/pageState.js';
-const BOTH = new URLSearchParams(location.search).get('view') === 'both'; // the real machine and its shadow side by side (host/tools/hubs.py views)
 export function build(app, link, first) {
-  const twin = BOTH ? twinBeside(app) : null; // Both: the shadow as a whole machine beside this one (compare/twin.js)
-  if (twin) widenView(app.v, twin.offset); // before the orbit keeps its home
-  const ghost = twin ? twin.intent(makeGhost(app)) : makeGhost(app), feed = makeFeed(); // the target: the intent, on both machines
+  const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null;
   const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
@@ -132,12 +127,11 @@ export function build(app, link, first) {
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, gate, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
-  const shadow = shadowTwin(app, desk, { send: link.send, feed, twin, gate }); // the sim beside the real machine (compare/shadow.js): nothing built without one
   const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => (h ?? first).verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate')); desk.tabs.onChange(calOn); calOn(); // its reads while it is on the desk
   document.body.append(pal.root); document.addEventListener('keydown', pal.shortcut);
-  const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher, shadow }); // panels/instruments.js
+  const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { now, disturbs, catcher }); // panels/instruments.js
   pick = attachPick(app, router, { show: inspect.show, shown: inspect.shown });
   attachDrag(app, camera, router, { active: () => slider(modeOf()) && !sendWhy(), streaming: () => modeOf() === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
@@ -178,7 +172,7 @@ export function build(app, link, first) {
     console: { status: { set: (t) => { if (t) bar.say(t); }, clear: () => {} }, gate: () => { lockModes(sw, gate.why); bar.lock(gate.why('mode')); poseCtl.readiness(store.get().ready); }, refused: consoleRefusal({ say: (t) => bar.say(t), alert: (t) => now.alert(t), pauseFailed: () => pause.failed() }) }, // a mode refusal: Now only; a rate (timescale) refusal: the bar only (refusals.js consoleRefusal)
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { status: poseCtl.status, gate: () => { pose.lock(modeOf() === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(modeOf())) pose.hint(targetHint(modeOf(), sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
-    disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) }, compare: { status: shadow.status, gate: () => {}, refused: (t) => shadow.refused(t) },
+    disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) },
     calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
@@ -208,10 +202,10 @@ export function build(app, link, first) {
     power: { hello: (m) => power.hello(m), frame: (f) => power.frame(f.host.power, f.power_can) }, // host/safety/powerrules.py
     inflight: { frame: (f) => inflight.frame(f) }, // the commands the frame shows are confirmed before the windows read them
     pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
-    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level', compare: m.shadow }) }, // Components
+    tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level' }) }, // Components
     forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); clearStatus(); } }, // a stopped session's alarm ends with the new one
     stage: { hello: (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
-    'sim-windows': { hello: (m) => { catcher.hello(m); shadow.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); camPanel.hello(m.kind); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
+    'sim-windows': { hello: (m) => { catcher.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); camPanel.hello(m.kind); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
       hello: (m) => {
         store.setPower(stateValue(m.power)); store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
@@ -237,7 +231,7 @@ export function build(app, link, first) {
     } },
     refusals: { frame: () => refusals.frame() },
     world: { frame: (f) => { if (f.sim && built.see(f)) rebuilt(); } },
-    'sim-frames': { frame: (f) => { catcher.frame(f); shadow.frame(f); disturbs.frame(f); } },
+    'sim-frames': { frame: (f) => { catcher.frame(f); disturbs.frame(f); } },
     kin: { frame: (f) => {
       const drawn = f.base.pose, joints = byLeg(f.q, app.rig.legs.length); // drawn as q says, no IK here (host/session/hostframe.py envelope)
       if (joints && (!shown || drawn.some((x, k) => Math.abs(x - shown.pose[k]) > 1e-6) || joints.some((q, i) => q.some((x, k) => x !== shown.joints[i][k])))) {

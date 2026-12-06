@@ -47,7 +47,11 @@ def _json_number_checks() -> set[str]:
     out = set(_defs("is_number"))
     for rel, tree in _trees().items():
         for n in tree.body:
-            if isinstance(n, ast.FunctionDef) and n.name == "_num" and any(isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n)):
+            if (
+                isinstance(n, ast.FunctionDef)
+                and n.name == "_num"
+                and any(isinstance(c, ast.Call) and getattr(c.func, "id", getattr(c.func, "attr", None)) == "is_number" for c in ast.walk(n))
+            ):
                 out.add(rel)
     return out
 
@@ -63,7 +67,13 @@ def _run_writers() -> set[str]:
             elif isinstance(n, ast.Import):
                 names |= {a.asname for a in n.names if a.name == "hwc.run" and a.asname}
         for n in ast.walk(tree):
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in {"make", "write", "write_index"} and isinstance(n.func.value, ast.Name) and n.func.value.id in names:
+            if (
+                isinstance(n, ast.Call)
+                and isinstance(n.func, ast.Attribute)
+                and n.func.attr in {"make", "write", "write_index"}
+                and isinstance(n.func.value, ast.Name)
+                and n.func.value.id in names
+            ):
                 out.add(rel)
     return out
 
@@ -92,7 +102,9 @@ def _opened_serial() -> set[str]:
 
 def _range_tables() -> set[str]:
     """Files of the control page that define a throw/aim range table (one spec, owned by the host)."""
-    return {p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js") if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()}
+    return {
+        p.relative_to(ROOT).as_posix() for p in (ROOT / "web" / "control").rglob("*.js") if "RANGE = {" in p.read_text() or "ENVELOPES = {" in p.read_text()
+    }
 
 
 # Constants: name -> the one module that defines it (None: the name must not be defined in production at all).
@@ -104,7 +116,6 @@ OWNERS: dict[str, str | None] = {
     "TICK": None,
     "DRIVE_TICK": "hw/drive.py",
     "CLOCK_CHUNK_S": None,
-    "FEED_HZ": "host/shadow/feed.py",
     "NONE_TEXT": None,
     "BUILTINS": None,
     "SAMPLE_HZ": None,
@@ -222,7 +233,12 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("FK: CrankIK is one class", _defs("CrankIK"), {"kin/crank.py"}, "crankik"),
     ("FK: pose_rotation is one function", _defs("pose_rotation"), {"kin/crank.py"}, "pose-rotation"),
     ("pose: one Rz·Ry·Rx forward and one inverse (the kernels)", _defs("rpy_matrix", "euler_rpy"), {"kin/crankkernel.py"}, "rpy-convention"),
-    ("drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)", _defs("ceiling"), {"hw/servo.py", "plant/kernel.py"}, "drive-ceiling"),
+    (
+        "drive: the acceleration ceiling has one reference (hw/servo.py) and one numba mirror (plant/kernel.py)",
+        _defs("ceiling"),
+        {"hw/servo.py", "plant/kernel.py"},
+        "drive-ceiling",
+    ),
     ("page: the throw range table is host-owned", _range_tables(), set(), "page-ranges"),
 ]
 
@@ -282,7 +298,16 @@ def test_the_recorded_run_classes_name_what_they_hold():
 def test_the_crankrig_package_is_gone_its_modules_are_the_one_stack():
     """host/crankrig is gone; its parts are the one stack's modules."""
     assert not (ROOT / "host" / "crankrig").exists()
-    for f in ("cranklevel/rigengine", "rules/admit", "session/scriptrun", "safety/recover", "cranklevel/rigverbs", "base/refused", "rules/rigmap", "base/rigdata"):
+    for f in (
+        "cranklevel/rigengine",
+        "rules/admit",
+        "session/scriptrun",
+        "safety/recover",
+        "cranklevel/rigverbs",
+        "base/refused",
+        "rules/rigmap",
+        "base/rigdata",
+    ):
         assert (ROOT / "host" / f"{f}.py").exists(), f
 
 

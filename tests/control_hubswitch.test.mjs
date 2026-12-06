@@ -28,32 +28,16 @@ test('only a running hub other than this tab is a link', () => {
   assert.equal(real.getAttribute('href'), null, 'a hub that stopped answering is no link');
 });
 
-test('a hub\'s view is a segment of its own: BOTH on the real hub, this tab only where its view is shown', () => {
-  const both = { name: 'both', url: 'http://h:8731/control.html?view=both', view: 'both', self: true, up: true, kind: 'real', power: 'on' };
-  const doc = { hubs: [DOC.hubs[0], { ...DOC.hubs[1], self: true, view: null }, both] };
-  assert.deepEqual(hubView({ ...both, self: false }), { label: 'BOTH · real', state: 'real + sim', tone: 'up' });
-  const plain = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, view: null });
-  plain.paint(doc);
-  assert.equal(plain.root.children[1].getAttribute('aria-current'), 'page');
-  assert.equal(plain.root.children[2].getAttribute('href'), 'http://h:8731/control.html?view=both');
-  const inBoth = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, view: 'both' });
-  inBoth.paint(doc);
-  assert.equal(inBoth.root.children[2].getAttribute('aria-current'), 'page');
-  assert.equal(inBoth.root.children[1].getAttribute('href'), 'http://h:8731/control.html', 'the real hub alone is a link from Both');
-});
-
-test('a press on a machine of the page\'s build moves the line, not the page; another build, a view or a modifier loads its page', () => {
+test('a press on a machine of the page\'s build moves the line, not the page; another build or a modifier loads its page', () => {
   const sim = { ...DOC.hubs[0], port: 8730, sha: 'a' }, real = { ...DOC.hubs[1], port: 8731, sha: 'a' };
-  assert.equal(inPage(real, sim, null), true);
-  assert.equal(inPage({ ...real, sha: 'b' }, sim, null), false, 'another build may not speak this page\'s protocol');
-  assert.equal(inPage({ ...real, sha: null }, sim, null), false);
-  assert.equal(inPage(real, sim, 'both'), false, 'the Both view is its own page');
-  assert.equal(inPage({ ...real, view: 'both' }, sim, null), false);
-  assert.equal(inPage({ ...real, up: false }, sim, null), false);
-  assert.equal(inPage(real, null, null), false, 'a page no hub served (the dev server) loads the hub\'s page');
+  assert.equal(inPage(real, sim), true);
+  assert.equal(inPage({ ...real, sha: 'b' }, sim), false, 'another build may not speak this page\'s protocol');
+  assert.equal(inPage({ ...real, sha: null }, sim), false);
+  assert.equal(inPage({ ...real, up: false }, sim), false);
+  assert.equal(inPage(real, null), false, 'a page no hub served (the dev server) loads the hub\'s page');
   let port = 8730;
   const moved = [];
-  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, view: null, here: { port: () => port },
+  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, here: { port: () => port },
     onSwitch: (h) => { moved.push(h.name); port = h.port; } });
   s.paint({ hubs: [sim, real] });
   const [a, b] = s.root.children;

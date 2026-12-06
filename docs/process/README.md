@@ -469,3 +469,4 @@
 | 484 | ![](484-monitor-real-no-motor-power.jpg) | `/` 實機監控頁（b4de3977，1440×900）：REAL 馬達電源關，板子狀態 **no motor power**（drives 層；host、connection 層 ✓），六腿全列；說明是機器原話（`power reboot` 沒回覆，G474 仍送 STATUS → `Unanswered` → legs unread）。左欄閱讀、3D 在右半置中。 |
 | 485 | ![](485-monitor-off.jpg) | 同頁開關關閉：本頁斷開 `/ws/monitor`（最後一頁離開，relay 關掉對 REAL 的連線），狀態寫「Monitor off」，數值與 3D 淡化。 |
 | 486 | ![](486-routines-page-sweep-ran-once.jpg) | `/script.html`（emu）：sweep（z 5 mm，0.1→2 Hz，20 s）編譯、存成 wobble、以 amp 1 跑完：預覽、曲柄檢查「21 / 938 °/s、246 / 4943 °/s²」、右欄 `ran × 1` 與該 run；run 共 4.3 MB／20 s（推算 120 s 約 26 MB）。 |
+| 487 | ![](487-control-hub-switch-no-both.jpg) | 控制台（`/control.html`，本機 emu :8740，無 `?view=`）：機器切換只剩 SIM ／ REAL 兩段，「BOTH · real + sim」（`?view=both`）整個移除；頁面載入無 console 錯誤。 |

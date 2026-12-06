@@ -24,7 +24,6 @@ from host.rules import robotjson
 from host.session import modegate
 from host.session.ready import unread
 from host.machine.absent import AbsentMachine
-from ..shadow import plantver
 from host.session.host import Hold
 from . import realroutines, realsessionrec
 from .realmove import Go
@@ -76,8 +75,6 @@ def hello(live) -> dict:
             rig=live.rig_kind,
             spec=str(machine_spec),
             device=machine_spec.device,
-            shadow=shadow_hello(live),
-            calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
             ratio=live.ratio,
             home=plant.home.tolist(),
             safety=safety,
@@ -144,7 +141,6 @@ def frame(live) -> dict:
         power_can=can,
         machine=machine(spec, lost, absent=is_absent),
         board=board,
-        shadow=shadow_block(live),
         host={
             "t": t,
             "mode": mode,
@@ -163,16 +159,6 @@ def frame(live) -> dict:
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
         **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}),
     )
-
-
-def shadow_hello(live) -> dict | None:
-    feed = live.shadow  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
-    return None if feed is None else feed.hello()
-
-
-def shadow_block(live) -> dict | None:
-    feed = live.shadow
-    return None if feed is None else feed.block()
 
 
 def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None) -> boardstate.Facts:

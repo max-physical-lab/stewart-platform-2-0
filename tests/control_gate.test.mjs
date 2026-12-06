@@ -58,7 +58,6 @@ test('refusals: one route per type, and per sim action; a pause or a rate never 
   assert.equal(route('sim', 'preview'), 'pitcher');
   for (const a of ['disturb', 'undisturb', 'stream']) assert.equal(route('sim', a), 'disturb');
   assert.equal(route('stopScript'), 'target');
-  assert.equal(route('shadow'), 'compare');
   assert.equal(route('cal', 'status'), 'calibrate');
   assert.equal(route('calrun', 'zero.apply'), 'calibrate');
   assert.equal(route('calrun', undefined, 'cal-trim-0±'), 'calibrate');

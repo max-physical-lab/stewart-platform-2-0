@@ -22,7 +22,6 @@ from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from .realsession import Session
 from .realtwin import shared
-from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
 from hw.servo import load
@@ -61,7 +60,9 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
     the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
     live.rig_kind = rig_kind
-    from ..camera.visioncal import VisionCal  # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off  # lazy: defers aiohttp/numba
+    from ..camera.visioncal import (
+        VisionCal,
+    )  # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off  # lazy: defers aiohttp/numba
 
     rig = rig_of()
     judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
@@ -78,13 +79,22 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
             from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
 
-            live.crank = Engine(live.session, runs_dir, machine=str(live.spec), persist_zero=calwrites.fold_zero_apply, settle=calwrites.settle_trim, make_run=ScriptRun.for_start)
+            live.crank = Engine(
+                live.session,
+                runs_dir,
+                machine=str(live.spec),
+                persist_zero=calwrites.fold_zero_apply,
+                settle=calwrites.settle_trim,
+                make_run=ScriptRun.for_start,
+            )
             live.crank.on_install = live.stops.thaw_if_no_stop  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it
             live.crank.stop_epoch = lambda: live.stops.admitted_epoch(None)  # the Stop admission the crank Enable checks (round 19 #219)
             live.crank.check_stop = live.stops.check
             live.crank.stop_pending = live.stops.pending
             live.companions.append(live.crank)
-            from host.calrun.skipmonitor import SkipMonitor  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it  # lazy: defers aiohttp
+            from host.calrun.skipmonitor import (
+                SkipMonitor,
+            )  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it  # lazy: defers aiohttp
 
             live.skip = SkipMonitor(live, rig, worker=judge)
             users.append(live.skip)
@@ -167,7 +177,6 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
             from .relink import Unplug  # lazy: defers numba
 
             live.companions.append(Unplug(live))
-        shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
         planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next
     except BaseException:

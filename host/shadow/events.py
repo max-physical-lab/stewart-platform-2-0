@@ -1,5 +1,4 @@
-"""The link's records as typed events: what the shadow's engine replays, live (the wire tap's
-records, host/link/wiretap.py) and offline (a raw log, host/link/linklog.py read_raw) alike. One wire.Decoder a direction, as
+"""The link's records as typed events: what the shadow's engine replays, from a raw log (host/link/linklog.py read_raw). One wire.Decoder a direction, as
 linklog.replay: a frame cut across two records is decoded once, whole. HEALTH and the ESP tunnel's frames (AUX, AUXLINE) are not events here. Times are the
 link clock's (the record's stamp: when the bytes were written or read)."""
 
@@ -10,7 +9,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from host.link import wire
-from host.link.wiretap import DOWN, UP
+from host.link.linklog import DOWN, UP
 
 
 @dataclass(frozen=True)

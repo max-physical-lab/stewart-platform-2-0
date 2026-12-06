@@ -58,7 +58,19 @@ class CMachine:
     enable_check: Callable[[], None] | None = None  # the whole-turn check: the Keeper (host/safety/lastpose.py) built on this machine sets it
     gate: BootReference | None = None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
 
-    def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None, usb: bool = False, keep: int | None = None, addr=None, **plant_kw):
+    def __init__(
+        self,
+        ball: str | None = "golf",
+        seed: int = 0,
+        booted: bool = True,
+        jitter=REPLY_LATE,
+        plant=None,
+        tim=None,
+        usb: bool = False,
+        keep: int | None = None,
+        addr=None,
+        **plant_kw,
+    ):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
@@ -82,7 +94,9 @@ class CMachine:
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self._calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
-        self.world = SettingsWorld(abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep)
+        self.world = SettingsWorld(
+            abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep
+        )
         self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
@@ -95,7 +109,12 @@ class CMachine:
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
         self.plant.sync_backlash()  # the boot reads what the encoders read: the backlash at this pose (#308: `off` is 0 until the plant first runs)
         land = self.plant.cranks()[0] - self.plant.q0 - self.plant.off  # (the encoders' angles: the cranks less the backlash)
-        return Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in B.homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)))
+        return Calib(
+            IDENTITY.legmap,
+            IDENTITY.sign,
+            tuple(int(k) for k in B.homing_turns(abs0, land)),
+            tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)),
+        )
 
     def set_zero(self, zero) -> None:
         """A zero error hidden from the host (crank rad a leg: q = crank − zero), before the machine boots."""
@@ -240,7 +259,9 @@ class CMachine:
     def status(self) -> Status:
         self._up()
         st = self.app.status(self.plant.t)
-        return Status(st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None, st["clearable"], st["now"], st["off"])
+        return Status(
+            st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None, st["clearable"], st["now"], st["off"]
+        )
 
     @property
     def msg(self) -> StatusMsg:
@@ -312,7 +333,7 @@ def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tupl
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`: see machine_around. The host's
-    calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag) and the shadow."""
+    calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag)."""
     m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level, keep)
     m.boot() if booted else m.configure()
     return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())

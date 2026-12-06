@@ -16,13 +16,12 @@ def test_the_default_table_path_is_the_one_in_the_repo():
     assert hubs.ENDPOINTS.is_file(), hubs.ENDPOINTS  # host/tools/hubs.py: parent x3 is the repo root (a parent x2 read host/deploy/)
 
 
-def test_the_table_is_the_sim_and_the_real_hub_and_its_both_view():
-    assert [(h["name"], h["url"], h["view"]) for h in hubs.table()] == [
-        ("sim", "http://100.118.39.104:8730/control.html", None),
-        ("real", "http://100.118.39.104:8731/control.html", None),
-        ("both", "http://100.118.39.104:8731/control.html?view=both", "both"),
-    ]  # the real machine and its shadow, one console
-    assert [h["port"] for h in hubs.table()] == [8730, 8731, 8731] and hubs.siblings(8730) == [8731] and hubs.siblings(8731) == [8730]
+def test_the_table_is_the_sim_and_the_real_hub():
+    assert [(h["name"], h["url"]) for h in hubs.table()] == [
+        ("sim", "http://100.118.39.104:8730/control.html"),
+        ("real", "http://100.118.39.104:8731/control.html"),
+    ]
+    assert [h["port"] for h in hubs.table()] == [8730, 8731] and hubs.siblings(8730) == [8731] and hubs.siblings(8731) == [8730]
     assert hubs.siblings(8710) == [] and hubs.siblings(None) == []  # the dev preview and a scratch port are no hub: no siblings
 
 

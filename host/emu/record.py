@@ -1,6 +1,6 @@
 """A simulated machine's records: the drive commands (DriveLink's log), the frames on the buses (World.wlog) and the frames the firmware
 sent (World.sent). A test or a bounded run reads them whole (a list, every entry); a service that runs for days (the emulator, the SIM
-hub's in-process machine, the REAL hub's shadow) keeps only the newest KEEP of each, or they grow by every frame for as long as it runs
+hub's in-process machine) keeps only the newest KEEP of each, or they grow by every frame for as long as it runs
 (measured on felix 2026-12-02: the emulator and the shadow at 11 GB each after 14 h, the machine in swap)."""
 
 from __future__ import annotations

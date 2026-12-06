@@ -27,9 +27,12 @@ OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STO
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # every difference is on purpose. (field, kind) -> (added, removed)
 TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
-SHADOW_ON, SHADOW_OFF = ("shadow", "on"), ("shadow", "off")  # the shadow beside a real machine, free, refused without SP2_SHADOW
 READY = ("readiness", "get")  # every page's, paused too
-VISION, VISION_LIVE, VISION_MEASURE = ("cal", "vision"), ("cal", "vision.live"), ("cal", "vision.measure")  # 11-30: the machines', free (host/camera/visioncal.py)
+VISION, VISION_LIVE, VISION_MEASURE = (
+    ("cal", "vision"),
+    ("cal", "vision.live"),
+    ("cal", "vision.measure"),
+)  # 11-30: the machines', free (host/camera/visioncal.py)
 VISION_TAU = ("cal", "vision.tau")  # 12-01: the camera's offset from the motion Live streamed (free: it reads the camera and the encoders)
 JOB_STOP = ("calrun", "job.stop")  # 12-02: a Stop of the calibration job or the lens record, every page's (host/calrun/caljobs.py stop)
 REC = (
@@ -37,7 +40,10 @@ REC = (
     ("rec", "end"),
     ("runs", "list"),
 )  # 12-02: the session recording and the runs' list, every page's (passive: they tap or read, move nothing: host/served/realsessionrec.py, host/served/realruns.py)
-ROUTINES_FREE = ("routines", "compile"), ("routines", "get")  # 12-06: the routines page's compile (answered later, to its page) and read: free (nothing moves or is written)
+ROUTINES_FREE = (
+    ("routines", "compile"),
+    ("routines", "get"),
+)  # 12-06: the routines page's compile (answered later, to its page) and read: free (nothing moves or is written)
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
     ("free", "real"): (
@@ -52,8 +58,6 @@ DELIBERATE = {
             ("cal", "job"),
             ("cal", "next"),
             ("cal", "wiring"),
-            SHADOW_ON,
-            SHADOW_OFF,
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
             VISION,
@@ -69,9 +73,9 @@ DELIBERATE = {
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "shadow", "ladder", "rec", "runs", "routines"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "ladder", "rec", "runs", "routines"},
         {"sim"},
-    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; shadow; ladder
+    ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
 
 
@@ -110,7 +114,6 @@ def test_derived_policy_equals_previous_except_listed():
         "calrun",
         "fw",
         "cal",
-        "shadow",
         "ladder",
         "rec",
         "runs",
@@ -234,7 +237,11 @@ def test_the_balance_message_the_row_fills_plans_on_the_real_machine():
 def test_the_cli_fills_the_balance_trial_the_page_fills_and_leaves_other_modes_alone():
     """One source for the default: `mode balance` without --secs sends the row's trial seconds, as the page's Balance press does; a
     stream mode's message is left as it is."""
-    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == {"type": "mode", "mode": "balance", "secs": verbtable.BALANCE_TRIAL_S}
+    assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance"}) == {
+        "type": "mode",
+        "mode": "balance",
+        "secs": verbtable.BALANCE_TRIAL_S,
+    }
     assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "stream"}), {"type": "mode", "mode": "stream"}) == {"type": "mode", "mode": "stream"}
     assert verbs.with_value_defaults(verbs.find({"type": "mode", "mode": "balance"}), {"type": "mode", "mode": "balance", "secs": 5.0})["secs"] == 5.0
 

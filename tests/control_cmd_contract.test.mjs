@@ -39,8 +39,8 @@ test('a row without an action has no action key, and keeps its widget', () => {
 });
 
 test('a row this machine lacks has its action when it has one, and no widget (the row names it)', () => {
-  setVerbs(without('shadow', 'on'));
-  assert.deepEqual(refused('shadow', 'on', {}).got[0], { re: 'shadow', action: 'on', message: 'not on this machine' });
+  setVerbs(without('sim', 'undisturb'));
+  assert.deepEqual(refused('sim', 'undisturb', {}).got[0], { re: 'sim', action: 'undisturb', message: 'not on this machine' });
   setVerbs(VERB_ROWS);
 });
 

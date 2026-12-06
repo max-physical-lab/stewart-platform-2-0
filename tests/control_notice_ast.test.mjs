@@ -91,10 +91,6 @@ const ALLOW_TEXT = {
     { fn: 'update', lhs: 'put(gap)', rhs: "!ball ? 'no ball on the plate' : ball.air == null ? `${num(ball.gap, 1)} mm above the plate` : ball.air ? `in the air: ${num(ball.gap, 1)} mm up` : 'on the plate'", why: 'the ball dashboard\'s gap readout: a data cell of the ball, not a message' },
     { fn: 'update', lhs: 'put(mini)', rhs: "ball ? `${num(Math.hypot(...ball.pos), 1)} mm off` : 'no ball'", why: 'the ball dashboard\'s mini readout: a data cell of the ball' },
   ],
-  'compare/window.js': [
-    { fn: 'frame', lhs: 'put(delay)', rhs: "m.delay == null ? '–' : `${num(m.delay, 1)} ms`", why: 'the shadow delay readout (ms): a data cell of the comparison' },
-    { fn: 'frame', lhs: 'put(btn)', rhs: "s && s.state !== 'off' ? 'shadow off' : 'shadow on'", why: 'the shadow toggle\'s label (shadow on / off): a control label' },
-  ],
   'console/rate.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
   'disturb/card.js': [
     { fn: 'render', lhs: 'put(capNote)', rhs: "`${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`", why: 'the weight\'s cap readout (edits and the unit): a data readout of the card' },

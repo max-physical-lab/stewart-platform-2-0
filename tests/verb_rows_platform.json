@@ -948,36 +948,6 @@
     }
   },
   {
-    "type": "shadow",
-    "action": "on",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "shadow on",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "the shadow beside this machine: on (tap and child)"
-  },
-  {
-    "type": "shadow",
-    "action": "off",
-    "lease": "free",
-    "urgent": false,
-    "widget": null,
-    "cli": "shadow off",
-    "drives": false,
-    "pausedOk": false,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {},
-    "summary": "the shadow off: the tap comes off, the child idles"
-  },
-  {
     "type": "sim",
     "action": "pause",
     "lease": "lease",

@@ -9,7 +9,7 @@
     "scratch1":  {"host": "felix", "port": 8711, "bind": "tailnet"},
     "scratch2":  {"host": "felix", "port": 8739, "bind": "tailnet"},
     "sim":       {"host": "felix", "port": 8730, "bind": "tailnet", "label": "com.stewart2.sim", "page": "/control.html"},
-    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html", "views": ["both"]},
+    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html"},
     "camd":      {"host": "felix", "port": 8751, "bind": "loopback", "label": "com.stewart2.camd", "probe": "/status"}
   },
   "jobs": {

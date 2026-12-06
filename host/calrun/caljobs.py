@@ -21,7 +21,7 @@ from host.calrun import boardrec
 from host.cal.calstore import CalStore
 from core import paths
 from core.proc import kill_group
-from host.contract.verbtable import LENS_SECONDS, LENS_SECONDS_DEFAULT
+from host.contract.calrows import LENS_SECONDS, LENS_SECONDS_DEFAULT
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")
 

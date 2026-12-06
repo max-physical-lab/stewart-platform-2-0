@@ -2,7 +2,7 @@
 the buses) over a ball-less Plant, booted and on at pose 0. It speaks the real host's encoder frame (q = crank − cal, the real
 STATUS.q's: `cal` the real host's calibration): the C machine reads in its own (q = crank − its magnets' zero error), so `send`
 adds the difference and `status` takes it off; a new `cal` (a rezero or ORIGIN on the real machine) changes only that
-difference (`set_zero`: nothing moves). Imported only by the shadow's child process (host/shadow/engine.py): it loads MuJoCo."""
+difference (`set_zero`: nothing moves). Imported only by host/shadow/engine.py (the offline replay): it loads MuJoCo."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import dataclasses
 import numpy as np
 
 from plant.plant import Plant
-from plant.whatif import set_j0
 from host.emu.cmachine import CMachine, wired
 from host.emu.record import KEEP
 from host.link.wiremsg import Status
@@ -64,15 +63,12 @@ class ShadowMachine:
         return self.m.hold_enable
 
 
-def build(rng: np.random.Generator, *, cal=None, servo: dict | None = None, j0: float | None = None) -> tuple[Plant, ShadowMachine]:
-    """A booted shadow at pose 0 on clocks drawn from rng; `cal` (crank rad, 6): the real host's encoder zero error.
-    `servo`/`j0`: the calibrated plant (host/shadow/plantver.py); None: the nominal one."""
+def build(rng: np.random.Generator, *, cal=None) -> tuple[Plant, ShadowMachine]:
+    """A booted shadow at pose 0 on clocks drawn from rng; `cal` (crank rad, 6): the real host's encoder zero error."""
     clocks, tim = machine_clocks(rng)
     abs0 = rng.uniform(0, 2 * np.pi, 6)
-    p = Plant(None, clocks=clocks, abs0=abs0) if servo is None else Plant(None, clocks=clocks, abs0=abs0, servo=servo)
-    if j0 is not None:
-        set_j0(p, j0)
-    m, _ = wired(p, tim, rng, keep=KEEP)  # the REAL hub's shadow runs for days: bounded records  # (its Link is the live session's USB model: the shadow is fed the real link's bytes instead)
+    p = Plant(None, clocks=clocks, abs0=abs0)
+    m, _ = wired(p, tim, rng, keep=KEEP)  # a replay of a long log: bounded records (the replay feeds it the log's bytes, not a USB model)
     return p, ShadowMachine(m, cal)
 
 

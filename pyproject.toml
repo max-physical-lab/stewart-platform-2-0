@@ -192,7 +192,6 @@ strict = [
     "tests/test_rate_sot.py",
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
-    "tests/test_shadow_wiretap.py",
     "tests/test_suite_hosted_timeout.py",
     "tests/test_wall_replies.py",
     "tests/waiting.py",
@@ -326,7 +325,6 @@ source_modules = [
     "source.provenance",
     "source.assetsfresh",
     "host.machine.timing",
-    "host.link.wiretap",
 ]
 forbidden_modules = ["plant", "mujoco", "coal"]
 allow_indirect_imports = true  # direct imports only: the transitive closure (lazy imports included) is tests/test_real_no_sim_imports.py

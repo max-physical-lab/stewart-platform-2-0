@@ -76,17 +76,6 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
         raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
 
 
-def shadow(live, msg: dict) -> None:
-    """`shadow on|off`: the shadow beside this machine; refused when the session has none (SP2_SHADOW=0)."""
-    action = msg.get("action")
-    if action not in ("on", "off"):
-        raise ValueError(f"shadow: action on or off, not {action!r}")
-    feed = live.shadow
-    if feed is None:
-        raise ValueError("shadow disabled: SP2_SHADOW=0")
-    feed.set(action == "on")
-
-
 def fw_log(live, page, msg: dict) -> None:
     """fw.log: the console text of the G474, read with the reader held and the drives off (RealMachine.diag). Refused with its code
     (streaming, no_link, busy) as a ValueError, which the page gets as a refusal."""
@@ -208,7 +197,6 @@ REAL_HANDLERS = {
     "sim.kind": emureset.reopen,  # a throw's predicted flight, to the asking page (nothing thrown)
     **{f"sim.{a}": emuworld.ball for a in BALL_ACTIONS},  # the hand's, on the emulator's world (host/emu/emuworld.py)
     **{f"sim.{a}": emuworld.disturb for a in DISTURB_ACTIONS},  # the world's disturbances, on the emulator's plant
-    "shadow": lambda live, page, msg: shadow(live, msg),
     **calhandlers.REAL,
     "calrun.record": calhandlers.record(RECORD_HUB),
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/sp2-host.sh <sim|real|camd>: what every com.stewart2.<svc> plist runs (deploy/launchd/*.plist.in), from the service's
 # deploy directory (~/deploy/<svc> -> ~/deploy/sp2-<sha12>). One place for what a service needs before Python starts:
-#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_RIG, SP2_SHADOW; the only environment file), then
+#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_RIG; the only environment file), then
 #      SP2_STATE_DIR, SP2_SERVICE and SP2_ALLOW (deploy/endpoints.json `allow`). The SIM hub's state is ~/sp2-state/sim: its machine
 #      is another machine (the emulator's magnets, landing and turns), so its calibration, last pose, vision log, tapes and runs are
 #      its own (12-01: they were the real machine's, and a trim or Follow on SIM wrote the real machine's calibration JSON);

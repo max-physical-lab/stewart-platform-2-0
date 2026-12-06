@@ -1,7 +1,7 @@
 // The control page's window API (Phase 0b: pinned, no behaviour). build() runs as the page runs it (control_window_api.mjs, web/control/main.js's
 // own text and imports); what it builds, returns and calls is pinned in control_window_api_data.mjs: each window's members (SNAPSHOT),
 // the returned API (API), each unit of build() with its calls in order (UNITS), the desk's allowlists, the event types the page
-// listens for (EVENTS), the window members other modules call (CONSUMERS).
+// listens for (EVENTS).
 // Any drift fails here: update the data in the same commit as the change (Phase 4 replaces it with defineWindow).
 // KNOWN LIMITS (not checked here; Phase 4's contract replaces this snapshot):
 //  - call ARGUMENTS are not pinned, only callee names: `lead.hello(m.you)` → `m.them`, `pause.hello(m.sim ?? null)` → `pause.hello(m)`
@@ -10,17 +10,15 @@
 //  - desk.tabs reached under another name (`{ tabs } = desk`, `const d = desk; d.tabs`) is not scanned: the scan keys on `desk` and
 //    `td` (library.js's wrapper of the desk).
 //  - rAF-driven paths (a chart's frame, a drag's per-frame stream) never run; the 2D context draws nothing.
-//  - consumers: only the modules in CONSUMERS are scanned; a window handed to another module that is not listed is not.
 //  - an event type registered later than the page's build (a click on a rebuilt node) is not in EVENTS.
 // build()'s locals are pinned by name (the units and their calls): a rename fails UNITS on purpose. Phase 5 moves them into modules
 // and replaces this test.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
-import { compareWindow } from '../web/control/compare/window.js';
 import { buildPage, MAIN } from './control_window_api.mjs';
 import { FIRST, LINK, LISTENED } from './control_window_env.mjs';
-import { API, CONSUMERS, CONSUMER_WINDOWS, DESK, DESK_TABS, DESK_WIN, EVENTS, NOT_WINDOWS, SNAPSHOT, UNITS } from './control_window_api_data.mjs';
+import { API, DESK, DESK_TABS, DESK_WIN, EVENTS, NOT_WINDOWS, SNAPSHOT, UNITS } from './control_window_api_data.mjs';
 import { cleanSource, declaredNames, unitsOf } from './control_window_reach.mjs';
 
 const page = await buildPage();
@@ -51,8 +49,8 @@ function sameSet(what, want, got) {
   assert.deepEqual({ added, removed }, { added: [], removed: [] }, `${what}: members drifted (added / removed, by name)`);
 }
 const at = (path) => path.split('.').reduce((o, k) => o?.[k], win);
-// a null the page only fills later (the ball of a plant, the Both twin) is read from the object its first use builds
-const ALIAS = { ball: probe, twin: win.twin ?? imports.twinBeside(app) };
+// a null the page only fills later (the ball of a plant) is read from the object its first use builds
+const ALIAS = { ball: probe };
 // the names the units of build() reach: its top-level names, the 3D app, the link, the first hello, the imports
 const scope = { ...imports, app, link: LINK, first: FIRST, ...win, ...ALIAS };
 const rootOf = (callee) => {
@@ -151,19 +149,6 @@ test('desk.add takes its body as an array (desk.add spreads it); a single node i
 
 test('desk windows (the desk\'s add): the members the window has', () => {
   for (const w of [win.collision, win.catcher.card.win]) sameSet('a desk window', DESK_WIN, membersOf(w).map((m) => m.split(':')[0]));
-});
-
-test('consumers: the members a module calls on a window it is handed are the window\'s members, and those are pinned', () => {
-  for (const c of CONSUMERS) {
-    // the window as the module receives it: its factory on a stub desk, so the page's desk is not changed by the test
-    const handed = compareWindow({ add: () => ({ show() {} }) }, { send() {}, feed: win.feed });
-    sameSet(`${c.window} (the window ${c.file} is handed)`, CONSUMER_WINDOWS[c.window], membersOf(handed));
-    const names = membersOf(handed).map((m) => m.split(':')[0]);
-    const text = cleanSource(readFileSync(new URL(`../web/control/${c.file}`, import.meta.url), 'utf8'));
-    for (const m of text.matchAll(new RegExp(`(?<![\\w$.])${c.recv}\\.(\\w+)`, 'g'))) {
-      assert.ok(names.includes(m[1]), `${c.file}: ${c.recv}.${m[1]} is not a member of the ${c.window} window`);
-    }
-  }
 });
 
 test('event listeners: the page registers exactly these event types (a misspelt type is a new one)', () => {

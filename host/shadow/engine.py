@@ -1,6 +1,6 @@
-"""The shadow's engine: a simulator fed the bytes that crossed a real machine's link, beside it.
-A Worker factory (host/base/worker.py): `Shadow(rig, cal, opts)` builds once in the child; `feed(call, records, info)` replays the
-wire tap's records (host/link/wiretap.py; offline: a raw log's) and returns the frame's `shadow` block.
+"""The shadow's engine: a simulator fed the bytes that crossed a real machine's link, offline (host/shadow/replay.py: a raw log's
+records, in this process). `Shadow(rig, cal, opts)` builds the machine; `feed(records, theta)` replays the records and the windows
+it completes are `win.last` (the residuals: host/shadow/metrics.py).
 
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
 last real TARGET with tag ≤ t − shift − L_down (L_down = off − θ, the downlink's one-way delay, a 10 s sliding minimum),
@@ -11,8 +11,7 @@ runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow
 times against the shadow's crank truth, recorded at every host tick. A call simulates for at most BUDGET wall s; a shadow
 more than CATCH_UP s behind skips ahead (masked `behind`) and anchors again.
 Not replayed: after a silence fault the real G474 forgets every leg's q (`fw_q_forget`) and refuses enable/release
-with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) and
-the block says `unmodeled: "qok_forget"` until the next anchor."""
+with qok_bad until each leg reboots, and the shadow skips reboots. Those readings are masked (the machine is not on) until the next anchor."""
 
 from __future__ import annotations
 
@@ -23,23 +22,21 @@ from collections import deque
 
 import numpy as np
 
-from plant import joints
 from host.session.host import Host
-from host.session.hostframe import drawn
 from host.base.rate import HOST_HZ
 from host.session.runner import Runner
 
 from . import machine as shm
 from .anchor import HOLD_S, PULL_S, STILL, Anchors, Pull
 from .events import Events, Power, Reply, Status, Target
-from .metrics import StateMachine, Windows
+from .metrics import Windows
 from host.link.linkcore import REPLY_TIMEOUT
 
 BUDGET = 0.035  # wall s a feed call may simulate
 LEAD = 0.02  # link s the plant stays behind the newest record (a STATUS in flight may still come)
 CHUNK = 0.01  # link s simulated between looks at the events
 TRUTH = 8192  # crank-truth samples kept (~10 s at 800 Hz)
-LDOWN_S, COVER_S, CATCH_UP = 10.0, 30.0, 1.5  # s: L_down's minimum, the coverage window, the lag that skips ahead
+LDOWN_S, CATCH_UP = 10.0, 1.5  # s: L_down's minimum, the lag that skips ahead
 
 
 class TapeHost:
@@ -65,10 +62,10 @@ class TapeHost:
 
 class Shadow:
     def __init__(self, rig: dict | None, cal=None, opts: dict | None = None):
-        o = {"seed": 0, "mode": "window", "every": 2.0, "threshold": None, "nice": 10, **(opts or {})}
+        o = {"seed": 0, "mode": "window", "every": 2.0, "nice": 10, **(opts or {})}
         if o["nice"]:
             os.nice(o["nice"])
-        self.p, self.m = shm.build(np.random.default_rng(o["seed"]), cal=cal, **(o.get("fit") or {}))  # fit: the calibrated plant (plantver)
+        self.p, self.m = shm.build(np.random.default_rng(o["seed"]), cal=cal)
         self.cal = np.zeros(6) if cal is None else np.asarray(cal, float)
         self.tape = TapeHost()
         self.runner = Runner(self.tape, self.m, None, link=None)  # type: ignore[arg-type] — the tape host is the Host here
@@ -76,7 +73,7 @@ class Shadow:
         self.truth_t, self.truth_q, self.k, self.recording = np.full(TRUTH, -np.inf), np.zeros((TRUTH, 6)), 0, True
         self.fk = Host(rig).fk if rig else None
         self.events, self.anchors = Events(), Anchors(o["mode"], o["every"])
-        self.win, self.sm = Windows(fk=self.fk), StateMachine(o["threshold"])
+        self.win = Windows(fk=self.fk)
         self.started = self.met = False  # the link's first record seen; the real machine's first reading
         self.latest = -math.inf  # link s of the newest record
         self.powers: list[list] = []  # [Power, ok: bool | None, state before]
@@ -84,10 +81,7 @@ class Shadow:
         self.real: Status | None = None
         self.prev: Status | None = None  # the reading before it (the legs' rates)
         self.ldown: deque[tuple[float, float]] = deque()
-        self.refused: str | None = None
-        self.unmodeled: str | None = None
-        self.skipped: list[str] = []  # what the shadow did not replay (reboots)
-        self.cover: deque[tuple[float, float]] = deque()  # (link s, link s simulated) per call
+        self.skipped: list[str] = []  # what the shadow did not replay (reboots, refused commands)
 
     # ---- the plant's side ----
     @property
@@ -116,8 +110,8 @@ class Shadow:
     def _apply(self, action: str) -> None:
         try:
             self.m.power(action)
-        except ValueError as e:
-            self.refused = f"{action} ({e})"
+        except ValueError as e:  # the shadow's own machine refused it: not replayed, and noted
+            self.skipped.append(f"{action} refused ({e})")
 
     def _anchor(self) -> None:
         real = self.real
@@ -128,7 +122,6 @@ class Shadow:
         self.runner.advance(pull.end)
         self.tape.pull, self.recording = None, True
         self.tape.shift += PULL_S + HOLD_S
-        self.refused = self.unmodeled = None
 
     # ---- the events ----
     def _take(self, e) -> None:
@@ -143,8 +136,6 @@ class Shadow:
             for pw in self.powers:
                 if pw[0].seq == e.seq:
                     pw[1] = e.ok
-            if not e.ok and "qok" in e.text:
-                self.unmodeled = "qok_forget"
         elif isinstance(e, Status):
             self.statuses.append(e)
             if self.real is not None and e.state != self.real.state and e.state == "on":
@@ -166,18 +157,19 @@ class Shadow:
                 barrier = min(barrier, e.t)
         return barrier
 
-    def _score(self, theta: float, paused: bool) -> None:
+    def _score(self, theta: float) -> None:
         while self.statuses:
             s = self.statuses[0]
             if np.nanmax(s.stamp) - theta > self.t:
                 return
             self.statuses.popleft()
             off = s.state != "on" or self.m.status().state != "on"
-            why = "paused" if paused else "off" if off else "settle" if self.anchors.settling(self.t) else None
+            why = "off" if off else "settle" if self.anchors.settling(self.t) else None
             self.win.add(s, theta, self.crank_at, self.cal, why)
 
-    def feed(self, call, records, info: dict) -> dict:
-        theta, paused = float(info.get("theta") or 0.0), bool(info.get("paused"))
+    def feed(self, records, theta: float) -> None:
+        """Replays `records` (link time, direction, bytes) at host-to-link offset `theta`, then simulates up to the newest record (or
+        BUDGET wall s); the windows it completes are in `win`."""
         if not self.started and records:
             self.tape.shift, self.started = self.p.t - records[0][0], True
         for e in self.events.feed(records):
@@ -187,12 +179,6 @@ class Shadow:
             if self.real.state != "on":
                 self._apply("release")
         self.latest = max([self.latest, *(r[0] for r in records)])
-        if (cal := info.get("cal")) is not None and not np.allclose(cal, self.cal):  # a rezero or ORIGIN: nothing moves
-            self.cal = np.asarray(cal, float)
-            self.m.set_zero(self.cal)
-            self.anchors.want(self.t, "zero")
-        if info.get("gap"):
-            self.anchors.want(self.t, "gap")
         if self.real is not None and math.isfinite(self.real.off):
             self.ldown.append((self.real.t_rx, self.real.off - theta))
             while self.ldown[0][0] < self.real.t_rx - LDOWN_S:
@@ -205,22 +191,17 @@ class Shadow:
                 self.win.samples.masked["behind"] += 6
                 self.statuses.popleft()
             self.anchors.want(self.t, "behind")
-        t0, w0 = self.t, time.perf_counter()
-        while time.perf_counter() - w0 < BUDGET and not (call and call.cancelled()):
+        w0 = time.perf_counter()
+        while time.perf_counter() - w0 < BUDGET:
             goal = min(self.latest - LEAD, self._powers_due())
             if self.t >= goal:
                 break
             r = self.real
-            still = (r is not None and r.state == "on" and r.qok == 0x3F and self.m.status().state == "on"
-                     and self._rates_below(STILL))
+            still = r is not None and r.state == "on" and r.qok == 0x3F and self.m.status().state == "on" and self._rates_below(STILL)
             if r is not None and r.state == "on" and self.anchors.due(self.t, still):
                 self._anchor()
             self.runner.advance(self.p.t + min(CHUNK, goal - self.t))
-            self._score(theta, paused)
-        self.cover.append((self.latest, self.t - t0))
-        while self.cover and self.cover[0][0] < self.latest - COVER_S:
-            self.cover.popleft()
-        return self.block(info, time.perf_counter() - w0, self.t - t0)
+            self._score(theta)
 
     def _rates_below(self, limit: float) -> bool:
         a, b = self.prev, self.real
@@ -229,26 +210,3 @@ class Shadow:
         dt = b.stamp - a.stamp
         moved = np.isfinite(dt) & (dt > 0) & np.isfinite(b.q - a.q)
         return bool(np.all(np.abs((b.q - a.q)[moved] / dt[moved]) < limit))
-
-    def block(self, info: dict, wall: float, simulated: float) -> dict:
-        """Builds the frame's `shadow` block."""
-        p, t = self.p, self.t
-        real = self.real
-        on = real is not None and real.state == "on"
-        state, why = self.sm.update(
-            self.latest, warming=(on and self.anchors.last is None) or self.anchors.settling(t), paused=bool(info.get("paused")), real_state=real and real.state,
-            shadow_state=self.m.status().state, last_status=real and real.t_rx, lag_s=self.latest - t,
-            now=self.win.now(), refused=self.refused)
-        last = self.win.last or {}
-        span = self.cover[-1][0] - self.cover[0][0] if len(self.cover) > 1 else 0.0
-        enc = shm.encoders(p, self.m)
-        recent = info.get("recent") or {}
-        return {"state": state, "why": why, "t": t, "lag_s": self.latest - t, "unmodeled": self.unmodeled,
-                "q": [x for leg in joints.rounded(p.d.qpos[drawn(p).adr]) for x in leg],
-                "hidden": {"pose": p.pose().tolist()}, "pose": None if self.fk is None else self.fk(enc + self.cal).tolist(),
-                "res": {"now": self.win.now(), **{k: last.get(k) for k in ("q", "rms", "max", "bias", "pose", "delay_ms", "n")},
-                        "window_s": last.get("window_s", self.win.every), "masked": dict(self.win.samples.masked)},
-                "anchor": self.anchors.block(t), "skipped": len(self.skipped),
-                "cost": {"rt": simulated / wall if wall > 0 else None,
-                         "coverage": sum(s for _, s in list(self.cover)[1:]) / span if span > 0 else None,
-                         "tick_p99_ms": recent.get("p99_ms"), "tap_dropped": info.get("tap_dropped")}}

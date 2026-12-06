@@ -25,19 +25,18 @@ export const hubTarget = {
   },
   /**
    * Before the line dials (start.js): a kept ?hub= is followed only to a hub a press could move to now (hubswitch.inPage: a
-   * sibling of the page's build, up, its plain view, this page in its plain view); otherwise the tab starts on the page's own hub.
+   * sibling of the page's build, up); otherwise the tab starts on the page's own hub.
    * A bookmark to a hub that is down, rebuilt, or not a sibling would leave the page waiting for a hello that never comes, or
    * talking to a build it was not written for. A page loaded by a name deploy/endpoints.json does not list (localhost) is no hub's
    * (no `self` row): it stays on its own hub, as its switcher loads pages (hubswitch.inPage). get(): the page's own /api/hubs, given
    * up after policy.hub.settle (a hub that does not answer: the own hub, not a page held on "connecting").
    */
   // (get is async: a throw in it, even before its fetch, is a refusal the own hub follows)
-  async settle({ get = async () => (await fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) })).json(),
-    view = new URLSearchParams(location.search).get('view') } = {}) {
+  async settle({ get = async () => (await fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) })).json() } = {}) {
     if (!away()) { if (new URLSearchParams(location.search).has(KEY)) this.set(null); return; } // its own hub, or no port: no parameter
     const hubs = await get().then((d) => d?.hubs ?? [], () => []);
-    const page = hubs.find((h) => h.self && !h.view), there = hubs.find((h) => !h.view && h.port === state.port);
-    const ok = view == null && page?.sha != null && there?.up && there.sha === page.sha;
+    const page = hubs.find((h) => h.self), there = hubs.find((h) => h.port === state.port);
+    const ok = page?.sha != null && there?.up && there.sha === page.sha;
     if (!ok) this.set(null);
   },
 };

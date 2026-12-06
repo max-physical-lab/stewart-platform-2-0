@@ -20,7 +20,6 @@
 .win .big.amber { color: var(--amber); }
 .win .big.sky { color: var(--sky); }
 .win .mini.over { color: var(--red); }
-.shadow-tag { color: var(--panel-ink); white-space: nowrap; width: max-content; }
 .chart { height: var(--chart-h, auto); }
 .vpose, .vcranks { height: var(--stack-h, auto); }
 .dot { background: var(--dot-ink, transparent); }

@@ -22,7 +22,12 @@ MAIN = re.compile(r"""if __name__ == ["']__main__["']""")
 ROLES = {"service", "client", "lab", "analysis", "study", "build", "tool", "library"}
 OWNERS = {"serial", "camera", "serial+camera", "n/a"}
 DOCS = ("docs/entrypoints.md", "CLAUDE.md")  # the operator docs whose cited paths must exist
-OUTSIDE = ("hwc/", "design/out/", "cad/out/", "web/assets/")  # hwc/ is the hw-console package (a dependency, `hwc path web`); design/out, cad/out, web/assets are built products
+OUTSIDE = (
+    "hwc/",
+    "design/out/",
+    "cad/out/",
+    "web/assets/",
+)  # hwc/ is the hw-console package (a dependency, `hwc path web`); design/out, cad/out, web/assets are built products
 CITED = re.compile(r"`([A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+)`")  # `dir/with.ext` in backticks
 
 
@@ -92,9 +97,15 @@ def test_registry_and_code_agree_on_start_able_programs():
     files = set(reg["files"])
     stale = sorted(p for p in files if p not in starts)
     assert not stale, f"deploy/entrypoints.json lists files that are no longer programs (drop them): {stale}"
-    contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/verbs.py"))
-    cited = {m.rstrip(".").replace(".", "/") + ".py" for m in re.findall(r"\b((?:host|core|space|ident|vision|twin|plant|control|evals|mech|source|bench)"
-                                                             r"\.[a-z_][\w.]*)", contract)}
+    contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py", "host/contract/verbs.py"))
+    cited = {
+        m.rstrip(".").replace(".", "/") + ".py"
+        for m in re.findall(
+            r"\b((?:host|core|space|ident|vision|twin|plant|control|evals|mech|source|bench)"
+            r"\.[a-z_][\w.]*)",
+            contract,
+        )
+    }
     verb_scripts = {p for p in cited if p in starts}
     missing = sorted(p for p in starts - files - set(reg["modules"]) if not p.startswith(dirs))
     assert not missing, f"start-able programs with no entry in deploy/entrypoints.json: {missing}"

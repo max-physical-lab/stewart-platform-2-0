@@ -31,8 +31,6 @@ const { powerCard } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 const { pauseControl } = await import('../web/control/pause.js');
-const { compareWindow } = await import('../web/control/compare/window.js');
-const { shadowTwin } = await import('../web/control/compare/shadow.js');
 const { legsPanel } = await import('../web/control/panels/legs.js');
 const { jobCard } = await import('../web/control/calibrate/job.js');
 const { legsCard } = await import('../web/control/calibrate/legs.js');
@@ -40,7 +38,6 @@ const { historyCard } = await import('../web/control/calibrate/history.js');
 const { visionCal } = await import('../web/control/calibrate/vision.js');
 const { wiringCard } = await import('../web/control/calibrate/wiring.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
-const { makeFeed } = await import('../web/control/chart/timechart.js');
 const { disturbCard } = await import('../web/control/disturb/card.js');
 const { makeConsole } = await import('../web/control/console.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
@@ -244,9 +241,6 @@ export const drivers = {
   'lease.renew-set': () => renewals({ leaseRenewS: 2 }, [0, 1999, 2000, 3999, 4000]),
   'script.loop-boundary': () => loopAt(10.5),
   'script.loop-early': () => loopAt(10.45),
-  'shadow.hello-on': () => calibrateDriver((send) => shadowTwin({}, desk(), { send, feed: makeFeed(), win: () => ({ configure() {}, frame() {} }),
-    build: () => ({ visible() {} }), twin: { ghost: { visible() {} } } }), (s) => s.hello({ shadow: { on: true } })),
-  'shadow.press-no-frame': () => { const { link, wire } = line(); const d = desk(); compareWindow(d, { send: link.send, feed: makeFeed() }); click(d.last, 'shadow off'); return wire(); },
   'disturb.throttle': () => hand('hit', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
   'disturb.throttle-last': () => hand('hit', [[1010, ev(10, 0)], [1015, ev(20, 0)]], ev(20, 0)),
   'pitcher.throw-speed-high': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'throw', command({ aim: [0, 0], height: 1000, azimuth: 0, distance: 3000, by: 'speed', value: 9, arc: 'high', spin: 0 })); return wire(); },
@@ -422,10 +416,6 @@ export const drivers = {
     return wire();
   },
 
-  'shadow.on-button': () => { const { link, wire } = line(); const d = desk(); compareWindow(d, { send: link.send, feed: makeFeed() }).frame({ shadow: { state: 'off' } }); click(d.last, 'shadow on'); return wire(); },
-  'shadow.off-button': () => { const { link, wire } = line(); const d = desk(); compareWindow(d, { send: link.send, feed: makeFeed() }).frame({ shadow: { state: 'run' } }); click(d.last, 'shadow off'); return wire(); },
-  'shadow.on-hello': () => calibrateDriver((send) => shadowTwin({}, desk(), { send, feed: makeFeed(), win: () => ({ configure() {}, frame() {} }),
-    build: () => ({ visible() {} }), twin: { ghost: { visible() {} } } }), (s) => s.hello({ shadow: { on: false } })),
 
   'legs.arrive': () => legsDriver((r) => click(r, 'arrive')),
   'legs.roundtrip': () => legsDriver((r) => click(r, 'roundtrip')),

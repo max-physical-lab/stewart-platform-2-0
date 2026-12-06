@@ -185,7 +185,7 @@ def power_can(can: dict) -> dict:
 @dataclass(frozen=True)
 class HelloView:
     """What one session says in hello: the wire's own keys (robot, rate, mode, modes, readiness, scene, power, paused, k, build), this
-    machine's identity (kind, rig, spec, device), its shadow and calibration, the machine_hello part (ratio, home, safety, balance,
+    machine's identity (kind, rig, spec, device), the machine_hello part (ratio, home, safety, balance,
     scripts) and `extra` (a simulation's `sim`, nothing else): the one builder both sessions hand to hello_of."""
 
     robot: dict
@@ -203,8 +203,6 @@ class HelloView:
     rig: str
     spec: str
     device: str | None
-    shadow: dict | None
-    calibrated: dict | None
     ratio: float
     home: list
     safety: object
@@ -227,14 +225,12 @@ def hello_of(v: HelloView) -> dict:
         k=v.k,
         build=v.build,
         **identity(v.kind, v.rig, v.spec, v.build, v.device),
-        shadow=v.shadow,
-        calibratedSim=v.calibrated,
         **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig, scripts=v.scripts),
         **v.extra,
     )
 
 
-def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, board, shadow, host, **extra) -> dict:
+def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, machine, board, host, **extra) -> dict:
     """hwc/1's frame for either session: `q` (the joint vector, leg-major: the pages draw it with byLeg, no IK), `pose` (base.pose: where the
     plate is drawn), the machine-wide keys, `host` (the host's block: hostframe.block and the mode keys) and `extra` (`sim`, `legs`, `cal`)."""
     return {
@@ -252,7 +248,6 @@ def envelope(*, t, w, q, pose, mode, paused, k, rt, driver, lease, power_can, ma
         "power_can": power_can,
         "machine": machine,
         "board": board,
-        "shadow": shadow,
         "host": host,
         **extra,
     }

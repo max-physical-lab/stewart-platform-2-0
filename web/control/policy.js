@@ -16,8 +16,6 @@ export const policy = Object.freeze({
   script: Object.freeze({ loopRestS: 0.5 }),
   // the routines page: a form edit is compiled once the hands rest this long (ms; the host compiles in a thread of its own and a newer ask replaces one that waits)
   routines: Object.freeze({ compileDebounce: 400 }),
-  // the shadow ghost fades once the shadow lags the machine by more than this (s)
-  shadow: Object.freeze({ lagFadeS: 0.1 }),
   // the trail of a thrown ball: the path kept (s)
   trail: Object.freeze({ spanS: 1 }),
   // the drag sheet: a release faster than this (px/ms) goes one detent on

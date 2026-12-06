@@ -3,8 +3,7 @@
 // SNAPSHOT: each object build() leaves (and each nested object web/control/main.js reaches): its members, own and inherited, with their kinds.
 // API: the object build() returns, in its order. UNITS: build()'s units in source order (see control_window_reach.mjs); a bus.add unit
 // lists its stages and the calls of each. DESK, DESK_TABS, DESK_WIN: the members of the desk, of desk.tabs and of a desk window.
-// EVENTS: the event types the page's listeners are registered for. CONSUMERS, CONSUMER_WINDOWS: the window objects other modules are
-// handed, and the members those modules call on them (see control_window_api.test.mjs).
+// EVENTS: the event types the page's listeners are registered for (see control_window_api.test.mjs).
 
 // ---- members of each object build() makes (name:kind, sorted) ----
 export const SNAPSHOT = {
@@ -22,7 +21,7 @@ export const SNAPSHOT = {
   'gate': ['changed:function', 'facts:function', 'on:function', 'subscribers:function', 'why:function'],
   'follow': ['arg:function', 'hello:function', 'show:function', 'tail:object'],
   'feed': ['add:function', 'clear:function', 'hist:object', 'onSpan:function', 'push:function', 'redraw:function', 'remove:function', 'setSpan:function', 'span:function'],
-  'ghost': ['alpha:function', 'place:function', 'show:function', 'shown:function', 'visible:function'],
+  'ghost': ['place:function', 'show:function', 'shown:function', 'visible:function'],
   'hubs': ['paint:function', 'root:object'],
   'inspect': ['check:function', 'clear:function', 'collide:object', 'onPose:function', 'onSettle:function', 'show:function', 'showControls:object', 'shown:function'],
   'lead': ['hello:function', 'leads:function', 'sent:function'],
@@ -44,7 +43,6 @@ export const SNAPSHOT = {
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
   'script': ['cancel:function', 'configure:function', 'failed:function', 'forget:function', 'frame:function', 'mini:object', 'root:object'],
-  'shadow': ['status:object', 'frame:function', 'hello:function', 'refused:function', 'sample:function'],
   'sw': ['lock:function', 'retitle:function', 'root:object', 'show:function'],
   'timeline': ['home:function', 'limits:function', 'update:function'],
   'wanted': ['mark:function', 'take:function'],
@@ -54,19 +52,15 @@ export const SNAPSHOT = {
 
 // ---- the object build() returns (web/control/main.js:271-288), in order: start.js calls each ----
 // the top-level names of build() that are data, not windows (not snapshotted)
-// top-level names of build() that are not windows: data, and functions (sample: instruments.js's). twin and ball are null here (the Both
-// view and a plant are off); the test reads their objects through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
-export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'twin', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
+// top-level names of build() that are not windows: data, and functions (sample: instruments.js's). ball is null here (a plant is off);
+// the test reads its object through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
+export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
 export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'event', 'error', 'down', 'linkUp'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
   'build': [
-    'twinBeside',
-    'widenView',
-    'twin.intent',
-    'makeGhost',
     'makeGhost',
     'makeFeed',
     'hubSwitch',
@@ -157,7 +151,6 @@ export const UNITS = {
     'makeCatch',
     'makeDisturb',
     'bar.loads',
-    'shadowTwin',
     'calibratePanel',
     'libraryMenu',
     'palette',
@@ -242,7 +235,6 @@ export const UNITS = {
     'pose.failed',
     'move.escape',
     'disturbs.failed',
-    'shadow.refused',
     'calib.refused',
     'calib.stopped',
     'recorder.refused',
@@ -299,7 +291,6 @@ export const UNITS = {
     'timeline.limits',
     'legs.hello',
     'catcher.hello',
-    'shadow.hello',
     'calib.hello',
     'disturbs.hello',
     'drives.configure',
@@ -333,7 +324,6 @@ export const UNITS = {
     'built.see',
     'rebuilt',
     'catcher.frame',
-    'shadow.frame',
     'disturbs.frame',
     'byLeg',
     'drawn.some',
@@ -440,8 +430,3 @@ export const DESK_WIN = ['body', 'root', 'show', 'size'];
 // ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----
 export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown',
   'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];
-
-// ---- window objects that other modules are handed, and the members those modules call on them. CONSUMERS: the module, the name it
-// gives the window (recv), the window's pinned members (CONSUMER_WINDOWS, built by its factory on a stub desk) ----
-export const CONSUMERS = [{ file: 'compare/shadow.js', recv: 'cmp', window: 'compare' }];
-export const CONSUMER_WINDOWS = { compare: ['configure:function', 'frame:function', 'sample:function', 'refused:function', 'status:object'] };

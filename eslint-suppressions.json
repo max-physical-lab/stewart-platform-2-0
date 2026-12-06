@@ -27,11 +27,6 @@
       "count": 1
     }
   },
-  "web/control/compare/window.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "web/control/disturb/card.js": {
     "max-lines-per-function": {
       "count": 1
@@ -62,11 +57,6 @@
   },
   "web/control/eyeview.js": {
     "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/ghost.js": {
-    "complexity": {
       "count": 1
     }
   },

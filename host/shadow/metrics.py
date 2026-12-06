@@ -1,11 +1,11 @@
-"""The shadow's residuals, windows and state. Pure numpy: the engine (child process) and
+"""The shadow's residuals and windows. Pure numpy: the engine and
 the offline replay feed it; nothing here runs a simulator.
 
 A sample is one real STATUS reading per leg whose stamp moved and whose qok bit is set, at its read time τ = stamp − θ
 (host/tapes/runlog.py Run.read_t; θ = ClockModel.theta, G474 − host). The residual is real − shadow in encoder space at τ:
 q_real − (crank_shadow(τ) − zero), zero = the real host's calibration (host.cal), i.e. (q_real + zero) − crank_shadow(τ);
-crank angles here are from pose 0 (the encoders' frame before the zero error). Windows: a sliding NOW_S for `now` (each leg's
-rms), and the last completed WINDOW_S for q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic).
+crank angles here are from pose 0 (the encoders' frame before the zero error). Windows: the last completed WINDOW_S for
+q / rms / max / bias / pose / delay_ms (host/tapes/tapestat.py, the one run statistic).
 Masked readings are counted by reason, never scored."""
 
 from __future__ import annotations
@@ -17,10 +17,8 @@ import numpy as np
 
 from host.tapes import tapestat
 
-MASKS = ("off", "nan", "lost", "settle", "behind", "paused")
-NOW_S, WINDOW_S = 0.25, 2.0  # s: the sliding `now`, the completed window
-DRIFT_HOLD, STATE_HOLD = 0.25, 0.1  # s: a residual over the threshold, a real state the shadow does not share, before `drift`
-STATUS_LOST, ANSWER_LOST, LAG_LOST = 0.05, 0.5, 1.5  # s: no STATUS (linkcore LINK_TIMEOUT), no answer from the child, behind
+MASKS = ("off", "nan", "settle", "behind")
+NOW_S, WINDOW_S = 0.25, 2.0  # s: the samples kept beyond two windows (the margin), the completed window
 POSE_ROWS = 50  # readings a window's pose residual is computed on (evenly spaced): FK is the costly part
 
 
@@ -128,52 +126,3 @@ class Windows:
                 start += self.every
             self.start = start
         return n
-
-    def now(self) -> list[float | None]:
-        rows = self.samples.rows
-        return per_leg_rms(self.samples.between(rows[-1].t - NOW_S, np.inf)) if rows else [None] * 6
-
-
-class StateMachine:
-    """States: warming, paused, lost, off, drift, tracking — and uncal (no threshold: the numbers, no verdict)."""
-
-    def __init__(self, threshold: float | None):
-        self.threshold = threshold
-        self.over_since: float | None = None  # a leg over the threshold since
-        self.diff_since: float | None = None  # the real state not the shadow's since
-        self.state, self.why = "warming", None
-
-    def update(self, t: float, *, warming=False, paused=False, real_state=None, shadow_state=None, last_status=None, answer_age=0.0, lag_s=0.0, now=None, refused=None) -> tuple[str, str | None]:
-        self.state, self.why = self._judge(t, warming, paused, real_state, shadow_state, last_status, answer_age, lag_s, now, refused)
-        return self.state, self.why
-
-    def _judge(self, t, warming, paused, real_state, shadow_state, last_status, answer_age, lag_s, now, refused):
-        if warming:
-            return "warming", None
-        if paused:
-            return "paused", "the hub's tick is late: the shadow waits"
-        if last_status is None or t - last_status > STATUS_LOST:
-            return "lost", "no STATUS from the machine"
-        if answer_age > ANSWER_LOST:
-            return "lost", "no answer from the shadow"
-        if lag_s > LAG_LOST:
-            return "lost", f"the shadow is {lag_s:.1f} s behind"
-        differ = real_state is not None and shadow_state is not None and real_state != shadow_state
-        self.diff_since = (self.diff_since if self.diff_since is not None else t) if differ else None
-        if self.threshold is None:
-            return ("off", "machine off: nothing to compare") if real_state != "on" else ("uncal", "no shadow floor: numbers only")
-        if refused:
-            return "drift", f"python fw refused {refused}"
-        if differ and t - self.diff_since >= STATE_HOLD:
-            return "drift", f"real {real_state}, shadow {shadow_state}"
-        if real_state != "on":
-            self.over_since = None
-            return "off", "machine off: nothing to compare"
-        worst = None if now is None else max(((x, i) for i, x in enumerate(now) if x is not None), default=None)
-        if worst is not None and worst[0] > self.threshold:
-            self.over_since = self.over_since if self.over_since is not None else t
-            if t - self.over_since >= DRIFT_HOLD:
-                return "drift", f"leg {worst[1]} {worst[0]:.4f} rad > {self.threshold:.4f}"
-        else:
-            self.over_since = None
-        return "tracking", None
