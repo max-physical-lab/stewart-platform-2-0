@@ -98,12 +98,14 @@ async def stream(request: web.Request) -> web.StreamResponse:
     try:
         await resp.prepare(request)
         while chunk := await asyncio.to_thread(up.read1, 65536):
-            await asyncio.wait_for(resp.write(chunk), WRITE_TIMEOUT)
+            try:
+                await asyncio.wait_for(resp.write(chunk), WRITE_TIMEOUT)
+            except TimeoutError:  # the page stopped reading with no reset: its connection is dropped (a close would wait on the unsent bytes)
+                if request.transport is not None:  # (camd's silence is a TimeoutError too, from read1: it ends the stream below, the page kept)
+                    request.transport.abort()
+                break
     except (OSError, http.client.HTTPException):
         pass  # the page went away (a reset), or camd went silent for UP_TIMEOUT (a socket timeout): the stream ends, the slot is freed below
-    except TimeoutError:  # the page stopped reading with no reset: its connection is dropped (a close would wait on the unsent bytes)
-        if request.transport is not None:
-            request.transport.abort()
     finally:
         up.close()
         _streams.release()
