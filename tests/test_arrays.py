@@ -58,6 +58,26 @@ def test_the_name_moves_with_the_inputs_and_the_code(cache, monkeypatch):
     assert arrays.name("t", OWNER, [a]) not in names
 
 
+def test_zero_size_and_zero_d_inputs_are_named_by_their_shape(cache):
+    names = {arrays.name("t", OWNER, [x]) for x in (np.zeros((0, 3)), np.zeros((0, 4)), np.array(5.0), np.array([5.0]))}
+    assert len(names) == 4
+    got = arrays.shared("t", OWNER, [np.array(5.0)], lambda: (np.array(5.0), np.zeros((0, 3))))
+    assert got[0].shape == () and got[1].shape == (0, 3) and isinstance(got[1].base, np.memmap)
+
+
+def test_a_cache_that_cannot_be_written_builds_in_memory(tmp_path, monkeypatch):
+    locked = tmp_path / "locked"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        monkeypatch.setenv("SP2_ARRAY_CACHE", str(locked / "arrays"))
+        build, calls = _counted(np.ones(3))
+        got = arrays.shared("t", OWNER, [np.ones(3)], build)
+        assert len(calls) == 1 and np.array_equal(got[0], np.ones(3)) and not got[0].flags.writeable
+    finally:
+        locked.chmod(0o700)
+
+
 def test_unknown_code_builds_in_memory_and_writes_nothing(cache, monkeypatch):
     monkeypatch.setattr(arrays, "source_key", lambda owner: None)
     build, calls = _counted(np.ones(3))
@@ -73,7 +93,7 @@ def test_a_set_that_does_not_load_is_built_again(cache):
     assert np.array_equal(arrays.shared("t", OWNER, [a], build)[0], a) and len(calls) == 1
 
 
-def test_processes_asking_at_once_build_once(cache):
+def test_askers_at_once_build_once(cache):  # (threads: flock is per open file, so each asker's lock is its own as a process's)
     a = np.arange(5.0)
     calls, out = [], []
 
@@ -105,9 +125,12 @@ def test_gc_drops_sets_not_mapped_and_old_temporaries_and_keeps_the_rest(cache):
     assert not old.exists() and not stale.exists() and kept.exists() and fresh.exists()
 
 
-def test_drifts_trees_are_nbtree_pack_mapped(cache):
-    from space import nbtree
+def test_drifts_trees_are_nbtree_pack_mapped_and_named_by_drifts_closure(cache, monkeypatch):
+    from space import drift, nbtree
     from space.drift import _trees
+
+    owners, key = [], arrays.source_key
+    monkeypatch.setattr(arrays, "source_key", lambda owner: owners.append(owner) or key(owner))
 
     rng = np.random.default_rng(0)
     meshes = [(rng.normal(size=(8, 3)), rng.integers(0, 8, size=(10, 3)).astype(np.int64)) for _ in range(3)]
@@ -117,3 +140,4 @@ def test_drifts_trees_are_nbtree_pack_mapped(cache):
         assert len(got) == len(want) and all(np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True))
         assert not any(x.flags.writeable for x in got)
     assert len(list(cache.glob("drift-trees-*/"))) == 1
+    assert set(owners) == {drift.__file__}, "the recipe's module: its closure holds nbtree, source/arrays.py and the recipe"

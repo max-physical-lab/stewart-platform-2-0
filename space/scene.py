@@ -11,6 +11,7 @@ reads them, no slack recorded): the mass model's meshes (tests/jsfixture.py).
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import struct
 from dataclasses import dataclass
@@ -107,28 +108,37 @@ def load_collision(path: Path) -> dict:
 
 def mapped_collision(path: Path) -> dict:
     """load_collision's meshes, mapped read-only from one copy on this machine (source/arrays.py): every process of a hub reads
-    the same ~70 MB, named by the file's bytes and the stamp it must carry (a stale file is refused as load_collision refuses it)."""
+    the same ~70 MB, named by the file's bytes and the stamp it must carry (a stale file is refused as load_collision refuses it).
+    The build checks it read the bytes and the stamp the name was made of (a rebuild in between: refused, not stored under it)."""
     from twin.tessellation import collision_stamp
 
+    digest = _digest(path)
+    want = collision_stamp(path.parent / "model.glb")
+    named = [np.frombuffer(digest, np.uint8), np.frombuffer(want.encode(), np.uint8)]
+    return _meshes(shared("collision-meshes", __file__, named, lambda: _collision_arrays(path, want, digest)))
+
+
+def _digest(path: Path) -> bytes:
     try:
         with open(path, "rb") as f:
-            digest = hashlib.file_digest(f, "sha256").digest()
+            return hashlib.file_digest(f, "sha256").digest()
     except FileNotFoundError:
         raise FileNotFoundError(f"no {path.name} in {path.parent}: npm run build") from None
-    named = [np.frombuffer(digest, np.uint8), np.frombuffer(collision_stamp(path.parent / "model.glb").encode(), np.uint8)]
-    return _meshes(shared("collision-meshes", __file__, named, lambda: _collision_arrays(path)))
 
 
-def _collision_arrays(path: Path) -> tuple:
-    """collision.npz's checked arrays, the reversed faces turned: (ids, voff, foff, V, F, S, cvoff, cfoff, cV, cF, eps)."""
+def _collision_arrays(path: Path, want: str | None = None, digest: bytes | None = None) -> tuple:
+    """collision.npz's checked arrays, the reversed faces turned: (ids, voff, foff, V, F, S, cvoff, cfoff, cV, cF, eps). want: the
+    stamp it must carry (collision_stamp of model.glb by default); digest: the bytes it must be (a file changed since: refused)."""
     from twin.tessellation import collision_stamp
 
     try:
-        z = np.load(path)
+        data = path.read_bytes()
     except FileNotFoundError:
         raise FileNotFoundError(f"no {path.name} in {path.parent}: npm run build") from None
-    with z:
-        if "stamp" not in z.files or str(z["stamp"]) != collision_stamp(path.parent / "model.glb"):
+    if digest is not None and hashlib.sha256(data).digest() != digest:
+        raise ValueError(f"{path.name} changed while it was read (a build running?): ask again")
+    with np.load(io.BytesIO(data)) as z:
+        if "stamp" not in z.files or str(z["stamp"]) != (want if want is not None else collision_stamp(path.parent / "model.glb")):
             raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp")
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")

@@ -192,6 +192,17 @@ def test_a_stale_collision_mesh_is_refused(tmp_path, monkeypatch):
             load(tmp_path / "none" / "collision.npz")
 
 
+def test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_old_name(tmp_path, monkeypatch):
+    from space import scene
+
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
+    real = scene._digest
+    monkeypatch.setattr(scene, "_digest", lambda path: bytes(32) if path.name == "collision.npz" else real(path))  # named before a rebuild
+    with pytest.raises(ValueError, match="changed while it was read"):
+        scene.mapped_collision(ASSETS / "collision.npz")
+    assert not [d for d in (tmp_path / "arrays").glob("collision-meshes-*") if d.is_dir()]
+
+
 def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
     from space.scene import load_collision  # the reversed faces turned
 
