@@ -110,12 +110,17 @@ def mapped_collision(path: Path) -> dict:
     """load_collision's meshes, mapped read-only from one copy on this machine (source/arrays.py): every process of a hub reads
     the same ~70 MB, named by the file's bytes and the stamp it must carry (a stale file is refused as load_collision refuses it).
     The build checks it read the bytes and the stamp the name was made of (a rebuild in between: refused, not stored under it)."""
-    from twin.tessellation import collision_stamp
-
     digest = _digest(path)
-    want = collision_stamp(path.parent / "model.glb")
+    want = _stamp(path)
     named = [np.frombuffer(digest, np.uint8), np.frombuffer(want.encode(), np.uint8)]
     return _meshes(shared("collision-meshes", __file__, named, lambda: _collision_arrays(path, want, digest)))
+
+
+def _stamp(path: Path) -> str:
+    """The stamp a current collision.npz carries (twin/tessellation.py collision_stamp of the GLB beside it)."""
+    from twin.tessellation import collision_stamp  # lazy: source.closure installs its recorder at import
+
+    return collision_stamp(path.parent / "model.glb")
 
 
 def _digest(path: Path) -> bytes:
@@ -128,9 +133,7 @@ def _digest(path: Path) -> bytes:
 
 def _collision_arrays(path: Path, want: str | None = None, digest: bytes | None = None) -> tuple:
     """collision.npz's checked arrays, the reversed faces turned: (ids, voff, foff, V, F, S, cvoff, cfoff, cV, cF, eps). want: the
-    stamp it must carry (collision_stamp of model.glb by default); digest: the bytes it must be (a file changed since: refused)."""
-    from twin.tessellation import collision_stamp
-
+    stamp it must carry (_stamp by default); digest: the bytes it must be (a file changed since: refused)."""
     try:
         data = path.read_bytes()
     except FileNotFoundError:
@@ -138,7 +141,7 @@ def _collision_arrays(path: Path, want: str | None = None, digest: bytes | None 
     if digest is not None and hashlib.sha256(data).digest() != digest:
         raise ValueError(f"{path.name} changed while it was read (a build running?): ask again")
     with np.load(io.BytesIO(data)) as z:
-        if "stamp" not in z.files or str(z["stamp"]) != (want if want is not None else collision_stamp(path.parent / "model.glb")):
+        if "stamp" not in z.files or str(z["stamp"]) != (want if want is not None else _stamp(path)):
             raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp")
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")

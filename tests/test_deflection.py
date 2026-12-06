@@ -196,8 +196,7 @@ def test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_o
     from space import scene
 
     monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
-    real = scene._digest
-    monkeypatch.setattr(scene, "_digest", lambda path: bytes(32) if path.name == "collision.npz" else real(path))  # named before a rebuild
+    monkeypatch.setattr(scene.hashlib, "file_digest", lambda f, _alg: scene.hashlib.sha256(b"before a rebuild"))  # named, then rebuilt
     with pytest.raises(ValueError, match="changed while it was read"):
         scene.mapped_collision(ASSETS / "collision.npz")
     assert not [d for d in (tmp_path / "arrays").glob("collision-meshes-*") if d.is_dir()]

@@ -100,7 +100,7 @@ def _gather(R0, t0, R, t, slot, outR, outt):
                     outR[n, p, a, b] = R0[s, a, b] if n == 0 else R[n - 1, s, a, b]
 
 
-def _trees(kind: str, meshes: list) -> Packed:
+def trees(kind: str, meshes: list) -> Packed:
     """The parts' triangle trees, packed (nbtree.pack): ~200 MB a hub's main, wall gate and planner would each build in ~3 s, built
     once per machine and meshes, and mapped read-only (source/arrays.py; every kernel only reads them)."""
     return cast(Packed, shared(kind, __file__, [a for m in meshes for a in m], lambda: nbtree.pack([nbtree.build(V, F) for V, F in meshes])))
@@ -121,7 +121,7 @@ class Drift:
         hulls = [hull_points(p["V"]) for p in self.parts]
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
-        self.T = _trees("drift-trees", [(p["V"], p["F"]) for p in self.parts])
+        self.T = trees("drift-trees", [(p["V"], p["F"]) for p in self.parts])
         self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
         # the probe's first pass (space/nbprobe.py first) on each part's certificate, eps from its mesh: the hulls
         # and trees of fewer triangles, any bound they give less eps[i] + eps[k] still one on the meshes
@@ -129,7 +129,7 @@ class Drift:
         self.cH = np.ascontiguousarray(np.concatenate(chulls))
         self.coff = np.concatenate([[0], np.cumsum([len(h) for h in chulls])])
         self.cgraph = Graph(self.cH, self.coff)  # their vertex graphs: Gilbert's support points climbed (nbclimb)
-        self.cT = _trees("drift-cert-trees", [p["cert"][:2] for p in self.parts])
+        self.cT = trees("drift-cert-trees", [p["cert"][:2] for p in self.parts])
         self.cnodes = np.diff(np.append(self.cT[7], len(self.cT[1])))
         self.eps = np.array([p["cert"][2] for p in self.parts], float)
         if (collider.slot >= 38).any():  # a drive group turns gain × A: its ratio would want gain × the crank's turn

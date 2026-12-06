@@ -20,7 +20,7 @@ BUDGET = {  # package directory -> unannotated function-level first-party import
     "host/tools": 2,
     "ident": 2,
     "ident/geomstudy": 4,
-    "space": 26,
+    "space": 25,
 }
 
 
@@ -52,7 +52,8 @@ def unannotated_lazy_imports() -> Counter:
 def test_function_level_first_party_imports_carry_a_reason_and_the_count_is_ratcheted():
     counts = unannotated_lazy_imports()
     off = {p: (counts[p], BUDGET.get(p, 0)) for p in sorted(set(counts) | set(BUDGET)) if counts[p] != BUDGET.get(p, 0)}
-    assert not off, "unannotated function-level first-party imports (measured, budget): " + "; ".join(
-        f"{p} {got} vs {want}" for p, (got, want) in off.items()) + (
-        ". More than the budget: hoist the import to the top of its module, or give it `# lazy: <heavy library or cycle>`. "
-        "Fewer: lower BUDGET to the measured count (tests/test_lazy_imports.py).")
+    assert not off, (
+        "unannotated function-level first-party imports (measured, budget): "
+        + "; ".join(f"{p} {got} vs {want}" for p, (got, want) in off.items())
+        + (". More than the budget: hoist the import to the top of its module, or give it `# lazy: <heavy library or cycle>`. Fewer: lower BUDGET to the measured count (tests/test_lazy_imports.py).")
+    )

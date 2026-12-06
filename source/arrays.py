@@ -12,21 +12,19 @@ memory and not shared. Every array handed out is read-only, from the disk or not
 every process (numba refuses at typing). build() returns arrays of its own: in memory they are frozen as views, not copied, so
 an array build() also holds elsewhere could still be written through that other name.
 
-A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium, and renamed into place: a
+A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium and renamed into place (core/durable.py): a
 reader sees a whole set or none, after a crash too. One build per set at a time across processes (flock): the others wait, then map
 it. SP2_ARRAY_CACHE moves the cache (default ~/.cache/sp2-arrays). A set costs seconds to build again, so each build drops the sets no
-process mapped for GC_DAYS (`uv run python -m source.arrays gc [days]` by hand); a process holding a dropped set's files keeps
+process mapped for GC_DAYS; a process holding a dropped set's files keeps
 reading them (POSIX), and one that loses the race between reading a set and its drop builds it again."""
 
 from __future__ import annotations
 
-import errno
 import fcntl
 import hashlib
 import logging
 import os
 import shutil
-import sys
 import tempfile
 import time
 from collections.abc import Callable, Iterable
@@ -34,12 +32,12 @@ from pathlib import Path
 
 import numpy as np
 
+from core import durable
 from source.jitcache import key as source_key
 from source.jitdir import TOOLCHAIN
 
 GC_DAYS = 1.0  # a set not mapped for this long is dropped at the next build (rebuilding one costs seconds)
 _LOG = logging.getLogger("source.arrays")
-_UNSUPPORTED = (errno.ENOTTY, errno.ENOTSUP, errno.EINVAL)  # F_FULLFSYNC refused by the file system, not failed by the device
 
 
 def cache_dir() -> Path:
@@ -105,50 +103,17 @@ def _frozen(arrays: tuple[np.ndarray, ...]) -> tuple[np.ndarray, ...]:
 
 
 def _save(out: Path, arrays: tuple[np.ndarray, ...]) -> None:
-    """The set in place, durable (raises before the rename: nothing in place). After the rename only the rename's own durability is
-    left: a failure there is said and the set kept (it is whole; a crash may undo the rename, never half of it)."""
+    """The set in place (core/durable.py: each file and the directory flushed to the medium, then renamed; raises with nothing in
+    place, a temporary left only by a kill)."""
     tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=out.parent))
     try:
         for i, a in enumerate(arrays):
-            _synced(tmp / f"{i}.npy", lambda f, a=a: np.save(f, np.require(a, requirements="C"), allow_pickle=False))
-        _synced(tmp / "count", lambda f: f.write(str(len(arrays)).encode()))
-        _durable(tmp)
-        tmp.rename(out)
+            durable.write_file(tmp / f"{i}.npy", lambda f, a=a: np.save(f, np.require(a, requirements="C"), allow_pickle=False))
+        durable.write_file(tmp / "count", lambda f: f.write(str(len(arrays)).encode()))
+        durable.replace_path(tmp, out)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
-    try:
-        _durable(out.parent)
-    except OSError as e:
-        _LOG.warning("source/arrays.py: %s is in place but its rename may not survive a crash (%s)", out.name, e)
-
-
-def _synced(path: Path, write: Callable) -> None:
-    with open(path, "wb") as f:
-        write(f)
-        f.flush()
-        _flush(f.fileno())
-
-
-def _durable(d: Path) -> None:
-    fd = os.open(d, os.O_RDONLY)
-    try:
-        _flush(fd)
-    finally:
-        os.close(fd)
-
-
-def _flush(fd: int) -> None:
-    """To the medium: on macOS fsync leaves the drive's cache unflushed (F_FULLFSYNC flushes it); elsewhere fsync."""
-    full = getattr(fcntl, "F_FULLFSYNC", None)
-    if full is not None:
-        try:
-            fcntl.fcntl(fd, full)
-            return
-        except OSError as e:
-            if e.errno not in _UNSUPPORTED:  # (a device error: raised, the set is not kept; fsync would hide it)
-                raise
-    os.fsync(fd)  # (a file system that does not take F_FULLFSYNC)
 
 
 def _load(out: Path) -> tuple[np.ndarray, ...]:
@@ -179,9 +144,3 @@ def _older(f: Path, cutoff: float) -> bool:
         return f.stat().st_mtime < cutoff
     except FileNotFoundError:  # (another process dropped it meanwhile)
         return False
-
-
-if __name__ == "__main__":
-    if sys.argv[1:2] != ["gc"] or len(sys.argv) > 3:
-        sys.exit("usage: uv run python -m source.arrays gc [days]")
-    print(f"source/arrays.py: {gc(float(sys.argv[2]) if len(sys.argv) > 2 else GC_DAYS)} sets dropped")

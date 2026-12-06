@@ -1,13 +1,12 @@
 """source/arrays.py: arrays built once per machine and input, mapped read-only by every process. A set is built once (a second ask maps
 it: build is not called), handed out read-only and equal to what build made; its name moves with the inputs (bytes, dtype, shape) and
 the code; a set that does not load is built again; where the code is unknown the arrays are built in memory, read-only, and nothing is
-written. Drift's trees (space/drift.py _trees) are nbtree.pack's, mapped. Broken variants: a name without the inputs' shape maps one
+written. Drift's trees (space/drift.py trees) are nbtree.pack's, mapped. Broken variants: a name without the inputs' shape maps one
 set for two reshapes of the same bytes; a writable mapping lets a kernel change every process's trees."""
 
 from __future__ import annotations
 
 import errno
-import fcntl
 import os
 import threading
 import time
@@ -67,20 +66,15 @@ def test_zero_size_and_zero_d_inputs_are_named_by_their_shape(cache):
     assert got[0].shape == () and got[1].shape == (0, 3) and isinstance(got[1].base, np.memmap)
 
 
-def test_a_set_that_cannot_be_saved_is_built_in_memory_and_a_failed_rename_flush_keeps_it(cache, monkeypatch):
-    def full(*_):
+def test_a_set_that_cannot_be_saved_is_built_in_memory_and_leaves_nothing(cache, monkeypatch):
+    def full(*_, **__):
         raise OSError(28, "No space left on device")
 
+    monkeypatch.setattr(arrays.durable, "write_file", full)  # (the flush to the medium is core/durable.py's, tested there)
     a = np.arange(3.0)
-    with monkeypatch.context() as m:
-        m.setattr(arrays, "_synced", full)
-        got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
-    assert np.array_equal(got[0], a) and not got[0].flags.writeable and not any(d.is_dir() for d in cache.glob("t-*"))
-    assert not list(cache.glob(".tmp-*")), "nothing half written is left"
-    real = arrays._durable
-    monkeypatch.setattr(arrays, "_durable", lambda d: full() if d == cache else real(d))  # the rename's own flush fails
     got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
-    assert isinstance(got[0].base, np.memmap), "the set is whole and in place: mapped"
+    assert np.array_equal(got[0], a) and not got[0].flags.writeable
+    assert not [d for d in cache.iterdir() if d.is_dir()], "no set and no temporary"
 
 
 def test_freezing_leaves_the_builders_own_array_writable(cache, monkeypatch):
@@ -98,34 +92,6 @@ def test_a_file_system_without_locks_builds_in_memory(cache, monkeypatch):
     build, calls = _counted(np.ones(3))
     got = arrays.shared("t", OWNER, [np.ones(3)], build)
     assert len(calls) == 1 and not got[0].flags.writeable and not any(d.is_dir() for d in cache.glob("t-*"))
-
-
-@pytest.mark.skipif(not hasattr(fcntl, "F_FULLFSYNC"), reason="F_FULLFSYNC: macOS")
-def test_a_flush_goes_to_the_medium_falls_back_only_where_refused_and_a_device_error_keeps_nothing(cache, monkeypatch):
-    calls, fsyncs, real = [], [], fcntl.fcntl
-
-    def fake(err):
-        def f(fd, cmd, *a):
-            if cmd == fcntl.F_FULLFSYNC:
-                calls.append(fd)
-                if err:
-                    raise OSError(err, os.strerror(err))
-            return real(fd, cmd, *a)
-
-        return f
-
-    monkeypatch.setattr(arrays.os, "fsync", lambda fd: fsyncs.append(fd))
-    a = np.arange(3.0)
-    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(None))
-    arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
-    assert len(calls) == 4 and not fsyncs, "each .npy, count, the set and its parent: to the medium"
-    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(errno.ENOTTY))
-    arrays.shared("t", OWNER, [a + 1], lambda: (a + 1,))
-    assert fsyncs, "a file system that refuses F_FULLFSYNC: fsync"
-    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(errno.EIO))
-    got = arrays.shared("t", OWNER, [a + 2], lambda: (a + 2,))
-    assert not isinstance(got[0].base, np.memmap) and not got[0].flags.writeable, "a device error: built in memory"
-    assert not any(d.is_dir() for d in cache.glob(".tmp-*")) and arrays.name("t", OWNER, [a + 2]) not in {d.name for d in cache.iterdir()}
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o500")
@@ -191,7 +157,7 @@ def test_gc_drops_sets_not_mapped_and_old_temporaries_and_keeps_the_rest(cache):
 
 def test_drifts_trees_are_nbtree_pack_mapped_and_named_by_drifts_closure(cache, monkeypatch):
     from space import drift, nbtree
-    from space.drift import _trees
+    from space.drift import trees
 
     owners, key = [], arrays.source_key
     monkeypatch.setattr(arrays, "source_key", lambda owner: owners.append(owner) or key(owner))
@@ -200,7 +166,7 @@ def test_drifts_trees_are_nbtree_pack_mapped_and_named_by_drifts_closure(cache, 
     meshes = [(rng.normal(size=(8, 3)), rng.integers(0, 8, size=(10, 3)).astype(np.int64)) for _ in range(3)]
     want = nbtree.pack([nbtree.build(V, F) for V, F in meshes])
     for _ in range(2):  # built, then mapped
-        got = _trees("drift-trees", meshes)
+        got = trees("drift-trees", meshes)
         assert len(got) == len(want) and all(np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True))
         assert not any(x.flags.writeable for x in got)
     assert len(list(cache.glob("drift-trees-*/"))) == 1

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the version the tables were signed with
 # beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula); 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept; 12-06: core/paths.py routines_dir (the routines store), read by no clearance code: VERSION kept.
-PIN = (1, "985ff9c41fd95977")
+PIN = (1, "c4ca75300f0d3d65")
 
 
 def test_the_tables_are_versioned_with_the_code_that_makes_them():
