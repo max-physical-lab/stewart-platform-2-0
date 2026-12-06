@@ -60,7 +60,9 @@ class SessionEnd:
                 return
             self.o.fatal = True
         try:
-            jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
+            jsonlog.event(
+                _LOG, logging.CRITICAL, "fatal", f"fatal: {message}"
+            )  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
             # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
             self.o._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
             self.o._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
@@ -93,7 +95,9 @@ class SessionEnd:
 
     def _close_once(self) -> None:
         """The companions' stop, the session's close, the port's release: once per session (shutdown's first end, under `_closing`)."""
-        stuck = self.o.stop_each(list(self.o.companions))  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
+        stuck = self.o.stop_each(
+            list(self.o.companions)
+        )  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
         self.o.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             try:
@@ -103,7 +107,12 @@ class SessionEnd:
                 jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
             finally:
                 if stuck:  # a thread still runs: the claim stays with the session until it ends (the reaper), not released under it
-                    jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept until they end")
+                    jsonlog.event(
+                        _LOG,
+                        logging.WARNING,
+                        "shutdown_still_running",
+                        f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept until they end",
+                    )
                     threading.Thread(target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True).start()
                 else:
                     self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)

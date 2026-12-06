@@ -331,7 +331,9 @@ class SerialTransport:
             self.port = open_serial(device, baud, timeout=0)  # (pyserial's write is not used: write_within below keeps the budget)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
-            raise LinkClosed(f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may drive the G474" if busy else str(e))) from e
+            raise LinkClosed(
+                f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may drive the G474" if busy else str(e))
+            ) from e
         self.device, self.write_timeout = device, write_timeout
         self._wrote = time.monotonic()
 
@@ -367,7 +369,9 @@ class SerialTransport:
         try:
             write_within(fd, data, self.write_timeout, self.device)
         except LinkClosed as e:
-            t1 = time.monotonic()  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
+            t1 = (
+                time.monotonic()
+            )  # which side stalled: the host (a long gap since the last write ended: the thread was not running) or the device (the write itself waited)
             raise LinkClosed(f"{e} (the write waited {1e3 * (t1 - t0):.1f} ms, {1e3 * (t0 - self._wrote):.1f} ms after the previous one ended)") from e
         self._wrote = time.monotonic()
 

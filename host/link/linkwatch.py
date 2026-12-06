@@ -47,7 +47,10 @@ def row(t: float, m: wire.HealthMsg) -> dict:
 
 
 def _key(m: wire.HealthMsg) -> tuple:
-    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f)) for f in CUMULATIVE) + (tuple(m.tec), tuple(m.rec))
+    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f)) for f in CUMULATIVE) + (
+        tuple(m.tec),
+        tuple(m.rec),
+    )
 
 
 class LinkWatch:
@@ -68,7 +71,13 @@ class LinkWatch:
         try:
             prev, self.last = self.last, m
             if prev is None or (m.up_ms is not None and prev.up_ms is not None and m.up_ms < prev.up_ms):
-                self.log.add("g474_boot", reset=None if m.reset is None else wire.RESETS[m.reset], up_ms=m.up_ms, first=prev is None, was_up_ms=None if prev is None else prev.up_ms)
+                self.log.add(
+                    "g474_boot",
+                    reset=None if m.reset is None else wire.RESETS[m.reset],
+                    up_ms=m.up_ms,
+                    first=prev is None,
+                    was_up_ms=None if prev is None else prev.up_ms,
+                )
             key = _key(m)
             if (key != self.last_key and now - self.last_log >= MIN_GAP) or now - self.last_log >= BASELINE:
                 self.last_key, self.last_log = key, now

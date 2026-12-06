@@ -46,7 +46,9 @@ class DiagRefused(ValueError):
 
 
 class RealMachine:
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
+    def __init__(
+        self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT
+    ):
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
@@ -226,7 +228,12 @@ class RealMachine:
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if not link.holds(msg.cfg):
-            return replace(st, state="fault", clearable=False, fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again")
+            return replace(
+                st,
+                state="fault",
+                clearable=False,
+                fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again",
+            )
         return st
 
     @staticmethod

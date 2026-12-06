@@ -251,7 +251,14 @@ class ShadowFeed:
         gap = self.gap or dropped != self.dropped_seen
         self.gap, self.dropped_seen = False, dropped
         host = s.host
-        info = {"theta": float(host.sync.theta or 0.0), "paused": False, "cal": None if host.cal is None else np.array(host.cal, float), "gap": gap, "recent": recent, "tap_dropped": dropped}
+        info = {
+            "theta": float(host.sync.theta or 0.0),
+            "paused": False,
+            "cal": None if host.cal is None else np.array(host.cal, float),
+            "gap": gap,
+            "recent": recent,
+            "tap_dropped": dropped,
+        }
         self._dispatching = True
         self._seq += 1
         self.sent_at = time.perf_counter()

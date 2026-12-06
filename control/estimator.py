@@ -178,4 +178,11 @@ class BallKF:
         """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""
         if self.x is None:
             return {"ok": False}
-        return {"ok": True, "pos": self.x[:, 0].copy(), "vel": self.x[:, 1].copy(), "bias": self.x[:, 2].copy(), "sigma": float(np.sqrt(self.P[0, 0])), "seen": self.seen}
+        return {
+            "ok": True,
+            "pos": self.x[:, 0].copy(),
+            "vel": self.x[:, 1].copy(),
+            "bias": self.x[:, 2].copy(),
+            "sigma": float(np.sqrt(self.P[0, 0])),
+            "seen": self.seen,
+        }

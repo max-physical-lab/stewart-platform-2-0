@@ -103,7 +103,10 @@ class Supervisor:
 
     def _handshake(self) -> None:
         link = self.link
-        self._wait(lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""), lambda: link.conn_status > 0)
+        self._wait(
+            lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""),
+            lambda: link.conn_status > 0,
+        )
         msg = link.msg
         assert msg is not None
         st = msg.status
@@ -121,7 +124,11 @@ class Supervisor:
             if not rep.ok:
                 raise LinkError(f"the G474 refused our config: {rep.text or 'no reason given'}")
             self._wait(
-                lambda: f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}" if link.msg else "no STATUS after our config",
+                lambda: (
+                    f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}"
+                    if link.msg
+                    else "no STATUS after our config"
+                ),
                 lambda: link.msg is not None and link.msg.cfg == link.expect,
             )
         st = link.msg.status if link.msg else st

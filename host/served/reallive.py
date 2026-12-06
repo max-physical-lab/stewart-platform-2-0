@@ -67,7 +67,9 @@ _LOG = logging.getLogger("host.served.reallive")
 
 
 class RealLive:
-    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
+    def __init__(
+        self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None
+    ):
         self._active: tuple[Session, machsel.MachineSpec] = (session, spec)  # atomic (session, spec) pair; swapped under `swap` (N1)
         self.rig, self._out, self.lease, self.ratio = rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
@@ -82,9 +84,13 @@ class RealLive:
         self.rig_kind = "platform"  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
         self.skip = None  # the skip monitor (host/calrun/skipmonitor.py): the crank rig's only (host/served/realbuild.py attach); None on a platform rig
-        self.wall: RealWall | None = None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
+        self.wall: RealWall | None = (
+            None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
+        )
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
-        self.ready = readypush.ReadyPush(None if session is None else session.log)  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
+        self.ready = readypush.ReadyPush(
+            None if session is None else session.log
+        )  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
         self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.planning = None  # a Go being certified and planned (host/served/realmove.py: certify.Watch), the frames' `certifying`
         self.shadow = None  # the shadow beside this machine (host/shadow/attach.py): None when SP2_SHADOW is off
@@ -248,7 +254,9 @@ class RealLive:
             from .realbuild import attach  # lazy: defers numba
 
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
-        if not isinstance(session.machine, AbsentMachine):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
+        if not isinstance(
+            session.machine, AbsentMachine
+        ):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
 
     def stop(self) -> None:
@@ -457,7 +465,9 @@ class RealLive:
             if recording is not None:
                 recording.attach(h, s.machine, s.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
-            if label is not None:  # the session's label (Move, Script, Stream) is written with the install, under the same lock: a Stop's hold after it keeps its own label (#199)
+            if (
+                label is not None
+            ):  # the session's label (Move, Script, Stream) is written with the install, under the same lock: a Stop's hold after it keeps its own label (#199)
                 s.mode = label
             # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,
             # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since

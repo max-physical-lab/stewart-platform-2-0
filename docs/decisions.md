@@ -144,3 +144,15 @@
 - **決定**：(1) kf、cam、setpoint 的核心輸出各存一份 `tests/goldens/shared/`，每個平台比同一檔（`tests/kernel_inputs.py` 的平台無關輸入）；(2) 錄製只在 `mirrors_accelerate()` 的平台，且 numpy 雙胞胎在同批輸入逐位元通過；(3) kf 的 step 雙胞胎測試只在 Accelerate 斷言（逐位元），拿掉 step 測試的 Linux ulp 分支（`ball_accel` 與 `correct` 回放測試的容差留著）；cam 與 setpoint 既有的雙胞胎測試與容差分支**不動**（cam 的容差只是一個 `same()` 呼叫，無可刪；setpoint 是活的、與安全相關的，雙胞胎是獨立的第二版本）；(4) `crankkernel`、`control/ctlkernel.py`、`estimator.ball_accel` 含 libm 或被別處 import，**不在範圍**：`space/ikpose.py` import `crankkernel.rpy_matrix`、`ctlkernel` import `fma`／`rpy_matrix`，一個 ulp 就讓動作空間的 `SEARCH` pin 加到 14（`0cfda42f`）；它們維持每平台容差。
 - **理由**：負向對照（暫時改，每次 `git checkout` 還原、不提交；`tests/kernel_inputs.py` 的 `*_run()` 與 golden 檔比對） `kfkernel._chain`、`camkernel._dot_s`、`setpoint_kernel._gemv` 的加總順序）時，共用 golden 單獨就變紅（沒有雙胞胎也是）；它逐位元，比 Linux 的 ≤ N ulp 容差嚴。使用者原案預估省 600–700 行不成立：核心（kf 57、cam 135、setpoint 225 行；連同不動的 crankkernel 207 行共 624）是正式實作，只換 oracle 刪得掉的是測試分支。這個決策買的是「測試更強且更簡單」，不是行數。
 - **後果**：核心的加總順序仍受 Accelerate 約束（雙胞胎在 Mac 逐位元）；要拿掉 fma 鏈等算法簡化是另一個行為改動，需先量爆炸半徑（`space`、`ball_lag`、模擬數字 pin），未做。`setpoint_kernel` 的 `over > 1` 煞車判定在 1 ± ulp 處是擲硬幣（合成輸入 6000 tick 中 211 個 `|over − 1| < 1e-9`，製造方式見 `tests/kernel_inputs.py`；對真實軌跡的影響未量測），見 #331。
+
+## ADR-0017 Phase 2 實機階段凍結外圍工具與新 AST 守衛；雙機排程工具保留抽離藍圖
+
+- **日期**：2026-12-06（使用者要求將工程預算集中到 Phase 2 實機與 `host/` 穩定度）
+- **狀態**：已接受
+- **脈絡**：本 repo 已有 14 項推送閘（`tools/lint.sh`：`ruff`、`tsc`、`baseline`、`lint-imports`、`depcruise`、`knip`、`eslint`、`lizard`、`ruff-format`、`vulture`、`strict_gate.py`、`strict_gate_js.py`、`complexity_gate.py`、`allowance_gate.py`、`suppression_gate.py`、`basedpyright`）與多個 ratchet 測試。外圍基礎設施（`tools/` 雙機排程、耗時預估、雲端批次與新的 AST 守衛）已足夠強，持續擴張只會提高自咬（meta-churn）比例，分散 Phase 2 實機驗證的工程預算。同時，原本針對 50 物理行的函式長度閘引發了橫向壓縮（200 字元行寬、單行多 `;` 語句），而 Python 的 `tools/complexity_gate.py` 實際上是依 AST 語句數（50 statements）計數、非物理行數。
+- **決定**：
+  1. **凍結外圍擴張**：Phase 2 實機期間，暫停為 `tools/`（排程／耗時預估／雲端）與 `web/control/` 新增非必要功能，亦不再新增 AST allow-list 守衛腳本；只做修 bug、縮減既有 ratchet 與實機直接需要的改動。
+  2. **解除 Goodhart 橫向壓縮**：JS `eslint.config.mjs` 的 `max-lines-per-function` 放寬至 80 行（維持 `complexity: 15` 圈複雜度上限，並用 `npx eslint --prune-suppressions` 縮減既有的 `eslint-suppressions.json`）；等平行 `switch` 分支併入 `main` 後，再補啟單行多 `;` 語句限制（避免無謂的跨分支衝突）。Python `[tool.ruff]` 移除 `skip-magic-trailing-comma = true` 並將 `line-length` 由 200 降至 160（實測 120 會把 6 個接近 500 行的模組折爆 `test_repo_rules.py` 的 500 行上限，160 兼顧可讀性與零違規），函式大小統一以 `tools/complexity_gate.py` 的 AST 語句數為準。
+  3. **雙機排程與階段工具的未來抽離藍圖**：通用的本機／雙機排程與階段紀錄工具（`tools/lane*.sh`、`tools/felix-*.sh`、`tools/stages.py`、`tools/estimate*.py`、`tools/jobrec.py`、`tools/jobreg.py`）維持凍結；若日後有其他硬體專案需要共用，比照 [`hw-console`](https://github.com/MaxChen228/hw-console)（ADR-0011）抽成獨立套件，透過 git pin 引入，不再與 Stewart 機器人本體耦合演進。
+- **理由**：防線已完備，再加規則的邊際效益低於維護與誤報成本；解除物理行數壓縮可恢復正常可讀性而不降低圈複雜度與語句數防線。
+- **後果**：`tools/` 排程／階段腳本在 Phase 2 僅做 bugfix；既有 ratchet（`test_private_reach_ratchet.py`、`test_getattr_ratchet.py`、`eslint-suppressions.json`、`complexity_gate.py`）持續只降不升。

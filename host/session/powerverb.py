@@ -74,7 +74,9 @@ def _platform_stop(live, leg) -> None:
         else:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:
-                threading.Thread(target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold").start()
+                threading.Thread(
+                    target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold"
+                ).start()
             except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
                 live.stops.give_token()
                 raise

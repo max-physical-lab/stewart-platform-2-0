@@ -21,7 +21,12 @@ def make_run(health_present=True, truth=None) -> RunLog:
     theta = rng.normal(size=n)
     theta[5] = np.nan
     if health_present:
-        h = Health(True, np.array([100.2, 100.4]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+        h = Health(
+            True,
+            np.array([100.2, 100.4]),
+            {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+            {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS},
+        )
     else:
         h = Health.absent()
     return RunLog(

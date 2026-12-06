@@ -47,7 +47,9 @@ def io_error(owner: str, what: str, e: Exception) -> None:
     """The one error line a log that cannot write says (a log never raises into the safety path: see `Log`). The counts (errors,
     dropped) record the same drop when the stderr is gone too."""
     try:
-        jsonlog.event(_LOG, logging.ERROR, "log_write_failed", f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", owner=owner)
+        jsonlog.event(
+            _LOG, logging.ERROR, "log_write_failed", f"host.link: {owner} {what}: {e!r}; its records are counted as dropped from here on", owner=owner
+        )
     except OSError:  # the stderr is gone: the counts record the drop
         pass
 
@@ -213,14 +215,18 @@ def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
 
 
 class EventLog:
-    def __init__(self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT, raw_keep: int = KEEP):
+    def __init__(
+        self, path: str | Path | None = None, clock: Clock | None = None, keep: int = 5000, raw: bool = False, raw_segment: int = SEGMENT, raw_keep: int = KEEP
+    ):
         if clock is None:
             from .linkio import Clock  # linkio re-exports this module's classes: it cannot be imported at the top  # lazy: breaks import cycle
 
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
-        self.observer: Callable[[dict], None] | None = None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
+        self.observer: Callable[[dict], None] | None = (
+            None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
+        )
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a", buffering=1)

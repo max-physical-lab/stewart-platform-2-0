@@ -65,7 +65,9 @@ class Session:
         # no state seen yet (a Host starts "on": the sim's, powered at pose 0): the first tick takes the reads, so a G474 found on is never sent
         # pose 0's angles (its first tick, ahead of the stop at connect's status, sent Hold(ZERO): 7.9° from the reads, the host's death)
         self.host.power = "unknown"
-        self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
+        self.host.cal = (
+            calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal
+        )  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
         self._mode_lock = threading.Lock()  # leaf lock: guards `_mode` without blocking E-stop on runner.lock (N12)
@@ -145,7 +147,9 @@ class Session:
             rev0 = calib.rev
             if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
                 calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
-                zerocheck.restore_flags(machine, lambda: CalStore(calib_path, geom=geom))  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
+                zerocheck.restore_flags(
+                    machine, lambda: CalStore(calib_path, geom=geom)
+                )  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
                 if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                     machine.adoptable = frozenset()
             s = cls(machine, calib, clock, log, emulator, rate, ball)
@@ -155,7 +159,9 @@ class Session:
             machine.hear(s.host.latency)
             s.calib_path = calib_path
             s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
-            if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
+            if (
+                spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None
+            ):  # the simulated machine's legs: the file its emulator is built on
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
             if (ik := s.applied.legs_ik(rig_of())) is not None:  # the identified legs, from this session's start (a later fit: the next session)
                 s.host.use_ik(ik)
@@ -192,7 +198,16 @@ class Session:
         """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not). Every hub runs
         the whole-turn continuity gate (#346): the SIM hub's Enable is judged as REAL's, from its own state dir (SP2_STATE_DIR)."""
         emu = spec.kind == "emu"
-        return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera, emu={"ball": o.ball, "booted": o.booted} if emu else None, continuity=True, boot_truth=emu)
+        return cls.open(
+            spec,
+            o.scale if emu else 1.0,
+            log_path=o.log_path,
+            ball=o.ball,
+            camera=o.camera,
+            emu={"ball": o.ball, "booted": o.booted} if emu else None,
+            continuity=True,
+            boot_truth=emu,
+        )
 
     # ---- operator ----
     def status(self):
@@ -247,7 +262,9 @@ class Session:
                 if _settled_off(self.machine, self.clock, off_wait):
                     break
                 if attempt == 1:
-                    raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(self.machine.status().drives)}; {self.machine.status().fault})")
+                    raise LinkError(
+                        f"reprobe: the drives did not go off within {off_wait:g} s ({list(self.machine.status().drives)}; {self.machine.status().fault})"
+                    )
                 self.log.add("reprobe_stop", drives=list(self.machine.status().drives), fault=self.machine.status().fault)
                 self.machine.power("stop")
                 self.clock.sleep(0.3)  # (F7 brakes to rest in ~0.1 s: servo42d-model id3 §2)
@@ -256,7 +273,9 @@ class Session:
                 self.machine.power("reboot", i)
             except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
                 # that dropped under it stays a LinkError (the board's silence, no_answer)
-                raise NotReady(f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent) from e
+                raise NotReady(
+                    f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent
+                ) from e
         self.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
         return silent
 

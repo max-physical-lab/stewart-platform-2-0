@@ -60,17 +60,12 @@ default-groups = ["dev", "bench"]
 
 [tool.ruff]
 target-version = "py313"
-# ruff format (the push gate checks the .py files changed since origin/main, never the whole repo: tools/lint.sh). 200 is where
-# the repo's own style stops moving: measured on all 1,025 tracked .py files, 120 changes 7,060 lines, 160 4,553, 200 4,483,
-# 240 4,482. Longer lines are the repo's norm (p99 144, p999 176 columns), so a touched file keeps its layout.
-line-length = 200
+# ruff format (the push gate checks the .py files changed since origin/main, never the whole repo: tools/lint.sh).
+# ADR-0017: tools/complexity_gate.py counts AST statements (50 statements), not physical lines, so skip-magic-trailing-comma
+# and 200-column horizontal packing are no longer needed. 160 is the knee measured on all 1,025 tracked .py files (120: 7,060
+# lines changed and pushes 6 near-500-line modules over test_repo_rules's 500-line cap; 160: 4,553 lines, 0 files over 500).
+line-length = 160
 extend-exclude = [".claude", "firmware", "web", "node_modules", "typings", "docs/process/449-run-latency.raw"]  # a dated probe run as it ran (raw record, not product code)
-
-[tool.ruff.format]
-# the repo writes argument lists packed onto as few lines as fit; a trailing comma there is not a request to explode the call one
-# argument per line (ruff's default), which would turn a touched file's dense calls into tall blocks and push functions past the
-# 50-line gate (measured: tests/test_deploy_scripts.py::felix_deploy 53 -> 71 lines with the default)
-skip-magic-trailing-comma = true
 
 [tool.ruff.lint]
 select = ["E9", "F", "B", "BLE", "PGH003", "RUF100", "C901"]  # PGH003: a blanket `# type: ignore` (no code); tools/suppression_gate.py checks the rest (#160)

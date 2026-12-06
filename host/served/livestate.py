@@ -51,7 +51,13 @@ class PortClaimState:
         with self._pending_lock:
             self.pending_release.append(token)
             n = len(self.pending_release)
-        jsonlog.event(_LOG, logging.WARNING, "release_pending", f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them", pending=n)
+        jsonlog.event(
+            _LOG,
+            logging.WARNING,
+            "release_pending",
+            f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them",
+            pending=n,
+        )
 
     def retry_pending(self, release: Callable[[str], None] | None = None) -> None:
         """Retries pending releases once each, one retry pass at a time. A token leaves the list before its attempt so none

@@ -371,7 +371,9 @@ class Host:
             return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
-        far = FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        far = (
+            FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()
+        )  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
         if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
             return self._solve_seen(q, seen, far)
         why = None

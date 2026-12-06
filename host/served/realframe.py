@@ -181,7 +181,17 @@ def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, 
     if absent:
         cause, why, legs = m.reason()
         return boardstate.Facts(absent=cause, absent_why=why, unread=legs, host_dead=failed)
-    return boardstate.Facts(host_dead=failed, link_lost=lost, unread=tuple(unread(st)), state=st.state, fault=st.fault, pose_lost=pose_lost, qok=int(m.qok), held=m.hold_enable, mode=mode)
+    return boardstate.Facts(
+        host_dead=failed,
+        link_lost=lost,
+        unread=tuple(unread(st)),
+        state=st.state,
+        fault=st.fault,
+        pose_lost=pose_lost,
+        qok=int(m.qok),
+        held=m.hold_enable,
+        mode=mode,
+    )
 
 
 def machine(spec, lost: str | None, absent: bool = False) -> dict:
