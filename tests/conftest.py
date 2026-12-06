@@ -68,6 +68,18 @@ def _raise_fd_limit() -> None:
         resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
 
 
+def _isolate_state(config) -> None:
+    """The run's state dir (core/paths.py state_dir: calibration, last pose, tapes, runs, outputs) is a fresh empty directory, shared by its
+    xdist workers (they inherit the environment) and removed at the end: never a checkout's design/out nor a machine's state. A stale
+    design/out/calibration.json on oscar (a bench copy from 11-30) was read as the session's calibration and failed
+    test_real_camera_fault_emu in the full suite, where felix's clean snapshot passed. A test that needs its own sets SP2_STATE_DIR itself."""
+    import tempfile
+
+    state = tempfile.mkdtemp(prefix="sp2-test-state-")
+    os.environ["SP2_STATE_DIR"] = state
+    config.add_cleanup(lambda: shutil.rmtree(state, ignore_errors=True))
+
+
 def pytest_configure(config) -> None:
     """The open-file limit raised (_raise_fd_limit), in every process. The plant's numba kernels compiled once, here, before any xdist
     worker starts (each then reads the cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded
@@ -76,6 +88,7 @@ def pytest_configure(config) -> None:
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
     if not hasattr(config, "workerinput"):  # the controller, or a run without workers
+        _isolate_state(config)
         from tests.kernwarm import ensure
 
         if _uses_plant(config.args):
