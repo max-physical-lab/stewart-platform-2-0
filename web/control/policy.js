@@ -46,8 +46,9 @@ export const policy = Object.freeze({
   // the lease: the page's renewal period before the host says it (hello.leaseRenewS, in s), and the renewal tick: a quarter of the interval,
   // so a renewal due between two ticks is at most a quarter late
   lease: Object.freeze({ renew: 1000, ticksPerRenewal: 4, renewDefaultS: 1 }),
-  // the hub switcher's poll of /api/hubs: each machine's hub answers now or not
-  hub: Object.freeze({ poll: 3000 }),
+  // the hub switcher's poll of /api/hubs: each machine's hub answers now or not; settle: a kept ?hub='s check at load is given up after
+  // this (/api/hubs asks each hub for up to 1 s, host/tools/hubs.py TIMEOUT_S), the tab then on its own hub (hubtarget.js)
+  hub: Object.freeze({ poll: 3000, settle: 2000 }),
   // the start-up loader's redraw poll, and the stall cue (no progress for this long while a stage is active)
   loader: Object.freeze({ poll: 500 }),
   // a cold load of felix's page from oscar (2026-10-19, docs/process 272): the stages' durations in ms, the weights of the total (startup.js STAGES):

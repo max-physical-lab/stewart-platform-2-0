@@ -10,8 +10,9 @@
 import { policy } from '../policy.js';
 import { el } from '../ui.js';
 import { stateWord } from '../notice/index.js';
+import { hubTarget } from '../hubtarget.js';
 
-const STREAM = '/api/camera/stream', STATUS = '/api/camera/status';
+const STREAM = '/api/camera/stream', STATUS = '/api/camera/status'; // this tab's machine's (hubtarget.js origin)
 const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor
 const WORDS = {
   down: 'camera offline: camd is not running (felix: deploy/camd.command, in Terminal)',
@@ -57,7 +58,7 @@ async function* parts(body) {
 // to the request itself, otherwise a stream that began and then ended or stalled
 async function why(refused) {
   try {
-    const s = await (await fetch(STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) })).json();
+    const s = await (await fetch(hubTarget.origin() + STATUS, { cache: 'no-store', signal: AbortSignal.timeout(policy.camera.stall) })).json();
     if (s?.camera !== 'ok') return (Object.hasOwn(WORDS, s?.camera) && WORDS[s.camera]) || `camera unavailable (${s?.camera ?? 'no status'})`;
     return refused ? 'camera busy: every stream slot is taken (another control page tab)'
       : 'camera stream stopped: no frame could be shown';
@@ -84,7 +85,7 @@ export function liveCam({ decode = (blob) => createImageBitmap(blob) } = {}) {
     const watch = () => { policy.clear(stall); stall = policy.after(() => ctl.abort(), policy.camera.stall); };
     try {
       watch();
-      const r = await fetch(STREAM, { signal: ctl.signal });
+      const r = await fetch(hubTarget.origin() + STREAM, { signal: ctl.signal });
       if (!r.ok || !r.body) { refused = r.status === 503; throw new Error(`stream ${r.status}`); } // 503: the proxy's or camd's "full or down"
       for await (const jpeg of parts(r.body)) {
         const pic = await decode(new Blob([jpeg]));

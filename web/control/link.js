@@ -7,13 +7,15 @@
 // own commands only, planned moves, the sliders' ranges, the pitcher's
 // previews and refusals ({re: the command's type, action (a sim's), message});
 // errors and throws are the session's or the world's (every page). The line itself (dial, redial,
-// the silence watchdog, ordering) is hwc's (hwc/web/operator/link.js); this file adds the lease URL
+// the silence watchdog, ordering) is hwc's (hwc/web/operator/link.js); this file adds the hub (hubtarget.js: `retarget` moves the line
+// to another machine's hub without loading again), the lease URL
 // (role=gui: host/session/leasing.py) and the dispatch by message type. Frames are handed on at the host's
 // pace by makeHandOn (playout.js). A handler that throws is logged and costs its own message only.
 import { makeLink as makeHwcLink } from 'hwc/operator/link.js';
 import { makeHandOn } from './playout.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
+import { hubTarget } from './hubtarget.js';
 
 // a frame is stamped when it arrives (inflight.arrive), before playout holds it: a frame received before a command was sent is not
 // taken as its answer when playout hands it on after the press
@@ -26,12 +28,12 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   onThrow = (..._a) => {}, onPreview = (..._a) => {}, onReadiness = (..._a) => {}, onCal = (..._a) => {}, onTrial = (..._a) => {}, onRecorded = (..._a) => {}, onRuns = (..._a) => {}, onJobStopped = (..._a) => {}, onRoutines = (..._a) => {},
   now = () => performance.now() } = {}) {
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
-  const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?progress=1&role=gui`;
+  const query = '?progress=1&role=gui';
   // the one type only the routines page reads (its own function: onMessage's chain stays under the complexity limit)
   const routinesOnly = (m) => { if (m.type === 'routines') onRoutines(m); }; // a routines verb's answer, to this page only (web/control/script/main.js; the Playground gives no hook)
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   const line = makeHwcLink({
-    url, now,
+    url: hubTarget.wsUrl(query), now,
     playout: (deliver) => arrivalStamped(makeHandOn(deliver, () => performance.now() / 1000)),
     onHello, onFrame,
     onMessage: (m) => { // what is not a frame is handled in its place among them (hwc orders it after the frames sent before it)
@@ -55,7 +57,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
       if (s === 'up') onOpen(); // until the hello: the session may be building
       else {
         inflight.down('link down'); // nothing more will answer: the asks end now (proto/inflight.js down)
-        onDown(ever ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
+        onDown(s === 'moving' ? 'switching machine…' : ever ? 'the host went away — reconnecting…' : 'no host at this address — is `npm run serve` running?');
       }
     },
   });
@@ -73,5 +75,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   return {
     send,
     up: line.up,
+    /** this tab's line to the hub at `port` (a sibling: hubtarget.js); its hello rebuilds what the page shows, as a reconnect's does */
+    retarget(port) { hubTarget.set(port); line.retarget(hubTarget.wsUrl(query)); },
   };
 }

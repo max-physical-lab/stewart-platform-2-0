@@ -25,6 +25,8 @@ export const ALLOW = {
   "web/control/hubswitch.js": [
     { kind: "title write", text: "s.a.title = how.title(h, v)",
       why: "the hub pickers' <a> (paintHubs, shared by the switcher and the routines page): a link, not a kit control (retitle takes a Lockable); its title is the hub's state" },
+    { kind: "clickable", text: "a.addEventListener('click', (e) => { // a plain press on a hub this tab can move to: the line moves, the page stays\n        const h = last?.hubs?.find((r) => r.name === a.dataset.hub);\n        if (!onSwitch || !h || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !a.hasAttribute('href') || !inPage(h, page, view)) return;\n        e.preventDefault();\n        onSwitch(h);\n        paint(last);\n      })",
+      why: "the hub picker's <a>: a real link (Enter and click follow it; ⌘/Ctrl/Shift-click keep the browser's new tab or window), not a kit control; a plain press on a hub of the page's build moves this tab's line instead of loading its page (hubswitch.inPage), and every other press falls through to the link" },
   ],
   "web/control/inspect.js": [
     { kind: "title write", text: "legend.title = `${h.facets} heat facets on ${h.parts} parts, ${h.ms} ms`",

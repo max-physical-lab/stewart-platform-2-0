@@ -10,15 +10,16 @@ import { arming, button, el, num, put, tag, textField } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
 import { playedWord, routineSub, unrunWord } from '../routinefacts.js';
+import { hubTarget } from '../hubtarget.js';
 
 const MB = 1e6;
 const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden = !on; };
 const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
 const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [r.kind ?? '?', `${num(r.duration_s ?? 0, 1)} s`, r.ended ?? '?', `${r.events ?? 0} events`, size(r), playedWord(r)].filter(Boolean).join(' · '));
-// a saved routine no run has played: it has a plan and no data yet (planned and run on /script.html)
+// a saved routine no run has played: it has a plan and no data yet (planned and run on the routines page of this tab's machine)
 const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ` ${unrunWord}`), el('div', { class: 'muted' }, routineSub(r))),
-  el('div', { class: 'rec-act' }, el('a', { href: '/script.html', target: '_blank', rel: 'noopener' }, 'Plan')));
+  el('div', { class: 'rec-act' }, el('a', { href: `${hubTarget.origin()}/script.html`, target: '_blank', rel: 'noopener' }, 'Plan')));
 
 /** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function recorderPanel(desk, send, gate = openGate()) {
@@ -37,7 +38,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   let runs = [], routines = [], playing = null, large = false, win = null;
 
   const paintPlayer = () => {
-    const want = large && playing ? `/replay.html?run=${encodeURIComponent(playing)}` : '';
+    const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs (forget: none of another's)
     if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
     player.hidden = !want;
   };
@@ -89,5 +90,10 @@ export function recorderPanel(desk, send, gate = openGate()) {
     /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */
     recorded(r) { refresh.click(); if (large) play(r.name); },
     refresh: () => refresh.click(),
+    /** the line went down or moved to another machine (hubswitch.js): its catalogue, the run playing from it and an armed Delete are
+     *  that machine's, not the next one's (a run of the same name there is another run): none until the next hello's list. Every down
+     *  (a blip too: a hub that comes back answers the hello's list; keeping state across a move would need to know which hub each
+     *  message came from) */
+    forget() { arm.disarm(); say.clear(); runs = []; routines = []; playing = null; paintPlayer(); draw(); },
   };
 }
