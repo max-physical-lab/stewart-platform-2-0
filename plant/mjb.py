@@ -91,9 +91,9 @@ def compiled(inputs: dict) -> Compiled:
     out = _private(inputs) if n is None else cache_dir() / n
     try:
         return _load(out)
-    except FileNotFoundError:  # (not there, or half there: compiled below)
+    except FileNotFoundError:  # (no json: not there, or half written; compiled below)
         pass
-    except (OSError, ValueError, KeyError) as e:  # there and not loading: compiled again, once, saying why
+    except (OSError, ValueError, KeyError) as e:  # there and not loading (a json without its binary: MuJoCo's ValueError): compiled again, once, saying why
         _LOG.warning("plant/mjb.py: %s does not load (%s): compiling it again", out.name, e)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(str(out) + ".lock", "w") as lock:  # one compile per model at a time, across processes

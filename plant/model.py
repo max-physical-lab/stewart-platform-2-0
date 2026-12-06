@@ -15,13 +15,13 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import os
 import sys
 from pathlib import Path
 
 import mujoco
 import numpy as np
 
+from core import durable
 from hw.ball import Ball
 from hw.params import HOLD_SOLIMP, HOLD_SOLREF
 from plant import mjb
@@ -77,8 +77,7 @@ def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
 
 
 def build(i: dict, out: str, name: str | None) -> None:
-    """Compile `inputs` and write `out` + .mjb, .vis.mjb (a visual model) and .json, each through a temporary file of this process and a
-    rename, the json last: it marks a complete set and records whether it has a visual model. `name`: the name the caller gave the model
+    """Compile `inputs` and write `out` + .mjb, .vis.mjb (a visual model) and .json, each whole (core/durable.py), the json last: it marks a complete set and records whether it has a visual model. `name`: the name the caller gave the model
     (plant/mjb.py); this process's own must match it, so a source that changed between the two is refused, not cached under the old name."""
 
     if name is not None and mjb.name(i) != name:
@@ -89,23 +88,14 @@ def build(i: dict, out: str, name: str | None) -> None:
     if vis is not None:
         _save(vis.compile(), out + ".vis.mjb")
     meta = {"visual": vis is not None, "lowest": visual.world_lowest(Path(i["xml"])) if vis is not None else None}
-    _write(out + ".json", json.dumps(meta).encode())
+    durable.replace_file(out + ".json", json.dumps(meta).encode(), fullsync=False)
 
 
 def _save(m: mujoco.MjModel, path: str) -> None:
     """mj_saveModel to `path`, checked: MuJoCo only warns when it cannot write (12-06: it returned None, no file)."""
     buf = np.zeros(mujoco.mj_sizeModel(m), np.uint8)  # (the same bytes as mj_saveModel to a file: checked 12-06)
     mujoco.mj_saveModel(m, None, buf)
-    _write(path, memoryview(buf))
-
-
-def _write(path: str, data: bytes | memoryview) -> None:
-    tmp = f"{path}.{os.getpid()}.tmp"
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    durable.write_file(path, lambda f: f.write(memoryview(buf)), fullsync=False)  # (a regenerable product)
 
 
 if __name__ == "__main__":

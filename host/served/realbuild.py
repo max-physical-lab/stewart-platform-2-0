@@ -114,7 +114,7 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
 def _settle() -> None:
     """The server's heap frozen, warm, before this process's first session, present or absent (host/base/heap.py). Stale assets (the motion
     space refuses: SpaceError) freeze it cold: an absent hub is still served, and a present one's open refuses with the same SpaceError."""
-    from space.runtime import SpaceError  # lazy: defers coal/numba
+    from space.runtime import SpaceError  # lazy: defers coal and the space package (until the build)
 
     try:
         heap.settle(shared)

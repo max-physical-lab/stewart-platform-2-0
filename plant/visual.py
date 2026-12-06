@@ -18,6 +18,8 @@ geom does not depend on the others (tests/test_visual.py)."""
 
 from __future__ import annotations
 
+import os
+import threading
 from functools import cache
 from typing import BinaryIO
 from pathlib import Path
@@ -51,7 +53,7 @@ def split(spec: mujoco.MjSpec) -> mujoco.MjSpec:
 
 @cache
 def _lowest(xml: str, stamp: tuple) -> float:
-    from plant.ballworld import lowest  # ballworld imports this module's users  # lazy: defers mujoco/numba
+    from plant.ballworld import lowest  # lazy: defers numba/scipy (ballworld's), which this module does not load
 
     spec = mujoco.MjSpec.from_file(xml)
     _drop(spec, [g for g in spec.geoms if g.parent.name != "world"], names_geoms=True)
@@ -76,20 +78,24 @@ class Visual:
     def __init__(self, path: Path):
         """The binary is opened now and read on the first ray: a set the cache drops meanwhile (plant/mjb.py gc) stays readable."""
         self.path, self.m, self.d = path, None, None
+        self._lock = threading.Lock()  # one load, whichever thread casts the first ray
         self._file: BinaryIO | None = open(path, "rb")  # held open until the first ray reads it (closed then, or with this object)
 
     def _load(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
-        m, d = self.m, self.d
-        if m is None or d is None:
-            f = self._file if self._file is not None else open(self.path, "rb")  # (closed right below)
-            try:
-                m = self.m = mujoco.MjModel.from_binary_path(f"/dev/fd/{f.fileno()}")  # (the open file, whatever its path now names)
-            finally:
-                f.close()
-                self._file = None
-            d = self.d = mujoco.MjData(m)
-            self.clear = m.geom_rgba[:, 3] < 1
-        return m, d
+        with self._lock:
+            m, d = self.m, self.d
+            if m is None or d is None:
+                f = self._file if self._file is not None else open(self.path, "rb")  # (closed right below)
+                try:
+                    os.lseek(f.fileno(), 0, os.SEEK_SET)  # (a forked copy shares the descriptor's offset)
+                    m = mujoco.MjModel.from_binary_path(f"/dev/fd/{f.fileno()}")  # (the open file, whatever its path now names)
+                finally:
+                    f.close()
+                    self._file = None
+                d = mujoco.MjData(m)
+                self.clear = m.geom_rgba[:, 3] < 1
+                self.m, self.d = m, d
+            return m, d
 
     def __getstate__(self) -> dict:
         """A pickled plant carries the binary's path; its copy opens it and loads the model on its own first ray."""
