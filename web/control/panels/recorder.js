@@ -35,16 +35,15 @@ export function recorderPanel(desk, send, gate = openGate()) {
   const list = el('ul', { class: 'rec-list' });
   const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
   const arm = arming();
-  let runs = [], routines = [], playing = null, large = false, win = null, playedOn = null; // playedOn: the machine (origin) the run played is on
+  let runs = [], routines = [], playing = null, large = false, win = null;
 
   const paintPlayer = () => {
-    const want = large && playing ? `${playedOn}/replay.html?run=${encodeURIComponent(playing)}` : ''; // the run as played: on the machine it was played on
+    const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs (forget: none of another's)
     if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
     player.hidden = !want;
   };
   function play(n) {
     playing = n;
-    playedOn = hubTarget.origin();
     if (!large) win?.root.querySelector('.grow')?.click(); // the player is the large size: the window's own ⤢ steps it up (its sized() then shows it)
     paintPlayer();
     draw();
@@ -85,12 +84,14 @@ export function recorderPanel(desk, send, gate = openGate()) {
       runs = m.runs ?? [];
       routines = m.routines ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
-      // gone, or the line moved to another machine (whose run of that name is another run): the player closes
-      if (playing && (playedOn !== hubTarget.origin() || !runs.some((r) => r.name === playing))) { playing = null; paintPlayer(); }
+      if (playing && !runs.some((r) => r.name === playing)) { playing = null; paintPlayer(); }
       draw();
     },
     /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */
     recorded(r) { refresh.click(); if (large) play(r.name); },
     refresh: () => refresh.click(),
+    /** the line went down or moved to another machine (hubswitch.js): its catalogue and the run playing from it are that machine's, not
+     *  the next one's (a run of the same name there is another run): none until the next hello's list */
+    forget() { runs = []; routines = []; playing = null; paintPlayer(); draw(); },
   };
 }

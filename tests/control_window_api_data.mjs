@@ -39,7 +39,7 @@ export const SNAPSHOT = {
   'pose': ['adopt:function', 'ask:function', 'decided:function', 'end:object', 'failed:function', 'follow:function', 'hint:function', 'home:function', 'idle:function', 'leads:function', 'lock:function', 'pose:function', 'ranges:function', 'redraw:function', 'retell:function', 'root:object', 'set:function', 'streaming:function'],
   'poseCtl': ['status:object', 'hello:function', 'readiness:function', 'select:function', 'window:object'],
   'power': ['status:object', 'failed:function', 'forget:function', 'frame:function', 'gate:function', 'hello:function', 'root:object'],
-  'recorder': ['recorded:function', 'refresh:function', 'refused:function', 'runs:function', 'update:function', 'win:object'],
+  'recorder': ['forget:function', 'recorded:function', 'refresh:function', 'refused:function', 'runs:function', 'update:function', 'win:object'],
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
@@ -399,6 +399,7 @@ export const UNITS = {
   'forgetHost': [
     'lease.forget',
     'power.forget',
+    'recorder.forget',
     'clearStatus',
     'store.setLease',
   ],

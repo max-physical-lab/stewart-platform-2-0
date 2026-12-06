@@ -31,7 +31,9 @@ export const hubTarget = {
    * (no `self` row): it stays on its own hub, as its switcher loads pages (hubswitch.inPage). get(): the page's own /api/hubs, given
    * up after policy.hub.settle (a hub that does not answer: the own hub, not a page held on "connecting").
    */
-  async settle({ get = () => fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) }).then((r) => r.json()), view = new URLSearchParams(location.search).get('view') } = {}) {
+  // (get is async: a throw in it, even before its fetch, is a refusal the own hub follows)
+  async settle({ get = async () => (await fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) })).json(),
+    view = new URLSearchParams(location.search).get('view') } = {}) {
     if (!away()) { if (new URLSearchParams(location.search).has(KEY)) this.set(null); return; } // its own hub, or no port: no parameter
     const hubs = await get().then((d) => d?.hubs ?? [], () => []);
     const page = hubs.find((h) => h.self && !h.view), there = hubs.find((h) => !h.view && h.port === state.port);

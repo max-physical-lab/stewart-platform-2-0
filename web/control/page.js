@@ -195,7 +195,7 @@ export function build(app, link, first) {
   // the next host's, and no window keeps a status line (a refusal, a thrown ValueError) from the old session (#245, #241). Each hello
   // then sets the lease and the power from its own message (the bus's lease and power steps), and the forget step clears the rest.
   const clearStatus = () => { for (const w of W.values()) w.status.clear(); script.forget(); };
-  const forgetHost = () => { lease.forget(); power.forget(); clearStatus(); store.setLease(null); };
+  const forgetHost = () => { lease.forget(); power.forget(); recorder.forget(); clearStatus(); store.setLease(null); };
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {

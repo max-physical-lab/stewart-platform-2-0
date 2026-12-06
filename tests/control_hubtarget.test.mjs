@@ -58,3 +58,22 @@ test('the page settles a kept ?hub= before its line dials (start.js)', async () 
   const settled = src.indexOf('await hubTarget.settle()'), dialed = src.indexOf('makeLink(');
   assert.ok(settled > 0 && dialed > settled, 'start.js awaits hubTarget.settle() before makeLink()');
 });
+
+test('a /api/hubs that does not answer is given up after policy.hub.settle; a page no hub served keeps its own hub', async () => {
+  const { policy } = await import('../web/control/policy.js');
+  const asked = [], timeout = AbortSignal.timeout, fetch0 = globalThis.fetch;
+  AbortSignal.timeout = (ms) => { asked.push(ms); const c = new AbortController(); c.abort(new Error('timed out')); return c.signal; };
+  globalThis.fetch = (_u, { signal }) => new Promise((_, no) => (signal.aborted ? no(signal.reason) : signal.addEventListener('abort', () => no(signal.reason))));
+  try {
+    const t = await fetch_('http://h:8730/control.html?hub=8731');
+    await t.settle({ view: null }); // the default get: the page's own /api/hubs, with its deadline
+    assert.deepEqual(asked, [policy.hub.settle]);
+    assert.equal(t.port(), 8730, 'no answer: the own hub, not a page held on connecting');
+  } finally {
+    AbortSignal.timeout = timeout;
+    globalThis.fetch = fetch0;
+  }
+  const t = await fetch_('http://localhost:8730/control.html?hub=8731'); // loaded by a name the hubs table does not list: no self row
+  await t.settle({ get: get({ hubs: HUBS.hubs.map((h) => ({ ...h, self: false })) }), view: null });
+  assert.equal(t.port(), 8730);
+});
