@@ -67,7 +67,7 @@ def test_the_first_crash_opens_one_issue_with_the_crash_labels(world):
     assert len(created) == 1 and "--label crash" in created[0] and "--label severity:high" in created[0], calls(world)
     assert not [c for c in calls(world) if c.startswith("gh issue comment")]
     text = reports(world)[0].read_text()  # the report the issue body is cut from: the fatal line, the signature, the tail
-    assert "the motor 1 stalled at 12.5 mm" in text and "crash-signature:" in text and "Last 50 lines" in text
+    assert "the motor 1 stalled at 12.5 mm" in text and "crash-signature:" in text and "Last 50 of " in text
     assert "issues/9" in r.stderr
 
 
@@ -250,3 +250,89 @@ def test_the_server_keeps_aiohttp_access_log_off(monkeypatch):
     monkeypatch.setattr(server, "run_app", lambda app, **kw: seen.update(kw))
     server.serve(web.Application(), "127.0.0.1", 0)
     assert seen.get("access_log", "unset") is None, seen
+
+
+# ---- this instance's lines only, and a signal exit's sender (#388, #397, #371: older instances' fatal lines were quoted) ----
+
+
+def run_record(world, **fields) -> Path:
+    """The wrapper's record of the crashed instance (deploy/sp2-host.sh): start=, from=, pid= (each pid its own line), wrapper_kill=."""
+    rec = world["state"] / "crashes" / "real.run"
+    rec.parent.mkdir(parents=True, exist_ok=True)
+    lines = [f"{k}={v}" for k, vs in fields.items() for v in (vs if isinstance(vs, list) else [vs])]
+    rec.write_text("".join(f"{line}\n" for line in lines))
+    return rec
+
+
+def test_an_earlier_instances_fatal_line_is_not_this_crashs(world):
+    log = world["state"] / "logs" / "real.err.log"
+    before = log.stat().st_size  # the fixture's log: an earlier instance's fatal line
+    with log.open("a") as f:
+        f.write(f"{ACCESS}\n")
+    run_record(world, start=int(time.time()), **{"from": before})
+    r = report(world, status=1)
+    text = reports(world)[0].read_text()
+    assert "the motor 1 stalled" not in text, text
+    assert "(none: this run logged no fatal line)" in text and "the basis with its numbers taken out: `real exit #`" in text
+    assert "this run's lines (the log from byte" in text and r.returncode == 0
+
+
+def test_this_instances_fatal_line_is_quoted(world):
+    log = world["state"] / "logs" / "real.err.log"
+    before = log.stat().st_size
+    with log.open("a") as f:
+        f.write(FATAL.format(msg="the drive 2 lost its encoder") + "\n")
+    run_record(world, start=int(time.time()), **{"from": before})
+    report(world, status=1)
+    text = reports(world)[0].read_text()
+    assert "the drive 2 lost its encoder" in text and "the motor 1 stalled" not in text
+
+
+def jetsam(world, name: str, pid: int, age_s: float = 0.0) -> Path:
+    diag = world["tmp"] / "diag"
+    diag.mkdir(exist_ok=True)
+    body = {"largestProcess": "python3.13", "processes": [{"pid": 1, "name": "launchd"}, {"pid": pid, "name": "python3.13", "reason": "vm-compressor-space-shortage"}]}
+    f = diag / name
+    f.write_text('{"bug_type":"298"}\n' + __import__("json").dumps(body, indent=2) + "\n")
+    if age_s:
+        t = time.time() - age_s
+        os.utime(f, (t, t))
+    world["env"]["CRASH_DIAG_DIR"] = str(diag)
+    return f
+
+
+def test_a_kill_by_jetsam_is_named_by_the_report_that_names_the_pid(world):
+    run_record(world, start=int(time.time()) - 5, **{"from": 0, "pid": [4241, 4242]})
+    jetsam(world, "JetsamEvent-2026-12-06-053314.ips", 4242)
+    r = report(world, status=137)
+    text = reports(world)[0].read_text()
+    assert "the basis with its numbers taken out: `real killed by signal KILL: jetsam (vm-compressor-space-shortage)`" in text, text
+    assert "JetsamEvent-2026-12-06-053314.ips: pid 4242; the largest process: python3.13" in text
+    assert "the motor 1 stalled" in text  # the run's own fatal line is still shown, but it is not the basis
+    assert r.returncode == 0
+
+
+def test_a_jetsam_report_from_before_the_run_or_for_another_pid_names_nothing(world):
+    run_record(world, start=int(time.time()) - 5, **{"from": 0, "pid": 4242})
+    jetsam(world, "JetsamEvent-old.ips", 4242, age_s=3600)  # an earlier run's kill: written before this one started
+    jetsam(world, "JetsamEvent-other.ips", 999)  # this run's time, someone else's pid
+    report(world, status=137)
+    assert "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`" in reports(world)[0].read_text()
+
+
+def test_the_wrappers_own_kill_is_named(world):
+    run_record(world, start=int(time.time()), **{"from": 0, "pid": 4242, "wrapper_kill": 30})
+    report(world, status=137)
+    text = reports(world)[0].read_text()
+    assert "`real killed by signal KILL: the wrapper`" in text and "it was still running 30 s after the stop" in text
+
+
+def test_the_wrapper_records_the_instance_and_the_report_skips_older_lines(world):
+    log = world["state"] / "logs" / "real.err.log"  # holds an earlier instance's fatal line
+    env = wrapper_env(world, f"echo '{FATAL.format(msg='this run broke')}' >> '{log}'\nexit 75")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "real"], env=env, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 75, r.stderr
+    rec = (world["state"] / "crashes" / "real.run").read_text()
+    assert rec.startswith("start=") and "\nfrom=" in rec and "\npid=" in rec, rec
+    text = reports(world)[0].read_text()
+    assert "this run broke" in text and "the motor 1 stalled" not in text, text

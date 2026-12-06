@@ -10,7 +10,8 @@
 #      up in time -> exit 75 (EX_TEMPFAIL): launchd retries after ThrottleInterval (KeepAlive SuccessfulExit=false);
 #   3. its logs: ~/sp2-state/logs/<svc>.{out,err}.log over 50 MB are copied to .1 (.1 -> .2 -> .3) and truncated (launchd holds
 #      them open, O_APPEND: a rename would leave it writing into .1);
-#   4. run as a child (not exec: the crash reporter runs after it). launchd's TERM/INT/HUP are passed on to it (the hub stops the drives
+#   4. run as a child (not exec: the crash reporter runs after it; <state>/crashes/<svc>.run tells it this instance's start, where its
+#      lines begin in the error log and its pids). launchd's TERM/INT/HUP are passed on to it (the hub stops the drives
 #      and closes), and a stop this way is no crash; a child still running SP2_STOP_GRACE_S (30 s) later is killed (KILL), as is one that
 #      stops answering its probe (the liveness probe below: status 70, a crash). host.server <port> <ip> --machine M [--camera C: SP2_CAMERA, e.g. emu for the SIM
 #      hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
@@ -82,14 +83,20 @@ else
   module=host.server
 fi
 probe=$(sp2_probe "$ep" "$svc")
-child= stopping= wedged= answered= fails=0
+child= py= stopping= wedged= answered= fails=0
 end_child() {  # TERM to the child; still running after $grace s (inside the plist's ExitTimeOut 60): KILL to it and its own child (uv's python)
   kill -TERM "$child" 2>/dev/null
-  ( sleep "$grace"; kill -0 "$child" 2>/dev/null || exit 0; pkill -KILL -P "$child"; kill -KILL "$child" 2>/dev/null ) &
+  ( sleep "$grace"; kill -0 "$child" 2>/dev/null || exit 0; echo "wrapper_kill=$grace" >> "$run"; pkill -KILL -P "$child"; kill -KILL "$child" 2>/dev/null ) &
 }
 trap 'stopping=1; [ -z "$child" ] || end_child' TERM INT HUP
+# this instance's record for deploy/crashreport.sh: where its lines start in the error log (the log holds earlier instances too: #388, #397
+# and #371 quoted an older instance's fatal line), its processes (a jetsam report names the pids it killed), and a KILL from end_child
+run="$state/crashes/$svc.run"
+mkdir -p "$state/crashes"
+printf 'start=%s\nfrom=%s\n' "$(date +%s)" "$(plat_size "$logs/$svc.err.log")" > "$run"
 uv run --frozen python -m "$module" "$@" &
 child=$!
+echo "pid=$child" >> "$run"
 # the liveness probe: once the service has answered its probe (deploy/endpoints.json, as deploy-felix.sh polls it), `most` misses in a row
 # (every $every s) stop it the same way, and the wrapper's status is 70 (EX_SOFTWARE): a crash, filed (12-05: the REAL hub stopped answering
 # at 100% CPU for 9 min unseen; TERM did not stop it, launchd killed only this wrapper and the next hub died on bind: #375)
@@ -97,6 +104,10 @@ tick=0
 while kill -0 "$child" 2>/dev/null; do
   sleep 1 & wait $!  # (1 s ticks: an exit is seen within one; wait: a trapped stop interrupts it)
   tick=$((tick + 1))
+  if [ -z "$py" ]; then  # uv's python, once it runs
+    py=$(pgrep -P "$child" 2>/dev/null | head -n 1)
+    [ -z "$py" ] || echo "pid=$py" >> "$run"
+  fi
   [ -z "$stopping$wedged" ] && [ $((tick % every)) -eq 0 ] && kill -0 "$child" 2>/dev/null || continue
   if curl -sf -m 5 -o /dev/null "http://$ip:$port$probe"; then
     answered=1 fails=0
