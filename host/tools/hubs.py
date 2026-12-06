@@ -58,7 +58,14 @@ async def _probe(session: aiohttp.ClientSession, origin: str) -> dict:
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as e:
         return {"up": False, "why": type(e).__name__}
     m = d.get("machine") or {}
-    return {"up": True, "kind": m.get("kind"), "device": m.get("device"), "power": (d.get("power") or {}).get("state"), "sha": d.get("sha"), "uptime_s": d.get("uptime_s")}
+    return {
+        "up": True,
+        "kind": m.get("kind"),
+        "device": m.get("device"),
+        "power": (d.get("power") or {}).get("state"),
+        "sha": d.get("sha"),
+        "uptime_s": d.get("uptime_s"),
+    }
 
 
 async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
@@ -68,7 +75,10 @@ async def hubs(here: str, path: Path = ENDPOINTS) -> dict:
         probes = await asyncio.gather(*(_probe(s, r["origin"]) for r in rows))
     return {
         "schema": SCHEMA,
-        "hubs": [{"name": r["name"], "url": r["url"], "port": r["port"], "view": r["view"], "self": r["origin"].endswith("//" + here), **p} for r, p in zip(rows, probes, strict=True)],
+        "hubs": [
+            {"name": r["name"], "url": r["url"], "port": r["port"], "view": r["view"], "self": r["origin"].endswith("//" + here), **p}
+            for r, p in zip(rows, probes, strict=True)
+        ],
     }
 
 

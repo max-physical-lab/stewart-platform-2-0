@@ -98,7 +98,9 @@ def on_signal(sig: signal.Signals) -> None:
     that close, is only logged: raised again there it would escape run_app and exit 1 silently (the old ambiguous status)."""
     first = not received
     received.append(sig)
-    jsonlog.event(log, logging.WARNING, "signal_received", f"{sig.name} received{'' if first else ' during shutdown'}", signal=sig.name, number=int(sig), first=first)
+    jsonlog.event(
+        log, logging.WARNING, "signal_received", f"{sig.name} received{'' if first else ' during shutdown'}", signal=sig.name, number=int(sig), first=first
+    )
     if first:
         raise GracefulExit
 
@@ -184,7 +186,12 @@ def _register(app: web.Application, rows: tuple[routetable.Route, ...], handlers
 
 
 def make_app(
-    prewarm: bool = False, bind: str | None = None, allow: str | None = None, machine: machsel.MachineSpec | None = None, opening: Opening | None = None, port: int | None = None
+    prewarm: bool = False,
+    bind: str | None = None,
+    allow: str | None = None,
+    machine: machsel.MachineSpec | None = None,
+    opening: Opening | None = None,
+    port: int | None = None,
 ) -> web.Application:
     """prewarm: build the session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
@@ -220,7 +227,12 @@ def main() -> None:
     reallive.FATAL_EXIT = fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
-    jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)")
+    jsonlog.event(
+        logging.getLogger(__name__),
+        logging.INFO,
+        "serving",
+        f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)",
+    )
     serve(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening, port=port), host, port)
 
 

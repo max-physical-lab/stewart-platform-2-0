@@ -142,7 +142,9 @@ def _collision_arrays(path: Path, want: str | None = None, digest: bytes | None 
         raise ValueError(f"{path.name} changed while it was read (a build running?): ask again")
     with np.load(io.BytesIO(data)) as z:
         if "stamp" not in z.files or str(z["stamp"]) != (want if want is not None else _stamp(path)):
-            raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp")
+            raise ValueError(
+                f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp"
+            )
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")
         F = z["F"].copy()

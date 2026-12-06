@@ -53,7 +53,13 @@ def test_a_set_is_built_once_and_mapped_read_only(cache):
 
 def test_the_name_moves_with_the_inputs_and_the_code(cache, monkeypatch):
     a = np.arange(6.0)
-    names = {arrays.name("t", OWNER, [a]), arrays.name("t", OWNER, [a.reshape(2, 3)]), arrays.name("t", OWNER, [a.astype(np.float32)]), arrays.name("t", OWNER, [a + 1]), arrays.name("u", OWNER, [a])}
+    names = {
+        arrays.name("t", OWNER, [a]),
+        arrays.name("t", OWNER, [a.reshape(2, 3)]),
+        arrays.name("t", OWNER, [a.astype(np.float32)]),
+        arrays.name("t", OWNER, [a + 1]),
+        arrays.name("u", OWNER, [a]),
+    }
     assert len(names) == 5
     monkeypatch.setattr(arrays, "source_key", lambda owner: "another")
     assert arrays.name("t", OWNER, [a]) not in names

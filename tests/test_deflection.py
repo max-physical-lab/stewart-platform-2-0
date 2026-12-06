@@ -43,7 +43,13 @@ def point_triangle(p, A, B, C) -> np.ndarray:
         e1 = np.clip(d1 / np.where(d1 == d3, 1, d1 - d3), 0, 1)
         e2 = np.clip(d2 / np.where(d2 == d6, 1, d2 - d6), 0, 1)
         e3 = np.clip((d4 - d3) / np.where((d4 - d3) + (d5 - d6) == 0, 1, (d4 - d3) + (d5 - d6)), 0, 1)
-    edge = np.minimum.reduce([np.linalg.norm(p - (A + e1[..., None] * ab), axis=-1), np.linalg.norm(p - (A + e2[..., None] * ac), axis=-1), np.linalg.norm(p - (B + e3[..., None] * (C - B)), axis=-1)])
+    edge = np.minimum.reduce(
+        [
+            np.linalg.norm(p - (A + e1[..., None] * ab), axis=-1),
+            np.linalg.norm(p - (A + e2[..., None] * ac), axis=-1),
+            np.linalg.norm(p - (B + e3[..., None] * (C - B)), axis=-1),
+        ]
+    )
     inside = (va >= 0) & (vb >= 0) & (vc >= 0) & (va + vb + vc > 0)  # a degenerate triangle: its edges
     return np.where(inside, np.minimum(np.linalg.norm(p - q, axis=-1), edge), edge)
 
@@ -184,7 +190,16 @@ def test_a_stale_collision_mesh_is_refused(tmp_path, monkeypatch):
 
     monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
     (tmp_path / "model.glb").write_bytes(b"another build")
-    np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]), foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
+    np.savez(
+        tmp_path / "collision.npz",
+        stamp=np.array("old"),
+        ids=np.array(["a"]),
+        voff=np.array([0, 0]),
+        foff=np.array([0, 0]),
+        V=np.zeros((0, 3)),
+        F=np.zeros((0, 3), np.int64),
+        S=np.zeros(0),
+    )
     for load in (load_collision, mapped_collision):
         with pytest.raises(ValueError, match="stale"):
             load(tmp_path / "collision.npz")

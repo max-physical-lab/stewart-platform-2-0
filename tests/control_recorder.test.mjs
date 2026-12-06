@@ -104,7 +104,7 @@ test('the line going down or moving to another machine forgets the catalogue, th
     assert.equal(player.getAttribute('src'), '/replay.html?run=x', 'on the page\'s own hub: relative');
     const del = () => [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Delete').dispatchEvent(new Event('click'));
     del(); // armed on this machine's 'x' (a name no other test asks to delete: inflight.js holds a repeat)
-    hubTarget.set(8731); // the line moves (link.retarget), and its down (page.js forgetHost) comes before the new machine's hello
+    hubTarget.set(8731); // the line moves (link.retarget), and its down (web/control/page.js forgetHost) comes before the new machine's hello
     t.panel.forget();
     assert.equal(player.hidden, true, 'the old machine\'s run closes');
     assert.doesNotMatch(t.root.textContent, /press Delete again/, 'the old machine\'s arming note goes too');

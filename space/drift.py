@@ -134,7 +134,9 @@ class Drift:
         self.eps = np.array([p["cert"][2] for p in self.parts], float)
         if (collider.slot >= 38).any():  # a drive group turns gain × A: its ratio would want gain × the crank's turn
             raise ValueError("Drift: drive groups (gearbox internals, collide: false) have no ratio")
-        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
+        self.body = np.array(
+            [(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) for s in collider.slot]
+        )  # (leg, body crank … mount), or (−1, ·): the frame, the plate
         self.group = np.unique(collider.slot, return_inverse=True)[1].ravel()  # a slot's parts: one placement, one ratio
 
     def at_ball(self, st, R, t, ratio, rigid):
@@ -148,7 +150,15 @@ class Drift:
             raise ValueError(f"Drift: ball states {R.shape}, {t.shape} for {n} slots")
         slot = self.C.slot  # scalar copies: numpy's gather and concatenate, and numba's 3×3 slice copies, ~4x slower
         self.R, self.t = np.empty((NS, len(slot), 3, 3)), np.empty((NS, len(slot), 3))
-        _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float), np.ascontiguousarray(t, float), np.asarray(slot, np.int64), self.R, self.t)
+        _gather(
+            np.ascontiguousarray(st.R, float),
+            np.ascontiguousarray(st.t, float),
+            np.ascontiguousarray(R, float),
+            np.ascontiguousarray(t, float),
+            np.asarray(slot, np.int64),
+            self.R,
+            self.t,
+        )
         leg, k = self.body[:, 0], self.body[:, 1]
         self.rr: NDArray[np.float64] = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
         self._rels = {}

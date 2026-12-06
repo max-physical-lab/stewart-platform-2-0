@@ -25,7 +25,15 @@ def _live(kind: str, paused: bool = False):
     lease = Lease(policy_for(kind), clock=Clock())
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
     return SimpleNamespace(
-        _out=out.append, lease=lease, gate=gate, still=None, absent=False, spec=SimpleNamespace(kind=kind), rig_kind="platform", policy=policy_for(kind), session=SimpleNamespace(clock=LinkClock())
+        _out=out.append,
+        lease=lease,
+        gate=gate,
+        still=None,
+        absent=False,
+        spec=SimpleNamespace(kind=kind),
+        rig_kind="platform",
+        policy=policy_for(kind),
+        session=SimpleNamespace(clock=LinkClock()),
     ), out
 
 
