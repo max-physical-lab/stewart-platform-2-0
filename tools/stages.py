@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
 
-OUT = ROOT / "design" / "out" / "stages"
+OUT = Path(os.environ.get("SP2_STAGES_DIR") or ROOT / "design" / "out" / "stages")  # a test points it at its tmp dir (#320)
 STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17

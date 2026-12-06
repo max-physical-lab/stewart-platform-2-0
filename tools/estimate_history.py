@@ -59,11 +59,16 @@ def _write(d: Path, name: str, rec: dict) -> None:
     durable.replace_file(d / f"{name}.json", json.dumps(rec, sort_keys=True).encode(), fullsync=False)
 
 
+def in_test_run() -> bool:
+    """A test is running in this process or above it, and it did not opt into recording (SP2_ESTIMATE_IN_TESTS). Its runs are not this
+    Mac's history. PYTEST_CURRENT_TEST is set in every child of a test; the session's own record is written after the last test, without it."""
+    return bool(os.environ.get("PYTEST_CURRENT_TEST")) and not os.environ.get("SP2_ESTIMATE_IN_TESTS")
+
+
 def record(cmd: str, started: float, elapsed_s: float, rc: int, lane: str | None = None, name: str | None = None) -> None:
     """Write one finished command (a direct record: a cal verb, a pytest session). `name` makes it idempotent when given.
-    Not while a test is running: the suite runs stages and lanes on purpose, and their runs are not this Mac's history.
-    PYTEST_CURRENT_TEST is set in every child of a test; the session's own record is written after the last test, without it."""
-    if os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("SP2_ESTIMATE_IN_TESTS"):  # (the unit tests opt in)
+    Not while a test is running (in_test_run): the suite runs stages and lanes on purpose, and their runs are not this Mac's history."""
+    if in_test_run():
         return
     mach = machine()
     d = hist_dir() / "runs"
@@ -116,6 +121,8 @@ def backfill() -> int:
         try:
             d = json.loads(f.read_text())
         except (OSError, ValueError):
+            continue
+        if d.get("under_test"):  # a stage a unit test ran (stage_status.Status): the record rule of run time holds here too (#320)
             continue
         for s in d.get("stages", []):
             if isinstance(s, dict):

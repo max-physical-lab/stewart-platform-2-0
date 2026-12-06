@@ -12,6 +12,7 @@ from pathlib import Path
 
 from core import durable
 from jobreg import _now  # beside this file: tools/ is not a package (tools/stages.py puts it on the path)
+import estimate_history
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -31,6 +32,7 @@ class Status:
             "pid": os.getpid(),
             "state": "running",
             "started": _now(),
+            "under_test": estimate_history.in_test_run(),  # read by the backfill: a test's own stage is not history (#320)
             **provenance(),
             "stages": [{"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)],
         }

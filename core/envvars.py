@@ -114,6 +114,7 @@ REGISTRY: dict[str, str] = {
     "SP2_SHADOW_PLANT": "plant version the shadow uses (default nominal) (host/shadow/plantver.py)",
     "SP2_SIM_PLANT": "plant version the sim hub uses (default nominal) (host/shadow/plantver.py)",
     "SP2_STAGED": "set by tools/stages.py for a job already under a runner, so only one watcher runs",
+    "SP2_STAGES_DIR": "tools/stages.py's stage root (default <checkout>/design/out/stages); tests/test_lane.py points it at its tmp dir (#320)",
     "SP2_STATE_DIR": "the state root, an absolute path (default design/out) (core/paths.py; felix: ~/sp2-state)",
     "SP2_STOP_GRACE_S": "seconds sp2-host.sh waits after TERM before it KILLs its service (default 30; inside the plist's ExitTimeOut 60)",
     "SP2_SWAP_PAGES": "swapouts per second that count as paging (default 256) (tools/plat.sh)",

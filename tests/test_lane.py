@@ -13,7 +13,14 @@ import pytest
 from tests.helpers import stderr
 from tests.lane_harness import env as lane_env, ram_gb
 
-env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
+_lane_env = partial(lane_env, SP2_PLAT_AVAIL_GB="1000")  # the machine has 1000 GB free: memory is not the question here
+
+
+def env(tmp: Path, slots: int | str | None = None, **extra: str) -> dict:
+    """The lane tests' environment: their stage jobs go under tmp (never the checkout's design/out: #320)."""
+    return _lane_env(tmp, slots, **({"SP2_STAGES_DIR": str(tmp / "stages")} | extra))
+
+
 from tests.waiting import path_appears, wait_until
 from tests.lane_harness import queued, reaped, rounds  # noqa: F401 — reaped: autouse, the test's lanes are torn down at its end
 

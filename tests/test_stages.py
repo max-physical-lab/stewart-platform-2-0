@@ -278,3 +278,26 @@ def test_a_pipe_held_by_a_detached_process_fails_the_stage_and_the_log_says_it_i
     assert "output pipe still held open by a detached process" in result["log_error"], result
     log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()
     assert log == "first\n", log  # nothing claimed complete: the late line never reaches the log
+
+
+def test_a_stage_a_unit_test_runs_is_not_backfilled_into_the_history(tmp_path, monkeypatch):
+    """#320: a stage run under a test (PYTEST_CURRENT_TEST) writes no record, and its status file says so: the backfill, run later outside any
+    test, must not turn it into one (the stage records of tests/test_lane.py reached the real ledger that way)."""
+    hist = sys.modules["estimate_history"]  # (stages imports the module by its bare name)
+    monkeypatch.setenv("SP2_ESTIMATE_DIR", str(tmp_path / "est"))
+    monkeypatch.setattr(hist, "root", lambda: tmp_path)  # the backfill reads design/out/stages/jobs under this root
+    out = tmp_path / "design" / "out" / "stages" / "jobs" / "j1"
+    assert stages.run("t", ["echo a"], out, tick=0.2) == 0  # (pytest sets PYTEST_CURRENT_TEST while this test runs)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST")
+    assert hist.backfill() == 0
+    assert not (tmp_path / "est" / "runs").exists() or not any((tmp_path / "est" / "runs").glob("*.json"))
+
+
+def test_the_stage_root_follows_sp2_stages_dir(tmp_path, monkeypatch):
+    """#320: a stage's jobs and status go under SP2_STAGES_DIR when it is set (tests/test_lane.py points it at its tmp dir)."""
+    monkeypatch.setenv("SP2_STAGES_DIR", str(tmp_path / "stages"))
+    spec = importlib.util.spec_from_file_location("stages_env", Path(__file__).resolve().parent.parent / "tools" / "stages.py")
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert mod.OUT == tmp_path / "stages"
