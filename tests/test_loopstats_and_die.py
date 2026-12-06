@@ -15,12 +15,14 @@ def test_loopstats_concurrent_observe_window_summary_and_mark_never_asserts():
     stats = LoopStats(800.0)
     errors: list[BaseException] = []
     done = threading.Event()
+    start = threading.Barrier(2)
+    reads = 0
     old_interval = sys.getswitchinterval()
-    sys.setswitchinterval(0.0002)
 
     def writer() -> None:
         try:
-            for k in range(1500):
+            start.wait(5.0)
+            for k in range(2500):
                 stats.observe(0.00125 + (k % 7) * 0.0001)
                 if k % 250 == 0:
                     stats.mark()
@@ -30,15 +32,19 @@ def test_loopstats_concurrent_observe_window_summary_and_mark_never_asserts():
             done.set()
 
     def reader() -> None:
+        nonlocal reads
         try:
+            start.wait(5.0)
             while not done.is_set():
                 s = stats.summary()
                 w = stats.window()
                 assert s["loops"] >= 0 and w["loops"] >= 0
+                reads += 1
         except BaseException as e:
             errors.append(e)
 
     try:
+        sys.setswitchinterval(0.0002)
         rt = threading.Thread(target=reader)
         wt = threading.Thread(target=writer)
         rt.start()
@@ -50,7 +56,8 @@ def test_loopstats_concurrent_observe_window_summary_and_mark_never_asserts():
         sys.setswitchinterval(old_interval)
 
     assert not errors
-    assert stats.summary()["loops"] == 1500
+    assert reads > 0
+    assert stats.summary()["loops"] == 2500
 
 
 def test_session_end_die_emits_fatal_and_spawns_shutdown_exactly_once(monkeypatch):
@@ -58,7 +65,17 @@ def test_session_end_die_emits_fatal_and_spawns_shutdown_exactly_once(monkeypatc
     emitted: list[dict] = []
     shutdown_calls: list[int] = []
     shutdown_done = threading.Event()
-    owner = SimpleNamespace(fatal=False, _stop=threading.Event(), _wake=threading.Event(), _out=lambda msg: emitted.append(msg))
+    stop_ev, wake_ev = threading.Event(), threading.Event()
+    reentered = False
+
+    def emit(msg: dict) -> None:
+        nonlocal reentered
+        emitted.append(msg)
+        if not reentered:
+            reentered = True
+            end.die("reentrant-from-out")  # must not deadlock: _die_lock is released before _out
+
+    owner = SimpleNamespace(fatal=False, _stop=stop_ev, _wake=wake_ev, _out=emit)
     end = SessionEnd(owner, lambda: None)
 
     def fake_shutdown() -> None:
@@ -86,5 +103,6 @@ def test_session_end_die_emits_fatal_and_spawns_shutdown_exactly_once(monkeypatc
     assert shutdown_done.wait(5.0)
     assert not errors
     assert owner.fatal is True
+    assert stop_ev.is_set() and wake_ev.is_set()
     assert len(shutdown_calls) == 1
     assert [m["type"] for m in emitted] == ["fatal", "error"]

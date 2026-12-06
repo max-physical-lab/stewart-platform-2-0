@@ -59,13 +59,17 @@ class SessionEnd:
             if self.o.fatal:
                 return
             self.o.fatal = True
-        jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
-        # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
-        self.o._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
-        self.o._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
-        self.o._stop.set()
-        self.o._wake.set()
-        threading.Thread(target=self.shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
+        try:
+            jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
+            # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
+            self.o._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
+            self.o._out({"type": "error", "message": f"{message}. Restart the server", "fatal": True})
+        except Exception as e:  # noqa: BLE001 on_death must never raise or skip shutdown when a socket/loop is already closed
+            jsonlog.event(_LOG, logging.ERROR, "fatal_emit_failed", f"fatal: notifying pages failed: {type(e).__name__}: {e}")
+        finally:
+            self.o._stop.set()
+            self.o._wake.set()
+            threading.Thread(target=self.shutdown, name="real-close", daemon=True).start()  # (off this thread: it ends now, the hub sees a dead session)
 
     def shutdown(self) -> None:
         """The link closed once: the companions stopped, the tick loop stopped, a stop written to the drives while the port is still open (never a

@@ -357,8 +357,9 @@ class LoopStats:
 
     def mark(self) -> None:
         """Start a new window (a run's arming)."""
+        fresh = _Acc(self.hz)
         with self._lock:
-            self._win = _Acc(self.hz)
+            self._win = fresh
 
     def window(self) -> dict:
         with self._lock:
