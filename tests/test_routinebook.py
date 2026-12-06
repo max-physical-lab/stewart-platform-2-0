@@ -60,6 +60,8 @@ def test_the_message_is_one_listing_of_the_runs_folder_for_both_lists(folders):
     m = routinebook.message(7)
     assert (m["type"], m["to"], m["runs"], [d["name"] for d in m["routines"]]) == ("runs", 7, [], ["a"])
     assert "to" not in routinebook.message()
+    asked = routinebook.message(7, "cli-3")  # (host.client's `runs list`: the id it asked with and ok, which its ask waits for)
+    assert (asked["id"], asked["ok"]) == ("cli-3", True) and "id" not in m
 
 
 def test_plot_keeps_the_swing_of_a_fast_sweep_that_a_spread_of_points_would_alias():

@@ -12,7 +12,7 @@ from . import routinebook, runbundle
 
 def verb(live, page, msg: dict) -> None:
     if msg.get("action") == "list":
-        live._out(routinebook.message(page))
+        live._out(routinebook.message(page, msg.get("id") if isinstance(msg.get("id"), str) else None))
     else:  # (the verb table has these two rows)
         delete(live, msg.get("name"))
 

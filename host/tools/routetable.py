@@ -72,10 +72,15 @@ ROUTES: tuple[Route, ...] = (
     Route(
         "/api/runs",
         ("GET",),
-        cli_why="the routines page's data view reads each hub's catalogue over HTTP (the `runs list` verb is the same data over the socket)",
+        cli_why="the routines page's data view reads each hub's catalogue over HTTP (the `runs list` verb is the same data over the socket, one listing: runbundle.listing)",
         mount="runsinfo",
     ),
-    Route("/runs/index.json", ("GET",), cli="runs ls", mount="runs"),
+    Route(
+        "/runs/index.json",
+        ("GET",),
+        cli_why="hwc's replay page's own list (the documents it parses); the recorded runs are `runs list`, one listing",
+        mount="runs",
+    ),
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), mount="runs"),
     Route("/tapes/{name}.tape.jsonl.gz", ("GET",), cli="runs tape NAME --out F", args=args("name:str@ out:str"), mount="tapes"),
     *(

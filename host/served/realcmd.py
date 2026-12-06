@@ -155,10 +155,11 @@ def record(live, page, msg: dict) -> None:
     (host/served/realrecord.py); refused before anything starts if either fails. A routine is always recorded, under `<routine>-<MMDDHHMMSS>`
     unless `record` (a slug) names it (host/served/routinerun.py): its table is loaded here, once, for the label, the check and the run."""
     _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
-    if msg.get("name") != realscripts.ROUTINE:
-        raise ValueError(
-            f"script {msg.get('name')!r}: the machine runs a saved routine: name {realscripts.ROUTINE!r} and routine NAME (planned on /script.html)"
-        )
+    name = msg.get(
+        "name", realscripts.ROUTINE if msg.get("routine") is not None else None
+    )  # (`routine` alone says what runs: `run --routine NAME` needs no name)
+    if name != realscripts.ROUTINE:
+        raise ValueError(f"script {name!r}: the machine runs a saved routine: name {realscripts.ROUTINE!r} and routine NAME (planned on /script.html)")
     loaded = routinerun.resolve(msg)
     if live.session_rec is not None and not msg.get(
         "record"

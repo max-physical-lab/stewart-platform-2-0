@@ -223,7 +223,9 @@ class Client:
             answer = self.answers.pop(mid)
         if answer.get("type") == "routines" and answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
             raise Refused(str(answer.get("error") or answer.get("action")))
-        return answer.get("data")
+        return (
+            answer["data"] if "data" in answer else {k: answer[k] for k in ("runs", "routines") if k in answer}
+        )  # (`runs list` answers its two lists as they are told to a page)
 
     def power(self, action: str, timeout: float = 5.0, **fields) -> None:
         state = EXPECT.get(action)

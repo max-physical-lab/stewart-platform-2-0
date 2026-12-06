@@ -292,7 +292,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes), told to this page: {type: runs, runs}"
+    "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it"
   },
   {
     "type": "runs",

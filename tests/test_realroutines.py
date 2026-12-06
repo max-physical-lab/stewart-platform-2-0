@@ -216,6 +216,9 @@ def test_save_stores_exactly_the_compiled_routine_and_get_and_delete_read_and_mo
     assert saved["data"]["id"] == rid and saved["data"]["name"] == "wobble" and saved["id"] == "cli-9"
     told = [m for m in reg.out if m["type"] == "runs"]  # (every page: the Recorder lists the new routine as unrun)
     assert "to" not in told[-1] and [(d["name"], d["state"]) for d in told[-1]["routines"]] == [("wobble", "unrun")]
+    reg.list(7, {"id": "cli-12"})  # (the CLI's `routines list`: the catalogue, answered like get)
+    (listed,) = answers(reg, "listed")
+    assert listed["id"] == "cli-12" and [(d["name"], d["state"]) for d in listed["data"]["routines"]] == [("wobble", "unrun")]
     reg.get(7, {"name": "wobble", "id": "cli-10"})
     assert answers(reg, "got")[0]["data"]["routine"]["recipe"]["gen"] == "sweep"
     with pytest.raises(ValueError, match="already saved|taken"):

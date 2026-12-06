@@ -33,6 +33,15 @@ ROWS: tuple[Verb, ...] = (
     ),
     Verb(
         "routines",
+        "list",
+        lease="free",
+        paused_ok=True,
+        args=args(""),
+        cli="routines list",
+        summary="every saved routine of this hub's catalogue (the document of each, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}",
+    ),
+    Verb(
+        "routines",
         "save",
         lease="free",
         paused_ok=True,

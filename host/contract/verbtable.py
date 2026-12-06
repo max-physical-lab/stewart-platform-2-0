@@ -182,7 +182,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         widget="runs.list",
         cli="runs list",
-        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes), told to this page: {type: runs, runs}",
+        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it",
     ),
     Verb(
         "runs",

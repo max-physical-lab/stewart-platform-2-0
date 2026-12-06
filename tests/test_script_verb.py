@@ -13,7 +13,7 @@ from tests.helpers import routine_cmd
 
 def platform_live(mode=None):
     session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(mode=mode))
-    return SimpleNamespace(rig_kind="platform", crank=None, session=session)
+    return SimpleNamespace(rig_kind="platform", crank=None, session=session, session_rec=None)  # (session_rec: a session recording that is on)
 
 
 def crank_live(calls):
@@ -46,7 +46,7 @@ def test_a_crank_script_refuses_a_record_before_anything_runs(monkeypatch):
 
 def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(monkeypatch):
     seen = []
-    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, loaded, rec: seen.append((page, loaded.name, rec.name)))
+    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, loaded, rec: seen.append((page, loaded.name, rec and rec.name)))
     monkeypatch.setattr(realcmd.realmodes, "refuse_second_tap", lambda live, rec: None)
     live = platform_live()
     live.spec = "emu"
@@ -55,6 +55,18 @@ def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(
     assert seen == [(3, cmd["routine"], "r1")]
     with pytest.raises(ValueError, match="saved routine"):
         realcmd.script(live, 3, {"type": "script", "name": "sway"})  # (a name that is not a routine is not a platform script)
+    with pytest.raises(ValueError, match="saved routine"):
+        realcmd.script(live, 3, {"type": "script"})  # (neither a name nor a routine)
+    seen.clear()
+    bare = {k: v for k, v in routine_cmd(record="r2").items() if k != "name"}  # `run --routine NAME`: the routine says what runs
+    realcmd.script(live, 3, bare)
+    assert seen == [(3, bare["routine"], "r2")]
+    live.session_rec = (
+        object()
+    )  # a session recording is on: its tape holds an unnamed run (one bundle, no second tap); `record` still asks for a bundle of its own
+    seen.clear()
+    realcmd.script(live, 3, {k: v for k, v in bare.items() if k != "record"})
+    assert seen == [(3, bare["routine"], None)]
 
 
 def test_a_pause_on_the_platform_with_no_run_is_refused_and_the_crank_pause_reaches_its_engine(monkeypatch):

@@ -234,7 +234,7 @@ def _script(c: Client, msg: dict, timeout: float) -> None:
     while not c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
         if (s := c.frame()["host"]["script"]) is not None:
             print(json.dumps(s), flush=True)
-    print(json.dumps({"done": msg["name"], **({"recorded": c.wait_recorded(rec)} if rec else {})}))
+    print(json.dumps({"done": msg.get("name") or msg.get("routine"), **({"recorded": c.wait_recorded(rec)} if rec else {})}))
 
 
 def _ask(c: Client, msg: dict, timeout: float) -> None:
@@ -267,7 +267,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "readiness":
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
-    elif kind in ("cal", "calrun", "fw", "esp", "routines"):  # (they answer: the reply's data is the command's output; fw log: the console text)
+    elif kind in ("cal", "calrun", "fw", "esp", "routines", "runs"):  # (they answer: the reply's data is the command's output; fw log: the console text)
         _ask(c, msg, timeout)
     else:
         c.command(msg)

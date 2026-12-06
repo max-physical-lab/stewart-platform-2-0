@@ -239,6 +239,11 @@
   }
  },
  {
+  "verb": "routines.list",
+  "widget": null,
+  "args": {}
+ },
+ {
   "verb": "routines.save",
   "widget": null,
   "args": {

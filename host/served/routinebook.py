@@ -34,7 +34,14 @@ def catalogue(runs: list[dict] | None = None) -> list[dict]:
     return out
 
 
-def message(to=None) -> dict:
-    """The `runs` message: the run catalogue and the routines' (one listing of the runs folder serves both), told to page `to` or, with none, to every page."""
+def message(to=None, ask: str | None = None) -> dict:
+    """The `runs` message: the run catalogue and the routines' (one listing of the runs folder serves both), told to page `to` or, with none, to every page.
+    A page that asked with an `id` (host.client) gets it back with `ok`: the answer its ask waits for (host/client/api.py ask)."""
     runs = runbundle.listing()
-    return {"type": "runs", **({"to": to} if to is not None else {}), "runs": runs, "routines": catalogue(runs)}
+    return {
+        "type": "runs",
+        **({"to": to} if to is not None else {}),
+        **({"id": ask, "ok": True} if ask is not None else {}),
+        "runs": runs,
+        "routines": catalogue(runs),
+    }

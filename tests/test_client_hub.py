@@ -37,6 +37,10 @@ class Fake:
     def command(self, msg, until=None, timeout=5.0):
         self.sent.append(msg)
 
+    def ask(self, msg, timeout=10.0):
+        self.sent.append(msg)
+        return {"asked": msg["type"]}
+
 
 @pytest.fixture
 def fake(monkeypatch):
@@ -91,3 +95,12 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
 def test_the_rig_is_read_where_hello_carries_it():
     assert cli.rig_kind_of({"machineInfo": {"rig": "crank-level"}}) == "crank-level"
     assert cli.rig_kind_of({"rig": "platform"}) == "platform" and cli.rig_kind_of({}) == "platform"
+
+
+def test_a_routine_run_needs_no_name_and_the_listings_wait_for_their_answer(fake, capsys):
+    msg = cli.message(cli.parser().parse_args(["run", "--routine", "wobble", "--amp", "0.5"]))
+    assert msg == {"type": "script", "routine": "wobble", "amp": 0.5}  # (the host takes `routine` alone: host/served/realcmd.py record)
+    cli.main(["runs", "list"])
+    cli.main(["routines", "list"])
+    assert [f.sent for f in fake.made] == [[{"type": "runs", "action": "list"}], [{"type": "routines", "action": "list"}]]
+    assert capsys.readouterr().out.count("asked") == 2  # (printed: asked, not fired and forgotten)

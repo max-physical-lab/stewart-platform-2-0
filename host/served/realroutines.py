@@ -1,4 +1,4 @@
-"""The `routines` verb on the served machine: `{type: routines, action: compile|get|save|delete}`. A generator and its parameters are compiled to a
+"""The `routines` verb on the served machine: `{type: routines, action: compile|get|save|delete|list}`. A generator and its parameters are compiled to a
 Routine (host/routines/compile.py) and judged about the machine's home in the certify worker (host/served/certjobs.py routine_compile); the page
 sees the result before anything is saved or run, and a saved routine is host/routines/store.py's.
 
@@ -169,6 +169,10 @@ class Registry:
             raise ValueError(f"routines get: {e}") from e
         self.say(page, msg, "got", True, data={"routine": doc})
 
+    def list(self, page, msg: dict) -> None:
+        """The catalogue (every saved routine's document, with what the runs folder says of it: routinebook.catalogue) answered to this page."""
+        self.say(page, msg, "listed", True, data={"routines": routinebook.catalogue()})
+
     def delete(self, page, msg: dict) -> None:
         try:
             store.delete(paths.routines_dir(), store.check_name(msg.get("name")))
@@ -207,7 +211,7 @@ def _data(r: Routine, got: dict) -> dict:
 def verb(live, page, msg: dict) -> None:
     """The handler of the `routines` rows (host/served/realcmd.py REAL_HANDLERS): the hub's registry runs the action."""
     action = msg.get("action")
-    if action not in ("compile", "get", "save", "delete"):  # (the verb table has these four)
+    if action not in ("compile", "get", "save", "delete", "list"):  # (the verb table has these five)
         raise ValueError(f"routines: action {action!r}")
     getattr(live.routines, action)(page, msg)
 
