@@ -136,11 +136,21 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
     assert not os.path.exists(built["clock"][0]) and not _fd_open(built["pipe"][0])  # the sensor never took the pipe: the open closes it
 
 
-def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monkeypatch, built):
+def test_a_log_that_cannot_be_created_leaves_no_clock_file(tmp_path, built):
+    (tmp_path / "file").write_text("")  # (a file where the log's directory would be: the log's first part fails)
+    import os
+
+    with pytest.raises(OSError):
+        Session.open(machsel.MachineSpec("emu"), log_path=str(tmp_path / "file" / "log.jsonl"))
+    assert built["clock"] and not os.path.exists(built["clock"][0])
+
+
+@pytest.mark.parametrize("error", [OSError, AssertionError])  # (any type an undo raises: the open's failure is the one seen)
+def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monkeypatch, built, error):
     class BrokenClose(StubMachine):
         def close(self, stop=True):
             super().close(stop)
-            raise OSError("the port is gone")
+            raise error("the port is gone")
 
     m = BrokenClose()
     monkeypatch.setattr(machsel, "open_machine", lambda *a, **k: (m, None))
@@ -152,3 +162,19 @@ def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monke
     with pytest.raises(RuntimeError, match="calibration unreadable"):  # the open's own failure, not the close's OSError
         Session.open(machsel.MachineSpec("emu"), camera="emu")
     assert m.closed and not _fd_open(built["pipe"][0])
+
+
+def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
+    """machsel.open_machine: from the emulator's launch on, a machine that fails to build (not only to open) leaves no emulator process."""
+    from types import SimpleNamespace
+
+    closed = []
+    monkeypatch.setattr(machsel, "launch", lambda **k: SimpleNamespace(device="/dev/null", calib=IDENTITY, close=lambda: closed.append(1)))
+
+    def unbuildable(*a, **k):
+        raise TypeError("bad link arguments")
+
+    monkeypatch.setattr(machsel, "RealMachine", unbuildable)
+    with pytest.raises(TypeError, match="bad link"):
+        machsel.open_machine(machsel.MachineSpec("emu"), IDENTITY, Clock())
+    assert closed == [1]

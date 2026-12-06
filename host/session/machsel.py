@@ -159,6 +159,15 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
         emulator = launch(timescale=clock.scale, clock=clock.path, **(emu or {}))
         device = emulator.device
         calib = emulator.calib  # (identity wiring; the homing turns are where its cranks landed)
+    try:  # (from the launch on: a machine that cannot be built or opened leaves no emulator process behind)
+        return _open_link(spec, calib, clock, log, device, link_timeout, adoptable), emulator
+    except BaseException:
+        if emulator is not None:
+            emulator.close()
+        raise
+
+
+def _open_link(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None, device: str | None, link_timeout: float | None, adoptable: frozenset[int]):
     if link_timeout is None and spec.kind == "emu":
         link_timeout = EMU_LINK_TIMEOUT
     kw = {} if link_timeout is None else {"link_timeout": link_timeout}
@@ -170,10 +179,5 @@ def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | 
     if spec.kind == "emu":
         machine.lock_wait = EMU_LOCK_WAIT
     machine.adoptable = adoptable
-    try:
-        machine.open()
-    except Exception:
-        if emulator is not None:
-            emulator.close()
-        raise
-    return machine, emulator
+    machine.open()
+    return machine

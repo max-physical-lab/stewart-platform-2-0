@@ -97,20 +97,21 @@ class Session:
         rig = rig_of() if spec.kind == "real" else None  # (the real machine's geometry gate; emu and sim have no stamp to check)
         calib = machsel.gate(spec, calib_path, rig=rig)
         assert calib is not None, "the simulated machine has no real link"
-        clock = Clock(scale, shared_clock() if spec.kind == "emu" else None)  # (emu: the emulator reads it; sim.pause / sim.timescale set it)
-        log = EventLog(log_path, clock, raw=log_path is not None)
-        geom = calgeom.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
         # What this open built, undone in reverse if it fails (#398: a failed try left its twin's wall process, its log, its clock file
-        # and its camera pipe to the garbage collector, on every retry of a hub whose G474 had no motor power). Each undo is quiet: the
-        # open's own exception is the one raised. Once the session is built, its close owns the machine, the emulator, the clock and the twin.
+        # and its camera pipe to the garbage collector, on every retry of a hub whose G474 had no motor power). Each undo is registered as
+        # soon as its part exists, the first part included, and is quiet: the open's own exception is the one raised. Once the session is
+        # built, its close owns the machine, the emulator, the clock and the twin.
         unread: list[int] = []  # the camera pipe's read end until the sensor takes it
         with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
-            own.callback(_quietly, log.close)
-            own.callback(_quietly, _close_all, unread)
+            clock = Clock(scale, shared_clock() if spec.kind == "emu" else None)  # (emu: the emulator reads it; sim.pause / sim.timescale set it)
             if clock.path is not None:
                 parts.callback(_quietly, _drop_clock, clock)
+            log = EventLog(log_path, clock, raw=log_path is not None)
+            own.callback(_quietly, log.close)
+            own.callback(_quietly, _close_all, unread)
+            geom = calgeom.geom_of(rig) if rig is not None else None
             try:
                 log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
                 twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
@@ -375,7 +376,7 @@ def _quietly(undo, *args) -> None:
     """One undo of a failed open: what it raises is logged, never raised (the open's own exception is the one the caller sees)."""
     try:
         undo(*args)
-    except (OSError, RuntimeError, ValueError) as e:  # (a part already broken, a link gone: its close fails, the others still run)
+    except Exception as e:  # noqa: BLE001  # any undo's failure, whatever its type, must not replace the open's exception (KeyboardInterrupt still passes)
         jsonlog.event(_log, logging.WARNING, "open_undo_failed", f"undoing a failed open: {undo!r} raised {type(e).__name__}: {e}")
 
 
