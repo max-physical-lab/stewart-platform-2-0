@@ -109,6 +109,8 @@ class ShadowFeed:
         self.lateness: Lateness | None = None  # built at start, from the baseline taken before the child spawns
         self._lock = threading.Lock()
         self._gen = 0
+        self._seq = 0
+        self._answered_seq = 0
         self._dispatching = False
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -121,26 +123,39 @@ class ShadowFeed:
             with self._lock:
                 if self.lateness is None:
                     self.lateness = Lateness(base["p99_ms"], base["overruns"])
-        if self.worker is None:
+        if self.worker is None and not self._stop.is_set():
             host = s.host
             cal = None if host.cal is None else np.array(host.cal, float)
             w = Worker("host.shadow.engine:Shadow", self.live.rig, cal, None if self.fit is None else {"fit": self.fit}, qos=SHADOW_QOS)
+            discard = False
             with self._lock:
-                self.worker = w
+                if self._stop.is_set() or self.worker is not None:
+                    discard = True
+                else:
+                    self.worker = w
+            if discard:
+                w.close()
+                return
         self.set(True)
-        self._thread = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
-        self._thread.start()
+        with self._lock:
+            if self._stop.is_set() or self._thread is not None:
+                return
+            t = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
+            self._thread = t
+        t.start()
 
     def stop(self) -> None:
         """The tap comes off the machine first, then the feed and the child go: nothing of the shadow costs anything after."""
         self._stop.set()
         self.set(False)
-        if self._thread is not None:
-            self._thread.join(2.0)
+        with self._lock:
+            thread = self._thread
+        if thread is not None:
+            thread.join(2.0)
         with self._lock:
             worker, self.worker = self.worker, None
             self._gen += 1
-            self.pending, self.last = None, None
+            self.pending, self.last, self.error = None, None, None
         if worker is not None:
             worker.close()
 
@@ -149,6 +164,8 @@ class ShadowFeed:
         s = self.live.session
         to_cancel = None
         with self._lock:
+            if on and self._stop.is_set():
+                return
             self.on = on
             worker = self.worker
             if on:
@@ -162,8 +179,11 @@ class ShadowFeed:
                 s.machine.tap = None
                 if worker is not None:
                     worker.gate.clear()
+                self.tap.drain()
+                self.dropped_seen = self.tap.dropped
+                self.gap = True
                 to_cancel = self.pending
-                self.last, self.pending = None, None
+                self.last, self.pending, self.error = None, None, None
         if to_cancel is not None and worker is not None and not to_cancel.done():
             worker.cancel(to_cancel)
 
@@ -171,13 +191,13 @@ class ShadowFeed:
     def _run(self) -> None:
         while not self._stop.wait(1.0 / FEED_HZ):
             with self._lock:
-                active = self.on and self.worker is not None
+                active, gen = (self.on and self.worker is not None), self._gen
             if active:
                 try:
                     self.tick()
                 except Exception as e:  # noqa: BLE001 the block says why; the thread goes on
                     with self._lock:
-                        if self.on:
+                        if self.on and self._gen == gen:
                             self.error = f"{type(e).__name__}: {e}"
 
     def _off(self, s) -> bool:
@@ -233,8 +253,33 @@ class ShadowFeed:
         host = s.host
         info = {"theta": float(host.sync.theta or 0.0), "paused": False, "cal": None if host.cal is None else np.array(host.cal, float), "gap": gap, "recent": recent, "tap_dropped": dropped}
         self._dispatching = True
+        self._seq += 1
         self.sent_at = time.perf_counter()
-        return None, (worker, self._gen, recs, info)
+        return None, (worker, self._gen, self._seq, recs, info)
+
+    def _dispatch(self, worker: Worker, gen: int, seq: int, recs: list, info: dict) -> None:
+        """Send one prepared batch to `worker` outside `_lock` and install `pending` unless generation moved on."""
+        try:
+            fut = worker.call("feed", recs, info)
+        except BaseException:
+            with self._lock:
+                self._dispatching = False
+                if recs or info["gap"]:
+                    self.gap = True
+            raise
+        with self._lock:
+            self._dispatching = False
+            stale = self._gen != gen or not self.on or self.worker is not worker
+            if stale:
+                if recs or info["gap"]:
+                    self.gap = True
+            else:
+                self.pending = fut
+        if stale:
+            if not fut.done():
+                worker.cancel(fut)
+        else:
+            fut.add_done_callback(lambda f, g=gen, q=seq: self._answer(f, g, q))
 
     def tick(self) -> None:
         """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late, the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
@@ -252,27 +297,10 @@ class ShadowFeed:
             if not pend.done():
                 worker.cancel(pend)
             return
-        if dispatch is None:
-            return
-        worker, gen, recs, info = dispatch
-        try:
-            fut = worker.call("feed", recs, info)
-        except BaseException:
-            with self._lock:
-                self._dispatching = False
-            raise
-        with self._lock:
-            self._dispatching = False
-            stale = self._gen != gen or not self.on or self.worker is not worker
-            if not stale:
-                self.pending = fut
-        if stale:
-            if not fut.done():
-                worker.cancel(fut)
-        else:
-            fut.add_done_callback(lambda f, g=gen: self._answer(f, g))
+        if dispatch is not None:
+            self._dispatch(*dispatch)
 
-    def _answer(self, f, gen: int) -> None:
+    def _answer(self, f, gen: int, seq: int) -> None:
         try:
             res, err = f.result(), None
         except concurrent.futures.CancelledError:
@@ -280,8 +308,9 @@ class ShadowFeed:
         except Exception as e:  # noqa: BLE001 a cancelled or failed call: the block says lost until the next answer
             res, err = None, f"{type(e).__name__}: {e}"
         with self._lock:
-            if gen != self._gen or not self.on:
+            if gen != self._gen or not self.on or seq < self._answered_seq:
                 return
+            self._answered_seq = seq
             if err is None:
                 self.last, self.error = res, None
                 self.block_at = time.perf_counter()
