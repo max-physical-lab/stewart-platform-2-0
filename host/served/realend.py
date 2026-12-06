@@ -98,7 +98,7 @@ class SessionEnd:
             finally:
                 if stuck:  # a thread still runs: the claim stays with the session until it ends (the reaper), not released under it
                     jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept until they end")
-                    threading.Thread(target=self._reap, args=(stuck,), name="real-reap", daemon=True).start()
+                    threading.Thread(target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True).start()
                 else:
                     self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
 
