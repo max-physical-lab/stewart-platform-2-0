@@ -13,7 +13,7 @@ globalThis.ResizeObserver = class { observe() {} };
 globalThis.MutationObserver = class { observe() {} };
 window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 let seen = null; // the panel's IntersectionObserver callback and its target
-globalThis.IntersectionObserver = class { constructor(fn) { seen = { fn }; } observe(node) { seen.node = node; } };
+globalThis.IntersectionObserver = class { constructor(fn) { seen = { fn }; } observe(node) { seen.node = node; } unobserve(node) { if (seen.node === node) seen.node = null; } };
 
 const { cameraPanel } = await import('../web/control/panels/camera.js');
 
@@ -92,4 +92,23 @@ test('the real stream is held only while the panel is open and on screen', () =>
   } finally {
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => false }); // not left hidden for a later test, whatever failed
   }
+});
+
+test('a line moved to another machine shows that machine\'s picture, and the old stream is freed at once', () => {
+  const a = app(), d = desk();
+  const panel = cameraPanel(d, a, 'sim');
+  const box = document.createElement('div');
+  box.append(d.added.body[0]);
+  const model = box.firstChild;
+  assert.equal(model.tagName, 'CANVAS');
+  panel.hello('real');
+  assert.ok(box.firstChild.classList.contains('livecam-box'), 'the real machine: its camera');
+  assert.equal(seen.node, box.firstChild, 'the new picture is the one watched');
+  asked.length = 0;
+  seen.fn([{ isIntersecting: true }]);
+  assert.ok(held());
+  panel.hello('emu');
+  assert.equal(box.firstChild, model, 'back on a machine with no camera: the same model view, not a second render pass');
+  assert.equal(a.passes.length, 1);
+  assert.ok(!held(), 'the stream slot is freed when its picture goes');
 });

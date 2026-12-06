@@ -49,6 +49,17 @@ def test_this_computer_always_the_tailnet_only_as_listed():
     assert _why(Allow.parse("100.64.0.0/10", IP), f"{IP}:8730", "100.100.1.2") is None  # a CIDR lists a range
 
 
+def test_a_hub_lets_in_the_other_hubs_page_and_another_server_does_not():
+    """host/server.py make_app wires hubs.siblings: the real hub (8731) takes the sim hub's page (8730) as its own (its socket, its
+    lease, its GET answers: host/session/leasing.py, hwc sibling_cors); the dev preview (8710) and an unlisted port do not."""
+    page = {"Origin": "http://127.0.0.1:8730"}
+    real = make_app(port=8731)[ALLOW]
+    assert _why(real, "127.0.0.1:8731", "127.0.0.1", **page) is None
+    assert real.own(make_mocked_request("GET", "/ws", headers={"Host": "127.0.0.1:8731", **page}))
+    assert "is not this server's" in _says(make_app(port=8710)[ALLOW], "127.0.0.1:8710", "127.0.0.1", **page)
+    assert "is not this server's" in _says(real, "127.0.0.1:8731", "127.0.0.1", Origin="http://127.0.0.1:9999")
+
+
 def test_the_server_reads_sp2_allow_and_never_hwc_allow(monkeypatch):
     """host/server.py make_app passes its own variable: a peer is let in by SP2_ALLOW, and a HWC_ALLOW (hwc's default name) set
     in the environment lets nobody in."""
@@ -74,8 +85,7 @@ def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
     page = dict(Origin=f"https://{name}")
     assert _why(a, name, "127.0.0.1", Tailscale_User_Login="MaxChen228@github", X_Forwarded_For="100.1.2.3", **page) is None
     assert _why(a, name, "127.0.0.1", X_Forwarded_For=OSCAR, **page) is None  # a tagged node: by its address
-    assert "someone@github" in _says(a, name, "127.0.0.1", Tailscale_User_Login="someone@github",
-                                    X_Forwarded_For="100.1.2.3", **page)
+    assert "someone@github" in _says(a, name, "127.0.0.1", Tailscale_User_Login="someone@github", X_Forwarded_For="100.1.2.3", **page)
     assert _why(a, "127.0.0.1:8730", "127.0.0.1", X_Forwarded_For="100.1.2.3") is not None  # forwarded: not let in as local
     assert _why(a, "127.0.0.1:8730", "127.0.0.1") is None  # this computer's own
 
@@ -94,9 +104,14 @@ def test_one_page_drives_any_page_stops():
     assert lease.refuses(1, go) is None and lease.holder is None  # not taken by the session: takes nothing
     assert admit(1, go) is None and lease.holder == 1
     assert "#1" in (admit(2, {"type": "stream", "target": [0] * 6}) or "")  # another page's: refused, says whose
-    for free in ({"type": "power", "action": "stop"}, {"type": "stopScript"},
-                 {"type": "sim", "action": "pause", "on": True}, {"type": "sim", "action": "undisturb"},
-                 {"type": "ranges", "pose": [0] * 6}, {"type": "sim", "action": "preview"}):
+    for free in (
+        {"type": "power", "action": "stop"},
+        {"type": "stopScript"},
+        {"type": "sim", "action": "pause", "on": True},
+        {"type": "sim", "action": "undisturb"},
+        {"type": "ranges", "pose": [0] * 6},
+        {"type": "sim", "action": "preview"},
+    ):
         assert admit(2, free) is None and lease.holder == 1  # every page's, and they take nothing
     assert admit(2, {"type": "sim", "action": "pause", "on": False}) is not None  # a Resume moves it
     assert admit(2, {"type": "power", "action": "enable"}) is not None
@@ -130,7 +145,7 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert box.qsize() == 2 and box.get()[1]["target"][0] == 99
     for x in range(CAP - 1):
         assert box.put(1, {"type": "sim", "action": "drop", "n": x}) == []
-    (p, m, why), = box.put(1, {"type": "sim", "action": "drop", "n": "last"})  # full: dropped, said
+    ((p, m, why),) = box.put(1, {"type": "sim", "action": "drop", "n": "last"})  # full: dropped, said
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"

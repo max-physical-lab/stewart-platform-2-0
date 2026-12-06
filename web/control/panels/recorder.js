@@ -17,9 +17,9 @@ const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden 
 const size = (r) => `${num(((r.tape?.bytes ?? 0) + (r.doc?.bytes ?? 0)) / MB, 1)} MB`;
 // what a run is, in one line: its kind, length, how it ended; a run recorded before the manifest says only that
 const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [r.kind ?? '?', `${num(r.duration_s ?? 0, 1)} s`, r.ended ?? '?', `${r.events ?? 0} events`, size(r), playedWord(r)].filter(Boolean).join(' · '));
-// a saved routine no run has played: it has a plan and no data yet (planned and run on /script.html)
+// a saved routine no run has played: it has a plan and no data yet (planned and run on the routines page of this tab's machine)
 const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ` ${unrunWord}`), el('div', { class: 'muted' }, routineSub(r))),
-  el('div', { class: 'rec-act' }, el('a', { href: '/script.html', target: '_blank', rel: 'noopener' }, 'Plan')));
+  el('div', { class: 'rec-act' }, el('a', { href: `${hubTarget.origin()}/script.html`, target: '_blank', rel: 'noopener' }, 'Plan')));
 
 /** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
 export function recorderPanel(desk, send, gate = openGate()) {
@@ -35,7 +35,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   const list = el('ul', { class: 'rec-list' });
   const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
   const arm = arming();
-  let runs = [], routines = [], playing = null, large = false, win = null;
+  let runs = [], routines = [], playing = null, large = false, win = null, playedOn = null; // playedOn: the machine (origin) the run played is on
 
   const paintPlayer = () => {
     const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs
@@ -44,6 +44,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   };
   function play(n) {
     playing = n;
+    playedOn = hubTarget.origin();
     if (!large) win?.root.querySelector('.grow')?.click(); // the player is the large size: the window's own ⤢ steps it up (its sized() then shows it)
     paintPlayer();
     draw();
@@ -84,7 +85,8 @@ export function recorderPanel(desk, send, gate = openGate()) {
       runs = m.runs ?? [];
       routines = m.routines ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
-      if (playing && !runs.some((r) => r.name === playing)) { playing = null; paintPlayer(); }
+      // gone, or the line moved to another machine (whose run of that name is another run): the player closes
+      if (playing && (playedOn !== hubTarget.origin() || !runs.some((r) => r.name === playing))) { playing = null; paintPlayer(); }
       draw();
     },
     /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */

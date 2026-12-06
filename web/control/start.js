@@ -4,6 +4,7 @@ import { boot } from '../shared/boot.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 import { readinessRouter } from './earlyready.js';
+import { hubTarget } from './hubtarget.js';
 
 // The model is tessellated for fabrication (1.3 M triangles; the bearings alone 0.7 M): the page draws it simplified within
 // 0.3 % of each part's extent (0.07 mm on a bearing; hwc/web/shared/simplify.js), a fraction of the triangles, no visible change.
@@ -20,6 +21,7 @@ export async function start(build) {
   const readiness = readinessRouter(); // the readiness pushes: kept until the panels exist (earlyready.js)
   const tell = (f) => (...a) => { f(...a); draw(); };
   startup.begin('host', 'connecting');
+  await hubTarget.settle(); // a kept ?hub= only to a hub the line can move to now (hubtarget.js)
   const link = makeLink({
     onOpen: tell(() => { startup.wait('host', 'waiting for the session'); ui?.linkUp(); }), // the link is back: the gate's locks follow (the other controls wait for it)
     onWarming: tell((m) => startup.steps('host', m.step, m.of, `building: ${m.name}`)),

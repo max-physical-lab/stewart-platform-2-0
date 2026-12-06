@@ -41,9 +41,11 @@ def table(path: Path = ENDPOINTS) -> list[dict]:
     return out
 
 
-def ports(path: Path = ENDPOINTS) -> list[int]:
-    """The hubs' ports: each hub's siblings (hwc.serve.access)."""
-    return sorted({r["port"] for r in table(path)})
+def siblings(port: int | None, path: Path = ENDPOINTS) -> list[int]:
+    """The other hubs' ports when `port` is a hub's: their pages are as its own (hwc.serve.access siblings). None for any other
+    server (the dev preview, a scratch port): a hub's page may not take its lease."""
+    ports = sorted({r["port"] for r in table(path)})
+    return [p for p in ports if p != port] if port in ports else []
 
 
 async def _probe(session: aiohttp.ClientSession, origin: str) -> dict:
