@@ -208,7 +208,8 @@ class RealRunner:
             ):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
                 raise RuntimeError(
                     f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
-                    f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()})"
+                    f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()}; "
+                    f"source: {getattr(self.host, 'path', None)})"
                 )
             self._sent, self._sent_t = np.asarray(q, float).copy(), t
             if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the

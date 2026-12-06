@@ -16,15 +16,12 @@ camera frame (and an external view) can be read against the plate pose of its ex
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
-Power: the host acts on the machine's state (Status.state: the G474's, host/link/wire.py STATES).
-Only while it is "on" does the mode drive the setpoint; otherwise the host
-follows the encoders (setpoint = the measured pose, crank angles = the reads:
-what it sends is ignored, and a host that resumes starts from the truth).
-On every transition into "on" the mode becomes Hold(the measured pose)
+Power: the host acts on the machine's state (Status.state: the G474's, host/link/wire.py STATES). Only while it is "on" does the mode drive
+the setpoint; otherwise the host follows the encoders (setpoint = the measured pose, crank angles = the reads: what it sends is ignored,
+and a host that resumes starts from the truth). On every transition into "on" the mode becomes Hold(the measured pose)
 (`resynced` counts them). A running motion that such a transition drops is not silent: `cancelled` says which one and why, until a
 motion runs again (a status gap does not resume it: the G474 holds its last frame ~25 ms after its last target, so the machine stops,
 and a resumed trajectory would start from a pose it no longer has; the operator re-issues the motion).
-
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
 as it is, Balance (host/session/modes.py), Stream and Go (host/session/streammode.py, realmove.py). Units: mm, deg, s; crank angles rad.
 """
@@ -48,6 +45,7 @@ from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
 from host.rules.level import ramp, settle
+from host.session.switch import SourceSwitch, tick as switch_tick
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
 from host.sense.campose import CameraPose
@@ -143,6 +141,7 @@ class Host:
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = None  # (pose, its crank angles, ok): the last IK with every leg closed
         self.setpoint = ZERO.copy()
+        self.switch = SourceSwitch(rate)  # the sent angles' continuity across the host's source switches (host/session/switch.py, #384)
         self.unreachable = False
         self.mode: Mode = Hold()
         self.enc: Reading | None = None
@@ -188,8 +187,9 @@ class Host:
         self.q = ik.solve(ZERO, np.zeros(ik.n))
         self._solved, self._near, self._fk = None, None, ZERO.copy()
 
-    def tick(self, t: float, status: Status) -> np.ndarray:
-        """One host tick at time t: the crank angles to send."""
+    tick = switch_tick  # the tick's angles, continuous across the source switches (host/session/switch.py)
+
+    def _tick(self, t: float, status: Status) -> np.ndarray:
         self._retrim(t)
         if self.trim is not None:  # the machine's angles as the host's: its zero error taken out
             status = replace(status, q=status.q + self.trim)
@@ -201,25 +201,7 @@ class Host:
         if was == "on" and self.power != "on" and not isinstance(self.mode, Hold):
             self._cut = (type(self.mode).__name__, status.fault or status.state)
         if self.power != "on" or was != "on" or self.lost:  # not driving, just on, or lost: the truth, held
-            self.path = f"truth: power {self.power}, was {was}, lost {self.lost}"
-            now = self.enc.at(self.sync.local(t))
-            self._seen = None
-            pose, why = self.solve_fk(now)
-            if why:  # no pose to drive from: the cranks held where they were when it was lost
-                if self.lost is None or not np.isfinite(self.q).all():  # (lost while booting: none were known)
-                    self.q = now
-                self.lost, self.lost_camera = why, self._seen
-                return self._keep(t)
-            self.lost, self.lost_camera, self.q, self.setpoint = None, None, now, pose
-            self.unreachable = False
-            if self.power == "on":  # on again, or found again: hold there
-                if self._cut is not None:
-                    name, cause = self._cut
-                    self.cancelled = f"{name} cancelled at t={t:.3f} s: the machine was {cause}; it holds where it is, re-issue the motion"
-                    self._cut = None
-                self.mode = Hold(self.setpoint)
-                self.resynced += 1
-            return self._keep(t)
+            return self._truth(t, was, self.enc)
         self.path = "mode"
         if not isinstance(self.mode, Hold):
             self.cancelled = None  # a motion runs: the one a gap cut (if any) is no longer what the machine is doing
@@ -228,6 +210,27 @@ class Host:
         self.unreachable = not ok.all()
         if not self.unreachable:
             self.q, self.setpoint = q, pose.copy()
+        return self._keep(t)
+
+    def _truth(self, t: float, was: str, enc: Reading) -> np.ndarray:
+        self.path = f"truth: power {self.power}, was {was}, lost {self.lost}"
+        now = enc.at(self.sync.local(t))
+        self._seen = None
+        pose, why = self.solve_fk(now)
+        if why:  # no pose to drive from: the cranks held where they were when it was lost (the reads while not driven: #361; booting: none known)
+            if self.lost is None or was != "on" or self.power != "on" or not np.isfinite(self.q).all():
+                self.q = now
+            self.lost, self.lost_camera = why, self._seen
+            return self._keep(t)
+        self.lost, self.lost_camera, self.q, self.setpoint = None, None, now, pose
+        self.unreachable = False
+        if self.power == "on":  # on again, or found again: hold there
+            if self._cut is not None:
+                name, cause = self._cut
+                self.cancelled = f"{name} cancelled at t={t:.3f} s: the machine was {cause}; it holds where it is, re-issue the motion"
+                self._cut = None
+            self.mode = Hold(self.setpoint)
+            self.resynced += 1
         return self._keep(t)
 
     def _reach(self, pose: np.ndarray) -> tuple[np.ndarray, np.ndarray]:

@@ -135,10 +135,6 @@
   "cc": 29,
   "stmts": 66
  },
- "host/session/host.py::Host.tick": {
-  "cc": 17,
-  "stmts": 0
- },
  "host/session/modegate.py::missing": {
   "cc": 29,
   "stmts": 0
