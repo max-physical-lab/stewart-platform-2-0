@@ -79,7 +79,8 @@ export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json())
       });
       return { a, label, state };
     },
-    title: (h, v) => (!h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine` : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`),
+    title: (h, v) => (!h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine`
+      : onSwitch && inPage(h, page, view) ? `switch this tab to ${v.label} (⌘/Ctrl-click: its page in a new tab)` : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`),
     href: (h) => h.url,
   };
   const mine = (h) => (h.view ?? null) === view && (onSwitch && !h.view ? h.port === here.port() : h.self); // the hub this tab's line is on, and this view of it

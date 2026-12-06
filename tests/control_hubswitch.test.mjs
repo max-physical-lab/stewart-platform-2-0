@@ -58,6 +58,7 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   s.paint({ hubs: [sim, real] });
   const [a, b] = s.root.children;
   assert.equal(a.getAttribute('aria-current'), 'page');
+  assert.match(b.title, /^switch this tab to REAL/, 'a hub the press switches to in place says so');
   const press = (node, init = {}) => { const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }); node.dispatchEvent(e); return e.defaultPrevented; };
   assert.equal(press(b, { metaKey: true }), false, '⌘-click: a new tab, the browser\'s');
   assert.deepEqual(moved, []);
@@ -69,4 +70,5 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   s.paint({ hubs: [sim, { ...real, sha: 'b' }] });
   assert.equal(press(a), true, 'back to the page\'s own hub: its build');
   assert.deepEqual(moved, ['real', 'sim']);
+  assert.match(b.title, /^open REAL/, 'a hub of another build loads its page, and says so');
 });
