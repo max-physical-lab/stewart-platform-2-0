@@ -337,13 +337,19 @@ heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop:
 }
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path …] <processes ≥ 1> <ref> '<command>' [path …]" >&2
   echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --rerun <id> | --jobs" >&2; exit 2; }
-# assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same, else tarred.
+# assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same AND its judged records
+# (JUDGED: the build's provenance and the delivery measurement, which the signature does not cover) are this checkout's bytes, else tarred.
+# 12-06: felix main's delivery JSON was a day older than oscar's (another timing model); the signature matched, so every run linked it and
+# ~40 emulator tests failed at setup with "delivery.json is stale" (#400).
+JUDGED="web/assets/provenance.json web/assets/delivery.json"
 assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }
   sig='from space.signature import assets_signature as s; print(s())'
   mine=$(cd "$top" && uv run python -c "$sig" 2>/dev/null) || mine=
   there=$(ssh_ "$target" "cd $repo && PATH=\$HOME/.local/bin:/opt/homebrew/bin:\$PATH uv run python -c $(q "$sig")" 2>/dev/null) || there=
-  if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
+  sums_here=$(cd "$top" && shasum -a 256 $JUDGED 2>&1) || sums_here=
+  sums_there=$(ssh_ "$target" "cd $repo && shasum -a 256 $JUDGED 2>&1") || sums_there=
+  if [ -n "$mine" ] && [ "$mine" = "$there" ] && [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] && [ "${SP2_FELIX_ASSETS:-}" != ship ]; then
     ssh_ "$target" "mkdir -p $run/web $run/cad && ln -sfn ~/$repo/web/assets $run/web/assets && ln -sfn ~/$repo/cad/out $run/cad/out"  # (-n: a link already there is replaced, never followed: a plain -s made main's web/assets/assets)
     echo "felix-run: web/assets, cad/out: felix main's (signature $mine)" >&2
   else
@@ -362,7 +368,8 @@ assets_() {
     have=$(cd "$top" && { ls -d web/assets cad/out 2>/dev/null || :; } | tr '\n' ' ')  # cad/out may be absent (a checkout that never built): ship what is here, say what is not
     COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - $have | ssh_ "$target" "tar -C $run -xf -"
     [ -d "$top/cad/out" ] || echo "felix-run: this checkout has no cad/out: not shipped (a job that reads it fails there; npm run build makes it)" >&2
-    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?}; $fresh)" >&2
+    same=same; [ -n "$sums_here" ] && [ "$sums_here" = "$sums_there" ] || same=differ
+    echo "felix-run: ${have% }: shipped (signature here ${mine:-?}, felix main ${there:-?}; provenance and delivery records $same; $fresh)" >&2
   fi
 }
 main "$@"
