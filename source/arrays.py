@@ -11,7 +11,7 @@ source changed under this running process), or the cache cannot be written (no p
 memory and not shared. Every array handed out is read-only, from the disk or not, so a kernel that writes one fails the same way in
 every process (numba refuses at typing). build() returns arrays of its own (they are frozen, not copied).
 
-A set is a directory of .npy files written by the building process into a temporary directory, synced, and renamed into place: a
+A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium, and renamed into place: a
 reader sees a whole set or none, after a crash too. One build per set at a time across processes (flock): the others wait, then map
 it. SP2_ARRAY_CACHE moves the cache (default ~/.cache/sp2-arrays). A set costs seconds to build again, so each build drops the sets no
 process mapped for GC_DAYS (`uv run python -m source.arrays gc [days]` by hand); a process holding a dropped set's files keeps
@@ -69,14 +69,17 @@ def shared(kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[
         pass
     except (OSError, ValueError) as e:  # there and not loading: built again, once, saying why
         _LOG.warning("source/arrays.py: %s does not load (%s): building it again", out.name, e)
+    lock = None
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         lock = open(str(out) + ".lock", "w")  # (held for the build: closed by the with below)
+        fcntl.flock(lock, fcntl.LOCK_EX)  # one build per set at a time, across processes (a file system without locks: in memory)
     except OSError as e:
+        if lock is not None:
+            lock.close()
         _LOG.warning("source/arrays.py: the cache %s cannot be written (%s): %s built in memory", out.parent, e, kind)
         return _frozen(build())
     with lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)  # one build per set at a time, across processes
         try:
             return _load(out)  # (another process built it while this one waited)
         except (OSError, ValueError):
@@ -92,39 +95,56 @@ def shared(kind: str, owner: str, inputs: Iterable[np.ndarray], build: Callable[
 
 
 def _frozen(arrays: tuple[np.ndarray, ...]) -> tuple[np.ndarray, ...]:
-    out = tuple(np.require(a, requirements="C") for a in arrays)
+    out = tuple(np.require(a, requirements="C").view() for a in arrays)  # (a view: the builder's own array stays as it was)
     for a in out:
         a.flags.writeable = False
     return out
 
 
 def _save(out: Path, arrays: tuple[np.ndarray, ...]) -> None:
+    """The set in place, durable (raises before the rename: nothing in place). After the rename only the rename's own durability is
+    left: a failure there is said and the set kept (it is whole; a crash may undo the rename, never half of it)."""
     tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=out.parent))
     try:
         for i, a in enumerate(arrays):
             _synced(tmp / f"{i}.npy", lambda f, a=a: np.save(f, np.require(a, requirements="C"), allow_pickle=False))
         _synced(tmp / "count", lambda f: f.write(str(len(arrays)).encode()))
-        _fsync_dir(tmp)
+        _durable(tmp)
         tmp.rename(out)
-        _fsync_dir(out.parent)  # (the rename itself: a set that outlives a crash is whole)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
+    try:
+        _durable(out.parent)
+    except OSError as e:
+        _LOG.warning("source/arrays.py: %s is in place but its rename may not survive a crash (%s)", out.name, e)
 
 
 def _synced(path: Path, write: Callable) -> None:
     with open(path, "wb") as f:
         write(f)
         f.flush()
-        os.fsync(f.fileno())
+        _flush(f.fileno())
 
 
-def _fsync_dir(d: Path) -> None:
+def _durable(d: Path) -> None:
     fd = os.open(d, os.O_RDONLY)
     try:
-        os.fsync(fd)
+        _flush(fd)
     finally:
         os.close(fd)
+
+
+def _flush(fd: int) -> None:
+    """To the medium: on macOS fsync leaves the drive's cache unflushed (F_FULLFSYNC flushes it); elsewhere fsync."""
+    full = getattr(fcntl, "F_FULLFSYNC", None)
+    if full is not None:
+        try:
+            fcntl.fcntl(fd, full)
+            return
+        except OSError:
+            pass  # (a file system that does not take it: fsync)
+    os.fsync(fd)
 
 
 def _load(out: Path) -> tuple[np.ndarray, ...]:

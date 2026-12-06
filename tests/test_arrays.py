@@ -65,6 +65,30 @@ def test_zero_size_and_zero_d_inputs_are_named_by_their_shape(cache):
     assert got[0].shape == () and got[1].shape == (0, 3) and isinstance(got[1].base, np.memmap)
 
 
+def test_a_set_that_cannot_be_saved_is_built_in_memory_and_a_failed_rename_flush_keeps_it(cache, monkeypatch):
+    def full(*_):
+        raise OSError(28, "No space left on device")
+
+    a = np.arange(3.0)
+    with monkeypatch.context() as m:
+        m.setattr(arrays, "_synced", full)
+        got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
+    assert np.array_equal(got[0], a) and not got[0].flags.writeable and not any(d.is_dir() for d in cache.glob("t-*"))
+    assert not list(cache.glob(".tmp-*")), "nothing half written is left"
+    real = arrays._durable
+    monkeypatch.setattr(arrays, "_durable", lambda d: full() if d == cache else real(d))  # the rename's own flush fails
+    got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
+    assert isinstance(got[0].base, np.memmap), "the set is whole and in place: mapped"
+
+
+def test_freezing_leaves_the_builders_own_array_writable(cache, monkeypatch):
+    monkeypatch.setattr(arrays, "source_key", lambda owner: None)
+    mine = np.arange(3.0)
+    got = arrays.shared("t", OWNER, [mine], lambda: (mine,))
+    assert not got[0].flags.writeable and mine.flags.writeable
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o500")
 def test_a_cache_that_cannot_be_written_builds_in_memory(tmp_path, monkeypatch):
     locked = tmp_path / "locked"
     locked.mkdir()
