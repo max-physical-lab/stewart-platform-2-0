@@ -1,5 +1,5 @@
-"""host/tools/deploygate.py: may a service be (re)started now? Real only with its drives off; an owner that holds the label but does not
-answer is refused; a person overrides only with a reason."""
+"""host/tools/deploygate.py: may a service be (re)started now? Real is refused only with its drives known on; a power state that is
+not known (no answer, a failed launchd query, an answer without `energized`) passes under its own code; a person overrides only with a reason."""
 
 import json
 import subprocess
@@ -23,49 +23,48 @@ def info(state, drives):  # the hub's answer: its power, and the one predicate i
 NONE = (NOT_LOADED, None)
 
 
-@pytest.mark.parametrize(("svc", "inf", "label", "ok", "code"), [
-    ("sim", None, None, True, "ok"),
-    ("sim", info("on", ON6), (PID, 12), True, "ok"),
-    ("real", None, NONE, True, "no_owner"),
-    ("real", None, (PID, 4242), False, "owner_unreachable"),
-    ("real", None, (QUERY_FAILED, None), False, "query_failed"),
-    ("real", info("off", OFF6), (PID, 4242), True, "ok"),
-    ("real", info("fault", OFF6), NONE, True, "ok"),
-    ("real", info("fault", ["off"] * 5 + ["on"]), NONE, False, "drives_on"),
-    ("real", info("on", ON6), NONE, False, "drives_on"),
-    ("real", info("stopped", ON6), NONE, False, "drives_on"),
-    ("real", info("enabling", OFF6), NONE, False, "drives_on"),
-    ("real", info("fault", ["off", "tripped"] + ["off"] * 4), NONE, False, "drives_on"),  # a tripped leg is running (fw_power.c)
-    ("real", {"power": {"state": "off", "drives": OFF6}}, NONE, False, "unknown_power"),  # no `energized`: not known, not off
-    ("real", {}, NONE, False, "unknown_power"),
-    ("camd", None, None, True, "ok"),
-    ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
-    ("nope", None, None, False, "unknown_service"),
-])
+@pytest.mark.parametrize(
+    ("svc", "inf", "label", "ok", "code"),
+    [
+        ("sim", None, None, True, "ok"),
+        ("sim", info("on", ON6), (PID, 12), True, "ok"),
+        ("real", None, NONE, True, "no_owner"),
+        ("real", None, (PID, 4242), True, "owner_unreachable"),
+        ("real", None, (QUERY_FAILED, None), True, "query_failed"),
+        ("real", info("off", OFF6), (PID, 4242), True, "ok"),
+        ("real", info("fault", OFF6), NONE, True, "ok"),
+        ("real", info("fault", ["off"] * 5 + ["on"]), NONE, False, "drives_on"),
+        ("real", info("on", ON6), NONE, False, "drives_on"),
+        ("real", info("stopped", ON6), NONE, False, "drives_on"),
+        ("real", info("enabling", OFF6), NONE, False, "drives_on"),
+        ("real", info("fault", ["off", "tripped"] + ["off"] * 4), NONE, False, "drives_on"),  # a tripped leg is running (fw_power.c)
+        ("real", {"power": {"state": "off", "drives": OFF6}}, NONE, True, "unknown_power"),  # no `energized`: not known, passes under its code
+        ("real", {}, NONE, True, "unknown_power"),
+        ("camd", None, None, True, "ok"),
+        ("camd", {"camera_in_use": True}, None, False, "camera_in_use"),
+        ("nope", None, None, False, "unknown_service"),
+    ],
+)
 def test_verdict_table(svc, inf, label, ok, code):
     assert verdict(inf, svc, None, label)[:2] == (ok, code)
 
 
-def test_a_failed_launchd_query_refuses_with_its_own_reason():
+def test_an_unknown_power_state_passes_under_its_own_code():
     ok, code, msg = verdict(None, "real", None, (QUERY_FAILED, None))
-    assert (ok, code) == (False, "query_failed")
-    assert "did not say" in msg and "--force-human" in msg
-    assert verdict(None, "real", None, (PID, 9))[1] == "owner_unreachable"  # a pid is a different refusal
-    assert verdict(None, "real", None, NONE)[:2] == (True, "no_owner")  # only the explicit "not loaded" is a free pass
+    assert (ok, code) == (True, "query_failed") and "did not say" in msg
+    assert verdict(None, "real", None, (PID, 9))[:2] == (True, "owner_unreachable")  # a pid is a different code
+    assert verdict(None, "real", None, NONE)[:2] == (True, "no_owner")
 
 
-def test_unreachable_owner_refuses(monkeypatch, capsys):
+def test_only_drives_known_on_refuse_and_a_reason_overrides(monkeypatch, capsys):
     monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-    monkeypatch.setattr(deploygate, "label_state", lambda label: (PID, 777))
-    assert deploygate.main(["real"]) == deploygate.UNREACHABLE
-    assert '"owner_unreachable"' in capsys.readouterr().out
-    monkeypatch.setattr(deploygate, "label_state", lambda label: (QUERY_FAILED, None))
-    assert deploygate.main(["real"]) == deploygate.REFUSED
-    assert '"query_failed"' in capsys.readouterr().out
-    monkeypatch.setattr(deploygate, "label_state", lambda label: NONE)
-    assert deploygate.main(["real"]) == deploygate.OK
+    for label, code in (((PID, 777), "owner_unreachable"), ((QUERY_FAILED, None), "query_failed"), (NONE, "no_owner")):
+        monkeypatch.setattr(deploygate, "label_state", lambda label, got=label: got)
+        assert deploygate.main(["real"]) == deploygate.OK
+        assert f'"{code}"' in capsys.readouterr().out
     monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: info("on", ON6))
     assert deploygate.main(["real"]) == deploygate.REFUSED
+    assert deploygate.main(["real", "--force-human", "at the machine"]) == deploygate.OK
 
 
 def test_force_human_logged_reason_required(monkeypatch, capsys):
@@ -83,6 +82,7 @@ def _launchctl(monkeypatch, rc=0, out="", err="", raises=None):
         if raises:
             raise raises
         return subprocess.CompletedProcess(a, rc, out, err)
+
     monkeypatch.setattr(deploygate.subprocess, "run", run)
     return deploygate.label_state("com.stewart2.real")
 
@@ -95,22 +95,28 @@ def test_label_state_not_loaded_only_on_launchctls_own_rc_and_text(monkeypatch):
     assert _launchctl(monkeypatch, 113, "", 'Could not find service "com.stewart2.real" in domain for uid: 501') == NONE
 
 
-@pytest.mark.parametrize("kw", [
-    dict(rc=0, out="com.stewart2.real = {\n\tstate = not running\n}"),  # loaded, no pid line: not a known state
-    dict(rc=113, err="something else"),  # the rc alone is not enough
-    dict(rc=1, err="Could not find service"),  # the text alone is not enough
-    dict(rc=3, err=""),
-    dict(raises=subprocess.TimeoutExpired("launchctl", 10)),
-    dict(raises=OSError("no launchctl")),
-])
+@pytest.mark.parametrize(
+    "kw",
+    [
+        dict(rc=0, out="com.stewart2.real = {\n\tstate = not running\n}"),  # loaded, no pid line: not a known state
+        dict(rc=113, err="something else"),  # the rc alone is not enough
+        dict(rc=1, err="Could not find service"),  # the text alone is not enough
+        dict(rc=3, err=""),
+        dict(raises=subprocess.TimeoutExpired("launchctl", 10)),
+        dict(raises=OSError("no launchctl")),
+    ],
+)
 def test_label_state_anything_else_is_a_failed_query(monkeypatch, kw):
     assert _launchctl(monkeypatch, **kw) == (QUERY_FAILED, None)
 
 
 def test_the_gate_names_are_the_names_endpoints_sh_accepts():
     """One table, two readers: the shell's sp2_services (deploy-felix.sh, sp2-host.sh, install.sh) and the gate's argparse choices."""
-    sh = subprocess.run(["sh", "-c", f'. "{DEPLOY}/endpoints.sh"; sp2_services "{DEPLOY}/endpoints.json"'],
-                        capture_output=True, text=True, check=True).stdout.strip().split("|")
+    sh = (
+        subprocess.run(["sh", "-c", f'. "{DEPLOY}/endpoints.sh"; sp2_services "{DEPLOY}/endpoints.json"'], capture_output=True, text=True, check=True)
+        .stdout.strip()
+        .split("|")
+    )
     choices = next(a.choices for a in deploygate.parser()._actions if a.dest == "svc")
     assert tuple(sh) == tuple(choices or ()) == paths.deployable() == ("sim", "real", "camd")
 

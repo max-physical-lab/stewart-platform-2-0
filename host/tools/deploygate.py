@@ -2,12 +2,14 @@
 deploy/install.sh asks it before (re)loading com.stewart2.real. One gate, one form:
 
     uv run python -m host.tools.deploygate <sim|real|camd> [--url U] [--force-human REASON]
-    exit 0 ok | 2 refused | 3 refused: the owner holds the label but does not answer
+    exit 0 ok | 2 refused
 
-A restart releases nothing by itself (the hub stops the drives on SIGTERM), but restarting a machine that is on, under a person's hand,
-is the person's call: real is refused unless its /api/deploy says `energized` is false (host/tools/deployinfo.py, the one predicate). A real owner that
-does not answer while launchd shows its pid is not known to be safe: refused, and only a person at the machine overrides it
-(`--force-human` with the reason, which the deploy log keeps). stdlib only."""
+A restart is safe in any power state: the hub stops the drives on SIGTERM, the G474 stops them itself 250 ms after its link goes
+quiet (a hung or killed owner), and a released platform holds where it is by gearbox friction. So real is refused only when its
+/api/deploy says `energized` is true (host/tools/deployinfo.py, the one predicate): the drives are on, a session is in use, and a
+restart would end it under whoever runs it; a person overrides that with `--force-human` and the reason, which the deploy log keeps.
+A power state that is not known (an owner that does not answer, a launchd query that fails, an answer without `energized`) passes,
+named by its code in the log: it was a person's gate once, and it blocked deploys with the motor power off (user 2026-12-07). stdlib only."""
 
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ import urllib.request
 
 from core import paths
 
-OK, REFUSED, UNREACHABLE = 0, 2, 3
+OK, REFUSED = 0, 2
 
 
 def verdict(info: dict | None, svc: str, force_human: str | None, label: LabelState | None) -> tuple[bool, str, str]:
@@ -61,17 +63,15 @@ def _real(info: dict | None, svc: str, label: LabelState | None) -> tuple[bool, 
     if info is None:
         kind, pid = label or (QUERY_FAILED, None)  # (not asked: the same as a query that failed)
         if kind == PID:
-            return False, "owner_unreachable", (f"com.stewart2.real runs (pid {pid}) but does not answer: a person must check at the "
-                                                "machine that the drives are off, then deploy with --force-human '<reason>'")
+            return True, "owner_unreachable", f"com.stewart2.real runs (pid {pid}) but does not answer: restarted (a quiet link stops the G474)"
         if kind == NOT_LOADED:
             return True, "no_owner", "no real owner is running (launchd: not loaded)"
-        return False, "query_failed", ("launchd did not say whether com.stewart2.real runs (no answer, or an unreadable one) and the owner does "
-                                       "not answer: a person must check at the machine that the drives are off, then deploy with --force-human '<reason>'")
+        return True, "query_failed", "launchd did not say whether com.stewart2.real runs and the owner does not answer: restarted (a quiet link stops the G474)"
     energized = info.get("energized")  # the hub's one predicate (host/tools/deployinfo.py energized); absent: its power is not known
     power = info.get("power") or {}
     state, drives = power.get("state"), list(power.get("drives") or [])
     if energized is None:
-        return False, "unknown_power", f"the real machine answers without its power (state {state or '?'}): a person must check it"
+        return True, "unknown_power", f"the real machine answers without its power (state {state or '?'}): restarted (SIGTERM stops the drives)"
     if energized is False:
         return True, "ok", f"the drives are off (state {state})"
     return False, "drives_on", f"the real machine is {state or 'unknown'} (drives {drives or '?'}): release it first"
@@ -126,7 +126,7 @@ def main(argv: list[str]) -> int:
         label = label_state(paths.endpoints()["services"]["real"]["label"]) if info is None else None
     ok, code, msg = verdict(info, a.svc, a.force_human, label)
     print(json.dumps({"svc": a.svc, "ok": ok, "code": code, "msg": msg}))
-    return OK if ok else UNREACHABLE if code == "owner_unreachable" else REFUSED
+    return OK if ok else REFUSED
 
 
 if __name__ == "__main__":
