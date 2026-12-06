@@ -203,22 +203,27 @@ def test_config_not_sent_to_booting_g474_with_drive_on():
 
 # ---- M-4: the raw log is not on the tick ----
 def test_the_raw_log_never_blocks_the_writer_of_frames_and_counts_what_it_dropped(tmp_path):
-    release = threading.Event()
+    release, writing = threading.Event(), threading.Event()
     stall = 5.0  # s the disk holds each write: one call that waited on it takes this long, so the loop's bound (one stall) fails on the first
+    queued = 64
 
     class Slow:
         def write(self, data):
+            writing.set()
             release.wait(stall)
 
         def close(self):
             pass
 
-    raw = RawLog(tmp_path / "r", Clock(), queued=64)
+    raw = RawLog(tmp_path / "r", Clock(), queued=queued)
     raw.file = Slow()  # pyright: ignore[reportAttributeAccessIssue]  # Full/Slow: fault-injecting file stand-ins (the test's point)
-    t0 = time.monotonic()
-    for _ in range(500):
+    raw.down(b"x" * 40)
+    assert writing.wait(stall)  # the writer took the first record and is held on the disk: the queue is empty, and stays unserved (#365:
+    t0 = time.monotonic()  # without this wait, a writer scheduled between the puts took a second batch and the count depended on timing)
+    for _ in range(499):
         raw.down(b"x" * 40)
-    assert time.monotonic() - t0 < stall and raw.dropped >= 400  # (a slow disk costs records, never a tick: under one stall)
+    assert time.monotonic() - t0 < stall  # (a slow disk costs records, never a tick: under one stall)
+    assert raw.dropped == 499 - queued  # exactly: the queue held `queued`, every later record was dropped
     release.set()
     raw.close()
 
