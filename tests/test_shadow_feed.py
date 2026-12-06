@@ -2,6 +2,7 @@
 the crank-level rig), the tap on the machine when it is on and off when it is not, one call at a time with the records and
 the facts, the block's staleness, the verbs and their refusals. The child is a fake here."""
 
+import threading
 import time
 from concurrent.futures import Future
 from types import SimpleNamespace
@@ -259,4 +260,98 @@ def test_lateness_is_disarmed_while_the_machine_is_off(monkeypatch):
     power["state"] = "on"  # the overruns while off are not counted once on again
     f.tick()
     assert f.lateness.why is None
+    f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_set_off_drops_in_flight_answer_and_re_on_ignores_stale_generation(monkeypatch):
+    """N3: a worker answer from before set(False) must not repopulate `last` after set(False) or after a later set(True)."""
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    f.start()
+    w = fake_worker_of(f)
+    monkeypatch.setattr(w, "cancel", lambda _fut: None)  # simulate a worker answer already in flight that finishes despite cancel
+    f.tick()
+    old_fut = w.futures[0]
+    f.set(False)
+    assert f.pending is None and f.last is None and live.session.machine.tap is None
+    f.set(True)
+    old_fut.set_result({"state": "tracking", "why": None, "t": 1.0})
+    assert f.last is None and block_of(f)["state"] == "lost"
+    # Fresh call on the new generation populates `last` normally.
+    f.tick()
+    w.futures[-1].set_result({"state": "tracking", "why": None, "t": 3.0})
+    assert block_of(f)["t"] == 3.0
+    f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_set_off_during_worker_call_cancels_new_future_and_leaves_pending_none(monkeypatch):
+    """N3: if set(False) runs while worker.call() is in flight, the returned future is cancelled and never installed as pending."""
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    f.start()
+    w = fake_worker_of(f)
+    orig_call = w.call
+    entered, release = threading.Event(), threading.Event()
+
+    def slow_call(name, *args):
+        entered.set()
+        assert release.wait(5.0)
+        return orig_call(name, *args)
+
+    monkeypatch.setattr(w, "call", slow_call)
+    t = threading.Thread(target=f.tick)
+    t.start()
+    assert entered.wait(5.0)
+    f.set(False)
+    release.set()
+    t.join(5.0)
+    assert not t.is_alive()
+    assert f.pending is None and f.last is None and live.session.machine.tap is None
+    assert w.futures[-1].cancelled()
+    f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_set_off_beats_concurrent_tick_and_block_stress():
+    """N3: concurrent tick(), set(True/False), worker completions, and block() reads never raise or leave tap attached while off."""
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    f.start()
+    w = fake_worker_of(f)
+    errors: list[BaseException] = []
+    done = threading.Event()
+
+    def ticker():
+        try:
+            while not done.is_set():
+                f.tick()
+                for fut in list(w.futures[-4:]):
+                    if not fut.done():
+                        fut.set_result({"state": "tracking", "why": None, "t": 1.0})
+        except BaseException as e:
+            errors.append(e)
+
+    def toggler():
+        try:
+            for _ in range(80):
+                f.set(False)
+                f.block()
+                f.set(True)
+                f.block()
+        except BaseException as e:
+            errors.append(e)
+        finally:
+            done.set()
+
+    threads = [threading.Thread(target=ticker), threading.Thread(target=toggler)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(10.0)
+        assert not t.is_alive()
+    f.set(False)
+    assert not errors
+    assert live.session.machine.tap is None and f.pending is None and f.block() is None
     f.stop()
