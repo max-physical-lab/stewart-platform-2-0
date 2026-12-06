@@ -16,6 +16,7 @@ the tick loop stops, the drives are told `stop` (braked and holding), the port i
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 from dataclasses import replace
 from typing import TYPE_CHECKING
@@ -46,10 +47,12 @@ from .realtwin import twin_of
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
+from host import jsonlog
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
 
+_log = logging.getLogger(__name__)
 READY_TIMEOUT = 15.0  # link s: what Session.open waits for the machine and its clock fit (host/session/ready.py)
 # The mode this session takes itself: idle (a page's `mode idle`). The ball modes are trials (host/served/realmodes.py), built by host/session/automodes.py.
 
@@ -99,41 +102,47 @@ class Session:
         geom = calgeom.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
-        twin = None  # (Plant, Safety): its Safety's wall is a process, closed by whoever ends this open (#398)
-        try:
-            log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
-            twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
-            # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
-            adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
-            check_camera(camera, spec.kind)  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
-            if camera in ("emu", "emu-marks"):
-                r, w = os.pipe()
-                emu = {**(emu or {}), "camera_fd": w, "camera_marks": camera == "emu-marks"}
-            machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
-            if emulator is not None:  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
-                calib = emulator.calib  # kept the store's zero (0) and saw a cold emulator 10.5 mm, 4° off its landing, against its stops (11-30)
-        except BaseException:  # (the port held by another process, a refused handshake: what this open built before the machine is let go here)
-            log.close()
-            if r is not None:
-                os.close(r)
-            if twin is not None:  # (its wall's process, left to the garbage collector, died on EOF each failed try: #398)
-                twin[1].close()
-            raise
-        finally:
-            if w is not None:
-                os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
-        rev0 = calib.rev
-        s: Session | None = None  # (set once the machine is in a session: the session's close then lets the machine go)
-        try:
+        # What this open built, undone in reverse if it fails (#398: a failed try left its twin's wall process, its log, its clock file
+        # and its camera pipe to the garbage collector, on every retry of a hub whose G474 had no motor power). Each undo is quiet: the
+        # open's own exception is the one raised. Once the session is built, its close owns the machine, the emulator, the clock and the twin.
+        unread: list[int] = []  # the camera pipe's read end until the sensor takes it
+        with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
+            own.callback(_quietly, log.close)
+            own.callback(_quietly, _close_all, unread)
+            if clock.path is not None:
+                parts.callback(_quietly, _drop_clock, clock)
+            try:
+                log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
+                twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
+                if twin is not None:
+                    parts.callback(_quietly, twin[1].close)
+                # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
+                adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+                check_camera(camera, spec.kind)  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
+                if camera in ("emu", "emu-marks"):
+                    r, w = os.pipe()
+                    unread.append(r)
+                    emu = {**(emu or {}), "camera_fd": w, "camera_marks": camera == "emu-marks"}
+                machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
+                if emulator is not None:  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
+                    parts.callback(_quietly, emulator.close)
+                    calib = emulator.calib  # kept the store's zero (0) and saw a cold emulator 10.5 mm, 4° off its landing, against its stops (11-30)
+                parts.callback(_quietly, machine.close)  # (before the emulator's: the machine lets go of its link first)
+            finally:
+                if w is not None:
+                    os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
+            rev0 = calib.rev
             if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
                 calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
                 zerocheck.restore_flags(machine, lambda: CalStore(calib_path, geom=geom))  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
                 if machine.hold_enable is None:  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
                     machine.adoptable = frozenset()
             s = cls(machine, calib, clock, log, emulator, rate, ball)
+            s._twin, s.geom = twin, geom
+            parts.pop_all()  # the session's close owns the machine, the emulator, the clock and the twin from here
+            own.callback(_quietly, s.close)  # (first of own's undos: then the log, and the pipe if the sensor never took it)
             machine.hear(s.host.latency)
             s.calib_path = calib_path
-            s._twin, s.geom = twin, geom
             s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
             if spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of())) is not None:  # the simulated machine's legs: the file its emulator is built on
                 s.applied = replace(s.applied, geom=geomsim.sections(ident))
@@ -144,22 +153,14 @@ class Session:
             log.add("calibration", rev=calib.rev, warnings=list(calib.warnings))
             s.runner.start()
             s._attach(camera, r)
+            unread.clear()  # (the sensor's now: its close closes it)
             if ready_timeout is not None:
                 if real:
                     s.reprobe()
                 await_ready(s, ready_timeout)
             if s.keeper is not None:  # (before Enable: a G474 that lost its turns while the host was away is held here, not at the first Enable)
                 s._start_keeper(calib, rev0, boot_truth)
-        except BaseException:  # (anything after the machine opened: it is closed here, not left connected behind a failed open)
-            if s is None:
-                machine.close()
-                if emulator is not None:
-                    emulator.close()
-                if twin is not None:
-                    twin[1].close()
-            else:
-                s.close()
-            raise
+            own.pop_all()  # opened: nothing to undo
         return s
 
     def _start_keeper(self, calib: Calib, rev0: int | None, boot_truth: bool) -> None:
@@ -368,6 +369,29 @@ class Session:
                 if self._twin is not None:  # the twin's Safety runs its wall in a process of its own (host/served/realwall.py)
                     self._twin[1].close()
                     self._twin = None
+
+
+def _quietly(undo, *args) -> None:
+    """One undo of a failed open: what it raises is logged, never raised (the open's own exception is the one the caller sees)."""
+    try:
+        undo(*args)
+    except (OSError, RuntimeError, ValueError) as e:  # (a part already broken, a link gone: its close fails, the others still run)
+        jsonlog.event(_log, logging.WARNING, "open_undo_failed", f"undoing a failed open: {undo!r} raised {type(e).__name__}: {e}")
+
+
+def _close_all(fds: list[int]) -> None:
+    for fd in fds:
+        with contextlib.suppress(OSError):
+            os.close(fd)
+
+
+def _drop_clock(clock: Clock) -> None:
+    """The shared clock's file, as Session.close lets it go (the emulator that read it is gone)."""
+    path = clock.path
+    clock.detach()
+    if path is not None:
+        with contextlib.suppress(OSError):
+            os.unlink(path)
 
 
 def _release_confirmed(machine) -> None:

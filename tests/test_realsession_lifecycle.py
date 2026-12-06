@@ -56,3 +56,99 @@ def test_open_closes_the_machine_when_a_step_after_it_opened_fails(monkeypatch):
     with pytest.raises(RuntimeError, match="calibration unreadable"):
         Session.open(machsel.MachineSpec("sim"), prepare=False)
     assert m.closed and m.stop_on_close is True
+
+
+# ---- a failed open undoes what it built (#398: each failed try of a hub with no motor power left its twin's wall process, its log, its
+# clock file and its camera pipe to the garbage collector) ----
+
+
+class StubSafety:
+    def __init__(self):
+        self.closed = 0
+
+    def close(self):
+        self.closed += 1
+
+
+@pytest.fixture
+def built(monkeypatch):
+    """Open's parts, recorded: the twin's Safety (a stub), the shared clock's file and the camera pipe's read end."""
+    seen: dict = {"safety": StubSafety(), "clock": [], "pipe": []}
+    monkeypatch.setattr(realsession, "twin_of", lambda ball: (None, seen["safety"]))
+    monkeypatch.setattr(machsel, "gate", lambda *a, **k: IDENTITY)
+    real_shared = realsession.shared_clock
+
+    def shared():
+        seen["clock"].append(real_shared())
+        return seen["clock"][-1]
+
+    monkeypatch.setattr(realsession, "shared_clock", shared)
+    real_pipe = realsession.os.pipe
+
+    def pipe():
+        r, w = real_pipe()
+        seen["pipe"].append(r)
+        return r, w
+
+    monkeypatch.setattr(realsession.os, "pipe", pipe)
+    return seen
+
+
+def _fd_open(fd: int) -> bool:
+    import os
+
+    try:
+        os.fstat(fd)
+        return True
+    except OSError:
+        return False
+
+
+def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
+    from host.link.linkio import LinkError
+
+    def port_held(*a, **k):
+        raise LinkError("already open in another process")
+
+    monkeypatch.setattr(machsel, "open_machine", port_held)
+    with pytest.raises(LinkError, match="already open"):
+        Session.open(machsel.MachineSpec("emu"), camera="emu")
+    import os
+
+    assert built["safety"].closed == 1  # the twin's wall process
+    assert built["clock"] and not os.path.exists(built["clock"][0])  # the shared clock's file
+    assert built["pipe"] and not _fd_open(built["pipe"][0])  # the camera pipe's read end
+
+
+def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built):
+    m = StubMachine()
+    monkeypatch.setattr(machsel, "open_machine", lambda *a, **k: (m, None))
+
+    def calibration_unreadable(*a, **k):
+        raise RuntimeError("calibration unreadable")
+
+    monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
+    with pytest.raises(RuntimeError, match="calibration unreadable"):
+        Session.open(machsel.MachineSpec("emu"), camera="emu")
+    import os
+
+    assert m.closed and built["safety"].closed == 1  # by the session's close, once (not again by the open's own undo)
+    assert not os.path.exists(built["clock"][0]) and not _fd_open(built["pipe"][0])  # the sensor never took the pipe: the open closes it
+
+
+def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monkeypatch, built):
+    class BrokenClose(StubMachine):
+        def close(self, stop=True):
+            super().close(stop)
+            raise OSError("the port is gone")
+
+    m = BrokenClose()
+    monkeypatch.setattr(machsel, "open_machine", lambda *a, **k: (m, None))
+
+    def calibration_unreadable(*a, **k):
+        raise RuntimeError("calibration unreadable")
+
+    monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
+    with pytest.raises(RuntimeError, match="calibration unreadable"):  # the open's own failure, not the close's OSError
+        Session.open(machsel.MachineSpec("emu"), camera="emu")
+    assert m.closed and not _fd_open(built["pipe"][0])
