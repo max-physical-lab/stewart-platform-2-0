@@ -35,7 +35,7 @@ utc=$(date -u +%Y%m%dT%H%M%SZ)
 machine="$(hostname -s 2>/dev/null || echo unknown)/${SP2_MACHINE:-?}"
 sha=$(git -C "$root" rev-parse --short=12 HEAD 2>/dev/null || echo unknown)
 # the issue is public: the account's home directory is written as ~ (the checkout path, the log's lines)
-redact() { case $HOME in ''|/) cat ;; *) sed "s|$HOME|~|g" ;; esac; }
+redact() { case ${HOME:-} in ''|/) cat ;; *) sed "s|$HOME|~|g" ;; esac; }
 
 . "$(dirname "$0")/../tools/plat.sh"  # plat_mtime
 
@@ -59,11 +59,13 @@ else  # (shorter than at the start: cut during the run, so what it holds is this
   scope="the whole log (cut during this run: shorter than at its start)"
 fi
 
-# A KILL (status 137) is never the process's own end: no line it logged caused it, so the basis is who sent it: the wrapper (its stop
-# grace ran out), the kernel's memory killer (a JetsamEvent report written during this run names one of its pids with a reason; macOS
-# kills with SIGKILL), or a sender no record names. A fault signal (ABRT, SEGV, BUS…) is the process's own: its lines are the basis.
+# A KILL (status 137) is never the process's own end, so the basis is who sent it: the wrapper (its stop grace ran out) or the kernel's
+# memory killer (a JetsamEvent report written during this run names one of its pids with a reason; macOS kills with SIGKILL). No record
+# names the sender: this run's fatal line if it logged one (it declared its end, then was killed: distinct fatals stay distinct issues),
+# never its ERROR records (a failing hub logs them until jetsam kills it: they are not why it died), else "sender unknown". A fault
+# signal (ABRT, SEGV, BUS…) is the process's own: its lines are the basis. A status above 128 that names no signal is an exit status.
 basis= signame= killer= detail=
-case $rc in ''|*[!0-9]*) ;; *) [ "$rc" -le 128 ] || signame=$(kill -l $((rc - 128)) 2>/dev/null || echo "$((rc - 128))") ;; esac
+case $rc in ''|*[!0-9]*) ;; *) [ "$rc" -le 128 ] || signame=$(kill -l $((rc - 128)) 2>/dev/null | grep -v '^[0-9]*$') ;; esac
 if [ "$signame" = KILL ]; then
   if [ -n "$wkill" ]; then
     killer="the wrapper" detail="it was still running $wkill s after the stop"
@@ -78,10 +80,12 @@ if [ "$signame" = KILL ]; then
       done
     done
   fi
-  basis="$svc killed by signal $signame: ${killer:-sender unknown}"
 fi
-
 fatal=$(grep -F '"event": "fatal"' "$seg" 2>/dev/null | tail -n 1)
+if [ "$signame" = KILL ]; then
+  [ -n "$killer" ] || basis=$(printf '%s\n' "$fatal" | jq -r '.msg // empty' 2>/dev/null)
+  [ -n "$basis" ] || basis="$svc killed by signal $signame: ${killer:-sender unknown}"
+fi
 # the basis of any other exit, most specific first: the fatal line's message; the last exception line of a traceback (a JSON record's
 # "exc", or a raw traceback the interpreter wrote); the last ERROR or CRITICAL record; else the status. Never the raw tail: aiohttp's
 # access lines are INFO records, no failure (#246), and would be the signature.

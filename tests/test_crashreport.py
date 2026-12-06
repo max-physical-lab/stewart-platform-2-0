@@ -313,7 +313,10 @@ def test_a_kill_by_jetsam_is_named_by_the_report_that_names_the_pid(world):
 
 
 def test_a_jetsam_report_from_before_the_run_or_for_another_pid_names_nothing(world):
-    run_record(world, start=int(time.time()) - 5, **{"from": 0, "pid": 4242})
+    log = world["state"] / "logs" / "real.err.log"
+    with log.open("a") as f:  # (this run logged only an ERROR record: not why it was killed)
+        f.write('{"level": "ERROR", "msg": "reprobe: legs [0]: no reply"}\n')
+    run_record(world, start=int(time.time()) - 5, **{"from": log.stat().st_size - 60, "pid": 4242})
     jetsam(world, "JetsamEvent-old.ips", 4242, age_s=3600)  # an earlier run's kill: written before this one started
     jetsam(world, "JetsamEvent-other.ips", 999)  # this run's time, someone else's pid
     report(world, status=137)
@@ -359,3 +362,20 @@ def test_a_log_cut_during_the_run_is_read_whole(world):
     report(world, status=1)
     text = reports(world)[0].read_text()
     assert "after the cut" in text and "cut during this run" in text
+
+
+def test_a_kill_no_record_names_takes_this_runs_fatal_line_as_its_basis(world):
+    """No sender on record and the run declared its end: two such kills with different fatal lines are two issues, not one."""
+    run_record(world, start=int(time.time()), **{"from": 0, "pid": 4242})
+    report(world, status=137)
+    text = reports(world)[0].read_text()
+    assert "the basis with its numbers taken out: `fatal: the motor # stalled at # mm`" in text, text
+    assert "Killed by signal KILL: no record names the sender." in text
+
+
+def test_a_status_above_128_that_names_no_signal_is_an_exit_status(world):
+    log = world["state"] / "logs" / "real.err.log"
+    run_record(world, start=int(time.time()), **{"from": log.stat().st_size})
+    report(world, status=200)
+    text = reports(world)[0].read_text()
+    assert "the basis with its numbers taken out: `real exit #`" in text and "signal" not in text.split("Fatal line")[0], text
