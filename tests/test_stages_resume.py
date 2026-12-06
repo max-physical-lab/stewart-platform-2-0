@@ -41,12 +41,12 @@ def _waiting_on(go: Path) -> list[int]:
 
 def _checkout(tmp: Path, cmds: list[str]) -> Path:
     ck = tmp / "ck"
-    (ck / "tools").mkdir(parents=True)
-    for f in ("jobreg.py", "jobrec.py", "plat.sh", "stages.py"):
-        shutil.copy(ROOT / "tools" / f, ck / "tools" / f)
+    # all of tools/, not a list of the files stages.py needs today: a list went stale when stages.py began importing estimate (6ccb7b0e)
+    # and every run died on that import, so no stage ever started
+    shutil.copytree(ROOT / "tools", ck / "tools", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "core", ck / "core", ignore=shutil.ignore_patterns("__pycache__"))
     reg = ck / "tools" / "jobreg.py"  # (the machine's /tmp/sp2-jobs is not the test's)
-    reg.write_text(reg.read_text().replace('REG = Path("/tmp/sp2-jobs")', f'REG = Path({str(tmp / "reg")!r})'))
+    reg.write_text(reg.read_text().replace('REG = Path("/tmp/sp2-jobs")', f"REG = Path({str(tmp / 'reg')!r})"))
     st = ck / "tools" / "stages.py"  # the fake pipeline joins the real PIPELINES of this checkout's copy
     st.write_text(st.read_text().replace("PIPELINES = {", f"PIPELINES = {{\n    'fake': {cmds!r},", 1))
     subprocess.run([*GIT, "init", "-q"], cwd=ck, check=True)
@@ -81,13 +81,11 @@ def _killed_in_stage_2(tmp: Path):
     wait = f"i=0; until [ -e {go} ]; do i=$((i+1)); [ $i -lt {WAIT_TICKS} ] || exit 3; sleep 0.1; done"
     cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f"echo x >> {ran}/3"]
     ck, state = _checkout(tmp, cmds), tmp / "state"
-    runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state),
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     status = ck / "design" / "out" / "stages" / "fake" / "status.json"
 
     def in_stage_2():
-        return status.exists() and json.loads(status.read_text())["stages"][1].get("pid") is not None and \
-            json.loads(status.read_text())["stages"][1]["state"] == "running"
+        return status.exists() and json.loads(status.read_text())["stages"][1].get("pid") is not None and json.loads(status.read_text())["stages"][1]["state"] == "running"
 
     try:
         _wait(in_stage_2, "stage 2 running")
@@ -100,8 +98,7 @@ def _killed_in_stage_2(tmp: Path):
 
 
 def _resume(ck: Path, state: Path, *flags: str) -> subprocess.CompletedProcess:
-    return subprocess.run([sys.executable, "tools/stages.py", "resume", *flags], cwd=ck, env=_env(state), capture_output=True, text=True,
-                          timeout=120)
+    return subprocess.run([sys.executable, "tools/stages.py", "resume", *flags], cwd=ck, env=_env(state), capture_output=True, text=True, timeout=120)
 
 
 def _finished_resume(state: Path, old_id: str) -> dict:
