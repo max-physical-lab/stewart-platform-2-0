@@ -5,7 +5,7 @@
 # issue for the crash's signature, or comments on the one already there (`gh issue list --search <signature>`, open or closed; labels
 # crash and severity:high). The report: the fatal line (host/served/reallive.py _die: the log line whose event is "fatal"), the
 # signature's basis with its numbers taken out, the last 50 lines of the service's error log, the host sha, the machine and the count.
-# Only the crashed instance's own lines count (<state>/crashes/<svc>.run, written by deploy/sp2-host.sh); a signal exit is attributed
+# Only the crashed instance's own lines count (<state>/crashes/<svc>.run, written by deploy/sp2-host.sh); a KILL is attributed
 # to its sender (the wrapper's KILL, or jetsam from a JetsamEvent report in CRASH_DIAG_DIR naming one of the instance's pids).
 # No gh on PATH, or GitHub not answering: the report is written to <state>/crashes/report-<utc>-<svc>.md and this says so on stderr.
 # CRASH_REPO: the repository (default max-physical-lab/stewart-platform-2-0; the tests point it at a fake). Always exits 0: the
@@ -47,20 +47,24 @@ field() { sed -n "s/^$1=\\([0-9][0-9]*\\)\$/\\1/p" "$runf" 2>/dev/null; }
 start=$(field start | tail -n 1) from=$(field from | tail -n 1) pids=$(field pid | tr '\n' ' ') wkill=$(field wrapper_kill | tail -n 1)
 seg="$dir/.$svc.segment"
 trap 'rm -f "$seg"' EXIT
-if [ -n "$from" ] && [ "$(plat_size "$errlog")" -ge "$from" ]; then
-  tail -c +"$((from + 1))" "$errlog" > "$seg" 2>/dev/null || : > "$seg"
-  scope="this run's lines (the log from byte $from)"
-else
+trap 'exit 0' HUP INT TERM  # (a stop while gh waits: the segment, up to a whole log, is still removed)
+if [ -z "$from" ]; then
   cat "$errlog" > "$seg" 2>/dev/null || : > "$seg"
   scope="the whole log (no record of where this run began)"
+elif [ "$(plat_size "$errlog")" -ge "$from" ]; then
+  tail -c +"$((from + 1))" "$errlog" > "$seg" 2>/dev/null || : > "$seg"
+  scope="this run's lines (the log from byte $from)"
+else  # (shorter than at the start: cut during the run, so what it holds is this run's)
+  cat "$errlog" > "$seg" 2>/dev/null || : > "$seg"
+  scope="the whole log (cut during this run: shorter than at its start)"
 fi
 
-# A signal exit (any but the stop signals above) is not the process's own end: no line it logged caused it, so the basis is who sent it:
-# the wrapper (its stop grace ran out), the kernel's memory killer (a JetsamEvent report written during this run names one of its pids
-# with a reason; macOS kills with SIGKILL: status 137), or a sender no record names.
+# A KILL (status 137) is never the process's own end: no line it logged caused it, so the basis is who sent it: the wrapper (its stop
+# grace ran out), the kernel's memory killer (a JetsamEvent report written during this run names one of its pids with a reason; macOS
+# kills with SIGKILL), or a sender no record names. A fault signal (ABRT, SEGV, BUS…) is the process's own: its lines are the basis.
 basis= signame= killer= detail=
 case $rc in ''|*[!0-9]*) ;; *) [ "$rc" -le 128 ] || signame=$(kill -l $((rc - 128)) 2>/dev/null || echo "$((rc - 128))") ;; esac
-if [ -n "$signame" ]; then
+if [ "$signame" = KILL ]; then
   if [ -n "$wkill" ]; then
     killer="the wrapper" detail="it was still running $wkill s after the stop"
   elif [ -n "$start" ] && [ -n "$pids" ]; then
@@ -85,6 +89,7 @@ fatal=$(grep -F '"event": "fatal"' "$seg" 2>/dev/null | tail -n 1)
 [ -n "$basis" ] || basis=$(grep -F '"exc": "' "$seg" 2>/dev/null | tail -n 1 | jq -r '.exc | split("\n") | last // empty' 2>/dev/null)
 [ -n "$basis" ] || basis=$(awk '/^Traceback \(most recent call last\):/ {t = 1; next} t && /^[^ \t]/ {last = $0; t = 0} END {print last}' "$seg" 2>/dev/null)
 [ -n "$basis" ] || basis=$(grep -E '"level": "(ERROR|CRITICAL)"' "$seg" 2>/dev/null | tail -n 1 | jq -r '.msg // empty' 2>/dev/null)
+[ -n "$basis" ] || [ -z "$signame" ] || basis="$svc killed by signal $signame"
 [ -n "$basis" ] || basis="$svc exit $rc"
 basis=$(printf '%s\n' "$basis" | redact)
 norm=$(printf '%s' "$basis" | sed 's/[0-9][0-9.e+-]*/#/g')
@@ -107,7 +112,7 @@ report="$dir/report-$utc-$svc.md"
   printf 'Service `%s` on `%s` exited with status %s: crash %s in the last %s s.\n\n' "$svc" "$machine" "$rc" "$n" "$window"
   printf -- '- signature: `%s` (the basis with its numbers taken out: `%s`)\n' "$sig" "$norm"
   printf -- '- host sha: `%s`, checkout `%s`\n- time: %s\n\n' "$sha" "$root" "$utc"
-  [ -z "$signame" ] || printf 'Killed by signal %s: %s%s.\n\n' "$signame" "${killer:-no record names the sender}" "${detail:+ ($detail)}"
+  [ "$signame" != KILL ] || printf 'Killed by signal KILL: %s%s.\n\n' "${killer:-no record names the sender}" "${detail:+ ($detail)}"
   printf 'Fatal line of this run:\n```\n%s\n```\n\n' "${fatal:-(none: this run logged no fatal line)}"
   printf 'Last 50 of %s, %s:\n```\n' "$errlog" "$scope"
   tail -n 50 "$seg" 2>/dev/null

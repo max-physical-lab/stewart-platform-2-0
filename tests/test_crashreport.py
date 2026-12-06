@@ -336,3 +336,26 @@ def test_the_wrapper_records_the_instance_and_the_report_skips_older_lines(world
     assert rec.startswith("start=") and "\nfrom=" in rec and "\npid=" in rec, rec
     text = reports(world)[0].read_text()
     assert "this run broke" in text and "the motor 1 stalled" not in text, text
+
+
+@pytest.mark.parametrize(("status", "name"), [(134, "ABRT"), (139, "SEGV")])
+def test_a_fault_signal_is_the_processs_own_end_and_keeps_its_lines_as_the_basis(world, status, name):
+    """ABRT and SEGV are raised by the process itself (review r1 of 86a9dcc6): its own lines are the basis, not a sender."""
+    report(world, status=status)
+    assert "the basis with its numbers taken out: `fatal: the motor # stalled at # mm`" in reports(world)[0].read_text()
+    (world["state"] / "logs" / "real.err.log").write_text(f"{ACCESS}\n")  # a run that logged nothing: the signal names it
+    (world["state"] / "crashes" / "real.crashes").unlink()  # a new window: this crash is reported, not only counted
+    for old in reports(world):
+        old.unlink()
+    report(world, status=status)
+    text = reports(world)[0].read_text()
+    assert f"the basis with its numbers taken out: `real killed by signal {name}`" in text and "Killed by signal KILL" not in text
+
+
+def test_a_log_cut_during_the_run_is_read_whole(world):
+    log = world["state"] / "logs" / "real.err.log"
+    run_record(world, start=int(time.time()), **{"from": log.stat().st_size + 10_000})  # the log was longer at the start
+    log.write_text(FATAL.format(msg="after the cut") + "\n")
+    report(world, status=1)
+    text = reports(world)[0].read_text()
+    assert "after the cut" in text and "cut during this run" in text
