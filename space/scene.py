@@ -1,14 +1,16 @@
 """The built twin (web/assets) for the motion space: every colliding part's
 collision mesh in CAD coordinates with each triangle's slack and a coarser
 certificate mesh (collision.npz, twin/deflection.py: finer than the page's,
-float64 from OCCT; the enclosed parts, collide: false, the page's),
-catalog JSON and rig JSON. MESHES = "render" reads the page's meshes instead (model GLB:
+float64 from OCCT; the enclosed parts, collide: false, have none: no question asks
+of them), mapped read-only from one copy per machine (source/arrays.py), catalog JSON
+and rig JSON. MESHES = "render" reads the page's meshes instead (model GLB:
 one node per part named by its id, no node transforms; float32 as three
 reads them, no slack recorded): the mass model's meshes (tests/jsfixture.py).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import struct
 from dataclasses import dataclass
@@ -19,6 +21,7 @@ import numpy as np
 from core.rig import rig_of
 
 from core.paths import ASSETS
+from source.arrays import shared
 
 _TYPES = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 _SIZE = {"SCALAR": 1, "VEC3": 3}
@@ -99,6 +102,25 @@ def load_collision(path: Path) -> dict:
     """part id -> Mesh with its slacks, every triangle facing out of its part (the
     reversed faces' turned), from collision.npz (twin/deflection.py write_collision);
     refused if another build or another generator made it (twin/tessellation.py collision_stamp)."""
+    return _meshes(_collision_arrays(path))
+
+
+def mapped_collision(path: Path) -> dict:
+    """load_collision's meshes, mapped read-only from one copy on this machine (source/arrays.py): every process of a hub reads
+    the same ~70 MB, named by the file's bytes and the stamp it must carry (a stale file is refused as load_collision refuses it)."""
+    from twin.tessellation import collision_stamp
+
+    try:
+        with open(path, "rb") as f:
+            digest = hashlib.file_digest(f, "sha256").digest()
+    except FileNotFoundError:
+        raise FileNotFoundError(f"no {path.name} in {path.parent}: npm run build") from None
+    named = [np.frombuffer(digest, np.uint8), np.frombuffer(collision_stamp(path.parent / "model.glb").encode(), np.uint8)]
+    return _meshes(shared("collision-meshes", __file__, named, lambda: _collision_arrays(path)))
+
+
+def _collision_arrays(path: Path) -> tuple:
+    """collision.npz's checked arrays, the reversed faces turned: (ids, voff, foff, V, F, S, cvoff, cfoff, cV, cF, eps)."""
     from twin.tessellation import collision_stamp
 
     try:
@@ -110,16 +132,19 @@ def load_collision(path: Path) -> dict:
             raise ValueError(f"{path.name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp")
         if "reversed" not in z.files or "eps" not in z.files:
             raise ValueError(f"{path.name} predates its winding or certificates: npm run build")
-        V, F, S, R, voff, foff = z["V"], z["F"], z["S"], z["reversed"], z["voff"], z["foff"]
-        cV, cF, cvoff, cfoff, eps = z["cV"], z["cF"], z["cvoff"], z["cfoff"], z["eps"]
-        ids = [str(i) for i in z["ids"]]
-    F = F.copy()
-    F[R] = F[R][:, [0, 2, 1]]
+        F = z["F"].copy()
+        F[z["reversed"]] = F[z["reversed"]][:, [0, 2, 1]]
+        return tuple(F if k == "F" else z[k] for k in ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps"))
+
+
+def _meshes(a: tuple) -> dict:
+    """_collision_arrays' arrays -> part id -> Mesh (views: a part's arrays are slices of the file's)."""
+    ids, voff, foff, V, F, S, cvoff, cfoff, cV, cF, eps = a
     out = {}
     for n, pid in enumerate(ids):
         v, f, s = V[voff[n] : voff[n + 1]], F[foff[n] : foff[n + 1]], S[foff[n] : foff[n + 1]]
         c = (cV[cvoff[n] : cvoff[n + 1]], cF[cfoff[n] : cfoff[n + 1]])
-        out[pid] = Mesh(v, f, s, (*c, float(eps[n])) if len(c[1]) else (v, f, 0.0))  # no certificate: itself
+        out[str(pid)] = Mesh(v, f, s, (*c, float(eps[n])) if len(c[1]) else (v, f, 0.0))  # no certificate: itself
     return out
 
 
@@ -144,15 +169,14 @@ def read_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:
     meshes = meshes or MESHES
     if meshes not in ("collision", "render"):
         raise ValueError(f"meshes: collision or render, not {meshes!r}")
-    parts = load_glb(assets / "model.glb")  # the parts collision.npz does not hold (collide: false) are the page's
     catalog = read("catalog.json")
-    if meshes == "collision":
-        held = load_collision(assets / "collision.npz")
-        missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(held)
-        if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
-            raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): npm run build")
-        parts.update(held)
-    return Scene(parts, catalog, rig_of(assets), render=meshes == "render")
+    if meshes == "render":
+        return Scene(load_glb(assets / "model.glb"), catalog, rig_of(assets), render=True)
+    parts = mapped_collision(assets / "collision.npz")  # the colliding parts only: the enclosed ones (collide: false) are no part's question
+    missing = {e["id"] for e in catalog["parts"] if e.get("collide", True) is not False} - set(parts)
+    if missing:  # the page's meshes are coarser than SLACK_MAX: never decide a colliding part on them
+        raise ValueError(f"collision.npz lacks {len(missing)} colliding parts ({sorted(missing)[:3]}…): npm run build")
+    return Scene(parts, catalog, rig_of(assets))
 
 
 def load_scene(assets: Path = ASSETS, meshes: str | None = None) -> Scene:

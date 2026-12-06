@@ -1,0 +1,119 @@
+"""source/arrays.py: arrays built once per machine and input, mapped read-only by every process. A set is built once (a second ask maps
+it: build is not called), handed out read-only and equal to what build made; its name moves with the inputs (bytes, dtype, shape) and
+the code; a set that does not load is built again; where the code is unknown the arrays are built in memory, read-only, and nothing is
+written. Drift's trees (space/drift.py _trees) are nbtree.pack's, mapped. Broken variants: a name without the inputs' shape maps one
+set for two reshapes of the same bytes; a writable mapping lets a kernel change every process's trees."""
+
+from __future__ import annotations
+
+import os
+import threading
+import time
+
+import numpy as np
+import pytest
+
+from source import arrays
+
+
+@pytest.fixture
+def cache(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
+    return tmp_path / "arrays"
+
+
+OWNER = arrays.__file__
+
+
+def _counted(*out):
+    calls = []
+
+    def build():
+        calls.append(1)
+        return out
+
+    return build, calls
+
+
+def test_a_set_is_built_once_and_mapped_read_only(cache):
+    a, b, empty = np.arange(12.0).reshape(3, 4), np.array([3, 1, 2], np.int64), np.zeros((0, 3))
+    build, calls = _counted(a, b, empty)
+    first = arrays.shared("t", OWNER, [a], build)
+    again = arrays.shared("t", OWNER, [a], build)
+    assert len(calls) == 1, "the second ask maps the set"
+    assert isinstance(again[0].base, np.memmap), "mapped from the file"
+    for got in (first, again):
+        assert [x.dtype for x in got] == [a.dtype, b.dtype, empty.dtype]
+        assert all(np.array_equal(x, y) for x, y in zip(got, (a, b, empty), strict=True)) and got[2].shape == (0, 3)
+        assert not any(x.flags.writeable for x in got)
+    with pytest.raises(ValueError, match="read-only"):
+        again[0][0, 0] = 1.0
+
+
+def test_the_name_moves_with_the_inputs_and_the_code(cache, monkeypatch):
+    a = np.arange(6.0)
+    names = {arrays.name("t", OWNER, [a]), arrays.name("t", OWNER, [a.reshape(2, 3)]), arrays.name("t", OWNER, [a.astype(np.float32)]), arrays.name("t", OWNER, [a + 1]), arrays.name("u", OWNER, [a])}
+    assert len(names) == 5
+    monkeypatch.setattr(arrays, "source_key", lambda owner: "another")
+    assert arrays.name("t", OWNER, [a]) not in names
+
+
+def test_unknown_code_builds_in_memory_and_writes_nothing(cache, monkeypatch):
+    monkeypatch.setattr(arrays, "source_key", lambda owner: None)
+    build, calls = _counted(np.ones(3))
+    got = arrays.shared("t", OWNER, [np.ones(3)], build)
+    assert len(calls) == 1 and not got[0].flags.writeable and not cache.exists()
+
+
+def test_a_set_that_does_not_load_is_built_again(cache):
+    a = np.arange(4.0)
+    arrays.shared("t", OWNER, [a], lambda: (a,))
+    (cache / arrays.name("t", OWNER, [a]) / "0.npy").write_bytes(b"not an array")
+    build, calls = _counted(a)
+    assert np.array_equal(arrays.shared("t", OWNER, [a], build)[0], a) and len(calls) == 1
+
+
+def test_processes_asking_at_once_build_once(cache):
+    a = np.arange(5.0)
+    calls, out = [], []
+
+    def build():
+        calls.append(1)
+        time.sleep(0.2)
+        return (a,)
+
+    ts = [threading.Thread(target=lambda: out.append(arrays.shared("t", OWNER, [a], build))) for _ in range(4)]
+    for t in ts:
+        t.start()
+    for t in ts:
+        t.join()
+    assert len(calls) == 1 and len(out) == 4
+
+
+def test_gc_drops_sets_not_mapped_and_old_temporaries_and_keeps_the_rest(cache):
+    a, b = np.arange(3.0), np.arange(4.0)
+    arrays.shared("t", OWNER, [a], lambda: (a,))
+    arrays.shared("t", OWNER, [b], lambda: (b,))
+    old, kept = cache / arrays.name("t", OWNER, [a]), cache / arrays.name("t", OWNER, [b])
+    stale, fresh = cache / ".tmp-killed", cache / ".tmp-building"
+    stale.mkdir()
+    fresh.mkdir()
+    long_ago = time.time() - 3 * 86400
+    for d in (old, stale):
+        os.utime(d, (long_ago, long_ago))
+    assert arrays.gc(1.0) == 1
+    assert not old.exists() and not stale.exists() and kept.exists() and fresh.exists()
+
+
+def test_drifts_trees_are_nbtree_pack_mapped(cache):
+    from space import nbtree
+    from space.drift import _trees
+
+    rng = np.random.default_rng(0)
+    meshes = [(rng.normal(size=(8, 3)), rng.integers(0, 8, size=(10, 3)).astype(np.int64)) for _ in range(3)]
+    want = nbtree.pack([nbtree.build(V, F) for V, F in meshes])
+    for _ in range(2):  # built, then mapped
+        got = _trees("drift-trees", meshes)
+        assert len(got) == len(want) and all(np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True))
+        assert not any(x.flags.writeable for x in got)
+    assert len(list(cache.glob("drift-trees-*/"))) == 1
