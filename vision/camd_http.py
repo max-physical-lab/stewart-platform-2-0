@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Generator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit, urlparse
 
@@ -80,22 +79,23 @@ class _Base(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPRequestHandler]:
-    def stream(fps: float) -> Generator[bytes, None, None]:
-        """multipart/x-mixed-replace frames of the newest image, at most `fps` a second: one tap for this client only."""
-        tap = camd.tap()
-        try:
-            due = 0.0
-            while (g := tap.read()) is not None:
-                if time.monotonic() < due:
-                    continue
-                due = time.monotonic() + 1.0 / fps
-                body = _jpeg(g.image)
-                yield b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n"
-        finally:
-            camd.untap(tap)
-            streams.release()
+def _frames(wfile, camd: Camd, fps: float) -> None:
+    """multipart/x-mixed-replace frames of the newest image to `wfile`, at most `fps` a second, until the camera ends or the client goes
+    (the write raises): one tap for this client only, untapped however it ends."""
+    tap = camd.tap()
+    try:
+        due = 0.0
+        while (g := tap.read()) is not None:
+            if time.monotonic() < due:
+                continue
+            due = time.monotonic() + 1.0 / fps
+            body = _jpeg(g.image)
+            wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n")
+    finally:
+        camd.untap(tap)
 
+
+def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPRequestHandler]:
     class Handler(_Base):
         def do_GET(self):
             u = urlparse(self.path)
@@ -103,13 +103,13 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 return self._send(405, {"ok": False, "msg": f"{u.path} is POST"})
             if u.path not in GET_PATHS:
                 return self._send(404, {"ok": False, "msg": "GET /status | /detections?since=&wait= | /snap | /stream?fps=&w= ; POST /record /stop /profile"})
+            q = {k: v[0] for k, v in parse_qs(u.query).items()}  # (one value a key: parse_qs gives lists, and a list is no number)
             try:
                 if u.path == "/snap":
                     return self._send(200, camd.snap(), "image/jpeg")
                 if u.path == "/stream":
-                    return self._stream(parse_qs(u.query))
+                    return self._stream(q)
                 if u.path == "/detections":
-                    q = {k: v[0] for k, v in parse_qs(u.query).items()}
                     since = None if "since" not in q else _int(q, "since")
                     return self._send(200, camd.detections(since, _num(q, "wait", WAIT_DEFAULT)))
                 return self._send(503 if camd.dead else 200, camd.health())  # dead: 503 with camera "dead" and the error
@@ -148,18 +148,16 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 raise Unavailable(camd.dead)
             if not streams.acquire(blocking=False):
                 return self._send(503, {"ok": False, "msg": f"{STREAM_MAX} stream clients already"})
-            self.send_response(200)
-            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            gen = stream(min(fps, STREAM_FPS))
-            try:
-                for chunk in gen:
-                    self.wfile.write(chunk)
+            try:  # the slot is this request's until here ends, however it ends (a client gone before the first frame too)
+                self.send_response(200)
+                self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                _frames(self.wfile, camd, min(fps, STREAM_FPS))
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:
-                gen.close()
+                streams.release()
 
         def log_message(self, *a):
             pass

@@ -33,7 +33,7 @@ def _live(kind: str, paused: bool = False):
         spec=SimpleNamespace(kind=kind),
         rig_kind="platform",
         policy=policy_for(kind),
-        session=SimpleNamespace(clock=LinkClock()),
+        session=SimpleNamespace(clock=LinkClock(), machine=None),  # (a connected machine: not an AbsentMachine)
     ), out
 
 

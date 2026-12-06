@@ -35,6 +35,7 @@ def host(reads=None, lost=None):
 
 def platform(machine, h) -> Any:
     s: Any = Session.__new__(Session)
+    s._mode_lock = threading.Lock()  # (Session.__init__'s: the mode property reads and writes under it)
     s.machine, s.host, s.mode = machine, h, "idle"
     s.runner = SimpleNamespace(lock=threading.Lock(), failed=None)
     return s

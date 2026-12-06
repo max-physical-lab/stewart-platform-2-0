@@ -27,6 +27,9 @@ class Raw:
     def up(self, data):
         self.recs.append((self.clock.now(), UP, bytes(data)))
 
+    def dropped_count(self) -> int:
+        return self.dropped
+
     def close(self):
         pass
 

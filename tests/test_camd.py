@@ -135,7 +135,9 @@ def test_profile_switch_refused_while_recording(out):
 def test_status_names_the_commit_it_runs(out):
     """deploy-felix.sh polls camd's /status for the sha it staged (endpoints.json probe /status): the 12 hex digits of HEAD, as the host reports."""
     d = camd.Camd(lambda p: FakeSrc(), Target())
-    head = subprocess.run(["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    head = subprocess.run(
+        ["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip()
     assert d.health()["sha"] == head
     d.stop()
 
@@ -182,6 +184,27 @@ def test_http_status_codes(out):
         server.shutdown()
         live.src.close()
         dead.src.close()
+
+
+def test_http_stream_with_the_hubs_query_serves_frames_and_frees_its_slot(out):
+    """The hub's proxy asks /stream?fps=10&w=640 (host/camera/camproxy.py STREAM_QUERY): a frame part comes, and a client that leaves gives its
+    slot back (12-07: parse_qs's lists reached float() and every stream ended in a TypeError, the Camera card "every stream slot is taken")."""
+    live = camd.Camd(lambda p: LiveSrc(), Target())
+    slots = threading.Semaphore(1)  # one slot: a second stream is served only when the first gave it back
+    server = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(live, slots))
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    try:
+        for _ in range(2):
+            with urllib.request.urlopen(base + "/stream?fps=10&w=640", timeout=5) as r:
+                assert r.status == 200 and r.headers["Content-Type"].startswith("multipart/x-mixed-replace")
+                assert r.read(64).startswith(b"--frame\r\nContent-Type: image/jpeg")
+            assert holds_within(lambda: slots.acquire(blocking=False) and (slots.release() or True), 5.0)  # the slot came back
+        assert call_on(server, "/stream?fps=abc") == 400
+        assert call_on(server, "/stream?fps=0") == 400
+    finally:
+        server.shutdown()
+        live.src.close()
 
 
 @pytest.mark.timing  # a latency claim: the next frame answers an ask within its period (a speed; oscar's clock)
