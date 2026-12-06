@@ -28,11 +28,10 @@ from host.machine.machine import ServedMachine
 from ..safety.accel import A_LIM, AccelGuard
 from host.session.host import Host
 from ..link.fwcfg import const
-from ..link.linkio import HELD_POLL, PAUSED_POLL, Clock, LinkError
+from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
 from host.session.brake import stop_mode
 
-SPIN = 1.5e-3  # wall s before a tick the loop stops sleeping and yields instead (time.sleep wakes ~1 ms late on a loaded Mac)
 KEEP = 8192  # tick latenesses kept
 JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
 # no planned move comes near it). Per tick ELAPSED, not per tick run: a starved tick thread (2026-12-01, felix at load 27: 22 ms and 47 ms
@@ -145,12 +144,13 @@ class RealRunner:
             self.log.add("process_stall", **fields)
 
     def _wait(self, t: float) -> None:
-        """Until link time t: asleep to just before, then yielding (time.sleep(0) lets the reader and the log run)."""
+        """Asleep until link time t (paused or held: Clock.wall's poll, so a resume is seen that soon). The tick thread is a time-constraint
+        thread (tick_thread_time_constraint): its sleep wakes on time. Measured 12-06 at 800 Hz, felix under 12 busy loops on 8 cores: a sleep
+        to the deadline 3 µs late at p50, 5 µs at p99, 0.2 % of a core; the spin it replaces (sleep to 1.5 ms before, then time.sleep(0))
+        took a whole core, overran the computation the policy declares, and was demoted: 156 ms late at p50, 634 ms at p99."""
         c = self.clock
-        while (left := c.wall(t - c.now())) > SPIN:  # (paused: PAUSED_POLL, so it is looked at again that often)
-            time.sleep(left - SPIN if c.scale > 0 else left)
-        while c.now() < t:
-            time.sleep(HELD_POLL if c.held() else (0 if c.scale > 0 else PAUSED_POLL))
+        while (now := c.now()) < t:
+            time.sleep(c.wall(t - now))
 
     def _loop(self) -> None:
         tick_thread_qos()
