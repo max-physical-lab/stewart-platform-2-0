@@ -1,6 +1,9 @@
-"""The relink's wait between tries (host/served/relink.py, #398): exponential per kind of failure, capped by what a try costs. A cheap try (no
-board, a held port) doubles up to BACKOFF[1]; an expensive one (the G474 answers but its drives give no read: motor power off) doubles up to
-SLOW_CAP; a change of kind starts over. The reason the pages see says when the next try is. Pure: the open and the session are fakes."""
+"""The relink's pace (host/served/relink.py Pace, #398): looks back off exponentially up to BACKOFF[1]; full opens that failed
+expensively (the G474 answers but its drives give no read: motor power off) are spaced by a gap that doubles up to SLOW_CAP, whatever
+cheap failures come between; an emulator still starting is paced as a look. The reason the pages see says when the next try is.
+An open that fails for a reason the relink does not name (#403) is paced as a full open, and the thread goes on. Broken variants: a gap
+reset by a cheap failure (unread and no_board alternating opened every ~2 s), a restarting emulator paced as an expensive failure, a
+SpaceError out of the open ending the thread. Pure: the open and the session are fakes."""
 
 from __future__ import annotations
 
@@ -10,48 +13,55 @@ import pytest
 
 from host.machine.absent import AbsentMachine
 from host.served import relink as relink_mod
-from host.served.relink import BACKOFF, SLOW_CAP, Relink, next_wait
+from host.link.linkio import LinkError
+from host.served.relink import RESTART_TRIES, SLOW_CAP, Pace, Relink
 from host.session import machsel
 from host.session.ready import NotReady
+from space.runtime import SpaceError
 
 SPEC = machsel.MachineSpec("emu", None, None)
 
 
-def waits(causes: list[str]) -> list[float]:
-    wait, last, out = BACKOFF[0], None, []
-    for c in causes:
-        wait, last = next_wait(wait, c, last), c
-        out.append(wait)
+def waits(costly: list[bool]) -> list[float]:
+    p, now, out = Pace(), 0.0, []
+    for c in costly:
+        w = p.failed(c, now)
+        out.append(w)
+        now += w
     return out
 
 
-def test_a_cheap_failure_doubles_up_to_the_short_cap():
-    assert waits(["no_board"] * 6) == [1.0, 2.0, 4.0, 5.0, 5.0, 5.0]
+def test_looks_double_up_to_the_short_cap():
+    assert waits([False] * 6) == [1.0, 2.0, 4.0, 5.0, 5.0, 5.0]
 
 
-def test_an_expensive_failure_doubles_up_to_the_long_cap():
-    w = waits(["unread"] * 12)
-    assert w[:6] == [1.0, 2.0, 4.0, 8.0, 16.0, 32.0]
-    assert w[-1] == SLOW_CAP and all(b >= a for a, b in zip(w, w[1:], strict=False))
+def test_expensive_failures_double_up_to_the_long_cap():
+    w = waits([True] * 12)
+    assert w[:6] == [1.0, 2.0, 4.0, 8.0, 16.0, 32.0] and w[-1] == SLOW_CAP
 
 
-def test_no_answer_is_expensive_and_unread_continues_its_doubling():
-    assert waits(["no_answer", "unread", "no_answer", "unread"]) == [1.0, 2.0, 4.0, 8.0]
-
-
-def test_a_change_of_kind_starts_over():
-    w = waits(["no_board"] * 5 + ["unread"] * 4 + ["no_board"])
-    assert w[5:] == [1.0, 2.0, 4.0, 8.0, 1.0]  # a board that appears is tried at once; one that leaves is looked for at the short pace again
+def test_a_cheap_failure_between_does_not_reset_the_gap_between_full_opens():
+    p, now, opens = Pace(), 0.0, []
+    for i in range(16):  # a flaky port: the device there (an open that fails expensively), then gone (a look), in turn
+        if i % 2 == 0:
+            now += p.until_open(now)  # (the loop waits this out before opening)
+            opens.append(now)
+            now += p.failed(True, now)
+        else:
+            now += p.failed(False, now)
+    gaps = [b - a for a, b in zip(opens, opens[1:], strict=False)]
+    assert gaps == sorted(gaps) and gaps[-1] >= 64.0  # doubling, not one open every couple of seconds
 
 
 class Halt:
-    """The relink's halt event: records each wait, and stops after `n` of them."""
+    """The relink's halt event: records each wait, moves the fake clock by it, and stops after `n` of them."""
 
-    def __init__(self, n: int):
-        self.n, self.waited = n, []
+    def __init__(self, n: int, clock: list[float]):
+        self.n, self.waited, self.clock = n, [], clock
 
     def wait(self, w: float) -> bool:
         self.waited.append(w)
+        self.clock[0] += w
         return len(self.waited) > self.n
 
     def is_set(self) -> bool:
@@ -61,21 +71,46 @@ class Halt:
         pass
 
 
-def test_the_loop_waits_longer_after_each_expensive_failure_and_says_when_it_tries_again(monkeypatch):
-    machine = AbsentMachine("motor power off", "unread", [0, 1, 2, 3, 4, 5])
+def _loop(monkeypatch, fails, machine, n: int = 9):
+    """Relink._run against an open that raises `fails()` each try -> (the halt's waits, the opens' times)."""
     live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, retry_pending_release=lambda: None)
+    clock = [0.0]
+    monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    opens = []
 
     def opened(spec, opening):
-        raise NotReady("legs [0..5] give no read", [0, 1, 2, 3, 4, 5])
+        opens.append(clock[0])
+        raise fails()
 
     monkeypatch.setattr(relink_mod.Session, "opened", opened)
     r = Relink(live, SPEC)
-    halt = Halt(9)
+    halt = Halt(n, clock)
     r._halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place: the waits are what is under test)
     r._run()
-    assert halt.waited == [1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0]  # (the first: before the first try)
+    return halt.waited, opens
+
+
+def test_the_loop_spaces_full_opens_and_says_when_it_tries_again(monkeypatch):
+    machine = AbsentMachine("motor power off", "unread", [0, 1, 2, 3, 4, 5])
+    waited, opens = _loop(monkeypatch, lambda: NotReady("legs [0..5] give no read", [0, 1, 2, 3, 4, 5]), machine)
+    assert waited == [1.0, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0]  # (the first: before the first try)
     assert machine.reason()[0] == "unread" and machine.why.endswith("(next try in 256 s)")
+    assert [b - a for a, b in zip(opens, opens[1:], strict=False)] == waited[1 : len(opens)]  # (each open follows the gap its predecessor set)
+
+
+def test_a_restarting_emulator_is_paced_as_a_look(monkeypatch):
+    machine = AbsentMachine("starting", "restarting", [])
+    waited, _ = _loop(monkeypatch, lambda: LinkError("no answer yet"), machine, n=RESTART_TRIES)
+    assert waited == [1.0, 1.0, 2.0, 4.0, 5.0]  # (its first RESTART_TRIES tries: looks)
+    assert machine.reason()[0] == "restarting"
+
+
+def test_an_unnamed_failure_does_not_end_the_relink(monkeypatch, caplog):
+    machine = AbsentMachine("motor power off", "unread", [])
+    waited, opens = _loop(monkeypatch, lambda: SpaceError("the motion space is stale"), machine, n=5)
+    assert len(opens) == 5 and waited == [1.0, 1.0, 2.0, 4.0, 8.0, 16.0]  # every try made, paced as full opens
+    assert machine.why.startswith("the motion space is stale") and "does not name" in caplog.text
 
 
 @pytest.mark.parametrize("cause", sorted(relink_mod.EXPENSIVE))

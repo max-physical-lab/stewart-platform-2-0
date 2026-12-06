@@ -22,9 +22,8 @@ def server_heap(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     gc.unfreeze()
     monkeypatch.setattr(heap, "_settled", False)
-    heap.enable()
+    monkeypatch.setattr(heap, "_enabled", True)  # the server's policy, for this test only (restored after it)
     yield
-    monkeypatch.setattr(heap, "_enabled", False)
     gc.unfreeze()
 
 

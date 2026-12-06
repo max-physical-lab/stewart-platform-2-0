@@ -3,11 +3,12 @@
 A full collection over the hub's long-lived objects (modules, numba's typing tables, the motion space's scene: ~166 k objects) took
 30–42 ms on oscar and 190 ms on a loaded felix (#362: it killed a chirp); frozen (gc.freeze), 0.01–0.28 ms (#344). Freezing is for what
 lives as long as the process. A session is not: its link, machine, keeper, runner and twin are a graph of cycles (~600 objects, 12-06:
-design/out/leak_cycles.py) that only the collector frees. Frozen with the heap, a closed or failed session was never freed: every failed
+counted under gc.DEBUG_SAVEALL) that only the collector frees. Frozen with the heap, a closed or failed session was never freed: every failed
 open of a REAL hub with motor power off kept ~50 MB until felix ran out of memory (#398).
 
 So the heap is frozen once, warm (`warm` imports and builds what every session shares: the plant's and the guard's modules, the motion
-space's collider), and while no session exists: what is frozen is the process's, and every session stays the collector's. It is the
+space's collider), and before any machine session is opened: what is frozen is the process's, and every session stays the
+collector's. (A hub that starts absent freezes its absent session and relink with the heap: no plant, no link, once.) It is the
 server's policy (host/server.py `enable()`): a library user (tests, scripts) keeps the collector as it is, and settle() is a no-op there."""
 
 from __future__ import annotations

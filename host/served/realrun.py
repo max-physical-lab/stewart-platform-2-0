@@ -81,6 +81,9 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
 STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
 
 
+SLICE = 0.05  # wall s: the longest sleep of the tick's wait (a new clock scale or a stop is seen within it)
+
+
 @runtime_checkable
 class StepSource(Protocol):
     """A host that says where its command came from (host/session/host.py Host, #384): the trim it adds, the last tick's command source and
@@ -147,10 +150,11 @@ class RealRunner:
         """Asleep until link time t (paused or held: Clock.wall's poll, so a resume is seen that soon). The tick thread is a time-constraint
         thread (tick_thread_time_constraint): its sleep wakes on time. Measured 12-06 at 800 Hz, felix under 12 busy loops on 8 cores: a sleep
         to the deadline 3 µs late at p50, 5 µs at p99, 0.2 % of a core; the spin it replaces (sleep to 1.5 ms before, then time.sleep(0))
-        took a whole core, overran the computation the policy declares, and was demoted: 156 ms late at p50, 634 ms at p99."""
+        took a whole core, overran the computation the policy declares, and was demoted: 156 ms late at p50, 634 ms at p99. A slice is at
+        most SLICE wall s, so a slow clock (sim.timescale near 0: one period is long in wall time) still sees a new scale and a stop that soon."""
         c = self.clock
-        while (now := c.now()) < t:
-            time.sleep(c.wall(t - now))
+        while (now := c.now()) < t and not self._stop.is_set():
+            time.sleep(min(c.wall(t - now), SLICE))
 
     def _loop(self) -> None:
         tick_thread_qos()
