@@ -25,9 +25,10 @@ class StallPort:
         self.r, self.fd = os.pipe()
         os.set_blocking(self.fd, False)
         os.set_blocking(self.r, False)
+        self.filled = 0  # the filler's bytes: drained exactly, so the write that follows them is never drained with them (#366)
         while True:  # full: the next byte would block
             try:
-                os.write(self.fd, b"\xff" * 4096)
+                self.filled += os.write(self.fd, b"\xff" * 4096)
             except BlockingIOError:
                 break
         self.stall, self.written = stall, b""
@@ -35,13 +36,14 @@ class StallPort:
     def drain_later(self) -> threading.Thread:
         def run() -> None:
             time.sleep(self.stall)
-            while True:
-                try:
-                    os.read(self.r, 1 << 16)
-                except BlockingIOError:
-                    break
-            time.sleep(0.05)
-            self.written = os.read(self.r, 1 << 16) if select.select([self.r], [], [], 0)[0] else b""
+            left = self.filled
+            while left:  # (a read-until-empty here took the target too when the transport wrote it mid-drain: written stayed empty)
+                select.select([self.r], [], [], 1.0)
+                left -= len(os.read(self.r, min(left, 1 << 16)))
+            end = time.monotonic() + 0.2  # what the transport wrote after the filler
+            while (wait := end - time.monotonic()) > 0:
+                if select.select([self.r], [], [], wait)[0]:
+                    self.written += os.read(self.r, 1 << 16)
 
         t = threading.Thread(target=run, daemon=True)
         t.start()
