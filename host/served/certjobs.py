@@ -12,6 +12,7 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 from ..safety.certify import Call
+from host.base.rigdata import WAY_SPEED
 from host.session.homeplan import home_plan  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
 from ..safety import admission
 from core.rig import rig_of
@@ -23,7 +24,9 @@ if TYPE_CHECKING:
 class Walks:
     """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
 
-    uncancellable = frozenset({"save_run", "reindex"})  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
+    uncancellable = frozenset(
+        {"save_run", "reindex"}
+    )  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
 
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
@@ -36,7 +39,9 @@ class Walks:
         except Exception as e:  # noqa: BLE001 a warm-up only: plan_home builds it (and says why it cannot) when asked
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
-    def script_check(self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float, samples: NDArray[np.int32] | None = None) -> dict[str, object]:
+    def script_check(
+        self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float, samples: NDArray[np.int32] | None = None
+    ) -> dict[str, object]:
         """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
         (the judgement: host/safety/admission.py script). A routine (`name` "routine") is its `samples` table, given whole with the call."""
         from . import realscripts  # lazy: importing source installs its recorder
@@ -62,7 +67,7 @@ class Walks:
         check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress)
         return {"samples": c.routine.samples, "dt_us": c.routine.dt_us, "recipe": c.recipe, "roundtrip": c.roundtrip, "check": dict(check)}
 
-    def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = 0.5) -> object:
+    def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = WAY_SPEED) -> object:
         """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig JSON
         (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one)."""
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)

@@ -10,15 +10,25 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from numpy.typing import ArrayLike
 
+from host.base.rigdata import WAY_SPEED
+
 
 if TYPE_CHECKING:
     from ..safety.guard import Safety
 
 
-def home_plan(safety: Safety, rig: dict[str, Any], rate: float, start: ArrayLike, home: ArrayLike, speed: float = 0.5,
-              cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float | None], None] | None = None):
+def home_plan(
+    safety: Safety,
+    rig: dict[str, Any],
+    rate: float,
+    start: ArrayLike,
+    home: ArrayLike,
+    speed: float = WAY_SPEED,
+    cancelled: Callable[[], bool] = lambda: False,
+    progress: Callable[[str, float | None], None] | None = None,
+):
     """The way from `start` to `home` certified in the motion space (host/safety/guard.py move: ValueError if it leaves it) and planned
-    (host/rules/plan.py plan_path, at `speed` of the fastest: half for a way home, a page's Go sets its own); its crank acceleration at the tick
+    (host/rules/plan.py plan_path, at `speed` of the fastest: WAY_SPEED for a way home, a page's Go sets its own); its crank acceleration at the tick
     is held to the cap here (host/safety/accel.py: ValueError, refused before it runs; the runtime guard in realrun is the detector).
     `progress(stage, fraction)` hears each stage (a way out's walk its own: host/safety/guard.py; fraction None: a stage not measured), `cancelled()`
     stops a way out between samples."""

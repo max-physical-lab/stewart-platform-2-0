@@ -51,7 +51,7 @@ def planner(session):
     def start() -> None:
         p = session.ready()[0]
         home = np.asarray(p.home, float).tolist()
-        first.append(certify.worker(p.signature).call("plan_home", home, home, session.runner.rate, p.rig, 0.5))
+        first.append(certify.worker(p.signature).call("plan_home", home, home, session.runner.rate, p.rig))
 
     _try("planner", start)
 
@@ -67,5 +67,7 @@ def _try(what: str, fn) -> None:
     try:
         fn()
     except Exception as e:  # noqa: BLE001 a warm-up only: the first use retries it (and says why it cannot)
-        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not ready ({type(e).__name__}: {e}); its first use retries it")
+        jsonlog.event(
+            logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: {what} not ready ({type(e).__name__}: {e}); its first use retries it"
+        )
         traceback.print_exc()
