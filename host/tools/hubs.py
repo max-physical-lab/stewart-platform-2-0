@@ -4,7 +4,7 @@ one's: deploy/endpoints.json services with a `page`) — each as it answers now,
 Which machine a tab looks at is that tab's (its URL), never shared: switching one browser never moves another off the machine it
 is watching. What is shared is each machine's state, because each has one host (every page on a hub sees the same machine).
 
-Each hub is the others' sibling (hwc.serve.access siblings: `ports`): a page of one may hold the other's socket, so the playground
+Each hub is the others' sibling (hwc.serve.access siblings: `siblings`): a page of one may hold the other's socket, so the playground
 switches machines without loading again (web/control/hubswitch.js), at the hub's `port` on the page's own host name. This server
 asks each hub's /api/deploy (server to server, no Origin) and says what it heard:
 {hubs: [{name, url, port, view, self, up, kind, device, power, sha, uptime_s}]}. A hub that does not answer within TIMEOUT_S is down.

@@ -2,6 +2,8 @@
 // (hubswitch.inPage) moves the line there without loading a page, and the choice is kept in the URL (?hub=<port>) so a reload
 // stays on it. Per-machine URLs (the socket, a replay, the camera, the routines page) are built here; on the page's own hub they
 // stay relative.
+import { policy } from './policy.js';
+
 const KEY = 'hub';
 const parsed = (v) => (v != null && /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? Number(v) : null);
 const own = () => Number(location.port || (location.protocol === 'https:' ? 443 : 80));
@@ -25,9 +27,11 @@ export const hubTarget = {
    * Before the line dials (start.js): a kept ?hub= is followed only to a hub a press could move to now (hubswitch.inPage: a
    * sibling of the page's build, up, its plain view, this page in its plain view); otherwise the tab starts on the page's own hub.
    * A bookmark to a hub that is down, rebuilt, or not a sibling would leave the page waiting for a hello that never comes, or
-   * talking to a build it was not written for. get(): the page's own /api/hubs.
+   * talking to a build it was not written for. A page loaded by a name deploy/endpoints.json does not list (localhost) is no hub's
+   * (no `self` row): it stays on its own hub, as its switcher loads pages (hubswitch.inPage). get(): the page's own /api/hubs, given
+   * up after policy.hub.settle (a hub that does not answer: the own hub, not a page held on "connecting").
    */
-  async settle({ get = () => fetch('/api/hubs').then((r) => r.json()), view = new URLSearchParams(location.search).get('view') } = {}) {
+  async settle({ get = () => fetch('/api/hubs', { signal: AbortSignal.timeout(policy.hub.settle) }).then((r) => r.json()), view = new URLSearchParams(location.search).get('view') } = {}) {
     if (!away()) { if (new URLSearchParams(location.search).has(KEY)) this.set(null); return; } // its own hub, or no port: no parameter
     const hubs = await get().then((d) => d?.hubs ?? [], () => []);
     const page = hubs.find((h) => h.self && !h.view), there = hubs.find((h) => !h.view && h.port === state.port);

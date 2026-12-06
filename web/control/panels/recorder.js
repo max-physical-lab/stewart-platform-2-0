@@ -38,7 +38,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   let runs = [], routines = [], playing = null, large = false, win = null, playedOn = null; // playedOn: the machine (origin) the run played is on
 
   const paintPlayer = () => {
-    const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs
+    const want = large && playing ? `${playedOn}/replay.html?run=${encodeURIComponent(playing)}` : ''; // the run as played: on the machine it was played on
     if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
     player.hidden = !want;
   };

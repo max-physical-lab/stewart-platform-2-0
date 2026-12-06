@@ -51,3 +51,10 @@ test('a kept ?hub= is followed only to a sibling of the page\'s build that is up
 });
 
 async function fetch_(url) { return fresh(url); }
+
+test('the page settles a kept ?hub= before its line dials (start.js)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
+  const settled = src.indexOf('await hubTarget.settle()'), dialed = src.indexOf('makeLink(');
+  assert.ok(settled > 0 && dialed > settled, 'start.js awaits hubTarget.settle() before makeLink()');
+});

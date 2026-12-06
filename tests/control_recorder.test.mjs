@@ -90,3 +90,28 @@ test('a saved routine no run has played is listed first with no Play; a run of a
   t.panel.runs({ runs: [] });
   assert.match(t.root.querySelector('.rec-list').textContent, /no recorded runs yet/);
 });
+
+test('a run plays from the machine it was played on; the line moved to another machine closes it, and Plan opens that machine\'s routines page', async () => {
+  const { hubTarget } = await import('../web/control/hubtarget.js');
+  let url = new URL('http://h:8730/control.html'); // the page's address and its history (hubtarget.js keeps the line's hub in ?hub=)
+  const saved = { location: globalThis.location, history: globalThis.history };
+  globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
+  globalThis.history = { state: null, replaceState(_s, _t, u) { url = new URL(String(u), url); } };
+  try {
+    const t = build(PLATFORM);
+    t.panel.runs({ runs: [run('a')] });
+    [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Play').dispatchEvent(new Event('click'));
+    const player = t.root.querySelector('.rec-player');
+    assert.equal(player.getAttribute('src'), '/replay.html?run=a', 'on the page\'s own hub: relative');
+    hubTarget.set(8731); // the line moves (link.retarget); the new machine's catalogue has not come yet
+    t.root.querySelector('.grow').dispatchEvent(new Event('click')); // a resize repaints the player
+    assert.equal(player.getAttribute('src'), '/replay.html?run=a', 'still the run as played, not the new machine\'s run of that name');
+    t.panel.runs({ runs: [run('a')], routines: [{ name: 'fresh', id: 'id-fresh', state: 'unrun', runs: 0, duration_us: 12e6, recipe: { gen: 'sweep' } }] });
+    assert.equal(player.hidden, true, 'the new machine\'s catalogue closes the old machine\'s run');
+    const plan = [...t.root.querySelectorAll('a')].find((a) => a.textContent === 'Plan');
+    assert.equal(plan?.getAttribute('href'), 'http://h:8731/script.html');
+  } finally {
+    hubTarget.set(8730);
+    Object.assign(globalThis, saved);
+  }
+});
