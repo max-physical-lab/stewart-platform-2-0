@@ -129,7 +129,7 @@ class Relink:
                 self._adopt(session, spec, token)
             except Exception as e:  # noqa: BLE001 -- as above: an adoption that failed before installing the session is tried again
                 if self.halt.is_set() or self.live.session is session:  # stopped, or adopted (the session is RealLive's now): done
-                    _LOG.exception("relink: the adoption failed after the session was installed")
+                    _LOG.exception("relink: the adoption failed after stop() or after the session was installed: the relink ends")
                     return
                 wait = self._failed(e, pace)
                 continue

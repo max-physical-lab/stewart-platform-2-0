@@ -5,6 +5,8 @@ that does not wait for the json marker loads a half-written binary (the marker t
 
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
 import mujoco
@@ -18,6 +20,7 @@ from hw.servo import load
 from core.rig import rig_of
 from plant import mjb
 from plant import model as pm
+from plant.visual import Visual
 
 
 @pytest.fixture
@@ -109,6 +112,28 @@ def test_a_set_that_does_not_load_is_built_again(cache):
 
 
 def test_the_compile_refuses_a_name_its_code_does_not_give(cache, tmp_path):
+    assert mjb.name(_inputs()) is not None  # (the check compares two names: the code's own is known here)
     with pytest.raises(SystemExit, match="code changed"):
         pm.build(_inputs(), str(tmp_path / "x"), "a name of other code")
     assert not list(tmp_path.glob("x*"))
+
+
+def test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest(cache):
+    i = _inputs()
+    mjb.compiled(i)
+    n = mjb.name(i)
+    old = time.time() - 40 * 86400
+    for stale in ("aaaa.json", "aaaa.mjb", "bbbb.mjb", "cccc.mjb.123.tmp"):  # an old set, a binary without its json, a temporary
+        (cache / stale).write_bytes(b"x")
+        os.utime(cache / stale, (old, old))
+    assert mjb.gc() == 1
+    assert sorted(p.name for p in cache.iterdir() if not p.name.endswith(".lock")) == sorted([f"{n}.json", f"{n}.mjb", f"{n}.vis.mjb"])
+
+
+def test_a_plant_reads_its_visual_model_after_the_cache_dropped_it(cache):
+    c = mjb.compiled(_inputs())
+    assert c.visual is not None
+    vis = Visual(c.visual)
+    c.visual.unlink()  # gc dropped the set while the plant had not cast its first ray
+    m, _ = vis.at(mujoco.MjData(c.m))
+    assert m.ngeom > 0

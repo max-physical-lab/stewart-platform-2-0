@@ -19,6 +19,7 @@ geom does not depend on the others (tests/test_visual.py)."""
 from __future__ import annotations
 
 from functools import cache
+from typing import BinaryIO
 from pathlib import Path
 
 import mujoco
@@ -73,19 +74,29 @@ class Visual:
     clear: np.ndarray  # per geom: see-through (alpha < 1); set by the load
 
     def __init__(self, path: Path):
+        """The binary is opened now and read on the first ray: a set the cache drops meanwhile (plant/mjb.py gc) stays readable."""
         self.path, self.m, self.d = path, None, None
+        self._file: BinaryIO | None = open(path, "rb")  # held open until the first ray reads it (closed then, or with this object)
 
     def _load(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
         m, d = self.m, self.d
         if m is None or d is None:
-            m = self.m = mujoco.MjModel.from_binary_path(str(self.path))
+            f = self._file if self._file is not None else open(self.path, "rb")  # (closed right below)
+            try:
+                m = self.m = mujoco.MjModel.from_binary_path(f"/dev/fd/{f.fileno()}")  # (the open file, whatever its path now names)
+            finally:
+                f.close()
+                self._file = None
             d = self.d = mujoco.MjData(m)
             self.clear = m.geom_rgba[:, 3] < 1
         return m, d
 
     def __getstate__(self) -> dict:
-        """A pickled plant carries the binary's path; its copy loads the model on its own first ray."""
-        return {"path": self.path, "m": None, "d": None}
+        """A pickled plant carries the binary's path; its copy opens it and loads the model on its own first ray."""
+        return {"path": self.path}
+
+    def __setstate__(self, state: dict) -> None:
+        self.__init__(state["path"])
 
     def at(self, d: mujoco.MjData) -> tuple[mujoco.MjModel, mujoco.MjData]:
         """(model, data) with every body where `d`'s qpos puts it (d's own kinematics: current)."""

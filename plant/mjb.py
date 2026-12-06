@@ -21,6 +21,7 @@ import atexit
 import fcntl
 import hashlib
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -40,6 +41,7 @@ GC_DAYS = 30.0  # a set not loaded for this long is dropped at the next compile
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
 _PRIVATE: list[str] = []
+_LOG = logging.getLogger("plant.mjb")
 
 
 def cache_dir() -> Path:
@@ -89,8 +91,10 @@ def compiled(inputs: dict) -> Compiled:
     out = _private(inputs) if n is None else cache_dir() / n
     try:
         return _load(out)
-    except (OSError, ValueError, KeyError):  # (none there, half there, or not loading: compiled again)
+    except FileNotFoundError:  # (not there, or half there: compiled below)
         pass
+    except (OSError, ValueError, KeyError) as e:  # there and not loading: compiled again, once, saying why
+        _LOG.warning("plant/mjb.py: %s does not load (%s): compiling it again", out.name, e)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(str(out) + ".lock", "w") as lock:  # one compile per model at a time, across processes
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -101,7 +105,7 @@ def compiled(inputs: dict) -> Compiled:
         _build(inputs, out, n)
     if n is not None:
         gc(GC_DAYS)
-    return _load(out)
+    return _load(out)  # (a fresh set that does not load raises here: no compile loop)
 
 
 def _load(out: Path) -> Compiled:
@@ -138,15 +142,26 @@ def _build(inputs: dict, out: Path, n: str | None) -> None:
 
 
 def gc(days: float = GC_DAYS) -> int:
-    """Drop the models not loaded for `days`; -> how many."""
-    gone, cutoff = 0, time.time() - days * 86400
-    for meta in cache_dir().glob("*.json"):
-        if meta.stat().st_mtime < cutoff:
-            base = meta.with_suffix("")
-            _drop(base)
-            Path(str(base) + ".lock").unlink(missing_ok=True)
+    """Drop the models not loaded for `days`, and what a killed compile left (a binary without its json, a temporary) a day old;
+    -> how many sets. A plant keeps its visual binary open (plant/visual.py Visual), so a set dropped under it stays readable to it;
+    the lock files stay (empty; removing one another process holds would split the lock)."""
+    gone, now = 0, time.time()
+    d = cache_dir()
+    for meta in d.glob("*.json"):
+        if _older(meta, now - days * 86400):
+            _drop(meta.with_suffix(""))
             gone += 1
+    for f in [*d.glob("*.tmp"), *d.glob("*.mjb")]:
+        if _older(f, now - 86400) and (f.suffix == ".tmp" or not (f.parent / (f.name.split(".")[0] + ".json")).exists()):
+            f.unlink(missing_ok=True)
     return gone
+
+
+def _older(f: Path, cutoff: float) -> bool:
+    try:
+        return f.stat().st_mtime < cutoff
+    except FileNotFoundError:  # (another process dropped it meanwhile)
+        return False
 
 
 if __name__ == "__main__":

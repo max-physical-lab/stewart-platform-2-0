@@ -3,6 +3,8 @@ and `build`, the session made from a machine spec (the calibration gate, the lin
 
 from __future__ import annotations
 
+import logging
+
 from typing import Any
 
 from hwc.serve.gate import Gate
@@ -10,6 +12,7 @@ from hwc.serve.gate import Gate
 from host.session import machsel
 from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
 from host.contract import verbs
+from host import jsonlog
 from host.base import heap, progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict
@@ -23,6 +26,8 @@ from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
 from hw.servo import load
+
+_LOG = logging.getLogger("host.served.realbuild")
 
 
 class RealGate(Gate):
@@ -106,6 +111,18 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
     return live
 
 
+def _settle() -> None:
+    """The server's heap frozen, warm, before this process's first session, present or absent (host/base/heap.py). Stale assets (the motion
+    space refuses: SpaceError) freeze it cold: an absent hub is still served, and a present one's open refuses with the same SpaceError."""
+    from space.runtime import SpaceError  # lazy: defers coal/numba
+
+    try:
+        heap.settle(shared)
+    except SpaceError as e:
+        jsonlog.event(_LOG, logging.WARNING, "heap_cold", f"realbuild: the heap is frozen without its warm-up: {e}")
+        heap.settle()
+
+
 def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
@@ -115,7 +132,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
 
     from .reallive import RealLive  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
 
-    heap.settle(shared)  # the server's heap frozen, warm, before this process's first session, present or absent (host/base/heap.py)
+    _settle()
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)

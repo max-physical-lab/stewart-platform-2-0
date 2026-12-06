@@ -24,6 +24,12 @@ import numpy as np
 
 from hw.ball import Ball
 from hw.params import HOLD_SOLIMP, HOLD_SOLREF
+from plant import mjb
+from plant.ballbody import add_ball
+from plant.ballworld import add_world
+from plant.identified import overlay
+from plant.loads import add_load
+from plant import visual
 
 
 def inputs(xml: Path, dt: float, drive: dict, ball: Ball | None, rig: dict | None) -> dict:
@@ -47,11 +53,6 @@ def _plain(o):
 
 def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
     """(physics, visual) specs for `inputs` (visual: None when the XML has no visual meshes)."""
-    from plant.ballbody import add_ball  # lazy: plant/plant.py's import graph, not this module's importers'
-    from plant.ballworld import add_world
-    from plant.identified import overlay
-    from plant.loads import add_load
-    from plant.visual import split
 
     spec = mujoco.MjSpec.from_file(i["xml"])
     spec.option.timestep = i["dt"]
@@ -71,7 +72,7 @@ def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
         add_ball(spec, Ball(**i["ball"]))
         add_world(spec)  # the parts and the table it can hit
     add_load(spec)
-    vis = split(spec)  # the CAD's shapes: the camera's alone, a model of their own
+    vis = visual.split(spec)  # the CAD's shapes: the camera's alone, a model of their own
     return spec, vis
 
 
@@ -79,8 +80,6 @@ def build(i: dict, out: str, name: str | None) -> None:
     """Compile `inputs` and write `out` + .mjb, .vis.mjb (a visual model) and .json, each through a temporary file of this process and a
     rename, the json last: it marks a complete set and records whether it has a visual model. `name`: the name the caller gave the model
     (plant/mjb.py); this process's own must match it, so a source that changed between the two is refused, not cached under the old name."""
-    from plant import mjb
-    from plant.visual import world_lowest
 
     if name is not None and mjb.name(i) != name:
         sys.exit("plant/model.py: the code changed since the model was named: not compiled")
@@ -89,19 +88,18 @@ def build(i: dict, out: str, name: str | None) -> None:
     _save(spec.compile(), out + ".mjb")
     if vis is not None:
         _save(vis.compile(), out + ".vis.mjb")
-    meta = {"visual": vis is not None, "lowest": world_lowest(Path(i["xml"])) if vis is not None else None}
+    meta = {"visual": vis is not None, "lowest": visual.world_lowest(Path(i["xml"])) if vis is not None else None}
     _write(out + ".json", json.dumps(meta).encode())
 
 
 def _save(m: mujoco.MjModel, path: str) -> None:
     """mj_saveModel to `path`, checked: MuJoCo only warns when it cannot write (12-06: it returned None, no file)."""
-    size = mujoco.mj_sizeModel(m)
-    buf = np.empty(size, np.uint8)
+    buf = np.zeros(mujoco.mj_sizeModel(m), np.uint8)  # (the same bytes as mj_saveModel to a file: checked 12-06)
     mujoco.mj_saveModel(m, None, buf)
-    _write(path, buf.tobytes())
+    _write(path, memoryview(buf))
 
 
-def _write(path: str, data: bytes) -> None:
+def _write(path: str, data: bytes | memoryview) -> None:
     tmp = f"{path}.{os.getpid()}.tmp"
     with open(tmp, "wb") as f:
         f.write(data)

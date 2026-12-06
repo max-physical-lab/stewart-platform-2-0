@@ -7,6 +7,7 @@ SpaceError out of the open ending the thread. Pure: the open and the session are
 
 from __future__ import annotations
 
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -136,3 +137,24 @@ def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch
     r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
     assert stopped == [1] and machine.why == "motor power off"  # one try, its failure not written over the new session's reason
+
+
+def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(monkeypatch):
+    machine = AbsentMachine("no USB device", "no_board", [])
+    adopted, closed = [], []
+
+    def adopt(session, spec, token):
+        adopted.append(session)
+        if len(adopted) == 1:
+            raise RuntimeError("the swap failed before installing (test)")  # live.session stays the absent one
+        live.session = session
+
+    live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, retry_pending_release=lambda: None, adopt=adopt, swap=threading.Lock())
+    clock = [0.0]
+    monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    monkeypatch.setattr(relink_mod.Session, "opened", lambda spec, opening: SimpleNamespace(close=lambda: closed.append(1)))
+    r = Relink(live, SPEC)
+    r.halt = Halt(9, clock)  # type: ignore[assignment]  # (a recorder in the Event's place)
+    r.run()
+    assert len(adopted) == 2 and closed == [1] and live.session is adopted[1]  # the failed one closed, the second adopted
