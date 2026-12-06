@@ -99,6 +99,7 @@ class Session:
         geom = calgeom.geom_of(rig) if rig is not None else None
         real = spec.kind == "real"  # (an emulator holds the identity wiring, not this file: its journal is not the emulator's to settle)
         r = w = None  # the camera pipe's ends (emu): the read end is the host's, the write end the emulator's
+        twin = None  # (Plant, Safety): its Safety's wall is a process, closed by whoever ends this open (#398)
         try:
             log.add("session", machine=str(spec), scale=scale, rate=rate, camera=camera)
             twin = twin_of(ball) if prepare else None  # (before the link opens: the G474 faults a host that is silent for 250 ms)
@@ -111,10 +112,12 @@ class Session:
             machine, emulator = machsel.open_machine(spec, calib, clock, log, emu, link_timeout, adopt)
             if emulator is not None:  # its wiring, turns and zero error are the emulator's (where its cranks landed), not the store's: the host
                 calib = emulator.calib  # kept the store's zero (0) and saw a cold emulator 10.5 mm, 4° off its landing, against its stops (11-30)
-        except BaseException:
+        except BaseException:  # (the port held by another process, a refused handshake: what this open built before the machine is let go here)
             log.close()
             if r is not None:
                 os.close(r)
+            if twin is not None:  # (its wall's process, left to the garbage collector, died on EOF each failed try: #398)
+                twin[1].close()
             raise
         finally:
             if w is not None:
