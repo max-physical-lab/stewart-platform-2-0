@@ -81,7 +81,9 @@ class BallKF:
         return len(self._z)
 
     def fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        return self._fq(dt)
+        """Return copies of (F, g, Q) for step `dt` so callers cannot alias the filter's internal buffers."""
+        F, g, Q = self._fq(dt)
+        return F.copy(), g.copy(), Q.copy()
 
     def noise_var(self) -> float:
         return self._noise_var()

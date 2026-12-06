@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.link import wire
+from host.link.calmodel import IDENTITY
 from host.emu.emulator import USB_ONE_WAY, Emulator
 from host.link.linkcore import DEAF_FRAMES, DEAF_STALL, LinkCore
 from host.link.linkio import AHEAD
@@ -30,11 +31,10 @@ class Log:
 def core(sent, world=None) -> Any:
     """A LinkCore's deaf check alone: the TARGETs written at link times `sent`; `world` is what the clock publishes (a callable of
     the link time, or None: a real machine, every TARGET owed)."""
-    c: Any = object.__new__(LinkCore)
-    c.tgt_last, c.tgt_changed, c.tgt_changed_g = -1, -math.inf, math.nan
-    c.up_least, c.up_g = math.nan, math.nan
-    c.deaf, c.trouble, c.log, c.sent_times = False, None, Log(), deque(sent, maxlen=512)
-    c.clock = SimpleNamespace(world_link=(lambda: None) if world is None else world)
+    clock: Any = SimpleNamespace(world_link=(lambda: None) if world is None else world)
+    log: Any = Log()
+    c: Any = LinkCore(lambda: (_ for _ in ()).throw(AssertionError("no pipe")), IDENTITY, clock, log, link_timeout=0.5)
+    c.sent_times = deque(sent, maxlen=512)
     return c
 
 

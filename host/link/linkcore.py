@@ -35,7 +35,7 @@ REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-t
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)
-DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
+DRAIN = 64  # reads one `pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
@@ -171,7 +171,7 @@ class LinkCore:
     def drop_pipe(self) -> None:
         """Let the pipe go. Under the write lock: a write in flight (the tick's TARGET, the stop worker's G474 stop) finishes or fails
         first, so the port is never closed under it (#273: pyserial then raised a TypeError from select on a None fd). A write holds the
-        lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (_write)."""
+        lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (`write`)."""
         with self.wlock:
             tp, self.tp = self.tp, None
             if tp is not None:

@@ -474,8 +474,8 @@ class Host:
 
     @property
     def last_fk(self) -> np.ndarray:
-        """The last FK pose used as the next solve's initial guess."""
-        return self._fk
+        """Copy of the last FK pose used as the next solve's initial guess."""
+        return self._fk.copy()
 
     @property
     def last_seen(self) -> dict | None:

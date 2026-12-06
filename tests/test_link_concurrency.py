@@ -16,7 +16,7 @@ from host.machine.realmachine import RealMachine
 
 
 class _LiveStatusTransport(Transport):
-    """Streams valid STATUS frames with cycling acks so _pump/_on exercises rtt.fields() key inserts and reconnects."""
+    """Streams valid STATUS frames with cycling acks so pump/on_frame exercises rtt.fields() key inserts and reconnects."""
 
     def __init__(self, cfg_crc: int, clock: Clock, drop_after: int | None = None, hold_tgt: bool = False):
         self.cfg_crc = cfg_crc

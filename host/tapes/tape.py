@@ -113,10 +113,12 @@ class RunWriter:
 
     @property
     def fh(self):
+        """Underlying output stream owned by the `run-writer` thread."""
         return self._fh
 
     @fh.setter
     def fh(self, value) -> None:
+        """Replace the output stream; only safe before any lines are queued onto `run-writer` (fault-injection hook)."""
         self._fh = value
 
     def emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
