@@ -100,7 +100,8 @@ def test_a_failed_compile_says_why(cache, monkeypatch):
         mjb.compiled(i)
 
 
-def test_a_set_that_does_not_load_is_built_again(cache):
+def test_a_set_that_does_not_load_is_built_again(cache, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # (MuJoCo logs the torn binary to MUJOCO_LOG.TXT in the working directory)
     i = _inputs()
     c = mjb.compiled(i)
     assert c.visual is not None
