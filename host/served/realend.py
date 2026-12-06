@@ -26,6 +26,7 @@ class SessionEnd:
     def __init__(self, owner: Any, fatal_exit: Callable[[], Callable[[], None] | None]) -> None:
         self.o = owner
         self._fatal_exit = fatal_exit
+        self._die_lock = threading.Lock()  # leaf lock: guarantees at-most-once fatal emission and shutdown spawn (N4)
 
     def cancel_jobs(self) -> None:
         """A Stop's cancel of the calibration work under way (StopAdmission.run_stop: on its own thread, after the token is given back): the
@@ -54,9 +55,10 @@ class SessionEnd:
 
     def die(self, message: str) -> None:
         """The session is over: told fatally, the other threads stopped, the machine braked and let go now (the hub's stop() finds it done)."""
-        if self.o.fatal:
-            return
-        self.o.fatal = True
+        with self._die_lock:
+            if self.o.fatal:
+                return
+            self.o.fatal = True
         jsonlog.event(_LOG, logging.CRITICAL, "fatal", f"fatal: {message}")  # (the server's log, launchd's: the pages' sockets close at the fatal, and so does the process)
         # `fatal` first: the hub closes every page's socket at a message with fatal: true (hwc.serve.app _broadcast), so what follows it is lost
         self.o._out({"type": "fatal", "why": message})  # (the server exits once the drives are told stop; launchd restarts it)
