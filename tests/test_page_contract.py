@@ -114,7 +114,7 @@ def test_a_running_script_frame_matches_the_schema(session):
     assert live.command({"type": "power", "action": "enable"}, 7) is True  # a script runs on enabled drives
     stall = Stall()
     while (state := live.session.machine.status().state) != "on":  # the live machine starts cold: Enable is answered before the drives are on
-        stall.tick(state, "the drives did not come on")  # keyed on the state: frames keep arriving whether or not the drives come on
+        stall.tick(state, f"the drives did not come on (stuck at {state!r}; hold: {live.session.machine.hold_enable!r})")  # keyed on the state: frames keep arriving whether or not the drives come on
         time.sleep(0.05)
     assert live.command({"type": "script", "name": "wave"}, 7) is True
     checked, running, idx = 0, False, since

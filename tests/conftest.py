@@ -69,8 +69,9 @@ def _raise_fd_limit() -> None:
 
 
 def _isolate_state(config) -> None:
-    """The run's state dir (core/paths.py state_dir: calibration, last pose, tapes, runs, outputs) is a fresh empty directory, shared by its
-    xdist workers (they inherit the environment) and removed at the end: never a checkout's design/out nor a machine's state. A stale
+    """The run's state dir (core/paths.py state_dir: calibration, last pose, tapes, runs, outputs) is a fresh empty directory, removed at the
+    end: never a checkout's design/out nor a machine's state. Each xdist worker takes a directory of its own inside it (`_worker_state`):
+    two workers' sessions sharing one whole-turn reference held each other's Enable (turn_doubt: no last_q). A stale
     calibration file in oscar's checkout state dir (a bench copy from 11-30) was read as the session's calibration and failed
     test_real_camera_fault_emu in the full suite, where felix's clean snapshot passed. A test that needs its own sets SP2_STATE_DIR itself."""
     import tempfile
@@ -80,6 +81,13 @@ def _isolate_state(config) -> None:
     config.add_cleanup(lambda: shutil.rmtree(state, ignore_errors=True))
 
 
+def _worker_state(worker: str) -> None:
+    """An xdist worker's own state dir, inside the run's (inherited from the controller, removed with it)."""
+    state = os.path.join(os.environ["SP2_STATE_DIR"], worker)
+    os.makedirs(state, exist_ok=True)
+    os.environ["SP2_STATE_DIR"] = state
+
+
 def pytest_configure(config) -> None:
     """The open-file limit raised (_raise_fd_limit), in every process. The plant's numba kernels compiled once, here, before any xdist
     worker starts (each then reads the cache): a cold compile inside a timed test (a server's first steps) is a minute on a loaded
@@ -87,7 +95,9 @@ def pytest_configure(config) -> None:
     (the cache is shared by every checkout, source/jitdir.py): warm() on a warm cache still built a
     plant (13 s at load 40) on every pytest call."""
     _raise_fd_limit()
-    if not hasattr(config, "workerinput"):  # the controller, or a run without workers
+    if hasattr(config, "workerinput"):
+        _worker_state(config.workerinput["workerid"])
+    else:  # the controller, or a run without workers
         _isolate_state(config)
         from tests.kernwarm import ensure
 
