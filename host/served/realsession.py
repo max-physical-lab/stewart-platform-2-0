@@ -105,12 +105,7 @@ class Session:
         # built, its close owns the machine, the emulator, the clock and the twin.
         unread: list[int] = []  # the camera pipe's read end until the sensor takes it
         with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
-            shared = shared_clock() if spec.kind == "emu" else None  # (emu: the emulator reads its file; sim.pause / sim.timescale set it)
-            if shared is not None:  # (the file exists from here: a Clock that refuses its scale still leaves it to remove)
-                parts.callback(_quietly, _unlink, shared)
-            clock = Clock(scale, shared)
-            if shared is not None:
-                parts.callback(_quietly, clock.detach)  # (before the unlink: the mapping, then the file)
+            clock = _clock(scale, spec.kind == "emu", parts)
             log = EventLog(log_path, clock, raw=log_path is not None)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)
@@ -387,6 +382,18 @@ def _close_all(fds: list[int]) -> None:
     for fd in fds:
         with contextlib.suppress(OSError):
             os.close(fd)
+
+
+def _clock(scale: float, shared: bool, undo: contextlib.ExitStack) -> Clock:
+    """The session's clock; `shared` (emu): in a file of its own, which the emulator reads and sim.pause / sim.timescale set. Its undo is
+    registered from the file's creation (a Clock that refuses its scale still leaves the file to remove): the mapping, then the file."""
+    path = shared_clock() if shared else None
+    if path is not None:
+        undo.callback(_quietly, _unlink, path)
+    clock = Clock(scale, path)
+    if path is not None:
+        undo.callback(_quietly, clock.detach)
+    return clock
 
 
 def _unlink(path: str) -> None:
