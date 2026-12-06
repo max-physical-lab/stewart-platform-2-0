@@ -10,10 +10,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from host.routines.generators.shape import check_ramp, fade
 from host.routines.model import AXES
 from host.routines.schema import Param
 from host.rules.scriptmath import Script
-from host.session.scriptgen import check_ramp, fade
 
 NAME, VERSION = "sweep", 1
 DOC = "Swept (or fixed-frequency) sines per axis; components on one axis add"

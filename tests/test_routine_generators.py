@@ -122,7 +122,7 @@ def test_a_sweep_with_the_same_frequency_at_both_ends_is_the_plain_sine():
     for law in ("linear", "log"):
         r = sweep([row(f0=2.0, f1=2.0, law=law, phase=30.0)]).routine
         t = np.arange(r.n) * r.dt_us / 1e6
-        from host.session.scriptgen import fade
+        from host.routines.generators.shape import fade
 
         want = 5.0 * np.sin(2 * np.pi * 2.0 * t + np.radians(30.0)) * np.array([fade(x, 4.0, 0.5) for x in t])
         assert np.abs(r.offsets[:, 2] - want).max() < 1e-5 and not r.offsets[:, [0, 1, 3, 4, 5]].any()
@@ -233,7 +233,7 @@ def test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists():
 
 
 def test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routine():
-    from host.session.scriptgen import brown
+    from host.routines.generators.brown import brown
 
     c = C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0})
     ideal = brown(2.0, 0.5, 10.0, 3, 1.0)

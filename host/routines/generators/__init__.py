@@ -15,9 +15,9 @@ the stored format do not know generators by name, and tests/test_routine_generat
 from __future__ import annotations
 
 from host.routines import schema
-from host.routines.generators import brown, sweep, waypoints
+from host.routines.generators import brown, excite, sweep, waypoints, wave
 
-GENERATORS = {g.NAME: g for g in (sweep, waypoints, brown)}
+GENERATORS = {g.NAME: g for g in (sweep, waypoints, brown, wave, excite)}
 
 
 def catalogue() -> list[dict]:

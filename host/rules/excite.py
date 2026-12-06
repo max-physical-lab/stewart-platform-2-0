@@ -1,7 +1,7 @@
 """The excite stream (docs/bringup.md §3), a pose about home: a multisine 2–79 Hz for the linear gains and delay, then big
 heave and roll squares at periods incommensurate with the reads' rhythm (each step is seen at a new phase), which drive the
 drive to its speed and torque ceilings, then small squares that ring at the loop's own frequency (what puts kv in reach).
-The host streams it as a script (host/session/scripts.py excite); ident/servo.py fits the drives to what it recorded."""
+The host plays its multisine as the `excite` routine generator (host/routines/generators/excite.py); ident/servo.py fits the drives to what it recorded."""
 
 from __future__ import annotations
 
@@ -54,3 +54,9 @@ def _excite(t: float, h: np.ndarray) -> np.ndarray:
         return h + f * d
     z, r, pz, pr = BIG if t < T_BIG else SMALL
     return h + np.array([0, 0, z * square(t, pz), r * square(t, pr), 0, 0])
+
+
+def offset(t: float) -> np.ndarray:
+    """The stream's pose about home (mm, deg) at `t` s: what `excite` adds to home at scale 1, free of the built motion space's home (the stream is
+    home plus this; host/routines/generators/excite.py plays it as a routine, whose rows are offsets)."""
+    return _excite(t, np.zeros(6))

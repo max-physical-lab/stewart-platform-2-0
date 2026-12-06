@@ -37,7 +37,7 @@ from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 from . import routinerun
 from host.rules.scriptmath import Script
-from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
+from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/session/scripts.py REGISTRY)
 LIMIT = CERTIFY_S  # s a certification call's worker may say nothing (worker.CallFuture.answer): its walk tells its progress, so only a stuck one is cut, however long the walk (#416)
@@ -66,7 +66,7 @@ def params(name: str, msg: dict) -> dict:
     host's ceiling, excite's default); ValueError: unknown, not numbers."""
     if name not in REGISTRY:
         raise ValueError(f"script {name!r}: one of {list(REGISTRY)}")
-    out = {k: msg.get(k, v) for k, v in {**_REGISTRY[name].defaults, "vmax": 0.0 if name == "excite" else VMAX}.items()}
+    out = {k: msg.get(k, v) for k, v in {**_REGISTRY[name].defaults, "vmax": 0.0}.items()}
     for k, v in out.items():
         vs = v if k == "amp" and isinstance(v, list) and len(v) == 6 else [v]
         if any(isinstance(x, bool) or not isinstance(x, (int, float)) for x in vs):
