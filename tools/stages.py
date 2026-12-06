@@ -36,7 +36,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
-from core import durable
 
 OUT = ROOT / "design" / "out" / "stages"
 STALLED_RC = 124
@@ -46,6 +45,7 @@ PUMP_JOIN_S = 5  # how long the pumps are waited for once the stage's group is d
 
 from core.proc import group_alive, kill_group, leader_start
 from jobreg import _now, duplicates, jobs_table, register  # beside this file: tools/ is not a package
+from stage_status import Status, _slug, _write_status  # the status file (tools/stage_status.py)
 import jobrec
 import estimate
 import estimate_history
@@ -106,38 +106,6 @@ def _hms(s: str) -> float:
     for part in rest.split(":"):
         sec = sec * 60 + float(part)
     return sec + (float(days) * 86400 if days else 0.0)
-
-
-def provenance() -> dict:
-    def git(*a):
-        return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
-
-    return {"commit": git("rev-parse", "--short", "HEAD"), "dirty": bool(git("status", "--porcelain"))}
-
-
-class Status:
-    def __init__(self, name: str, cmds: list[str], out: Path):
-        self.path = out / "status.json"
-        self.data = {
-            "name": name,
-            "pid": os.getpid(),
-            "state": "running",
-            "started": _now(),
-            **provenance(),
-            "stages": [{"n": i + 1, "cmd": c, "state": "pending", "log": f"{i + 1:02d}-{_slug(c)}.log"} for i, c in enumerate(cmds)],
-        }
-
-    def save(self) -> None:
-        self.data["heartbeat"] = _now()  # (the jobs table reads its age: a runner whose tick stopped is not making progress)
-        _write_status(self.path, self.data)
-
-
-def _write_status(path: Path, data: dict) -> None:
-    durable.replace_file(path, json.dumps(data, indent=1).encode(), fullsync=False)  # (a reader never sees half of it)
-
-
-def _slug(cmd: str) -> str:
-    return "".join(c if c.isalnum() else "-" for c in cmd.replace("uv run python -m ", "").replace("npm run ", ""))[:40].strip("-")
 
 
 def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Path = ROOT) -> int:

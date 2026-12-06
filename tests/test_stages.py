@@ -81,7 +81,7 @@ def test_the_assets_pipeline_is_the_old_chain_stage_for_stage():
 
 
 def test_the_same_job_already_running_at_the_same_commit_is_refused_and_listed(tmp_path, capsys):
-    jobreg.register("x", "echo hi", tmp_path, tmp_path, {"commit": stages.provenance()["commit"]})  # (this process stands for it)
+    jobreg.register("x", "echo hi", tmp_path, tmp_path, {"commit": sys.modules["stage_status"].provenance()["commit"]})  # (this process stands for it)
     me = jobreg.REG / f"{os.getpid()}.json"
     rec = json.loads(me.read_text())
     rec["pid"] = os.getppid()  # a live pid that is not the runner's
@@ -123,15 +123,17 @@ def test_a_caller_that_merges_stdout_and_stderr_sees_the_jobs_own_order(tmp_path
     """Our fd 1 and fd 2 are one pipe (the caller ran 2>&1): the job's two streams share it, so its write order is exact."""
     n = 300
     cmd = f'i=1; while [ $i -le {n} ]; do echo "out $i"; echo "err $i" >&2; i=$((i+1)); done'
-    child = ("import importlib.util, sys\n"
-             "from pathlib import Path\n"
-             f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
-             "m = importlib.util.module_from_spec(spec)\n"
-             "sys.modules['stages'] = m\n"
-             "spec.loader.exec_module(m)\n"
-             f"out = Path({str(tmp_path)!r})\n"
-             f"st = m.Status('t', [{cmd!r}], out)\n"
-             "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n")
+    child = (
+        "import importlib.util, sys\n"
+        "from pathlib import Path\n"
+        f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
+        "m = importlib.util.module_from_spec(spec)\n"
+        "sys.modules['stages'] = m\n"
+        "spec.loader.exec_module(m)\n"
+        f"out = Path({str(tmp_path)!r})\n"
+        f"st = m.Status('t', [{cmd!r}], out)\n"
+        "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n"
+    )
     r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=120)
     assert r.returncode == 0
     assert r.stdout.splitlines() == [f"{k} {i}" for i in range(1, n + 1) for k in ("out", "err")]
@@ -162,7 +164,7 @@ def test_a_log_that_cannot_be_written_does_not_block_the_job_and_fails_the_stage
     monkeypatch.setattr(stages, "open", lambda path, mode: FullDisk(real_open(path, mode)), raising=False)
     marker = tmp_path / "done.marker"
     line = "padding " * 10
-    cmd = f"i=0; while [ $i -lt 3000 ]; do echo \"line $i {line}\"; i=$((i+1)); done; touch {marker}"  # (> 64 KB: a blocked job stops here)
+    cmd = f'i=0; while [ $i -lt 3000 ]; do echo "line $i {line}"; i=$((i+1)); done; touch {marker}'  # (> 64 KB: a blocked job stops here)
     rc = stages.run("t", [cmd], tmp_path, tick=0.2, stall_min=0.03, ident="x")  # (a blocked job is killed as stalled, rc 124)
     d = status(tmp_path)
     assert marker.exists() and rc == stages.LOG_RC and rc != stages.STALLED_RC
@@ -172,9 +174,13 @@ def test_a_log_that_cannot_be_written_does_not_block_the_job_and_fails_the_stage
 
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
     root = Path(__file__).resolve().parent.parent
-    r = subprocess.run(["uv", "run", "--no-project", "python", str(root / "tools" / "stages.py"), "exec", "--", "echo", "hi there"],
-                       capture_output=True, text=True, cwd=root,  # (uv warns on stderr that --frozen/--no-sync mean nothing with --no-project)
-                       env={**{k: v for k, v in os.environ.items() if k not in ("UV_FROZEN", "UV_NO_SYNC")}, "SP2_STAGED": "1"})
+    r = subprocess.run(
+        ["uv", "run", "--no-project", "python", str(root / "tools" / "stages.py"), "exec", "--", "echo", "hi there"],
+        capture_output=True,
+        text=True,
+        cwd=root,  # (uv warns on stderr that --frozen/--no-sync mean nothing with --no-project)
+        env={**{k: v for k, v in os.environ.items() if k not in ("UV_FROZEN", "UV_NO_SYNC")}, "SP2_STAGED": "1"},
+    )
     assert r.returncode == 0 and r.stdout == "hi there\n" and r.stderr == ""
 
 
@@ -187,9 +193,11 @@ def test_a_finished_stage_leaves_no_process_of_its_group_behind(tmp_path):
 def test_a_sigkilled_runner_leaves_its_stage_group_and_the_next_run_reaps_it(tmp_path, monkeypatch):
     monkeypatch.setattr(stages, "OUT", tmp_path)  # (reap looks under OUT: the records of this test live there)
     out = tmp_path / "o"
-    code = (f"import sys, pathlib; sys.path.insert(0, {str(TOOLS)!r}); import stages, jobreg\n"
-            f"jobreg.REG = pathlib.Path({str(tmp_path / 'reg-runner')!r})\n"
-            f"stages.run('t', ['sleep 60 & sleep 60'], pathlib.Path({str(out)!r}), tick=0.2)\n")
+    code = (
+        f"import sys, pathlib; sys.path.insert(0, {str(TOOLS)!r}); import stages, jobreg\n"
+        f"jobreg.REG = pathlib.Path({str(tmp_path / 'reg-runner')!r})\n"
+        f"stages.run('t', ['sleep 60 & sleep 60'], pathlib.Path({str(out)!r}), tick=0.2)\n"
+    )
     runner = subprocess.Popen([sys.executable, "-c", code])
     try:
         end = time.monotonic() + 20
@@ -215,8 +223,16 @@ def test_a_group_whose_leader_is_not_the_recorded_process_is_left_alone(tmp_path
     out.mkdir()
     sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
     try:
-        (out / "status.json").write_text(json.dumps({"name": "t", "pid": 999999, "state": "running", "stages": [
-            {"n": 1, "cmd": "sleep 30", "state": "running", "pgid": sleeper.pid, "leader_started": "a start time that is not this one"}]}))
+        (out / "status.json").write_text(
+            json.dumps(
+                {
+                    "name": "t",
+                    "pid": 999999,
+                    "state": "running",
+                    "stages": [{"n": 1, "cmd": "sleep 30", "state": "running", "pgid": sleeper.pid, "leader_started": "a start time that is not this one"}],
+                }
+            )
+        )
         assert stages.run("t", ["echo ok"], tmp_path / "o2", tick=0.2) == 0
         assert group_alive(sleeper.pid) and status(out)["stages"][0]["state"] == "running"  # (a reused pid is not ours to kill)
     finally:
@@ -224,22 +240,21 @@ def test_a_group_whose_leader_is_not_the_recorded_process_is_left_alone(tmp_path
         sleeper.wait()
 
 
-_CHILD_HEAD = ("import importlib.util, json, sys\n"
-               "from pathlib import Path\n"
-               f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
-               "m = importlib.util.module_from_spec(spec)\n"
-               "sys.modules['stages'] = m\n"
-               "spec.loader.exec_module(m)\n")
+_CHILD_HEAD = (
+    "import importlib.util, json, sys\n"
+    "from pathlib import Path\n"
+    f"spec = importlib.util.spec_from_file_location('stages', {str(TOOLS / 'stages.py')!r})\n"
+    "m = importlib.util.module_from_spec(spec)\n"
+    "sys.modules['stages'] = m\n"
+    "spec.loader.exec_module(m)\n"
+)
 
 
 def test_a_job_whose_stderr_was_closed_at_start_writes_each_line_to_its_log_once(tmp_path):
     """Finding 4: the log is opened on an fd of 3 or more, so a closed fd 2 cannot become the log (each chunk would be written twice)."""
     cmd = "echo out1; echo err1 >&2; echo out2; echo err2 >&2"
-    child = (_CHILD_HEAD + f"out = Path({str(tmp_path)!r})\n"
-             f"st = m.Status('t', [{cmd!r}], out)\n"
-             "sys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n")
-    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60,
-                       preexec_fn=lambda: os.close(2))
+    child = _CHILD_HEAD + f"out = Path({str(tmp_path)!r})\nst = m.Status('t', [{cmd!r}], out)\nsys.exit(m.run_stage(st, st.data['stages'][0], out, 30, 1800))\n"
+    r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60, preexec_fn=lambda: os.close(2))
     assert r.returncode == 0, r.stdout + r.stderr
     log = (tmp_path / status(tmp_path)["stages"][0]["log"]).read_text()
     assert sorted(log.splitlines()) == ["err1", "err2", "out1", "out2"], log
@@ -249,11 +264,13 @@ def test_a_pipe_held_by_a_detached_process_fails_the_stage_and_the_log_says_it_i
     """Finding 5: a setsid'd child keeps the job's stdout after the group is dead; its late output is not in the log, and the stage says so."""
     late = shlex.join([sys.executable, "-c", "import os, time; os.setsid(); time.sleep(3); print('late', flush=True)"])
     cmd = f"{late} & sleep 1; echo first"  # (the child is detached (setsid) before the job's group is killed at the job's end)
-    child = (_CHILD_HEAD + f"m.PUMP_JOIN_S = 0.5\n"
-             f"out = Path({str(tmp_path)!r})\n"
-             f"st = m.Status('t', [{cmd!r}], out)\n"
-             "rc = m.run_stage(st, st.data['stages'][0], out, 30, 1800)\n"
-             "Path(out, 'result.json').write_text(json.dumps({'rc': rc, 'log_error': st.data['stages'][0].get('log_error')}))\n")
+    child = (
+        _CHILD_HEAD + f"m.PUMP_JOIN_S = 0.5\n"
+        f"out = Path({str(tmp_path)!r})\n"
+        f"st = m.Status('t', [{cmd!r}], out)\n"
+        "rc = m.run_stage(st, st.data['stages'][0], out, 30, 1800)\n"
+        "Path(out, 'result.json').write_text(json.dumps({'rc': rc, 'log_error': st.data['stages'][0].get('log_error')}))\n"
+    )
     r = subprocess.run([sys.executable, "-c", child], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=60)
     assert r.returncode == 0, r.stdout + r.stderr
     result = json.loads((tmp_path / "result.json").read_text())
