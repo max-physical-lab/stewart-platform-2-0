@@ -102,7 +102,7 @@ def test_live_on_restarts_a_stream_whose_thread_has_ended():
     started: list[str] = []
     stream = SimpleNamespace(ended=lambda: True, start=lambda: started.append("start"))
     vc: Any = object.__new__(VisionCal)
-    vc.stream, vc.on = stream, False
+    vc.stream, vc.on, vc.stopping = stream, False, lambda: False  # (a VisionCal not stopped: set_live makes no stream after stop())
     vc.set_live(True)
     assert started == ["start"], "Live on did not restart the dead stream"
     assert vc.on is True

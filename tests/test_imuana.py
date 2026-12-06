@@ -65,7 +65,7 @@ def record(tmp_path_factory):
     holds = []
     for k, a in enumerate(np.arange(0.0, SECS, 10.0)):  # (imusim's holds: the first 2 s of each 10)
         pose = np.array([np.interp(a + 1.0, tf, pf[:, j]) for j in range(6)])
-        holds.append({"k": k, "q": ik.solve(pose).tolist(), "mono": [a + 0.4 - OFF, a + 1.6 - OFF]})
+        holds.append({"k": k, "q": ik.solve(pose).tolist(), "mono0": a + 0.4 - OFF, "mono1": a + 1.6 - OFF})  # (host/analysis/imurec.py: the hold's span)
     (d / "holds.jsonl").write_text("\n".join(map(json.dumps, holds)))
     (d / "header.json").write_text(json.dumps({"store": {}, "range": [1, 1, 2], "cfg": ["ok imu accel=4g gyro=500dps dlpf=2"]}))
     return truth, imuana.analyse(d)

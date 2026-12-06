@@ -48,7 +48,8 @@ class Routine:
     def __post_init__(self):
         s = self.samples
         if not (isinstance(s, np.ndarray) and s.dtype == np.dtype("<i4") and s.ndim == 2 and s.shape[1] == 6):
-            raise RoutineError(f"samples: want an (n, 6) little-endian int32 array, not {getattr(s, 'dtype', type(s))} {getattr(s, 'shape', '')}")
+            got = f"{s.dtype} {s.shape}" if isinstance(s, np.ndarray) else type(s).__name__
+            raise RoutineError(f"samples: want an (n, 6) little-endian int32 array, not {got}")
         if not 2 <= len(s) <= MAX_N:
             raise RoutineError(f"samples: {len(s)} rows, want 2 … {MAX_N}")
         if not _is_int(self.dt_us) or not DT_MIN_US <= self.dt_us <= DT_MAX_US:

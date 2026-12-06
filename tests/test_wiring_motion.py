@@ -184,7 +184,7 @@ def _run(monkeypatch, tmp_path, hub, resid=1.0, analyse_raises=None, sleep=lambd
         return o
 
     monkeypatch.setattr(WM.hc, "Client", hub)
-    monkeypatch.setattr(WM, "_ik", lambda: None)
+    monkeypatch.setattr(WM, "probe_ik", lambda: None)
     monkeypatch.setattr(WM.time, "sleep", sleep)
     monkeypatch.setattr(WM.legmap_pose, "probe_pose", lambda ik, home, s: np.asarray(home, float) + 1.0)
     monkeypatch.setattr(WM.calmarks, "collect_holds", lambda tape, dest: str(dest))
@@ -347,7 +347,7 @@ def test_a_probe_pose_out_of_reach_refuses_before_the_claim(monkeypatch, tmp_pat
 
     monkeypatch.setattr(WM.legmap_pose, "probe_pose", unreachable)
     monkeypatch.setattr(WM.hc, "Client", hub)
-    monkeypatch.setattr(WM, "_ik", lambda: None)
+    monkeypatch.setattr(WM, "probe_ik", lambda: None)
     with pytest.raises(ValueError):
         WM.run("http://fake", tmp_path)
     assert "claim" not in hub.calls and "enable" not in hub.calls

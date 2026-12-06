@@ -232,7 +232,7 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
         if legmap is None:
             return [line("calibration legmap", False, "none", "a legmap in the calibration file", "run the bring-up step that writes it")], REFUSED
         name = f"{TAPE}_{uuid.uuid4().hex[:8]}"
-        probe = legmap_pose.probe_pose(_ik(), HOME, legmap_pose.SIGMA_RAD)  # (before the claim: a pose it cannot reach refuses, nothing moved)
+        probe = legmap_pose.probe_pose(probe_ik(), HOME, legmap_pose.SIGMA_RAD)  # (before the claim: a pose it cannot reach refuses, nothing moved)
         offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
         cl.claim()
         if not cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60.0):
@@ -261,7 +261,7 @@ def _analysed(cl, name: str, out: Path, legmap, rev) -> list[dict]:
     return lines + [line("calibration unchanged", after == rev, f"rev {after}", f"rev {rev}", "the motion tier must write nothing")]
 
 
-def _ik():
+def probe_ik():
     from core.rig import rig_of  # lazy: the served rig
     from kin.crank import CrankIK  # lazy: defers numba
 

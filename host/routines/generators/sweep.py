@@ -33,7 +33,7 @@ SCHEMA = (
 )
 
 
-def _phase_fn(rows: list[dict], secs: float):
+def phase_fn(rows: list[dict], secs: float):
     """phase(t) for t an array: (len(t), rows) radians, each row's own integral of its frequency."""
     f0, f1 = (np.array([r[k] for r in rows], float) for k in ("f0", "f1"))
     log = np.array([r["law"] == "log" for r in rows])
@@ -54,7 +54,7 @@ def _phase_fn(rows: list[dict], secs: float):
 def build(p: dict) -> Script:
     rows, secs, ramp = p["components"], p["secs"], p["ramp"]
     check_ramp(secs, ramp)
-    phase = _phase_fn(rows, secs)
+    phase = phase_fn(rows, secs)
     amp = np.array([r["amp"] for r in rows], float)
     onehot = np.zeros((len(rows), 6))
     onehot[np.arange(len(rows)), [AXES.index(r["axis"]) for r in rows]] = 1.0

@@ -87,10 +87,12 @@ class VisionCal:
 
     def stop(self) -> bool:
         """True when the thread and its stream have ended and the own judge is closed. False: one still runs (said on stderr): it keeps the
-        stream and the judge it uses open, so nothing under a running thread is closed."""
+        judge it uses open, so nothing under a running thread is closed. The stream is told to stop whatever the calibration thread does (it
+        reads no stream): a stream left running past a stuck job would keep ended() False after that job ends, and the judge never closes."""
         self._stop.set()
         self._asked.set()
-        if not join_thread(self._thread, "vision calibration") or not self._end_stream():
+        joined = join_thread(self._thread, "vision calibration")
+        if not self._end_stream() or not joined:
             return False
         if self._own_worker and self._worker is not None:
             self._worker.close()
@@ -113,7 +115,7 @@ class VisionCal:
         """The stream of the camera's rows (host/camera/visionstream.py: each detection paired with the crank at its exposure), running. It
         runs from the hub's start whatever the page's Live: the slip guard judges every row (#374); Live decides only which rows are kept.
         After stop(), nothing: a stream (re)started then would outlive the session it judges."""
-        if self._stop.is_set():
+        if self.stopping():
             return
         if self.stream is None:
             reads = machine_feed(lambda: self.live.session)

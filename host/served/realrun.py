@@ -203,7 +203,7 @@ class RealRunner:
         """A tick whose guard reading passed half the cap: logged (`cmd_step`) with what the host commanded from and the trim's own
         step, so a step the guard stops on names its writer (#384: a still Hold's leg stepped 0.07° after tick gaps, writer unknown)."""
         a = self.accel.a
-        trim = getattr(self.host, "trim", None)
+        trim = self.host.trim
         trim = None if trim is None else np.degrees(np.asarray(trim, float))
         dtrim, self._trim_deg = (None if trim is None or self._trim_deg is None else trim - self._trim_deg), trim
         if a is None or self.log is None or not a.max() > STEP_NOTE * A_LIM:
@@ -217,7 +217,7 @@ class RealRunner:
             dq_deg=np.round(self.accel.dq, 5).tolist(),
             dt_ms=round(self.accel.dt * 1e3, 3),
             dt_prev_ms=round(self.accel.dt_prev * 1e3, 3),
-            path=getattr(self.host, "path", None),
+            path=self.host.path,
             state=self.host.power,
             dtrim_deg=None if dtrim is None else np.round(dtrim, 5).tolist(),
             mode=type(self.host.mode).__name__,

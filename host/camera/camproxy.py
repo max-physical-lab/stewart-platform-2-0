@@ -30,6 +30,11 @@ _cache_lock = threading.Lock()
 _streams = threading.BoundedSemaphore(STREAM_CLIENTS)
 
 
+def streams_free() -> int:
+    """The stream slots not held (STREAM_CLIENTS when no client streams)."""
+    return _streams._value  # (the stdlib semaphore keeps its count private)
+
+
 def _get(path: str, timeout: float = 3.0):
     """(status, body bytes, content type) from camd; raises OSError when camd is not answering."""
     try:

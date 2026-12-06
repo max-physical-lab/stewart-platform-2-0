@@ -70,7 +70,7 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(realscripts.scriptmath, "stretched", lambda s, k: s)
     monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None}))
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
-    monkeypatch.setattr(realscripts, "certified", lambda walks, name, pr, home, rate, rig, watch=None: ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0}))
+    monkeypatch.setattr(realscripts, "certified", lambda walks, name, pr, home, rate, rig, watch=None, samples=None: ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0}))
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said

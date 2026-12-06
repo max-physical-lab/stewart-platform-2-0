@@ -65,7 +65,7 @@ def _work(record_frames: list, live_ref: dict):
         progress(stage, fraction)
         record_frames.append(dict(live_ref["live"].planning.state()))
 
-    def script_check(progress, name, params, home, rate):
+    def script_check(progress, name, params, home, rate, samples=None):
         for k in range(5):
             snap(progress, CHECK_STAGE, k / 4)
         return {"bad": None, "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 0.0}

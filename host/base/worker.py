@@ -50,7 +50,7 @@ import threading
 import time
 import traceback
 from concurrent.futures import Future
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 from hwc.serve.qos import set_class
 
@@ -240,6 +240,14 @@ class _Call:
             self.conn.send(("progress", self.i, (stage, fraction)))
 
 
+@runtime_checkable
+class KeepsCalls(Protocol):
+    """A hosted state that names the methods a cancel mark must not skip while they queue (a recording's files: host/served/certjobs.py
+    Walks). A state without it keeps none."""
+
+    uncancellable: frozenset[str]
+
+
 def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
     module, name = factory.split(":")
     try:
@@ -249,13 +257,14 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
         if (msg := _recv(conn)) is not None:
             conn.send(("ended", msg[0], f"the worker did not start: {why}"))
         return
+    keep = state.uncancellable if isinstance(state, KeepsCalls) else frozenset()
     set_class(qos)
     conn.send(("ready", 0, None))
     while (msg := _recv(conn)) is not None:
         i, method, a = msg
         gate.wait()
         # cancelled while it waited: not started at all (a state names the methods whose work must not be lost, e.g. a recording's files)
-        if cancelled.value >= i and method not in getattr(state, "uncancellable", ()):
+        if cancelled.value >= i and method not in keep:
             conn.send(("refused", i, NOT_STARTED))
             continue
         conn.send(("start", i, None))

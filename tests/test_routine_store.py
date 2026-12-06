@@ -149,13 +149,13 @@ def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_
     (root / "c.routine.json").write_text("{}")
     names = [d["name"] for d in store.listing(root)]
     assert sorted(names) == ["a", "b", "c"]
-    real = store._read_doc
+    real = store.read_doc
 
     def deny(r, name):
         if name == "a":
             raise PermissionError("no")
         return real(r, name)
 
-    monkeypatch.setattr(store, "_read_doc", deny)
+    monkeypatch.setattr(store, "read_doc", deny)
     got = {d["name"]: d for d in store.listing(root)}
     assert "error" in got["a"] and sorted(got) == ["a", "b", "c"]

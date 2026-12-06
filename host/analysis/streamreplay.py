@@ -24,6 +24,8 @@ import numpy as np
 from core import paths
 from host import client as hc
 from host.client.cli import hub_url
+from host.analysis.streamana import arrivals
+from host.tapes import tape
 
 SENDERS = {"drag60": (1 / 60, 0.002, 0.03), "slider30": (1 / 30, 0.004, 0.0)}  # (interval s, send jitter s, share of frames dropped)
 FADE = 0.5  # s: a smooth hand's fade-in from rest
@@ -57,9 +59,6 @@ def sends(sender: str, secs: float, rng) -> np.ndarray:
 
 def from_tape(path: str) -> tuple[np.ndarray, np.ndarray]:
     """(s from the first, absolute targets) of a recording's stream_in events."""
-    from host.analysis.streamana import arrivals
-    from host.tapes import tape
-
     t, _, tgt = arrivals(tape.read(path))
     if not t.size:
         raise SystemExit(f"{path}: no stream_in events (a session recording made while a Stream ran)")

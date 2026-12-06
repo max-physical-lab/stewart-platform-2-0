@@ -78,6 +78,10 @@ EXEMPT = {
     ("host/calrun/rezero.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
     ("host/calrun/zerocheck.py", "_mark"): "marks zeros as verified by a still the vision already took: no leg moves and no zero or current is written, so a Stop has nothing to void",
     (
+        "host/calrun/zerocheck.py",
+        "mark_unsafe",
+    ): "the slip guard marks the zeros unsafe (#374): no leg moves and no zero or current is written; it only makes Enable refuse, so a Stop has nothing to void",
+    (
         "host/calrun/boardcal.py",
         "write_lens",
     ): "the lens fit's section, written by the fit job's child process (caljobs): a Stop kills the job (caljobs.stop, from the Stop run), and no zero or current is written",
@@ -117,6 +121,7 @@ EXEMPT = {
 # The machine-checked reason per exemption (tests/guard_proof.py): the kind, and the proof is the AST fact of that kind. An exemption without
 # a kind here is PENDING: its reason is still a string, and PENDING may only shrink (a new exemption must come with a proof).
 PROVEN = {
+    ("host/calrun/zerocheck.py", "mark_unsafe"): "publish",  # its one caller (SlipGuard.consume) sets the session's refusal under its lock, then writes the marker
     ("host/calrun/calwrites.py", "fold_zero_apply"): "delegates",
     ("host/calrun/caltrim.py", "update_with_retry"): "publish",
     ("host/calrun/calwrites.py", "save_zero"): "publish",  # every caller writes the store outside R and publishes under it (trim, its rollback, Settle.save: #230, #254)
@@ -192,7 +197,7 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ),
     ("host/cal/geomstore.py", "write"): (
         "written by the geometry fit's child process (caljobs FIT_MODULE), which a Stop kills",
-        (("host/cal/geomfit.py", "main", "GS.write(store"), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
+        (("host/cal/geomfit.py", "main", "GS.write("), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
     ),
 }
 

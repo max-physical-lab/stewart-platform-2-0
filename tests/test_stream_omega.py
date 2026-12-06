@@ -3,7 +3,6 @@ the kernel's own update, not restated), StreamFilter.at never steps past H_MAX/Ï
 platform (host/session/streamverb.py) and on the crank-level rig (host/cranklevel/rigverbs.py, rigengine.stream_target), is refused out of
 range before anything changes, is recorded with each arrival and is in the frame's `stream`."""
 
-import threading
 from types import SimpleNamespace
 from typing import Any
 
@@ -115,9 +114,8 @@ def test_a_platform_stream_starts_on_the_omega_it_asked_for(monkeypatch):
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: _filter(OMEGA, start))
     seen = {}
     plant = SimpleNamespace(rig={})
-    session = SimpleNamespace(
-        host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda: None, runner=SimpleNamespace(lock=threading.Lock(), rate=800.0, next=0.0), ready=lambda: (plant, None)
-    )
+    session = session_stub(host=SimpleNamespace(mode=object(), setpoint=since), require_on=lambda: None, ready=lambda: (plant, None))
+    session.runner.rate, session.runner.next = 800.0, 0.0  # (the stream's filter is sized on the runner's rate and starts at its next tick)
     wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: None, stream=lambda t: None)
     live = SimpleNamespace(crank=None, session_rec=None, session=session, wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0], "omega": 30})

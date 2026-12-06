@@ -38,7 +38,7 @@ def over(row: dict) -> set[int]:
 class SlipGuard:
     def __init__(self, live, k: int = K):
         self.live, self.k = live, k
-        self.run: dict[int, int] = {}  # leg -> rows in a row over
+        self.streak: dict[int, int] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
         self.lock = threading.Lock()  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
 
@@ -55,8 +55,8 @@ class SlipGuard:
         """True when this row trips the guard (the host held, the zeros refused and marked)."""
         legs = over(row)
         with self.lock:
-            self.run = {i: self.run.get(i, 0) + 1 for i in legs}
-            hit = sorted(i for i, n in self.run.items() if n >= self.k)
+            self.streak = {i: self.streak.get(i, 0) + 1 for i in legs}
+            hit = sorted(i for i, n in self.streak.items() if n >= self.k)
             s = self.live.session
             if not hit or s is None or s.machine.zeros_unverified is not None:  # (already refused: the check that clears it is the zero check's)
                 return False

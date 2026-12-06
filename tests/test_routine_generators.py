@@ -129,17 +129,17 @@ def test_a_sweep_with_the_same_frequency_at_both_ends_is_the_plain_sine():
 
 
 def test_the_phase_is_the_integral_of_the_frequency_in_closed_form_and_log_meets_linear_as_f1_nears_f0():
-    from host.routines.generators.sweep import _phase_fn
+    from host.routines.generators.sweep import phase_fn
 
     T, t = 8.0, np.linspace(0, 8.0, 9)
-    lin = _phase_fn([row(f0=0.5, f1=3.0)], T)(t)[:, 0]
+    lin = phase_fn([row(f0=0.5, f1=3.0)], T)(t)[:, 0]
     assert np.allclose(lin, 2 * np.pi * (0.5 * t + (3.0 - 0.5) * t**2 / (2 * T)))
-    lg = _phase_fn([row(f0=0.5, f1=3.0, law="log")], T)(t)[:, 0]
+    lg = phase_fn([row(f0=0.5, f1=3.0, law="log")], T)(t)[:, 0]
     L = np.log(3.0 / 0.5)
     assert np.allclose(lg, 2 * np.pi * 0.5 * T * np.expm1(L * t / T) / L)
-    near = _phase_fn([row(f0=1.0, f1=1.0 + 1e-7, law="log")], T)(t)[:, 0]  # 0/0 in the naive formula; here finite and the plain sine's
+    near = phase_fn([row(f0=1.0, f1=1.0 + 1e-7, law="log")], T)(t)[:, 0]  # 0/0 in the naive formula; here finite and the plain sine's
     assert np.isfinite(near).all() and np.allclose(near, 2 * np.pi * 1.0 * t, atol=1e-5)
-    assert np.allclose(_phase_fn([row(f0=1.0, f1=1.0 + 1e-12, law="log")], T)(t)[:, 0], 2 * np.pi * t)
+    assert np.allclose(phase_fn([row(f0=1.0, f1=1.0 + 1e-12, law="log")], T)(t)[:, 0], 2 * np.pi * t)
 
 
 def test_components_on_one_axis_add_and_different_axes_are_independent():

@@ -18,7 +18,7 @@ PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["i
 CYCLES: frozenset[tuple[str, ...]] = frozenset(
     {  # the strongly connected groups of modules (sorted names), measured at the audit-3 base
         ("control.cone", "control.envelope"),
-        ("host.contract.verbs", "host.contract.verbtable"),
+        ("host.contract.routinerows", "host.contract.verbs", "host.contract.verbtable"),  # verbs reads the table lazily; routinerows is the table's routine rows
         ("host.cranklevel.rigengine", "host.cranklevel.rigfold"),
         ("host.link.linkio", "host.link.linklog"),
         ("host.rules.dynamics", "host.rules.plan"),

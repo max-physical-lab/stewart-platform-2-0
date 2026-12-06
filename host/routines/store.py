@@ -52,7 +52,7 @@ def _refuse_constant(token: str):
     raise ValueError(f"the constant {token} is not a number")
 
 
-def _read_doc(root: Path, name: str) -> dict:
+def read_doc(root: Path, name: str) -> dict:
     f = doc_file(root, name)
     try:
         size = f.stat().st_size
@@ -71,13 +71,13 @@ def _read_doc(root: Path, name: str) -> dict:
 
 def meta(root: Path, name: str) -> dict:
     """The document of the routine `name`. FileNotFoundError: there is none; RoutineError: it is damaged."""
-    return _read_doc(root, name)
+    return read_doc(root, name)
 
 
 def load(root: Path, name: str) -> tuple[dict, Routine]:
     """(the document, the Routine) of `name`, the table read once and checked against the document's size and id. FileNotFoundError: there
     is none; RoutineError: damaged."""
-    doc = _read_doc(root, name)
+    doc = read_doc(root, name)
     f = samples_file(root, name)
     want = doc["n"] * 6 * 4
     try:
@@ -105,7 +105,7 @@ def listing(root: Path) -> list[dict]:
             continue
         name = f.name.removesuffix(".routine.json")
         try:
-            out.append(_read_doc(root, name))
+            out.append(read_doc(root, name))
         except (RoutineError, OSError) as e:  # (unreadable: a permission, a file gone while listing)
             try:
                 created = int(f.stat().st_mtime)

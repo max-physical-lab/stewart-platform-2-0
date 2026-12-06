@@ -17,6 +17,7 @@ from host.routines.model import Routine
 from host.safety.accel import A_PLAN
 from host.served import certjobs, realroutines
 from host.served.realroutines import Registry
+from tests.livestub import session_stub
 
 SINE = np.zeros((51, 6))
 SINE[1:, 2] = 4.0 * np.sin(np.arange(1, 51) * 0.1)
@@ -66,9 +67,12 @@ def reg(monkeypatch, tmp_path):
     w = FakeWorker()
     monkeypatch.setattr(realroutines.certify, "worker", lambda sig: w)
     out = []
-    live = SimpleNamespace(_out=out.append, session=SimpleNamespace(ready=lambda: (SimpleNamespace(signature="s", home=[0, 0, 100, 0, 0, 0]),), runner=SimpleNamespace(rate=800.0)))
-    r: Any = Registry(live)  # (the fakes ride on it: the tests read them as r.w and r.out)
-    r.w, r.out = w, out
+    session = session_stub(ready=lambda: (SimpleNamespace(signature="s", home=[0, 0, 100, 0, 0, 0]),))
+    session.runner.rate = 800.0  # (a compile is certified at the runner's rate)
+    sink = [out.append]  # (the hub's send: a test swaps sink[0])
+    live = SimpleNamespace(_out=lambda m: sink[0](m), session=session)
+    r: Any = Registry(live)  # (the fakes ride on it: the tests read them as r.w, r.out and r.sink)
+    r.w, r.out, r.sink = w, out, sink
     return r
 
 
@@ -247,7 +251,7 @@ def test_a_reply_that_cannot_be_sent_does_not_leave_the_page_without_a_compile_t
             raise OSError("socket")
         reg.out.append(m)
 
-    reg.live._out = flaky
+    reg.sink[0] = flaky
     reg.compile(7, msg(1))
     until(lambda: reg.w.calls, "under way")
     reg.w.answer(0)

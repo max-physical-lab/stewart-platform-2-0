@@ -108,9 +108,9 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
     import matplotlib
 
     matplotlib.use("Agg")
-    from bench.plot_style import apply_common_style, create_figure, style_axes
-    from kin.crank import CrankIK
-    from space.scene import ASSETS
+    from bench.plot_style import apply_common_style, create_figure, style_axes  # lazy: matplotlib (the plot only)
+    from kin.crank import CrankIK  # lazy: numba (the plot only)
+    from space.scene import ASSETS  # lazy: the scene's imports (the plot only)
 
     rec, run = _tape.read(str(path)), RunLog.from_tape(path)
     ik = CrankIK(json.loads((ASSETS / "rig.json").read_text()))

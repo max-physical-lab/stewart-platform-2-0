@@ -5,8 +5,11 @@
    in what the column leaves free. */
 :root {
   --m-col: 540px;
-  --m-paper: #fbfbf9; --m-ink: #1b1b1a; --m-ink-2: #4f4f49; --m-ink-3: #85857d; --m-rule: #e4e3dd; --m-rule-2: #cfcec6;
-  --m-alarm: #b3261e; --m-warn: #9c5800; --m-down: #66665f; --m-cool: #2f5f8a; --m-hot: #9a4d00; --m-fine: #2e6b3a; --m-live: #1f6f6a;
+  /* the palette is hwc's tokens (tokens.css, pinned light): one source of colour; the page names its roles */
+  --m-paper: var(--bg-center); --m-ink: var(--ink); --m-ink-2: color-mix(in srgb, var(--ink) 60%, var(--ink-muted)); --m-ink-3: var(--ink-muted);
+  --m-rule: var(--field-line); --m-rule-2: color-mix(in srgb, var(--field-line) 80%, var(--ink-muted));
+  --m-alarm: var(--bad-ink); --m-warn: var(--warn-ink); --m-down: var(--ink-muted); --m-cool: var(--soft-ink); --m-hot: var(--accent);
+  --m-fine: var(--ok-ink); --m-live: var(--pose-yaw-ink);
   --m-serif: "Iowan Old Style", "Charter", Georgia, serif; --m-sans: -apple-system, "Helvetica Neue", Arial, sans-serif;
   --m-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
@@ -51,7 +54,7 @@ h2, h3 { margin: 0 0 10px; }
 .ladder .mark { font-size: 12px; color: var(--m-ink-3); }
 .ladder li[data-mark="ok"] .mark { color: var(--m-fine); }
 .ladder li[data-mark="ok"] .mark::before { content: "✓ "; }
-.ladder li[data-mark="here"] .mark, .ladder li[data-mark="here"] .lstates { color: var(--tone); font-weight: 700; }
+.ladder li[data-mark="here"] .mark, .ladder li[data-mark="here"] .lstates { color: var(--tone); font-weight: 600; }
 .ladder li[data-mark="here"] .mark::before { content: "● "; }
 
 table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
@@ -84,7 +87,7 @@ td[data-drive="on"] { color: var(--m-fine); }
 
 @media (max-width: 900px) {
   :root { --m-col: 100%; }
-  .col { background: rgb(251 251 249 / 0.92); border-right: 0; }
+  .col { background: color-mix(in srgb, var(--m-paper) 92%, transparent); border-right: 0; }
   .view { transform: none; }
   .facts { grid-template-columns: 1fr; gap: 14px; }
 }

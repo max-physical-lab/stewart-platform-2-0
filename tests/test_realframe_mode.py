@@ -31,13 +31,13 @@ def test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others()
 
     from host.rules.setpoint import StreamFilter
     from host.rules.streamparts import CrankBudget
-    from host.served.realframe import _mode_states
+    from host.served.realframe import mode_states
 
     stream = Stream(StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6), omega=120.0), t0=0.0)
-    states = _mode_states(SimpleNamespace(mode=stream, t=0.0))
+    states = mode_states(SimpleNamespace(mode=stream, t=0.0))
     assert states["script"] is None and states["move"] is None and states["stream"] is not None
     assert states["stream"]["omega"] == 120.0
-    assert _mode_states(SimpleNamespace(mode=object(), t=0.0)) == {"script": None, "move": None, "stream": None}
+    assert mode_states(SimpleNamespace(mode=object(), t=0.0)) == {"script": None, "move": None, "stream": None}
     for kind, key in ((Go, "move"), (ScriptRun, "script")):  # (each mode under its own key: a swapped pair fails here, not only in the rig runs)
         mode = type(kind.__name__, (kind,), {"state": lambda self, t: {"t": t}})
-        assert _mode_states(SimpleNamespace(mode=mode.__new__(mode), t=1.5)) == {"script": None, "move": None, "stream": None, key: {"t": 1.5}}
+        assert mode_states(SimpleNamespace(mode=mode.__new__(mode), t=1.5)) == {"script": None, "move": None, "stream": None, key: {"t": 1.5}}

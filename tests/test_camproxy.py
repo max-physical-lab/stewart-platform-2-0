@@ -106,7 +106,7 @@ def _serve(monkeypatch, handler, up_timeout=None):
 
 
 def _free() -> int:
-    return camproxy._streams._value  # slots not held; STREAM_CLIENTS when none is
+    return camproxy.streams_free()
 
 
 async def _all_free(budget=3.0) -> bool:
