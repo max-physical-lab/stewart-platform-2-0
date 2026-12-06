@@ -114,14 +114,15 @@ class Engine:
         self.installed(epoch)
         return f"peak {req.peak:.1f} deg/s, {dur:.2f} s"
 
-    def _begin_run(self) -> None:
+    def _begin_run(self, t: float) -> None:
+        """The run's first 'on' tick, at the tick's time `t` (the clock its steps and the acceleration guard read: #387)."""
         run = self.run
         assert run is not None and self.c_deg is not None
         th0 = self.theta(self.c_deg)
         msg = self.m.msg
         self.runner.period.mark()  # the loop window of this run: its end line carries it
         run.begin(
-            self.clock.now(),
+            t,
             th0,
             self.runs_dir,
             zero_deg=self.zero_deg.tolist(),
@@ -347,7 +348,7 @@ class Engine:
             self._hold_here(r)
         run = self.run
         if run and run.phase == "arming":
-            self._begin_run()
+            self._begin_run(t)
         th_cmd = self.tick_command(t, r, run)
         over = [j for j in range(6) if abs(np.radians(self.zero_deg[j])) > calmodel.MAX_ZERO]
         if over and self.ramp_deg is None and not (run and run.live):
@@ -383,7 +384,7 @@ class Engine:
         Returns the run's target theta when a run stepped."""
         th_cmd = None
         if run and run.active:
-            th_cmd, self.task = run.step(self.clock.now())
+            th_cmd, self.task = run.step(t)  # the tick's time, as the ramp and the guard read it: clock.now() mid-tick adds its jitter (#387)
             self.c_deg = to_crank("crank", th_cmd) - self.zero_deg
         if self.stream_rad is not None and self.ramp_deg is None and not (run and run.live) and self.c_deg is not None:
             self.c_deg = np.degrees(self.stream_rad.at(t))  # a stream: the one filter's pose (rad → deg), limited by the rig's budget

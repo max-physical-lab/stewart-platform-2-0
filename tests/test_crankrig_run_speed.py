@@ -63,3 +63,26 @@ def test_a_pause_still_eases_to_rest_and_a_resume_back_to_speed(tmp_path):
     run.step(t)
     assert 0.0 < run.rate < 1.0  # back up to speed over EASE, not in a step
     run.end("aborted", "test", t)
+
+
+def test_the_engine_steps_a_run_on_the_ticks_time_not_a_jittered_clock(tmp_path):
+    """#387: Engine.tick_command stepped the run on clock.now() (mid-tick, jittered) while the acceleration guard differentiates on the tick's
+    `t`; the jitter became a command step the guard read as acceleration. The run's commands are the ones it gives on `t` alone."""
+    from types import SimpleNamespace
+
+    from host.cranklevel.rigengine import Engine
+
+    rng = np.random.default_rng(0)
+    jittered = SimpleNamespace(now=lambda: t + float(rng.uniform(0.0, 0.004)))  # mid-tick reads: up to 4 ms past the tick
+    eng = SimpleNamespace(clock=jittered, task="", c_deg=None, zero_deg=np.zeros(6), stream_rad=None, ramp_deg=None)
+    for d in ("a", "b"):
+        (tmp_path / d).mkdir()
+    run, ref = _run(tmp_path / "a"), _run(tmp_path / "b")
+    t, got, want = 0.0, [], []
+    for _ in range(250):
+        t += 0.00125  # 800 Hz ticks
+        got.append(Engine.tick_command(eng, t, None, run))  # type: ignore[arg-type]  # (the method's own state only)
+        want.append(ref.step(t)[0])
+    assert np.array_equal(np.array(got), np.array(want))
+    run.end("done", "", t)
+    ref.end("done", "", t)
