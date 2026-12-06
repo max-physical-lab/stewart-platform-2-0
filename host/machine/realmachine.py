@@ -28,6 +28,7 @@ import numpy as np
 from host.base.threadguard import guarded
 from host.link import wire
 from host.machine import espflash, realdiag, realesp
+from host.machine.machine import check_enable
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -250,10 +251,8 @@ class RealMachine:
             raise ValueError(f"power {action}: " + ("needs a leg 0-5" if action in wire.LEG_ACTIONS else "takes no leg"))
         if action == "stop":
             return self._stop()
-        if action == "enable" and self.enable_check is not None:
-            self.enable_check()  # (a G474 reset since the last Enable may have relabelled a leg: judged again here, not once at open)
-        if action == "enable" and self.hold_enable:  # (its prefix, `turn_doubt:` or `cal_pending:`, is the verdict code: powerrules.held_code)
-            raise ValueError(f"enable: {self.hold_enable}")
+        if action == "enable":
+            check_enable(self)  # the Enable gate (host/machine/machine.py): the whole-turn check, then the hold; CMachine.power runs the same
         if action == "enable" and self.zeros_unverified:  # (the hub's own check clears it; the page's gate asks for it first)
             raise ValueError(f"enable: {self.zeros_unverified}")
         self._require_live(f"power {action}")

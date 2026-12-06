@@ -18,7 +18,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Protocol
 
 import numpy as np
@@ -28,7 +28,7 @@ from . import continuity as c
 from ..link import wire
 from ..link.calmodel import TURN, Calib
 from ..link.linkio import LinkError
-from ..machine.realmachine import RealMachine
+from ..link.wiremsg import Status
 
 HOUSEKEEP = 0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
 NO_REFERENCE = "turn_doubt: no last_q — confirm landing"
@@ -40,6 +40,29 @@ class Clock(Protocol):
 
 class Log(Protocol):  # host/log's EventLog: add(kind, **fields)
     def add(self, kind: str, **fields: object) -> object: ...
+
+
+class GateMachine(Protocol):
+    """The machine the keeper judges and holds: RealMachine (its link) or CMachine (the simulated G474: its reads are the plant's, so it never
+    relabels a leg, and its `rx` is the plant's now). The keeper sets `enable_check` on it; `check_enable` (host/machine/machine.py) runs it."""
+
+    enable_check: Callable[[], None] | None
+    hold_enable: str | None
+
+    @property
+    def clock(self) -> Clock: ...
+    @property
+    def jumps(self) -> int: ...  # the link's relabel count (host/link/linkcore.py)
+    @property
+    def rx(self) -> float: ...  # the host time of the newest STATUS
+    @property
+    def lost(self) -> str | None: ...
+    @property
+    def qok(self) -> int: ...
+    @property
+    def calib(self) -> Calib: ...
+
+    def status(self) -> Status: ...
 
 
 def _legs(q: NDArray[np.float64]) -> list[float]:
@@ -73,8 +96,8 @@ class Pacer:
 
 
 class Keeper:
-    def __init__(self, machine: RealMachine, path: str, log: Log | None = None) -> None:
-        self.machine: RealMachine = machine
+    def __init__(self, machine: GateMachine, path: str, log: Log | None = None) -> None:
+        self.machine: GateMachine = machine
         self.path: str = path
         self.log: Log | None = log
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)  # (the state dir may be new on a host: the reference's tmp file lives beside it)

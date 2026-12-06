@@ -83,10 +83,6 @@
   "cc": 16,
   "stmts": 0
  },
- "host/machine/realmachine.py::RealMachine.power": {
-  "cc": 18,
-  "stmts": 0
- },
  "host/rules/admit.py::parse_start": {
   "cc": 29,
   "stmts": 0

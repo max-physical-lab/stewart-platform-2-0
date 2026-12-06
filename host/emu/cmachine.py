@@ -17,6 +17,9 @@ first call that needs it, so a study sets it first). Picklable: the C state goes
 from __future__ import annotations
 
 import math
+import os
+from collections import deque
+from collections.abc import Callable
 
 import numpy as np
 
@@ -24,10 +27,9 @@ from host.link import usb as usb_m
 from host.link.usb import Link
 from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
-from collections import deque
 
 from host.link.wiremsg import HealthMsg, Status, StatusMsg
-from host.machine.machine import machine_clocks
+from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.drive import REPLY_LATE
 from . import applib as A
@@ -40,9 +42,21 @@ DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order 
 BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.1 s measured)
 
 
+class _PlantClock:
+    """The plant's time as the keeper's clock (host/safety/lastpose.py Clock)."""
+
+    def __init__(self, plant) -> None:
+        self._plant = plant
+
+    def now(self) -> float:
+        return self._plant.t
+
+
 class CMachine:
     has_firmware = True  # the C firmware writes its HEALTH frames (fw_app.c, 10 Hz); health() hands them over as the link does
-    hold_enable: str | None = None  # (no calibration journal in the simulation: nothing holds Enable)
+    hold_enable: str | None = None  # the Enable hold (host/machine/machine.py check_enable): the whole-turn check's, or a caller's; None: nothing holds it
+    enable_check: Callable[[], None] | None = None  # the whole-turn check: the Keeper (host/safety/lastpose.py) built on this machine sets it
+    gate: BootReference | None = None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
 
     def __init__(self, ball: str | None = "golf", seed: int = 0, booted: bool = True, jitter=REPLY_LATE, plant=None, tim=None, usb: bool = False, keep: int | None = None, addr=None, **plant_kw):
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
@@ -105,6 +119,27 @@ class CMachine:
         self._up()
         return self
 
+    def attach_gate(self, keeper: BootReference) -> None:
+        """The Enable gate of the real machine: the caller built the Keeper on this machine (`Keeper(machine, path)`, the class the hubs use,
+        host/safety/lastpose.py: it sets `enable_check`, which `power("enable")` runs through check_enable) and hands it here, so the boot
+        can seed its reference (`_boot`). The simulated machine does not import the safety package (import layers: emu is below safety)."""
+        self.gate = keeper
+
+    @property
+    def clock(self) -> _PlantClock:
+        """The keeper's clock: the plant's time."""
+        return _PlantClock(self.plant)
+
+    @property
+    def rx(self) -> float:
+        """The host time of the newest STATUS: the simulated reads are taken at the plant's now."""
+        return self.plant.t
+
+    @property
+    def jumps(self) -> int:
+        """The relabel count (host/link/linkcore.py): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
+        return 0
+
     def calibrate_host(self, host) -> None:
         """The host's calibration of this machine: the magnets' zero error (a homed machine's; not the hidden one, set_zero)."""
         host.cal = np.array(self.calib.zero, float)
@@ -135,6 +170,10 @@ class CMachine:
         self.plant.m.opt.gravity[:] = 0
         try:
             self.configure()
+            if self.gate is not None and not os.path.exists(self.gate.path):
+                # No reference on disk (a fresh trial): the fixture holds pose 0 and nothing ran before, so the boot's reads are the truth, as
+                # the SIM hub's boot seeds (host/served/realsession.py _start_keeper, #346). A reference that exists is judged at the Enable below.
+                self.gate.seed(self.calib, None)
             t_on = self.plant.t
             self.power("enable")
             B._wait(self.board, "on", BOOT_LIMIT, self.board.ghost)
@@ -180,8 +219,11 @@ class CMachine:
         return None  # (the simulation declares no link loss: its status is always there)
 
     def power(self, action: str, leg: int | None = None) -> None:
-        """A POWER frame (`leg`: the drive a leg action takes); its REPLY refused -> ValueError with the firmware's words."""
+        """A POWER frame (`leg`: the drive a leg action takes); its REPLY refused -> ValueError with the firmware's words. An enable runs the
+        real machine's Enable gate first (check_enable: the whole-turn check, then the hold), so a held Enable never reaches the firmware."""
         self._up()
+        if action == "enable":
+            check_enable(self)
         self.app.up_bytes()  # (what was there is no answer to this)
         seq = self._seq()
         self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg)))

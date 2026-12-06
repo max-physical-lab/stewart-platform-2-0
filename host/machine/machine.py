@@ -23,6 +23,7 @@ fw_cfg.h's (host/link/fwcfg.py const).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -30,6 +31,7 @@ import numpy as np
 from hw.drive import DRIVE_TICK
 
 from host.link.fwcfg import const
+from host.link.calmodel import Calib
 from host.link.wiremsg import Status
 
 if TYPE_CHECKING:
@@ -39,13 +41,39 @@ FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
 
 
+class EnableGate(Protocol):
+    """What the Enable gate reads and sets on a machine: the whole-turn check (host/safety/lastpose.py Keeper attaches itself as
+    `enable_check`) and the hold (`hold_enable`: the calibration journal's, or the check's own). RealMachine and CMachine both have them."""
+
+    enable_check: Callable[[], None] | None
+    hold_enable: str | None
+
+
+class BootReference(Protocol):
+    """The part of the Enable gate a simulated machine's boot uses: its reference file (`path`) and the seed the boot writes when none is
+    there (host/safety/lastpose.py Keeper, built on the machine by its caller)."""
+
+    path: str
+
+    def seed(self, calib: Calib, rev: int | None) -> None: ...
+
+
+def check_enable(m: EnableGate) -> None:
+    """The one Enable gate, run by each machine's power("enable") before its POWER frame (RealMachine.power, CMachine.power): the whole-turn
+    check first (it may set the hold), then the hold. Refused: ValueError `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""
+    if m.enable_check is not None:
+        m.enable_check()
+    if m.hold_enable:
+        raise ValueError(f"enable: {m.hold_enable}")
+
+
 class MachineView(Protocol):
     """The machine as the host and its consumers see it: the three calls, and the facts read on it (read-only).
 
     RealMachine (host/machine/realmachine.py) answers over the G474's pipe, AbsentMachine (host/machine/absent.py) while no device is
     plugged in, CMachine (host/emu/cmachine.py) is the simulated G474. host/safety/powerview.py, recover.py and host/tapes/runlog.py
-    type their machine as this. Only `power` is a command the consumers give; the link facts the keeper needs (host/safety/lastpose.py)
-    exist on the real link alone, so the keeper takes RealMachine.
+    type their machine as this. Only `power` is a command the consumers give. The Enable gate (`check_enable`, run by both machines' power;
+    its whole-turn check is the keeper of host/safety/lastpose.py, whose GateMachine is what RealMachine and CMachine both answer).
     """
 
     def send(self, q: np.ndarray, t: float | None = None) -> None: ...
