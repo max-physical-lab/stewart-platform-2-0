@@ -9,7 +9,8 @@ it; the owner is the module that holds the recipe, so the closure covers the rec
 kernels compile with (source/jitdir.py TOOLCHAIN) and its inputs' bytes, shapes and dtypes. Where the code's key cannot be known (a
 source changed under this running process), or the cache cannot be written (no permission, a full disk), the arrays are built in
 memory and not shared. Every array handed out is read-only, from the disk or not, so a kernel that writes one fails the same way in
-every process (numba refuses at typing). build() returns arrays of its own (they are frozen, not copied).
+every process (numba refuses at typing). build() returns arrays of its own: in memory they are frozen as views, not copied, so
+an array build() also holds elsewhere could still be written through that other name.
 
 A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium, and renamed into place: a
 reader sees a whole set or none, after a crash too. One build per set at a time across processes (flock): the others wait, then map
@@ -19,6 +20,7 @@ reading them (POSIX), and one that loses the race between reading a set and its 
 
 from __future__ import annotations
 
+import errno
 import fcntl
 import hashlib
 import logging
@@ -37,6 +39,7 @@ from source.jitdir import TOOLCHAIN
 
 GC_DAYS = 1.0  # a set not mapped for this long is dropped at the next build (rebuilding one costs seconds)
 _LOG = logging.getLogger("source.arrays")
+_UNSUPPORTED = (errno.ENOTTY, errno.ENOTSUP, errno.EINVAL)  # F_FULLFSYNC refused by the file system, not failed by the device
 
 
 def cache_dir() -> Path:
@@ -142,9 +145,10 @@ def _flush(fd: int) -> None:
         try:
             fcntl.fcntl(fd, full)
             return
-        except OSError:
-            pass  # (a file system that does not take it: fsync)
-    os.fsync(fd)
+        except OSError as e:
+            if e.errno not in _UNSUPPORTED:  # (a device error: raised, the set is not kept; fsync would hide it)
+                raise
+    os.fsync(fd)  # (a file system that does not take F_FULLFSYNC)
 
 
 def _load(out: Path) -> tuple[np.ndarray, ...]:

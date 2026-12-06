@@ -6,6 +6,8 @@ set for two reshapes of the same bytes; a writable mapping lets a kernel change 
 
 from __future__ import annotations
 
+import errno
+import fcntl
 import os
 import threading
 import time
@@ -86,6 +88,44 @@ def test_freezing_leaves_the_builders_own_array_writable(cache, monkeypatch):
     mine = np.arange(3.0)
     got = arrays.shared("t", OWNER, [mine], lambda: (mine,))
     assert not got[0].flags.writeable and mine.flags.writeable
+
+
+def test_a_file_system_without_locks_builds_in_memory(cache, monkeypatch):
+    def nolock(*_):
+        raise OSError(errno.ENOLCK, "No locks available")
+
+    monkeypatch.setattr(arrays.fcntl, "flock", nolock)
+    build, calls = _counted(np.ones(3))
+    got = arrays.shared("t", OWNER, [np.ones(3)], build)
+    assert len(calls) == 1 and not got[0].flags.writeable and not any(d.is_dir() for d in cache.glob("t-*"))
+
+
+@pytest.mark.skipif(not hasattr(fcntl, "F_FULLFSYNC"), reason="F_FULLFSYNC: macOS")
+def test_a_flush_goes_to_the_medium_falls_back_only_where_refused_and_a_device_error_keeps_nothing(cache, monkeypatch):
+    calls, fsyncs, real = [], [], fcntl.fcntl
+
+    def fake(err):
+        def f(fd, cmd, *a):
+            if cmd == fcntl.F_FULLFSYNC:
+                calls.append(fd)
+                if err:
+                    raise OSError(err, os.strerror(err))
+            return real(fd, cmd, *a)
+
+        return f
+
+    monkeypatch.setattr(arrays.os, "fsync", lambda fd: fsyncs.append(fd))
+    a = np.arange(3.0)
+    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(None))
+    arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
+    assert len(calls) == 4 and not fsyncs, "each .npy, count, the set and its parent: to the medium"
+    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(errno.ENOTTY))
+    arrays.shared("t", OWNER, [a + 1], lambda: (a + 1,))
+    assert fsyncs, "a file system that refuses F_FULLFSYNC: fsync"
+    monkeypatch.setattr(arrays.fcntl, "fcntl", fake(errno.EIO))
+    got = arrays.shared("t", OWNER, [a + 2], lambda: (a + 2,))
+    assert not isinstance(got[0].base, np.memmap) and not got[0].flags.writeable, "a device error: built in memory"
+    assert not any(d.is_dir() for d in cache.glob(".tmp-*")) and arrays.name("t", OWNER, [a + 2]) not in {d.name for d in cache.iterdir()}
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root writes through mode 0o500")
