@@ -74,6 +74,7 @@ REGISTRY: dict[str, str] = {
     "SP2_LOG_MAX_MB": "size in MB at which a service's logs are rotated (default 50) (deploy/sp2-host.sh)",
     "SP2_MACHINE": "the machine spec a service runs, from ~/sp2-state/env/<svc>.env: emu or real:<dev> (deploy/sp2-host.sh)",
     "SP2_MACRO": "DT steps per MuJoCo step; 1 is single rate (plant/plant.py)",
+    "SP2_MJB_CACHE": "cache directory of the plant's compiled MuJoCo models (default ~/.cache/sp2-mjb) (plant/mjb.py)",
     "SP2_NO_STAGES": "1 runs a lane job bare, without tools/stages.py (tools/lane.sh)",
     "SP2_NUMBA_CACHE": "numba JIT cache directory (default ~/.cache/sp2-numba) (source/jitdir.py)",
     "SP2_OSCAR_SLOTS": "slot cap of the lane on oscar (default 4) (tools/plat.sh)",

@@ -8,8 +8,9 @@ them: the camera's sightline (plant/sightline.py: mj_ray against the legs and
 mounts) and the table's height (the lowest point of the world body's geoms).
 So the plant's model is built without them (`split`), the sightline casts
 against a model of its own (`Visual`: the same bodies and joints, only these
-meshes, compiled on its first ray: a process without a camera never builds
-it), and the table's height is computed once a process (`world_lowest`).
+meshes, compiled with the plant's by plant/model.py and loaded on its first
+ray: a process without a camera never loads it), and the table's height is
+computed once a model (`world_lowest`, in that compile).
 
 Same bits: a body's pose comes from the same compiled tree and qpos, a mesh's
 vertices and frame from the same mesh processing, and the ray against each
@@ -32,8 +33,7 @@ def _visual(g) -> bool:
 
 def _drop(spec: mujoco.MjSpec, gone: list, names_geoms: bool) -> None:
     """Delete these geoms and the meshes no geom left uses (and, names_geoms, what names a geom)."""
-    for el in [*(spec.pairs if names_geoms else ()), *(spec.excludes if names_geoms else ()),
-               *(spec.sensors if names_geoms else ()), *gone]:
+    for el in [*(spec.pairs if names_geoms else ()), *(spec.excludes if names_geoms else ()), *(spec.sensors if names_geoms else ()), *gone]:
         spec.delete(el)
     used = {g.meshname for g in spec.geoms if g.type == mujoco.mjtGeom.mjGEOM_MESH}
     for m in [m for m in spec.meshes if m.name not in used]:
@@ -65,34 +65,31 @@ def world_lowest(xml: Path) -> float:
 
 
 class Visual:
-    """The visual meshes posed like a plant's data: compiled on the first `at`, then one MjData."""
+    """The visual meshes posed like a plant's data: their model (a MuJoCo binary, plant/mjb.py) loaded on the first `at`, then one MjData."""
 
-    spec: mujoco.MjSpec | None
+    path: Path
     m: mujoco.MjModel | None
     d: mujoco.MjData | None
-    clear: np.ndarray  # per geom: see-through (alpha < 1); set by the compile
+    clear: np.ndarray  # per geom: see-through (alpha < 1); set by the load
 
-    def __init__(self, spec: mujoco.MjSpec):
-        self.spec, self.m, self.d = spec, None, None
+    def __init__(self, path: Path):
+        self.path, self.m, self.d = path, None, None
 
-    def _compile(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
+    def _load(self) -> tuple[mujoco.MjModel, mujoco.MjData]:
         m, d = self.m, self.d
         if m is None or d is None:
-            assert self.spec is not None
-            m = self.m = self.spec.compile()
-            d, self.spec = mujoco.MjData(m), None
-            self.d = d
+            m = self.m = mujoco.MjModel.from_binary_path(str(self.path))
+            d = self.d = mujoco.MjData(m)
             self.clear = m.geom_rgba[:, 3] < 1
         return m, d
 
     def __getstate__(self) -> dict:
-        """A pickled plant: an MjSpec does not pickle, its model does."""
-        self._compile()
-        return self.__dict__
+        """A pickled plant carries the binary's path; its copy loads the model on its own first ray."""
+        return {"path": self.path, "m": None, "d": None}
 
     def at(self, d: mujoco.MjData) -> tuple[mujoco.MjModel, mujoco.MjData]:
         """(model, data) with every body where `d`'s qpos puts it (d's own kinematics: current)."""
-        m, vd = self._compile()
+        m, vd = self._load()
         np.copyto(vd.qpos, d.qpos)
         mujoco.mj_kinematics(m, vd)
         return m, vd

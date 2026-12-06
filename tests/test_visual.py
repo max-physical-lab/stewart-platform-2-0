@@ -7,18 +7,31 @@ import numpy as np
 import pytest
 
 import plant.plant as P
+import plant.visual as V
+from plant import mjb
+from plant import model as pm
 from plant.ballworld import lowest
 from plant.sensor import Sensor
 
 
+def _full(inputs: dict) -> mjb.Compiled:
+    """The full model, as before plant/visual.py: compiled here, nothing split off."""
+    split = V.split
+    try:
+        V.split = lambda spec: None
+        return mjb.Compiled(pm.specs(inputs)[0].compile(), None, None)
+    finally:
+        V.split = split
+
+
 @pytest.fixture(scope="module")
 def plants():
-    split = P.split
+    compiled = mjb.compiled
     try:
-        P.split = lambda spec: None  # the full model, as before plant/visual.py
+        mjb.compiled = _full
         full = P.Plant("golf")
     finally:
-        P.split = split
+        mjb.compiled = compiled
     return full, P.Plant("golf")
 
 
@@ -29,8 +42,7 @@ def test_the_split_model_has_no_visual_mesh_and_builds_its_own_lazily(plants):
     assert split.m.nq == full.m.nq and split.m.nbody == full.m.nbody
     # what goes is the visual meshes, all of them and nothing else (12-01: 662k of 771k vertices; the buffer 5.7x smaller, not 10x:
     # the collision proxies' convex graphs, 1.6M, stay, more of them since the 108.6 mm crank's pieced proxies)
-    shown = {int(full.m.geom_dataid[g]) for g in range(full.m.ngeom)
-             if full.m.geom_group[g] == 2 and full.m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH}
+    shown = {int(full.m.geom_dataid[g]) for g in range(full.m.ngeom) if full.m.geom_group[g] == 2 and full.m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH}
     verts = lambda m, ids: sum(int(m.mesh_vertnum[i]) for i in ids)
     assert split.m.nmesh == full.m.nmesh - len(shown)
     assert verts(split.m, range(split.m.nmesh)) == verts(full.m, set(range(full.m.nmesh)) - shown) < verts(full.m, shown)
@@ -39,7 +51,7 @@ def test_the_split_model_has_no_visual_mesh_and_builds_its_own_lazily(plants):
 
 def test_the_table_stands_where_the_full_models_world_puts_it(plants):
     full, split = plants
-    assert split.table == full.table == lowest(full.m) == P.world_lowest(P.ASSETS / "stewart.xml")
+    assert split.table == full.table == lowest(full.m) == V.world_lowest(P.ASSETS / "stewart.xml")
 
 
 def test_a_step_is_the_same_bits(plants):

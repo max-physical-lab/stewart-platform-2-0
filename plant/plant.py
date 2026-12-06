@@ -11,8 +11,9 @@ stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
 - a ball (hw/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
 - the world's loads (xfrc_applied on the plate) and a weight's body on it (plant/loads.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
-  model of their own, built on its first ray (`visual`), the table's height comes from the full
-  model's world body (plant/visual.py); MuJoCo's asset cache off.
+  model of their own, loaded on its first ray (`visual`), the table's height comes from the full
+  model's world body (plant/visual.py);
+- the model built by plant/model.py, compiled once in a process of its own and loaded from a MuJoCo binary (plant/mjb.py).
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
 No host here: the drives (hw/drive.py: a SERVO42D each, with its enable state and protections) take
@@ -31,7 +32,6 @@ Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 
 from __future__ import annotations
 
-import gc
 import math
 import os
 from pathlib import Path
@@ -44,8 +44,8 @@ from core.paths import ASSETS
 from core.rig import rig_of
 
 from hw.ball import BALLS, Ball
-from plant.ballbody import Drag, add_ball
-from plant.ballworld import BallWorld, add_world, place_table
+from plant.ballbody import Drag
+from plant.ballworld import BallWorld, place_table
 from plant.certcap import certified
 from plant.reads import Reads
 from plant import hit, impact
@@ -53,18 +53,18 @@ from plant.ballbody import pivot
 from kin import mech as MK
 from kin.crank import CrankIK, pose_of
 from kin.lash import LashIK
-from plant.identified import overlay
-from hw.params import DETENT, DETENTS, HOLD, HOLD_SOLIMP, HOLD_SOLREF, drive
+from hw.params import DETENT, DETENTS, HOLD, drive
 from plant.bank import DriveBank
 from plant.gate import Gate
 from hw.drive import Drive
-from plant.loads import External, add_load, to_xfrc, total
+from plant.loads import External, to_xfrc, total
 from plant.fresh import admit
 from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepbind import BIG, Stepper
 from plant.stepper import Q0
-from plant.visual import Visual, split, world_lowest
+from plant import mjb, model
+from plant.visual import Visual
 from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
 from core.units import MM
@@ -113,33 +113,12 @@ class Plant:
         self.servo_p = {**(p if vdc is None else with_vdc(p, fixed, vdc)), **(servo or {})}  # servo: ident/sim.py's hidden drive
         self.drive = drive(rig, fixed["j0"])
         self.j0, dt = fixed["j0"], self.servo_p["dt"]
-        mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded
-        #   mesh, for a recompile: 478 MB of stewart XML's, in every sim process, kept for ~nothing
-        spec = mujoco.MjSpec.from_file(str(xml))
-        spec.option.timestep = dt
-        spec.option.cone = mujoco.mjtCone.mjCONE_ELLIPTIC  # rolling contact: no pyramid bias
-        for j in spec.joints:
-            j.damping = np.zeros_like(j.damping)
-            if j.name.startswith("A"):
-                j.armature, j.solref_friction, j.solimp_friction = self.drive["inertia"], HOLD_SOLREF, HOLD_SOLIMP  # (frictionloss: per step, released drives only)
-        for a in spec.actuators:
-            a.set_to_motor()
-            a.ctrllimited = mujoco.mjtLimited.mjLIMITED_FALSE
-            a.gear[0] = self.drive["efficiency"] * self.drive["ratio"]
-        if mech is not None:
-            overlay(spec, rig)  # the identified legs' bodies, joints and bolt sites (before the CAD's visuals are split off)
         self.ball = BALLS[ball] if isinstance(ball, str) else ball
-        if self.ball:
-            add_ball(spec, self.ball)
-            add_world(spec)  # the parts and the table it can hit
-        add_load(spec)
-        vis = split(spec)  # the CAD's shapes: the camera's alone, a model of their own (plant/visual.py)
-        self.visual = Visual(vis) if vis is not None else None
-        self.m = spec.compile()
-        del spec, vis
-        gc.collect()  # the spec's compiled meshes sit in a cycle: hundreds of MB until a collection
-        # before any MjData: it computes the world's geoms once; without the visual meshes, from the full model's
-        self.table = place_table(self.m, world_lowest(xml) if self.visual else None)
+        # the model (plant/model.py), compiled once in a process of its own and loaded here (plant/mjb.py): no compile's memory in this one
+        c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None))
+        self.m = c.m
+        self.visual = Visual(c.visual) if c.visual is not None else None  # the camera's meshes: a model of their own, loaded on the first ray
+        self.table = place_table(self.m, c.lowest)  # before any MjData: it computes the world's geoms once (lowest: the full model's world body)
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id
         self._drag = Drag(self.m, self.ball) if self.ball else None
