@@ -5,7 +5,8 @@ first tick on, the found pose). While the drives are on, the last command and th
 measured at a still Hold (#384): a switch between sources is therefore a step of that residual in one tick. The acceleration guard reads
 that step as 6,000-40,000 deg/s² and stops the host (host/served/realrun.py). The switch is made continuous instead: the difference to the
 last command is an offset, which the trim's ramp (host/rules/level.py `ramp`, at RAMP_ACC: the trim's share of the cap) takes out. A
-difference above SWITCH_MAX is not a tracking residual; it is passed through as it is, and the guards decide.
+difference above SWITCH_MAX is not a tracking residual; it is passed through as it is, and the guards decide. Every switch while driven,
+taken out or passed on, is kept (`switches`, `last`) for the runner's log (host/served/realrun.py `source_switch`): nothing is absorbed unseen.
 """
 
 from __future__ import annotations
@@ -17,7 +18,10 @@ import numpy as np
 from host.link.wiremsg import Status
 from host.rules.level import ramp
 
-SWITCH_MAX = np.radians(1.0)  # rad: a switch whose difference is larger is not a tracking residual (measured: 0.0625°, #384)
+# rad: a switch whose difference is larger is not a held tracking residual. A switch happens while the cranks are held (lost: the last
+# command; power on: the reads), so its bound is the held one, T_hold = 2 x q99 of the held per-run max |e| (host/base/rigdata.py, 196 runs:
+# p99 0.228, max 0.276 deg); #384's measured residual, 0.0625°, is under it.
+SWITCH_MAX = np.radians(0.46)
 
 
 class SourceSwitch:
@@ -34,6 +38,9 @@ class SourceSwitch:
         self.off: np.ndarray | None = None  # the offset still to take out (rad per crank)
         self.v: np.ndarray | None = None  # its speed (rad/s per crank)
 
+    switches = 0  # every switch while driven, counted for the runner's log (not reset with the rest: the log follows the count)
+    seen: dict | None = None  # the last one: {t, src (from, to), d_deg (last command - the new source, per crank), taken (offset or passed on)}
+
     def __call__(self, q: np.ndarray, label: tuple, on: bool, t: float) -> np.ndarray:
         """The angles to send for the tick at t: q from the source `label`, with the drives on (`on`). Not on: nothing is continued."""
         if not on:
@@ -45,7 +52,10 @@ class SourceSwitch:
             return q
         if label != self.label:
             d = self.last - np.asarray(q, float)
-            self.off, self.v = (d, None) if np.abs(d).max() <= SWITCH_MAX else (None, None)  # (a larger one is passed on, to the guards)
+            taken = bool(np.abs(d).max() <= SWITCH_MAX)  # (not `<=` on NaN: a non-finite one is passed on, to the guards)
+            self.off, self.v = (d, None) if taken else (None, None)  # (a larger one is passed on, to the guards)
+            self.switches += 1
+            self.seen = {"t": t, "src": [list(self.label or ()), list(label)], "d_deg": np.round(np.degrees(d), 4).tolist(), "taken": taken}
             self.label = label
         if self.off is not None:
             self.off, self.v = ramp(self.off, None, dt, self.v)

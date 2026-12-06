@@ -117,6 +117,7 @@ class RealRunner:
         self._sent_t = 0.0  # and the link time they were sent at
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
         self._trim_deg: np.ndarray | None = None  # the host's trim at the last tick (deg): its step goes into `cmd_step`
+        self._switches = 0  # the host's source switches (host/session/switch.py) already logged
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
         self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
@@ -215,6 +216,7 @@ class RealRunner:
             if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
                 self._rebased = n  # reads, a step the jump check above bounds; the guard's velocity reference starts again from them
                 self.accel.reset()
+            self.note_switch()
             try:
                 self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
             finally:
@@ -225,6 +227,17 @@ class RealRunner:
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def note_switch(self) -> None:
+        """The host's source switch of this tick (host/session/switch.py), logged (`source_switch`): its difference taken out as an offset or
+        passed on to the guards, each one seen. A rig's own host has no switch: nothing."""
+        sw = getattr(self.host, "switch", None)
+        n = getattr(sw, "switches", 0)
+        if n == self._switches:
+            return
+        self._switches = n
+        if self.log is not None and sw is not None and sw.seen is not None:
+            self.log.add("source_switch", **sw.seen)
 
     def note_step(self, t: float, q) -> None:
         """A tick whose guard reading passed half the cap: logged (`cmd_step`) with what the host commanded from and the trim's own

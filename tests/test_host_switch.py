@@ -125,3 +125,25 @@ def test_the_switch_takes_its_offset_out_at_the_trim_ramp_rate(rig_json):
     acc = np.abs(np.diff(seq, n=2, axis=0)) * HOST_HZ**2
     assert np.degrees(acc).max() <= np.degrees(RAMP_ACC) * (1 + 1e-6)
     assert SWITCH_MAX > RESIDUAL
+
+
+def test_the_switch_takes_out_a_held_residual_passes_a_larger_one_on_and_keeps_each():
+    """SourceSwitch alone: a difference within SWITCH_MAX is an offset the ramp takes to 0 (each tick's step under the trim's cap); one
+    above it is sent as it is (the guards decide); both are counted and kept (`seen`: the runner's `source_switch` row); power off clears."""
+    sw = SourceSwitch(HOST_HZ)
+    dt = 1 / HOST_HZ
+    q0 = np.zeros(6)
+    sw(q0, ("mode", True), True, 0.0)
+    small = q0 - 0.9 * SWITCH_MAX
+    sent = [sw(small, ("truth", True), True, dt)]
+    assert np.allclose(sent[0], q0, atol=1e-5) and sw.switches == 1 and sw.seen is not None and sw.seen["taken"] is True
+    for k in range(2, 4000):
+        sent.append(sw(small, ("truth", True), True, k * dt))
+    assert np.allclose(sent[-1], small, atol=1e-9)  # (taken out)
+    acc = np.abs(np.diff(np.asarray(sent), 2, axis=0)).max() / dt**2
+    assert acc <= RAMP_ACC * 1.01
+    big = small - 2 * SWITCH_MAX
+    assert np.allclose(sw(big, ("mode", True), True, 4000 * dt), big)  # (passed on: the guards decide)
+    assert sw.switches == 2 and sw.seen["taken"] is False
+    sw(small, ("truth", True), False, 4001 * dt)  # (power off: nothing is continued)
+    assert sw.off is None and sw.last is None
