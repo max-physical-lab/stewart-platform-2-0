@@ -19,7 +19,8 @@ def test_a_reader_that_dies_of_a_base_exception_is_declared_lost_and_reader_fail
 
     def reader_breaks():
         raise Boom("reader gone")
-    monkeypatch.setattr(m.supervisor, "_run", reader_breaks)
+
+    monkeypatch.setattr(m.supervisor, "run", reader_breaks)
     m.open()
     assert m.thread is not None
     m.thread.join(2.0)

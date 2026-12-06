@@ -69,7 +69,7 @@ def test_the_logs_never_raise_count_what_they_lost_and_say_it_once(tmp_path, cap
 def test_a_loss_still_writes_the_stop_and_lets_the_pipe_go_when_the_log_is_full(tmp_path):
     m, pipe = primed("on", log=full_log(tmp_path, raw=True))
     m.log.raw.file = Full()  # type: ignore[union-attr]  # m.log.raw is typed Optional; this test's machine has a raw log
-    m.supervisor._lose("no status for 80 ms")
+    m.supervisor.lose("no status for 80 ms")
     assert len(stops(pipe)) == 1 and pipe.closed and m.link.tp is None
 
 
@@ -80,7 +80,7 @@ def test_a_log_that_raises_whatever_the_contract_still_costs_neither_the_stop_no
 
     m, pipe = primed("on", log=Boom())
     with pytest.raises(OSError):
-        m.supervisor._lose("x")
+        m.supervisor.lose("x")
     assert len(stops(pipe)) == 1 and pipe.closed and m.link.tp is None  # (written first, dropped in a finally)
 
 
@@ -96,7 +96,7 @@ def test_the_reader_survives_a_reader_error_with_a_dead_log():
     pipe = Bad()
     m, _ = primed("on", pipe=pipe, log=Boom())
     m.link.connect = lambda: (_ for _ in ()).throw(LinkError("down"))  # (reconnects fail: the loop just keeps going)
-    t = threading.Thread(target=m.supervisor._run, daemon=True)
+    t = threading.Thread(target=m.supervisor.run, daemon=True)
     t.start()
     try:
         assert holds_within(lambda: pipe.closed) and t.is_alive()
@@ -159,10 +159,10 @@ def test_the_c_decoder_reads_the_stop_after_a_cut_frame():
 # ---- M-3: booting with a drive on ----
 def test_booting_with_a_drive_on_is_stopped_on_a_loss_and_a_close_and_without_one_it_is_idle():
     m, pipe = primed("booting", drives=("on", *("off",) * 5))
-    m.supervisor._lose("x")
+    m.supervisor.lose("x")
     assert len(stops(pipe)) == 1
     m, pipe = primed("booting", drives=("off",) * 6)
-    m.supervisor._lose("x")
+    m.supervisor.lose("x")
     assert stops(pipe) == []
     m, pipe = primed("booting", drives=("off", "on", *("off",) * 4))
     m.close()
@@ -197,7 +197,7 @@ def test_config_not_sent_to_booting_g474_with_drive_on():
     m, pipe = primed("booting", drives=("on", *("off",) * 5))
     m.link.msg = wire.StatusMsg(2, Status(np.zeros(6), np.zeros(6), "booting", ("on", *("off",) * 5), None, False, 0.0, 0.0), 0xF00D, 0)
     m.link.cfg_sent = -1e9
-    m.link._supervise_status(m.link.msg, m.clock.now())
+    m.link.supervise_status(m.link.msg, m.clock.now())
     assert not m.log.events("config") and m.link.cfg_note.startswith("powered:")
 
 
@@ -249,13 +249,13 @@ def test_a_loss_after_an_enable_without_a_reply_stops_though_the_last_status_sai
 def test_a_loss_between_an_enable_and_the_status_that_acknowledges_it_stops_and_after_the_ack_it_does_not():
     m, pipe = primed("off", drives=("off",) * 6)
     m.link.enable_seq = 7  # (written; the newest STATUS is older than it)
-    m.supervisor._lose("no status for 80 ms")
+    m.supervisor.lose("no status for 80 ms")
     assert len(stops(pipe)) == 1
     m, pipe = primed("off", drives=("off",) * 6)
     m.link.enable_seq = 7
-    m.link._on(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
+    m.link.on_frame(wire.StatusMsg(2, m.link.msg.status, 0xF00D, IDENTITY_CRC, ack=7), m.clock.now())  # type: ignore[union-attr]  # m.link.msg is typed Optional; this test's link has one
     assert m.link.enable_seq is None
-    m.supervisor._lose("no status for 80 ms")
+    m.supervisor.lose("no status for 80 ms")
     assert stops(pipe) == []  # off, and the enable is accounted for
 
 

@@ -13,7 +13,7 @@ from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
 from tests.calfixtures import check_vc, seed_cal
-from tests.emufix import crude_session
+from tests.emufix import crude_session, wait_booted
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 
@@ -55,7 +55,7 @@ def test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration(tm
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)  # booted: off
+        wait_booted(s)  # booted: off
         assert s.machine.status().state == "off"
         before = s.machine.status().q.copy()
         truth = before + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
@@ -105,7 +105,7 @@ def test_failed_rezero_rolls_back_origin(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         seed_cal(s.calib, path)  # the file as it stands before the operation (rev 1)
         keys = {k: C.load(path).to_json()[k] for k in ("legmap", "sign", "turns", "zero")}
         q0 = s.machine.status().q.copy()
@@ -135,7 +135,7 @@ def test_conflict_before_origin_moves_nothing(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         seed_cal(s.calib, path)  # rev 1
         s.calib = s.machine.calib = replace(s.calib, rev=1)  # (loaded at rev 1, as the real gate would have)
         C.write_host(replace(s.calib, zero=(0.01, 0.0, 0.0, 0.0, 0.0, 0.0)), ("zero",), "host:trim", "another writer", path)  # rev 2
@@ -156,7 +156,7 @@ def test_rezero_on_an_absent_file_bootstraps_it(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         assert not path.exists()
         before = s.machine.status().q.copy()
         rezero.rezero(s, before + np.array([0, 1, 0, 0, 0, 0]) * TURN, [1])
@@ -173,7 +173,7 @@ def test_a_failed_commit_rolls_the_origin_back(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         q0 = s.machine.status().q.copy()
         truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
         before = s.calib
@@ -201,7 +201,7 @@ def test_writes_per_round_two_for_a_clean_round_and_one_more_for_each_retry(tmp_
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         seed_cal(s.calib, path)  # rev 1
         q0 = s.machine.status().q.copy()
         out = rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
@@ -230,7 +230,7 @@ def test_a_commit_that_landed_before_its_history_index_failed_is_not_undone(tmp_
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         q0 = s.machine.status().q.copy()
         truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
         real_commit = CalStore.commit
@@ -257,7 +257,7 @@ def test_an_unreadable_file_after_a_failed_commit_holds_the_machine_and_moves_no
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         q0 = s.machine.status().q.copy()
         truth = q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN
         real_read = CalStore.read
@@ -327,7 +327,7 @@ def test_a_stale_reading_past_the_old_sleep_is_not_judged(tmp_path, monkeypatch,
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         before = s.machine.status()
         truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
         calls = _stale_until(s, monkeypatch, _stale_view(before, kind), hold=0.2)
@@ -346,7 +346,7 @@ def test_no_fresh_reading_in_time_undoes_the_origin_and_never_judges_the_stale_o
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         before = s.machine.status()
         truth = before.q + np.array([2, -1, 0, 0, 3, 0]) * TURN + np.radians([3.0, -2.0, 0, 0, 1.0, 0])
         calls = _stale_until(s, monkeypatch, _stale_view(before, kind), hold=math.inf)

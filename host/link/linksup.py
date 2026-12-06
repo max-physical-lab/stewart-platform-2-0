@@ -10,8 +10,8 @@ if it holds another config, send CONFIG only when it is `off`/`booting` (host/li
 powered drives would swing a crank a turn), and refuse to connect to a powered one that holds another; a machine found
 `on`/`enabling` (a short loss, a host that was killed) is told `stop` and never resumed.
 
-The watchdog (`_watch`): no STATUS for `link_timeout` after the pipe was drained, a read or write error, an unparseable
-stream, or a reason the frame layer raised (`trouble`: a deaf G474, a foreign firmware) is a LOSS (`_lose`): `stop` if the pipe
+The watchdog (`watch`): no STATUS for `link_timeout` after the pipe was drained, a read or write error, an unparseable
+stream, or a reason the frame layer raised (`trouble`: a deaf G474, a foreign firmware) is a LOSS (`lose`): `stop` if the pipe
 still writes (brake and hold: never `release`, which lets the platform fall: lessons-from-1.0 D), `lost` set so the Machine
 reports `fault` and the host stops driving, the pipe closed, and a reconnect with backoff. Nothing ever enables by itself.
 """
@@ -42,12 +42,12 @@ def running(msg: wire.StatusMsg | None) -> bool:
 
 
 class Supervisor:
-    """The supervision of one LinkCore: the handshake, the watchdog and the reconnect run on the reader thread (`_run`)."""
+    """The supervision of one LinkCore: the handshake, the watchdog and the reconnect run on the reader thread (`run`)."""
 
     def __init__(self, link: LinkCore):
         self.link = link
-        self.closing = False  # set by a close (or a failed open): `_run` ends
-        self._held_on = False  # the link clock's hold as the watch last saw it (_note_hold logs its edges)
+        self.closing = False  # set by a close (or a failed open): `run` ends
+        self._held_on = False  # the link clock's hold as the watch last saw it (note_hold logs its edges)
         self._held_at = 0.0  # link s the current hold began
 
     def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
@@ -84,7 +84,7 @@ class Supervisor:
         while link.clock.now() < deadline:
             if done():
                 return
-            link._pump(link.clock.wall(0.01))
+            link.pump(link.clock.wall(0.01))
         if not done():
             raise LinkError(what())
 
@@ -94,7 +94,7 @@ class Supervisor:
         link._mark_waiting(seq)
         deadline = link.clock.now() + REPLY_TIMEOUT
         while seq not in link.replies and link.clock.now() < deadline:
-            link._pump(link.clock.wall(0.01))
+            link.pump(link.clock.wall(0.01))
         link._unmark_waiting(seq)
         rep = link.replies.pop(seq, None)
         if rep is None:
@@ -103,7 +103,10 @@ class Supervisor:
 
     def _handshake(self) -> None:
         link = self.link
-        self._wait(lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""), lambda: link.conn_status > 0)
+        self._wait(
+            lambda: "the G474 sent nothing" + (f" that parses ({link.dec.bad} bad frames, last: {link.dec.last_error})" if link.dec.bad else ""),
+            lambda: link.conn_status > 0,
+        )
         msg = link.msg
         assert msg is not None
         st = msg.status
@@ -121,7 +124,11 @@ class Supervisor:
             if not rep.ok:
                 raise LinkError(f"the G474 refused our config: {rep.text or 'no reason given'}")
             self._wait(
-                lambda: f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}" if link.msg else "no STATUS after our config",
+                lambda: (
+                    f"the G474 accepted our config but reports CRC {link.msg.cfg:#010x}, ours is {link.expect:#010x}"
+                    if link.msg
+                    else "no STATUS after our config"
+                ),
                 lambda: link.msg is not None and link.msg.cfg == link.expect,
             )
         st = link.msg.status if link.msg else st
@@ -137,13 +144,13 @@ class Supervisor:
                 link.log.add("stop_refused", why=rep.text, state=st.state)
 
     # ---- the watchdog and the reconnect ----
-    def _run(self) -> None:
+    def run(self) -> None:
         link = self.link
         wait = RECONNECT[0]
         while not self.closing:
             try:
                 if link.lost is None:
-                    self._watch()
+                    self.watch()
                     continue
                 link.clock.sleep(wait)
                 if self.closing:
@@ -159,7 +166,7 @@ class Supervisor:
                 tb = traceback.format_exc()
                 log.error("link reader: %s", tb)
                 try:
-                    self._lose(f"reader error: {e!r}")
+                    self.lose(f"reader error: {e!r}")
                 except Exception:  # the loss itself failed: the log has it; the G474's 250 ms is the rest
                     log.exception("link loss")
                 try:
@@ -169,30 +176,30 @@ class Supervisor:
                 wait = min(wait * 2, RECONNECT[1])
                 link.clock.sleep(0.05)
 
-    def _watch(self) -> None:
+    def watch(self) -> None:
         link = self.link
         try:
             with link.pump_lock:  # (a diagnosis read owns the pipe while it holds this: host/machine/realdiag.py)
-                got = link._pump(link.clock.wall(link.link_timeout / 4))
+                got = link.pump(link.clock.wall(link.link_timeout / 4))
         except LinkClosed as e:
-            self._lose(f"read: {e}")
+            self.lose(f"read: {e}")
             return
         now = link.clock.now()  # after the drain: a stall of this host's own is a backlog just read, not a silent G474
-        self._note_hold(now)
+        self.note_hold(now)
         silent = link.clock.world_silence()  # since its world last advanced (None: the real machine, nothing to watch)
         behind = link.clock.world_behind()  # since it was last caught up with the link (the hold's hard bound)
         if silent is not None and silent > EMU_HANG:  # its world has stopped: a dead or stopped child, the link is lost (reconnect goes on)
-            self._lose("the emulator stopped running")
+            self.lose("the emulator stopped running")
         elif behind is not None and behind > HOLD_MAX:  # it creeps, never catching up: as good as stopped for the link's budgets
-            self._lose(f"the emulator stayed behind the link for {behind:.1f} s (HOLD_MAX {HOLD_MAX:g} s)")
+            self.lose(f"the emulator stayed behind the link for {behind:.1f} s (HOLD_MAX {HOLD_MAX:g} s)")
         elif link.trouble:
-            self._lose(link.trouble)
+            self.lose(link.trouble)
         elif link.dec.bad > link.conn_status + 50 and link.conn_status < 10:  # noise only: not our G474
-            self._lose(f"the stream does not parse ({link.dec.last_error})")
+            self.lose(f"the stream does not parse ({link.dec.last_error})")
         elif not got and now - link.rx > link.link_timeout:
-            self._lose(f"no status for {(now - link.rx) * 1e3:.0f} ms")
+            self.lose(f"no status for {(now - link.rx) * 1e3:.0f} ms")
 
-    def _note_hold(self, now: float) -> None:
+    def note_hold(self, now: float) -> None:
         """The link clock's hold (the emulator's world behind the cap) in the event log: its start, and its end with its length in link s."""
         clock, log_ = self.link.clock, self.link.log
         held = clock.held()
@@ -205,7 +212,7 @@ class Supervisor:
         else:
             log_.add("hold_end", held=round(now - self._held_at, 6), silent=clock.world_silence())
 
-    def _lose(self, why: str, force_stop: bool = False) -> None:
+    def lose(self, why: str, force_stop: bool = False) -> None:
         """The link is lost: stop what runs (if the pipe still takes a write), say so, let the pipe go. The stop is written before
         anything is logged (a log that fails must not cost it). `force_stop`: say it whatever the last STATUS was."""
         link = self.link

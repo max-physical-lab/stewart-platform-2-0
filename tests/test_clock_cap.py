@@ -91,11 +91,11 @@ def test_only_the_owner_rebases_the_segment(tmp_path):
     assert owner.owner and not other.owner
     owner.publish(0.0)
     m.t = 1.0
-    version = other._recs.read(0)[0]
+    version = other.segment_version
     assert other.now() == pytest.approx(AHEAD)
-    assert other._recs.read(0)[0] == version  # a non-owner never writes the segment
+    assert other.segment_version == version  # a non-owner never writes the segment
     owner.now()
-    assert other._recs.read(0)[0] != version  # the owner restarts the segment at the held time
+    assert other.segment_version != version  # the owner restarts the segment at the held time
 
 
 def test_a_writer_stopped_mid_record_leaves_the_last_consistent_value_standing(tmp_path):
@@ -206,10 +206,10 @@ def test_the_hold_start_and_end_reach_the_event_log():
     s = Supervisor(link)
     c.publish(0.0)
     m.t = 1.0
-    s._note_hold(c.now())  # held: the world is AHEAD behind
+    s.note_hold(c.now())  # held: the world is AHEAD behind
     m.t = 1.5
     c.publish(0.0)
-    s._note_hold(c.now())  # still held: no new edge
+    s.note_hold(c.now())  # still held: no new edge
     m.t = EMU_HANG + 2.0  # silent past EMU_HANG: the cap is released
-    s._note_hold(c.now())
+    s.note_hold(c.now())
     assert link.log.events == ["hold_start", "hold_end"]

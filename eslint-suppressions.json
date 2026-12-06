@@ -1,9 +1,4 @@
 {
-  "web/control/calibrate/legs.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/calibrate/panel.js": {
     "max-lines-per-function": {
       "count": 1
@@ -27,11 +22,6 @@
       "count": 2
     }
   },
-  "web/control/catch/view.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/chart/timechart.js": {
     "max-lines-per-function": {
       "count": 1
@@ -39,11 +29,6 @@
   },
   "web/control/compare/window.js": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/console.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -75,26 +60,6 @@
       "count": 1
     }
   },
-  "web/control/disturb/gweight.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/disturb/pins.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/disturb/view.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/drag.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/eyeview.js": {
     "max-lines-per-function": {
       "count": 1
@@ -102,9 +67,6 @@
   },
   "web/control/ghost.js": {
     "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -118,18 +80,8 @@
       "count": 1
     }
   },
-  "web/control/library.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/link.js": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/move.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -138,36 +90,8 @@
       "count": 1
     }
   },
-  "web/control/palette.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/panels/legs.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/panels/recorder.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/panels/timeline.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/pause.js": {
     "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/pick.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },
@@ -199,21 +123,6 @@
       "count": 1
     }
   },
-  "web/control/scriptcard.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/start.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/control/startup.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/target.js": {
     "complexity": {
       "count": 2
@@ -233,31 +142,6 @@
     }
   },
   "web/control/win/phone.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/replay/eyecam.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/replay/plot.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/shared/ball.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/shared/inspect.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "web/shared/simview.js": {
     "max-lines-per-function": {
       "count": 1
     }

@@ -5,6 +5,7 @@ numbers only; the child runs the simulator. No simulator is imported here."""
 
 from __future__ import annotations
 
+import concurrent.futures
 import logging
 import os
 import threading
@@ -85,7 +86,11 @@ def enabled(kind: str, rig: str) -> bool:
 
 
 class ShadowFeed:
-    """One served session's shadow: its tap on the machine, its child, and the feed thread. `live` is the session's RealLive."""
+    """One served session's shadow: its tap on the machine, its child, and the feed thread. `live` is the session's RealLive.
+
+    All mutable feed state (`on`, `pending`, `last`, `block_at`, `error`, `gap`, `dropped_seen`, `lateness`, `machine.tap`) is
+    serialized by `_lock` (a leaf lock: never held across `Worker` IPC or session status calls). `_gen` bumps whenever the feed
+    turns off or pauses so an in-flight worker answer from an earlier generation is discarded instead of reviving stale state."""
 
     def __init__(self, live, fit: dict | None = None):
         self.live = live
@@ -102,57 +107,103 @@ class ShadowFeed:
         self.dropped_seen = 0  # the tap's drop count at the last call: a rise is a gap
         self.gap = False  # set when a call is cancelled: the next call says so
         self.lateness: Lateness | None = None  # built at start, from the baseline taken before the child spawns
+        self._lock = threading.Lock()
+        self._gen = 0
+        self._seq = 0
+        self._answered_seq = 0
+        self._dispatching = False
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
     # ---- the companion's lifecycle (RealLive.start / stop) ----
     def start(self) -> None:
+        s = self.live.session
         if self.lateness is None:  # the baseline: the tick as it runs before the child (and the feed) load it
-            base = self.live.session.runner.recent(BASE_N)
-            self.lateness = Lateness(base["p99_ms"], base["overruns"])
-        if self.worker is None:
-            host = self.live.session.host
+            base = s.runner.recent(BASE_N)
+            with self._lock:
+                if self.lateness is None:
+                    self.lateness = Lateness(base["p99_ms"], base["overruns"])
+        if self.worker is None and not self._stop.is_set():
+            host = s.host
             cal = None if host.cal is None else np.array(host.cal, float)
-            self.worker = Worker("host.shadow.engine:Shadow", self.live.rig, cal, None if self.fit is None else {"fit": self.fit}, qos=SHADOW_QOS)
+            w = Worker("host.shadow.engine:Shadow", self.live.rig, cal, None if self.fit is None else {"fit": self.fit}, qos=SHADOW_QOS)
+            discard = False
+            with self._lock:
+                if self._stop.is_set() or self.worker is not None:
+                    discard = True
+                else:
+                    self.worker = w
+            if discard:
+                w.close()
+                return
         self.set(True)
-        self._thread = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
-        self._thread.start()
+        with self._lock:
+            if self._stop.is_set() or self._thread is not None:
+                return
+            t = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
+            t.start()
+            self._thread = t
 
     def stop(self) -> None:
         """The tap comes off the machine first, then the feed and the child go: nothing of the shadow costs anything after."""
         self._stop.set()
         self.set(False)
-        if self._thread is not None:
-            self._thread.join(2.0)
-        if self.worker is not None:
-            self.worker.close()
-            self.worker = None
+        with self._lock:
+            thread = self._thread
+        if thread is not None:
+            thread.join(2.0)
+        with self._lock:
+            worker, self.worker = self.worker, None
+            self._gen += 1
+            self.pending, self.last, self.error = None, None, None
+        if worker is not None:
+            worker.close()
 
     def set(self, on: bool) -> None:
         """The shadow on or off: the tap on the machine, the child's gate. Off: no records, no calls, no block."""
-        self.live.session.machine.tap = self.tap if on else None
-        if self.worker is not None:
+        s = self.live.session
+        to_cancel = None
+        with self._lock:
+            if on and self._stop.is_set():
+                return
+            self.on = on
+            worker = self.worker
             if on:
-                self.worker.gate.set()
+                paused = self.lateness is not None and self.lateness.why is not None
+                if not paused:
+                    s.machine.tap = self.tap
+                    if worker is not None:
+                        worker.gate.set()
             else:
-                self.worker.gate.clear()
-        self.on = on
-        if not on:
-            self.last, self.pending = None, None
+                self._gen += 1
+                s.machine.tap = None
+                if worker is not None:
+                    worker.gate.clear()
+                self.tap.drain()
+                self.dropped_seen = self.tap.dropped
+                self.gap = True
+                to_cancel = self.pending
+                self.last, self.pending, self.error = None, None, None
+        if to_cancel is not None and worker is not None and not to_cancel.done():
+            worker.cancel(to_cancel)
 
     # ---- the feed ----
     def _run(self) -> None:
         while not self._stop.wait(1.0 / FEED_HZ):
-            if self.on and self.worker is not None:
+            with self._lock:
+                active, gen = (self.on and self.worker is not None), self._gen
+            if active:
                 try:
                     self.tick()
                 except Exception as e:  # noqa: BLE001 the block says why; the thread goes on
-                    self.error = f"{type(e).__name__}: {e}"
+                    with self._lock:
+                        if self.on and self._gen == gen:
+                            self.error = f"{type(e).__name__}: {e}"
 
-    def _off(self) -> bool:
+    def _off(self, s) -> bool:
         """The guard holds the tick while it drives: armed unless the G474 says off (a status that cannot be read is not off)."""
         try:
-            off = self.live.session.status().state == "off"
+            off = s.status().state == "off"
         except Exception as e:  # noqa: BLE001 no status: armed (the safe side), said once per change of reason
             why = f"{type(e).__name__}: {e}"
             if why != self._off_why:
@@ -162,66 +213,131 @@ class ShadowFeed:
         self._off_why = None
         return off
 
-    def tick(self) -> None:
-        """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late, the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
-        if self.worker is None:
-            return
-        if self.lateness is not None:
-            r = self.live.session.runner.recent()
-            ev = self.lateness.disarm(r["overruns"]) if self._off() else self.lateness.update(time.perf_counter(), r["p99_ms"], r["overruns"])
-            if ev == "pause":
-                self.live.session.machine.tap = None
-                self.worker.gate.clear()
-                self.pending = None
-            elif ev == "resume":
-                self.live.session.machine.tap = self.tap
-                self.worker.gate.set()
-                self.gap = True  # the child re-anchors: the records it missed are gone
-        if self.lateness is not None and self.lateness.why is not None:
-            return
+    def _step_lateness_locked(self, s, recent: dict, is_off: bool):
+        """Advance the lateness guard under `_lock`. Returns (paused_now, to_cancel)."""
+        if self.lateness is None or self.worker is None:
+            return False, None
+        ev = self.lateness.disarm(recent["overruns"]) if is_off else self.lateness.update(time.perf_counter(), recent["p99_ms"], recent["overruns"])
+        to_cancel = None
+        if ev == "pause":
+            s.machine.tap = None
+            self.worker.gate.clear()
+            self._gen += 1
+            to_cancel, self.pending = self.pending, None
+        elif ev == "resume":
+            s.machine.tap = self.tap
+            self.worker.gate.set()
+            self.gap = True  # the child re-anchors: the records it missed are gone
+        return self.lateness.why is not None, to_cancel
+
+    def _prepare_call_locked(self, s, recent: dict, is_off: bool):
+        """Under `_lock`: advance lateness, check pending backlog, and prepare the next worker call.
+        Returns (cancel_pair, dispatch_tuple): at most one is non-None."""
+        if not self.on or self.worker is None or self._dispatching:
+            return None, None
+        worker = self.worker
+        paused, pause_cancel = self._step_lateness_locked(s, recent, is_off)
+        if paused:
+            return (worker, pause_cancel) if pause_cancel is not None else None, None
         if self.pending is not None:
             if not self.pending.done():
                 if time.perf_counter() - self.sent_at > BACKLOG_S:
-                    self.worker.cancel(self.pending)
                     self.gap = True
-                return
+                    return (worker, self.pending), None
+                return None, None
             self.pending = None
         recs = self.tap.drain()
         dropped = self.tap.dropped
         gap = self.gap or dropped != self.dropped_seen
         self.gap, self.dropped_seen = False, dropped
-        host = self.live.session.host
+        host = s.host
         info = {
             "theta": float(host.sync.theta or 0.0),
             "paused": False,
             "cal": None if host.cal is None else np.array(host.cal, float),
             "gap": gap,
-            "recent": self.live.session.runner.recent(),
+            "recent": recent,
             "tap_dropped": dropped,
         }
+        self._dispatching = True
+        self._seq += 1
         self.sent_at = time.perf_counter()
-        self.pending = self.worker.call("feed", recs, info)
-        self.pending.add_done_callback(self._answer)
+        return None, (worker, self._gen, self._seq, recs, info)
 
-    def _answer(self, f) -> None:
+    def _dispatch(self, worker: Worker, gen: int, seq: int, recs: list, info: dict) -> None:
+        """Send one prepared batch to `worker` outside `_lock` and install `pending` unless generation moved on."""
         try:
-            self.last, self.error = f.result(), None
-            self.block_at = time.perf_counter()
+            fut = worker.call("feed", recs, info)
+        except BaseException:
+            with self._lock:
+                self._dispatching = False
+                if recs or info["gap"]:
+                    self.gap = True
+            raise
+        with self._lock:
+            self._dispatching = False
+            stale = self._gen != gen or not self.on or self.worker is not worker
+            if stale:
+                if recs or info["gap"]:
+                    self.gap = True
+            else:
+                self.pending = fut
+        if stale:
+            if not fut.done():
+                worker.cancel(fut)
+        else:
+            fut.add_done_callback(lambda f, g=gen, q=seq: self._answer(f, g, q))
+
+    def tick(self) -> None:
+        """One feed step: the records the tap holds, and the facts, to the child (one call at a time). While the tick runs late, the feed is paused: the tap is off the machine and the child's gate is closed, so it holds with no CPU."""
+        s = self.live.session
+        with self._lock:
+            if not self.on or self.worker is None or self._dispatching:
+                return
+            has_lateness = self.lateness is not None
+        recent = s.runner.recent()
+        is_off = self._off(s) if has_lateness else False
+        with self._lock:
+            to_cancel, dispatch = self._prepare_call_locked(s, recent, is_off)
+        if to_cancel is not None:
+            worker, pend = to_cancel
+            if not pend.done():
+                worker.cancel(pend)
+            return
+        if dispatch is not None:
+            self._dispatch(*dispatch)
+
+    def _answer(self, f, gen: int, seq: int) -> None:
+        try:
+            res, err = f.result(), None
+        except concurrent.futures.CancelledError:
+            res, err = None, "CancelledError: cancelled"
         except Exception as e:  # noqa: BLE001 a cancelled or failed call: the block says lost until the next answer
-            self.error = f"{type(e).__name__}: {e}"
+            res, err = None, f"{type(e).__name__}: {e}"
+        with self._lock:
+            if gen != self._gen or not self.on or seq < self._answered_seq:
+                return
+            self._answered_seq = seq
+            if err is None:
+                self.last, self.error = res, None
+                self.block_at = time.perf_counter()
+            else:
+                self.error = err
 
     # ---- what the frame and the hello say ----
     def block(self) -> dict | None:
         """frame.shadow: None while off; paused while the tick runs late; else the child's newest block, or lost when no
         answer came for STALE_S."""
-        if not self.on:
-            return None
-        if self.lateness is not None and self.lateness.why is not None:
-            return {"state": "paused", "why": self.lateness.why, "t": None}
-        if self.last is None or time.perf_counter() - self.block_at > STALE_S:
-            why = "no answer from the shadow" if self.error is None else f"the shadow failed: {self.error}"
-            return {"state": "lost", "why": why, "t": None}
-        return self.last
+        with self._lock:
+            if not self.on:
+                return None
+            if self.lateness is not None and self.lateness.why is not None:
+                return {"state": "paused", "why": self.lateness.why, "t": None}
+            if self.last is None or time.perf_counter() - self.block_at > STALE_S:
+                why = "no answer from the shadow" if self.error is None else f"the shadow failed: {self.error}"
+                return {"state": "lost", "why": why, "t": None}
+            return self.last
 
     def hello(self) -> dict:
-        return {"on": self.on}
+        with self._lock:
+            return {"on": self.on}

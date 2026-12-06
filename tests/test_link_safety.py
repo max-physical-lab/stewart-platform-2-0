@@ -25,6 +25,7 @@ def make():
         g = FakeG474(**kw)
         made.append(g)
         return g
+
     yield make
     for g in made:
         g.close()
@@ -86,6 +87,7 @@ def test_a_refused_config_reason_is_in_the_connect_error_and_the_log(make):
 
 def test_the_config_the_g474_accepted_but_does_not_report_is_a_refusal_too(make, monkeypatch):
     import host.link.linksup as linksup
+
     monkeypatch.setattr(linksup, "CONNECT_TIMEOUT", 0.4)
     g = make(state="off", cfg=0xBAD)
     g.sticky_cfg = True  # it says ok and keeps holding another CRC
@@ -112,7 +114,7 @@ def test_reconnecting_to_a_machine_still_on_after_a_short_loss_stops_it(make):
         m.power("enable")
         assert holds_within(lambda: g.state == "on")
         g.deaf = True  # the stop that the loss sends is not heard: the machine stays on
-        m.supervisor._lose("test: a short loss")
+        m.supervisor.lose("test: a short loss")
         time.sleep(0.05)
         g.deaf = False
         assert holds_within(lambda: m.stats["reconnects"] == 1 and m.link.lost is None, 10)
@@ -226,10 +228,10 @@ def test_close_stops_what_runs_never_releases_and_survives_a_dead_pipe():
 def test_a_stream_that_does_not_parse_is_a_loss_counted_per_connection():
     junk = [b"\x01\x02\x03 garbage \x00" * 5] * 40
     m, pipe = primed("off", pipe=StubPipe(reads=junk))
-    m.stats["status"] = 10_000  # (earlier connections' good frames must not excuse this one)
+    m.link.stats["status"] = 10_000  # (earlier connections' good frames must not excuse this one)
     m.link.conn_status = 0
     for _ in range(5):
-        m.supervisor._watch()
+        m.supervisor.watch()
     assert m.link.lost and "does not parse" in m.link.lost
 
 
@@ -238,7 +240,7 @@ def test_a_backlog_read_after_a_stall_is_not_a_silent_g474():
     frames = [wire.encode(wire.StatusMsg(i, st, 0xF00D, IDENTITY_CRC)) for i in range(40)]
     m, pipe = primed("on", pipe=StubPipe(reads=[b"".join(frames[:20]), b"".join(frames[20:])]))
     m.link.rx = m.clock.now() - 0.5  # the host stalled for half a second; the frames waited in the pipe
-    m.supervisor._watch()
+    m.supervisor.watch()
     assert m.link.lost is None and m.stats["status"] == 40 and m.clock.now() - m.link.rx < 0.05
 
 
@@ -246,14 +248,15 @@ def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(
     g = make(state="off")
     m = machine(g, link_timeout=0.5).open()
     try:
-        real, calls = m.link._pump, []
+        real, calls = m.link.pump, []
 
         def bad(timeout):
             calls.append(1)
             if len(calls) == 3:
                 raise RuntimeError("boom")
             return real(timeout)
-        m.link._pump = bad
+
+        m.link.pump = bad
         assert holds_within(lambda: m.log.events("reader_error"))
         assert "boom" in m.log.events("reader_error")[0]["tb"] and m.log.events("lost")
         assert holds_within(lambda: m.stats["reconnects"] == 1 and m.link.lost is None, 10)  # the reader thread lived
@@ -263,6 +266,7 @@ def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(
 
 def test_a_failed_open_closes_the_log_file(make, tmp_path, monkeypatch):
     import host.link.linksup as linksup
+
     monkeypatch.setattr(linksup, "CONNECT_TIMEOUT", 0.3)
     g = make(state="off", mute=True)
     log = EventLog(tmp_path / "l.jsonl", raw=True)

@@ -4,10 +4,14 @@ What it proves: a client killed mid-job (SIGKILL of its process group) leaves th
 the output exactly once and exits with the job's rc; SIGTERM to the client kills the job's group and its rc says so; a live job is
 never swept by felix-gc."""
 
+import atexit
+import functools
 import json
 import os
+import shutil
 import signal
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -34,6 +38,27 @@ exec sh -c "$last"
 TICKS = "i=1; while [ $i -le {n} ]; do echo tick $i; sleep 0.2; i=$((i+1)); done"
 
 
+@functools.cache
+def _template_repo() -> Path:
+    """One-commit synthetic git repo carrying `tools/`, `core/`, and a `plant/visual.py` marker (built once per pytest process so Sandbox does not clone 5k commits + STEP files per test)."""
+    tmpl = Path(tempfile.mkdtemp(prefix="sp2-felix-tmpl-"))
+    atexit.register(shutil.rmtree, str(tmpl), True)
+    for sub in ("tools", "core"):
+        shutil.copytree(ROOT / sub, tmpl / sub, ignore=shutil.ignore_patterns("__pycache__"))
+    (tmpl / "plant").mkdir()
+    (tmpl / "plant" / "visual.py").write_text("")  # lets tools/lane.sh size lanes identically to the real checkout
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmpl), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.name", "sp2-test")
+    git("config", "user.email", "sp2-test@local")
+    git("add", "tools", "core", "plant/visual.py")
+    git("commit", "-q", "--no-gpg-sign", "--no-verify", "-m", "init")
+    return tmpl
+
+
 class Sandbox:
     def __init__(self, tmp: Path) -> None:
         self.home = tmp / "home"
@@ -43,10 +68,11 @@ class Sandbox:
         self.repo.parent.mkdir(parents=True)
         self.bin.mkdir()
         (tmp / "tmp").mkdir()
+        tmpl = str(_template_repo())
         for dest in (self.repo, self.client):
-            # --no-hardlinks: the repo and tmp_path may sit on different filesystems (a CI container's bind mount); --local would hardlink
+            # --no-hardlinks: the template and tmp_path may sit on different filesystems (a CI container's bind mount); --local would hardlink
             # the objects and fail with EXDEV there. The job path itself makes worktrees, never this clone.
-            subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT), str(dest)], check=True)
+            subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", tmpl, str(dest)], check=True)
         (self.bin / "ssh").write_text(SSH_STUB)
         (self.bin / "ssh").chmod(0o755)
         lockf_shim(self.bin)  # the fake felix's lockf(1) (felix-lib.sh takes the job's lock with it)
@@ -97,7 +123,9 @@ def until(pred, t: float = 60.0) -> None:
 
 
 def start_client(s: Sandbox, cmd: str) -> tuple[subprocess.Popen, Out]:
-    p = subprocess.Popen(["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+    p = subprocess.Popen(
+        ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", cmd], cwd=s.client, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True
+    )
     return p, Out(p)
 
 
@@ -178,7 +206,11 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
     env = {**os.environ, "HOME": str(home)}
     subprocess.run(
-        ["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "", cmd, "true", "", ""], check=True, env=env, capture_output=True, text=True
+        ["sh", str(ROOT / "tools" / "felix-job.sh"), "start", "rr-1", "/nonexistent", "deadbeef", "deadbee", "1", "", cmd, "true", "", ""],
+        check=True,
+        env=env,
+        capture_output=True,
+        text=True,
     )
     meta = subprocess.run(["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"], check=True, env=env, capture_output=True, text=True).stdout
     assert json.loads(meta)["cmd"] == cmd
@@ -188,6 +220,8 @@ def test_a_run_links_the_node_modules_keyed_by_its_package_lock_not_felix_mains(
     """#367: the run's worktree links the node_modules felix-venv.sh ensure-node gives for its package-lock.json, not ~/<repo>/node_modules."""
     s = Sandbox(tmp_path)
     (tmp_path / "node" / "node_modules").mkdir(parents=True)
-    r = subprocess.run(["sh", str(FELIX_RUN), "1", "HEAD", "echo link=$(readlink node_modules)"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(
+        ["sh", str(FELIX_RUN), "1", "HEAD", "echo link=$(readlink node_modules)"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=120
+    )
     assert r.returncode == 0, r.stderr
     assert f"link={tmp_path / 'node' / 'node_modules'}" in r.stdout

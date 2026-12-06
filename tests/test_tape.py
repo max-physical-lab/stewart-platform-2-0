@@ -36,7 +36,7 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
     monkeypatch.setattr(tape, "QUEUE", 4)
     held, gate = threading.Event(), threading.Event()
     expired = []  # set when the guard below runs out: the producer had waited on a stalled writer
-    real_emit = tape.RunWriter._emit
+    real_emit = tape.RunWriter.emit
 
     def stalled(self, kind, fields, **kw):  # a disk that does not answer until released (the close's `final` passes through)
         held.set()
@@ -44,7 +44,7 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
             expired.append(True)
         real_emit(self, kind, fields, **kw)
 
-    monkeypatch.setattr(tape.RunWriter, "_emit", stalled)
+    monkeypatch.setattr(tape.RunWriter, "emit", stalled)
     w = tape.RunWriter(str(tmp_path / "run.jsonl"))
     w.line("tick", i=0)
     assert held.wait(30)  # the writer has taken line 0 and is stalled in the disk: from here until `gate` is set
@@ -66,12 +66,18 @@ def test_run_writer_never_blocks_the_tick_and_counts_drops(tmp_path, monkeypatch
 
 def test_unknown_header_and_end_keys_are_ignored(tmp_path):
     # a file with the additive keys (git, calibration_sha, hz; loop_*, overruns, dropped) reads like one without them
-    base = [{"kind": "header", "t": 0.0, "th0": [0.0] * 6, "to": [1.0] * 6, "mode": "arrive", "dur": 1.0, "gate": "x", "wall": 0.0},
-            {"kind": "tick", "t": 0.0, "phase": "running", "prog": 0.0, "theta_cmd": [0.0] * 6, "theta_read": [0.0] * 6},
-            {"kind": "tick", "t": 0.5, "phase": "running", "prog": 0.5, "theta_cmd": [0.5] * 6, "theta_read": [0.5] * 6},
-            {"kind": "end", "phase": "done", "why": "", "wall": 1.0, "t": 1.0, "prog": 1.0}]
-    extra = [{**base[0], "git": "abc-dirty", "calibration_sha": "ff" * 32, "hz": 200.0},
-             base[1], base[2], {**base[3], "loop_ms_max": 6.0, "loop_ms_mean": 5.0, "overruns": 1, "loops": 300, "dropped": 2}]
+    base = [
+        {"kind": "header", "t": 0.0, "th0": [0.0] * 6, "to": [1.0] * 6, "mode": "arrive", "dur": 1.0, "gate": "x", "wall": 0.0},
+        {"kind": "tick", "t": 0.0, "phase": "running", "prog": 0.0, "theta_cmd": [0.0] * 6, "theta_read": [0.0] * 6},
+        {"kind": "tick", "t": 0.5, "phase": "running", "prog": 0.5, "theta_cmd": [0.5] * 6, "theta_read": [0.5] * 6},
+        {"kind": "end", "phase": "done", "why": "", "wall": 1.0, "t": 1.0, "prog": 1.0},
+    ]
+    extra = [
+        {**base[0], "git": "abc-dirty", "calibration_sha": "ff" * 32, "hz": 200.0},
+        base[1],
+        base[2],
+        {**base[3], "loop_ms_max": 6.0, "loop_ms_mean": 5.0, "overruns": 1, "loops": 300, "dropped": 2},
+    ]
     a, b = tmp_path / "plain.jsonl", tmp_path / "extra.jsonl"
     a.write_text("".join(json.dumps(x) + "\n" for x in base))
     b.write_text("".join(json.dumps(x) + "\n" for x in extra))
@@ -92,8 +98,7 @@ def test_v0_files_read_as_tape0():
 
 
 def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
-    monkeypatch.setattr(tape, "static_provenance", lambda: {"git": "g", "host_role": None, "rig_sha": None, "robot_hash": None,
-                                                           "crank_mm": 108.6})
+    monkeypatch.setattr(tape, "static_provenance", lambda: {"git": "g", "host_role": None, "rig_sha": None, "robot_hash": None, "crank_mm": 108.6})
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "c" * 64})
     h = tape.header("legs-run", channels={}, machine="emu", scale=0.25, hz=200.0, fw=1, cfg=2, to=[1.0])
     assert {"schema", "run_kind", "channels", "git", "calibration_sha", "machine", "rig", "scale", "hz", "fw", "cfg"} <= h.keys()
@@ -101,11 +106,8 @@ def test_header_has_the_provenance_keys_from_one_builder(monkeypatch):
 
 
 def test_tape_modules_import_no_simulator():
-    code = ("import importlib, sys\n"
-            "for m in ('host.tapes.tape', 'host.tapes.tapeout'): importlib.import_module(m)\n"
-            "print(sorted(m for m in ('mujoco', 'coal', 'scipy', 'numba') if m in sys.modules))")
-    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)],
-                       capture_output=True, text=True, cwd=ROOT)
+    code = "import importlib, sys\nfor m in ('host.tapes.tape', 'host.tapes.tapeout'): importlib.import_module(m)\nprint(sorted(m for m in ('mujoco', 'coal', 'scipy', 'numba') if m in sys.modules))"
+    r = subprocess.run([sys.executable, "-I", "-c", "import sys; sys.path.insert(0, %r)\n%s" % (str(ROOT), code)], capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 0, r.stderr[-800:]
     assert r.stdout.strip() == "[]", r.stdout.strip()
 
@@ -114,9 +116,9 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     import os
 
     from host.tapes.tapeout import write_run
-    from tests.test_ident_from_tape import HDR, _run
+    from tests.test_ident_from_tape import HDR, make_run
 
-    run = _run()
+    run = make_run()
     final = tmp_path / "x.tape.jsonl.gz"
     write_run(final, HDR, run, trim=None, loop=None, ended="done")
     with pytest.raises(FileExistsError):  # a recording is never replaced
@@ -170,7 +172,7 @@ def test_a_write_error_is_recorded_passed_on_and_returned_by_join(tmp_path, monk
 
     path = tmp_path / "run.jsonl"
     w = tape.RunWriter(str(path), on_error=seen.append)
-    monkeypatch.setattr(w, "_fh", Flaky(w._fh))  # (swapped before any line is queued)
+    monkeypatch.setattr(w, "fh", Flaky(w.fh))  # (swapped before any line is queued)
     w.line("header", schema=tape.SCHEMA, run_kind="t", channels={})
     w.line("tick", t=0.0, theta_cmd=None, theta_read=[0.0] * 6)  # the second write: refused
     w.line("tick", t=0.005, theta_cmd=None, theta_read=[0.0] * 6)  # dropped, counted

@@ -94,7 +94,7 @@ def test_lost_with_a_camera_pose_reports_the_pose_and_its_crank_angles():
     pose, why = h.solve_fk(np.zeros(6))
     assert why is not None and "the camera saw the plate at -15.22, 4.12, 65.57 mm" in why
     assert "crank angles are approximately" in why  # the tick decides `lost`; nothing is driven here
-    assert np.array_equal(pose, h._fk)
+    assert np.array_equal(pose, h.last_fk)
 
 
 def test_plate_pose_is_the_board_estimator_of_the_still():
@@ -124,10 +124,10 @@ def test_the_incident_pose_seeded_by_the_camera_is_the_pose_the_camera_saw():
 def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age():
     h = _host(Lost(), pose=STUCK)
     h.solve_fk(np.zeros(6))
-    rep = h._seen
+    rep = h.last_seen
     assert rep is not None and np.allclose(rep["pose"], STUCK, atol=1e-3) and rep["age"] == 0.0
     assert len(rep["q_deg"]) == 6 and all(a is not None for a in rep["q_deg"])
-    assert np.allclose(np.radians(rep["q_deg"]), h.ik.reach(STUCK, h._fk)[0], atol=1e-3)  # the angles IK gives for the camera's pose
+    assert np.allclose(np.radians(rep["q_deg"]), h.ik.reach(STUCK, h.last_fk)[0], atol=1e-3)  # the angles IK gives for the camera's pose
 
 
 class _Machine:

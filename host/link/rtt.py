@@ -66,6 +66,16 @@ class AckRtt:
         with self._lock:
             return bool(self._pending)
 
+    @property
+    def pending(self) -> dict[int, float]:
+        with self._lock:
+            return dict(self._pending)
+
+    @property
+    def samples(self) -> tuple[float, ...]:
+        with self._lock:
+            return tuple(self._samples)
+
     def on_status(self, ack: int, now: float) -> bool:
         """A STATUS at link time `now` with `ack`. True if it completed a sample. Pending commands the ack has passed without
         naming are dropped (counted); the command it names gets its round trip; the ones it has not reached yet stay pending."""

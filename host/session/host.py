@@ -371,7 +371,9 @@ class Host:
             return self._fk.copy(), "no encoder reads yet: the machine has no origins (booting, or its boot failed)"
         if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
             return self._fold(*got)
-        far = FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
+        far = (
+            FAR_SEEDS if self.unsolved % FAR_EVERY == 0 else ()
+        )  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
         if (seen := self.camera.fresh(self.t)) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
             return self._solve_seen(q, seen, far)
         why = None
@@ -469,6 +471,16 @@ class Host:
         except ValueError:
             return None
         return pose - np.asarray(base, float), self.sync.local(t) - self.enc.t
+
+    @property
+    def last_fk(self) -> np.ndarray:
+        """Copy of the last FK pose used as the next solve's initial guess."""
+        return self._fk.copy()
+
+    @property
+    def last_seen(self) -> dict | None:
+        """The camera's structured lost-pose report from the last lost solve, or None."""
+        return self._seen
 
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""

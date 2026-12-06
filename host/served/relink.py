@@ -17,6 +17,7 @@ import threading
 import time
 
 from host.session import machsel
+from host.machine.absent import AbsentMachine
 from core import owner
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -80,6 +81,12 @@ class Relink:
 
     def start(self) -> None:
         self._thread.start()
+
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
+
+    def join(self, timeout: float | None = None) -> None:
+        self._thread.join(timeout)
 
     def request_stop(self) -> None:
         """Asks the try to end, without waiting: from here no session is adopted (the halt check is made under RealLive.swap, the lock that
@@ -190,6 +197,12 @@ class Unplug:
     def start(self) -> None:
         self._thread.start()
 
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
+
+    def join(self, timeout: float | None = None) -> None:
+        self._thread.join(timeout)
+
     def stop(self) -> None:
         # Joins under RealLive._closing (the shutdown holds it while it stops the companions). Nothing in RealLive.demote waits on `_closing`,
         # and demote is what this thread may be inside, so the join completes.
@@ -200,10 +213,11 @@ class Unplug:
     def check(self) -> bool:
         """One look: True when the session was taken down (the thread ends)."""
         live = self.live
-        if live.absent or live.spec.serial is None or live.session.machine.lost is None:
+        s, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+        if isinstance(s.machine, AbsentMachine) or spec.serial is None or s.machine.lost is None:
             return False  # (connected, or not a device by serial: nothing to judge)
         try:
-            machsel.resolve(machsel.MachineSpec(live.spec.kind, None, live.spec.serial))
+            machsel.resolve(machsel.MachineSpec(spec.kind, None, spec.serial))
         except machsel.NoDevice as e:
             live.demote(str(e))
             return True

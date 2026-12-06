@@ -104,9 +104,24 @@ class RunWriter:
             try:
                 self._on_error(err)
             except Exception as e:  # noqa: BLE001 a callback never stops the writer
-                jsonlog.event(logging.getLogger(__name__), logging.ERROR, "on_error_failed", f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}")
+                jsonlog.event(
+                    logging.getLogger(__name__),
+                    logging.ERROR,
+                    "on_error_failed",
+                    f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}",
+                )
 
-    def _emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
+    @property
+    def fh(self):
+        """Underlying output stream owned by the `run-writer` thread."""
+        return self._fh
+
+    @fh.setter
+    def fh(self, value) -> None:
+        """Replace the output stream; only safe before any lines are queued onto `run-writer` (fault-injection hook)."""
+        self._fh = value
+
+    def emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
         if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
             self.dropped += 1
             return
@@ -128,9 +143,9 @@ class RunWriter:
                     if closing:
                         break
                     continue
-                self._emit(kind, fields)
+                self.emit(kind, fields)
             kind, fields = self._final
-            self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
+            self.emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
         finally:
             try:
                 self._fh.close()
@@ -253,13 +268,40 @@ def provenance(*, machine: str, scale: float | None, hz: float | None, fw=None, 
     `calibration_sha` is the calibration the run used, as read when it armed (a run's calibration is the one it started with, not the
     file's at write time); None reads the file now, for a caller that arms nothing."""
     cal = calibration_identity()["calibration_sha"] if calibration_sha is None else calibration_sha
-    return {**static_provenance(), "calibration_sha": cal, "machine": machine, "scale": scale, "hz": hz, "fw": fw, "cfg": cfg, "rig": rig if rig is not None else os.environ.get("SP2_RIG")}
+    return {
+        **static_provenance(),
+        "calibration_sha": cal,
+        "machine": machine,
+        "scale": scale,
+        "hz": hz,
+        "fw": fw,
+        "cfg": cfg,
+        "rig": rig if rig is not None else os.environ.get("SP2_RIG"),
+    }
 
 
-def header(run_kind: str, *, channels: dict, machine: str, scale: float | None, hz: float | None, fw=None, cfg=None, rig: str | None = None, calibration_sha: str | None = None, **fields) -> dict:
+def header(
+    run_kind: str,
+    *,
+    channels: dict,
+    machine: str,
+    scale: float | None,
+    hz: float | None,
+    fw=None,
+    cfg=None,
+    rig: str | None = None,
+    calibration_sha: str | None = None,
+    **fields,
+) -> dict:
     """The first line of a tape (the writer adds its `kind`): the schema, the run's kind and channels, the provenance, the caller's fields
     (a script recording's `meta`: the run's own meta, see run_meta)."""
-    return {"schema": SCHEMA, "run_kind": run_kind, "channels": channels, **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig, calibration_sha=calibration_sha), **fields}
+    return {
+        "schema": SCHEMA,
+        "run_kind": run_kind,
+        "channels": channels,
+        **provenance(machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg, rig=rig, calibration_sha=calibration_sha),
+        **fields,
+    }
 
 
 RUN_KEYS_BEFORE_META = ("script", "params", "script_t0")  # what a script tape written before the header's `meta` kept at the top level

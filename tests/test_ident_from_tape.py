@@ -12,7 +12,7 @@ from host.tapes.runlog import FIELDS, BUS_FIELDS, LEG_FIELDS, Health, RunLog
 HDR = {"schema": tape.SCHEMA, "run_kind": "script", "machine": "emu"}
 
 
-def _run(health_present=True, truth=None) -> RunLog:
+def make_run(health_present=True, truth=None) -> RunLog:
     rng = np.random.default_rng(7)
     n = 50
     t = 100.0 + np.linspace(0, 1, n)
@@ -21,7 +21,12 @@ def _run(health_present=True, truth=None) -> RunLog:
     theta = rng.normal(size=n)
     theta[5] = np.nan
     if health_present:
-        h = Health(True, np.array([100.2, 100.4]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+        h = Health(
+            True,
+            np.array([100.2, 100.4]),
+            {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+            {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS},
+        )
     else:
         h = Health.absent()
     return RunLog(
@@ -55,7 +60,7 @@ def _same(a: RunLog, b: RunLog) -> None:
 
 
 def test_run_roundtrips_like_npz(tmp_path):
-    run = _run(truth=np.array([100.05, 100.25, 100.45]))  # sim: the exposure times too
+    run = make_run(truth=np.array([100.05, 100.25, 100.45]))  # sim: the exposure times too
     p = write_run(tmp_path / "r.tape.jsonl.gz", HDR, run, trim=None, loop=None, ended="done")
     back = RunLog.from_tape(p)
     run.save(tmp_path / "r.npz")
@@ -65,14 +70,14 @@ def test_run_roundtrips_like_npz(tmp_path):
 
 
 def test_health_absent_roundtrip(tmp_path):
-    run = _run(health_present=False)
+    run = make_run(health_present=False)
     back = RunLog.from_tape(write_run(tmp_path / "h.tape.jsonl.gz", {**HDR, "health_present": False}, run, trim=None, loop=None, ended="done"))
     assert not back.health.present and len(back.health.t) == 0
     _same(back, run)
 
 
 def test_npz_without_frame_truth_loads(tmp_path):
-    run = _run()
+    run = make_run()
     run.save(tmp_path / "old.npz")
     d = dict(np.load(tmp_path / "old.npz"))
     d.pop("frame_truth_t")  # a file from before the exposure times were kept
@@ -127,7 +132,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
 def test_the_host_frame_reads_add_the_tapes_trim(tmp_path):
     """The hub's crank angles are the reads plus its trim (host/session/host.py tick): RunLog.host_reads gives them from the tape's end trim,
     the frame the analyses (camtrack, imuana) compare with the hub's (12-05 follow-1205c: without it the camera read 3-11° off per leg, the trim)."""
-    run = _run()
+    run = make_run()
     trim = np.radians([5.7, -3.2, -2.5, 10.9, 9.6, 3.4])
     back = RunLog.from_tape(write_run(tmp_path / "r.tape.jsonl.gz", HDR, run, trim=trim, loop=None, ended="done"))
     assert back.trim is not None and np.allclose(back.trim, trim)

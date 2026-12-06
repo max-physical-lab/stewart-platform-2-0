@@ -35,7 +35,7 @@ REPLY_TIMEOUT = 0.5  # s a POWER or CONFIG waits for its REPLY. Measured POWER-t
 Q_MAX = 3.0  # rad: a crank angle beyond this is a bug, not a pose (the crank swings -2.5..+1.5 over the full space)
 CONFIG_RESEND = 0.2  # s between CONFIGs to a G474 that reset (reports another CRC while off/booting)
 CONFIG_STATES = ("off", "booting")  # the G474 takes a CONFIG only here (host/link/wire.py: the CONFIG rule)
-DRAIN = 64  # reads one `_pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
+DRAIN = 64  # reads one `pump` takes at most while the pipe still has bytes (a backlog of a stalled host)
 DEAF_STALL = 0.04  # link s the G474's applied-TARGET count may stand still while we send before it is deaf
 DEAF_WINDOW = 0.01  # s a TARGET is given to be applied before it counts as sent-and-ignored
 DEAF_FRAMES = 16  # TARGETs written (and old enough) during a stall that make it deaf
@@ -65,7 +65,9 @@ class LinkCore:
         self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
-        self.adoptable: frozenset[int] = frozenset()  # CRCs a calibration journal says the G474 may hold (host/calrun/rezero.py journal_crcs): taken as they are, reconcile decides
+        self.adoptable: frozenset[int] = (
+            frozenset()
+        )  # CRCs a calibration journal says the G474 may hold (host/calrun/rezero.py journal_crcs): taken as they are, reconcile decides
         self.expect_fw = calib.expected_fw  # the firmware hash it must report, if the calibration names one
         self.lock, self.wlock = threading.Lock(), threading.Lock()  # state; writes
         self.pump_lock = threading.Lock()  # held by the reader while it pumps the pipe; a diagnosis read takes it (host/machine/realdiag.py)
@@ -97,7 +99,10 @@ class LinkCore:
         self.health_rx: deque = deque(maxlen=HEALTH_KEEP)  # (host s, HealthMsg) of the G474's diagnostic frames: 10 Hz, ~7 min kept
         self.aux_rx: deque = deque(maxlen=AUX_KEEP)  # (host s, AuxLine): the ESP32-C3's lines through the G474, oldest first
         self.aux_seq: int | None = None  # the last AUXLINE's seq: a jump is lines the G474's USB could not take (stats aux_lost)
-        self.on_aux: Callable[[float, wire.AuxLine, int], None] | None = None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
+        self.on_aux: Callable[[float, wire.AuxLine, int], None] | None = (
+            None  # (now, AuxLine, lost) for each line, on the reader thread after it is filed (realesp.Heard: the ESP's clock)
+        )
+        self._stats_lock = threading.Lock()  # leaf lock: guards `stats` and `sent_times` (never nests another lock)
         self.stats = {
             "sent": 0,
             "dropped": 0,
@@ -113,7 +118,7 @@ class LinkCore:
             "log_errors": 0,
             "raw_dropped": 0,
         }  # write stalls past WRITE_STALL_S: counted, never a fault
-        self.watch = LinkWatch(self.log, self.health, self.stats)  # what explains a fault afterwards (host/link/linkwatch.py)
+        self.watch = LinkWatch(self.log, self.health, self.stats_snapshot)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
         self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
 
@@ -121,9 +126,15 @@ class LinkCore:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
         return cfg == self.expect or cfg == self.expect_was or cfg in self.adoptable
 
+    def stats_snapshot(self) -> dict:
+        """Thread-safe copy of the link counters (never races with concurrent key inserts from rtt/health)."""
+        with self._stats_lock:
+            return dict(self.stats)
+
     # ---- the link's state, changed by the supervisor and the machine (each method takes the lock its change always took) ----
     def _count(self, key: str, n: int = 1) -> None:
-        self.stats[key] = self.stats.get(key, 0) + n
+        with self._stats_lock:
+            self.stats[key] = self.stats.get(key, 0) + n
 
     def _begin_connection(self, tp: Transport) -> None:
         """A new pipe: the connection's state starts empty; the handshake runs on it next."""
@@ -134,7 +145,8 @@ class LinkCore:
             self.enable_seq = None
             self.rtt.reset()  # X47b: a new connection re-aligns the TARGET count and drops the old seqs (host/link/rtt.py)
             self._bad_crc = None
-            self.sent_times.clear()
+            with self._stats_lock:
+                self.sent_times.clear()
             self.tgt_last, self.tgt_changed = -1, self.clock.now()
 
     def mark_up(self) -> None:
@@ -152,13 +164,14 @@ class LinkCore:
             opened = self.lost != NOT_OPENED or self.tp is not None
             self.lost, self.up = why, False
             if opened:
-                self.stats["losses"] += 1
+                with self._stats_lock:
+                    self.stats["losses"] += 1
             return True, self.msg, opened
 
     def drop_pipe(self) -> None:
         """Let the pipe go. Under the write lock: a write in flight (the tick's TARGET, the stop worker's G474 stop) finishes or fails
         first, so the port is never closed under it (#273: pyserial then raised a TypeError from select on a None fd). A write holds the
-        lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (_write)."""
+        lock for at most its own transport timeout, so this waits boundedly; a writer queued behind it finds the pipe gone (`write`)."""
         with self.wlock:
             tp, self.tp = self.tp, None
             if tp is not None:
@@ -176,8 +189,9 @@ class LinkCore:
 
     def _target_sent(self, now: float) -> None:
         """A TARGET was written at link time `now`."""
-        self.sent_times.append(now)
-        self.stats["sent"] += 1
+        with self._stats_lock:
+            self.sent_times.append(now)
+            self.stats["sent"] += 1
 
     def _restamp_rx(self) -> None:
         """The silence of a diagnosis read was its own: the reader resumes with a fresh stamp (host/machine/realmachine.py diag)."""
@@ -257,9 +271,11 @@ class LinkCore:
             if not done and rtt_seq is not None:
                 self.rtt.ack.discard(rtt_seq)  # the command never left: no ack can come
             if done and slow > WRITE_STALL_S:  # a stall the write budget rode out (X43): counted in the status and the log, not a fault
-                self.stats["write_stall_n"] += 1
-                self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], round(slow * 1e3, 2))
-                self.log.add("write_stall", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
+                ms = round(slow * 1e3, 2)
+                with self._stats_lock:
+                    self.stats["write_stall_n"] += 1
+                    self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], ms)
+                self.log.add("write_stall", ms=ms, msg=type(msg).__name__)
             if slow > SLOW_WRITE:  # (a record of the time only: what stalled a write is for the reader of the log to place)
                 self.log.add("slow_write", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
@@ -293,7 +309,7 @@ class LinkCore:
             self.replies.pop(seq, None)
 
     # ---- reading ----
-    def _pump(self, timeout: float) -> bool:
+    def pump(self, timeout: float) -> bool:
         """Read what arrives (up to `timeout` wall s for the first bytes), then everything already in the pipe, and take every
         frame; True if a valid STATUS came. The pipe is drained before anyone judges the silence: a host stalled by its own
         work finds a backlog, not a quiet G474."""
@@ -311,31 +327,37 @@ class LinkCore:
             if (tap := self.tap) is not None:
                 tap.up(data)
             for m in self.dec.feed(data):
-                got = self._on(m, now) or got
+                got = self.on_frame(m, now) or got
             data = tp.read(0.0)
-        self.stats["bad"] = self.bad_done + self.dec.bad
-        self.stats.update(self.log.health())  # (#325: what the logs lost, in the frame as it happens, not only at close)
+        health = self.log.health()  # (#325: what the logs lost, in the frame as it happens, not only at close)
+        with self._stats_lock:
+            self.stats["bad"] = self.bad_done + self.dec.bad
+            self.stats.update(health)
         return got
 
-    def _on(self, m, now: float) -> bool:
+    def on_frame(self, m, now: float) -> bool:
         """One frame in; True if it was a STATUS."""
         if not isinstance(m, wire.StatusMsg):
             self._on_other(m, now)
             return False
         with self.cond:
             gap = now - self.rx
-            if math.isfinite(gap):
-                self.stats["max_gap"] = max(self.stats["max_gap"], gap)
-            if self.rx_seq is not None and (miss := (m.seq - self.rx_seq - 1) & 0xFFFF) and miss < 1000:
-                self.stats["missed"] += miss
+            miss = (m.seq - self.rx_seq - 1) & 0xFFFF if self.rx_seq is not None else 0
             self.rx_seq, self.rx, self.msg = m.seq, now, m
             if self.enable_seq is not None and (m.ack - self.enable_seq) & 0xFFFF < 0x8000:  # it was processed: this STATUS shows what came of it
                 self.enable_seq = None
             self.conn_status += 1
-            self.stats["status"] += 1
+            with self._stats_lock:
+                if math.isfinite(gap):
+                    self.stats["max_gap"] = max(self.stats["max_gap"], gap)
+                if 0 < miss < 1000:
+                    self.stats["missed"] += miss
+                self.stats["status"] += 1
             old_fw, old_state, self.fw, self.last_state = self.fw, self.last_state, m.fw, m.status.state
         if self.rtt.ack.on_status(m.ack, now):  # X47b: a POWER/CONFIG/ORIGIN this STATUS acknowledges
-            self.stats.update(self.rtt.fields())
+            fields = self.rtt.fields()
+            with self._stats_lock:
+                self.stats.update(fields)
         if m.fw != old_fw:
             self.log.add("firmware", fw=m.fw, was=old_fw, expected=self.expect_fw)
         if m.status.state != old_state:
@@ -344,7 +366,7 @@ class LinkCore:
                 self.watch.snapshot("fault", was=old_state, drives=list(m.status.drives), fault=m.status.fault, qok=m.qok, ack=m.ack)
         self._track_turns(m)
         if self.up:
-            self._supervise_status(m, now)
+            self.supervise_status(m, now)
         return True
 
     def _on_other(self, m, now: float) -> None:
@@ -357,7 +379,7 @@ class LinkCore:
             with self.cond:
                 self.health_rx.append((now, m))
             self.watch.on_health(now, m)
-            self._crc_witness(m)
+            self.crc_witness(m)
 
     def _on_auxline(self, m: wire.AuxLine, now: float) -> None:
         """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
@@ -388,7 +410,7 @@ class LinkCore:
         else:
             self.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
 
-    def _supervise_status(self, m: wire.StatusMsg, now: float) -> None:
+    def supervise_status(self, m: wire.StatusMsg, now: float) -> None:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
         st = m.status
         if not self.holds(m.cfg):
@@ -423,7 +445,9 @@ class LinkCore:
         changed = self.tgt_changed_g + self.up_least
         lo, hi = (changed if math.isfinite(changed) else self.tgt_changed), made - DEAF_WINDOW
         due = self.clock.world_link()  # None: a real machine, every TARGET is owed
-        n = sum(1 for ts in tuple(self.sent_times) if lo < ts < hi and (due is None or ts <= due))
+        with self._stats_lock:
+            sent = tuple(self.sent_times)
+        n = sum(1 for ts in sent if lo < ts < hi and (due is None or ts <= due))
         if n >= DEAF_FRAMES:
             self.deaf = True
             self.trouble = f"the G474 applied none of our last {n} TARGETs (tgt stands at {m.tgt}): its USB receive hears nothing"
@@ -446,14 +470,16 @@ class LinkCore:
         self.up_g = g
         return g + self.up_least
 
-    def _crc_witness(self, m: wire.HealthMsg) -> None:
+    def crc_witness(self, m: wire.HealthMsg) -> None:
         """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
         round-trip counters, never a shift of the TARGET pairing (host/link/rtt.py). A counter that went back is a G474 reset."""
         last = self._bad_crc
         self._bad_crc = m.bad_crc
         if last is not None and m.bad_crc > last:
             self.rtt.crc_seen(m.bad_crc - last)
-            self.stats.update(self.rtt.fields())
+            fields = self.rtt.fields()
+            with self._stats_lock:
+                self.stats.update(fields)
 
     def _ack_note(self, seq: int) -> str:
         """Why a command got no REPLY, from the G474's own `ack`: it processed it (the answer was lost) or it did not hear it."""

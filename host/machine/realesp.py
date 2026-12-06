@@ -65,7 +65,7 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
         raise ValueError(f"esp: {text!r}: 1-{wire.AUX_TEXT} printable ASCII characters, no $ or *")
     if (w := text.split())[:1] == ["imu"] and len(w) == 2 and w[1].isdigit() and int(w[1]) > IMU_RATE_MAX:
         raise ValueError(f"esp: {text!r}: an IMU stream above {IMU_RATE_MAX} Hz takes the G474 from its drives (#333)")
-    lost0 = link.stats.get("aux_lost", 0)
+    lost0 = link.stats_snapshot().get("aux_lost", 0)
     t0 = link.clock.now()
     try:
         put(link, text)
@@ -76,7 +76,7 @@ def send(link: LinkCore, text: str, wait: float) -> dict:
     got = _listen(link, t0, wait)
     if text == "ping" and isinstance(hear := link.on_aux, Heard):
         hear.pong(t0, got)
-    return {"sent": text, "lines": _rows(got, t0), "lost": link.stats.get("aux_lost", 0) - lost0}
+    return {"sent": text, "lines": _rows(got, t0), "lost": link.stats_snapshot().get("aux_lost", 0) - lost0}
 
 
 def listen(link: LinkCore, t0: float, wait: float) -> list[dict]:

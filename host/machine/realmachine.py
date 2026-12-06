@@ -46,7 +46,9 @@ class DiagRefused(ValueError):
 
 
 class RealMachine:
-    def __init__(self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT):
+    def __init__(
+        self, connect: Callable[[], Transport], calib: Calib, clock: Clock | None = None, log: EventLog | None = None, link_timeout: float = LINK_TIMEOUT
+    ):
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
@@ -63,10 +65,10 @@ class RealMachine:
 
     def _reader_died(self, e: BaseException) -> None:
         """The reader thread's death, whatever raised it: the loss is declared and the drives stopped, as for a reader error (host/link/linksup.py
-        _run), and `reader_failed` says why, which the host's tick reads (host/served/realrun.py RealRunner.loop) and ends the session on."""
+        run), and `reader_failed` says why, which the host's tick reads (host/served/realrun.py RealRunner.loop) and ends the session on."""
         self.reader_failed = f"the link reader thread died: {type(e).__name__}: {e}"
         try:
-            self.supervisor._lose(self.reader_failed)
+            self.supervisor.lose(self.reader_failed)
         except Exception:  # (the loss itself failed: the log says so; the tick ends the session all the same)
             logging.getLogger("host.link").exception("link loss after the reader died")
 
@@ -84,7 +86,7 @@ class RealMachine:
             link.log.add("open_failed", why=str(e))
             link.log.close()
             raise
-        self.thread = threading.Thread(target=guarded(self.supervisor._run, self._reader_died), name="real-link", daemon=True)
+        self.thread = threading.Thread(target=guarded(self.supervisor.run, self._reader_died), name="real-link", daemon=True)
         self.thread.start()
         return self
 
@@ -103,7 +105,7 @@ class RealMachine:
         if self.thread is not None:
             self.thread.join(2.0)
         link.drop_pipe()
-        link.log.add("closed", **{**link.stats, **link.log.health()})
+        link.log.add("closed", **{**link.stats_snapshot(), **link.log.health()})
         link.log.close()
 
     # ---- the link's facts, forwarded: the session, the frames and the safety read them on a machine (host/machine/absent.py has the same names) ----
@@ -117,7 +119,7 @@ class RealMachine:
 
     @property
     def stats(self) -> dict:
-        return self.link.stats
+        return self.link.stats_snapshot()
 
     @property
     def expect(self) -> int:
@@ -212,7 +214,7 @@ class RealMachine:
         except LinkBusy:  # not sent: the next tick sends the next target; a holder that overran its budget declares its own loss
             link._count("dropped")
         except LinkClosed as e:
-            self.supervisor._lose(f"write: {e}")
+            self.supervisor.lose(f"write: {e}")
 
     def status(self) -> Status:
         link = self.link
@@ -226,7 +228,12 @@ class RealMachine:
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if not link.holds(msg.cfg):
-            return replace(st, state="fault", clearable=False, fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again")
+            return replace(
+                st,
+                state="fault",
+                clearable=False,
+                fault=link.cfg_note or f"the G474 holds config {msg.cfg:#010x}, ours is {link.expect:#010x}: sending it again",
+            )
         return st
 
     @staticmethod
@@ -298,7 +305,7 @@ class RealMachine:
                 raise ValueError(rep.text or "origin refused")
         except LinkClosed as e:
             link._unmark_waiting(seq)
-            self.supervisor._lose(f"write: {e}")
+            self.supervisor.lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
         except LinkBusy as e:  # not sent (the calibration is restored below): refused, the link stays up
             link._unmark_waiting(seq)
@@ -306,7 +313,7 @@ class RealMachine:
         except LinkError as e:
             if link.lost is None:
                 note = link._ack_note(seq)
-                self.supervisor._lose(f"no reply to origin: {note}")
+                self.supervisor.lose(f"no reply to origin: {note}")
                 raise Unanswered(f"origin: {e}: {note}") from e
             raise LinkError(f"origin: {e}") from e
         finally:
@@ -336,13 +343,13 @@ class RealMachine:
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
             if action == "stop":  # a stop is never refused: the loss writes it again and lets the pipe go (no TARGETs: the G474 holds after 250 ms)
-                self.supervisor._lose(f"power stop not sent: {e}", force_stop=True)
+                self.supervisor.lose(f"power stop not sent: {e}", force_stop=True)
                 raise LinkError(f"link lost: power stop not sent ({e})") from e
             raise LinkError(f"power {action}: not sent ({e})") from e  # any other command: refused, the link stays up
         except LinkClosed as e:
             link._unmark_waiting(seq)
             link.log.add("power", action=action, seq=seq, leg=leg, failed=str(e))
-            self.supervisor._lose(f"write: {e}")
+            self.supervisor.lose(f"write: {e}")
             raise LinkError(f"link lost: {e}") from e
         link.log.add("power", action=action, seq=seq, leg=leg)
         try:
@@ -351,7 +358,7 @@ class RealMachine:
             if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered: the G474 does not hear us
                 note = link._ack_note(seq)
                 link.log.add("no_reply", action=action, seq=seq, note=note)
-                self.supervisor._lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
                 raise Unanswered(f"power {action}: {e}: {note}") from e
             raise LinkError(f"power {action}: {e}") from e
         link.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)

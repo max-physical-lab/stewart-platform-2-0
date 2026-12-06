@@ -109,7 +109,12 @@ def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict
     found = stills(rows)
     if not found:
         paired = sum("q" in r for r in rows)
-        return {"seen": any(len(r["ids"]) for r in rows), "corners": max(len(r["ids"]) for r in rows), "paired": paired, **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)})}
+        return {
+            "seen": any(len(r["ids"]) for r in rows),
+            "corners": max(len(r["ids"]) for r in rows),
+            "paired": paired,
+            **({} if paired else {"reads": reads.why(rows[-1]["mono"] - tau)}),
+        }
     s = max(found, key=lambda s: s.frames)
     return {"q": s.q.tolist(), "ids": s.ids.tolist(), "px": s.px.tolist(), "mono": float(s.t[1]), "frames": s.frames}
 
@@ -125,7 +130,11 @@ class SkipMonitor:
         self.pending: Pending | None = None
         self._last: tuple[str, np.ndarray] | None = None
         self._stop = threading.Event()
-        self._rig, self._worker, self._own_worker = rig, worker, worker is None  # the judge child starts at the first still (its build costs seconds); an injected one is its owner's to close
+        self._rig, self._worker, self._own_worker = (
+            rig,
+            worker,
+            worker is None,
+        )  # the judge child starts at the first still (its build costs seconds); an injected one is its owner's to close
         self._thread = threading.Thread(target=self._run, name="real-skip", daemon=True)
 
     def start(self) -> None:
@@ -144,6 +153,14 @@ class SkipMonitor:
     def thread(self) -> threading.Thread:
         """The monitor's thread (`_run`)."""
         return self._thread
+
+    @property
+    def worker(self):
+        return self._worker
+
+    @worker.setter
+    def worker(self, value) -> None:
+        self._worker = value
 
     def ended(self) -> bool:
         return not self._thread.is_alive()
@@ -194,7 +211,16 @@ class SkipMonitor:
         if self._worker is None:
             self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
         v = self._worker.call("judge", self.store_path, still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
-        return Judgement(state=state, theta=np.degrees(still["q"]).tolist(), e_deg=v["e_deg"], rms_px=v["rms_px"], corners=v["corners"], bad=v["bad"], q_rad=v["q_rad"], mono=v["mono"])
+        return Judgement(
+            state=state,
+            theta=np.degrees(still["q"]).tolist(),
+            e_deg=v["e_deg"],
+            rms_px=v["rms_px"],
+            corners=v["corners"],
+            bad=v["bad"],
+            q_rad=v["q_rad"],
+            mono=v["mono"],
+        )
 
     def check(self, state: str) -> Decision:
         j1 = j2 = None

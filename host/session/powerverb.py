@@ -60,20 +60,23 @@ def _platform_stop(live, leg) -> None:
     """A platform power Stop (round 10 B1): the machine is told first, before any lock (drive_power takes none for a Stop). Its trailing hold
     (the trim's freeze, the mode's hand-over) runs under the runner's lock, waited for at most STOP_WAIT_S; a busy lock hands the hold to a
     thread, and the Stop's token is held until that hold is applied (given back there)."""
+    s, sp = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     try:
-        live.session.drive_power("stop", leg=leg)
+        s.drive_power("stop", leg=leg)
     finally:
-        lock = live.session.runner.lock
+        lock = s.runner.lock
         if lock.acquire(timeout=STOP_WAIT_S):
             try:
-                end = live.hold_locked(None, True)
+                end = live.hold_locked(None, True, session=s, keep_label=False, spec=sp)
             finally:
                 lock.release()
-            live.hold_after(end, None, False)
+            live.hold_after(end, None, False, session=s)
         else:
             live.stops.take_token()  # the thread's own: pending until its hold is applied (it gives it back)
             try:
-                threading.Thread(target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold").start()
+                threading.Thread(
+                    target=live.end.guarded(lambda: _platform_stop_hold(live), "platform-stop-hold"), daemon=True, name="platform-stop-hold"
+                ).start()
             except BaseException:  # a thread that did not start applies nothing: its token goes back and the Stop's error propagates
                 live.stops.give_token()
                 raise
