@@ -17,6 +17,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "web" / "vendor" / "three"
+# not vendored bytes: the sums file itself, and macOS's Spotlight opt-out marker a machine drops into build/ dirs (.git/info/exclude, never shipped)
+LOCAL = frozenset({"SHA256SUMS", ".metadata_never_index"})
 PAGES = ("index.html", "agent.html", "control.html", "replay.html")
 # import/export statements start a line (`import {` … `} from 'a'`, `import 'a'`, `export * from 'a'`); dynamic `import('a')`.
 # Anchored to the line start so a URL in a comment ("loaded from 'https://…'") is not an import.
@@ -38,7 +40,7 @@ def specifiers(path: Path) -> list[str]:
 
 def test_sums_cover_exactly_the_vendored_files_and_match_their_bytes():
     sums = recorded()
-    on_disk = {p.relative_to(VENDOR).as_posix() for p in VENDOR.rglob("*") if p.is_file() and p.name != "SHA256SUMS"}
+    on_disk = {p.relative_to(VENDOR).as_posix() for p in VENDOR.rglob("*") if p.is_file() and p.name not in LOCAL}
     assert set(sums) == on_disk
     for name, digest in sums.items():
         assert hashlib.sha256((VENDOR / name).read_bytes()).hexdigest() == digest, name
