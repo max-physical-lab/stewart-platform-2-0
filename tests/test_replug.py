@@ -93,7 +93,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
-    relinks[0]._run()
+    relinks[0].run()
     assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     assert link(live) == "connected"
     assert held and "held" in held[-1]  # held: nothing moves until a page releases and enables
@@ -147,12 +147,12 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
 
     def open_then_stop(cls, spec, *a, **kw):
-        relink._halt.set()  # stop() arrives during the open
+        relink.halt.set()  # stop() arrives during the open
         return fresh
 
     monkeypatch.setattr(Session, "open", classmethod(open_then_stop))
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
-    relink._run()
+    relink.run()
     assert closed == [("fresh", True)]  # closed
     assert live.session is not fresh and live.spec.device == "/dev/cu.usbmodem11301"  # not adopted
     assert owner.read() is None and not CalStore(path).held_path().exists()  # the claim went

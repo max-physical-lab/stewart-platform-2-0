@@ -56,8 +56,8 @@ def test_a_cheap_failure_between_does_not_reset_the_gap_between_full_opens():
 class Halt:
     """The relink's halt event: records each wait, moves the fake clock by it, and stops after `n` of them."""
 
-    def __init__(self, n: int, clock: list[float]):
-        self.n, self.waited, self.clock = n, [], clock
+    def __init__(self, n: int, clock: list[float], stopped: list | None = None):
+        self.n, self.waited, self.clock, self.stopped = n, [], clock, stopped  # stopped: set (non-empty) once stop() came
 
     def wait(self, w: float) -> bool:
         self.waited.append(w)
@@ -65,14 +65,14 @@ class Halt:
         return len(self.waited) > self.n
 
     def is_set(self) -> bool:
-        return False
+        return bool(self.stopped)
 
     def set(self) -> None:
         pass
 
 
 def _loop(monkeypatch, fails, machine, n: int = 9):
-    """Relink._run against an open that raises `fails()` each try -> (the halt's waits, the opens' times)."""
+    """Relink.run against an open that raises `fails()` each try -> (the halt's waits, the opens' times)."""
     live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, retry_pending_release=lambda: None)
     clock = [0.0]
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
@@ -86,8 +86,8 @@ def _loop(monkeypatch, fails, machine, n: int = 9):
     monkeypatch.setattr(relink_mod.Session, "opened", opened)
     r = Relink(live, SPEC)
     halt = Halt(n, clock)
-    r._halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place: the waits are what is under test)
-    r._run()
+    r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place: the waits are what is under test)
+    r.run()
     return halt.waited, opens
 
 
@@ -118,3 +118,21 @@ def test_the_expensive_causes_are_causes_the_pages_know(cause):
     from host.machine.absent import CAUSES
 
     assert cause in CAUSES
+
+
+def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch):
+    machine = AbsentMachine("motor power off", "unread", [0, 1, 2, 3, 4, 5])
+    live = SimpleNamespace(session=SimpleNamespace(machine=machine), opening=None, retry_pending_release=lambda: None)
+    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    r = Relink(live, SPEC)
+    stopped: list[int] = []
+    halt = Halt(9, [0.0], stopped)
+
+    def opened(spec, opening):
+        stopped.append(1)  # stop() came during this open (the hub demoted: its session is another relink's now)
+        raise NotReady("legs [0..5] give no read", [0, 1, 2, 3, 4, 5])
+
+    monkeypatch.setattr(relink_mod.Session, "opened", opened)
+    r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place)
+    r.run()
+    assert stopped == [1] and machine.why == "motor power off"  # one try, its failure not written over the new session's reason

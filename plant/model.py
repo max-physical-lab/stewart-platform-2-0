@@ -7,8 +7,8 @@ plant/mjb.py). `inputs` is everything the specs depend on besides the assets and
     visual:  those meshes alone, on the same bodies and joints (plant/visual.py `split`): what the camera's sightline casts against
     lowest:  the world body's lowest point in the full model (plant/visual.py `world_lowest`): where the table goes
 
-`python -m plant.model <out>` reads `inputs` (JSON) on stdin and writes <out>.mjb, <out>.vis.mjb (when there is a visual model) and
-<out>.json ({"lowest": ...}): plant/mjb.py runs it in a process of its own, so the compile's transient memory (~1.5 GB of decoded
+`python -m plant.model <out> [name]` reads `inputs` (JSON) on stdin and writes <out>.mjb, <out>.vis.mjb (when there is a visual model)
+and <out>.json ({"visual": ..., "lowest": ...}): plant/mjb.py runs it in a process of its own, so the compile's transient memory (~1.5 GB of decoded
 meshes, ~320 MB of it kept by malloc after the spec is freed: 12-06) never lands in a long-lived process."""
 
 from __future__ import annotations
@@ -75,20 +75,40 @@ def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
     return spec, vis
 
 
-def build(i: dict, out: str) -> None:
-    """Compile `inputs` and write out.mjb, out.vis.mjb, out.json (the json last: it marks a complete set)."""
+def build(i: dict, out: str, name: str | None) -> None:
+    """Compile `inputs` and write `out` + .mjb, .vis.mjb (a visual model) and .json, each through a temporary file of this process and a
+    rename, the json last: it marks a complete set and records whether it has a visual model. `name`: the name the caller gave the model
+    (plant/mjb.py); this process's own must match it, so a source that changed between the two is refused, not cached under the old name."""
+    from plant import mjb
     from plant.visual import world_lowest
 
+    if name is not None and mjb.name(i) != name:
+        sys.exit("plant/model.py: the code changed since the model was named: not compiled")
     mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded mesh: this process compiles once
     spec, vis = specs(i)
-    mujoco.mj_saveModel(spec.compile(), out + ".mjb", None)
+    _save(spec.compile(), out + ".mjb")
     if vis is not None:
-        mujoco.mj_saveModel(vis.compile(), out + ".vis.mjb", None)
-    meta = {"lowest": world_lowest(Path(i["xml"])) if vis is not None else None}
-    tmp = out + ".json.tmp"
-    Path(tmp).write_text(json.dumps(meta))
-    os.replace(tmp, out + ".json")
+        _save(vis.compile(), out + ".vis.mjb")
+    meta = {"visual": vis is not None, "lowest": world_lowest(Path(i["xml"])) if vis is not None else None}
+    _write(out + ".json", json.dumps(meta).encode())
+
+
+def _save(m: mujoco.MjModel, path: str) -> None:
+    """mj_saveModel to `path`, checked: MuJoCo only warns when it cannot write (12-06: it returned None, no file)."""
+    size = mujoco.mj_sizeModel(m)
+    buf = np.empty(size, np.uint8)
+    mujoco.mj_saveModel(m, None, buf)
+    _write(path, buf.tobytes())
+
+
+def _write(path: str, data: bytes) -> None:
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
 
 
 if __name__ == "__main__":
-    build(json.loads(sys.stdin.read()), sys.argv[1])
+    build(json.loads(sys.stdin.read()), sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else None)

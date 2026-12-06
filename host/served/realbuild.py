@@ -10,7 +10,7 @@ from hwc.serve.gate import Gate
 from host.session import machsel
 from host.session.scriptrun import ScriptRun  # the crank rig's run (the engine takes its constructor)
 from host.contract import verbs
-from host.base import progress
+from host.base import heap, progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
@@ -18,6 +18,7 @@ from . import realwarm
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from .realsession import Session
+from .realtwin import shared
 from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
@@ -114,6 +115,7 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
 
     from .reallive import RealLive  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
 
+    heap.settle(shared)  # the server's heap frozen, warm, before this process's first session, present or absent (host/base/heap.py)
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)

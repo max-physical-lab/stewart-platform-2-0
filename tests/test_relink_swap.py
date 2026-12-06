@@ -167,8 +167,8 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
     shutdowns[0].join(WAIT)
     assert not shutdowns[0].is_alive()
     relink = made[0]
-    assert started == [relink] and relink._halt.is_set()  # the demote made and started it; the shutdown halted it
-    relink._run()  # a halted try is synchronous here: it returns at once, claims nothing and opens nothing
+    assert started == [relink] and relink.halt.is_set()  # the demote made and started it; the shutdown halted it
+    relink.run()  # a halted try is synchronous here: it returns at once, claims nothing and opens nothing
     assert opened == [] and live.absent and port_is_unmarked() and not relink._thread.is_alive()
 
 
@@ -196,7 +196,7 @@ def test_a_stop_during_the_claim_opens_nothing_and_the_claim_goes(monkeypatch):
         return token
 
     monkeypatch.setattr(CalStore, "claim_serial", claim_then_halt)
-    relink._run()  # synchronous: the try runs here, and returns at its halt check
+    relink.run()  # synchronous: the try runs here, and returns at its halt check
     assert opened == []  # nothing was opened
     assert live.absent and port_is_unmarked()
 
@@ -212,7 +212,7 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(monkeypa
         return fresh
 
     monkeypatch.setattr(Session, "opened", classmethod(open_then_halt))
-    relink._run()
+    relink.run()
     assert log == ["closed"] and live.absent and live.session is not fresh
     assert port_is_unmarked()
 

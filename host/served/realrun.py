@@ -132,7 +132,7 @@ class RealRunner:
         # (no gc.freeze here: the process's heap is frozen once, before its first session, host/base/heap.py; a freeze per start froze
         # each session's cycles for good, #398)
         self.next = self.clock.now() + 1 / self.rate
-        self.thread = threading.Thread(target=guarded(self._loop, self._died), name="host-tick", daemon=True)
+        self.thread = threading.Thread(target=guarded(self.loop, self._died), name="host-tick", daemon=True)
         self.thread.start()
         self.stalls.start()
 
@@ -146,7 +146,7 @@ class RealRunner:
         if self.log is not None:
             self.log.add("process_stall", **fields)
 
-    def _wait(self, t: float) -> None:
+    def wait_until(self, t: float) -> None:
         """Asleep until link time t (paused or held: Clock.wall's poll, so a resume is seen that soon). The tick thread is a time-constraint
         thread (tick_thread_time_constraint): its sleep wakes on time. Measured 12-06 at 800 Hz, felix under 12 busy loops on 8 cores: a sleep
         to the deadline 3 µs late at p50, 5 µs at p99, 0.2 % of a core; the spin it replaces (sleep to 1.5 ms before, then time.sleep(0))
@@ -156,13 +156,16 @@ class RealRunner:
         while (now := c.now()) < t and not self._stop.is_set():
             time.sleep(min(c.wall(t - now), SLICE))
 
-    def _loop(self) -> None:
+    def loop(self) -> None:
+        """The tick thread's body (start() runs it)."""
         tick_thread_qos()
         tick_thread_time_constraint(1 / self.rate, 0.5 / self.rate, 1 / self.rate)
         period = 1 / self.rate
         prev: float | None = None
         while not self._stop.is_set():
-            self._wait(self.next)
+            self.wait_until(self.next)
+            if self._stop.is_set():  # (stopped in the wait: no tick after stop)
+                break
             now = self.clock.now()
             if prev is not None:
                 self.period.observe(now - prev)

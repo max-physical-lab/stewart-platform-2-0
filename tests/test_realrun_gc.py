@@ -17,8 +17,7 @@ from tests.test_real_jump_guard import Machine, runner
 @pytest.fixture
 def fresh_heap(monkeypatch):
     gc.unfreeze()
-    monkeypatch.setattr(heap, "_settled", False)
-    monkeypatch.setattr(heap, "_enabled", False)
+    monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
     yield
     gc.unfreeze()
 
@@ -27,7 +26,7 @@ def fresh_heap(monkeypatch):
 def test_a_runner_start_leaves_the_collector_alone():
     keep = [[i] for i in range(1000)]  # a session's objects: they must stay the collector's
     r = runner(cast(Any, Machine()))
-    r._loop = lambda: None  # (the start's own work is under test, not the tick: the fake clock has no wall time)
+    r.loop = lambda: None  # (the start's own work is under test, not the tick: the fake clock has no wall time)
     try:
         r.start()
         assert gc.get_freeze_count() == 0 and len(keep) == 1000

@@ -60,10 +60,19 @@ def test_a_model_is_compiled_once(cache, monkeypatch):
 
 
 def test_the_name_moves_with_inputs_assets_and_code(cache, monkeypatch):
-    a, b = _inputs("golf"), _inputs("pingpong")
-    assert mjb.name(a) != mjb.name(b) and mjb.name(a) != mjb.name(_inputs(dt=1e-3))
+    a = _inputs("golf")
+    same = mjb.assets(Path(a["xml"]))
+    monkeypatch.setattr(mjb, "assets", lambda xml: same)  # the inputs alone vary (another XML path: its assets the same)
     base = mjb.name(a)
-    monkeypatch.setattr(mjb, "_assets", lambda xml: "other assets")
+    variants = [
+        _inputs("pingpong"),
+        _inputs(dt=1e-3),
+        {**a, "drive": {**a["drive"], "inertia": a["drive"]["inertia"] * 1.01}},
+        {**a, "rig": {"legs": [[0.0] * 11] * 6}},
+        {**a, "xml": str(ASSETS / "other.xml")},
+    ]
+    assert len({base, *(mjb.name(v) for v in variants)}) == len(variants) + 1  # every input names a model of its own
+    monkeypatch.setattr(mjb, "assets", lambda xml: "other assets")
     assert mjb.name(a) != base
     monkeypatch.undo()
     monkeypatch.setattr(mjb, "source_key", lambda owner: "other code")
@@ -83,6 +92,23 @@ def test_a_binary_without_its_marker_is_built_again(cache, monkeypatch):
 
 def test_a_failed_compile_says_why(cache, monkeypatch):
     i = {**_inputs(), "xml": str(ASSETS / "missing.xml")}
-    monkeypatch.setattr(mjb, "_assets", lambda xml: "x")
+    monkeypatch.setattr(mjb, "assets", lambda xml: "x")
     with pytest.raises(RuntimeError, match="could not compile"):
         mjb.compiled(i)
+
+
+def test_a_set_that_does_not_load_is_built_again(cache):
+    i = _inputs()
+    c = mjb.compiled(i)
+    assert c.visual is not None
+    n = mjb.name(i)
+    (cache / f"{n}.mjb").write_bytes(b"torn")  # a binary the disk lost (its json was there)
+    c.visual.unlink()  # and the visual model gone
+    c2 = mjb.compiled(i)
+    assert c2.m.nq == c.m.nq and c2.visual is not None and c2.visual.is_file()
+
+
+def test_the_compile_refuses_a_name_its_code_does_not_give(cache, tmp_path):
+    with pytest.raises(SystemExit, match="code changed"):
+        pm.build(_inputs(), str(tmp_path / "x"), "a name of other code")
+    assert not list(tmp_path.glob("x*"))

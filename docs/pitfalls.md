@@ -109,7 +109,7 @@
 ## MuJoCo 與 plant
 
 <a id="no-visual"></a>
-- **物理模型不含 visual meshes**（stewart.xml 的 class visual、group 2：模型 1.37M 面裡的 1.33M，每個 plant ~830 MB）：`plant/plant.py` 載入時剝掉（`plant/visual.py` split），相機視線打它們自己的模型（`plant.visual`，第一條視線才編譯），桌面高度取整模型世界本體的（`world_lowest`）；`host/rules/dynamics.py` 連網格與接觸對都剝（M、g、h 只讀本體、關節、site、weld）。MuJoCo 的資產快取關掉（每行程 478 MB）。新程式要用 group 2 幾何就從 `plant.visual` 拿，別加回物理模型。量記憶體用 `footprint -f bytes <pid>`（phys_footprint：私有 + swap；RSS 在 swap 時會騙人）。
+- **物理模型不含 visual meshes**（stewart.xml 的 class visual、group 2：模型 1.37M 面裡的 1.33M，每個 plant ~830 MB）：`plant/model.py` 建模時剝掉（`plant/visual.py` split），相機視線打它們自己的模型（`plant.visual`，第一條視線才載入），桌面高度取整模型世界本體的（`world_lowest`）；`host/rules/dynamics.py` 連網格與接觸對都剝（M、g、h 只讀本體、關節、site、weld）。模型只在自己的子行程編譯一次、存成 `.mjb`（`plant/mjb.py`，快取在 `~/.cache/sp2-mjb`），長駐行程只載入：在行程內編譯 stewart.xml 會留下 ~475 MB 的解碼網格頁（malloc 不歸還；載入只要 +146 MB，12-06 oscar 實測），所以別在長駐行程裡 `MjSpec.compile()`。新程式要用 group 2 幾何就從 `plant.visual` 拿，別加回物理模型。量記憶體用 `footprint -f bytes <pid>`（phys_footprint：私有 + swap；RSS 在 swap 時會騙人）。
 
 <a id="batchable"></a>
 - **MuJoCo 模型要能批次（RL、MJX）就不准有逐步的 Python**：上萬向節曾經併體、代理每步由 Python 擺正（riders，plant 每步 +17 µs，擋住 `mujoco.rollout`／MJX）；現在 rod_yoke、fork、mount 是原生剛體、mount 以 weld 鎖頂板。weld 的 solref 會被 refsafe 夾到 ≥ 2·timestep；`host/rules/dynamics.py` 的轉角殘差用 R_a·R_bᵀ 的四元數向量部 ×2·sign(w)（與 Jacobian 的 ω_a − ω_b 同號同尺度），遠跳要從 qpos0 重啟一次才閉得起來。代價是每步 `mj_step` 約為併體的 2 倍（約束 36 列、nv 42；CG、PGS、稀疏 Jacobian 都更慢），即時 session 反而慢 ~6 %：要再快得減 nv／nefc（拓撲），不是調 solver。

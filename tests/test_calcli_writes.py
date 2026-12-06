@@ -200,7 +200,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the fake session has no runner)
     live = RealLive(Session.absent("no USB device with serial 'D6B0C1' is plugged in"), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0)
     try:
-        relink_mod.Relink(live, live.spec)._run()
+        relink_mod.Relink(live, live.spec).run()
         assert refused == [2, 2]  # refused during both opens: the claim stood then
         assert claims == ["/dev/cu.usbmodem9", "/dev/cu.usbmodem9"]  # one claim per try, none leaked
         assert releases == [1]  # the refused try let go; the adopted session keeps the note

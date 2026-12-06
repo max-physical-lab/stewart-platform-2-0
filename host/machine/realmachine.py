@@ -63,7 +63,7 @@ class RealMachine:
 
     def _reader_died(self, e: BaseException) -> None:
         """The reader thread's death, whatever raised it: the loss is declared and the drives stopped, as for a reader error (host/link/linksup.py
-        _run), and `reader_failed` says why, which the host's tick reads (host/served/realrun.py _loop) and ends the session on."""
+        _run), and `reader_failed` says why, which the host's tick reads (host/served/realrun.py RealRunner.loop) and ends the session on."""
         self.reader_failed = f"the link reader thread died: {type(e).__name__}: {e}"
         try:
             self.supervisor._lose(self.reader_failed)

@@ -75,8 +75,8 @@ class Relink:
         """Opens as the hub's first session was opened (live.opening, read at each try); `first`: s before the first try (BACKOFF's)."""
         self.live, self.spec, self.first = live, spec, first
         self.tries = 0
-        self._halt = threading.Event()
-        self._thread = threading.Thread(target=self._run, name="real-relink", daemon=True)
+        self.halt = threading.Event()
+        self._thread = threading.Thread(target=self.run, name="real-relink", daemon=True)
 
     def start(self) -> None:
         self._thread.start()
@@ -84,7 +84,7 @@ class Relink:
     def request_stop(self) -> None:
         """Asks the try to end, without waiting: from here no session is adopted (the halt check is made under RealLive.swap, the lock that
         also serialises the swap of the session), and a claim already made is let go by the try itself."""
-        self._halt.set()
+        self.halt.set()
 
     def stop(self) -> None:
         self.request_stop()
@@ -95,14 +95,15 @@ class Relink:
         if token is not None:
             self.live.release_claim(token)  # (a release the store refuses stays pending, and the next try takes it up)
 
-    def _run(self) -> None:
+    def run(self) -> None:
+        """The relink's loop (start() runs it in its thread): tries until a session is adopted or `halt` is set."""
         wait = BACKOFF[0] if self.first is None else self.first
         pace = Pace()
-        while not self._halt.wait(wait):
+        while not self.halt.wait(wait):
             self.tries += 1
             token = None
-            self.live.retry_pending_release()  # a release that stayed pending goes first (its marker and note are this hub's stale claim)
             try:
+                self.live.retry_pending_release()  # a release that stayed pending goes first (its marker and note are this hub's stale claim)
                 spec = machsel.resolve(self.spec)
                 if (wait := pace.until_open(time.monotonic())) > 0:  # there, but its last full open failed too recently (`Pace`)
                     continue
@@ -111,7 +112,7 @@ class Relink:
                 # note names the port's holder only while a session of this hub is open on it.
                 if spec.device is not None:
                     token = CalStore().claim_serial(spec.device, f"host.server {spec}")
-                if self._halt.is_set():  # stop() came during the claim: nothing is opened, the claim goes
+                if self.halt.is_set():  # stop() came during the claim: nothing is opened, the claim goes
                     self._let_go(token)
                     return
                 try:
@@ -120,9 +121,18 @@ class Relink:
                     self._let_go(token)
                     raise
             except Exception as e:  # noqa: BLE001 -- every failure of a try is the relink's to report and pace: one that escapes ends the thread (#403)
+                if self.halt.is_set():  # stopped while it tried: the hub's session is no longer this relink's to mark
+                    return
                 wait = self._failed(e, pace)
                 continue
-            self._adopt(session, spec, token)
+            try:
+                self._adopt(session, spec, token)
+            except Exception as e:  # noqa: BLE001 -- as above: an adoption that failed before installing the session is tried again
+                if self.halt.is_set() or self.live.session is session:  # stopped, or adopted (the session is RealLive's now): done
+                    _LOG.exception("relink: the adoption failed after the session was installed")
+                    return
+                wait = self._failed(e, pace)
+                continue
             return
 
     def _failed(self, e: Exception, pace: Pace) -> float:
@@ -134,15 +144,17 @@ class Relink:
         if not named:
             _LOG.exception("relink: the open failed for a reason the relink does not name; next try paced as a full open's")
         restarting = m.cause == "restarting" and self.tries <= RESTART_TRIES  # an emulator still starting: its failed tries are its start
-        wait = pace.failed((cause in EXPENSIVE or not named) and not restarting, time.monotonic())
-        m.update(f"{e} (next try in {wait:.0f} s)", "restarting" if restarting else cause, legs)
+        now = time.monotonic()
+        wait = pace.failed((cause in EXPENSIVE or not named) and not restarting, now)
+        nxt = max(wait, pace.until_open(now)) if cause != "no_board" else wait  # (a device there waits out the gap; one not there is looked for)
+        m.update(f"{e} (next try in {nxt:.0f} s)", "restarting" if restarting else cause, legs)
         return wait
 
     def _adopt(self, session, spec: machsel.MachineSpec, token) -> None:
         """The opened session to the hub's live one, unless stop() came first (then it is closed and its port let go)."""
         with self.live.swap:  # the halt check and the adoption are one step against RealLive.demote and its shutdown, which swap the session
             # under the same lock: a try halted before this point never adopts, and one that adopted is closed by the swap, never left unmarked
-            if self._halt.is_set():  # stop() came during the open: the session is not adopted, and the port goes
+            if self.halt.is_set():  # stop() came during the open: the session is not adopted, and the port goes
                 try:
                     session.close()
                 finally:

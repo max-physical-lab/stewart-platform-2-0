@@ -70,7 +70,7 @@ for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
 
 ## 球與平台（`plant/`，球平衡的 plant）
 
-`plant/plant.py` 載入 `stewart.xml`（MjSpec），改成控制器實際面對的機器（只有物理，沒有主機：驅動器收 F5、沒人下指令就停在零位）。主機與韌體在 `host/`，見下節「主機」：
+`plant/model.py` 由 `stewart.xml`（MjSpec）建出控制器實際面對的機器，`plant/plant.py` 載入它編譯好的 `.mjb`（`plant/mjb.py`）（只有物理，沒有主機：驅動器收 F5、沒人下指令就停在零位）。主機與韌體在 `host/`，見下節「主機」：
 
 | 項目 | 內容 |
 |---|---|
@@ -192,7 +192,7 @@ A = ∂q̈_crank/∂τ_crank（6×6，含 armature、平台、weld、接觸：�
 
 | 模組 | 內容 |
 |---|---|
-| `hw/camera.py` | 針孔（焦距由 rig.json `camera.fov_v_deg`）+ 兩片壓克力（固定的 cover、跟著姿態轉的頂板）：平板只讓光線側移 t·(d_in/cosθ_in − d/cosθ)。`project`（點→像素，固定點迭代）、`backproject`（像素→頂板上某高度的平面，閉式）。`Sightline`：mj_ray 從鏡頭到球心，透明件（alpha<1）穿過，頂座、連桿會擋；visual meshes（group 2，模型 97 % 的面）不在 plant 的物理模型裡，視線另打 `plant/visual.py` 的視覺模型（同一棵樹、只含這些網格，第一條視線才編譯；qpos 照抄後 mj_kinematics），兩邊取最近：與整模型逐條相同（12 500 條、25 組隨機構型；`tests/test_visual.py`） |
+| `hw/camera.py` | 針孔（焦距由 rig.json `camera.fov_v_deg`）+ 兩片壓克力（固定的 cover、跟著姿態轉的頂板）：平板只讓光線側移 t·(d_in/cosθ_in − d/cosθ)。`project`（點→像素，固定點迭代）、`backproject`（像素→頂板上某高度的平面，閉式）。`Sightline`：mj_ray 從鏡頭到球心，透明件（alpha<1）穿過，頂座、連桿會擋；visual meshes（group 2，模型 97 % 的面）不在 plant 的物理模型裡，視線另打 `plant/visual.py` 的視覺模型（同一棵樹、只含這些網格，第一條視線才載入；qpos 照抄後 mj_kinematics），兩邊取最近：與整模型逐條相同（12 500 條、25 組隨機構型；`tests/test_visual.py`） |
 | `plant/sensor.py` | 模擬機器上的相機。`CameraSpec`：120 fps、延遲 20 ms、0.3 px 雜訊（後兩者**假設**；`host/session/simtrial.py` 的 `Trial` 要求 1 個主機 tick ≤ 延遲 < 濾波器歷史 0.15 s）。即時 session 的相機自己跑時脈（`Sensor.drawn`）：雜訊種子與第一次曝光的相位（一幀內）從 session 的 rng 抽，與驅動器、G474 的時脈同源；試驗（`Trial`）照舊傳自己的種子、相位 0。球還沒放上（停放）時幀沒有像素。用真實姿態成像，幀只帶像素；反投影是主機的事（`host/session/modes.py`），用它「以為」的姿態：`belief="lagged"`（預設：當時生效的設定點往前 4 ms，即平台實際所在——驅動器跟隨設定點落後 ~4 ms；編碼器零點誤差看不到）或 `"command"`（當時生效的設定點本身，領先平台 4 ms：對照用） |
 | `control/estimator.py` | 每軸 [p, v, b]（b：加速度偏差，吸收水平誤差、滾動阻力）；輸入 a = g 在頂板的切向分量/(1+k)，用主機預期的姿態。幀晚到時倒回曝光時刻更新、再用存下的輸入重播到現在（歷史 0.15 s） |
 | `host/session/simtrial.py` | `Trial`（平衡試驗，見上表）：主機（Balance 模式：每 tick 預測 → 策略（只看估計值）→ 設定點；幀到就反投影、更正）＋ 模擬機器 ＋ 相機，跑在 plant 的時鐘上（`host/session/runner.py`）；`events` 排程擾動，`level` 設零位水平誤差；`base` 是平衡的中心（≠ 0 時先像即時機器一樣以半速 min-jerk 從零位移過去，期間相機與濾波器照跑，`t_base` 到達）。機器沒在 on（stopped、fault、off）或姿態未知（lost）時主機不要姿態，但幀照來：濾波器以主機的 setpoint（沒在 on 時是編碼器讀到的姿態，lost 時是最後一個）預測到幀的時間（`host/session/modes.py`）；曾因此在接觸撞擊後崩潰（幀比濾波器新） |

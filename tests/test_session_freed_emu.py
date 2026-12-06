@@ -1,5 +1,5 @@
 """A session the hub drops is freed (#398): a failed open (the ready wait refused: a REAL G474 with motor power off) and a closed session
-leave nothing alive after a collection, with the server's heap policy on (host/base/heap.py: frozen once, at the first open). Before,
+leave nothing alive after a collection, with the server's heap policy on (host/base/heap.py: frozen once, at the hub's build). Before,
 RealRunner.start froze each session's cycles, and every failed open of a REAL hub kept ~50 MB (felix ran out of memory, 12-06).
 The emulator stands in for the G474 (one emulator process per open)."""
 
@@ -12,7 +12,7 @@ import pytest
 
 from host.base import heap
 from host.rules.opening import Opening
-from host.served import realrun, realsession
+from host.served import realrun, realsession, realtwin
 from host.session import machsel
 from host.session.ready import NotReady
 
@@ -21,8 +21,9 @@ from host.session.ready import NotReady
 def server_heap(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     gc.unfreeze()
-    monkeypatch.setattr(heap, "_settled", False)
-    monkeypatch.setattr(heap, "_enabled", True)  # the server's policy, for this test only (restored after it)
+    monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
+    heap.enable()  # the server's policy, for this test only (the process's heap restored after it)
+    heap.settle(realtwin.shared)  # as the hub's build does, before its first session
     yield
     gc.unfreeze()
 
