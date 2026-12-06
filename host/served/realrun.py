@@ -13,7 +13,6 @@ death: the drives are told `stop` (braked and holding) and the loop ends; `faile
 
 from __future__ import annotations
 
-import gc
 import logging
 import sys
 import threading
@@ -128,8 +127,8 @@ class RealRunner:
 
     def start(self) -> None:
         sys.setswitchinterval(5e-4)  # the reader thread gets the GIL within 0.5 ms of a frame, not 5
-        gc.collect()  # the start-up's garbage goes first: what is left is the session (models, tables, modules) the hub keeps for its life
-        gc.freeze()  # and leaves the collector: a full collection walked ~166 k objects, 30–42 ms (a 190 ms stall on a loaded felix killed a chirp, #362), 0.01–0.28 ms frozen (#344)
+        # (no gc.freeze here: the process's heap is frozen once, before its first session, host/base/heap.py; a freeze per start froze
+        # each session's cycles for good, #398)
         self.next = self.clock.now() + 1 / self.rate
         self.thread = threading.Thread(target=guarded(self._loop, self._died), name="host-tick", daemon=True)
         self.thread.start()

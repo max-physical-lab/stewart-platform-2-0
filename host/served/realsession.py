@@ -37,13 +37,14 @@ from ..cal.calstore import CalStore
 from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
+from host.base import heap
 from host.base.rate import HOST_HZ
 from ..link.linkio import LinkError, Unanswered
 from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
-from .realtwin import twin_of
+from .realtwin import shared, twin_of
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
 from .realsensor import open_sensor
 from host.session.brake import stop_mode
@@ -179,6 +180,7 @@ class Session:
     def opened(cls, spec: machsel.MachineSpec, o: Opening) -> Session:
         """Session.open for `spec` as the hub's opening says (host/rules/opening.py; MachineRefused / LinkError: why not). Every hub runs
         the whole-turn continuity gate (#346): the SIM hub's Enable is judged as REAL's, from its own state dir (SP2_STATE_DIR)."""
+        heap.settle(shared)  # (the first open: no session of this process is alive yet)
         emu = spec.kind == "emu"
         return cls.open(spec, o.scale if emu else 1.0, log_path=o.log_path, ball=o.ball, camera=o.camera, emu={"ball": o.ball, "booted": o.booted} if emu else None, continuity=True, boot_truth=emu)
 

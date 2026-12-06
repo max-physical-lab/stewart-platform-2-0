@@ -1,23 +1,49 @@
-"""host/served/realrun.py RealRunner.start freezes the start-up heap (#344): a full collection over the hub's ~166 k long-lived objects took
-30–42 ms on oscar and 190 ms on a loaded felix (#362: it killed a chirp); frozen, 0.01–0.28 ms. The broken variant (no freeze) leaves the
-freeze count at 0 and a full collection walking the whole heap."""
+"""The process's heap is frozen once, not per session (host/base/heap.py, #398). A freeze in RealRunner.start froze each session's cycles
+(link, machine, keeper, runner, twin) for good, so every failed open of a REAL hub kept ~50 MB. The broken variants: a start that freezes
+moves this test's heap out of the collector (the freeze count grows); a settle that freezes twice, or in a process that did not enable it,
+moves a later session's objects there."""
 
 from __future__ import annotations
 
 import gc
 from typing import Any, cast
 
+import pytest
+
+from host.base import heap
 from tests.test_real_jump_guard import Machine, runner
 
 
-def test_start_moves_the_long_lived_heap_out_of_the_collector():
+@pytest.fixture
+def fresh_heap(monkeypatch):
     gc.unfreeze()
-    keep = [[i] for i in range(50_000)]  # a long-lived heap the session would hold (lists: tracked by the collector)
+    monkeypatch.setattr(heap, "_settled", False)
+    monkeypatch.setattr(heap, "_enabled", False)
+    yield
+    gc.unfreeze()
+
+
+@pytest.mark.usefixtures("fresh_heap")
+def test_a_runner_start_leaves_the_collector_alone():
+    keep = [[i] for i in range(1000)]  # a session's objects: they must stay the collector's
     r = runner(cast(Any, Machine()))
+    r._loop = lambda: None  # (the start's own work is under test, not the tick: the fake clock has no wall time)
     try:
         r.start()
-        assert gc.get_freeze_count() >= len(keep)
-        assert len(gc.get_objects()) < len(keep)  # what is still tracked is what came after the start, not the heap
+        assert gc.get_freeze_count() == 0 and len(keep) == 1000
     finally:
         r.stop()
-        gc.unfreeze()
+
+
+@pytest.mark.usefixtures("fresh_heap")
+def test_settle_freezes_once_and_only_where_the_server_enabled_it():
+    built = []
+    assert heap.settle(lambda: built.append(1)) is False and built == [] and gc.get_freeze_count() == 0  # a library user: no-op
+    heap.enable()
+    long_lived = [[i] for i in range(50_000)]  # the heap the process keeps (modules, the collider's scene)
+    assert heap.settle(lambda: built.append(1)) is True and built == [1]
+    frozen = gc.get_freeze_count()
+    assert frozen >= len(long_lived)
+    session = [[i] for i in range(1000)]  # a later session's objects
+    assert heap.settle(lambda: built.append(1)) is False and built == [1]  # once: the later session stays collectable
+    assert gc.get_freeze_count() == frozen and len(session) == 1000

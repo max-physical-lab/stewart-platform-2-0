@@ -25,3 +25,14 @@ def twin_of(ball: str):
         safety.close()
         raise
     return plant, safety
+
+
+def shared() -> None:
+    """What every session of this process shares, built before its heap is frozen (host/base/heap.py, the first open): the twin's and the
+    guard's modules and the motion space's collider (space/runtime.py server: the process's one)."""
+    import plant.plant  # noqa: F401  # lazy: defers coal/mujoco/numba/scipy
+    from space.runtime import server  # lazy: defers coal/numba
+
+    from ..safety import guard  # noqa: F401  # lazy: defers coal/numba/scipy
+
+    server()

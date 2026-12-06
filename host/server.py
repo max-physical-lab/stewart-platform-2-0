@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from host import jsonlog
+from host.base import heap
 from aiohttp import web
 from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
@@ -214,6 +215,7 @@ def main() -> None:
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
     reallive.FATAL_EXIT = fatal_exit
+    heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     jsonlog.event(logging.getLogger(__name__), logging.INFO, "serving", f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)")
     serve(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening), host, port)

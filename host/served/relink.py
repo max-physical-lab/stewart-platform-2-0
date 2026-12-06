@@ -1,8 +1,13 @@
-"""The retry of a served machine that was absent when the hub started: the device is looked for again, with a backoff of 1 s,
-2 s, 4 s and then 5 s between tries; when it is there, its session is opened and the hub's live session takes it over (RealLive.adopt).
+"""The retry of a served machine that was absent when the hub started: the device is looked for again, with an exponential backoff
+(1 s, 2 s, 4 s, ...: each failure of the same kind doubles the wait); when it is there, its session is opened and the hub's live session
+takes it over (RealLive.adopt).
 
-The tries are cheap (a port list, then the open itself, which is the only thing that claims the port). A try that fails keeps its reason
-(host/machine/absent.py: the frames say it) and waits longer, so a missing G474 costs a line a few times a minute, not a loop."""
+The wait's cap follows what a try costs (#398). A cheap try (no device on the bus, a port someone else holds, a refused gate: a port list
+and a file read) is capped at BACKOFF[1] (5 s), so a replug is seen within seconds. An expensive one, a G474 that is there but whose drives give no
+read (motor power off) or do not answer, opens the whole session: about 17 s of reprobe that power-cycles the six drives, a raw link file,
+and the twin it plans with. It doubles up to SLOW_CAP: at most ~5 % of the hub's time and a dozen tries an hour, against one every ~22 s
+(12-06: an idle REAL hub with motor power off filled felix's memory overnight). A change of kind starts the doubling over (a board that
+appears is first tried at once). A try that fails keeps its reason (host/machine/absent.py: the frames say it, with the next try's wait)."""
 
 from __future__ import annotations
 
@@ -15,8 +20,19 @@ from ..link.linkio import LinkError
 from ..session.ready import NotReady
 from .realsession import Session
 
-BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest
+BACKOFF = (1.0, 5.0)  # s: the first wait, and the longest after a cheap try
+SLOW_CAP = 300.0  # s: the longest wait after an expensive try (EXPENSIVE causes): ~17 s of open per 300 s at most
+EXPENSIVE = frozenset({"unread", "no_answer"})  # the causes whose try opened the whole session (the link, the reprobe, the twin)
 RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries (1 + 2 + 4 + 5 s), then says why it fails
+
+
+def next_wait(wait: float, cause: str, last: str | None) -> float:
+    """The wait before the next try, after one that failed with `cause` (the try before failed with `last`; None: the first failure).
+    Doubles while the cause stays of the same kind, up to its kind's cap; a change of kind starts over at BACKOFF[0]."""
+    slow = cause in EXPENSIVE
+    if last is None or slow != (last in EXPENSIVE):
+        return BACKOFF[0]
+    return min(max(wait, BACKOFF[0]) * 2, SLOW_CAP if slow else BACKOFF[1])
 
 
 def cause_of(e: BaseException) -> tuple[str, list[int]]:
@@ -63,6 +79,7 @@ class Relink:
 
     def _run(self) -> None:
         wait = BACKOFF[0] if self.first is None else self.first
+        last: str | None = None  # the previous failure's cause (next_wait: the doubling goes on while its kind stays)
         while not self._halt.wait(wait):
             self.tries += 1
             token = None
@@ -85,10 +102,10 @@ class Relink:
             except (machsel.MachineRefused, LinkError, owner.Owned, Conflict) as e:  # (NoDevice is a MachineRefused: the device is not there yet)
                 m = self.live.session.machine
                 cause, legs = cause_of(e)
+                wait, last = next_wait(wait, cause, last), cause
                 if m.cause == "restarting" and self.tries <= RESTART_TRIES:  # an emulator still starting: its failed tries are its start
                     cause = "restarting"
-                m.update(str(e), cause, legs)
-                wait = min(max(wait, BACKOFF[0]) * 2, BACKOFF[1])
+                m.update(f"{e} (next try in {wait:.0f} s)", cause, legs)
                 continue
             with self.live.swap:  # the halt check and the adoption are one step against RealLive.demote and its shutdown, which swap the session
                 # under the same lock: a try halted before this point never adopts, and one that adopted is closed by the swap, never left unmarked
