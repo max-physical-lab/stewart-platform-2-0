@@ -40,17 +40,22 @@ TICKS = "i=1; while [ $i -le {n} ]; do echo tick $i; sleep 0.2; i=$((i+1)); done
 
 @functools.cache
 def _template_repo() -> Path:
-    """One-commit synthetic git repo carrying `tools/` and `core/` (built once per pytest process so Sandbox does not clone 5k commits + STEP files per test)."""
+    """One-commit synthetic git repo carrying `tools/`, `core/`, and a `plant/visual.py` marker (built once per pytest process so Sandbox does not clone 5k commits + STEP files per test)."""
     tmpl = Path(tempfile.mkdtemp(prefix="sp2-felix-tmpl-"))
     atexit.register(shutil.rmtree, str(tmpl), True)
     for sub in ("tools", "core"):
         shutil.copytree(ROOT / sub, tmpl / sub, ignore=shutil.ignore_patterns("__pycache__"))
-    git = lambda *args: subprocess.run(["git", "-C", str(tmpl), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    (tmpl / "plant").mkdir()
+    (tmpl / "plant" / "visual.py").write_text("")  # lets tools/lane.sh size lanes identically to the real checkout
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", "-C", str(tmpl), *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
     git("init", "-q", "-b", "main")
     git("config", "user.name", "sp2-test")
     git("config", "user.email", "sp2-test@local")
-    git("add", "tools", "core")
-    git("commit", "-q", "-m", "init")
+    git("add", "tools", "core", "plant/visual.py")
+    git("commit", "-q", "--no-gpg-sign", "--no-verify", "-m", "init")
     return tmpl
 
 

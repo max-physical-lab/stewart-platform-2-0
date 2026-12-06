@@ -22,7 +22,9 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
     end = session.clock.now() + timeout
     while session.clock.now() < end:
         st = session.machine.status()
-        if st.state == "off" and np.isfinite(st.q).all() and session.host.enc is not None:
+        with session.runner.lock:
+            ticked = session.host.enc is not None
+        if st.state == "off" and np.isfinite(st.q).all() and ticked:
             session.clock.sleep(0.05)  # settle one batch of host ticks (e.g. continuity keeper)
             return
         session.clock.sleep(0.02)
