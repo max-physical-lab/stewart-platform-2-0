@@ -35,7 +35,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   const list = el('ul', { class: 'rec-list' });
   const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
   const arm = arming();
-  let runs = [], routines = [], playing = null, large = false, win = null;
+  let runs = [], routines = [], playing = null, large = false, win = null, from = hubTarget.origin(); // from: the hub the catalogue came from (its origin)
 
   const paintPlayer = () => {
     const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs (forget: none of another's)
@@ -81,6 +81,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
     },
     /** a `runs` message: the catalogue (a reply to this page's list, or any page's delete) */
     runs(m) {
+      from = hubTarget.origin();
       runs = m.runs ?? [];
       routines = m.routines ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
@@ -90,8 +91,13 @@ export function recorderPanel(desk, send, gate = openGate()) {
     /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */
     recorded(r) { refresh.click(); if (large) play(r.name); },
     refresh: () => refresh.click(),
-    /** the line went down or moved to another machine (hubswitch.js): its catalogue and the run playing from it are that machine's, not
-     *  the next one's (a run of the same name there is another run): none until the next hello's list */
-    forget() { runs = []; routines = []; playing = null; paintPlayer(); draw(); },
+    /** the line went down: on the same hub (a blip) the catalogue and the run playing stay; moved to another machine (hubswitch.js) they
+     *  are that machine's, not the next one's (a run of the same name there is another run), and so is an armed Delete: none until the
+     *  next hello's list */
+    forget() {
+      if (hubTarget.origin() === from) return;
+      arm.disarm(); say.clear();
+      runs = []; routines = []; playing = null; paintPlayer(); draw();
+    },
   };
 }

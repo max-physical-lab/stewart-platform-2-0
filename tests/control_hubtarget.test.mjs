@@ -61,14 +61,23 @@ test('the page settles a kept ?hub= before its line dials (start.js)', async () 
 
 test('a /api/hubs that does not answer is given up after policy.hub.settle; a page no hub served keeps its own hub', async () => {
   const { policy } = await import('../web/control/policy.js');
-  const asked = [], timeout = AbortSignal.timeout, fetch0 = globalThis.fetch;
-  AbortSignal.timeout = (ms) => { asked.push(ms); const c = new AbortController(); c.abort(new Error('timed out')); return c.signal; };
-  globalThis.fetch = (_u, { signal }) => new Promise((_, no) => (signal.aborted ? no(signal.reason) : signal.addEventListener('abort', () => no(signal.reason))));
+  const asked = [], made = [], timeout = AbortSignal.timeout, fetch0 = globalThis.fetch;
+  AbortSignal.timeout = (ms) => { // a deadline that runs out later, as the browser's does
+    asked.push(ms); const c = new AbortController(); setTimeout(() => c.abort(new Error('timed out')), 0); made.push(c.signal); return c.signal;
+  };
+  globalThis.fetch = (_u, opts) => new Promise((_, no) => { // never answers: only its deadline ends it
+    assert.equal(opts?.signal, made.at(-1), 'the fetch carries the deadline');
+    opts.signal.addEventListener('abort', () => no(opts.signal.reason));
+  });
   try {
     const t = await fetch_('http://h:8730/control.html?hub=8731');
     await t.settle({ view: null }); // the default get: the page's own /api/hubs, with its deadline
     assert.deepEqual(asked, [policy.hub.settle]);
     assert.equal(t.port(), 8730, 'no answer: the own hub, not a page held on connecting');
+    AbortSignal.timeout = undefined; // a browser without it: the default get throws before its fetch, and that is a refusal too
+    const u = await fetch_('http://h:8730/control.html?hub=8731');
+    await u.settle({ view: null });
+    assert.equal(u.port(), 8730, 'a throwing get: the own hub, settle() does not reject');
   } finally {
     AbortSignal.timeout = timeout;
     globalThis.fetch = fetch0;
