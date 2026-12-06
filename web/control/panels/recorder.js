@@ -10,6 +10,7 @@ import { arming, button, el, num, put, tag, textField } from '../ui.js';
 import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
 import { playedWord, routineSub, unrunWord } from '../routinefacts.js';
+import { hubTarget } from '../hubtarget.js';
 
 const MB = 1e6;
 const show = (node, on) => { if (node.dataset.absent === undefined) node.hidden = !on; };
@@ -37,7 +38,7 @@ export function recorderPanel(desk, send, gate = openGate()) {
   let runs = [], routines = [], playing = null, large = false, win = null;
 
   const paintPlayer = () => {
-    const want = large && playing ? `/replay.html?run=${encodeURIComponent(playing)}` : '';
+    const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs
     if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
     player.hidden = !want;
   };

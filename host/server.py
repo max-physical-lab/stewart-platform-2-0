@@ -39,7 +39,7 @@ from host.base import heap
 from aiohttp import web
 from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
-from hwc.serve.access import LOCAL
+from hwc.serve.access import LOCAL, Allow
 from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
 
@@ -186,10 +186,11 @@ def _register(app: web.Application, rows: tuple[routetable.Route, ...], handlers
 def make_app(prewarm: bool = False, bind: str | None = None, allow: str | None = None, machine: machsel.MachineSpec | None = None, opening: Opening | None = None) -> web.Application:
     """prewarm: build the session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
-    allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always);
+    allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always); the other hubs' pages are as its own (hubs.ports);
     machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
     machine = machine or machsel.MachineSpec()
-    app = hwc_app(config(machine, opening), allow=os.environ.get(ALLOW_ENV, "") if allow is None else allow, bind=bind, prewarm=prewarm)
+    allowed = os.environ.get(ALLOW_ENV, "") if allow is None else allow
+    app = hwc_app(config(machine, opening), allow=Allow.parse(allowed, bind, ALLOW_HINT, siblings=hubs.ports()), bind=bind, prewarm=prewarm)
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, rig_kind=machsel.rig_kind(), runs=runs)

@@ -88,5 +88,5 @@ export const RIG = {
 export const HOME = [0, 0, 30, 0, 0, 0];
 export const FIRST = { home: HOME, space: [[-125, -120, -50, -44, -39, -57], [123, 134, 91, 33, 40, 56]], rpmMax: 300, torqueShare: 1,
   ratio: 16, modes: [], verbs: [], readiness: {} };
-export const LINK = { send() {}, up: () => true, sim() {} };
+export const LINK = { send() {}, up: () => true, sim() {}, retarget() {} };
 export { THREE };

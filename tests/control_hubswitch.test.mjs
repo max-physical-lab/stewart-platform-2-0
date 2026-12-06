@@ -5,7 +5,7 @@ import { install } from './dom.mjs';
 
 install();
 document.body.replaceChildren();
-const { hubSwitch, hubView } = await import('../web/control/hubswitch.js');
+const { hubSwitch, hubView, inPage } = await import('../web/control/hubswitch.js');
 
 const DOC = { hubs: [
   { name: 'sim', url: 'http://h:8730/control.html', self: true, up: true, kind: 'sim' },
@@ -40,4 +40,33 @@ test('a hub\'s view is a segment of its own: BOTH on the real hub, this tab only
   inBoth.paint(doc);
   assert.equal(inBoth.root.children[2].getAttribute('aria-current'), 'page');
   assert.equal(inBoth.root.children[1].getAttribute('href'), 'http://h:8731/control.html', 'the real hub alone is a link from Both');
+});
+
+test('a press on a machine of the page\'s build moves the line, not the page; another build, a view or a modifier loads its page', () => {
+  const sim = { ...DOC.hubs[0], port: 8730, sha: 'a' }, real = { ...DOC.hubs[1], port: 8731, sha: 'a' };
+  assert.equal(inPage(real, sim, null), true);
+  assert.equal(inPage({ ...real, sha: 'b' }, sim, null), false, 'another build may not speak this page\'s protocol');
+  assert.equal(inPage({ ...real, sha: null }, sim, null), false);
+  assert.equal(inPage(real, sim, 'both'), false, 'the Both view is its own page');
+  assert.equal(inPage({ ...real, view: 'both' }, sim, null), false);
+  assert.equal(inPage({ ...real, up: false }, sim, null), false);
+  assert.equal(inPage(real, null, null), false, 'a page no hub served (the dev server) loads the hub\'s page');
+  let port = 8730;
+  const moved = [];
+  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, view: null, here: { port: () => port },
+    onSwitch: (h) => { moved.push(h.name); port = h.port; } });
+  s.paint({ hubs: [sim, real] });
+  const [a, b] = s.root.children;
+  assert.equal(a.getAttribute('aria-current'), 'page');
+  const press = (node, init = {}) => { const e = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init }); node.dispatchEvent(e); return e.defaultPrevented; };
+  assert.equal(press(b, { metaKey: true }), false, '⌘-click: a new tab, the browser\'s');
+  assert.deepEqual(moved, []);
+  assert.equal(press(b), true);
+  assert.deepEqual(moved, ['real']);
+  assert.equal(b.getAttribute('aria-current'), 'page');
+  assert.equal(b.getAttribute('href'), null, 'this tab\'s machine is no link');
+  assert.equal(a.getAttribute('href'), 'http://h:8730/control.html', 'and the page\'s own hub is one again');
+  s.paint({ hubs: [sim, { ...real, sha: 'b' }] });
+  assert.equal(press(a), true, 'back to the page\'s own hub: its build');
+  assert.deepEqual(moved, ['real', 'sim']);
 });

@@ -7,8 +7,8 @@ hwc.serve.lease holds the lease (holder, last); this module is the rules both se
 4. Stop and a script's Stop are every page's on every kind (the verb table's `free`);
 5. a page that closes lets it go (hwc).
 `claim.take`: a person's two-step takeover from the playground, `Lease.hand` — taken only from a GUI connection.
-A connection is "gui" only when it says so (`?role=gui`) AND its Origin header is this server's own (a browser always sends one;
-host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
+A connection is "gui" only when it says so (`?role=gui`) AND its Origin header is this server's own or a sibling hub's (hwc.serve.access
+Allow.own: the playground switches hubs without loading again; a browser always sends one; host.client sends none): anything else is "agent". The threat model is misuse and unconsented automation, not a forged browser.
 `who` (≤ 40 chars) is what a claim calls itself: shown, never trusted."""
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import weakref
 from typing import Any
 
+from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
 from host.contract import verbs
@@ -37,8 +38,7 @@ def on_page(lease: Lease):
         if request is None:
             pages.pop(page, None)
             return
-        origin = request.headers.get("Origin")
-        own = origin is not None and origin.split("://", 1)[-1] == request.host
+        own = request.app[ALLOW].own(request)
         pages[page] = {"role": "gui" if request.query.get("role") == "gui" and own else "agent", "who": None}
     return seen
 

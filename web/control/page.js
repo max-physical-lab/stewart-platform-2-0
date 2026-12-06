@@ -80,7 +80,7 @@ export function build(app, link, first) {
   const ghost = twin ? twin.intent(makeGhost(app)) : makeGhost(app), feed = makeFeed(); // the target: the intent, on both machines
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null;
-  const hubs = hubSwitch(); // top center: SIM | REAL, this tab's machine (hubswitch.js)
+  const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),

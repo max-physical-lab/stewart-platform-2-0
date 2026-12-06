@@ -20,6 +20,7 @@ def test_the_table_is_the_sim_and_the_real_hub_and_its_both_view():
     assert [(h["name"], h["url"], h["view"]) for h in hubs.table()] == [
         ("sim", "http://100.118.39.104:8730/control.html", None), ("real", "http://100.118.39.104:8731/control.html", None),
         ("both", "http://100.118.39.104:8731/control.html?view=both", "both")]  # the real machine and its shadow, one console
+    assert [h["port"] for h in hubs.table()] == [8730, 8731, 8731] and hubs.ports() == [8730, 8731]  # each hub's siblings
 
 
 def _free_port() -> int:

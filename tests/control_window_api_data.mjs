@@ -69,6 +69,7 @@ export const UNITS = {
     'makeGhost',
     'makeFeed',
     'hubSwitch',
+    'link.retarget',
     'library',
     'makeDesk',
     'document.querySelector',

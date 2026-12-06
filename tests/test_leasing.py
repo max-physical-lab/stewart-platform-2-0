@@ -4,6 +4,7 @@ fake sessions: no plant, no server."""
 from types import SimpleNamespace
 
 import pytest
+from hwc.serve.access import ALLOW, Allow
 from hwc.serve.lease import LEASE, Lease
 
 from host.session import leasing
@@ -31,8 +32,11 @@ def _admit(kind):
     return realcmd.admit
 
 
+APP = {ALLOW: Allow.parse("", siblings=[8731])}  # the hub's app: its siblings (host/tools/hubs.py ports)
+
+
 def _req(role=None, origin: str | None = "http://h:8710", host="h:8710"):
-    return SimpleNamespace(headers={} if origin is None else {"Origin": origin}, host=host, query={} if role is None else {"role": role})
+    return SimpleNamespace(headers={} if origin is None else {"Origin": origin}, host=host, query={} if role is None else {"role": role}, app=APP)
 
 
 @pytest.mark.parametrize("kind", ["emu", "real"])
@@ -64,11 +68,12 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
     assert admit(live, mode, 9) is True
 
 
-def test_gui_role_needs_its_own_origin():
+def test_gui_role_needs_its_own_origin_or_a_sibling_hubs():
     lease = Lease(policy_for("real"))
     seen, live = leasing.on_page(lease), SimpleNamespace(lease=lease)
     for page, req, role in ((1, _req("gui"), "gui"), (2, _req("gui", origin=None), "agent"), (3, _req("gui", origin="http://evil:1"), "agent"),
-                            (4, _req(None), "agent"), (5, _req("agent"), "agent")):
+                            (4, _req(None), "agent"), (5, _req("agent"), "agent"), (6, _req("gui", origin="http://h:8731"), "gui"),
+                            (7, _req("gui", origin="http://h:9999"), "agent"), (8, _req("gui", origin="http://other:8731"), "agent")):
         seen(page, req)
         assert leasing.role(live, page) == role, page
     seen(1, None)  # left

@@ -1,12 +1,14 @@
 // The machine switcher (web/look/console.css .hubs): a card at the top center with one segment per machine's hub — SIM, REAL
 // (/api/hubs, host/tools/hubs.py: deploy/endpoints.json's hubs as each answers now) — this tab's lit in its machine's color, each
-// saying whether it runs (a real hub: its drives' power). A segment is a link to that hub's playground: a press moves this tab
-// there (⌘/Ctrl-click: a new tab), a hub that does not answer is not a link. The choice is this tab's, never shared: another
+// saying whether it runs (a real hub: its drives' power). A segment is a link to that hub's playground (⌘/Ctrl-click: a new tab);
+// a plain press moves this tab's line there without loading again (`onSwitch`: link.js retarget) when the hub runs the page's own
+// build and this tab shows the plain view, else it loads that page. A hub that does not answer is not a link. The choice is this tab's, never shared: another
 // browser stays on the machine it watches; every page on one hub sees the same machine (its one host). A hub's views are more
 // segments on it (h.view: BOTH, the real machine with its shadow beside it, ?view=both): this tab is the one whose view it shows.
 import { policy } from './policy.js';
 import { el, put } from './ui.js';
 import { setVar } from './style.js';
+import { hubTarget } from './hubtarget.js';
 
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure
@@ -50,21 +52,42 @@ export function pollHubs(get, every, paint) {
   every(poll, policy.hub.poll);
 }
 
-/** get(): the /api/hubs document (fetch by default) -> {root} */
-export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json()), every = policy.every,
+/**
+ * Whether pressing hub `h` moves this tab's line (no load): a machine's plain view, this tab in the plain view, and the hub runs
+ * the build of the hub that served the page (`page`: its /api/hubs row; another build may not speak this page's protocol). Pure.
+ */
+export function inPage(h, page, view) {
+  return !!(page && h.up && !h.view && view == null && h.sha != null && h.sha === page.sha);
+}
+
+/** get(): the /api/hubs document (fetch by default); onSwitch(h): move this tab's line to hub h (none: every press loads its page) -> {root} */
+export function hubSwitch({ get = () => fetch('/api/hubs').then((r) => r.json()), every = policy.every, onSwitch = null, here = hubTarget,
   view = new URLSearchParams(globalThis.location?.search ?? '').get('view') } = {}) {
   const root = el('nav', { class: 'hubs sys', 'aria-label': 'switch machine', hidden: '' });
   const segs = new Map(); // name -> {a, label, state}
+  let last = null, page = null; // the latest document; the row of the hub that served the page (its build)
   const how = {
     make: () => {
       const label = el('b', {}, ''), state = el('span', { class: 'hstate' }, '');
       const a = el('a', { class: 'hub' }, el('i', { class: 'dot', 'aria-hidden': 'true' }), label, state);
+      a.addEventListener('click', (e) => { // a plain press on a hub this tab can move to: the line moves, the page stays
+        const h = last?.hubs?.find((r) => r.name === a.dataset.hub);
+        if (!onSwitch || !h || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0 || !a.hasAttribute('href') || !inPage(h, page, view)) return;
+        e.preventDefault();
+        onSwitch(h);
+        paint(last);
+      });
       return { a, label, state };
     },
     title: (h, v) => (!h.up ? `${v.label}: its hub does not answer (${h.why ?? 'down'})` : h.self ? `${v.label}: this tab's machine` : `open ${v.label}'s playground in this tab (⌘/Ctrl-click: a new tab)`),
     href: (h) => h.url,
   };
-  const paint = (doc) => paintHubs(root, segs, (doc?.hubs ?? []).map((h) => ({ ...h, self: h.self && (h.view ?? null) === view })), how); // this hub, and this view of it
+  const mine = (h) => (h.view ?? null) === view && (onSwitch && !h.view ? h.port === here.port() : h.self); // the hub this tab's line is on, and this view of it
+  const paint = (doc) => {
+    last = doc;
+    page = (doc?.hubs ?? []).find((h) => h.self && !h.view) ?? null;
+    paintHubs(root, segs, (doc?.hubs ?? []).map((h) => ({ ...h, self: !!mine(h) })), how);
+  };
   pollHubs(get, every, paint);
   document.body.append(root);
   // where the switcher ends (--hubs-bottom): on a phone the console starts under it, whatever its rows wrap to (console-phone.css)
