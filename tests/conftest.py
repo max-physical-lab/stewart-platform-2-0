@@ -40,7 +40,7 @@ def pytest_sessionstart(session) -> None:
 
 def pytest_sessionfinish(session, exitstatus) -> None:
     """The run's wall time into the history. A stage's run is recorded by the stage (SP2_STAGED), so it is never counted twice."""
-    if not os.environ.get("SP2_STAGED") and "t0" in _EST:
+    if not os.environ.get("SP2_STAGED") and "t0" in _EST and not hasattr(session.config, "workerinput"):  # an xdist worker is not the run: the controller records it once (#317)
         estimate.pytest_finished(list(session.config.invocation_params.args), _EST["t0"], int(exitstatus))
 
 

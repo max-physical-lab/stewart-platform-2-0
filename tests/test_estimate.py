@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 import tarfile
 import time
 from pathlib import Path
@@ -415,6 +416,17 @@ def test_a_checkout_outside_home_is_never_pulled_in_the_background(monkeypatch):
     hist.pull_in_background()
     assert spawned == []  # no spawn that would only say "not-under-home"
     assert hist.pull() == "not-under-home"
+
+
+def test_an_xdist_run_is_one_record_not_one_per_process(tmp_path):
+    """#317: every xdist worker runs the session's finish too (conftest's pytest_sessionfinish): `-n 1` must still write one record."""
+    runs = tmp_path / "estimates" / "runs"  # (SP2_ESTIMATE_DIR and SP2_ESTIMATE_IN_TESTS come from _isolated)
+    node = "tests/test_estimate.py::test_signature_drops_wrappers_worker_counts_and_noise"
+    env = {k: v for k, v in os.environ.items() if k != "SP2_STAGED"}  # (a stage's run is recorded by the stage: a lane's run must not hide this one)
+    r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-n", "1", "-p", "no:cacheprovider", node], cwd=ROOT, capture_output=True, text=True, env=env)
+    assert r.returncode == 0, r.stdout + r.stderr
+    recs = [json.loads(f.read_text()) for f in runs.glob("*.json")]
+    assert len(recs) == 1, recs
 
 
 def test_timeout_and_lockf_heads_key_as_the_command_they_run():
