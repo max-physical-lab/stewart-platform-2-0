@@ -60,13 +60,15 @@ def mode(live, name: str, msg: dict | None = None, page=None) -> None:
         return
     if why := modegate.refusal(modegate.report(live, live.ready.revs), name):
         raise ValueError(why)
+    s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
     if name == "idle":
-        live.session.set_mode("idle")
+        s.set_mode("idle")
         live.hold()
     elif name in RUNS:
-        live.session.require_on()
+        s.require_on()
         live.hold(keep_label=True)
-        live.session.mode = name
+        with s.runner.lock:
+            s.mode = name
     else:
         raise ValueError(f"mode {name!r}: one of {list(modegate.MODES)}")
 

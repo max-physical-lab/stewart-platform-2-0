@@ -11,9 +11,10 @@ from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realrecord, realsessionrec
 
 
-def locked(live, why: str | None, stopped: bool):
+def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = True):
     """hold's part under the runner's lock (the mode, the trial's and recording's hand-over). Returns what `after` needs."""
-    s = live.session
+    s0, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    s = s0 if session is None else session
     if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
         s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
@@ -21,7 +22,7 @@ def locked(live, why: str | None, stopped: bool):
     if done and isinstance(m, ScriptRun):
         live.completed = max(live.completed, m.scale)
     tr, mt, mark = live.trial, live.meter, live.trial_mark
-    sig, kind = live.trial_sig, (live.spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
+    sig, kind = live.trial_sig, (spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
     live.trial = live.meter = None
     trial_done = tr is not None and tr.over(s.host.t) and why is None
     ht, live.hold_tap = live.hold_tap, None
@@ -29,17 +30,19 @@ def locked(live, why: str | None, stopped: bool):
     if ht is not None:
         ht.detach()
     s.host.mode, live.started_by = stop_mode(s.host), None  # (braked to rest from the command's velocity: #347)
+    if not keep_label:
+        s.mode = "idle"
     rec, live.recording = live.recording, None
     if rec is not None:
         rec.detach()  # (under the tick's lock: no tick is half through the tap)
     return done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec
 
 
-def after(live, end, why: str | None, keep_label: bool) -> None:
+def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
     """hold's part after the runner's lock: the label, the trial's finish (its own thread), the recording's save, the watchdog's word."""
-    s = live.session
+    s = (live.snapshot()[0] if hasattr(live, "snapshot") else live.session) if session is None else session
     done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
-    if not keep_label:
+    if not keep_label and s.mode != "idle":  # (defensive fallback if a caller invoked locked() with default keep_label=True)
         s.mode = "idle"
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
@@ -72,7 +75,7 @@ def _seen(live, h) -> tuple:
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
-    s = live.session
+    s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
     try:
         with s.runner.lock:
             by, lost, m, running, over, trial_over = _seen(live, s.host)

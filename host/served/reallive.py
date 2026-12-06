@@ -69,7 +69,8 @@ _LOG = logging.getLogger("host.served.reallive")
 
 class RealLive:
     def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None):
-        self.session, self.spec, self.rig, self._out, self.lease, self.ratio = session, spec, rig, emit, lease, ratio
+        self._active: tuple[Session, machsel.MachineSpec] = (session, spec)  # atomic (session, spec) pair; swapped under `swap` (N1)
+        self.rig, self._out, self.lease, self.ratio = rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
@@ -151,10 +152,30 @@ class RealLive:
         except Exception as e:  # noqa: BLE001 a warm-up only: the first certification starts the worker again and reports why it cannot
             jsonlog.event(_LOG, logging.WARNING, "warmup_failed", f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", worker="certify")
 
+    def snapshot(self) -> tuple[Session, machsel.MachineSpec]:
+        """Atomic read of the current (session, spec) pair, never torn across demote/adopt (N1)."""
+        return self._active
+
+    @property
+    def session(self) -> Session:
+        return self._active[0]
+
+    @session.setter
+    def session(self, value: Session) -> None:
+        self._active = (value, self._active[1])
+
+    @property
+    def spec(self) -> machsel.MachineSpec:
+        return self._active[1]
+
+    @spec.setter
+    def spec(self, value: machsel.MachineSpec) -> None:
+        self._active = (self._active[0], value)
+
     @property
     def absent(self) -> bool:
         """No device behind the session yet (host/machine/absent.py): nothing drives, and the frames say `no_device`."""
-        return isinstance(self.session.machine, AbsentMachine)
+        return isinstance(self._active[0].machine, AbsentMachine)
 
     def demote(self, why: str, first: float | None = None, cause: str = "no_board") -> None:
         """The device's port is gone (host/served/relink.py Unplug), or the emulated machine is opened again (host/emu/emureset.py): this session becomes
@@ -171,8 +192,10 @@ class RealLive:
                 realsessionrec.finish(self, "closed")
             except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
                 jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", f"demote: ending the recording failed: {type(e).__name__}: {e}")
-            old, self.session = self.session, Session.absent(why, cause)
-            self.stops.bind(self.session)  # (the freeze outlives the session: round 12 #145)
+            old, cur_spec = self._active
+            absent = Session.absent(why, cause)
+            self._active = (absent, cur_spec)
+            self.stops.bind(absent)  # (the freeze outlives the session: round 12 #145)
             try:
                 # Session.close joins its runner (up to 2 s) while swap is held: the tick never takes swap, so nothing here waits on itself
                 old.close(stop=True)
@@ -180,7 +203,7 @@ class RealLive:
                 self._let_go_port()  # the port is let go with the old session: its marker and note go, even if its close raised
             relink = None
             if not (self._closed or self._stop.is_set()):  # a shutdown begun: no new try (it would never be halted)
-                relink = Relink(self, self.spec, first)
+                relink = Relink(self, cur_spec, first)
             self.companions = [c for c in self.companions if c not in done] + ([relink] if relink is not None else [])
             if relink is not None and self.thread.is_alive():
                 relink.start()
@@ -238,14 +261,15 @@ class RealLive:
         has nothing to stop). Called by the relink under `swap`, after its halt check."""
         if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
-        old, self.session, self.spec, self.serial_token = self.session, session, spec, token
+        old, _ = self._active
+        self._active, self.serial_token = (session, spec), token
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
             from .realbuild import attach  # lazy: defers numba
 
             attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
-        if not self.absent:  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
+        if not isinstance(session.machine, AbsentMachine):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
 
     def stop(self) -> None:
@@ -358,7 +382,7 @@ class RealLive:
             nxt += period
             if self._stop.wait(max(0.0, nxt - time.monotonic())):
                 return
-            if (why := self.session.runner.failed) is not None:  # the host died (its drives were told stop)
+            if (why := self.snapshot()[0].runner.failed) is not None:  # the host died (its drives were told stop)
                 self.end.die(f"the host died: {why}")
                 return
             if not self.gate.watched:
@@ -426,22 +450,23 @@ class RealLive:
         `since` (a certified start: the setpoint it was certified from) has what the certification (up to 2·policy.CERTIFY_S s) assumed looked at again
         under the tick's lock, ValueError if not: the machine still on, the lease still the page's, no script running, the setpoint where it was;
         `epoch` (the Stop count taken before certifying): no Stop since (check_stop)."""
-        with self.session.runner.lock:
-            h = self.session.host
+        s, _ = self.snapshot()
+        with s.runner.lock:
+            h = s.host
             self.stops.check(epoch)
             seen = self.stops.epoch  # (the thaw below is kept only if no Stop came since: thaw_if_no_stop)
             if since is not None:
-                self.session.require_on()
+                s.require_on()
                 if page is not None and self.lease.holder != page:
                     raise ValueError("not run: the lease moved on while it was certified")
                 if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
                     raise ValueError("not run: the machine moved while it was certified")
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
-                recording.attach(h, self.session.machine, self.session.runner)
+                recording.attach(h, s.machine, s.runner)
             h.mode, self.started_by, self.recording = mode, page, recording
             if label is not None:  # the session's label (Move, Script, Stream) is written with the install, under the same lock: a Stop's hold after it keeps its own label (#199)
-                self.session.mode = label
+                s.mode = label
             # the last step: a NEW drive is installed, so the trim follows its target again (a Stop froze it: _stop_everything_trim). Only here,
             # after every fallible step above, so a failed install leaves the freeze as it was (round 7 P1, P2); and only if no Stop came since
             # (docs/pitfalls.md#trim-freeze-rule)
@@ -456,15 +481,16 @@ class RealLive:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
         the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
-        with self.session.runner.lock:
-            end = realhold.locked(self, why, stopped)
-        realhold.after(self, end, why, keep_label)
+        s, _ = self.snapshot()
+        with s.runner.lock:
+            end = realhold.locked(self, why, stopped, session=s, keep_label=keep_label)
+        realhold.after(self, end, why, keep_label, session=s)
 
-    def hold_locked(self, why: str | None, stopped: bool):
-        return realhold.locked(self, why, stopped)
+    def hold_locked(self, why: str | None, stopped: bool, session=None, keep_label: bool = True):
+        return realhold.locked(self, why, stopped, session=session, keep_label=keep_label)
 
-    def hold_after(self, end, why: str | None, keep_label: bool) -> None:
-        realhold.after(self, end, why, keep_label)
+    def hold_after(self, end, why: str | None, keep_label: bool, session=None) -> None:
+        realhold.after(self, end, why, keep_label, session=session)
 
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):

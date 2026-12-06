@@ -53,7 +53,8 @@ def hello(live) -> dict:
     """hwc/1's required keys and this machine's own; `sim` on the emulated machine."""
     from host.session import hostframe  # the platform's frame math: loaded where it is used, see realbuild.build  # lazy: defers coal/mujoco/numba/scipy
 
-    plant, safety = live.session.ready()
+    s, machine_spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    plant, safety = s.ready()
     spec = ControlSpec()
     try:
         cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
@@ -63,18 +64,18 @@ def hello(live) -> dict:
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
             frame_hz=FRAME_HZ,
-            ctrl_hz=live.session.runner.rate,
-            mode=mode_of(live.session),
+            ctrl_hz=s.runner.rate,
+            mode=mode_of(s),
             modes=modereg.hello_modes(),
             readiness=modegate.report(live, live.ready.revs),
             scene=robotjson.SCENE,
-            power=live.session.status().state,
-            **emutime.state(live.session.clock),
+            power=s.status().state,
+            **emutime.state(s.clock),
             build=BUILD,
-            kind=live.spec.kind,
+            kind=machine_spec.kind,
             rig=live.rig_kind,
-            spec=str(live.spec),
-            device=live.spec.device,
+            spec=str(machine_spec),
+            device=machine_spec.device,
             shadow=_shadow_hello(live),
             calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
             ratio=live.ratio,
@@ -82,14 +83,14 @@ def hello(live) -> dict:
             safety=safety,
             balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)},
             scripts=live.scripts,
-            extra={**_sim_hello(live, plant, min(spec.tilt_max, cap)), **realroutines.hello(live)},
+            extra={**_sim_hello(live, s, plant, min(spec.tilt_max, cap)), **realroutines.hello(live)},
         )
     )
 
 
-def _sim_hello(live, plant, tilt_max: float) -> dict:
+def _sim_hello(live, s, plant, tilt_max: float) -> dict:
     """hello.sim on the emulated machine (host/emu/emuworld.py hello); none on a real one."""
-    sim = emuworld.hello(live, live.session.runner.rate, plant.plate_top, tilt_max)
+    sim = emuworld.hello(live, s.runner.rate, plant.plate_top, tilt_max)
     return {} if sim is None else {"sim": sim}
 
 
@@ -105,18 +106,19 @@ def frame(live) -> dict:
     """The frame now. The host's state is read under the tick's lock (a copy); the joints are solved after it, off the tick."""
     from host.session import hostframe  # see hello  # lazy: defers coal/mujoco/numba/scipy
 
-    s = live.session
+    s, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    is_absent = isinstance(s.machine, AbsentMachine)
     plant = s.ready()[0]
     h, run = s.host, s.runner
     with run.lock:
         st = s.machine.status()
         blk = hostframe.block(h, st, s.machine.hold_enable)
-        can = hostframe.can(h, s.machine, live.spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
+        can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
-        board = boardstate.classify(facts(s.machine, isinstance(s.machine, AbsentMachine), st, lost, failed, mode, h.lost))
+        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost))
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -140,7 +142,7 @@ def frame(live) -> dict:
         driver=leasing.driver(live),
         lease=leasing.lease_frame(live),
         power_can=can,
-        machine=machine(live.spec, lost, absent=live.absent),
+        machine=machine(spec, lost, absent=is_absent),
         board=board,
         shadow=_shadow_block(live),
         host={

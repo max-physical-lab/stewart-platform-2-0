@@ -18,6 +18,7 @@ from __future__ import annotations
 import contextlib
 import logging
 import os
+import threading
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
@@ -67,10 +68,21 @@ class Session:
         self.host.cal = calib.zero_error if np.abs(calib.zero_error).max() > 0 else self.host.cal  # the encoders' zero error, taken out of every read and send (ident/)
         self.runner = RealRunner(self.host, machine, clock, rate, log)
         self.geom: dict | None = None  # the rig's geometry the calibration is stamped with (host/link/calgeom.py geom_of): the real machine's only
-        self.mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
+        self._mode_lock = threading.Lock()  # leaf lock: guards `_mode` without blocking E-stop on runner.lock (N12)
+        self._mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
         self._twin = None  # (Plant, Safety), built at the first Balance
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
+
+    @property
+    def mode(self) -> str:
+        with self._mode_lock:
+            return self._mode
+
+    @mode.setter
+    def mode(self, value: str) -> None:
+        with self._mode_lock:
+            self._mode = value
 
     @classmethod
     def open(
@@ -253,7 +265,7 @@ class Session:
         again `wait` link s apart, `tries` times (the last refusal is raised). `release: not while off` is success. True once they are off or faulted (10 s)."""
         with self.runner.lock:
             self.host.mode = Hold(self.host.setpoint)
-        self.mode = "idle"
+            self.mode = "idle"
         for n in range(1, tries + 1):
             try:
                 self.drive_power("release")
