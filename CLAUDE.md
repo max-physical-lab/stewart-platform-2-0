@@ -18,7 +18,7 @@
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **四個頁面，操作分開**：agent 頁（`web/agent.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`、`web/script.html`（Routine 規劃頁，程式在 `web/control/script/`，與 control.html 共用 `link.js`、gate、`cmd`、`inflight`，一樣只送命令、畫主機回報的東西）；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
 7. **STEP 與生成物不准手改**：`cad/*.step` 只能由使用者從 Shapr3D 重匯（`simplified`、`arm`、`full_gearbox`；`608zz` 是供應商模型）；`web/assets/` 是 build 產物；幾何數字只取自 `rig.json`，JS 不寫死。
-8. **分階段 commit，每次 commit／合併立刻 `git push`**：可在分支或 worktree 上做（新 worktree 從 origin/main 切）；做完併進 main、push，再刪掉分支與 worktree（本機與遠端），main 是唯一長存的分支，oscar、felix、GitHub 保持同步（使用者 2026-11-30 要的是這個終態，不是禁止開分支）。共用 checkout 時用 `git commit --only -- <paths>`。研究專案：LLM 審查為主，合併前只跑 `npm run lint` 與 `npm run test:changed`（[細節](docs/workflow.md#推送閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；改到的 .py 檔要 `ruff format`（lint 只查相對 origin/main 改到的檔，整個 repo 不查；line-length 160 見 pyproject.toml、ADR-0017；#158））；行為不變的改寫另比軌跡雜湊；合併後背景派 agent review（`phased`），問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
+8. **分階段 commit，每次 commit／合併立刻 `git push`**：可在分支或 worktree 上做（新 worktree 從 origin/main 切）；做完併進 main、push，再刪掉分支與 worktree（本機與遠端），main 是唯一長存的分支，oscar、felix、GitHub 保持同步（使用者 2026-11-30 要的是這個終態，不是禁止開分支）。共用 checkout 時用 `git commit --only -- <paths>`。**先整合、部署，再測試（使用者 2026-12-07）**：唯一的閘是 `npm run lint`（ruff 等靜態檢查）；過了就合併、push、部署，`npm run test:changed`、CI 與 review 在後面跑，找到的問題整理後往前修，不擋合併與部署，需要人或執行期狀態的閘一律視為 bug 拿掉（[細節](docs/workflow.md#推送閘claudemd-規則-8)；新命中修掉，不塞 baseline；檢查器誤報才用帶理由的 `# noqa`／`# pyright: ignore`；改到的 .py 檔要 `ruff format`（lint 只查相對 origin/main 改到的檔，整個 repo 不查；line-length 160 見 pyproject.toml、ADR-0017；#158））；行為不變的改寫另比軌跡雜湊；review（`phased`）在合併後背景跑，問題往前修，不回滾、不阻塞；不跑全套 `npm test`（除非使用者要求）。
 9. **數據說話**：結論附量測值或渲染圖；不確定就說不確定。
 
 ## 日常流程
@@ -29,7 +29,7 @@
 |---|---|
 | `npm run assets` | 背：build → servo → space → delivery（乾淨 checkout 測試前必跑；`uv run python tools/stages.py status assets` 看進度） |
 | `npm run build`／`space`／`limits`／`clearance`／`reach`／`collide` | 資產與動作空間（[workflow](docs/workflow.md)） |
-| `npm run lint`、`npm run test:changed` | 推送閘（規則 8）；`npm test` 全套不跑 |
+| `npm run lint`、`npm run test:changed` | lint 是唯一的閘；test:changed 在合併、部署後跑（規則 8）；`npm test` 全套不跑 |
 | `npm run serve [-- --machine emu\|real:<dev>]` | `host.server`：唯一擁有機器的行程（預設 emu）；頁面要先 `claim` 租約 |
 | `uv run python -m host.client [--hub dev\|sim\|real\|emu:<port>\|URL] <動詞>` | 腳本、代理與實機 bring-up 的客戶端（[bringup §1.2](docs/bringup.md)）；`verbs` 列出全部動詞（由 `host/contract/verbtable.py` 產生） |
 
