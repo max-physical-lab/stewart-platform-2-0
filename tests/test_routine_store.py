@@ -1,6 +1,7 @@
 """host/routines/store.py: two files per routine, written exclusively samples first, read back only after their size, schema and hash agree; delete moves."""
 
 import json
+import threading
 
 import numpy as np
 import pytest
@@ -19,7 +20,7 @@ def routine(a=5.0, n=51):
 def test_save_then_load_round_trips_the_table_and_the_document(tmp_path):
     r = routine()
     doc = store.save(tmp_path / "r", "sine", r, {"gen": "sweep"}, now=100.0)
-    assert sorted(f.name for f in (tmp_path / "r").iterdir()) == ["sine.routine.json", "sine.samples.bin"]
+    assert sorted(f.name for f in (tmp_path / "r").iterdir() if f.name != ".lock") == ["sine.routine.json", "sine.samples.bin"]
     assert (tmp_path / "r" / "sine.samples.bin").stat().st_size == 51 * 6 * 4
     got_doc, got = store.load(tmp_path / "r", "sine")
     assert got_doc == doc == store.meta(tmp_path / "r", "sine") and got.id == r.id and np.array_equal(got.samples, r.samples) and got.dt_us == 10_000
@@ -54,7 +55,7 @@ def test_a_failed_document_write_takes_its_table_back(tmp_path, monkeypatch):
     monkeypatch.setattr(durable, "write_file", flaky)
     with pytest.raises(OSError, match="disk full"):
         store.save(tmp_path, "a", routine(), None)
-    assert list(tmp_path.iterdir()) == []
+    assert [f.name for f in tmp_path.iterdir() if f.name != ".lock"] == []
 
 
 @pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "x" * 41, 3, None])
@@ -159,3 +160,47 @@ def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_
     monkeypatch.setattr(store, "read_doc", deny)
     got = {d["name"]: d for d in store.listing(root)}
     assert "error" in got["a"] and sorted(got) == ["a", "b", "c"]
+
+
+def _race(tmp_path, jobs):
+    """Each of `jobs` (name, routine) saved by a thread of its own, started together (two hubs' pages saving into one folder): the results, in order."""
+    out, gate = [None] * len(jobs), threading.Barrier(len(jobs))
+
+    def go(i, name, r):
+        gate.wait()
+        try:
+            out[i] = store.save(tmp_path, name, r, None)
+        except NameTaken as e:
+            out[i] = e
+
+    threads = [threading.Thread(target=go, args=(i, n, r)) for i, (n, r) in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
+@pytest.mark.parametrize("round_", range(5))
+def test_two_hubs_saving_one_name_leave_one_routine_and_one_is_told_the_name_is_taken(tmp_path, round_):
+    got = _race(tmp_path, [("same", routine(1.0 + round_)), ("same", routine(7.0 + round_))])
+    assert sum(isinstance(g, NameTaken) for g in got) == 1 and sum(isinstance(g, dict) for g in got) == 1
+    assert [d["name"] for d in store.listing(tmp_path)] == ["same"] and "error" not in store.listing(tmp_path)[0]
+    store.load(tmp_path, "same")  # the winner is whole: its table agrees with its document
+
+
+@pytest.mark.parametrize("round_", range(5))
+def test_two_hubs_saving_one_routine_under_two_names_store_it_once(tmp_path, round_):
+    r = routine(2.0 + round_)
+    got = _race(tmp_path, [("first", r), ("second", r)])
+    assert sum(isinstance(g, NameTaken) for g in got) == 1 and len(store.listing(tmp_path)) == 1  # (the id check and the write are one step)
+    loser = next(g for g in got if isinstance(g, NameTaken))
+    assert loser.existing == store.listing(tmp_path)[0]["name"]
+
+
+def test_a_routine_one_hub_saved_is_listed_and_deleted_by_another(tmp_path):
+    """The folder is the catalogue: nothing is kept per process (a second process reads the same files, a delete there is a delete here)."""
+    store.save(tmp_path, "a", routine(), None)
+    assert [d["name"] for d in store.listing(tmp_path)] == ["a"]
+    store.delete(tmp_path, "a")
+    assert store.listing(tmp_path) == [] and any((tmp_path / store.TRASH).iterdir())

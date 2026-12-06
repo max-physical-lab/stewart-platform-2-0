@@ -7,12 +7,20 @@
 The samples are written first and the document second, each exclusively (a name that is there is never written over: FileExistsError becomes
 NameTaken), so the document's presence is what makes a routine exist. Nothing is deleted: `delete` moves both into `.trash/` of the folder (one volume
 by construction). Everything read back is checked before it is trusted (a file is untrusted input): its size, its schema, its id against its own
-bytes. The id only catches damage; it is not a seal, and certification at run time is the real boundary."""
+bytes. The id only catches damage; it is not a seal, and certification at run time is the real boundary.
+
+One folder serves every hub of a deployment (SP2_ROUTINES_DIR: deploy/svc-env.sh), so two processes write it. Each file is written whole and exclusively (a
+temporary file made durable, then linked or renamed in: host/core durable), so a reader never sees half a routine and a name is taken by one writer only; a
+save's other check (the same routine under another name) and a delete take an advisory lock on the folder (`.lock`, flock) so two hubs cannot both pass it."""
 
 from __future__ import annotations
 
+import contextlib
+import fcntl
 import json
+import os
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -38,6 +46,18 @@ def check_name(name) -> str:
     if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name) or len(name) > MAX_NAME:
         raise RoutineError(f"routine name {name!r}: letters, digits, '_', '.' and '-' (not first), at most {MAX_NAME} characters")
     return name
+
+
+@contextlib.contextmanager
+def _exclusive(root: Path) -> Iterator[None]:
+    """One writer of the folder at a time, across processes and threads (flock on the folder's own `.lock`, held for a save's checks and writes)."""
+    root.mkdir(parents=True, exist_ok=True)
+    fd = os.open(root / ".lock", os.O_CREAT | os.O_RDWR, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)  # (closing releases the lock)
 
 
 def doc_file(root: Path, name: str) -> Path:
@@ -119,7 +139,11 @@ def save(root: Path, name: str, r: Routine, recipe: dict | None, now: float | No
     """Save `r` as `name`; the document written is returned. NameTaken: the name is taken (or a file of it is left over), or `r` is already saved
     under another name (`existing`); the routine is the same whatever it is called, so it is not stored twice."""
     check_name(name)
-    root.mkdir(parents=True, exist_ok=True)
+    with _exclusive(root):
+        return _save(root, name, r, recipe, now)
+
+
+def _save(root: Path, name: str, r: Routine, recipe: dict | None, now: float | None) -> dict:
     for f in (doc_file(root, name), samples_file(root, name)):
         if f.exists():
             raise NameTaken(f"routine name {name!r} is taken ({f.name} is there)", name)
@@ -142,11 +166,12 @@ def save(root: Path, name: str, r: Routine, recipe: dict | None, now: float | No
 
 def delete(root: Path, name: str) -> None:
     """Move routine `name` (its document, then its table) into the folder's trash. FileNotFoundError: there is none. Nothing is unlinked."""
-    parts = [f for f in (doc_file(root, name), samples_file(root, name)) if f.exists()]
-    if not doc_file(root, name).exists():
-        raise FileNotFoundError(f"routine {name!r}: there is no such routine")
-    dest = durable.free_name(root / TRASH / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
-    try:
-        durable.move_all(parts, dest)
-    except FileNotFoundError:
-        raise FileNotFoundError(f"routine {name!r}: it was deleted meanwhile") from None
+    with _exclusive(root):
+        parts = [f for f in (doc_file(root, name), samples_file(root, name)) if f.exists()]
+        if not doc_file(root, name).exists():
+            raise FileNotFoundError(f"routine {name!r}: there is no such routine")
+        dest = durable.free_name(root / TRASH / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
+        try:
+            durable.move_all(parts, dest)
+        except FileNotFoundError:
+            raise FileNotFoundError(f"routine {name!r}: it was deleted meanwhile") from None

@@ -270,7 +270,7 @@ def test_the_worker_job_never_reads_the_cancel_mark_as_its_own_cancel(monkeypatc
     walk would report it as leaving the motion space. The job hands the walk a cancel that is never true."""
     seen = {}
 
-    def walk(mover, scr, home, rate, params, cancelled, progress):
+    def walk(mover, scr, home, rate, cancelled, progress):
         seen["cancelled"] = cancelled()
         return {"bad": None, "peak": 1.0, "cap": 2.0, "k": 1.0, "accel": 0.0}
 

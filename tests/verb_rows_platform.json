@@ -250,7 +250,7 @@
     "lease": "lease",
     "urgent": false,
     "widget": "script.run",
-    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [k=v \u2026] [--record ID] [--routine NAME [--amp A]]",
+    "cli": "run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME [--amp A]]",
     "drives": true,
     "pausedOk": false,
     "stopNow": false,
@@ -265,12 +265,11 @@
       "gate?": "num",
       "cmd_sha1?": "str",
       "replay_of?": "str",
-      "params?": "params",
       "record?": "slug",
       "routine?": "slug",
       "amp?": "num"
     },
-    "summary": "run a script: a registry script (its params), a saved routine (`run routine --routine NAME`, amp 0<amp\u22641 its dry-run multiplier (the table's, a routine is not on the ladder); always recorded, never slowed: refused past the crank's limits), or on the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
+    "summary": "run a script: the platform runs a saved routine (`run routine --routine NAME`, amp 0<amp\u22641 its dry-run multiplier; planned on /script.html, picked on the Playground's Script card; always recorded, under `--record ID` or a stamped name; never slowed: refused past the crank's limits), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
   },
   {
     "type": "script",
@@ -353,19 +352,19 @@
   {
     "type": "runs",
     "action": "delete",
-    "lease": "lease",
+    "lease": "free",
     "urgent": false,
     "widget": "runs.delete",
     "cli": "runs delete NAME",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "stop": false,
     "power": "any",
     "args": {
       "name": "slug"
     },
-    "summary": "move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page"
+    "summary": "move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page. Data, not the machine: no lease, any power state"
   },
   {
     "type": "routines",
@@ -406,12 +405,12 @@
   {
     "type": "routines",
     "action": "save",
-    "lease": "lease",
+    "lease": "free",
     "urgent": false,
     "widget": null,
     "cli": "routines save NAME --compiled ID",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "stop": false,
     "power": "any",
@@ -424,12 +423,12 @@
   {
     "type": "routines",
     "action": "delete",
-    "lease": "lease",
+    "lease": "free",
     "urgent": false,
     "widget": null,
     "cli": "routines delete NAME",
     "drives": false,
-    "pausedOk": false,
+    "pausedOk": true,
     "stopNow": false,
     "stop": false,
     "power": "any",

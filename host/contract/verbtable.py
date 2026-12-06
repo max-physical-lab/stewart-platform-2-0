@@ -188,11 +188,12 @@ _ROWS: tuple[Verb, ...] = (
         "runs",
         "delete",
         rigs=BOTH,
-        lease="lease",
+        lease="free",
+        paused_ok=True,
         args=args("name:slug@"),
         widget="runs.delete",
         cli="runs delete NAME",
-        summary="move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page",
+        summary="move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page. Data, not the machine: no lease, any power state",
     ),
     *ROUTINE_ROWS,  # (the routines: host/contract/routinerows.py)
     Verb(

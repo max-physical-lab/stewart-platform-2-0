@@ -162,9 +162,6 @@
    "replay_of": {
     "type": "str"
    },
-   "params": {
-    "type": "params"
-   },
    "record": {
     "type": "slug"
    },
