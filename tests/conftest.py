@@ -71,7 +71,7 @@ def _raise_fd_limit() -> None:
 def _isolate_state(config) -> None:
     """The run's state dir (core/paths.py state_dir: calibration, last pose, tapes, runs, outputs) is a fresh empty directory, shared by its
     xdist workers (they inherit the environment) and removed at the end: never a checkout's design/out nor a machine's state. A stale
-    design/out/calibration.json on oscar (a bench copy from 11-30) was read as the session's calibration and failed
+    calibration file in oscar's checkout state dir (a bench copy from 11-30) was read as the session's calibration and failed
     test_real_camera_fault_emu in the full suite, where felix's clean snapshot passed. A test that needs its own sets SP2_STATE_DIR itself."""
     import tempfile
 
