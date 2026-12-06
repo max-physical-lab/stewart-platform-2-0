@@ -60,6 +60,7 @@ class RawLog:
         self.base, self.clock, self.segment, self.keep = Path(path), clock, segment, keep
         self.base.parent.mkdir(parents=True, exist_ok=True)
         self.file, self.size, self.n = None, 0, 0
+        self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer
         self.dropped = self.errors = 0
         old = segments(self.base)
         self.n = int(old[-1].suffix[1:]) + 1 if old else 0  # (a restart appends new segments after the old ones)
@@ -80,7 +81,12 @@ class RawLog:
         try:
             self.q.put_nowait(HEAD.pack(self.clock.now(), direction, len(data)) + data)
         except queue.Full:
-            self.dropped += 1
+            with self._count_lock:
+                self.dropped += 1
+
+    def dropped_count(self) -> int:
+        with self._count_lock:
+            return self.dropped
 
     def _run(self) -> None:
         """One write per drained batch (#325: a syscall per record fell behind 1 kHz STATUS plus 1 kHz ESP lines on a loaded host)."""
@@ -112,7 +118,8 @@ class RawLog:
     def _write(self, rec: bytes, n: int = 1) -> None:
         """`rec`: `n` whole records."""
         if self.file is None:
-            self.dropped += n
+            with self._count_lock:
+                self.dropped += n
             return
         try:
             if self.size + len(rec) > self.segment and self.size:
@@ -120,8 +127,9 @@ class RawLog:
             self.file.write(rec)  # (unbuffered: a crashed host loses nothing the writer had taken)
             self.size += len(rec)
         except Exception as e:  # noqa: BLE001 a full disk, a volume that went away: the writer thread must outlive it
-            self.errors += 1
-            self.dropped += n
+            with self._count_lock:
+                self.errors += 1
+                self.dropped += n
             io_error("the raw log", "cannot write", e)
             try:
                 self.file.close()
@@ -259,8 +267,10 @@ class EventLog:
 
     def health(self) -> dict:
         """What the logs lost: events not in the file after a write error, raw records dropped (queue full or file gone)."""
+        with self.lock:
+            log_errors = self.errors
         raw = self.raw
-        return {"log_errors": self.errors, "raw_dropped": 0 if raw is None else raw.dropped}
+        return {"log_errors": log_errors, "raw_dropped": 0 if raw is None else raw.dropped_count()}
 
     def events(self, kind: str | None = None) -> list:
         with self.lock:

@@ -103,7 +103,7 @@ class RealMachine:
         if self.thread is not None:
             self.thread.join(2.0)
         link.drop_pipe()
-        link.log.add("closed", **{**link.stats, **link.log.health()})
+        link.log.add("closed", **{**link.stats_snapshot(), **link.log.health()})
         link.log.close()
 
     # ---- the link's facts, forwarded: the session, the frames and the safety read them on a machine (host/machine/absent.py has the same names) ----
@@ -117,7 +117,7 @@ class RealMachine:
 
     @property
     def stats(self) -> dict:
-        return self.link.stats
+        return self.link.stats_snapshot()
 
     @property
     def expect(self) -> int:

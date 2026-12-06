@@ -26,19 +26,32 @@ CUMULATIVE = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused", "sk
 
 def row(t: float, m: wire.HealthMsg) -> dict:
     """One HEALTH frame as numbers: host link s, then what it said."""
-    return {"t": round(t, 3), "seq": m.seq, "f5_deferred": m.f5_deferred, "f5_clipped": m.f5_clipped, "stray": m.stray, "bad_crc": m.bad_crc,
-            "tx_refused": m.tx_refused, "tec": list(m.tec), "rec": list(m.rec), "asks": list(m.asks), "misses": list(m.misses),
-            "skips": list(m.skips), "slips": list(m.slips), "giveups": list(m.giveups),
-            "reset": None if m.reset is None else wire.RESETS[m.reset], "up_ms": m.up_ms}
+    return {
+        "t": round(t, 3),
+        "seq": m.seq,
+        "f5_deferred": m.f5_deferred,
+        "f5_clipped": m.f5_clipped,
+        "stray": m.stray,
+        "bad_crc": m.bad_crc,
+        "tx_refused": m.tx_refused,
+        "tec": list(m.tec),
+        "rec": list(m.rec),
+        "asks": list(m.asks),
+        "misses": list(m.misses),
+        "skips": list(m.skips),
+        "slips": list(m.slips),
+        "giveups": list(m.giveups),
+        "reset": None if m.reset is None else wire.RESETS[m.reset],
+        "up_ms": m.up_ms,
+    }
 
 
 def _key(m: wire.HealthMsg) -> tuple:
-    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f)) for f in CUMULATIVE) \
-        + (tuple(m.tec), tuple(m.rec))
+    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f)) for f in CUMULATIVE) + (tuple(m.tec), tuple(m.rec))
 
 
 class LinkWatch:
-    def __init__(self, log, health: Callable[[], list], stats: dict):
+    def __init__(self, log, health: Callable[[], list], stats: dict | Callable[[], dict]):
         """`health()`: the link's [(t, HealthMsg)], oldest first (LinkCore.health: takes its lock, so never call this holding it)."""
         self.log, self.health, self.stats = log, health, stats
         self.last: wire.HealthMsg | None = None
@@ -55,8 +68,7 @@ class LinkWatch:
         try:
             prev, self.last = self.last, m
             if prev is None or (m.up_ms is not None and prev.up_ms is not None and m.up_ms < prev.up_ms):
-                self.log.add("g474_boot", reset=None if m.reset is None else wire.RESETS[m.reset], up_ms=m.up_ms, first=prev is None,
-                             was_up_ms=None if prev is None else prev.up_ms)
+                self.log.add("g474_boot", reset=None if m.reset is None else wire.RESETS[m.reset], up_ms=m.up_ms, first=prev is None, was_up_ms=None if prev is None else prev.up_ms)
             key = _key(m)
             if (key != self.last_key and now - self.last_log >= MIN_GAP) or now - self.last_log >= BASELINE:
                 self.last_key, self.last_log = key, now
@@ -81,6 +93,7 @@ class LinkWatch:
                     trend.append(row(t, m))
                     last_sec = t
             pinned = self.log.pin_raw(f"{self.snaps}")
-            self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=dict(self.stats), pinned_raw=pinned)
+            snap = self.stats() if callable(self.stats) else dict(self.stats)
+            self.log.add("fault_snapshot", cause=kind, **why, health_tail=tail, health_trend=trend, link=snap, pinned_raw=pinned)
         except Exception as e:  # noqa: BLE001 logged in the link log
             self.log.add("linkwatch_error", where="snapshot", error=repr(e))
