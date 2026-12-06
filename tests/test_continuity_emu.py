@@ -17,6 +17,7 @@ from host.calrun import rezero
 from host.served.realsession import Session
 from host.calrun.rezero import TURN
 from tests.calfixtures import verify_zeros
+from tests.emufix import wait_booted
 from tests.waiting import holds_within
 
 ALL = 0x3F  # == host.link.wire.QOK_ALL
@@ -51,7 +52,7 @@ def _last(s) -> c.LastPose:
 
 def test_no_last_q_fails_closed_then_seeds(emu):
     s = emu
-    s.clock.sleep(5.0)  # booted: off
+    wait_booted(s)  # booted: off
     assert s.keeper.held is not None and "no last_q — confirm landing" in s.keeper.held  # no file: held at open, never seeded by itself
     assert not os.path.exists(_path(s))
     with pytest.raises(ValueError, match="no last_q"):
@@ -81,7 +82,7 @@ def test_no_last_q_fails_closed_then_seeds(emu):
 
 def test_silence_restart_forgets_qok_and_reboot_recovers(emu):
     s = emu
-    s.clock.sleep(5.0)
+    wait_booted(s)
     before = s.machine.status().q.copy()
     rezero.rezero(s, before, range(6))  # seeds the reference at the pose the legs stand at
     verify_zeros(s)
@@ -115,7 +116,7 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     """Bench 2026-11-28: leg 3 at +1.4 deg; the MCU reset's CONFIG window reads it a whole turn low (-21.1 deg). Enable is refused as
     continuity k=-1; a rezero(keep_fraction) commit (the zero apply) brings it back to +1.4 and writes the reference."""
     s = emu
-    s.clock.sleep(5.0)
+    wait_booted(s)
     before = s.machine.status().q.copy()
     truth = before.copy()
     truth[3] = SEED_TRUTH_LEG3
@@ -148,7 +149,7 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
 def test_ambiguous_reference_holds_without_a_suggestion(emu):
     """A reference 0.4 turn from where leg 0 stands is held as ambiguous, with no whole-turn offer (classify's ambiguous band, owner side)."""
     s = emu
-    s.clock.sleep(5.0)
+    wait_booted(s)
     st = s.machine.status()
     assert st.state in ("off", "stopped"), (st.state, st.fault)  # (rezero's own rule; its refusal does not say why the machine is not)
     before = st.q.copy()
@@ -178,11 +179,13 @@ def test_a_confirmed_landing_seeds_the_reference_and_enable_runs(emu):
     from host.calrun import calwrites
 
     s = emu
-    s.clock.sleep(5.0)
+    wait_booted(s)
     assert s.keeper.held is not None and "no last_q" in s.keeper.held
     before = _read(s)
     s.calib = s.machine.calib = replace(s.calib, rev=0)  # (the real hub's flat file reads as rev 0: host/cal/calib.py load)
-    eng = SimpleNamespace(s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock)  # (zero_apply reads these of the rig's engine; its lock is the runner's)
+    eng = SimpleNamespace(
+        s=s, m=s.machine, zero=None, ramp_deg=None, log=lambda _m: None, lock=s.runner.lock
+    )  # (zero_apply reads these of the rig's engine; its lock is the runner's)
     calwrites.zero_apply(eng, list(range(6)), None, None, source="landing")  # pyright: ignore[reportArgumentType] — a stand-in engine
     verify_zeros(s)
     s.clock.sleep(0.3)

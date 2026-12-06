@@ -169,6 +169,23 @@ def test_built_hub_bolts_flush_and_carries_e(parts, catalog, built_parts):
     assert not any(names[p.id].endswith("/crank/extension") for p in out)
 
 
+@pytest.fixture(scope="module")
+def flushed_hub(parts, catalog, built_parts):
+    """Built crank hub translated flush onto its leg's pulley face, with that leg's (a_pt, a_dir) — computed once across all 3 parametrized refusal cases."""
+    from dataclasses import replace
+
+    from twin.extension import _translated
+    from twin.hub import seat_of
+
+    at, a_k = seat_of(parts, catalog, built_parts["crank/hub"])
+    hub = replace(built_parts["crank/hub"], solid=_translated(built_parts["crank/hub"].solid, -a_k * at))  # flush
+    c = hub.solid.center()
+    names = {pid: x["name"] for pid, x in catalog["parts"].items()}
+    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub").solid.center() - c).length)
+    a_pt, a_dir = (np.asarray(v, float) for v in catalog["legs"][k]["A"])
+    return hub, a_pt, a_dir
+
+
 @pytest.mark.parametrize(
     "move, gate",
     [
@@ -177,7 +194,7 @@ def test_built_hub_bolts_flush_and_carries_e(parts, catalog, built_parts):
         ("turn", "bolt pattern"),  # 5° about A
     ],
 )
-def test_a_misplaced_crank_hub_is_refused(parts, catalog, built_parts, move, gate):
+def test_a_misplaced_crank_hub_is_refused(parts, catalog, flushed_hub, move, gate):
     from dataclasses import replace
 
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
@@ -185,15 +202,9 @@ def test_a_misplaced_crank_hub_is_refused(parts, catalog, built_parts, move, gat
     from OCP.TopoDS import TopoDS
     from build123d import Solid
 
-    from twin.extension import _translated
-    from twin.hub import install, seat_of
+    from twin.hub import install
 
-    at, a_k = seat_of(parts, catalog, built_parts["crank/hub"])
-    hub = replace(built_parts["crank/hub"], solid=_translated(built_parts["crank/hub"].solid, -a_k * at))  # flush
-    c = hub.solid.center()
-    names = {pid: x["name"] for pid, x in catalog["parts"].items()}
-    k = min(range(6), key=lambda i: (next(p for p in parts if names[p.id] == f"legs/leg_{i}/crank/hub").solid.center() - c).length)
-    a_pt, a_dir = (np.asarray(v, float) for v in catalog["legs"][k]["A"])
+    hub, a_pt, a_dir = flushed_hub
     tr = gp_Trsf()
     if move == "turn":
         tr.SetRotation(gp_Ax1(gp_Pnt(*a_pt), gp_Dir(*a_dir)), np.radians(5))
@@ -251,7 +262,14 @@ def test_camera_static_under_the_cover(parts, catalog, rig):
     small transparent cover, its board level."""
     by_name = {catalog["parts"][p.id]["name"]: p for p in parts}
     cam = [p for n, p in by_name.items() if n.startswith("frame/camera/")]
-    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == ["board", "header_2pin", "header_5pin", "screw_0", "screw_1", "set_screw"]
+    assert sorted(n.split("/")[-1] for n in by_name if n.startswith("frame/camera/")) == [
+        "board",
+        "header_2pin",
+        "header_5pin",
+        "screw_0",
+        "screw_1",
+        "set_screw",
+    ]
     assert {p.id for p in cam} <= set(rig["frame"])
     cover = by_name["frame/cover"].solid.bounding_box()
     ring = by_name["frame/center_ring"].solid.bounding_box()

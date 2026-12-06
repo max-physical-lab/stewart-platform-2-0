@@ -14,7 +14,7 @@ from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN as MODEL_TURN
 from space.scene import home_pose
 from tests.calfixtures import check_vc, seed_cal
-from tests.emufix import crude_session
+from tests.emufix import crude_session, wait_booted
 
 # The 2026-12-04 REAL readings (camera minus read, deg per leg). Off home, a correct zero read leg 1 at 2.97°: the deadlock (issue #310).
 OFF_HOME_CORRECT = [-0.12, 2.97, 1.7, -0.57, 0.22, 0.72]
@@ -29,7 +29,7 @@ def _rezero_once(tmp_path, monkeypatch):
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
     s = crude_session()
-    s.clock.sleep(5.0)
+    wait_booted(s)
     seed_cal(s.calib, path)
     q0 = s.machine.status().q.copy()
     rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
@@ -178,7 +178,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
     own.parent.mkdir()
     s = crude_session()
     try:
-        s.clock.sleep(5.0)
+        wait_booted(s)
         s.calib_path = own
         seed_cal(s.calib, own)
         q0 = s.machine.status().q.copy()
