@@ -69,6 +69,12 @@ ROUTES: tuple[Route, ...] = (
         body=lambda a: None if a.get("scenario") is None else {"scenario": a["scenario"]},
         mount="simulate",
     ),
+    Route(
+        "/api/runs",
+        ("GET",),
+        cli_why="the routines page's data view reads each hub's catalogue over HTTP (the `runs list` verb is the same data over the socket)",
+        mount="runsinfo",
+    ),
     Route("/runs/index.json", ("GET",), cli="runs ls", mount="runs"),
     Route("/runs/{name}.json", ("GET",), cli="runs get NAME [--out F]", args=args("name:str@ out?:str"), mount="runs"),
     Route("/tapes/{name}.tape.jsonl.gz", ("GET",), cli="runs tape NAME --out F", args=args("name:str@ out:str"), mount="tapes"),

@@ -21,11 +21,11 @@ export function hubView(h) {
 
 /**
  * Paints `rows` (/api/hubs hubs) as one link per hub in `root`, made on first sight: the words and tone of hubView, the title, the href of a hub that runs and is not
- * this tab's, aria-current. The one painter of every hub picker (this switcher, the routines page's: web/control/script/hubs.js); what differs is `how`:
+ * this tab's, aria-current. The painter of the hub switcher; what differs is `how`:
  * make() -> {a, label, state} (the link and the two nodes that take the words), title(h, v), href(h).
  * @param {HTMLElement} root @param {Map<string, any>} segs @param {any[]} rows @param {{make: () => any, title: (h: any, v: any) => string, href: (h: any) => string}} how
  */
-export function paintHubs(root, segs, rows, how) {
+function paintHubs(root, segs, rows, how) {
   root.hidden = !rows.length;
   for (const h of rows) {
     let s = segs.get(h.name);
@@ -41,7 +41,7 @@ export function paintHubs(root, segs, rows, how) {
 }
 
 /** polls `get()` (the /api/hubs document) every policy.hub.poll while the page is visible, each answer to `paint` (an unreachable hub: the page's own link says so) */
-export function pollHubs(get, every, paint) {
+function pollHubs(get, every, paint) {
   const poll = () => {
     if (typeof document.visibilityState === 'string' && document.visibilityState !== 'visible') return;
     get().then(paint, () => {});

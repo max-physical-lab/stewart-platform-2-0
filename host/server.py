@@ -44,7 +44,7 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
 
 from .camera import camproxy
-from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable
+from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
 from host.contract import verbs
@@ -178,6 +178,9 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind)},  # what this server is
     "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
     "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
+    "runsinfo": lambda c: {
+        ("/api/runs", "GET"): runsinfo.handler(c.machine.kind)
+    },  # this hub's recorded runs, for the routines page's data view (host/tools/runsinfo.py)
     "latency": lambda c: {("/api/latency", "GET"): latencyinfo.handler(lambda: c.app[HUB].live)},  # each stream's arrival latency (host/clock)
     "inspect": lambda c: inspect.handlers(c.app),  # the pages' geometry questions (host/tools/inspect.py)
     "tapes": _tapes,  # /tapes/<name>.tape.jsonl.gz: a run's tape (runs tape NAME --out F)

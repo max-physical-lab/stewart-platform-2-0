@@ -1,25 +1,27 @@
-// The routines page (web/script.html): plan a routine (a generator and its parameters, compiled by the host into a table the machine plays), save it, run it
-// at an amp, read the runs it made. A page of the host like the Playground (host/server.py /ws, the lease, the verb rows), with its own small start: no 3D
-// model and no desk, so it does not use start.js or loader.js; the line, the gate, the lease chip, the in-flight commands and the refusal path are the
-// Playground's own modules. This file only joins them: the host's messages go to compileloop.js (the compile loop), shelf.js (the catalogue) and the lease.
+// The routines page (web/script.html): two jobs and no machine. (1) Motion generation: a generator and its parameters, compiled by the host (its motion
+// space and crank-limit check) into the table a machine plays, saved by name, loaded back into the editor or deleted. (2) Data: the runs both machines recorded,
+// each labelled emu or real: listed, inspected, downloaded, deleted (rundata.js). This page never drives a machine or the simulator: a saved routine is run from
+// the Playground's Script card (web/control/scriptcard.js), which picks it from the same catalogue, and played back from its Recorder. So it takes no lease, has
+// no Run or Stop, and reads no power state: the verbs it sends (routines compile, get, save, delete; runs list, delete) are free of both (host/contract).
+// A page of the host like the Playground (host/server.py /ws), with its own small start: no 3D model and no desk, so it does not use start.js or loader.js; the
+// line, the gate, the in-flight commands and the refusal path are the Playground's own modules. This file only joins them.
 import { makeLink } from '../link.js';
-import { makeLease } from '../lease.js';
 import { unbindLock } from '../gate/bind.js';
-import { createGate, gateFacts } from '../gate/gate.js';
-import { stateOf, stateValue } from '../gate/powerstate.js';
+import { createGate } from '../gate/gate.js';
 import { createPageState } from '../state/pageState.js';
-import { inlineNote, stateWord } from '../notice/index.js';
+import { inlineNote } from '../notice/index.js';
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
 import { rowOf, setVerbs } from '../verbmsg.js';
-import { el, num } from '../ui.js';
+import { el } from '../ui.js';
 import { makeEditor } from './editor.js';
-import { hubPicker } from './hubs.js';
 import { makePlan } from './compileloop.js';
+import { makeRunData } from './rundata.js';
 import { makeShelf } from './shelf.js';
 
 const store = createPageState();
-const gate = createGate(() => { const s = store.get(); return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, row: rowOf }; });
+// the page's gate: the link and the verb rows are its only facts (the rows it sends are free of the lease, a pause and a power state), so a control waits only for the line
+const gate = createGate(() => ({ up: store.get().link, paused: false, off: false, state: undefined, lead: null, readiness: null, row: rowOf }));
 const say = inlineNote(1);
 say.root.classList.add('rsay');
 
@@ -29,11 +31,10 @@ const refuse = (r) => say.set(r.message, 'bad');
 
 const plan = makePlan({ send, refused: refuse, changed: () => app.editor?.paint() });
 const shelf = makeShelf({ send, gate, say, load: (r) => app.editor?.load(r) });
-const lease = makeLease({ send, up: () => app.link.up(), refused: refuse });
-const runWord = el('span', { class: 'rrun muted' });
+const data = makeRunData({ send, gate, say });
 const lock = () => gate.changed();
-function listRuns() { cmd.run(send, 'runs', 'list', {}, refuse); } // the catalogue of runs and routines, told to this page
-store.subscribe(gateFacts, lock);
+function listRuns() { cmd.run(send, 'runs', 'list', {}, refuse); } // the routines catalogue, told to this page (the runs are read over HTTP: rundata.js)
+store.subscribe((s) => s.link, lock);
 
 // the page's refusal path (web/control/proto/cmd.js: a command with no handler of its own): the ask it names ends, and the words are said on the page's line
 // (a refusal the host sent, or one this page shaped before sending: both come here)
@@ -48,9 +49,7 @@ function onHello(m) {
   inflight.clear();
   plan.forget();
   setVerbs(m.verbs);
-  lease.hello(m);
   store.setLink(true);
-  store.setPower(stateValue(m.power));
   store.setHello(m);
   const ok = rowOf('routines', 'compile') && (m.generators ?? []).length > 0;
   if (ok) intro.clear(); else intro.set('this hub has no routines (an older build, or the crank-level rig): there is nothing to plan here', 'warn');
@@ -64,7 +63,8 @@ function onHello(m) {
     editorSlot.replaceChildren(app.editor.root);
   }
   app.editor.ask();
-  listRuns(); // the routines and the runs come with the list
+  listRuns(); // the routines come with the list
+  data.refresh();
 }
 
 function onRoutines(m) {
@@ -74,46 +74,35 @@ function onRoutines(m) {
   else if (m.ok === false && !['compiled', 'superseded', 'interrupted'].includes(m.action)) say.set(m.error ?? 'refused', 'bad');
 }
 
-function onFrame(f) {
-  store.setPower(stateOf(f));
-  store.setPaused(!!f.paused);
-  inflight.frame(f);
-  lease.frame(f);
-  store.setLease(lease.view().lead);
-  shelf.frame(f);
-  const r = shelf.running(), c = f.host?.certifying;
-  stateWord(runWord, r ? `routine ${r.elapsed <= 0 ? 'going home' : `${num(Math.min(r.elapsed, r.T), 1)} / ${num(r.T, 1)} s`}` : c ? `certifying ${c.name ?? ''}` : '');
-}
-
 function down(text) {
-  lease.forget();
   plan.forget();
+  data.forget();
   inflight.clear();
-  stateWord(runWord, '');
   store.setLink(false);
-  store.setLease(null);
   say.set(text, 'warn');
 }
 
 app.link = makeLink({
   onOpen: () => say.clear(),
   onHello,
-  onFrame,
+  onFrame: (f) => inflight.frame(f), // (the host's frames confirm the asks in flight: nothing else of them is drawn here)
   onRoutines,
-  onRuns: (m) => shelf.runs(m),
-  onRecorded: listRuns, // a run's files are written: the routine it played is `ran`
+  onRuns: (m) => { shelf.runs(m); if (m.deleted) { say.set(`${m.deleted} moved to the trash`, 'ok'); data.refresh(); } }, // a run deleted on this hub (any page): the data again
+  onRecorded: () => data.refresh(), // a run's files are written: it is data now
   onRefused: refused,
   onError: (e) => say.set(e.message, e.fatal ? 'bad' : 'warn'),
   onDown: down,
   onWarming: (m) => intro.set(`the host is building its session: ${m.name ?? ''}`),
 });
+globalThis.addEventListener?.('focus', () => { if (store.get().link) { listRuns(); data.refresh(); } }); // (what another page or another hub saved or recorded meanwhile)
 
 const intro = inlineNote(1); // before the first hello: the connection's words; after it: why there is nothing to plan, if so
 intro.set('connecting…');
 const editorSlot = el('div');
 const main = el('div', { class: 'rgrid', hidden: '' },
   el('section', { class: 'card rpane' }, el('h2', {}, 'Plan'), editorSlot),
-  el('section', { class: 'card rpane' }, el('h2', {}, 'Routines'), shelf.root));
+  el('section', { class: 'card rpane' }, el('h2', {}, 'Routines'), shelf.root),
+  el('section', { class: 'card rpane rwide' }, el('h2', {}, 'Recorded runs'), data.root));
 document.body.append(
-  el('header', { class: 'topbar sys', 'data-kind': 'real' }, el('h1', {}, 'Routines'), hubPicker().root, lease.root, runWord),
+  el('header', { class: 'topbar sys' }, el('h1', {}, 'Routines'), el('a', { class: 'rto muted', href: '/control.html' }, 'Run a routine on the Playground →')),
   el('main', { class: 'rpage' }, intro.root, main, say.root));

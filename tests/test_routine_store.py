@@ -164,7 +164,8 @@ def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_
 
 def _race(tmp_path, jobs):
     """Each of `jobs` (name, routine) saved by a thread of its own, started together (two hubs' pages saving into one folder): the results, in order."""
-    out, gate = [None] * len(jobs), threading.Barrier(len(jobs))
+    out: list = [None] * len(jobs)
+    gate = threading.Barrier(len(jobs))
 
     def go(i, name, r):
         gate.wait()

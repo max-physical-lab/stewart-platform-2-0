@@ -50,7 +50,6 @@ const ALLOW_TIMERS = {
     { fn: 'push', why: 'the stream\'s send gap (policy.gesture.send): a command at a pace, not a message' },
     { fn: 'beat', why: 'the stream\'s hold beat (policy.gesture.beat): a command at a pace, not a message' },
   ],
-  'script/hubs.js': [{ fn: 'hubPicker', why: 'the routines page\'s hub poll (every: setInterval, a default parameter): a read of /api/hubs, not a message' }],
   'script/compileloop.js': [{ fn: 'makePlan', why: 'the compile debounce (policy.routines.compileDebounce, a default parameter): a command timer for the edited form, not a message' }],
   'hubswitch.js': [{ fn: 'hubSwitch', why: 'the hub poll (every: setInterval, a default parameter): a read, not a message' }],
   'lease.js': [
