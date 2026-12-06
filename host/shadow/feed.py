@@ -141,8 +141,8 @@ class ShadowFeed:
             if self._stop.is_set() or self._thread is not None:
                 return
             t = threading.Thread(target=self._run, name="shadow-feed", daemon=True)
+            t.start()
             self._thread = t
-        t.start()
 
     def stop(self) -> None:
         """The tap comes off the machine first, then the feed and the child go: nothing of the shadow costs anything after."""

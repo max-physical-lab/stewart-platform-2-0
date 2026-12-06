@@ -60,14 +60,14 @@ def _platform_stop(live, leg) -> None:
     """A platform power Stop (round 10 B1): the machine is told first, before any lock (drive_power takes none for a Stop). Its trailing hold
     (the trim's freeze, the mode's hand-over) runs under the runner's lock, waited for at most STOP_WAIT_S; a busy lock hands the hold to a
     thread, and the Stop's token is held until that hold is applied (given back there)."""
-    s = live.snapshot()[0] if hasattr(live, "snapshot") else live.session
+    s, sp = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     try:
         s.drive_power("stop", leg=leg)
     finally:
         lock = s.runner.lock
         if lock.acquire(timeout=STOP_WAIT_S):
             try:
-                end = live.hold_locked(None, True, session=s, keep_label=False)
+                end = live.hold_locked(None, True, session=s, keep_label=False, spec=sp)
             finally:
                 lock.release()
             live.hold_after(end, None, False, session=s)

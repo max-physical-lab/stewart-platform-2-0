@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 
 from host.link import calmodel, linkcore, linklog, linkwatch, wire
-from host.link.linkio import Clock, EventLog, Transport
+from host.link.linkio import Clock, EventLog, LinkClosed, Transport
 from host.link.linkwatch import LinkWatch
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
@@ -18,10 +18,11 @@ from host.machine.realmachine import RealMachine
 class _LiveStatusTransport(Transport):
     """Streams valid STATUS frames with cycling acks so _pump/_on exercises rtt.fields() key inserts and reconnects."""
 
-    def __init__(self, cfg_crc: int, clock: Clock, drop_after: int | None = None):
+    def __init__(self, cfg_crc: int, clock: Clock, drop_after: int | None = None, hold_tgt: bool = False):
         self.cfg_crc = cfg_crc
         self.clock = clock
         self.drop_after = drop_after
+        self.hold_tgt = hold_tgt
         self.seq = 0
         self.ack = 0
         self.closed = False
@@ -30,11 +31,12 @@ class _LiveStatusTransport(Transport):
         if self.closed or timeout == 0.0:
             return b""
         if self.drop_after is not None and self.seq >= self.drop_after:
-            raise OSError("simulated disconnect")
+            raise LinkClosed("simulated disconnect")
         self.seq = (self.seq + 1) & 0xFFFF
         now = self.clock.now()
         st = Status(np.zeros(wire.N), np.full(wire.N, now), "off", ("off",) * wire.N, None, False, now, 0.0)
-        msg = wire.StatusMsg(self.seq, st, 0xF00D, self.cfg_crc, qok=(1 << wire.N) - 1, tgt=self.seq, ack=self.ack)
+        tgt = 0 if self.hold_tgt else self.seq
+        msg = wire.StatusMsg(self.seq, st, 0xF00D, self.cfg_crc, qok=(1 << wire.N) - 1, tgt=tgt, ack=self.ack)
         time.sleep(0.0005)
         return wire.encode(msg)
 
@@ -54,8 +56,11 @@ def test_linkcore_stats_snapshot_handles_concurrent_writes_and_key_inserts(monke
     monkeypatch.setattr(linkwatch, "SNAP_GAP", 0.0)
     clock = Clock()
     cfg_crc = calmodel.IDENTITY.config().crc
+    log = EventLog(clock=clock)
+    watch_errors: list[dict] = []
+    log.observer = lambda ev: watch_errors.append(ev) if ev.get("kind") == "linkwatch_error" else None
     tp = _LiveStatusTransport(cfg_crc, clock)
-    m = RealMachine(lambda: tp, calmodel.IDENTITY, clock, EventLog(), link_timeout=0.5).open()
+    m = RealMachine(lambda: tp, calmodel.IDENTITY, clock, log, link_timeout=0.5).open()
     errors: list[BaseException] = []
     done = threading.Event()
     n_writers, per_writer = 3, 25
@@ -63,7 +68,6 @@ def test_linkcore_stats_snapshot_handles_concurrent_writes_and_key_inserts(monke
     def writer(wid: int) -> None:
         try:
             for k in range(per_writer):
-                # Trigger write stalls and ack-RTT updates that insert new rtt_* keys into link.stats
                 seq = (wid * 100 + k + 1) & 0xFFFF
                 m.link.write(wire.PowerCmd(seq, "stop"))
                 time.sleep(0.0005)
@@ -95,6 +99,8 @@ def test_linkcore_stats_snapshot_handles_concurrent_writes_and_key_inserts(monke
         m.close(stop=False)
 
     assert not errors
+    assert not watch_errors
+    assert log.events("fault_snapshot")
     snap = m.stats
     assert snap["write_stall_n"] == n_writers * per_writer
     assert snap["status"] > 0
@@ -103,8 +109,10 @@ def test_linkcore_stats_snapshot_handles_concurrent_writes_and_key_inserts(monke
 
 
 def test_sent_times_concurrent_append_clear_and_check_heard(monkeypatch):
-    """N10: concurrent TARGET sends (append), reconnects (clear), and check_heard() iteration never raise deque-mutation errors."""
+    """N10: concurrent TARGET sends (append), reconnects (clear), and check_heard() sent_times iteration never raise."""
     monkeypatch.setattr("host.link.linksup.RECONNECT", (0.005, 0.01))
+    monkeypatch.setattr(linkcore, "DEAF_STALL", 0.0)
+    monkeypatch.setattr(linkcore, "DEAF_FRAMES", 10**9)
     clock = Clock()
     cfg_crc = calmodel.IDENTITY.config().crc
     connects = 0
@@ -112,7 +120,7 @@ def test_sent_times_concurrent_append_clear_and_check_heard(monkeypatch):
     def connect() -> Transport:
         nonlocal connects
         connects += 1
-        return _LiveStatusTransport(cfg_crc, clock, drop_after=15 if connects < 4 else None)
+        return _LiveStatusTransport(cfg_crc, clock, drop_after=15 if connects < 4 else None, hold_tgt=True)
 
     m = RealMachine(connect, calmodel.IDENTITY, clock, EventLog(), link_timeout=0.5).open()
     errors: list[BaseException] = []
@@ -129,10 +137,11 @@ def test_sent_times_concurrent_append_clear_and_check_heard(monkeypatch):
 
     def checker() -> None:
         try:
-            st = Status(np.zeros(wire.N), np.zeros(wire.N), "off", ("off",) * wire.N, None, False, 0.0, 0.0)
-            msg = wire.StatusMsg(1, st, 0xF00D, cfg_crc, qok=(1 << wire.N) - 1, tgt=0, ack=0)
             while not done.is_set():
-                m.link.check_heard(msg, clock.now())
+                now = clock.now() + 1.0
+                st = Status(np.zeros(wire.N), np.full(wire.N, now), "off", ("off",) * wire.N, None, False, now, 0.0)
+                msg = wire.StatusMsg(1, st, 0xF00D, cfg_crc, qok=(1 << wire.N) - 1, tgt=0, ack=0)
+                m.link.check_heard(msg, now)
         except BaseException as e:
             errors.append(e)
 
@@ -153,6 +162,7 @@ def test_sent_times_concurrent_append_clear_and_check_heard(monkeypatch):
 
     assert not errors
     assert connects >= 4
+    assert m.stats["sent"] > 0
 
 
 def test_linkwatch_accepts_both_dict_and_callable_snapshot():
@@ -169,20 +179,22 @@ def test_linkwatch_accepts_both_dict_and_callable_snapshot():
     log.close()
 
 
-class _SlowThenFailFile:
-    """File proxy that slows initial writes (forcing producer queue.Full) and then fails (forcing writer-side drops)."""
+class _GatedFailFile:
+    """File proxy that pauses inside write #1 until released (forcing producer queue.Full), then fails on write #2."""
 
-    def __init__(self, inner, fail_after: int = 2):
+    def __init__(self, inner, in_first: threading.Event, release_first: threading.Event):
         self.inner = inner
-        self.fail_after = fail_after
+        self.in_first = in_first
+        self.release_first = release_first
         self.calls = 0
 
     def write(self, data: bytes) -> int:
         self.calls += 1
-        time.sleep(0.005)
-        if self.calls > self.fail_after:
-            raise OSError("disk full")
-        return self.inner.write(data)
+        if self.calls == 1:
+            self.in_first.set()
+            assert self.release_first.wait(5.0)
+            return self.inner.write(data)
+        raise OSError("disk full")
 
     def close(self) -> None:
         self.inner.close()
@@ -191,11 +203,16 @@ class _SlowThenFailFile:
 def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drops(tmp_path: Path, monkeypatch):
     """N7: concurrent producer queue.Full overflows and writer-side write failures never lose increments in RawLog.dropped_count()."""
     clock = Clock()
+    in_first, release_first = threading.Event(), threading.Event()
     tiny = linklog.RawLog(tmp_path / "tiny.raw", clock, queued=1)
     assert tiny.file is not None
-    monkeypatch.setattr(tiny, "file", _SlowThenFailFile(tiny.file, fail_after=2))
+    monkeypatch.setattr(tiny, "file", _GatedFailFile(tiny.file, in_first, release_first))
+    # Seed 1 record so the writer thread enters write #1 and pauses while producers overflow queued=1.
+    tiny.add(linklog.DOWN, b"seed" * 16)
+    assert in_first.wait(5.0)
+
     barrier = threading.Barrier(4)
-    n_per = 60
+    n_per = 40
     errors: list[BaseException] = []
 
     def producer() -> None:
@@ -203,7 +220,6 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
             barrier.wait(5.0)
             for _ in range(n_per):
                 tiny.add(linklog.DOWN, b"x" * 64)
-                time.sleep(0.0002)
         except BaseException as e:
             errors.append(e)
 
@@ -213,9 +229,12 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
     for t in threads:
         t.join(10.0)
         assert not t.is_alive()
+    # Now release write #1: the 1 item waiting in queued=1 triggers write #2 (OSError) and writer-side drop.
+    release_first.set()
     tiny.close()
     assert not errors
     written = sum(1 for _ in linklog.read_raw(tmp_path / "tiny.raw"))
-    assert tiny.dropped_count() > 0
-    assert tiny.errors >= 1
-    assert written + tiny.dropped_count() == 4 * n_per
+    assert written == 1
+    assert tiny.errors == 1
+    assert tiny.dropped_count() == 4 * n_per
+    assert written + tiny.dropped_count() == 1 + 4 * n_per

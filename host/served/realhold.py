@@ -11,10 +11,11 @@ from host.session.scriptrun import ScriptRun
 from . import realmodes, realmove, realrecord, realsessionrec
 
 
-def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = True):
-    """hold's part under the runner's lock (the mode, the trial's and recording's hand-over). Returns what `after` needs."""
-    s0, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
+    """hold's part under the runner's lock (the mode, the label, the trial's and recording's hand-over). Returns what `after` needs."""
+    s0, sp0 = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     s = s0 if session is None else session
+    sp = sp0 if spec is None else spec
     if stopped:  # a Stop's trailing hold freezes the trim (round 9 decision 4): the only hold that creates a freeze. Every other hold leaves it
         s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
@@ -22,7 +23,7 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
     if done and isinstance(m, ScriptRun):
         live.completed = max(live.completed, m.scale)
     tr, mt, mark = live.trial, live.meter, live.trial_mark
-    sig, kind = live.trial_sig, (spec.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
+    sig, kind = live.trial_sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
     live.trial = live.meter = None
     trial_done = tr is not None and tr.over(s.host.t) and why is None
     ht, live.hold_tap = live.hold_tap, None
@@ -39,11 +40,9 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
 
 
 def after(live, end, why: str | None, keep_label: bool, session=None) -> None:
-    """hold's part after the runner's lock: the label, the trial's finish (its own thread), the recording's save, the watchdog's word."""
+    """hold's part after the runner's lock: the trial's finish (its own thread), the recording's save, the watchdog's word."""
     s = (live.snapshot()[0] if hasattr(live, "snapshot") else live.session) if session is None else session
     done, tr, mt, mark, sig, kind, ht, trim, trial_done, rec = end
-    if not keep_label and s.mode != "idle":  # (defensive fallback if a caller invoked locked() with default keep_label=True)
-        s.mode = "idle"
     done = trial_done if tr is not None else done  # a trial's verdict; a script's own end (hold's check) when no trial is under way
     if tr is not None:
         ended = "done" if trial_done else why or "stopped"

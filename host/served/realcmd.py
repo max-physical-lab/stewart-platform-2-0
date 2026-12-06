@@ -20,6 +20,7 @@ from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
 from host.machine import realmachine
+from host.machine.absent import AbsentMachine
 from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, routinerun
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
@@ -30,8 +31,9 @@ from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
 def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause)."""
-    verdict = admit_common(live, msg, page, live.spec.kind, live.rig_kind, live.policy, device=_device)
-    if verdict is not None or live.spec.kind != verbs.EMU:
+    _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
+    verdict = admit_common(live, msg, page, spec.kind, live.rig_kind, live.policy, device=_device)
+    if verdict is not None or spec.kind != verbs.EMU:
         return True if verdict is None else verdict
     try:
         return emuadmit.admit(live, msg)  # the emulated machine's time: its pause, and what a paused one takes (host/served/emuadmit.py)
@@ -42,8 +44,9 @@ def admit(live, msg, page) -> bool | str:
 
 def _device(live, msg, v) -> str | None:
     """An absent machine (host/machine/absent.py): nothing that drives or calibrates."""
-    if live.absent and v is not None and v.needs_device:
-        return f"no_device: {live.session.machine.why}: the G474 is not plugged in (the frames say so)"
+    m = (live.snapshot()[0] if hasattr(live, "snapshot") else live.session).machine
+    if isinstance(m, AbsentMachine) and v is not None and v.needs_device:
+        return f"no_device: {m.why}: the G474 is not plugged in (the frames say so)"
     return None
 
 
@@ -164,15 +167,16 @@ def record(live, page, msg: dict) -> None:
     """A script with `record` (a slug, or "" for a stamped name): run `msg.name` and record it as <runs_dir>/<record>.json (core.paths)
     (host/served/realrecord.py); refused before anything starts if either fails. ({type: record} is gone.) A routine is always recorded, under
     `<routine>-<MMDDHHMMSS>` unless `record` names it (host/served/routinerun.py): its table is loaded here, once, for the label, the check and the run."""
+    _, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     name = realscripts.known(msg.get("name"))
     loaded = routinerun.resolve(msg) if name == realscripts.ROUTINE else None
     if loaded is not None:
-        meta = {"script": name, "params": loaded.params, **loaded.meta, "machine": str(live.spec)}
-        label, default = f"{live.spec} machine: {loaded.script().label}", routinerun.run_name(loaded.name)
+        meta = {"script": name, "params": loaded.params, **loaded.meta, "machine": str(spec)}
+        label, default = f"{spec} machine: {loaded.script().label}", routinerun.run_name(loaded.name)
     else:
-        meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(live.spec)}  # (the rate: ServedRecording.attach)
-        label = f"{live.spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
-        default = realrecord.stamp_name(str(live.spec), name)
+        meta = {"script": name, "params": realscripts.params_for(name, msg), "machine": str(spec)}  # (the rate: ServedRecording.attach)
+        label = f"{spec} machine: {realscripts.build(name, meta['params']).label}"  # (the run's own numbers, not the registry's defaults)
+        default = realrecord.stamp_name(str(spec), name)
     rec = realrecord.ServedRecording(msg.get("record") or default, label, meta)
     realmodes.refuse_second_tap(live, rec)  # (before the two certifications: drive checks it again under the tick's lock)
     realscripts.start(live, page, name, msg, rec, loaded)

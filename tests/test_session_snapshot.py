@@ -42,13 +42,13 @@ def test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold(m
     real_locked = realhold.locked
     swapped = threading.Event()
 
-    def locked_with_swap(lv, why, stopped, session=None, keep_label=True):
+    def locked_with_swap(lv, why, stopped, session=None, keep_label=False, spec=None):
         # Simulate a concurrent adopt/demote swapping live._active while hold() holds old_s.runner.lock.
         with lv.swap:
             lv.session = cast(Any, new_s)
             lv.spec = spec_new
         swapped.set()
-        return real_locked(lv, why, stopped, session=session, keep_label=keep_label)
+        return real_locked(lv, why, stopped, session=session, keep_label=keep_label, spec=spec)
 
     monkeypatch.setattr(realhold, "locked", locked_with_swap)
     live.hold(why="test-swap", keep_label=False, stopped=True)
@@ -131,3 +131,19 @@ def test_session_mode_stop_never_blocks_on_runner_lock():
     assert powered == [("stop", None)]
     assert s.mode == "idle"
     log.close()
+
+
+def test_hold_after_does_not_clobber_mode_started_after_locked_releases_runner_lock(monkeypatch):
+    """N12 R1: if another mode starts between hold's locked() releasing runner.lock and after(), after() must not reset s.mode to 'idle'."""
+    s = _make_stub_session("script")
+    live = RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
+    real_after = realhold.after
+
+    def after_with_concurrent_start(lv, end, why, keep_label, session=None):
+        assert s.mode == "idle"  # locked() already cleared it under runner.lock
+        s.mode = "balance"  # simulate a concurrent mode starting after runner.lock was released
+        real_after(lv, end, why, keep_label, session=session)
+
+    monkeypatch.setattr(realhold, "after", after_with_concurrent_start)
+    live.hold(keep_label=False)
+    assert s.mode == "balance"

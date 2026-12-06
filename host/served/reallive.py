@@ -161,7 +161,7 @@ class RealLive:
         return self._active[0]
 
     @session.setter
-    def session(self, value: Session) -> None:
+    def session(self, value: Session) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
         self._active = (value, self._active[1])
 
     @property
@@ -169,7 +169,7 @@ class RealLive:
         return self._active[1]
 
     @spec.setter
-    def spec(self, value: machsel.MachineSpec) -> None:
+    def spec(self, value: machsel.MachineSpec) -> None:  # test-only shim: prod swaps `_active` atomically in demote/adopt
         self._active = (self._active[0], value)
 
     @property
@@ -481,13 +481,13 @@ class RealLive:
         """The host holds where it is (never a Release); with `why` (the watchdog's) it is logged and told to the pages. `keep_label`:
         the mode's label stays (a script or move that ended, or was stopped: still Script or Move), else idle. `stopped`: a Stop's trailing hold,
         the one hold that freezes the trim (round 9 decision 4): it writes trim_frozen under the runner's lock; any other leaves the trim's freeze as it is."""
-        s, _ = self.snapshot()
+        s, sp = self.snapshot()
         with s.runner.lock:
-            end = realhold.locked(self, why, stopped, session=s, keep_label=keep_label)
+            end = realhold.locked(self, why, stopped, session=s, keep_label=keep_label, spec=sp)
         realhold.after(self, end, why, keep_label, session=s)
 
-    def hold_locked(self, why: str | None, stopped: bool, session=None, keep_label: bool = True):
-        return realhold.locked(self, why, stopped, session=session, keep_label=keep_label)
+    def hold_locked(self, why: str | None, stopped: bool, session=None, keep_label: bool = False, spec=None):
+        return realhold.locked(self, why, stopped, session=session, keep_label=keep_label, spec=spec)
 
     def hold_after(self, end, why: str | None, keep_label: bool, session=None) -> None:
         realhold.after(self, end, why, keep_label, session=session)

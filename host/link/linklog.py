@@ -20,6 +20,7 @@ import queue
 import struct
 import threading
 from collections import deque
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator
 
@@ -219,7 +220,7 @@ class EventLog:
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file, self.raw, self.errors, self.failed = None, None, 0, False
-        self.observer = None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
+        self.observer: Callable[[dict], None] | None = None  # one callback(ev) told every event after it is kept (a session recording's tee: host/served/realsessionrec.py); never raises out
         if path is not None:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
             self.file = open(path, "a", buffering=1)

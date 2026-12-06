@@ -397,3 +397,98 @@ def test_set_off_beats_concurrent_tick_and_block_stress(monkeypatch):
     assert not errors
     assert live.session.machine.tap is None and f.pending is None and f.block() is None
     f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_worker_call_exception_restores_gap_and_resets_dispatching(monkeypatch):
+    """N3 R2: if worker.call() raises after draining tap, gap is restored and subsequent ticks can still dispatch."""
+    monkeypatch.setattr(feed, "FEED_HZ", 1e-3)
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    f.start()
+    w = fake_worker_of(f)
+    orig_call = w.call
+    boom = {"fail": True}
+
+    def flaky_call(name, *args):
+        if boom["fail"]:
+            boom["fail"] = False
+            raise RuntimeError("pipe broken")
+        return orig_call(name, *args)
+
+    monkeypatch.setattr(w, "call", flaky_call)
+    f.tap.add(0, b"dropped-by-error")
+    with pytest.raises(RuntimeError, match="pipe broken"):
+        f.tick()
+    assert f.gap is True and f.pending is None
+    f.tick()
+    assert len(w.calls) == 1 and w.calls[0][1][1]["gap"] is True
+    f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_out_of_order_answer_within_same_generation_does_not_clobber_newer(monkeypatch):
+    """N3 R2: an older future finishing after a newer dispatch in the same generation must not overwrite `last`."""
+    monkeypatch.setattr(feed, "FEED_HZ", 1e-3)
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    f.start()
+    w = fake_worker_of(f)
+    # Capture two calls without cancelling the first: force tick() to dispatch a second call after first finishes on a delayed callback.
+    delayed: list = []
+    orig_call = w.call
+
+    class _DelayedFuture(Future):
+        def add_done_callback(self, fn):
+            delayed.append((self, fn))
+
+    def first_delayed(name, *args):
+        if not w.futures:
+            fut = _DelayedFuture()
+            w.calls.append((name, args))
+            w.futures.append(fut)
+            return fut
+        return orig_call(name, *args)
+
+    monkeypatch.setattr(w, "call", first_delayed)
+    f.tick()
+    fut1 = w.futures[0]
+    fut1.set_result({"state": "tracking", "why": None, "t": 1.0})  # done() is True, callback deferred
+    f.tick()
+    fut2 = w.futures[1]
+    fut2.set_result({"state": "tracking", "why": None, "t": 2.0})
+    assert block_of(f)["t"] == 2.0
+    # Now deliver fut1's delayed callback out of order: must NOT overwrite t=2.0 with t=1.0.
+    for fut, fn in delayed:
+        fn(fut)
+    assert block_of(f)["t"] == 2.0
+    f.stop()
+
+
+@pytest.mark.usefixtures("fake_worker")
+def test_run_thread_does_not_write_stale_error_after_toggle(monkeypatch):
+    """N3 R2: if tick() raises on the feed thread after set(False)+set(True) bumped generation, stale error is ignored."""
+    monkeypatch.setattr(feed, "FEED_HZ", 200.0)
+    live = fake_live()
+    f = feed.ShadowFeed(live)
+    entered, release, done_exc = threading.Event(), threading.Event(), threading.Event()
+    called = {"n": 0}
+
+    def failing_tick():
+        called["n"] += 1
+        if called["n"] == 1:
+            entered.set()
+            assert release.wait(5.0)
+            done_exc.set()
+            raise RuntimeError("stale boom")
+
+    monkeypatch.setattr(f, "tick", failing_tick)
+    f.start()
+    assert entered.wait(5.0)
+    f.set(False)
+    f.set(True)
+    release.set()
+    assert done_exc.wait(5.0)
+    time.sleep(0.02)
+    assert f.error is None
+    f.stop()
