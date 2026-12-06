@@ -50,7 +50,7 @@ def test_a_motion_or_calibration_verb_is_refused_with_no_device_while_absent():
 def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
     emitted: list = []
     live = absent_live(emitted)
-    monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
+    monkeypatch.setattr(relink_mod, "LOOK", 0.01)
     tries = iter([machsel.NoDevice("still not plugged in"), machsel.NoDevice("still not plugged in")])
 
     def resolve(spec, ports=None):

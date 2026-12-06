@@ -47,8 +47,26 @@ class LinkClosed(OSError):
     """The pipe is gone (unplugged, closed, or a write that cannot go)."""
 
 
+class PortUnavailable(LinkClosed):
+    """The device could not be opened, so no pipe was ever made (SerialTransport): nothing was spent on it. `busy`: another process holds the port
+    (locked: EAGAIN, EBUSY, "exclusively lock"); `gone`: its node is not there (ENOENT, ENXIO, ENODEV: unplugged, or re-enumerated under another name)."""
+
+    def __init__(self, message: str, busy: bool = False, gone: bool = False):
+        super().__init__(message)
+        self.busy, self.gone = busy, gone
+
+
 class LinkError(RuntimeError):
     """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
+
+
+class PortOpenError(LinkError):
+    """The device could not be opened (linksup's `_connect` wrapping a PortUnavailable, its `busy` and `gone` kept): the attempt cost nothing, so
+    whoever paces the next one (host/served/relink.py) does not treat it as an open that spent a link."""
+
+    def __init__(self, message: str, busy: bool = False, gone: bool = False):
+        super().__init__(message)
+        self.busy, self.gone = busy, gone
 
 
 class Unanswered(LinkError):
@@ -331,8 +349,11 @@ class SerialTransport:
             self.port = open_serial(device, baud, timeout=0)  # (pyserial's write is not used: write_within below keeps the budget)
         except (OSError, serial.SerialException) as e:
             busy = "exclusively lock" in str(e) or e.errno in (errno.EBUSY, errno.EAGAIN)
-            raise LinkClosed(
-                f"{device}: " + (f"already open in another process ({e}; {owner.describe()}): only one host may drive the G474" if busy else str(e))
+            gone = e.errno in (errno.ENOENT, errno.ENXIO, errno.ENODEV)
+            raise PortUnavailable(
+                f"{device}: " + (f"already open in another process ({e}; {owner.holder(device)}): only one host may drive the G474" if busy else str(e)),
+                busy=busy,
+                gone=gone,
             ) from e
         self.device, self.write_timeout = device, write_timeout
         self._wrote = time.monotonic()

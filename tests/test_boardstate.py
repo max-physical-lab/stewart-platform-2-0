@@ -5,7 +5,7 @@ import pytest
 
 from core import owner
 from host.cal.calstore import Conflict
-from host.link.linkio import LinkError
+from host.link.linkio import LinkError, PortOpenError
 from host.machine.absent import CAUSES, AbsentMachine
 from host.served.relink import cause_of
 from host.safety.boardstate import LAYERS, STATES, Facts, classify
@@ -84,6 +84,9 @@ def test_an_open_failure_is_sorted_into_its_cause():
     assert cause_of(NotReady("not ready", [0, 1, 2, 3, 4, 5])) == ("unread", [0, 1, 2, 3, 4, 5])
     assert cause_of(NotReady("not ready", [0, 1, 2, 3, 4, 5], link="silent")) == ("no_answer", [])
     assert cause_of(LinkError("no status")) == ("no_answer", [])
+    assert cause_of(PortOpenError("locked", busy=True)) == ("port_held", [])
+    assert cause_of(PortOpenError("no such file", gone=True)) == ("no_board", [])
+    assert cause_of(PortOpenError("permission denied")) == ("refused", [])
     m = AbsentMachine("first")
     e = NotReady("motor power off", [0, 1, 2, 3, 4, 5])
     m.update(str(e), *cause_of(e))

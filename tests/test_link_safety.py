@@ -287,3 +287,28 @@ def test_the_expected_firmware_hash_is_enforced_when_the_calibration_names_one(m
     m3 = machine(make(state="off", fw=0x1234)).open()  # no hash named: logged only
     assert m3.log.events("firmware")[0]["expected"] is None
     m3.close()
+
+
+def test_a_port_that_cannot_be_opened_keeps_its_type_through_the_handshake_wrap():
+    """The open that failed before any pipe existed (a locked port, a node that is gone) reaches the relink as PortOpenError with its `busy` and
+    `gone`, so the relink paces it as the free try it was (host/served/relink.py cause_of); any other OSError stays a plain LinkError."""
+    from host.link.linkio import Clock, EventLog, LinkError, PortOpenError, PortUnavailable
+    from host.link.calmodel import IDENTITY
+    from host.machine.realmachine import RealMachine
+
+    def machine(exc):
+        def connect():
+            raise exc
+
+        clock = Clock()
+        return RealMachine(connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=0.5)
+
+    with pytest.raises(PortOpenError) as e:
+        machine(PortUnavailable("locked", busy=True)).open()
+    assert e.value.busy and not e.value.gone and "cannot open the device: locked" in str(e.value)
+    with pytest.raises(PortOpenError) as e:
+        machine(PortUnavailable("no node", gone=True)).open()
+    assert e.value.gone and not e.value.busy
+    with pytest.raises(LinkError) as e2:
+        machine(FileNotFoundError("factory")).open()
+    assert not isinstance(e2.value, PortOpenError)

@@ -62,6 +62,48 @@ def _git() -> str | None:
         return None
 
 
+LSOF_TTL = 30.0  # s: one lsof (it scans every process: ~0.2 s of CPU) answers the retries of a busy port for this long
+_lsof_seen: dict[str, tuple[float, list[tuple[int, str]]]] = {}
+
+
+def _lsof(device: str) -> list[tuple[int, str]]:
+    """(pid, command) of the other processes that have `device` open, by lsof (names only: no environment, no arguments); [] when there are none or
+    lsof cannot say (absent, a timeout). Kept for LSOF_TTL (a relink that finds the port busy asks every second)."""
+    now = time.monotonic()
+    if (hit := _lsof_seen.get(device)) is not None and now - hit[0] < LSOF_TTL:
+        return hit[1]
+    found = _lsof_run(device)
+    _lsof_seen[device] = (now, found)
+    return found
+
+
+def _lsof_run(device: str) -> list[tuple[int, str]]:
+    try:
+        out = subprocess.run(["lsof", "-Fpc", "--", device], capture_output=True, text=True, timeout=2).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    found: list[tuple[int, str]] = []
+    for line in out.splitlines():
+        if line[:1] == "p" and line[1:].isdigit():
+            found.append((int(line[1:]), ""))
+        elif line[:1] == "c" and found and not found[-1][1]:
+            found[-1] = (found[-1][0], line[1:])
+    return [f for f in found if f[0] != os.getpid()]
+
+
+def holder(device: str) -> str:
+    """Who holds `device`, for the loser of an open that found it locked: the note's holder when it is another process; when the note is this
+    process's own claim (host.server takes it just before the open, host/cal/calstore.py claim_serial, so it says nothing of who holds the lock)
+    or there is none, the other process that has the device open (lsof), or "another process (unknown)"."""
+    n = read()
+    if n is not None and int(n["pid"]) != os.getpid():
+        return describe(n)
+    others = _lsof(device)
+    if others:
+        return "held by another process: " + ", ".join(f"{c or '?'} pid {p}" for p, c in others)
+    return "held by another process (not found)"
+
+
 class Unreadable(RuntimeError):
     """The note file exists but cannot be read or parsed, so no owner can be judged from it (its message names the path)."""
 

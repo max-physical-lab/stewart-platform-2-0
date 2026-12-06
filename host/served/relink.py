@@ -1,8 +1,9 @@
 """The retry of a served machine that was absent when the hub started: the device is looked for again, and when it is there its
 session is opened and the hub's live session takes it over (RealLive.adopt).
 
-Two paces (#398, `Pace`). A look is cheap: a port list, a held port, a refused gate. Looks back off exponentially from 1 s up to
-BACKOFF[1] (5 s), so a replug is seen within seconds. A full open is expensive: a G474 that is there but whose drives give no read
+Two paces (#398, `Pace`), by what a try spent. A look is free: a port list, a port another process holds or whose node is gone (the open
+failed before any pipe existed: PortOpenError), a refused gate. Looks are made every LOOK (1 s): a dedicated local device is not a shared
+resource to back off from, and a replug is seen within a second. A full open is expensive: a G474 that is there but whose drives give no read
 (motor power off) or do not answer costs ~17 s of reprobe that power-cycles the six drives, a raw link file and the twin it plans with.
 Full opens are spaced by a gap that doubles with each expensive failure up to SLOW_CAP (300 s), whatever cheap failures come between:
 at most ~5 % of the hub's time and a dozen opens an hour, against one every ~22 s (12-06: an idle REAL hub with motor power off filled
@@ -20,13 +21,13 @@ from host.session import machsel
 from host.machine.absent import AbsentMachine
 from core import owner
 from ..cal.calstore import CalStore, Conflict
-from ..link.linkio import LinkError
+from ..link.linkio import LinkError, PortOpenError
 from ..session.ready import NotReady
 from .realsession import Session
 
 _LOG = logging.getLogger("host.served.relink")
 
-BACKOFF = (1.0, 5.0)  # s: a look's first wait, and its longest
+LOOK = 1.0  # s: between looks (free tries: no device, a held port, a refused gate), and before the first try
 SLOW_CAP = 300.0  # s: the longest gap between full opens that failed expensively (EXPENSIVE)
 EXPENSIVE = frozenset({"unread", "no_answer"})  # the causes whose try opened the whole session (the link, the reprobe, the twin)
 RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries (paced as looks), then says why it fails
@@ -36,7 +37,6 @@ class Pace:
     """When the relink tries next (seconds on time.monotonic's clock; pure: the loop passes `now`)."""
 
     def __init__(self) -> None:
-        self.look: float | None = None  # the last look's wait (None: no cheap failure since the last expensive one)
         self.gap = 0.0  # the gap after the last expensive failure (0: none yet)
         self.open_at = 0.0  # no full open before this
 
@@ -47,19 +47,20 @@ class Pace:
     def failed(self, costly: bool, now: float) -> float:
         """A try failed at `now` (`costly`: it opened the whole session) -> the wait before the next try."""
         if costly:
-            self.gap = BACKOFF[0] if self.gap == 0 else min(self.gap * 2, SLOW_CAP)
-            self.open_at, self.look = now + self.gap, None
+            self.gap = LOOK if self.gap == 0 else min(self.gap * 2, SLOW_CAP)
+            self.open_at = now + self.gap
             return self.gap
-        self.look = BACKOFF[0] if self.look is None else min(self.look * 2, BACKOFF[1])
-        return self.look
+        return LOOK
 
 
 def cause_of(e: BaseException) -> tuple[str, list[int]]:
     """An open's failure -> (cause, the legs that give no read: only for `unread`)."""
     if isinstance(e, machsel.NoDevice):
         return "no_board", []
-    if isinstance(e, (owner.Owned, Conflict)):
+    if isinstance(e, (owner.Owned, Conflict)) or (isinstance(e, PortOpenError) and e.busy):
         return "port_held", []
+    if isinstance(e, PortOpenError):  # (no pipe was made: the node is gone, or refuses us)
+        return ("no_board" if e.gone else "refused"), []
     if isinstance(e, machsel.MachineRefused):
         return "refused", []
     if isinstance(e, NotReady) and e.link is None and e.legs:
@@ -73,7 +74,7 @@ class Relink:
     """A companion of RealLive (start/stop; stopped before the drives are told stop, as the others)."""
 
     def __init__(self, live, spec: machsel.MachineSpec, first: float | None = None):
-        """Opens as the hub's first session was opened (live.opening, read at each try); `first`: s before the first try (BACKOFF's)."""
+        """Opens as the hub's first session was opened (live.opening, read at each try); `first`: s before the first try (LOOK's)."""
         self.live, self.spec, self.first = live, spec, first
         self.tries = 0
         self.halt = threading.Event()
@@ -104,7 +105,7 @@ class Relink:
 
     def run(self) -> None:
         """The relink's loop (start() runs it in its thread): tries until a session is adopted or `halt` is set."""
-        wait = BACKOFF[0] if self.first is None else self.first
+        wait = LOOK if self.first is None else self.first
         pace = Pace()
         while not self.halt.wait(wait):
             self.tries += 1

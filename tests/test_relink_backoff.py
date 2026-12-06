@@ -1,4 +1,4 @@
-"""The relink's pace (host/served/relink.py Pace, #398): looks back off exponentially up to BACKOFF[1]; full opens that failed
+"""The relink's pace (host/served/relink.py Pace, #398): looks are free and fixed (LOOK); full opens that failed
 expensively (the G474 answers but its drives give no read: motor power off) are spaced by a gap that doubles up to SLOW_CAP, whatever
 cheap failures come between; an emulator still starting is paced as a look. The reason the pages see says when the next try is.
 An open that fails for a reason the relink does not name (#403) is paced as a full open, and the thread goes on. Broken variants: a gap
@@ -14,8 +14,8 @@ import pytest
 
 from host.machine.absent import AbsentMachine
 from host.served import relink as relink_mod
-from host.link.linkio import LinkError
-from host.served.relink import RESTART_TRIES, SLOW_CAP, Pace, Relink
+from host.link.linkio import LinkError, PortOpenError
+from host.served.relink import LOOK, RESTART_TRIES, SLOW_CAP, Pace, Relink
 from host.session import machsel
 from host.session.ready import NotReady
 from space.runtime import SpaceError
@@ -32,8 +32,8 @@ def waits(costly: list[bool]) -> list[float]:
     return out
 
 
-def test_looks_double_up_to_the_short_cap():
-    assert waits([False] * 6) == [1.0, 2.0, 4.0, 5.0, 5.0, 5.0]
+def test_looks_are_a_fixed_short_period():
+    assert waits([False] * 6) == [LOOK] * 6
 
 
 def test_expensive_failures_double_up_to_the_long_cap():
@@ -103,7 +103,7 @@ def test_the_loop_spaces_full_opens_and_says_when_it_tries_again(monkeypatch):
 def test_a_restarting_emulator_is_paced_as_a_look(monkeypatch):
     machine = AbsentMachine("starting", "restarting", [])
     waited, _ = _loop(monkeypatch, lambda: LinkError("no answer yet"), machine, n=RESTART_TRIES)
-    assert waited == [1.0, 1.0, 2.0, 4.0, 5.0]  # (its first RESTART_TRIES tries: looks)
+    assert waited == [1.0] * 5  # (its first RESTART_TRIES tries: looks)
     assert machine.reason()[0] == "restarting"
 
 
@@ -158,3 +158,17 @@ def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(mo
     r.halt = Halt(9, clock)  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
     assert len(adopted) == 2 and closed == [1] and live.session is adopted[1]  # the failed one closed, the second adopted
+
+
+def test_a_port_another_process_holds_is_looked_at_every_look_not_paced_as_a_full_open(monkeypatch):
+    """12-07: the 1.0 server held the port, each open failed before any pipe existed, and the gap doubled to 256 s (`no_answer` was expensive)."""
+    machine = AbsentMachine("starting", "no_board", [])
+    waited, opens = _loop(monkeypatch, lambda: PortOpenError("cannot open the device: already open in another process", busy=True), machine, n=9)
+    assert waited == [1.0] * 10 and len(opens) == 9  # (a try every look: nothing spent, nothing to space)
+    assert machine.reason()[0] == "port_held" and machine.why.endswith("(next try in 1 s)")
+
+
+def test_a_device_node_that_is_gone_is_a_look_too(monkeypatch):
+    machine = AbsentMachine("starting", "no_board", [])
+    waited, _ = _loop(monkeypatch, lambda: PortOpenError("cannot open the device: no such file", gone=True), machine, n=6)
+    assert waited == [1.0] * 7 and machine.reason()[0] == "no_board"

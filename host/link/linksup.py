@@ -23,7 +23,7 @@ import traceback
 
 from . import wire
 from .linkcore import CONFIG_STATES, REPLY_TIMEOUT, LinkCore
-from .linkio import EMU_HANG, HOLD_MAX, LinkClosed, LinkError
+from .linkio import EMU_HANG, HOLD_MAX, LinkClosed, LinkError, PortOpenError, PortUnavailable
 
 CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
@@ -63,6 +63,8 @@ class Supervisor:
         link = self.link
         try:
             tp = link.connect()
+        except PortUnavailable as e:  # (no pipe was made: its type is kept, the relink paces it as the free try it was)
+            raise PortOpenError(f"cannot open the device: {e}", busy=e.busy, gone=e.gone) from e
         except OSError as e:  # (LinkClosed from a transport; a factory's own FileNotFoundError, …)
             raise LinkError(f"cannot open the device: {e}") from e
         link._begin_connection(tp)
