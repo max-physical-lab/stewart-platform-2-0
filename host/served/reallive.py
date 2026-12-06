@@ -43,6 +43,7 @@ from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
 from .realsession import Session
+from .realtwin import Twin
 from host.session.scriptrun import ScriptRun
 from ..safety import certify
 from host.served.stopadmission import StopAdmission, TrimFreeze
@@ -67,9 +68,20 @@ _LOG = logging.getLogger("host.served.reallive")
 
 
 class RealLive:
-    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, opening: Opening | None = None):
+    def __init__(
+        self,
+        session: Session,
+        spec: machsel.MachineSpec,
+        rig: dict,
+        emit,
+        lease,
+        ratio: float,
+        opening: Opening | None = None,
+        twin: Twin | None = None,
+    ):
         self._active: tuple[Session, machsel.MachineSpec] = (session, spec)  # atomic (session, spec) pair; swapped under `swap` (N1)
         self.rig, self._out, self.lease, self.ratio = rig, emit, lease, ratio
+        self.twin = twin  # the machine's twin (host/served/realtwin.py): the hub's for its lifetime, shared by every session it opens; closed at the shutdown. None: each session owns its own
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.recs = RecordingState()  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
         self.trials = TrialState()  # active trial, meter, hold_tap, and trial-finish threads (host/served/livestate.py)
@@ -184,7 +196,7 @@ class RealLive:
             except Exception as e:  # noqa: BLE001 (said, not raised: the swap and the port's release below still follow)
                 jsonlog.event(_LOG, logging.ERROR, "recording_end_failed", f"demote: ending the recording failed: {type(e).__name__}: {e}")
             old, cur_spec = self._active
-            absent = Session.absent(why, cause)
+            absent = Session.absent(why, cause, twin=self.twin)
             self._active = (absent, cur_spec)
             self.stops.bind(absent)  # (the freeze outlives the session: round 12 #145)
             try:
@@ -200,18 +212,8 @@ class RealLive:
                 relink.start()
         for c in done:
             c.stop()  # the tries end, joined outside `swap` (a try past its last halt check finishes under `swap`: closed there, not adopted)
-
-    def stop_each(self, companions: list) -> list[tuple[Any, str]]:
-        """Each companion's stop, in order, even when an earlier one raised: (companion, name) of those that did not stop (stop() returned
-        False, or raised). Companions whose stop() returns nothing are stopped and counted as stopped."""
-        pending: list[tuple[Any, str]] = []
-        for c in companions:
-            try:
-                if c.stop() is False:
-                    pending.append((c, type(c).__name__))
-            except Exception as e:  # noqa: BLE001 (one companion's failure is said, and the others still stop)
-                pending.append((c, f"{type(c).__name__} ({type(e).__name__}: {e})"))
-        return pending
+        if self.twin is not None:  # an emulator opened again with another ball: its twin is that ball's (outside `swap`: a build in hand holds the twin's lock)
+            self.twin.use(self.opening.ball)
 
     def _let_go_port(self) -> None:
         self.port.let_go(self.release_claim)
@@ -236,9 +238,9 @@ class RealLive:
     session_rec = property(lambda self: self.recs.session_rec, lambda self, v: setattr(self.recs, "session_rec", v))
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
-        """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was
-        opened under, and a crank-level rig's loop is made for it and started with the session's threads. The absent session is closed (it
-        has nothing to stop). Called by the relink under `swap`, after its halt check."""
+        """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was opened
+        under (a crank-level rig's loop is made for it: realbuild.adopt_rig; the platform rig's companions have run since the hub's start). The
+        absent session is closed. Called by the relink under `swap`, after its halt check."""
         if self.serial_token is not None:  # (never: demote and the shutdown let the claim go under the same lock; a claim left here would go unmarked)
             raise RuntimeError("adopt over a live port claim")
         old, _ = self._active

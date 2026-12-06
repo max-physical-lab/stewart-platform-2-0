@@ -19,7 +19,7 @@ from host.link.wiremsg import QOK_ALL
 
 class Machine:
     def __init__(self, state="off", qok=QOK_ALL):
-        self.st = SimpleNamespace(state=state, drives=("off",) * 6, clearable=False, q=np.zeros(6))
+        self.st = SimpleNamespace(state=state, drives=("off",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
         self.qok, self.lost, self.hold_enable, self.calls = qok, None, None, []
 
     def status(self):
@@ -36,7 +36,7 @@ def host(reads=None, lost=None):
 def platform(machine, h) -> Any:
     s: Any = Session.__new__(Session)
     s._mode_lock = threading.Lock()  # (Session.__init__'s: the mode property reads and writes under it)
-    s.machine, s.host, s.mode = machine, h, "idle"
+    s.machine, s.host, s.mode, s.waiting = machine, h, "idle", None
     s.runner = SimpleNamespace(lock=threading.Lock(), failed=None)
     return s
 

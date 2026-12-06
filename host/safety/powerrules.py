@@ -41,6 +41,7 @@ class View:
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
+    unread: tuple[int, ...] = ()  # the legs with no valid encoder read (the drives' supply is off, or those drives do not answer: host/safety/boardstate.py)
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
 
 
@@ -67,6 +68,7 @@ WORDS = {  # code -> the static text the pages show for a refusal drawn from the
     "pose_unknown": "the platform's pose is unknown",
     "turn_doubt": "a leg's whole turn (22.5° of crank) is in doubt (no reference, or it moved while off): confirm the landing, or let the IMU choose",
     "cal_pending": "a calibration write's outcome is unknown: restart the server (its open reconciles the journal)",
+    "no_motor_power": "no encoder read from the drives (the motor supply is off, or they do not answer): the host asks them again by itself",
     "qok_bad": "legs have no valid position (STATUS.qok)",
     "moving": "the platform is moving (stop, let it come to rest)",
     "not_clearable": "no drive is tripped",
@@ -96,6 +98,26 @@ def _bad_legs(qok: int) -> list[int]:
     return [i for i in range(N) if not qok >> i & 1]
 
 
+def _enable_no(v: View, platform: bool) -> Verdict | None:
+    """The refusals of Enable that the reads decide, in order (None: none of them)."""
+    if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
+        code = held_code(v.held)
+        return _no(code, f"enable: {v.held}", HELD_HINTS[code])
+    if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
+        return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
+    if v.unread:  # (before the position: a drive that gives no read has no position to judge; the host reboots it by itself, nothing for a person to do)
+        return _no("no_motor_power", f"enable: legs {list(v.unread)} give no encoder read (is the motor power on?): the host asks them again by itself")
+    if platform and v.pose_lost:
+        return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
+    if v.qok != QOK_ALL:
+        return _no(
+            "qok_bad",
+            f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
+            "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs",
+        )
+    return None
+
+
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
     platform = c.rig == PLATFORM
     if action not in ACTIONS:
@@ -110,20 +132,8 @@ def verdict(action: str, v: View, c: Ctx) -> Verdict:
         # the firmware's own refusal (fw_power.c at_rest), drawn before it is pressed: the page
         # showed Release after a Stop while the platform still settled, and the firmware refused it (11-30)
         return _no("moving", f"{action}: the platform is moving (stop, let it come to rest)")
-    if action == "enable":
-        if v.held:  # drawn before it is pressed (RealMachine.power refuses it too): a leg a whole turn off is drawn where it is not
-            code = held_code(v.held)
-            return _no(code, f"enable: {v.held}", HELD_HINTS[code])
-        if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
-            return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
-        if platform and v.pose_lost:
-            return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
-        if v.qok != QOK_ALL:
-            return _no(
-                "qok_bad",
-                f"enable: legs {_bad_legs(v.qok)} have no valid position after a reset (STATUS.qok {v.qok:#04x}): the "
-                "platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs",
-            )
+    if action == "enable" and (no := _enable_no(v, platform)) is not None:
+        return no
     if action == "clear" and not v.clearable:
         return _no("not_clearable", "clear: no drive is tripped: Release, then Enable")
     if action == "reboot" and (c.leg is None or not 0 <= c.leg < N):

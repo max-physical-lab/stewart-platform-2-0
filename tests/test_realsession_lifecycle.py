@@ -7,7 +7,7 @@ import pytest
 from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import Status
-from host.served import realsession
+from host.served import realsession, realtwin
 from host.served.realsession import Session
 from host.session import machsel
 
@@ -74,7 +74,7 @@ class StubSafety:
 def built(monkeypatch):
     """Open's parts, recorded: the twin's Safety (a stub), the shared clock's file and the camera pipe's read end."""
     seen: dict = {"safety": StubSafety(), "clock": [], "pipe": []}
-    monkeypatch.setattr(realsession, "twin_of", lambda ball: (None, seen["safety"]))
+    monkeypatch.setattr(realtwin, "twin_of", lambda ball: (None, seen["safety"]))
     monkeypatch.setattr(machsel, "gate", lambda *a, **k: IDENTITY)
     real_shared = realsession.shared_clock
 

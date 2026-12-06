@@ -88,7 +88,7 @@ STATES: dict[str, dict[str, str]] = {
         "title": "no motor power",
         "tone": "warn",
         "means": "the G474 answers but no leg gives an encoder read",
-        "next": "turn the motor supply on (the hub opens by itself)",
+        "next": "turn the motor supply on (the host asks the drives again every second: the machine is drivable within a second or two)",
     },
     "legs_unread": {
         "layer": "drives",
@@ -163,7 +163,7 @@ class Facts:
 
     absent: str | None = None  # why no session is open (host/machine/absent.py CAUSES); None: one is
     absent_why: str | None = None  # its words (the open's failure)
-    unread: tuple[int, ...] = ()  # the legs with no encoder read (absent `unread`, or an open session's STATUS: a leg's q or t not finite)
+    unread: tuple[int, ...] = ()  # the legs with no encoder read (an open session's STATUS: a leg's q or t not finite)
     host_dead: str | None = None
     link_lost: str | None = None  # an open session's link is down (RealMachine.lost)
     state: str = "off"  # the firmware's power state (STATUS)
@@ -200,9 +200,7 @@ def _drives(unread: tuple[int, ...], why: str | None) -> Board:
 
 
 def _absent(f: Facts) -> Board:
-    """No session open: why (host/machine/absent.py CAUSES); `unread` is the drives' layer: all six (or none named) is the motor supply."""
-    if f.absent == "unread":
-        return _drives(f.unread, f.absent_why)
+    """No session open: why (host/machine/absent.py CAUSES)."""
     return _out(_ABSENT.get(f.absent or "", "refused"), f.absent_why)
 
 

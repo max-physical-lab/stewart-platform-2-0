@@ -61,8 +61,19 @@ def view(host: HostLike, machine: MachineView, *, failed: str | None = None, loc
         return View("unknown", host_dead=failed)
     with lock if lock is not None else contextlib.nullcontext():
         speed = None if host.enc is None else float(np.abs(host.enc.qd).max())
+    unread = tuple(
+        i for i in range(len(st.q)) if not (np.isfinite(st.q[i]) and np.isfinite(st.t[i]))
+    )  # (host/session/ready.py unread, which this layer does not import)
     return View(
-        st.state, tuple(st.drives), bool(st.clearable), int(machine.qok), pose_lost=host.lost, host_dead=failed, crank_speed=speed, held=machine.hold_enable
+        st.state,
+        tuple(st.drives),
+        bool(st.clearable),
+        int(machine.qok),
+        pose_lost=host.lost,
+        host_dead=failed,
+        crank_speed=speed,
+        unread=unread,
+        held=machine.hold_enable,
     )
 
 

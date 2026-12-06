@@ -18,10 +18,12 @@ from core import paths
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
 from . import realwarm
+from .realpowerup import Powerup
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from .realsession import Session
-from .realtwin import shared
+from .realtwin import Twin, shared
+from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
 from hw.servo import load
@@ -54,12 +56,13 @@ class _Judge:
         return True
 
 
-def attach(live, rig_kind: str, runs_dir: str) -> None:
+def attach(live, rig_kind: str, runs_dir: str) -> list:
     """The served rig's own parts. The crank-level rig: its Engine (host/cranklevel/rigengine.py), which takes over the session's one tick (the runner
     ticks it at 800 Hz; the platform's Host is not ticked) and is a companion (braked when the session closes). The platform rig: its wall
     (host/served/realwall.py: the simulation's stream walks and slider ranges). Both: the vision calibration (host/camera/visioncal.py), and
-    the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO."""
+    the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO. Returns the companions it added."""
     live.rig_kind = rig_kind
+    first = len(live.companions)
     from ..camera.visioncal import (
         VisionCal,
     )  # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off  # lazy: defers aiohttp/numba
@@ -103,9 +106,22 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
     except BaseException:
         judge.close()
         raise
+    return live.companions[first:]
 
 
-def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseException):
+def companions(live, spec: machsel.MachineSpec) -> None:
+    """The hub's own companions: the wait for the motor power (host/served/realpowerup.py), the served rig's parts (`attach`), the unplug watch of a
+    device by serial, the shadow."""
+    live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again
+    attach(live, machsel.rig_kind(), str(paths.runs_dir()))
+    if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
+        from .relink import Unplug  # lazy: defers numba
+
+        live.companions.append(Unplug(live))
+    shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
+
+
+def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseException, twin: Twin | None = None):
     """The hub's live session with no device behind it (host/machine/absent.py): served, frames say `no_device`, and host/served/relink.py looks for the
     device until it is there; then RealLive.adopt takes its session over. The ratio is the drive's, as with a device."""
     from hw.params import drive  # lazy: keeps host.server startup unchanged
@@ -116,8 +132,9 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
     rig = rig_of()
     from .relink import cause_of  # lazy: defers numba
 
-    live = RealLive(Session.absent(str(e), *cause_of(e)), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+    live = RealLive(Session.absent(str(e), cause_of(e), twin=twin), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening, twin=twin)
     live.companions.append(Relink(live, spec))
+    live.companions.append(Powerup(live))  # (the session a relink adopts may wait for the motor power)
     return live
 
 
@@ -136,17 +153,27 @@ def _settle() -> None:
 def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
     frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
-    ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor."""
+    ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor. The twin is the hub's: made here, handed to
+    every session the hub opens (a relink's too), and closed with the hub (RealLive.twin; a build that fails closes it)."""
+    _settle()
+    twin = Twin(opening.ball)
+    try:
+        return _build(spec, opening, emit, lease, twin)
+    except BaseException:
+        twin.close()
+        raise
+
+
+def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin):
     from hw.params import drive  # lazy: keeps host.server startup unchanged
     from host.session import hostframe  # the platform's IK kernels: loaded here, and only by the platform rig's process  # lazy: defers coal/mujoco/numba/scipy
 
     from .reallive import RealLive  # reallive imports this module: the class is looked up when built  # lazy: breaks import cycle
 
-    _settle()
     try:
         spec = machsel.resolve(spec)  # (the port of a real:sn:<serial> now: the frames and the pill name it)
     except machsel.NoDevice as e:  # not plugged in: the hub is still served, absent until the device comes (host/served/relink.py)
-        return absent(spec, opening, emit, lease, e)
+        return absent(spec, opening, emit, lease, e, twin)
     progress.plan()  # the page's loading screen (hwc.serve.warming): the warm-up's steps, then the machine
     rig = rig_of()
     realwarm.models(rig, HOST_HZ)  # before the link opens: its tick starts with it
@@ -161,22 +188,20 @@ def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
         except Conflict as e:  # the calibration's lock stayed taken (a write under way): refused for now, the page retries as for a busy port
             raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
-        s = Session.opened(spec, opening)
+        s = Session.opened(spec, opening, twin)
     except BaseException as e:
         if token is not None:
             CalStore().release_serial(token)
         if isinstance(e, LinkError):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
-            return absent(spec, opening, emit, lease, e)  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)
+            return absent(
+                spec, opening, emit, lease, e, twin
+            )  # relink.py opens it again until it is ready. A refusal here left the page rebuilding forever (#379)
         raise
     try:
         planned = realwarm.planner(s)  # its own process builds while the rest of this does
-        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening)
+        live = RealLive(s, spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening, twin=twin)
         live.serial_token = token
-        attach(live, machsel.rig_kind(), str(paths.runs_dir()))
-        if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
-            from .relink import Unplug  # lazy: defers numba
-
-            live.companions.append(Unplug(live))
+        companions(live, spec)
         hostframe.drawn(s.ready()[0]).target([0, 0, 0, 0, 0, 0])  # its IK kernels loaded now, not by the first frame
         planned()  # the planner's first plan (host/served/realwarm.py): the first Go plans as fast as the next
     except BaseException:

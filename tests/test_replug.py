@@ -88,7 +88,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
     assert len(relinks) == 1
 
     # replugged under another path: the relink takes it over and holds it; the frames say connected
-    monkeypatch.setattr(relink_mod, "BACKOFF", (0.01, 0.02))
+    monkeypatch.setattr(relink_mod, "LOOK", 0.01)
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
     fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: None)
     monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))

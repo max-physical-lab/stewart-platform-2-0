@@ -133,7 +133,7 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
     with pytest.raises(NotReady) as e:
         Session.reprobe(s)
     assert e.value.legs == list(range(6)) and "no reply to command 3" in str(e.value)
-    assert cause_of(e.value) == ("unread", list(range(6)))
+    assert cause_of(e.value) == "no_answer"  # (Session.opened keeps such a session connected and waiting: tests/test_realpowerup.py)
 
 
 def test_a_reboot_failed_otherwise_stays_a_link_error():
@@ -148,4 +148,22 @@ def test_a_reboot_failed_otherwise_stays_a_link_error():
     s, _ = _session(g)
     with pytest.raises(LinkError) as e:
         Session.reprobe(s)
-    assert not isinstance(e.value, NotReady) and cause_of(e.value) == ("no_answer", [])
+    assert not isinstance(e.value, NotReady) and cause_of(e.value) == "no_answer"
+
+
+def test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure():
+    """12-06, REAL log: the machine was off while a drive still read on (a release the drive had not yet answered); the reprobe's Stop was refused
+    with "stop: not while off", which ended the open as an unnamed failure. Off has nothing to release or to brake: both are asked again, and the
+    drives that do not go off are the named LinkError."""
+    g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="off", drives=("on",) + ("off",) * 5, fault=None))
+
+    def power(action, leg=None):
+        g.sent.append((action, leg))
+        raise ValueError(f"{action}: not while off")
+
+    g.power = power
+    s, logged = _session(g)
+    with pytest.raises(LinkError, match="did not go off") as e:
+        Session.reprobe(s)
+    assert not isinstance(e.value, ValueError) and ("stop", None) in g.sent and not any(a == "reboot" for a, _ in g.sent)
+    assert [k for k, _ in logged] == ["reprobe_stop"]

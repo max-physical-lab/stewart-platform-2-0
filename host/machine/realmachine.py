@@ -52,6 +52,9 @@ class RealMachine:
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
+        self._silent_reboots = (
+            0  # consecutive reboots the G474 did not answer (a reboot of a leg whose drive has no power): the event log says the 1st, 2nd, 4th ...
+        )
         self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
         self.hold_enable: str | None = None  # set when the calibration journal holds an operation whose outcome is unknown (host/calrun/rezero.py)
         self.zeros_unverified: str | None = None  # set after a re-zero until a still checks it (host/calrun/zerocheck.py): Enable and driving are refused
@@ -244,7 +247,8 @@ class RealMachine:
     def power(self, action: str, leg: int | None = None) -> None:
         """enable, release, stop, clear, or reboot (`leg` 0-5: that drive; off or fault only). ValueError: refused (the G474's
         reason, or here: enable while a leg's position is unknown; the G474 itself asks twice for a release over unknown legs);
-        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on);
+        LinkError: no link, or no answer (the link is then declared lost: the supervisor reconnects and stops a machine it finds on; except a reboot's:
+        it is Unanswered and the link stays up);
         Unanswered (a LinkError): no answer while STATUS flowed, with the G474's own ack note (processed, or never heard)."""
         if action not in wire.ACTIONS:
             raise ValueError(f"power {action!r}: one of {', '.join(wire.ACTIONS)}")
@@ -349,13 +353,21 @@ class RealMachine:
         try:
             rep = link._await_reply(seq)
         except LinkError as e:
-            if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered: the G474 does not hear us
+            if link.lost is None:  # the link looks alive (STATUS flows) and the command was not answered
                 note = link._ack_note(seq)
-                link.log.add("no_reply", action=action, seq=seq, note=note)
-                self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                if action != "reboot":  # (a reboot acts on one disabled leg and nothing is driving: an unanswered one is no reason to drop the link, the
+                    # host asks again each period while the drives give no read: host/served/realpowerup.py; the others: the G474 does not hear us)
+                    link.log.add("no_reply", action=action, seq=seq, note=note)
+                    self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
+                else:
+                    self._silent_reboots += 1
+                    if self._silent_reboots & (self._silent_reboots - 1) == 0:  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
+                        link.log.add("no_reply", action=action, seq=seq, note=note, times=self._silent_reboots)
                 raise Unanswered(f"power {action}: {e}: {note}") from e
             raise LinkError(f"power {action}: {e}") from e
         link.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
+        if action == "reboot":
+            self._silent_reboots = 0
         if not rep.ok:
             raise ValueError(rep.text or f"{action} refused")
 

@@ -1,6 +1,6 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
-    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--timescale 1] [--camera-fd N]
+    uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball golf] [--seed 0] [--booted] [--unpowered] [--timescale 1] [--camera-fd N]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -312,6 +312,9 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument("--plant", default="mujoco", choices=("mujoco", "crude"))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
+    ap.add_argument(
+        "--unpowered", action="store_true", help="the motor supply is off: every drive gives no read (a `fault <leg> mute off` each is the power coming on)"
+    )
     ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
     ap.add_argument("--clock", default=None, help="the host's shared clock file (host/link/linkio.py Clock path): its link time, its pauses")
@@ -334,6 +337,13 @@ def esp_wires(plant: str, board: B.Board, seed: int) -> list:
     from host.emu.espwire import EspWire  # lazy: scipy
 
     return [EspWire(board, seed)]
+
+
+def _mute_drives(board, unpowered: bool) -> None:
+    """`--unpowered`: the motor supply is off, so every drive gives no read and answers no setting, as the real drives with no supply (the G474 is
+    up and talking)."""
+    for leg in range(len(board.world.p.drives)) if unpowered else ():
+        board.world.fault(leg, "mute")
 
 
 def main(argv=None) -> None:
@@ -373,6 +383,7 @@ def main(argv=None) -> None:
         assert isinstance(board.world.p, MujocoPlant)
         inner = board.world.p.plant  # plant/plant.py's Plant
         world = WorldWire(board.world, inner, args.seed, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
+    _mute_drives(board, args.unpowered)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))
     emu.wires += esp_wires(args.plant, board, args.seed)

@@ -93,9 +93,21 @@ class SessionEnd:
         if self.o.fatal and exit_now is not None:
             exit_now()
 
+    def stop_each(self, companions: list) -> list[tuple[Any, str]]:
+        """Each companion's stop, in order, even when an earlier one raised: (companion, name) of those that did not stop (stop() returned
+        False, or raised). Companions whose stop() returns nothing are stopped and counted as stopped."""
+        pending: list[tuple[Any, str]] = []
+        for c in companions:
+            try:
+                if c.stop() is False:
+                    pending.append((c, type(c).__name__))
+            except Exception as e:  # noqa: BLE001 (one companion's failure is said, and the others still stop)
+                pending.append((c, f"{type(c).__name__} ({type(e).__name__}: {e})"))
+        return pending
+
     def _close_once(self) -> None:
         """The companions' stop, the session's close, the port's release: once per session (shutdown's first end, under `_closing`)."""
-        stuck = self.o.stop_each(
+        stuck = self.stop_each(
             list(self.o.companions)
         )  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
         self.o.pending_stop = [name for _, name in stuck]
@@ -115,15 +127,24 @@ class SessionEnd:
                     )
                     threading.Thread(target=self.guarded(lambda: self._reap(stuck), "reap"), name="real-reap", daemon=True).start()
                 else:
-                    self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+                    try:
+                        self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+                    finally:
+                        self._close_twin()
+
+    def _close_twin(self) -> None:
+        """The hub's twin (its wall's process) goes with the last of what used it: the session closed and the companions stopped."""
+        if self.o.twin is not None:
+            self.o.twin.close()
 
     def _reap(self, stuck: list) -> None:
         """The companions a shutdown left running (a job that outlived its STOP_S), tried again until each has stopped, in their order (the
         shared judge last: it closes once its users ended); then the port is let go. Until then the claim stays (#399)."""
         while stuck:
             time.sleep(REAP_S)
-            stuck = self.o.stop_each([c for c, _ in stuck])
+            stuck = self.stop_each([c for c, _ in stuck])
             self.o.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             self.o._let_go_port()
+        self._close_twin()
         jsonlog.event(_LOG, logging.INFO, "shutdown_reaped", "shutdown: the companions that ran on have stopped; the port claim is let go")

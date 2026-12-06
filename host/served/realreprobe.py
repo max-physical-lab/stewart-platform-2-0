@@ -1,0 +1,139 @@
+"""Control taken back with no person, over a connected link: the reprobe (release what came up enabled, reboot each silent leg) and the wait for the
+motor power (a session whose drives give no read stays connected and asks again every period). Functions over the session (host/served/realsession.py
+Session), which keeps them under the 500-line rule; tests call them as `Session.reprobe(stand_in)` and `Session.power_step(stand_in)`."""
+
+from __future__ import annotations
+
+import logging
+from dataclasses import dataclass
+
+import numpy as np
+
+from host import jsonlog
+from host.link.linkio import LinkError, Unanswered
+from host.session.ready import NotReady, missing
+
+_log = logging.getLogger(__name__)
+
+
+@dataclass
+class Waiting:
+    """What a session still owes while its drives give no read: the legs that do not (the last look), and what its open does once every leg reads
+    (the whole-turn keeper's start: Session._start_keeper's arguments). The session is connected meanwhile: its tick runs and its link is up."""
+
+    legs: list[int]
+    why: str
+    finish: tuple
+
+
+def reprobe(s, settle: float, off_wait: float) -> list[int]:
+    """Session.reprobe's body (its docstring says what it is for)."""
+    end = s.clock.now() + settle
+    while s.host.enc is None and s.clock.now() < end:  # (the first status: the state and the reads it carries)
+        s.clock.sleep(0.01)
+    st = s.machine.status()
+    silent = [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
+    if st.state not in ("fault", "off") or not silent:  # (off: released with a leg left unread, the G474 reboots it there too)
+        return []
+    if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
+        _drives_off(s, off_wait)
+    for i in silent:
+        try:
+            s.machine.power("reboot", i)
+        except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
+            # that dropped under it stays a LinkError (the board's silence, no_answer)
+            raise NotReady(
+                f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent
+            ) from e
+    s.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
+    return silent
+
+
+def _drives_off(s, off_wait: float) -> None:
+    """Every drive off (LinkError if not within `off_wait` s): released, and a drive that refuses F3 0 (still running) is braked (Stop: F7, no
+    coordinates) and released again."""
+    for attempt in range(2):
+        _release_confirmed(s.machine)
+        if _settled_off(s.machine, s.clock, off_wait):
+            return
+        if attempt == 1:
+            raise LinkError(f"reprobe: the drives did not go off within {off_wait:g} s ({list(s.machine.status().drives)}; {s.machine.status().fault})")
+        s.log.add("reprobe_stop", drives=list(s.machine.status().drives), fault=s.machine.status().fault)
+        _stop_if_on(s.machine)
+        s.clock.sleep(0.3)  # (F7 brakes to rest in ~0.1 s: servo42d-model id3 §2)
+
+
+def _stop_if_on(machine) -> None:
+    """Stop, which with the machine off is nothing to brake, not a failure (12-06, REAL log: the G474's "stop: not while off" ended an open as an
+    unnamed failure; the G474 reports the drive that reads on as off a moment later)."""
+    try:
+        machine.power("stop")
+    except ValueError as e:
+        if "not while off" not in str(e):
+            raise
+
+
+def _release_confirmed(machine) -> None:
+    """Release over legs of unknown height: the G474 refuses the first and takes the second within 10 s (controller-g474 §6)."""
+    for n in range(2):
+        try:
+            machine.power("release")
+            return
+        except ValueError as e:
+            if "not while off" in str(e):  # (the G474's word for: nothing to release; the caller judges the drives it reads)
+                return
+            if n == 1:
+                raise
+
+
+def _settled_off(machine, clock, wait: float, hold: float = 0.5) -> bool:
+    """Every drive off and the machine off for `hold` link s in a row, within `wait`: the G474 marks the drives off as it sends F3 0 and
+    judges their 0x3A after (fw_steps.c released), so a drive that refused reads off first, then on in a fault (bench 12-04). That
+    judgment comes FW_RELEASE_AFTER + FW_SETTLE (0.06 s) after the Release, later while a read is older than FW_READ_FRESH (0.1 s:
+    rechecked every 10 ms), so by 0.16 s with fresh reads; `hold` is three times that, nothing at an open."""
+    end, since = clock.now() + wait, None
+    while clock.now() < end:
+        st = machine.status()
+        if st.state == "off" and all(d == "off" for d in st.drives):
+            since = clock.now() if since is None else since
+            if clock.now() - since >= hold:
+                return True
+        else:
+            since = None
+            if st.state == "fault":
+                return False
+        clock.sleep(0.02)
+    return False
+
+
+def power_step(s) -> bool:
+    """One look at a session whose drives gave no read (`s.waiting`): the reprobe again (release what came up enabled, reboot each silent leg), then
+    whether every leg reads now. True once the session is ready: its open's remaining step (the keeper) is done, the fault the silent legs left is settled by a
+    Stop, and it is drivable with no reopen.
+    False: still waiting (a reboot the G474 does not answer is the drives still without power: the link stays up, it is not a loss)."""
+    w = s.waiting
+    if w is None:
+        return True
+    try:
+        s.reprobe()
+    except NotReady as e:
+        s.waiting = Waiting(list(e.legs), str(e), w.finish)
+        return False
+    st = s.machine.status()
+    with s.runner.lock:
+        why = missing(st, s.host.enc, s.machine.lost)
+    if why:
+        s.waiting = Waiting(w.legs, "; ".join(why), w.finish)
+        return False
+    if (
+        st.state == "fault"
+    ):  # the G474 keeps the fault of the legs that gave no reply after they read again: only a Stop clears it (it settles to stopped: fw_stop_settle,
+        s.machine.power(
+            "stop"
+        )  # #276; a trip or a boot failure stays a fault). Brake and hold is never the wrong thing to ask. Enable, Release and Clear follow from stopped.
+    if s.keeper is not None:  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
+        s._start_keeper(*w.finish)
+    s.waiting = None
+    s.log.add("drives_ready", legs=w.legs)
+    jsonlog.event(_log, logging.INFO, "drives_ready", f"the motor power is back: every leg reads, the machine is drivable (it was waiting on legs {w.legs})")
+    return True

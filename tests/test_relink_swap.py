@@ -99,7 +99,7 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
     log: list = []
     fresh = Fake(log)
     entered, proceed, halted, reached = threading.Event(), threading.Event(), threading.Event(), threading.Event()
-    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening: fresh))
+    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: fresh))
     real_adopt = RealLive.adopt
 
     def paused_adopt(self, session, spec, token=None):
@@ -143,7 +143,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))  # the frames run: the demote would start its relink
     live.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     opened: list = []
-    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening: opened.append(spec)))
+    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: opened.append(spec)))
     real_relink = relink_mod.Relink
     made: list = []
     started: list = []
@@ -187,7 +187,7 @@ def test_a_stop_during_the_claim_opens_nothing_and_the_claim_goes(monkeypatch):
     live = make_live()
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     opened: list = []
-    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening: opened.append(spec)))
+    monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: opened.append(spec)))
     real_claim = CalStore.claim_serial
 
     def claim_then_halt(self, device, label):
@@ -207,7 +207,7 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(monkeypa
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     fresh = Fake(log)
 
-    def open_then_halt(cls, spec, opening):
+    def open_then_halt(cls, spec, opening, twin=None):
         relink.request_stop()  # stop() arrives during the open: the session it returns is closed, not adopted
         return fresh
 

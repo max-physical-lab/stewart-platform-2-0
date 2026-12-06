@@ -1,15 +1,14 @@
-"""The retry of a served machine that was absent when the hub started: the device is looked for again, and when it is there its
-session is opened and the hub's live session takes it over (RealLive.adopt).
+"""The retry of a served machine that was absent when the hub started (or went absent: an unplugged cable, an emulator opened again): the device is
+looked for again, and when it is there its session is opened and the hub's live session takes it over (RealLive.adopt).
 
-Two paces (#398, `Pace`), by what a try spent. A look is free: a port list, a port another process holds or whose node is gone (the open
-failed before any pipe existed: PortOpenError), a refused gate. Looks are made every LOOK (1 s): a dedicated local device is not a shared
-resource to back off from, and a replug is seen within a second. A full open is expensive: a G474 that is there but whose drives give no read
-(motor power off) or do not answer costs ~17 s of reprobe that power-cycles the six drives, a raw link file and the twin it plans with.
-Full opens are spaced by a gap that doubles with each expensive failure up to SLOW_CAP (300 s), whatever cheap failures come between:
-at most ~5 % of the hub's time and a dozen opens an hour, against one every ~22 s (12-06: an idle REAL hub with motor power off filled
-felix's memory overnight). An emulator still starting (`restarting`, its first RESTART_TRIES tries) is paced as a look. An open that
-fails for a reason none of these names (a bug, a stale asset) is logged with its traceback and paced as a full open: the relink goes
-on (#403: it once ended the thread, the hub absent for good). A try that fails keeps its reason (host/machine/absent.py: the frames say it, with when the next try is)."""
+Paced by what a try spent (`Pace`). A try that fails before any pipe exists costs nothing: no USB device with the serial, a port another process holds
+or whose node is gone (PortOpenError), a refused gate. A try that opened the link and failed (the G474 sent no status) spent its handshake. The next
+try waits max(LOOK, what that one spent): at most half the thread's time, and a replug is seen within a second. A dedicated local device is not a
+shared resource to back off from, so nothing grows with the number of failures. What the G474 does with the motor power off is not a failure of a
+try at all: the session opens connected and waits for its drives (host/served/realpowerup.py), so the cost that once forced a 300 s gap (#398: each
+try built the twin and a whole session) is neither paid per try nor per wait. An open that fails for a reason none of these names (a bug, a stale
+asset) is logged with its traceback and backs off exponentially to BUG_CAP: the relink goes on (#403: it once ended the thread, the hub absent
+for good). A try that fails keeps its reason (host/machine/absent.py: the frames say it, with when the next try is)."""
 
 from __future__ import annotations
 
@@ -22,52 +21,43 @@ from host.machine.absent import AbsentMachine
 from core import owner
 from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError, PortOpenError
-from ..session.ready import NotReady
 from .realsession import Session
 
 _LOG = logging.getLogger("host.served.relink")
 
-LOOK = 1.0  # s: between looks (free tries: no device, a held port, a refused gate), and before the first try
-SLOW_CAP = 300.0  # s: the longest gap between full opens that failed expensively (EXPENSIVE)
-EXPENSIVE = frozenset({"unread", "no_answer"})  # the causes whose try opened the whole session (the link, the reprobe, the twin)
-RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries (paced as looks), then says why it fails
+LOOK = 1.0  # s: the least wait between tries, and before the first one
+BUG_CAP = 60.0  # s: the longest wait after a failure the relink does not name (it logs a traceback each time)
+RESTART_TRIES = 4  # a machine opened again on purpose (`restarting`) stays so for its first tries, then says why it fails
 
 
 class Pace:
-    """When the relink tries next (seconds on time.monotonic's clock; pure: the loop passes `now`)."""
+    """How long the relink waits after a failed try (pure: the loop passes what the try spent, in seconds)."""
 
     def __init__(self) -> None:
-        self.gap = 0.0  # the gap after the last expensive failure (0: none yet)
-        self.open_at = 0.0  # no full open before this
+        self.bug = 0.0  # the wait after the last failure the relink does not name (0: none since a named one)
 
-    def until_open(self, now: float) -> float:
-        """0 when a full open may start now, else how long until it may."""
-        return max(0.0, self.open_at - now)
-
-    def failed(self, costly: bool, now: float) -> float:
-        """A try failed at `now` (`costly`: it opened the whole session) -> the wait before the next try."""
-        if costly:
-            self.gap = LOOK if self.gap == 0 else min(self.gap * 2, SLOW_CAP)
-            self.open_at = now + self.gap
-            return self.gap
-        return LOOK
+    def failed(self, spent: float, named: bool) -> float:
+        """A try spent `spent` s and failed (`named`: for a reason the relink knows) -> the wait before the next try."""
+        if named:
+            self.bug = 0.0
+            return max(LOOK, spent)
+        self.bug = LOOK if self.bug == 0 else min(self.bug * 2, BUG_CAP)
+        return max(self.bug, spent)
 
 
-def cause_of(e: BaseException) -> tuple[str, list[int]]:
-    """An open's failure -> (cause, the legs that give no read: only for `unread`)."""
+def cause_of(e: BaseException) -> str:
+    """An open's failure -> its cause (host/machine/absent.py CAUSES)."""
     if isinstance(e, machsel.NoDevice):
-        return "no_board", []
+        return "no_board"
     if isinstance(e, (owner.Owned, Conflict)) or (isinstance(e, PortOpenError) and e.busy):
-        return "port_held", []
+        return "port_held"
     if isinstance(e, PortOpenError):  # (no pipe was made: the node is gone, or refuses us)
-        return ("no_board" if e.gone else "refused"), []
+        return "no_board" if e.gone else "refused"
     if isinstance(e, machsel.MachineRefused):
-        return "refused", []
-    if isinstance(e, NotReady) and e.link is None and e.legs:
-        return "unread", list(e.legs)
+        return "refused"
     if isinstance(e, LinkError):
-        return "no_answer", []
-    return "refused", []
+        return "no_answer"
+    return "refused"
 
 
 class Relink:
@@ -110,11 +100,10 @@ class Relink:
         while not self.halt.wait(wait):
             self.tries += 1
             token = None
+            began = time.monotonic()
             try:
                 self.live.retry_pending_release()  # a release that stayed pending goes first (its marker and note are this hub's stale claim)
                 spec = machsel.resolve(self.spec)
-                if (wait := pace.until_open(time.monotonic())) > 0:  # there, but its last full open failed too recently (`Pace`)
-                    continue
                 # the same order as realbuild.build: the port is claimed under the calibration store's lock before the gate reads the calibration.
                 # A try with no device claims nothing (resolve raises first). A try that claims and then fails its open releases the claim, so the
                 # note names the port's holder only while a session of this hub is open on it.
@@ -124,14 +113,14 @@ class Relink:
                     self._let_go(token)
                     return
                 try:
-                    session = Session.opened(spec, self.live.opening)
+                    session = Session.opened(spec, self.live.opening, self.live.twin)
                 except BaseException:
                     self._let_go(token)
                     raise
             except Exception as e:  # noqa: BLE001 -- every failure of a try is the relink's to report and pace: one that escapes ends the thread (#403)
                 if self.halt.is_set():  # stopped while it tried: the hub's session is no longer this relink's to mark
                     return
-                wait = self._failed(e, pace)
+                wait = self._failed(e, pace, time.monotonic() - began)
                 continue
             try:
                 self._adopt(session, spec, token)
@@ -139,23 +128,20 @@ class Relink:
                 if self.halt.is_set() or self.live.session is session:  # stopped, or adopted (the session is RealLive's now): done
                     _LOG.exception("relink: the adoption failed after stop() or after the session was installed: the relink ends")
                     return
-                wait = self._failed(e, pace)
+                wait = self._failed(e, pace, time.monotonic() - began)
                 continue
             return
 
-    def _failed(self, e: Exception, pace: Pace) -> float:
-        """A try's failure: the absent machine says why and when the next try is -> the wait. One the relink does not name (#403) is logged
-        with its traceback and paced as a full open's."""
+    def _failed(self, e: Exception, pace: Pace, spent: float) -> float:
+        """A try's failure after `spent` s: the absent machine says why and when the next try is -> the wait. One the relink does not name (#403) is
+        logged with its traceback and backs off."""
         m = self.live.session.machine
-        cause, legs = cause_of(e)
         named = isinstance(e, (machsel.MachineRefused, LinkError, owner.Owned, Conflict))  # (NoDevice is a MachineRefused: not there yet)
         if not named:
-            _LOG.exception("relink: the open failed for a reason the relink does not name; next try paced as a full open's")
+            _LOG.exception("relink: the open failed for a reason the relink does not name; next try backs off")
         restarting = m.cause == "restarting" and self.tries <= RESTART_TRIES  # an emulator still starting: its failed tries are its start
-        now = time.monotonic()
-        wait = pace.failed((cause in EXPENSIVE or not named) and not restarting, now)
-        nxt = max(wait, pace.until_open(now)) if cause != "no_board" else wait  # (a device there waits out the gap; one not there is looked for)
-        m.update(f"{e} (next try in {nxt:.0f} s)", "restarting" if restarting else cause, legs)
+        wait = pace.failed(spent, named)
+        m.update(f"{e} (next try in {wait:.0f} s)", "restarting" if restarting else cause_of(e))
         return wait
 
     def _adopt(self, session, spec: machsel.MachineSpec, token) -> None:

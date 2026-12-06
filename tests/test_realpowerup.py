@@ -1,0 +1,167 @@
+"""A connected G474 whose drives give no read (the 24 V motor power is off) waits and recovers by itself (12-07): host/served/realreprobe.py `power_step`,
+host/served/realpowerup.py `Powerup`, the refusals while it waits (host/served/realsession.py), and a reboot the G474 does not answer (host/machine/
+realmachine.py: no link loss). Fakes only; the whole stack with the emulated G474 is tests/test_realpowerup_emu.py."""
+
+from __future__ import annotations
+
+import threading
+from types import SimpleNamespace
+from typing import Any, cast
+
+import numpy as np
+import pytest
+
+from host.base.refused import Refused
+from host.link.calmodel import IDENTITY
+from host.link.linkio import Clock, EventLog, Unanswered
+from host.link.wiremsg import Status
+from host.machine.realmachine import RealMachine
+from host.served import realpowerup
+from host.served.realpowerup import Powerup
+from host.served.realreprobe import Waiting, power_step
+from host.served.realsession import Session
+from host.session.ready import NotReady
+from tests.fake_g474 import FakeG474
+from tests.waiting import holds_within
+
+NAN = float("nan")
+LEGS = list(range(6))
+
+
+def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool = True, enc: Any = "enc") -> Any:
+    """A session stand-in for power_step: `reprobe` is what the reprobe does; the status is what the legs read after it."""
+    started: list = []
+    log: list = []
+    sent: list = []
+    st = st or Status(np.zeros(6), np.zeros(6), state="off", drives=("off",) * 6, fault=None)
+    host = SimpleNamespace(enc=SimpleNamespace(qd=np.zeros(6)) if enc else None)
+    s = SimpleNamespace(
+        waiting=waiting,
+        reprobe=reprobe,
+        machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action)),
+        host=host,
+        runner=SimpleNamespace(lock=threading.RLock()),
+        keeper=object() if keeper else None,
+        _start_keeper=lambda *a: started.append(a),
+        log=SimpleNamespace(add=lambda kind, **kw: log.append((kind, kw))),
+        started=started,
+        sent=sent,
+        logged=log,
+    )
+    return s
+
+
+FINISH = ("calib", 7, False)
+
+
+def test_a_look_at_drives_that_still_give_no_read_keeps_the_session_waiting():
+    def reprobe():
+        raise NotReady("power reboot: no reply to command 3; legs [0, 1, 2, 3, 4, 5] give no read", LEGS)
+
+    s = _s(Waiting(LEGS, "first", FINISH), reprobe)
+    assert power_step(s) is False
+    assert s.waiting is not None and s.waiting.legs == LEGS and "no reply to command 3" in s.waiting.why and s.started == []  # (the keeper waits for the reads)
+
+
+def test_the_look_that_finds_every_leg_reading_finishes_the_open():
+    s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS)
+    assert power_step(s) is True
+    assert s.waiting is None and s.started == [FINISH] and [k for k, _ in s.logged] == ["drives_ready"]  # (the keeper: what the open did after ready)
+
+
+def test_the_fault_the_silent_legs_left_is_settled_by_a_stop_and_another_fault_state_is_not_touched():
+    fault = Status(np.zeros(6), np.zeros(6), state="fault", drives=("off",) * 6, fault="legs [0]: no reply 3× 150 ms (§6)")
+    s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS, fault)
+    assert power_step(s) is True and s.sent == ["stop"] and s.started == [FINISH]
+    s = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS)  # (off: nothing to settle)
+    assert power_step(s) is True and s.sent == []
+
+
+def test_a_leg_that_still_reads_nothing_after_its_reboot_keeps_waiting_and_says_which():
+    st = Status(np.zeros(6), np.array([0, 0, NAN, 0, 0, 0.0]), state="off", drives=("off",) * 6, fault=None)
+    s = _s(Waiting(LEGS, "first", FINISH), lambda: [2], st)
+    assert power_step(s) is False and s.waiting is not None and "legs [2]" in s.waiting.why and s.started == []
+
+
+def test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done():
+    s = _s(None, lambda: pytest.fail("a ready session is not reprobed"))
+    assert power_step(s) is True and s.started == []
+
+
+def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look_once(caplog):
+    waiting = Waiting(LEGS, "first", FINISH)
+    s = SimpleNamespace(waiting=waiting, power_step=lambda: (_ for _ in ()).throw(RuntimeError("the link went down meanwhile")))
+    live = SimpleNamespace(snapshot=lambda: (s, None))
+    p = Powerup(cast(Any, live), period=0.01)
+    assert [p.look() for _ in range(5)] == [False] * 5
+    assert caplog.text.count("a look failed") == 1  # (the same reason is said once, not each period)
+    s.waiting = None  # the drives came: nothing to look at
+    assert p.look() is False
+    s.waiting, s.power_step = waiting, lambda: True
+    assert p.look() is True
+
+
+def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
+    seen: list[int] = []
+    s = SimpleNamespace(waiting=object(), power_step=lambda: seen.append(1) or False)
+    p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))), period=0.01)
+    p.start()
+    try:
+        assert holds_within(lambda: len(seen) >= 3)
+    finally:
+        p.stop()
+    assert not p.is_alive() and realpowerup.PERIOD <= 1.0  # (a look about each second at most: an unanswered reboot costs the G474's 0.5 s)
+
+
+def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not():
+    s = SimpleNamespace(waiting=Waiting(LEGS, "x", FINISH))
+    s._refuse_while_waiting = lambda action: Session._refuse_while_waiting(cast(Any, s), action)
+    for action in ("enable", "release", "clear", "reboot"):
+        with pytest.raises(Refused, match="no encoder read") as e:
+            Session.power_rules(cast(Any, s), action)
+        assert e.value.code == "no_motor_power"
+    with pytest.raises(Refused) as e:
+        Session.require_on(cast(Any, s))
+    assert e.value.code == "no_motor_power"
+    Session.power_rules(cast(Any, s), "stop")  # (never refused: the rules read nothing for a stop)
+
+
+@pytest.fixture
+def fake():
+    g = FakeG474()
+    yield g
+    g.close()
+
+
+def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_enable_is(fake):
+    """A leg whose drive has no power does not answer a reboot; the link is fine (STATUS flows), and the host asks again each period. Any other
+    power command nobody answers still drops the link (the G474 does not hear us)."""
+    clock = Clock()
+    m = RealMachine(fake.connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=3.0).open()
+    try:
+        fake.deaf = True
+        for n in range(1, 4):
+            with pytest.raises(Unanswered):
+                m.power("reboot", 2)
+            assert m.link.lost is None and m._silent_reboots == n  # (up: the next period asks again)
+        said = [e for e in m.log.events() if e["kind"] == "no_reply"]
+        assert [e["times"] for e in said] == [1, 2]  # (the 1st and the 2nd, not every one: the event ring is 5000 events)
+        with pytest.raises(Unanswered):
+            m.power("enable")
+        assert holds_within(lambda: m.link.lost is not None)  # (an enable that nobody answered: the link is declared lost)
+    finally:
+        m.close()
+
+
+def test_a_reboot_that_is_answered_clears_the_count(fake):
+    clock = Clock()
+    m = RealMachine(fake.connect, IDENTITY, clock, EventLog(clock=clock), link_timeout=3.0).open()
+    try:
+        fake.deaf = True
+        with pytest.raises(Unanswered):
+            m.power("reboot", 0)
+        fake.deaf = False
+        m.power("reboot", 0)
+        assert m._silent_reboots == 0 and fake.reboots == [0]
+    finally:
+        m.close()

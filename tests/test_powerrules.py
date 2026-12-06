@@ -46,6 +46,12 @@ def test_each_rule_has_its_code():
     assert code("reboot", v(state="off"), leg=2) == "ok"
 
 
+def test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out():
+    silent = (0, 1, 2, 3, 4, 5)
+    assert code("enable", v(state="off", qok=0, unread=silent)) == "no_motor_power"  # (before the position: nothing to judge without reads)
+    assert code("reboot", v(state="fault", unread=silent), leg=2) == "ok"  # (the way out is not refused)
+
+
 def test_release_is_not_guarded_on_the_pose():
     """2.0's 16:1 gearbox holds a released plate by its friction (user, 12-01): a release is taken whatever the pose, known or not, tilted
     or not, on either rig; only the state (and the firmware's at-rest rule, `moving`) refuses it."""

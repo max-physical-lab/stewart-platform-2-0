@@ -24,7 +24,7 @@ def fakes(tmp_path, monkeypatch):
     monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(realbuild, "rig_of", lambda: {})
     monkeypatch.setattr(realbuild.realwarm, "models", lambda rig, rate: None)
-    monkeypatch.setattr(realbuild, "absent", lambda spec, opening, emit, lease, e: ("absent", spec, str(e)))
+    monkeypatch.setattr(realbuild, "absent", lambda spec, opening, emit, lease, e, twin=None: ("absent", spec, str(e)))
 
 
 def _opens_with(monkeypatch, err):

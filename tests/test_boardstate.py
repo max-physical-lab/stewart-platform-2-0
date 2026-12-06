@@ -19,8 +19,6 @@ CASES = [
     ("refused", Facts(absent="refused")),
     ("restarting", Facts(absent="restarting")),
     ("no_answer", Facts(absent="no_answer")),
-    ("no_motor_power", Facts(absent="unread", unread=(0, 1, 2, 3, 4, 5))),
-    ("legs_unread", Facts(absent="unread", unread=(2, 4))),
     ("link_down", Facts(link_lost="silent", state="fault", fault="no reply")),
     ("booting", Facts(state="booting", pose_lost="no reads yet")),
     ("fault", Facts(state="fault", fault="leg 3 tripped", held="turn_doubt: x")),
@@ -70,26 +68,24 @@ def test_the_states_are_in_layer_order():
 
 
 def test_the_frame_block_names_its_legs_and_why():
-    b = classify(Facts(absent="unread", absent_why="not ready after 15 s", unread=(2, 4)))
-    assert b == {"state": "legs_unread", "why": "not ready after 15 s", "legs": [2, 4]}
+    b = classify(Facts(state="off", fault="legs [2, 4] give no read", unread=(2, 4)))
+    assert b["state"] == "legs_unread" and b["legs"] == [2, 4]
     assert classify(Facts(state="off", qok=0b111011))["legs"] == [2]
     assert classify(Facts(state="on", mode="move")) == {"state": "running", "why": "move", "legs": []}
 
 
 def test_an_open_failure_is_sorted_into_its_cause():
-    assert cause_of(machsel.NoDevice("no USB device")) == ("no_board", [])
-    assert cause_of(owner.Owned("held by pid 7")) == ("port_held", [])
-    assert cause_of(Conflict("the lock stayed taken", "locked")) == ("port_held", [])
-    assert cause_of(machsel.MachineRefused("calibration gate")) == ("refused", [])
-    assert cause_of(NotReady("not ready", [0, 1, 2, 3, 4, 5])) == ("unread", [0, 1, 2, 3, 4, 5])
-    assert cause_of(NotReady("not ready", [0, 1, 2, 3, 4, 5], link="silent")) == ("no_answer", [])
-    assert cause_of(LinkError("no status")) == ("no_answer", [])
-    assert cause_of(PortOpenError("locked", busy=True)) == ("port_held", [])
-    assert cause_of(PortOpenError("no such file", gone=True)) == ("no_board", [])
-    assert cause_of(PortOpenError("permission denied")) == ("refused", [])
+    assert cause_of(machsel.NoDevice("no USB device")) == "no_board"
+    assert cause_of(owner.Owned("held by pid 7")) == "port_held"
+    assert cause_of(Conflict("the lock stayed taken", "locked")) == "port_held"
+    assert cause_of(machsel.MachineRefused("calibration gate")) == "refused"
+    assert cause_of(NotReady("not ready", [0, 1, 2, 3, 4, 5], link="silent")) == "no_answer"
+    assert cause_of(LinkError("no status")) == "no_answer"
+    assert cause_of(PortOpenError("locked", busy=True)) == "port_held"
+    assert cause_of(PortOpenError("no such file", gone=True)) == "no_board"
+    assert cause_of(PortOpenError("permission denied")) == "refused"
     m = AbsentMachine("first")
-    e = NotReady("motor power off", [0, 1, 2, 3, 4, 5])
-    m.update(str(e), *cause_of(e))
-    assert (m.cause, m.legs, m.why) == ("unread", [0, 1, 2, 3, 4, 5], "motor power off")
-    assert m.reason() == ("unread", "motor power off", (0, 1, 2, 3, 4, 5))
-    assert set(CAUSES) == {"no_board", "port_held", "refused", "no_answer", "unread", "restarting"}
+    m.update("the G474 sent nothing", cause_of(LinkError("x")))
+    assert (m.cause, m.why) == ("no_answer", "the G474 sent nothing")
+    assert m.reason() == ("no_answer", "the G474 sent nothing")
+    assert set(CAUSES) == {"no_board", "port_held", "refused", "no_answer", "restarting"}

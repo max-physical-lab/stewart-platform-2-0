@@ -19,10 +19,10 @@ from host.machine.realmachine import DiagRefused
 #   no_board   no USB device with the G474's serial is plugged in (machsel.NoDevice; the port went: Unplug)
 #   port_held  another process holds the port, or the calibration's lock stayed taken (owner.Owned, CalStore Conflict)
 #   refused    the host refuses this machine (machsel.MachineRefused: the calibration gate, the firmware's identity)
-#   no_answer  the port opened but the G474 gave no status (a LinkError that is not NotReady, or NotReady with the link down)
-#   unread     the G474 answers but legs give no valid encoder read (host/session/ready.py NotReady: `legs`)
+#   no_answer  the port opened but the G474 gave no status (a LinkError, a NotReady with the link down)
+# (a G474 that answers while its drives give no read is not absent: its session is open, host/served/realpowerup.py)
 #   restarting the hub opens the machine again on purpose (an emulator restarted: host/emu/emureset.py)
-CAUSES = ("no_board", "port_held", "refused", "no_answer", "unread", "restarting")
+CAUSES = ("no_board", "port_held", "refused", "no_answer", "restarting")
 
 
 class AbsentMachine:
@@ -39,8 +39,8 @@ class AbsentMachine:
     expect = 0
     reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
 
-    def __init__(self, why: str, cause: str = "no_board", legs: list[int] | None = None):
-        self.update(why, cause, legs)
+    def __init__(self, why: str, cause: str = "no_board"):
+        self.update(why, cause)
         self.lost = f"no device: {why}"
         self.stats: dict = {
             "sent": 0,
@@ -56,13 +56,13 @@ class AbsentMachine:
             "raw_dropped": 0,
         }
 
-    def update(self, why: str, cause: str = "no_board", legs: list[int] | None = None) -> None:
-        """The reason the device is still not here (a retry's last word: host/served/relink.py), its cause (CAUSES) and unread legs."""
-        self.why, self.cause, self.legs, self.lost = why, cause, list(legs or []), f"no device: {why}"
-        self._reason = (cause, why, tuple(self.legs))
+    def update(self, why: str, cause: str = "no_board") -> None:
+        """The reason the device is still not here (a retry's last word: host/served/relink.py) and its cause (CAUSES)."""
+        self.why, self.cause, self.lost = why, cause, f"no device: {why}"
+        self._reason = (cause, why)
 
-    def reason(self) -> tuple[str, str, tuple[int, ...]]:
-        """(cause, why, legs) as one read (the frames' thread reads while the relink writes: one tuple, never a torn mix)."""
+    def reason(self) -> tuple[str, str]:
+        """(cause, why) as one read (the frames' thread reads while the relink writes: one tuple, never a torn mix)."""
         return self._reason
 
     def status(self) -> Status:

@@ -130,6 +130,18 @@ def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
                 pass
 
 
+def _child_args(ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered) -> list[str]:
+    """The emulator child's command line (`launch`'s arguments, as its own flags)."""
+    cmd = [sys.executable, "-m", "host.emu.emulator", "--ball", ball, "--seed", str(seed), "--timescale", str(timescale), "--plant", plant]
+    cmd += ["--clock", clock] if clock else []
+    cmd += ["--booted"] if booted else []
+    cmd += ["--unpowered"] if unpowered else []
+    cmd += [] if addr is None else ["--addr", ",".join(str(x) for x in addr)]
+    if camera_fd is not None:
+        cmd += ["--camera-fd", str(camera_fd)] + (["--camera-truth"] if camera_truth else []) + (["--camera-marks"] if camera_marks else [])
+    return cmd
+
+
 def launch(
     ball: str = "golf",
     seed: int = 0,
@@ -141,6 +153,7 @@ def launch(
     camera_marks: bool = False,
     clock: str | None = None,
     addr: list | None = None,
+    unpowered: bool = False,
 ) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
@@ -149,28 +162,9 @@ def launch(
         None if clock is not None else Clock(timescale, path=shared_clock())
     )  # no host clock: this process makes the child's, so the caller's time is the emulator's
     clock = clock if owned is None else owned.path
-    cmd = [
-        sys.executable,
-        "-m",
-        "host.emu.emulator",
-        "--ball",
-        ball,
-        "--seed",
-        str(seed),
-        "--timescale",
-        str(timescale),
-        "--plant",
-        plant,
-        *(["--clock", clock] if clock else []),
-    ]
-    addr_arg = [] if addr is None else ["--addr", ",".join(str(x) for x in addr)]
-    cam = (
-        []
-        if camera_fd is None
-        else ["--camera-fd", str(camera_fd), *(["--camera-truth"] if camera_truth else []), *(["--camera-marks"] if camera_marks else [])]
-    )
+    cmd = _child_args(ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered)
     proc = subprocess.Popen(
-        cmd + (["--booted"] if booted else []) + addr_arg + cam,
+        cmd,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
         text=True,

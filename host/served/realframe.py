@@ -166,8 +166,8 @@ def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, 
     """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `m` the session's machine (the one `st` was read
     from: a swap meanwhile is the next frame's), `st` its status, `lost` its link."""
     if absent:
-        cause, why, legs = m.reason()
-        return boardstate.Facts(absent=cause, absent_why=why, unread=legs, host_dead=failed)
+        cause, why = m.reason()
+        return boardstate.Facts(absent=cause, absent_why=why, host_dead=failed)
     return boardstate.Facts(
         host_dead=failed,
         link_lost=lost,
