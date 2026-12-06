@@ -83,7 +83,8 @@ if [ "$signame" = KILL ]; then
 fi
 fatal=$(grep -F '"event": "fatal"' "$seg" 2>/dev/null | tail -n 1)
 if [ "$signame" = KILL ]; then
-  [ -n "$killer" ] || basis=$(printf '%s\n' "$fatal" | jq -r '.msg // empty' 2>/dev/null)
+  # (only from this run's own segment: without a record of where it began, the log's fatal line may be an earlier instance's, #397)
+  [ -n "$killer" ] || [ -z "$from" ] || basis=$(printf '%s\n' "$fatal" | jq -r '.msg // empty' 2>/dev/null)
   [ -n "$basis" ] || basis="$svc killed by signal $signame: ${killer:-sender unknown}"
 fi
 # the basis of any other exit, most specific first: the fatal line's message; the last exception line of a traceback (a JSON record's

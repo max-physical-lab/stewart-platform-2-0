@@ -314,9 +314,10 @@ def test_a_kill_by_jetsam_is_named_by_the_report_that_names_the_pid(world):
 
 def test_a_jetsam_report_from_before_the_run_or_for_another_pid_names_nothing(world):
     log = world["state"] / "logs" / "real.err.log"
+    before = log.stat().st_size  # (the fixture's fatal line is an earlier instance's)
     with log.open("a") as f:  # (this run logged only an ERROR record: not why it was killed)
         f.write('{"level": "ERROR", "msg": "reprobe: legs [0]: no reply"}\n')
-    run_record(world, start=int(time.time()) - 5, **{"from": log.stat().st_size - 60, "pid": 4242})
+    run_record(world, start=int(time.time()) - 5, **{"from": before, "pid": 4242})
     jetsam(world, "JetsamEvent-old.ips", 4242, age_s=3600)  # an earlier run's kill: written before this one started
     jetsam(world, "JetsamEvent-other.ips", 999)  # this run's time, someone else's pid
     report(world, status=137)
@@ -379,3 +380,11 @@ def test_a_status_above_128_that_names_no_signal_is_an_exit_status(world):
     report(world, status=200)
     text = reports(world)[0].read_text()
     assert "the basis with its numbers taken out: `real exit #`" in text and "signal" not in text.split("Fatal line")[0], text
+
+
+@pytest.mark.parametrize("record", [None, {"start": 1, "pid": 4242}])  # no record (a hand run); a record without where the run began
+def test_a_kill_without_this_runs_segment_never_takes_a_fatal_line_from_the_log(world, record):
+    if record is not None:
+        run_record(world, **record)
+    report(world, status=137)
+    assert "the basis with its numbers taken out: `real killed by signal KILL: sender unknown`" in reports(world)[0].read_text()
