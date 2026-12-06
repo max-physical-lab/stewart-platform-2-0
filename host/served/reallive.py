@@ -38,8 +38,8 @@ from core import paths
 from host import jsonlog
 from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realscripts, realsessionrec
 from host.machine.absent import AbsentMachine
-from ..cal.calstore import CalStore, Conflict
 from ..link.linkio import LinkError
+from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
 from .realsession import Session
@@ -54,7 +54,6 @@ if TYPE_CHECKING:
 
 FRAME_FAILS = 12  # frames that fail in a row before the session is given up (fatal)
 WATCH_HZ = 20  # the watchdog (`watchdog`) looks this many times a second
-RELEASE_WAIT = 0.5  # s: a port release waits this long for the calibration store's lock; past it the release stays pending (RealLive.release_claim)
 FATAL_EXIT: Callable[[], None] | None = None  # the server's (host/server.py main): after a fatal session closed, the process exits for launchd
 
 
@@ -74,12 +73,9 @@ class RealLive:
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
         self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
         self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
-        self.recording: realrecord.ServedRecording | None = None  # the tap on the host while a recorded script runs (under runner.lock)
-        self.saving: set[str] = set()  # the recordings whose files the certify worker is writing (realrecord.save_soon): a delete of one waits
-        self.session_rec: realrecord.ServedRecording | None = None  # the session recording `rec start` began, until `rec end` (host/served/realsessionrec.py; under runner.lock)
-        self.trial, self.meter, self.trial_sig = None, None, "none"  # a real trial (`start_trial`), under runner.lock
-        self.trial_mark: Any = None  # the runner's mark at the trial's start
-        self.hold_tap = None  # a level hold's per-tick record (host/session/holdtap.py), under runner.lock
+        self.recs = RecordingState()  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
+        self.trials = TrialState()  # active trial, meter, hold_tap, and trial-finish threads (host/served/livestate.py)
+        self.port = PortClaimState(RELEASE_WAIT)  # serial_token, pending_release, pending_stop (host/served/livestate.py)
         self.stage_max: str | None = None  # --stage-max: the furthest stage this deploy opens; None: none (realmodes.start refuses)
         self.gate, self.still, self.fatal = RealGate(watched=False), None, False
         self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
@@ -101,8 +97,6 @@ class RealLive:
         self.companions: list = []  # objects with start()/stop(): the session's own threads are these classes'; stopped before the drives are told stop
         self._stop, self._wake = threading.Event(), threading.Event()
         self._stopped_here: set = set()  # a Stop runs on its own thread while still waiting in the inbox (ids): the command thread skips them
-        self._finishers: list[threading.Thread] = []  # the trial-finish threads (hold): joined, bounded, at the shutdown (FINISH_JOIN_S)
-        self._finish_lock, self._finish_closed = threading.Lock(), False  # the list's lock; closed by the shutdown (realmodes.close_finishers)
         self._closing, self._closed = threading.Lock(), False
         self.end = SessionEnd(self, lambda: FATAL_EXIT)  # the session's end (realend.py): its thread guard, fatal end and shutdown
         self.stops = StopAdmission(
@@ -113,13 +107,9 @@ class RealLive:
             cancel=self.end.cancel_jobs,
         )
         # `swap` serialises the session's swap (demote, adopt, the shutdown) with a relink's halt check and adoption; a join is never made while
-        # it is held. `serial_token`: the port claim (CalStore.claim_serial) the current session was opened under; None: no port.
-        # `pending_release`: claims whose release the store refused (release_claim); retried before each try and at the shutdown. A refusal never
-        # escapes those calls (a raise there would end the Unplug thread, and the hub would stay absent).
+        # it is held. Port claim state (`serial_token`, `pending_release`, `pending_stop`) lives in `self.port`.
         self.stops.bind(session)  # the trim's freeze is the machine's: every session it opens reads the same cell (round 12 #145)
-        self.swap, self.serial_token, self.pending_release = threading.Lock(), None, []
-        self._pending_lock, self._retry_lock = threading.Lock(), threading.Lock()  # the list; one retry at a time (relink tries and the shutdown)
-        self.pending_stop: list[str] = []  # the companions still running at the shutdown (end.shutdown): the port claim is kept while they run
+        self.swap = threading.Lock()
         self._cmd = _CommandEpoch()  # the epoch of the command this thread runs (`run_command`)
         self._finishing: Any = None  # the page that left while its certified move or script ran on to its end (logged once), or None
         self.thread = threading.Thread(target=self.end.guarded(self._frames, "frame"), name="real-frames", daemon=True)  # alive as this is
@@ -223,37 +213,26 @@ class RealLive:
         return pending
 
     def _let_go_port(self) -> None:
-        """The session's port claim goes (its marker and note). Never raises (see release_claim)."""
-        token, self.serial_token = self.serial_token, None
-        if token is not None:
-            self.release_claim(token)
+        self.port.let_go(self.release_claim)
 
     def release_claim(self, token: str) -> None:
-        """Lets one port claim go. A store refusal (Conflict: the lock stayed taken for RELEASE_WAIT) or an OSError on the marker keeps the
-        claim in `pending_release`, and retry_pending_release takes it up. Those two never escape; any other exception is a bug and propagates."""
-        try:
-            CalStore(lock_timeout=RELEASE_WAIT).release_serial(token)
-        except (Conflict, OSError) as e:
-            self._keep_pending(token, e)
-
-    def _keep_pending(self, token: str, e: Exception) -> None:
-        """Keeps a refused release for the next retry. Each growth prints the count: a claim is made once per adoption, so a count that keeps
-        climbing means the store refuses for long, which is the thing to look at."""
-        with self._pending_lock:
-            self.pending_release.append(token)
-            n = len(self.pending_release)
-        jsonlog.event(_LOG, logging.WARNING, "release_pending", f"serial: the port's release is pending ({type(e).__name__}: {e}); {n} pending; the next try or the shutdown retries them", pending=n)
+        self.port.release_claim(token)
 
     def retry_pending_release(self) -> None:
-        """Retries the pending releases, once each, one retry at a time (an old relink's retry, still running after its join timed out, can run
-        beside the shutdown's). A token leaves the list before its attempt, so none is released twice; a refused attempt puts it back. Store
-        refusals never escape (see release_claim)."""
-        with self._retry_lock:
-            with self._pending_lock:
-                tokens = list(self.pending_release)
-                self.pending_release.clear()
-            for token in tokens:
-                self.release_claim(token)
+        self.port.retry_pending(self.release_claim)
+
+    # ---- lifecycle-grouped compatibility views (host/served/livestate.py: self.port, self.trials, self.recs) ----
+    serial_token = property(lambda self: self.port.serial_token, lambda self, v: setattr(self.port, "serial_token", v))
+    pending_release = property(lambda self: self.port.pending_release, lambda self, v: setattr(self.port, "pending_release", v))
+    pending_stop = property(lambda self: self.port.pending_stop, lambda self, v: setattr(self.port, "pending_stop", v))
+    trial = property(lambda self: self.trials.trial, lambda self, v: setattr(self.trials, "trial", v))
+    meter = property(lambda self: self.trials.meter, lambda self, v: setattr(self.trials, "meter", v))
+    trial_sig = property(lambda self: self.trials.sig, lambda self, v: setattr(self.trials, "sig", v))
+    trial_mark = property(lambda self: self.trials.mark, lambda self, v: setattr(self.trials, "mark", v))
+    hold_tap = property(lambda self: self.trials.hold_tap, lambda self, v: setattr(self.trials, "hold_tap", v))
+    recording = property(lambda self: self.recs.recording, lambda self, v: setattr(self.recs, "recording", v))
+    saving = property(lambda self: self.recs.saving, lambda self, v: setattr(self.recs, "saving", v))
+    session_rec = property(lambda self: self.recs.session_rec, lambda self, v: setattr(self.recs, "session_rec", v))
 
     def adopt(self, session: Session, spec: machsel.MachineSpec, token: str | None = None) -> None:
         """The device an absent hub waited for is here (host/served/relink.py): its session takes over, with the port claim `token` it was
@@ -301,7 +280,8 @@ class RealLive:
     @property
     def finish_threads(self) -> tuple[threading.Thread, ...]:
         """The trial-finish threads still tracked (a finished one is dropped when the next is started)."""
-        return tuple(self._finishers)
+        with self.trials.finish_lock:
+            return tuple(self.trials.finishers)
 
     @property
     def frames_body(self):

@@ -157,13 +157,21 @@ FINISH_JOIN_S = 1.0  # s: the shutdown waits this long, all together, for trial 
 
 
 def start_finisher(live, fn) -> None:
-    """(reallive.hold) a trial's finish on a thread of its own, tracked in `live._finishers` under `live._finish_lock`: the list is rebuilt
+    """(reallive.hold) a trial's finish on a thread of its own, tracked in `live.trials.finishers` under `finish_lock`: the list is rebuilt
     (finished threads dropped) and the thread started under that one lock. Once the shutdown has closed the list (close_finishers), the finish
     runs on the caller's thread instead: no thread starts after the join (round 9 nit 7)."""
-    with live._finish_lock:
-        if not live._finish_closed:
+    tr = live.trials if hasattr(live, "trials") else None
+    lock = tr.finish_lock if tr is not None else live._finish_lock
+    with lock:
+        closed = tr.finish_closed if tr is not None else live._finish_closed
+        if not closed:
             t = threading.Thread(target=fn, name="trial-finish", daemon=True)
-            live._finishers = [x for x in live._finishers if x.is_alive()] + [t]
+            cur = tr.finishers if tr is not None else live._finishers
+            nxt = [x for x in cur if x.is_alive()] + [t]
+            if tr is not None:
+                tr.finishers = nxt
+            else:
+                live._finishers = nxt
             t.start()
             return
     fn()
@@ -172,7 +180,12 @@ def start_finisher(live, fn) -> None:
 def close_finishers(live) -> list:
     """(the shutdown) closes the finish list and returns the threads it holds: they are joined (join_finishers), and no finish is started
     after this (start_finisher runs it on its caller's thread)."""
-    with live._finish_lock:
+    tr = live.trials if hasattr(live, "trials") else None
+    lock = tr.finish_lock if tr is not None else live._finish_lock
+    with lock:
+        if tr is not None:
+            tr.finish_closed = True
+            return list(tr.finishers)
         live._finish_closed = True
         return list(live._finishers)
 

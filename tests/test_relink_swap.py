@@ -292,7 +292,7 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
             errors.append(e)
 
     monkeypatch.setattr(CalStore, "release_serial", gated)
-    live._retry_lock = cast(Any, SignalLock(reached, "retry-second"))  # (the second retry signals that it is at the lock)
+    live.port.retry_lock = cast(Any, SignalLock(reached, "retry-second"))  # (the second retry signals that it is at the lock)
     first = threading.Thread(target=live.retry_pending_release, name="retry-first")
     first.start()
     assert entered.wait(WAIT)
