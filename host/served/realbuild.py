@@ -109,16 +109,34 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     return live.companions[first:]
 
 
+def adopt_rig(live) -> None:
+    """A session was adopted on the crank-level rig: its Engine is made for it (it holds the session), with the parts that share its judge. The parts a
+    session before it had are stopped and dropped first, so a demote and an adopt again leave one set, started (a companion added after the hub started
+    is never started by `RealLive.start`). The platform rig has nothing per session: its parts live from the hub's start (`companions`)."""
+    old, live.rig_parts = live.rig_parts, []
+    live.end.stop_each(old)
+    live.companions = [c for c in live.companions if c not in old]
+    live.rig_parts = attach(live, live.rig_kind, str(paths.runs_dir()))
+    if live.thread.is_alive():
+        for c in live.rig_parts:
+            c.start()
+
+
 def companions(live, spec: machsel.MachineSpec) -> None:
-    """The hub's own companions: the wait for the motor power (host/served/realpowerup.py), the served rig's parts (`attach`), the unplug watch of a
-    device by serial, the shadow."""
-    live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again
-    attach(live, machsel.rig_kind(), str(paths.runs_dir()))
+    """The hub's own companions, the same whether its first session has a device behind it or not (a session the relink adopts later runs with them):
+    the wait for the motor power, the served rig's parts (`attach`; the crank-level rig's engine is made when a session is adopted: RealLive.adopt),
+    the unplug watch of a device by serial, the shadow."""
+    kind = machsel.rig_kind()
+    live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
+    if live.absent and kind == verbs.CRANK:
+        live.rig_kind = kind  # (its engine is made for a session: adopt_rig)
+    else:
+        live.rig_parts = attach(live, kind, str(paths.runs_dir()))
     if spec.serial is not None:  # a device by serial: a pulled cable is taken down to absent, and looked for again (host/served/relink.py)
         from .relink import Unplug  # lazy: defers numba
 
         live.companions.append(Unplug(live))
-    shadow_attach(live, spec.kind, machsel.rig_kind())  # a companion when SP2_SHADOW=1 (the platform rig only)
+    shadow_attach(live, spec.kind, kind)  # a companion when SP2_SHADOW=1 (the platform rig only)
 
 
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseException, twin: Twin | None = None):
@@ -134,7 +152,7 @@ def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseExce
 
     live = RealLive(Session.absent(str(e), cause_of(e), twin=twin), spec, rig, emit, lease, drive(rig, load()[1]["j0"])["ratio"], opening=opening, twin=twin)
     live.companions.append(Relink(live, spec))
-    live.companions.append(Powerup(live))  # (the session a relink adopts may wait for the motor power)
+    companions(live, spec)
     return live
 
 

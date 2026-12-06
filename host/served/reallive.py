@@ -34,13 +34,12 @@ from hwc.serve.inbox import Inbox
 
 from host.session import machsel
 from host.contract import verbs
-from core import paths
 from host import jsonlog
 from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..link.linkio import LinkError
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
-from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
+from .realbuild import RealGate, adopt_rig, build  # noqa: F401 (build: the server's entry, reallive.build)
 from host.rules.opening import Opening
 from .realsession import Session
 from .realtwin import Twin
@@ -95,6 +94,7 @@ class RealLive:
         self.wall: RealWall | None = (
             None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig
         )
+        self.rig_parts: list = []  # the companions realbuild.attach made (the crank rig's: replaced at each adopt, realbuild.adopt_rig)
         self.vision: VisionCal | None = None  # the vision calibration (host/camera/visioncal.py, host/served/realbuild.py attach)
         self.ready = readypush.ReadyPush(
             None if session is None else session.log
@@ -248,13 +248,12 @@ class RealLive:
         self.stops.bind(session)  # (the freeze outlives the session: round 12 #145)
         old.close(stop=False)
         if self.rig_kind == verbs.CRANK:
-            from .realbuild import attach  # lazy: defers numba
-
-            attach(self, self.rig_kind, str(paths.runs_dir()))  # (the crank rig's engine runs on the session's one tick from attach)
+            adopt_rig(self)  # (the crank rig's engine runs on the session's one tick)
         if not isinstance(
             session.machine, AbsentMachine
         ):  # the device is back: held (nothing moves until a page releases and enables; the opened G474 is stopped too)
             self.hold("the device came back: held until a page releases and enables")
+            threading.Thread(target=self._warm_certify, name="real-warm", daemon=True).start()  # (as start() does for a hub that began with its device)
 
     def stop(self) -> None:
         """Past this nothing of the session runs: threads ended, the tick loop stopped, the drives told stop (braked and holding), the port let go."""
