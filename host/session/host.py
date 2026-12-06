@@ -470,6 +470,16 @@ class Host:
             return None
         return pose - np.asarray(base, float), self.sync.local(t) - self.enc.t
 
+    @property
+    def last_fk(self) -> np.ndarray:
+        """The last FK pose used as the next solve's initial guess."""
+        return self._fk
+
+    @property
+    def last_seen(self) -> dict | None:
+        """The camera's structured lost-pose report from the last lost solve, or None."""
+        return self._seen
+
     def measured(self) -> np.ndarray:
         """The pose the encoders say now (at the last tick)."""
         return self.fk(None if self.enc is None else self.enc.at(self.sync.local(self.t)))

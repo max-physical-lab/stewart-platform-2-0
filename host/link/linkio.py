@@ -144,6 +144,10 @@ class Clock:
     def scale(self) -> float:
         return self._recs.read(0)[3]
 
+    @property
+    def segment_version(self) -> int:
+        return int(self._recs.read(0)[0])
+
     def _segment(self) -> tuple[float, float, float]:
         _, link0, wall0, scale = self._recs.read(0)
         return link0, wall0, scale

@@ -143,10 +143,10 @@ def test_block_is_lost_when_no_answer_for_the_stale_window(monkeypatch):
 @pytest.mark.usefixtures("fake_worker")
 def test_frame_and_hello_carry_the_shadow_or_none(monkeypatch):
     live = fake_live()
-    assert realframe._shadow_block(live) is None and realframe._shadow_hello(live) is None
+    assert realframe.shadow_block(live) is None and realframe.shadow_hello(live) is None
     live.shadow = feed.ShadowFeed(live)
     live.shadow.set(True)
-    assert realframe._shadow_hello(live) == {"on": True}
+    assert realframe.shadow_hello(live) == {"on": True}
     assert block_of(live.shadow)["state"] == "lost"
 
 
@@ -471,7 +471,7 @@ def test_run_thread_does_not_write_stale_error_after_toggle(monkeypatch):
     monkeypatch.setattr(feed, "FEED_HZ", 200.0)
     live = fake_live()
     f = feed.ShadowFeed(live)
-    entered, release, done_exc = threading.Event(), threading.Event(), threading.Event()
+    entered, release, second = threading.Event(), threading.Event(), threading.Event()
     called = {"n": 0}
 
     def failing_tick():
@@ -479,8 +479,8 @@ def test_run_thread_does_not_write_stale_error_after_toggle(monkeypatch):
         if called["n"] == 1:
             entered.set()
             assert release.wait(5.0)
-            done_exc.set()
             raise RuntimeError("stale boom")
+        second.set()
 
     monkeypatch.setattr(f, "tick", failing_tick)
     f.start()
@@ -488,7 +488,6 @@ def test_run_thread_does_not_write_stale_error_after_toggle(monkeypatch):
     f.set(False)
     f.set(True)
     release.set()
-    assert done_exc.wait(5.0)
-    time.sleep(0.02)
+    assert second.wait(5.0)
     assert f.error is None
     f.stop()

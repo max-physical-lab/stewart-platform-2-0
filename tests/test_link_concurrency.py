@@ -211,7 +211,7 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
     tiny.add(linklog.DOWN, b"seed" * 16)
     assert in_first.wait(5.0)
 
-    barrier = threading.Barrier(4)
+    barrier = threading.Barrier(5)
     n_per = 40
     errors: list[BaseException] = []
 
@@ -226,11 +226,12 @@ def test_rawlog_dropped_count_is_exact_under_concurrent_producer_and_writer_drop
     threads = [threading.Thread(target=producer) for _ in range(4)]
     for t in threads:
         t.start()
+    barrier.wait(5.0)
+    # Release write #1 while producers are actively overflowing queued=1 so writer-side OSError drops contend on _count_lock.
+    release_first.set()
     for t in threads:
         t.join(10.0)
         assert not t.is_alive()
-    # Now release write #1: the 1 item waiting in queued=1 triggers write #2 (OSError) and writer-side drop.
-    release_first.set()
     tiny.close()
     assert not errors
     written = sum(1 for _ in linklog.read_raw(tmp_path / "tiny.raw"))

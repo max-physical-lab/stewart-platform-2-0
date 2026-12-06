@@ -145,6 +145,14 @@ class SkipMonitor:
         """The monitor's thread (`_run`)."""
         return self._thread
 
+    @property
+    def worker(self):
+        return self._worker
+
+    @worker.setter
+    def worker(self, value) -> None:
+        self._worker = value
+
     def ended(self) -> bool:
         return not self._thread.is_alive()
 

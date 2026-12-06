@@ -278,6 +278,18 @@ class RealLive:
         self.end.shutdown()
 
     @property
+    def threads(self) -> tuple[threading.Thread, ...]:
+        """The session's own loop threads (frame, command, watchdog)."""
+        return (self.thread, *self._others)
+
+    @property
+    def closed(self) -> bool:
+        return self._closed
+
+    def wake(self) -> None:
+        self._wake.set()
+
+    @property
     def finish_threads(self) -> tuple[threading.Thread, ...]:
         """The trial-finish threads still tracked (a finished one is dropped when the next is started)."""
         with self.trials.finish_lock:

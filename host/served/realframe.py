@@ -76,7 +76,7 @@ def hello(live) -> dict:
             rig=live.rig_kind,
             spec=str(machine_spec),
             device=machine_spec.device,
-            shadow=_shadow_hello(live),
+            shadow=shadow_hello(live),
             calibrated=plantver.hello(None if live.shadow is None else live.shadow.fit),
             ratio=live.ratio,
             home=plant.home.tolist(),
@@ -144,7 +144,7 @@ def frame(live) -> dict:
         power_can=can,
         machine=machine(spec, lost, absent=is_absent),
         board=board,
-        shadow=_shadow_block(live),
+        shadow=shadow_block(live),
         host={
             "t": t,
             "mode": mode,
@@ -165,12 +165,12 @@ def frame(live) -> dict:
     )
 
 
-def _shadow_hello(live) -> dict | None:
+def shadow_hello(live) -> dict | None:
     feed = live.shadow  # (host/shadow/feed.py ShadowFeed; None: no shadow in this session)
     return None if feed is None else feed.hello()
 
 
-def _shadow_block(live) -> dict | None:
+def shadow_block(live) -> dict | None:
     feed = live.shadow
     return None if feed is None else feed.block()
 

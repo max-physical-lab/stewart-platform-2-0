@@ -74,7 +74,6 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
     asked = []
 
     class Reads:
-
         def start(self):
             pass
 
@@ -100,8 +99,7 @@ def test_a_still_pairs_each_frame_with_the_reads_at_its_exposure(monkeypatch):
 
 
 def _live(q=None, state="off", fail: str | None = None, mode="hold"):
-    session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode,
-                              applied=SimpleNamespace(geom=None))
+    session = SimpleNamespace(machine=_Machine(q, state, fail), calib=SimpleNamespace(zero_error=np.zeros(6)), mode=mode, applied=SimpleNamespace(geom=None))
     return SimpleNamespace(session=session, crank=None)
 
 
@@ -164,7 +162,7 @@ def test_a_new_check_replaces_the_pending_skip(tmp_path):
     mon = _monitor(tmp_path, _live(), _Worker(SKIP_LEG2, bad=[2]), apply=True)
     mon.check("off")
     assert mon.pending is not None
-    mon._worker = _Worker([0.0] * 6)  # now every leg is within LIMIT: nothing to pend
+    mon.worker = _Worker([0.0] * 6)  # now every leg is within LIMIT: nothing to pend
     mon.check("off")
     assert mon.pending is None
 
@@ -194,12 +192,13 @@ def test_the_thread_survives_a_status_that_raises(tmp_path):
     mon.start()
     time.sleep(0.5)
     try:
-        assert mon._thread.is_alive()  # the thread survives its own errors
+        assert mon.thread is not None and mon.thread.is_alive()  # the thread survives its own errors
         assert mon.error and "status broke" in mon.error
     finally:
         mon.stop()
-        mon._thread.join(2.0)
-    assert not mon._thread.is_alive()
+        assert mon.thread is not None
+        mon.thread.join(2.0)
+    assert not mon.thread.is_alive()
 
 
 def test_verb_arms_on_a_crank_rig_and_refuses_elsewhere(tmp_path):
@@ -234,7 +233,6 @@ def test_a_common_mode_is_logged_as_global_error_and_never_proposed(tmp_path, mo
     assert mon.pending is None and mon.last is not None and mon.last["action"] == "global_error"
 
 
-
 class _CountingJudge:
     """A judge child that counts its closes (stop() closes only an own one)."""
 
@@ -262,13 +260,14 @@ def _blocking_monitor(tmp_path, entered, hold, worker):
 def test_stop_joins_the_thread_before_its_own_judge_closes(tmp_path):
     entered, hold, seen = threading.Event(), threading.Event(), []
     mon = _blocking_monitor(tmp_path, entered, hold, None)  # no worker given: the monitor's own
+
     class _Own(_CountingJudge):
         def close(self):
-            seen.append(mon._thread.is_alive())
+            seen.append(mon.thread is not None and mon.thread.is_alive())
             super().close()
 
     own = _Own()
-    mon._worker = own
+    mon.worker = own
     mon.start()
     assert entered.wait(5)
     threading.Timer(0.2, hold.set).start()  # the thread leaves status() shortly after the stop asks
@@ -281,7 +280,7 @@ def test_a_stop_that_times_out_keeps_its_own_judge_open(tmp_path, monkeypatch):
     entered, hold = threading.Event(), threading.Event()
     own = _CountingJudge()
     mon = _blocking_monitor(tmp_path, entered, hold, None)
-    mon._worker = own
+    mon.worker = own
     mon.start()
     assert entered.wait(5)
     try:
@@ -289,7 +288,8 @@ def test_a_stop_that_times_out_keeps_its_own_judge_open(tmp_path, monkeypatch):
         assert own.closed == 0 and not mon.ended()
     finally:
         hold.set()
-        mon._thread.join(5)
+        assert mon.thread is not None
+        mon.thread.join(5)
     assert mon.stop() is True and own.closed == 1
 
 

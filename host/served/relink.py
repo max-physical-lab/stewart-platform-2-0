@@ -82,6 +82,12 @@ class Relink:
     def start(self) -> None:
         self._thread.start()
 
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
+
+    def join(self, timeout: float | None = None) -> None:
+        self._thread.join(timeout)
+
     def request_stop(self) -> None:
         """Asks the try to end, without waiting: from here no session is adopted (the halt check is made under RealLive.swap, the lock that
         also serialises the swap of the session), and a claim already made is let go by the try itself."""
@@ -190,6 +196,12 @@ class Unplug:
 
     def start(self) -> None:
         self._thread.start()
+
+    def is_alive(self) -> bool:
+        return self._thread.is_alive()
+
+    def join(self, timeout: float | None = None) -> None:
+        self._thread.join(timeout)
 
     def stop(self) -> None:
         # Joins under RealLive._closing (the shutdown holds it while it stops the companions). Nothing in RealLive.demote waits on `_closing`,

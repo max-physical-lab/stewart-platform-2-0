@@ -168,11 +168,11 @@ def start_finisher(live, fn) -> None:
             t = threading.Thread(target=fn, name="trial-finish", daemon=True)
             cur = tr.finishers if tr is not None else live._finishers
             nxt = [x for x in cur if x.is_alive()] + [t]
+            t.start()
             if tr is not None:
                 tr.finishers = nxt
             else:
                 live._finishers = nxt
-            t.start()
             return
     fn()
 

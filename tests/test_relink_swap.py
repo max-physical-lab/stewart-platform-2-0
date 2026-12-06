@@ -127,8 +127,8 @@ def test_a_demote_during_an_adoption_waits_for_it_and_closes_the_adopted_session
     assert halted.wait(WAIT) and reached.wait(WAIT)  # the demote has halted the relink, and is at the swap lock
     proceed.set()
     demote.join(WAIT)
-    relink._thread.join(WAIT)
-    assert not demote.is_alive() and not relink._thread.is_alive()
+    relink.join(WAIT)
+    assert not demote.is_alive() and not relink.is_alive()
     assert log == ["adopted", "closed"]  # the demote closed what the adoption installed, after it
     assert live.absent and fresh.closed
     assert port_is_unmarked()
@@ -169,7 +169,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
     relink = made[0]
     assert started == [relink] and relink.halt.is_set()  # the demote made and started it; the shutdown halted it
     relink.run()  # a halted try is synchronous here: it returns at once, claims nothing and opens nothing
-    assert opened == [] and live.absent and port_is_unmarked() and not relink._thread.is_alive()
+    assert opened == [] and live.absent and port_is_unmarked() and not relink.is_alive()
 
 
 def test_a_demote_after_the_shutdown_makes_no_relink(monkeypatch):
@@ -259,7 +259,7 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
     monkeypatch.setattr(CalStore, "release_serial", first_refused)
     live.demote("the cable is pulled", first=3600.0)  # must not raise; the relink's first try is an hour off
     relinks = [c for c in live.companions if isinstance(c, relink_mod.Relink)]
-    assert len(relinks) == 1 and relinks[0]._thread.is_alive()  # started, and waiting
+    assert len(relinks) == 1 and relinks[0].is_alive()  # started, and waiting
     assert live.absent and live.serial_token is None and live.pending_release == [token]
     assert CalStore().held_path().exists()  # the marker is still there: the release is pending
     live.retry_pending_release()

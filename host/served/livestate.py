@@ -22,7 +22,7 @@ class PortClaimState:
     """Owns the current serial-port claim (`serial_token`), refused releases awaiting retry (`pending_release`), and the
     companion names still stopping at shutdown (`pending_stop`).
 
-    `_pending_lock` guards `pending_release`; `_retry_lock` serializes retries (a relink thread vs shutdown). Refusals
+    `_pending_lock` guards `pending_release`; `retry_lock` serializes retries (a relink thread vs shutdown). Refusals
     (`Conflict` / `OSError`) never escape `release_claim`, `let_go`, or `retry_pending`."""
 
     def __init__(self, release_wait: float = RELEASE_WAIT) -> None:
@@ -61,8 +61,15 @@ class PortClaimState:
             with self._pending_lock:
                 tokens = list(self.pending_release)
                 self.pending_release.clear()
-            for token in tokens:
-                fn(token)
+            for i, token in enumerate(tokens):
+                try:
+                    fn(token)
+                except BaseException:
+                    rest = tokens[i + 1 :]
+                    if rest:
+                        with self._pending_lock:
+                            self.pending_release[:0] = rest
+                    raise
 
 
 @dataclass

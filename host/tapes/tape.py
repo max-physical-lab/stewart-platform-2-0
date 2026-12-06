@@ -106,7 +106,15 @@ class RunWriter:
             except Exception as e:  # noqa: BLE001 a callback never stops the writer
                 jsonlog.event(logging.getLogger(__name__), logging.ERROR, "on_error_failed", f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}")
 
-    def _emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
+    @property
+    def fh(self):
+        return self._fh
+
+    @fh.setter
+    def fh(self, value) -> None:
+        self._fh = value
+
+    def emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
         if self.error and not final:  # after a failed write the lines are dropped and counted; the end line is still tried
             self.dropped += 1
             return
@@ -128,9 +136,9 @@ class RunWriter:
                     if closing:
                         break
                     continue
-                self._emit(kind, fields)
+                self.emit(kind, fields)
             kind, fields = self._final
-            self._emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
+            self.emit(kind, {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})}, final=True)
         finally:
             try:
                 self._fh.close()

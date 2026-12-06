@@ -305,7 +305,7 @@ class LinkCore:
             self.replies.pop(seq, None)
 
     # ---- reading ----
-    def _pump(self, timeout: float) -> bool:
+    def pump(self, timeout: float) -> bool:
         """Read what arrives (up to `timeout` wall s for the first bytes), then everything already in the pipe, and take every
         frame; True if a valid STATUS came. The pipe is drained before anyone judges the silence: a host stalled by its own
         work finds a backlog, not a quiet G474."""
@@ -323,7 +323,7 @@ class LinkCore:
             if (tap := self.tap) is not None:
                 tap.up(data)
             for m in self.dec.feed(data):
-                got = self._on(m, now) or got
+                got = self.on_frame(m, now) or got
             data = tp.read(0.0)
         health = self.log.health()  # (#325: what the logs lost, in the frame as it happens, not only at close)
         with self._stats_lock:
@@ -331,7 +331,7 @@ class LinkCore:
             self.stats.update(health)
         return got
 
-    def _on(self, m, now: float) -> bool:
+    def on_frame(self, m, now: float) -> bool:
         """One frame in; True if it was a STATUS."""
         if not isinstance(m, wire.StatusMsg):
             self._on_other(m, now)
@@ -362,7 +362,7 @@ class LinkCore:
                 self.watch.snapshot("fault", was=old_state, drives=list(m.status.drives), fault=m.status.fault, qok=m.qok, ack=m.ack)
         self._track_turns(m)
         if self.up:
-            self._supervise_status(m, now)
+            self.supervise_status(m, now)
         return True
 
     def _on_other(self, m, now: float) -> None:
@@ -375,7 +375,7 @@ class LinkCore:
             with self.cond:
                 self.health_rx.append((now, m))
             self.watch.on_health(now, m)
-            self._crc_witness(m)
+            self.crc_witness(m)
 
     def _on_auxline(self, m: wire.AuxLine, now: float) -> None:
         """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
@@ -406,7 +406,7 @@ class LinkCore:
         else:
             self.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
 
-    def _supervise_status(self, m: wire.StatusMsg, now: float) -> None:
+    def supervise_status(self, m: wire.StatusMsg, now: float) -> None:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
         st = m.status
         if not self.holds(m.cfg):
@@ -466,7 +466,7 @@ class LinkCore:
         self.up_g = g
         return g + self.up_least
 
-    def _crc_witness(self, m: wire.HealthMsg) -> None:
+    def crc_witness(self, m: wire.HealthMsg) -> None:
         """X47b: the G474 rejected `bad_crc - last` of our frames since the last health frame (10 Hz): corroboration, logged in the
         round-trip counters, never a shift of the TARGET pairing (host/link/rtt.py). A counter that went back is a G474 reset."""
         last = self._bad_crc

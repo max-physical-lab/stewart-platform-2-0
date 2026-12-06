@@ -1,5 +1,5 @@
 """The served machine's hold (host/served/reallive.py RealLive.hold): the host holds where it is, in two parts. `locked` is the part under the
-runner's lock (the mode's hand-over, the trial's and recording's detach, the Stop's trim freeze); `after` is the part after it (the label, the
+runner's lock (the mode, the label, the trial's and recording's hand-over, the Stop's trim freeze); `after` is the part after it (the
 trial's finish on its own thread, the recording's save, the watchdog's word); `watch` is the watchdog's pass that decides which hold. Functions
 over the served machine (`live`), so RealLive stays under the 500-line rule."""
 

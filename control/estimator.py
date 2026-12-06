@@ -71,10 +71,20 @@ class BallKF:
         self.t = 0.0
         self.hist: deque = deque()  # (t, x, P, a over the step that starts at t)
         self.seen = -np.inf  # exposure time of the last frame with the ball
-        self._r0 = spec.meas_mm ** 2 / spec.adapt_scale ** 2  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
+        self._r0 = spec.meas_mm**2 / spec.adapt_scale**2  # mm²: where r rests, so the gain starts at meas_mm's (adapt_scale² · r0)
         self.r = self._r0  # mm², the noise the frames show (spec.adapt); the gain uses _noise_var
         self._z: deque = deque(maxlen=3)  # the last three frames (t, xy)
         self._F, self._g, self._Q = np.eye(3), np.zeros(3), np.zeros((3, 3))  # _fq's, filled in place: only dt changes
+
+    @property
+    def recent_frames(self) -> int:
+        return len(self._z)
+
+    def fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        return self._fq(dt)
+
+    def noise_var(self) -> float:
+        return self._noise_var()
 
     def _fq(self, dt: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """F, g and Q of a step dt (the filter's own buffers, valid until the next call): Q = accel² g gᵀ / dt +
@@ -85,15 +95,15 @@ class BallKF:
         h = dt * dt / 2
         F[0, 1], F[0, 2], F[1, 2] = dt, h, dt
         g[0], g[1] = h, dt
-        a2 = s.accel ** 2
+        a2 = s.accel**2
         Q[0, 0], Q[0, 1], Q[1, 1] = a2 * (h * h) / dt, a2 * (h * dt) / dt, a2 * (dt * dt) / dt
-        Q[1, 0], Q[2, 2] = Q[0, 1], s.bias_walk ** 2 * dt  # (g's third entry is 0: the rest of Q stays 0)
+        Q[1, 0], Q[2, 2] = Q[0, 1], s.bias_walk**2 * dt  # (g's third entry is 0: the rest of Q stays 0)
         return F, g, Q
 
     def _step(self, x, P, a, dt):
         """x F^T + a g^T, F P F^T + Q (F, g, Q: `_fq`'s) in numba, numpy's bits (control/kfkernel.py)."""
         s = self.spec
-        return kfkernel.step(x, P, a, float(dt), s.accel ** 2, s.bias_walk ** 2, np.empty((2, 3)), np.empty((3, 3)))
+        return kfkernel.step(x, P, a, float(dt), s.accel**2, s.bias_walk**2, np.empty((2, 3)), np.empty((3, 3)))
 
     def predict(self, t: float, a: np.ndarray) -> None:
         """Advance to t with the input acceleration `a` (2,) held since self.t.
@@ -101,8 +111,7 @@ class BallKF:
         if t < self.t - 1e-12:
             raise ValueError(f"predict to {t} s: the filter is already at {self.t} s")
         if t > self.t:
-            self.hist.append((self.t, None if self.x is None else self.x.copy(),
-                              None if self.x is None else self.P.copy(), a.copy()))
+            self.hist.append((self.t, None if self.x is None else self.x.copy(), None if self.x is None else self.P.copy(), a.copy()))
             if self.x is not None:
                 self.x, self.P = self._step(self.x, self.P, a, t - self.t)
             while self.hist and self.hist[0][0] < t - HISTORY:
@@ -119,7 +128,7 @@ class BallKF:
         if len(z) == 3 and t > z[2][0] > z[1][0] > z[0][0]:
             w = [np.prod([(t - z[j][0]) / (z[i][0] - z[j][0]) for j in range(3) if j != i]) for i in range(3)]
             miss = xy - sum(wi * zi[1] for wi, zi in zip(w, z, strict=True))
-            sample = float(np.mean(miss ** 2)) / (1 + sum(wi * wi for wi in w))
+            sample = float(np.mean(miss**2)) / (1 + sum(wi * wi for wi in w))
             # a misdetection must not read as noise: one sample moves r by at most (NOISE_CLIP − 1)·adapt of itself (and the three
             # parabolas after it, which it is in) — a 100 mm outlier raises the gain's R by ~1.3×, not by ×1000
             self.r += self.spec.adapt * (min(sample, NOISE_CLIP * max(self.r, self._r0)) - self.r)
@@ -128,7 +137,7 @@ class BallKF:
     def _noise_var(self) -> float:
         """mm², the measurement variance of the gain: meas_mm's, or (adapt_scale · what the frames show) where that is more."""
         s = self.spec
-        return max(s.meas_mm ** 2, s.adapt_scale ** 2 * self.r) if s.adapt > 0 else s.meas_mm ** 2
+        return max(s.meas_mm**2, s.adapt_scale**2 * self.r) if s.adapt > 0 else s.meas_mm**2
 
     def correct(self, t_meas: float, xy: np.ndarray) -> None:
         """A frame exposed at t_meas (<= self.t) saw the ball at xy (mm)."""
@@ -146,7 +155,7 @@ class BallKF:
         a = hist[i][3] if i is not None else np.zeros(2)
         if self.x is None or i is None or hist[i][1] is None:  # (no entry, with a state: returned above)  # the first frame: start at its exposure
             x = np.column_stack([xy, np.zeros(2), np.zeros(2)])
-            P = np.diag([s.meas_mm ** 2, s.v0 ** 2, s.b0 ** 2])
+            P = np.diag([s.meas_mm**2, s.v0**2, s.b0**2])
         else:
             t0, x, P, _ = hist[i]
             x, P = self._step(x, P, a, t_meas - t0) if t_meas > t0 else (x, P)
@@ -155,13 +164,13 @@ class BallKF:
             P = P - np.outer(K, P[0, :])
         # keep the corrected state as its own entry, then replay to now (control/kfkernel.py replay: `_step` after
         # `_step` into one array; the entries hold its rows)
-        later = hist[i + 1:] if i is not None else hist
+        later = hist[i + 1 :] if i is not None else hist
         ts, aa = [t_meas, *(h[0] for h in later)], [a, *(h[3] for h in later)]
         m = len(ts)
         X, PP = np.empty((m + 1, 2, 3)), np.empty((m + 1, 3, 3))
         X[0], PP[0] = x, P
-        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel ** 2, s.bias_walk ** 2, X, PP)
-        new = hist[:i + 1] if i is not None else []
+        kfkernel.replay(np.array([*ts, self.t]), np.array(aa), s.accel**2, s.bias_walk**2, X, PP)
+        new = hist[: i + 1] if i is not None else []
         new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
@@ -169,5 +178,4 @@ class BallKF:
         """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""
         if self.x is None:
             return {"ok": False}
-        return {"ok": True, "pos": self.x[:, 0].copy(), "vel": self.x[:, 1].copy(),
-                "bias": self.x[:, 2].copy(), "sigma": float(np.sqrt(self.P[0, 0])), "seen": self.seen}
+        return {"ok": True, "pos": self.x[:, 0].copy(), "vel": self.x[:, 1].copy(), "bias": self.x[:, 2].copy(), "sigma": float(np.sqrt(self.P[0, 0])), "seen": self.seen}
