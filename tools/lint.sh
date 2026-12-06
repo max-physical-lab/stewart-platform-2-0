@@ -54,7 +54,7 @@ step baseline uv run python tools/baseline_guard.py  # empty by rule (tools/base
 step imports uv run lint-imports --no-cache  # the package layers (pyproject.toml [tool.importlinter])
 step depcruise npx --no-install depcruise --config .dependency-cruiser.control.cjs --output-type err web/control  # no import cycle under web/control (.dependency-cruiser.control.cjs)
 step knip npx --no-install knip --include exports,types,nsExports --no-progress  # no unused export under web/, tests/, tools/ (knip.json entries; knip 6.45.1, pinned in package.json)
-# web/ function-size gate (#163, a ratchet: complexity 15 and 50 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
+# web/ function-size gate (#163, ADR-0017, a ratchet: complexity 15 and 80 lines; eslint.config.mjs, eslint-suppressions.json, whose offender list may only shrink)
 step eslint npx --no-install eslint web
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
 step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
