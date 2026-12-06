@@ -339,8 +339,8 @@ usage_() { echo "usage: sh tools/felix-run.sh [-m GB] [-i path â€¦] <processes â
   echo "       sh tools/felix-run.sh --attach <id> [--from-start] | --rerun <id> | --jobs" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same AND its judged records
 # (JUDGED: the build's provenance and the delivery measurement, which the signature does not cover) are this checkout's bytes, else tarred.
-# 12-06: felix main's delivery JSON was a day older than oscar's (another timing model); the signature matched, so every run linked it and
-# ~40 emulator tests failed at setup with "delivery.json is stale" (#400).
+# 12-06: felix main's delivery record was a day older than oscar's (another timing model); the signature matched, so every run linked it and
+# ~40 emulator tests failed at setup: the delivery measurement read as stale (#400).
 JUDGED="web/assets/provenance.json web/assets/delivery.json"
 assets_() {
   [ -d "$top/web/assets" ] || { echo "felix-run: this checkout has no web/assets: none shipped (npm run assets builds them)" >&2; return 0; }
