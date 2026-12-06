@@ -207,3 +207,50 @@ def test_proxy_streams_bytes_and_reports_status(monkeypatch):
         asyncio.run(_with_client(check))
     finally:
         srv.shutdown()
+
+
+class FloodCamd(BaseHTTPRequestHandler):
+    """camd streaming without pause (frames as fast as the socket takes them) until GO."""
+
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+        self.end_headers()
+        frame = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + b"J" * 65536 + b"\r\n"
+        try:
+            while not GO.is_set():
+                self.wfile.write(frame)
+        except OSError:
+            pass
+
+    def log_message(self, *a):
+        pass
+
+
+def test_a_page_that_stops_reading_frees_its_slot_within_the_write_timeout(monkeypatch):
+    """#395: a page gone without a reset (asleep, off Wi-Fi) takes no bytes; the proxy's write waits on its full socket. Bounded by
+    WRITE_TIMEOUT, the stream ends and the slot comes back (unbounded, TCP's retries would hold it for minutes)."""
+    import socket
+
+    srv = _serve(monkeypatch, FloodCamd, up_timeout=5.0)
+    monkeypatch.setattr(camproxy, "WRITE_TIMEOUT", 0.5)
+
+    async def check(client):
+        s = socket.socket()
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)  # a small window: the proxy's writes block soon
+        s.connect((client.host, client.port))
+        s.sendall(b"GET /api/camera/stream HTTP/1.1\r\nHost: x\r\n\r\n")  # and then never reads
+        t0 = time.monotonic()
+        end = t0 + 3.0
+        while _free() == camproxy.STREAM_CLIENTS and time.monotonic() < end:  # the stream takes its slot
+            await asyncio.sleep(0.02)
+        assert _free() < camproxy.STREAM_CLIENTS, "the stream never started"
+        assert await _all_free(budget=4.0), f"a stalled page kept its slot ({_free()} of {camproxy.STREAM_CLIENTS})"
+        assert time.monotonic() - t0 < 4.0
+        s.close()
+
+    try:
+        asyncio.run(_with_client(check))
+    finally:
+        GO.set()
+        srv.shutdown()
