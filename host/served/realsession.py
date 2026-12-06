@@ -105,9 +105,12 @@ class Session:
         # built, its close owns the machine, the emulator, the clock and the twin.
         unread: list[int] = []  # the camera pipe's read end until the sensor takes it
         with contextlib.ExitStack() as own, contextlib.ExitStack() as parts:  # own: until the open succeeds; parts: until the session has them
-            clock = Clock(scale, shared_clock() if spec.kind == "emu" else None)  # (emu: the emulator reads it; sim.pause / sim.timescale set it)
-            if clock.path is not None:
-                parts.callback(_quietly, _drop_clock, clock)
+            shared = shared_clock() if spec.kind == "emu" else None  # (emu: the emulator reads its file; sim.pause / sim.timescale set it)
+            if shared is not None:  # (the file exists from here: a Clock that refuses its scale still leaves it to remove)
+                parts.callback(_quietly, _unlink, shared)
+            clock = Clock(scale, shared)
+            if shared is not None:
+                parts.callback(_quietly, clock.detach)  # (before the unlink: the mapping, then the file)
             log = EventLog(log_path, clock, raw=log_path is not None)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)
@@ -386,13 +389,10 @@ def _close_all(fds: list[int]) -> None:
             os.close(fd)
 
 
-def _drop_clock(clock: Clock) -> None:
+def _unlink(path: str) -> None:
     """The shared clock's file, as Session.close lets it go (the emulator that read it is gone)."""
-    path = clock.path
-    clock.detach()
-    if path is not None:
-        with contextlib.suppress(OSError):
-            os.unlink(path)
+    with contextlib.suppress(OSError):
+        os.unlink(path)
 
 
 def _release_confirmed(machine) -> None:

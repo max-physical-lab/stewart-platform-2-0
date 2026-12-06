@@ -136,6 +136,15 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
     assert not os.path.exists(built["clock"][0]) and not _fd_open(built["pipe"][0])  # the sensor never took the pipe: the open closes it
 
 
+@pytest.mark.parametrize("scale", [0.0, -1.0])
+def test_a_scale_the_clock_refuses_leaves_no_clock_file(built, scale):
+    import os
+
+    with pytest.raises(ValueError, match="clock scale"):
+        Session.open(machsel.MachineSpec("emu"), scale=scale)
+    assert built["clock"] and not os.path.exists(built["clock"][0])
+
+
 def test_a_log_that_cannot_be_created_leaves_no_clock_file(tmp_path, built):
     (tmp_path / "file").write_text("")  # (a file where the log's directory would be: the log's first part fails)
     import os
