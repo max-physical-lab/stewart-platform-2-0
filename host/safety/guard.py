@@ -51,7 +51,7 @@ geometry is certified before execution and timing only chooses when:
   sample), its targets waiting until it is in (host/session/streammode.py). In is inside
   the fast wall too, where a stream may start (in on the meshes alone it
   was refused there).
-Scripts are certified once (host/session/scripts.py walked through the machine's
+Scripts are certified once (host/session/scenarios.py walked through the machine's
 space about home in tests/test_space_assets.py);
 the balancer's tilt stays inside its cap (control/balancer.py).
 The space must be the one the plant's MJCF was built for (signature).

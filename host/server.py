@@ -144,7 +144,7 @@ Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mou
 def _simulate(c: MountCtx) -> Handlers:
     simulate.add_routes(c.app)  # the simulator's state (its child process, host/session/simulate.py)
     return {
-        ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scripts()),
+        ("/api/simulate", "GET"): inspect.handler("simulate", lambda a, _body: a[simulate.SIMULATOR].scenarios()),
         ("/api/simulate", "POST"): inspect.handler("simulate", lambda a, body: a[simulate.SIMULATOR].run(body.get("scenario"))),
     }
 

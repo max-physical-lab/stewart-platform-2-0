@@ -8,6 +8,7 @@ import pytest
 
 from kin.crank import CrankIK
 from host.calrun import calmarks
+from host.calrun.calroutine import holds
 from host.served import realrecord
 from host import client as hc
 from host.cal import legmap_pose
@@ -36,7 +37,7 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
                 # a booted emulator may still be coming to rest: Enable once the hub says it may (power_can), not before
                 await off_loop(lambda: cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60))
                 await off_loop(cl.power, "enable", 30.0)
-                await off_loop(lambda: cl.record("camera_still", "pose-hold", poses=[[0.0] * 6], dwell=3.0, move=1.5))
+                await off_loop(lambda: cl.record("camera_still", "routine", routine=cl.save_routine("camera", "waypoints", holds([[0.0] * 6], 3.0, 1.5))))
                 await off_loop(cl.wait_recorded, "camera_still", 180.0)
                 still = calmarks.collect_holds(str(_tape("camera_still")), tmp_path / "camera_still_holds.npz")
                 d = np.load(still)
@@ -45,7 +46,7 @@ def test_the_camera_still_and_the_leg_probe_record_collect_and_identify_the_iden
                 ik = CrankIK(rig_of())
                 probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
                 offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
-                await off_loop(lambda: cl.record("legmap_probe", "pose-hold", poses=offsets, dwell=2.0, move=1.5))
+                await off_loop(lambda: cl.record("legmap_probe", "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, 2.0, 1.5))))
                 await off_loop(cl.wait_recorded, "legmap_probe", 180.0)
                 out = calmarks.collect_holds(str(_tape("legmap_probe")), tmp_path / "legmap_probe.npz")
                 ctx = Ctx(dir=tmp_path, mode="real", cal=None)  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)

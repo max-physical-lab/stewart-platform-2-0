@@ -31,6 +31,7 @@ from host import client as hc
 from host.client.cli import hub_url
 from host.calrun import calmarks
 from host.calrun.calrecord import CAM_DWELL, CAM_MOVE
+from host.calrun.calroutine import holds
 from host.calrun.wiring import LANDING_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calibrate import HOME
@@ -207,8 +208,8 @@ def _energized(cl, log: Path, name: str, offsets) -> tuple[dict | None, dict | N
         except Refused as e:
             refused = line("enable", False, f"Refused: {e}", "enabled", "the hub refused Enable: nothing moved")
         if refused is None:
-            _log(log, f"record {name} (pose-hold, {len(offsets)} poses)")
-            cl.record(name, "pose-hold", poses=offsets, dwell=CAM_DWELL, move=CAM_MOVE)
+            _log(log, f"record {name} (a waypoints routine, {len(offsets)} poses)")
+            cl.record(name, "routine", routine=cl.save_routine("legmap", "waypoints", holds(offsets, CAM_DWELL, CAM_MOVE)))
             ended = cl.wait_recorded(name, 180.0).get("ended")
             if ended != "done":
                 failed = line("probe ran to its end", False, ended, "done", "the probe was cut short (a Stop, a refusal): its tape is not analysed")

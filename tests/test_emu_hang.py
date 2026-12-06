@@ -9,11 +9,12 @@ import pytest
 
 from host.session import machsel
 from host.session.host import Follow, Hold
-from host.served.realscripts import DEFAULTS
 from host.served.realsession import Session
 from host.rules.excite import excite
 from host.cal.calibrate import HOME
 from tests.realws import enable_at_rest
+
+AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multisine at (host/calrun/calrecord.py)
 
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))
 LEG = 4
@@ -39,7 +40,7 @@ def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
 
             def stream(tau):  # the excitation about where the platform stands (no step at its start), at the real machine's default
                 q, _ = h.ik.reach(
-                    excite(tau % 2.5, DEFAULTS["scale"]), qh
+                    excite(tau % 2.5, AMP), qh
                 )  # scale: inside the crank-acceleration cap (×0.6 peaks 10,134 deg/s²: the acceleration guard stopped it)
                 last[0] = h.ik.forward(q0 + (q - qh), last[0])
                 return last[0]

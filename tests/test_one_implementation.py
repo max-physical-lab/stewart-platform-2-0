@@ -128,7 +128,7 @@ OWNERS: dict[str, str | None] = {
     "ZERO": "kin/crank.py",
     "HOME": "host/cal/calibrate.py",
     "HOME_TIMEOUT_S": "host/session/simulate.py",
-    "AT_ZERO": "host/session/scripts.py",
+    "AT_ZERO": "host/session/scenarios.py",
     "PEAK": "host/calrun/boardrun.py",
     "DEFAULT_MOVE_PEAK": None,  # gone: a move's speed is a share of MOVE_PEAK_MAX (host/base/rigdata.py MOVE_SPEED)
     "HOLD_ERR": "host/base/rigdata.py",

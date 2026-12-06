@@ -20,8 +20,6 @@ def locked(live, why: str | None, stopped: bool, session=None, keep_label: bool 
         s.host.trim_frozen = True  # as it is (frozen stays frozen; an unfrozen trim keeps repairing a held machine); a NEW drive's install thaws it
     m = s.host.mode
     done = isinstance(m, ScriptRun) and m.over(s.host.t)
-    if done and isinstance(m, ScriptRun):
-        live.completed = max(live.completed, m.scale)
     tr, mt, mark = live.trial, live.meter, live.trial_mark
     sig, kind = live.trial_sig, (sp.kind if tr is not None else "")  # (read here: a quick new trial may replace them later)
     live.trial = live.meter = None

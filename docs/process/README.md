@@ -470,3 +470,4 @@
 | 485 | ![](485-monitor-off.jpg) | 同頁開關關閉：本頁斷開 `/ws/monitor`（最後一頁離開，relay 關掉對 REAL 的連線），狀態寫「Monitor off」，數值與 3D 淡化。 |
 | 486 | ![](486-routines-page-sweep-ran-once.jpg) | `/script.html`（emu）：sweep（z 5 mm，0.1→2 Hz，20 s）編譯、存成 wobble、以 amp 1 跑完：預覽、曲柄檢查「21 / 938 °/s、246 / 4943 °/s²」、右欄 `ran × 1` 與該 run；run 共 4.3 MB／20 s（推算 120 s 約 26 MB）。 |
 | 487 | ![](487-control-hub-switch-no-both.jpg) | 控制台（`/control.html`，本機 emu :8740，無 `?view=`）：機器切換只剩 SIM ／ REAL 兩段，「BOTH · real + sim」（`?view=both`）整個移除；頁面載入無 console 錯誤。 |
+| 488 | ![](488-script-card-runs-saved-routine.jpg) | `/control.html`（emu，800×600）Pose control 的 Script 卡：選已存的動作 `shake-0a730ca7a2`（6.0 s · excite）、`amp` 0.25、Run；機器在跑（「running routine」），卡上有「Plan routines →」連到 `/script.html`（此頁只規劃，不下令）。舊的 `hello.scripts` 清單已刪，卡片列的是 `runs` 訊息的已存 Routine。 |

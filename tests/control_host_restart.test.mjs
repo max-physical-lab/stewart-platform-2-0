@@ -80,7 +80,7 @@ test('the power card: a host restart clears the state the old session showed unt
 test('the Script card: a refusal of the old session is forgotten at the restart', () => {
   const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));
   const card = scriptCard(() => {}, gate, reasonSlot().lane(2, { visible: () => true }));
-  card.configure({ sway: 'Sway' });
+  card.routines([{ name: 'sway', duration_us: 5e6 }]);
   card.failed('ValueError: the old host');
   assert.match(card.root.textContent, /ValueError: the old host/);
   card.forget();

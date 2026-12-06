@@ -36,7 +36,7 @@ from host.session import machsel
 from host.contract import verbs
 from core import paths
 from host import jsonlog
-from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realscripts, realsessionrec
+from . import readypush, realcmd, realframe, realhold, realmodes, realrecord, realroutines, realsessionrec
 from host.machine.absent import AbsentMachine
 from ..link.linkio import LinkError
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
@@ -67,14 +67,10 @@ _LOG = logging.getLogger("host.served.reallive")
 
 
 class RealLive:
-    def __init__(
-        self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, scripts: dict | None = None, opening: Opening | None = None
-    ):
+    def __init__(self, session: Session, spec: machsel.MachineSpec, rig: dict, emit, lease, ratio: float, opening: Opening | None = None):
         self._active: tuple[Session, machsel.MachineSpec] = (session, spec)  # atomic (session, spec) pair; swapped under `swap` (N1)
         self.rig, self._out, self.lease, self.ratio = rig, emit, lease, ratio
         self.opening = Opening() if opening is None else opening  # how its sessions are opened (host/rules/opening.py): a relink's, a reset's
-        self.scripts = realscripts.REGISTRY if scripts is None else scripts  # name -> what hostframe.machine_hello reads (`.label`)
-        self.completed = 0.0  # the largest script scale run to its end in this session (realscripts.max_scale)
         self.recs = RecordingState()  # script recording, session_rec (`rec start`/`end`), and `saving` set (host/served/livestate.py)
         self.trials = TrialState()  # active trial, meter, hold_tap, and trial-finish threads (host/served/livestate.py)
         self.port = PortClaimState(RELEASE_WAIT)  # serial_token, pending_release, pending_stop (host/served/livestate.py)

@@ -6,12 +6,11 @@ import json
 import numpy as np
 import pytest
 
-from core.profile import smoothstep
 from host.routines import compile as C
 from host.routines import generators
 from host.routines.model import RoutineError
 from host.routines.schema import Param, defaults, describe, validate
-from host.session.posehold import pose_hold, waypoints
+from host.session.posehold import waypoints
 
 NAMES = sorted(generators.GENERATORS)
 
@@ -188,34 +187,6 @@ def test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last():
     assert r.at(0.0).tolist() == [0.0] * 6
     assert np.allclose(r.at(1.2), [3, 0, 5, 2, 0, 0], atol=1e-3) and np.allclose(r.at(r.duration), [-2, 1, 0, 0, 0, -4], atol=1e-3)
     assert r.dt_us == 10_000
-
-
-def _old_pose_hold(poses, dwell: float, move: float, t: float):
-    """The pose-hold path as it was written before `waypoints` (a copy, the reference the segment edges are checked against)."""
-    P, seg = np.asarray(poses, float), move + dwell
-    k = min(int(t // seg), len(P) - 1)
-    prev = P[k - 1] if k else np.zeros(6)
-    return prev + (P[k] - prev) * smoothstep((t - k * seg) / move)
-
-
-def test_pose_hold_is_waypoints_with_one_move_and_one_dwell_and_its_path_is_unchanged():
-    """Golden hashes of the pose-hold script's path (rounded to 1e-9) taken before it was written as a case of `waypoints`."""
-    import hashlib
-
-    cases = [
-        ([[0, 0, 5, 0, 0, 0], [3, -2, 5, 4, 0, -2], [0, 0, 0, 0, 0, 0]], 1.0, 0.8, "603b5cb1f1e9fd86"),
-        ([[0, 0, 5, 0, 0, 0]], 0.5, 0.5, "fa68a540957f58b4"),
-        ([[1, 2, 3, 4, 5, 6], [6, 5, 4, 3, 2, 1]], 2.0, 1.5, "e407e879f8b22b46"),
-    ]
-    for poses, dwell, move, want in cases:
-        s = pose_hold(poses, dwell, move)
-        ts = np.arange(0, s.duration + 0.5, 0.01)
-        assert hashlib.sha256(np.round(np.array([s.trajectory(float(t)) for t in ts]), 9).tobytes()).hexdigest()[:16] == want
-        assert s.duration == pytest.approx(len(poses) * (move + dwell))
-        seg = move + dwell
-        edges = np.array([k * seg + d for k in range(len(poses) + 1) for d in (-1e-9, 0.0, 1e-9)])
-        for t in np.concatenate([ts, edges[edges >= 0]]):
-            assert np.allclose(s.trajectory(float(t)), _old_pose_hold(poses, dwell, move, float(t)), atol=1e-6, rtol=0), t
 
 
 def test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists():

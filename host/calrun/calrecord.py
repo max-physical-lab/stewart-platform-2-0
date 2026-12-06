@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
 from host.cal.bringup_steps import H5_REPEATS
+from host.calrun import calroutine
 from host.calrun.calhoming import homing  # the landing state's capture (its own module: this one is at its line limit)
 from host.calrun.canpoll import STILL_DEG, poll_can  # the analyser reads the same poll's evidence (ident/step_can.py)
 from host.calrun.runfiles import need_camera, runs_dir, session_of, write_run
@@ -168,15 +169,16 @@ def h5(live, page, msg: dict) -> dict:
 
 
 def servo(live, page, msg: dict, hub: Hub | None) -> dict:
-    """The excite stream of host/rules/excite.py (scale `scale`, the whole T_END) through the script path, recorded as the tape `servo_dry_<s>`
-    (scale < 1) or `servo` (scale 1). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
+    """The excite multisine (host/routines/generators/excite.py: the stream's first T_MULTI s; its squares are steps no routine's crank limit admits)
+    through the one script path as a routine, at amp `scale` (the dry-run ladder), recorded as the tape `servo_dry_<s>` (scale < 1) or `servo`
+    (scale 1: refused by the acceleration check, 16,980 deg/s² against 4,943). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
 
     hub = _hub(hub)
     scale = float(msg.get("scale", 1.0))
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"
     if msg.get("collect") is True:
         return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
-    hub.script(live, page, {"type": "script", "name": "excite", "scale": scale, "secs": excite.T_END, "taper": 1.0, "record": name})
+    calroutine.play(hub, live, page, "servo", "excite", {"secs": excite.T_MULTI, "taper": 1.0}, name, scale)
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 
@@ -210,6 +212,7 @@ def level(live, page, msg: dict, hub: Hub | None) -> dict:
 CAM_DWELL, CAM_MOVE = 2.0, 1.5  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
 STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
 LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
+LAT_SCALE = 0.5  # its amp when a step does not say: the multisine's crank acceleration at 1 is 16,980 deg/s² (cap 4,943), at 0.5 4,245
 
 
 def camera(live, page, msg: dict, hub: Hub | None) -> dict:
@@ -234,7 +237,7 @@ def camera(live, page, msg: dict, hub: Hub | None) -> dict:
     need_camera(live)
     offsets = (np.asarray(CAM_POSES, float) - HOME).tolist() if part == "holds" else [[0.0] * 6]
     dwell = CAM_DWELL if part == "holds" else STILL_DWELL
-    hub.script(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": dwell, "move": CAM_MOVE, "record": name})
+    calroutine.play(hub, live, page, "camera-" + part, "waypoints", calroutine.holds(offsets, dwell, CAM_MOVE), name)
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 
@@ -249,7 +252,7 @@ def latency(live, page, msg: dict, hub: Hub | None) -> dict:
     if msg.get("collect") is True:
         return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
     need_camera(live)
-    hub.script(live, page, {"type": "script", "name": "excite", "scale": float(msg.get("scale", 1.0)), "secs": LAT_SECS, "taper": 1.0, "record": name})
+    calroutine.play(hub, live, page, "latency", "excite", {"secs": LAT_SECS, "taper": 1.0}, name, float(msg.get("scale", LAT_SCALE)))
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 
@@ -271,7 +274,7 @@ def legmap(live, page, msg: dict, hub: Hub | None) -> dict:
     ik = CrankIK(rig_of())
     probe = legmap_pose.probe_pose(ik, HOME, legmap_pose.SIGMA_RAD)
     offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
-    hub.script(live, page, {"type": "script", "name": "pose-hold", "poses": offsets, "dwell": CAM_DWELL, "move": CAM_MOVE, "record": name})
+    calroutine.play(hub, live, page, "legmap", "waypoints", calroutine.holds(offsets, CAM_DWELL, CAM_MOVE), name)
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 

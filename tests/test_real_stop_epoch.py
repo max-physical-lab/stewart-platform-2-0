@@ -16,23 +16,32 @@ import numpy as np
 import pytest
 
 from host.contract import verbs
-from host.served import reallive, realmodes, realmove, realscripts
+from host.served import reallive, realmodes, realmove, realscripts, routinerun
 from host.rules import streambudget
 from host.session import streamverb
+from tests.helpers import routine_cmd
 from tests.livestub import CommandEpoch, double_live
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)
 from host.rules.excite import home as stream_home
 
 STOP = {"type": "stopScript"}
-START = {"type": "script", "name": "excite"}
 GO = {"type": "move", "target": [0.0] * 6, "speed": 0.5}
 HOME = np.asarray(stream_home(), float)
 
 
 def _session():
     host = SimpleNamespace(
-        ticks=(), mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False
-    )  # (a Host's)
+        ticks=(),
+        mode=None,
+        setpoint=HOME.copy(),
+        t=0.0,
+        trim=None,
+        lost=None,
+        measured=lambda: HOME.copy(),
+        trim_frozen=False,
+        tick=lambda t, status: None,
+        frame=lambda f: None,
+    )  # (a Host's; tick and frame: what a recording's tap wraps)
     runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}, sensor_fault=None)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)
@@ -41,7 +50,7 @@ def _session():
         runner=runner,
         mode="idle",
         log=log,
-        machine=None,
+        machine=SimpleNamespace(msg=None),  # (a recording reads the firmware's id from it)
         require_on=lambda *a, **k: None,
         ready=lambda: [plant],
         way_home=lambda plan=None: SimpleNamespace(T=1.0, t=0.0),
@@ -51,7 +60,7 @@ def _session():
 
 
 def make_live(monkeypatch, build_hook, cmd=None):
-    """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's build step. `cmd`: the
+    """A RealLive with the queues, admission and the real command path; `build_hook(live)` runs inside the start's certification step. `cmd`: the
     command thread-local a test drives (its `epoch`), default a fresh one."""
     said: list = []
     live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn}, cmd=cmd or CommandEpoch())  # (the constructor's own queues,
@@ -59,23 +68,18 @@ def make_live(monkeypatch, build_hook, cmd=None):
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), SimpleNamespace(holder=1, clock=lambda: 0.0, last=0.0)
-    live.crank, live.planning, live.completed, live.rig_kind = None, None, 0.0, "platform"
+    live.crank, live.planning, live.rig_kind = None, None, "platform"
     live.started_by, live.recording, live.wall = None, None, SimpleNamespace(anchor=lambda *a: None, stream=lambda t: None)
     live.trial, live.meter, live.trial_mark, live.hold_tap, live.trial_sig = None, None, None, None, "none"
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
-    monkeypatch.setattr(realscripts, "build", lambda name, p: build_hook(live) or SimpleNamespace(label="x"))
-    monkeypatch.setattr(realscripts, "params_for", lambda name, msg: {"scale": 0.25, "secs": 1.0, "taper": 0.1, "vmax": 0.0})
-    monkeypatch.setattr(realscripts, "scale_ok", lambda s, *a, **k: s)
-    monkeypatch.setattr(realscripts, "max_scale", lambda c: 1.0)
-    monkeypatch.setattr(realscripts.scriptmath, "stretched", lambda s, k: s)
     monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None}))
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
     monkeypatch.setattr(
         realscripts,
         "certified",
-        lambda walks, name, pr, home, rate, rig, watch=None, samples=None: ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0}),
+        lambda walks, loaded, home, rate, rig, watch=None: (build_hook(live), ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0, "accel": 1.0}))[1],
     )
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
@@ -108,7 +112,7 @@ def test_a_stop_admitted_in_the_window_before_a_start_takes_its_snapshot_refuses
     window is placed where its code reads the epoch: script's build, Go's gate, the stream's and the Balance's require_on."""
     live, said = make_live(monkeypatch, _stop_from_build if which == "script" else (lambda live_: None))
     if which == "script":
-        msg = START
+        msg = routine_cmd()
     elif which == "move":
         live.planning = None
         monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: _stop_from_build(live_))
@@ -150,9 +154,10 @@ def test_a_command_admitted_before_a_stop_is_voided_and_one_after_it_is_not(monk
     cmd = CommandEpoch()
     live, _ = make_live(monkeypatch, lambda live_: None, cmd=cmd)
     live.stops.epoch = 0
-    live.stops.admitted[id(START)] = 0
+    start = routine_cmd()
+    live.stops.admitted[id(start)] = 0
     live.stops.epoch = 1  # a Stop admitted after the start
-    cmd.epoch = live.stops.admitted[id(START)]
+    cmd.epoch = live.stops.admitted[id(start)]
     assert live.admitted_epoch() == 0
     cmd.epoch = None
     assert live.admitted_epoch() == 1, "on no command's thread: the current count (a direct call)"
@@ -183,7 +188,7 @@ def test_a_stop_while_the_worker_is_made_cancels_the_start_before_it_certifies(m
 
     monkeypatch.setattr(certify, "worker", worker_made)
     with pytest.raises(ValueError, match="a Stop came while it was certified"):
-        realscripts.start(live, 1, "excite", {})
+        realscripts.start(live, 1, routinerun.resolve(routine_cmd()), None)
     assert answers == [None] and certified_calls == [] and live.planning is None
 
 
@@ -250,8 +255,8 @@ def test_a_stop_in_the_gap_between_the_certification_and_the_install_is_a_cancel
     """The gap after a start's certification (its Watch is still the frames' `certifying` until the drive returns): a stopScript there
     cancels the start, and the start is refused with the Stop's words, not 'no script is running' followed by a silent void."""
     live, said = make_live(monkeypatch, lambda live_: None)
-    monkeypatch.setattr(realscripts.scriptmath, "stretched", lambda s, k: (stop_and_wait(live), s)[1])
-    admit_and_serve(live, START, 1)
+    monkeypatch.setattr(routinerun, "refuse", lambda loaded, got, way_s: stop_and_wait(live))
+    admit_and_serve(live, routine_cmd(), 1)
     refusals = [m for m in said if m.get("to") == 1]
     assert refusals and "a Stop came" in refusals[0]["why"], refusals
     assert not any("no script is running" in str(m) for m in said), "the Stop is not refused: it cancelled the start"
@@ -262,7 +267,7 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
     """A Stop that lands after the drive installed the script (the Watch is still set until the drive returns) holds the script: a cancel
     of a finished certification alone would leave it running."""
     live, said = make_live(monkeypatch, lambda live_: None)
-    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "over": lambda self, t: False, "scale": 0.25}))
+    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "over": lambda self, t: False}))
     real_drive = live.drive
 
     def drive_then_stop(page, mode, recording=None, since=None, epoch=None, label=None):
@@ -272,8 +277,8 @@ def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
     monkeypatch.setattr(live, "drive", drive_then_stop)
     from host.session.host import Hold
 
-    admit_and_serve(live, START, 1)
-    assert isinstance(live.session.host.mode, Hold), "the script that was installed is held, not left running"
+    admit_and_serve(live, routine_cmd(), 1)
+    assert isinstance(live.session.host.mode, Hold), f"the script that was installed is held, not left running: {said}"
 
 
 def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial():

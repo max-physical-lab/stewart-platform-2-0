@@ -15,6 +15,7 @@ from __future__ import annotations
 import logging
 import asyncio
 import json
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -271,14 +272,30 @@ class Client:
         return self._frame is not None and self._frame["host"]["script"] is not None
 
     def script(self, name: str, timeout: float = START, **params) -> None:
-        """Start a script (host/served/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
+        """Start a script: a saved routine (`script("routine", routine=NAME, amp=A)`, host/served/realscripts.py; recorded under a stamped name) or the
+        crank-level rig's arrive, roundtrip, traj. It runs until its end, `stop_script()`, a Stop, or this client leaving."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout, stir=True)
+
+    def save_routine(self, prefix: str, gen: str, params: dict, timeout: float = 130.0) -> str:
+        """Compile generator `gen` with `params` on the hub (the routines verb) and save it as `<prefix>-<its id's first 10>` (a routine is its id: the same
+        one already saved, under this name or another, is that name). -> the saved routine's name, for `script("routine", routine=…)` and `record`."""
+        got = self.ask({"type": "routines", "action": "compile", "gen": gen, "params": params}, timeout)
+        assert isinstance(got, dict)
+        name = f"{prefix}-{got['id'][:10]}"
+        try:
+            self.ask({"type": "routines", "action": "save", "name": name, "compiled": got["id"]}, timeout)
+        except Refused as e:
+            if (m := re.search(r"already saved as '([^']+)'", str(e))) is not None:
+                return m.group(1)
+            if "is taken" not in str(e):  # (a name that carries the id: taken is this routine)
+                raise
+        return name
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
-        """Run `script` and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
+        """Run `script` (a routine: `record(name, "routine", routine=NAME, amp=A)`) and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
         self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout, stir=True)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:

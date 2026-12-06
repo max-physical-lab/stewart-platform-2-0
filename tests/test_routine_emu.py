@@ -30,7 +30,9 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 hello = cl.hello()
-                assert [g["name"] for g in hello["generators"]] == ["sweep", "waypoints", "brown"] and hello["routinesDir"] == str(tmp_path / "routines")
+                assert [g["name"] for g in hello["generators"]] == ["sweep", "waypoints", "brown", "wave", "excite"] and hello["routinesDir"] == str(
+                    tmp_path / "routines"
+                )
                 await off_loop(cl.claim)
                 done = await off_loop(lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0))
                 assert done["check"]["bad"] is None and done["check"]["k"] == 1.0 and done["check"]["ampMax"] == 1.0 and done["n"] > 100
@@ -47,7 +49,7 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                         await off_loop(lambda b=bad: cl.command({"type": "script", "name": "routine", "routine": "lift", **b}))
                 await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift", "amp": 0.5, "record": "lift-a"}))
                 first = await off_loop(cl.wait_recorded, "lift-a", 180.0)
-                assert first["ended"] == "done" and live.completed == 0.0  # (a routine is not a rung: the ladder did not move)
+                assert first["ended"] == "done"
                 await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))
                 await until(lambda: len(cl.recorded) == 2, 180)  # (the second one, unnamed: filed under <routine>-<stamp>)
             finally:

@@ -56,24 +56,24 @@ test('endWord: done for a shown command, refused, timed out; the most recent of 
 
 // ---- the script: a Run that finishes between two frames is confirmed
 test('script: a run that ran and is gone from the next frame (it finished between two frames) confirms the Run; a planning frame before the run does not', () => {
-  inflight.begin('script', { name: 'sway' });
+  inflight.begin('script', { name: 'routine', routine: 'sway' });
   inflight.frame({ host: { script: null, certifying: { stage: 'certify', percent: 40 } } });
   assert.equal(inflight.asking('script'), true, 'planning, no run yet: still asking');
-  inflight.frame({ host: { script: { name: 'sway', elapsed: 5, T: 5 } } });
+  inflight.frame({ host: { script: { name: 'routine', elapsed: 5, T: 5 } } });
   assert.equal(inflight.asking('script'), true, 'at its end, not yet shown as one run ended');
   inflight.frame({ host: { script: null } });
   assert.equal(inflight.get('script').state, 'shown', 'it ran, and no script now: shown');
 });
 
 test('script: a run whose frame shows elapsed at its end (no script on the next frame) is shown too', () => {
-  inflight.begin('script', { name: 'sway' });
-  inflight.frame({ host: { script: { name: 'sway', elapsed: 5, T: 5 } } });
+  inflight.begin('script', { name: 'routine', routine: 'sway' });
+  inflight.frame({ host: { script: { name: 'routine', elapsed: 5, T: 5 } } });
   inflight.frame({ host: { script: null } });
   assert.equal(inflight.get('script').state, 'shown');
 });
 
 test('script: another script\'s frame does not confirm the Run, and a null script with no run is not a confirmation', () => {
-  inflight.begin('script', { name: 'sway' });
+  inflight.begin('script', { name: 'routine', routine: 'sway' });
   inflight.frame({ host: { script: { name: 'other', elapsed: 1, T: 5 } } });
   inflight.frame({ host: { script: null } });
   assert.equal(inflight.asking('script'), true, 'the other script ran; the frame after it has no run of ours: a run of ours never showed');
@@ -102,12 +102,12 @@ for (const outcome of OUTCOMES) {
   test(`Run (script): start "planning…", end "${outcome}"`, async () => {
     const c = scriptCard(() => {}, undefined, laneFor());
     document.body.append(c.root);
-    c.configure({ sway: 'sways' });
+    c.routines([{ name: 'sway', duration_us: 5e6 }]);
     const run = byVerb(c.root, 'script');
     click(run);
     assert.equal(busy(run), true);
     said('Run: planning…');
-    if (outcome === 'shown') { confirmed({ host: { script: { name: 'sway', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
+    if (outcome === 'shown') { confirmed({ host: { script: { name: 'routine', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
     if (outcome === 'refused') inflight.refuse('script', null, {}, inflight.get('script').ask);
     if (outcome === 'timeout') inflight.resolve('script', 'timeout');
     said(`Run ${outcome === 'timeout' ? 'timed out' : outcome === 'shown' ? 'done' : 'refused'}`);

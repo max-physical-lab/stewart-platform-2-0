@@ -32,7 +32,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     live.session = SimpleNamespace(host=host, runner=runner, mode="trial", log=SimpleNamespace(add=lambda *a, **k: None))
     live.trial = SimpleNamespace(over=lambda t: False, stage="s", mode="balance", record=None)
     live.meter, live.trial_mark, live.trial_sig, live.hold_tap = None, 0, "sig", None
-    live.completed, live.recording, live.started_by = 0.0, None, None
+    live.recording, live.started_by = None, None
     live.spec = SimpleNamespace(kind="real")
     live.lease = SimpleNamespace(holder=None)
     t0 = time.monotonic()

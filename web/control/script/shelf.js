@@ -1,5 +1,5 @@
 // The routines the host keeps (`runs` messages carry {runs, routines}: host/served/routinebook.py) as a list: a routine is `unrun` until a run names its id
-// (the Recorder lists the same state; the id joins, never the name). Choosing one shows it in detail.js (run, stop, delete, its runs).
+// (the Recorder lists the same state; the id joins, never the name). Choosing one shows it in detail.js (load, delete, its runs).
 import { unbindLock } from '../gate/bind.js';
 import { routineSub, stateWord } from '../routinefacts.js';
 import { button, el } from '../ui.js';

@@ -15,7 +15,7 @@ from host.session import leasing, machsel
 from host.contract import modereg
 from host.rules import robotjson
 from hw.drop import judge_table
-from host.served import reallive, realscripts
+from host.served import reallive
 from host.session import modegate
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
@@ -54,10 +54,7 @@ def test_hello_and_frame_pass_the_contract_and_carry_the_hosts_joints(session):
     hello = json.loads(json.dumps(live.hello()))
     assert wire.check(hello, frame, robotjson.robot_of(live.rig)) == []
     assert (
-        {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"])
-        and hello["machine"] == "emu"
-        and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
-        and list(hello["scripts"]) == list(realscripts.REGISTRY)
+        {"balls", "kind", "kMax", "disturb"} <= set(hello["sim"]) and hello["machine"] == "emu" and [m["name"] for m in hello["modes"]] == list(modereg.MODES)
     )
     assert {n for n, m in hello["readiness"]["modes"].items() if m["ok"]} == set(modegate.RUNS) and frame["mode"] == "idle"
     q = np.asarray(frame["q"], float)  # the joint vector the pages draw: 6 legs × 6, solved on the host at base.pose
@@ -100,7 +97,7 @@ def test_stopscript_free_on_real(session):
     live, out, lease = session
     lease.take(7, {"type": "claim"})
     assert live.command({"type": "stopScript"}, 8) is True  # a script's Stop: every page's
-    assert live.command({"type": "script", "name": "excite"}, 8) is False
+    assert live.command({"type": "script", "name": "routine", "routine": "x"}, 8) is False
     lease.leave(7)
 
 

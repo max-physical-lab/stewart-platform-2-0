@@ -57,8 +57,8 @@ def test_a_routine_that_is_not_there_or_is_damaged_or_unnamed_is_refused_with_th
         routinerun.resolve({"routine": "wobble"})
 
 
-def test_the_script_command_names_it_but_the_registry_and_hello_do_not():
-    assert RS.ROUTINE == "routine" and RS.ROUTINE in RS.KNOWN and RS.ROUTINE not in RS.REGISTRY  # (hello.scripts lists the registry: no card for it)
+def test_the_script_command_names_the_routine_and_nothing_else_is_a_platform_script():
+    assert RS.ROUTINE == routinerun.NAME == "routine"
 
 
 def test_a_routine_is_refused_not_slowed_past_its_limits_and_past_what_a_recording_holds():
@@ -103,8 +103,3 @@ def test_the_crank_level_rig_refuses_a_routine_instead_of_playing_something_else
     for args in ({"name": "routine", "routine": "wobble"}, {"name": "arrive", "routine": "wobble"}):  # (never `arrive` under a routine's name)
         with pytest.raises(Refused, match="platform rig"):
             rigverbs.script(None, args, 0)  # type: ignore[arg-type]  # (refused before the engine is touched)
-
-
-def test_a_routine_start_without_a_recording_is_refused_so_always_recorded_holds_at_the_one_door_it_does_not_have_to_guard():
-    with pytest.raises(ValueError, match="always recorded"):
-        RS.start(None, 7, RS.ROUTINE, {"routine": "wobble"})  # (refused before the live is touched)

@@ -20,7 +20,7 @@ from host.rules import setpoint_kernel as kern
 from host.rules import streamband
 from host.rules.dynamics import Dynamics
 from host.rules.streambudget import Local, StreamBudget
-from host.session.scripts import SCRIPTS
+from host.session.scenarios import SCENARIOS
 from host.rules.setpoint import BRAKE_MIN, MAX_DT, REFRESH, SNAP, StreamFilter
 from source.float_env import mirrors_accelerate
 from tests.floatcmp import EPS, same
@@ -176,7 +176,7 @@ def _run(ref, new, ticks, commands, times=None):
 
 def test_a_sway_then_a_held_target_settling_to_still_is_the_numpy_filters(budget):
     ref, new = _pair(budget)
-    sway = SCRIPTS["sway"].trajectory
+    sway = SCENARIOS["sway"].trajectory
     commands = {j: sway(j / RATE) for j in range(0, 1600, 24)}
     commands[1600] = sway(2.0)
     _run(ref, new, 3 * RATE + 1000, commands)  # the sway, then held: 1.6 s to settle on it

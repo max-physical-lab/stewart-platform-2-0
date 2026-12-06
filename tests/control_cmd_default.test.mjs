@@ -74,9 +74,9 @@ test('{quiet} needs its reason written out; an options object without quiet is n
 // refusal shows on (refusals.js route; null is the Now panel). A machine without the row refuses it: the refusal must reach that place.
 const SITES = [
   ['lease.js:51', 'claim', null, { who: 'x' }, 'console'],
-  ['scriptcard.js:25 (Run)', 'script', null, { name: 'sway' }, 'target'],
+  ['scriptcard.js:25 (Run)', 'script', null, { name: 'routine', routine: 'sway', amp: 1 }, 'target'],
   ['scriptcard.js:28 (Stop)', 'stopScript', null, {}, 'target'],
-  ['scriptcard.js:52 (loop)', 'script', null, { name: 'sway' }, 'target'],
+  ['scriptcard.js:52 (loop)', 'script', null, { name: 'routine', routine: 'sway', amp: 1 }, 'target'],
   ['disturb/card.js:27', 'sim', 'undisturb', {}, 'disturb'],
   ['disturb/pins.js:46', 'sim', 'undisturb', { id: 3 }, 'disturb'],
   ['calibrate/vision.js:40', 'cal', 'vision.live', { on: true }, 'calibrate'],

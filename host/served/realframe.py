@@ -79,7 +79,6 @@ def hello(live) -> dict:
             home=plant.home.tolist(),
             safety=safety,
             balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)},
-            scripts=live.scripts,
             extra={**_sim_hello(live, s, plant, min(spec.tilt_max, cap)), **realroutines.hello(live)},
         )
     )

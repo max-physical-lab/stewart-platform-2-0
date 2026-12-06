@@ -9,7 +9,7 @@ import re
 import numpy as np
 import pytest
 
-from host.session.scripts import SCRIPTS
+from host.session.scenarios import SCENARIOS
 from space.collide import CLEAR, Collider
 from space.error import ERR
 from space.home import DIRECTIONS, best, tilt
@@ -85,12 +85,12 @@ def _routes(script) -> list:
 
 
 def test_every_host_script_stays_in_the_machines_motion_space_about_home(machine, current):
-    """host/session/scripts.py streams them ungated as offsets from motion_space JSON's
+    """host/session/scenarios.py streams them ungated as offsets from motion_space JSON's
     home, where its move home ends; MuJoCo's R1 range is the last stop. On the fast wall, the one
     every commanded pose keeps to (host/safety/guard.py): a script between the walls planned a way out
     inline when another was picked."""
     base = np.array(current["home"]["pose"], float)
-    for name, script in SCRIPTS.items():
+    for name, script in SCENARIOS.items():
         for targets in _routes(script):
             P = machine.platform()
             assert machine.segment(P, base, meshes=FAST)["stop"] is None, f"zero → home {base}"

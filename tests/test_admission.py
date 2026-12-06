@@ -12,9 +12,11 @@ from host.base.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
-from host.served import certjobs, realscripts
+from host.served import certjobs, realscripts, routinerun
 from host.rules.scriptmath import speed
 from core.rig import rig_of
+
+from tests.helpers import routine_cmd
 
 
 @pytest.fixture(scope="module")
@@ -59,9 +61,14 @@ class _Walks:
         return _Done(getattr(self.w, name)(_Call(), *args))
 
 
-def _served(safety, name: str, params: dict, home):
-    """What the served path answers for a script: realscripts.certified -> (the planner, the check) or its Refused."""
-    return realscripts.certified(_Walks(safety), name, params, home, HOST_HZ, rig_of())
+def _loaded(params: dict) -> routinerun.Loaded:
+    """The saved wave routine of `params` (compiled and saved into this test's routines folder), as the command that runs it loads it."""
+    return routinerun.resolve(routine_cmd("wave", params, amp=1.0))
+
+
+def _served(safety, loaded: routinerun.Loaded, home):
+    """What the served path answers for a routine: realscripts.certified -> (the planner, the check) or its Refused."""
+    return realscripts.certified(_Walks(safety), loaded, home, HOST_HZ, rig_of())
 
 
 def _refused_time(err: str) -> str:
@@ -69,42 +76,34 @@ def _refused_time(err: str) -> str:
 
 
 # Measured on this checkout (2026-12-01): the wave's 60 deg roll leaves the motion space at 1.19 s.
-REFUSED = {"amp": [0, 0, 0, 60, 0, 0], "hz": 0.5, "secs": 3, "mix": 1, "ramp": 1, "vmax": 0}
+REFUSED = {"amp": [0, 0, 0, 60, 0, 0], "hz": 0.5, "secs": 3, "mix": 1, "ramp": 1}
 # Measured on this checkout (2026-12-01): the wave's acceleration binds, k = sqrt(7766 / A_PLAN) = 1.2535, the same as in-process.
-SLOWED = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1, "vmax": 0}
+SLOWED = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}
 
 
 def test_a_script_refused_on_served_is_refused_in_process_at_the_same_time(safety, home):
-    params = realscripts.params("wave", REFUSED)
+    loaded = _loaded(REFUSED)
     with pytest.raises(Refused, match="leaves the motion space") as served:
-        _served(safety, "wave", params, home)
+        _served(safety, loaded, home)
     assert _refused_time(str(served.value)) == "1.19"
-    script = realscripts.build("wave", params)
     with pytest.raises(Refused, match="leaves the motion space") as local:
-        in_process(safety.mover, script, home, HOST_HZ)
+        in_process(safety.mover, loaded.script(), home, HOST_HZ)
     assert _refused_time(str(local.value)) == "1.19"
 
 
 def test_a_script_slowed_on_served_is_slowed_identically_in_process(safety, home):
-    params = realscripts.params("wave", SLOWED)
-    _, got = _served(safety, "wave", params, home)
-    assert got["bad"] is None and got["k"] == pytest.approx(1.2535, abs=1e-3)
+    loaded = _loaded(SLOWED)
+    _, got = _served(safety, loaded, home)
+    assert got["bad"] is None and got["k"] == pytest.approx(
+        1.2535, abs=3e-3
+    )  # (the routine is the analytic path sampled at its table spacing: 1.2520 measured 2026-12-07)
     assert got["accel"] > accel.A_PLAN and got["peak"] < got["cap"]  # acceleration binds, not the speed cap
-    script = realscripts.build("wave", params)
+    script = loaded.script()
     ran, k = in_process(safety.mover, script, home, HOST_HZ)
     assert k == got["k"]  # the same k, from the same judge
     assert ran.duration == pytest.approx(script.duration * got["k"], rel=1e-12)  # the same path, in k times the time
     np.testing.assert_allclose(ran.trajectory(1.0), script.trajectory(1.0 / got["k"]))
-    assert speed(ran, home, HOST_HZ, None)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
-
-
-def test_the_walk_answers_before_a_malformed_vmax_is_read(safety, home):
-    """A script that leaves the space with a malformed vmax is reported as leaving it; the vmax error is for a script that walks."""
-    bad_vmax = {**REFUSED, "vmax": -1}
-    got = _Walks(safety).w.script_check(_Call(), "wave", bad_vmax, home, HOST_HZ)
-    assert got["bad"] is not None
-    with pytest.raises(ValueError, match="vmax"):
-        _Walks(safety).w.script_check(_Call(), "wave", {**SLOWED, "vmax": -1}, home, HOST_HZ)
+    assert speed(ran, home, HOST_HZ)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
 
 
 class _Move:

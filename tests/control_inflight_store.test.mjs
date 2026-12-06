@@ -29,26 +29,26 @@ const checkbox = (root) => root.querySelectorAll('input').find((i) => i.getAttri
 test('the loop goes on across a hello: a shown run stays shown when the new session ends the asking commands', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(m), undefined, laneFor());
-  c.configure({ sway: 'sways' });
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
   checkbox(c.root).checked = true; // loop
   click(verb(c.root, 'script'));
-  const running = { host: { script: { name: 'sway', elapsed: 1, T: 5 } } };
+  const running = { host: { script: { name: 'routine', elapsed: 1, T: 5 } } };
   confirmed(running);
   c.frame(running);
   inflight.clear(); // the hello (web/control/main.js forget)
-  c.frame({ host: { script: { name: 'sway', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: looped
+  c.frame({ host: { script: { name: 'routine', elapsed: 5.6, T: 5 } } }); // ended, past T + LOOP_REST: looped
   assert.equal(sent.length, 2, 'the loop re-runs after the hello');
 });
 
 test('a stale frame of a finished run of the same script confirms no new Run; the host starting this one does', () => {
   const c = scriptCard(() => {}, undefined, laneFor());
-  c.configure({ sway: 'sways' });
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
   click(verb(c.root, 'script'));
-  const stale = { host: { script: { name: 'sway', elapsed: 5, T: 5 } } };
+  const stale = { host: { script: { name: 'routine', elapsed: 5, T: 5 } } };
   confirmed(stale);
   c.frame(stale);
   assert.equal(inflight.asking('script'), true, 'a finished run is not this one starting');
-  const started = { host: { script: { name: 'sway', elapsed: 0, T: 5 } } };
+  const started = { host: { script: { name: 'routine', elapsed: 0, T: 5 } } };
   confirmed(started);
   assert.equal(inflight.get('script').state, 'shown');
 });

@@ -16,7 +16,16 @@ import pytest
 from host.rules.excite import home as stream_home
 from tests.livestub import double_live
 from host.safety import certify
-from host.served import realmodes, realscripts
+from host.served import realmodes, realscripts, routinerun
+from tests.helpers import routine_cmd
+
+
+def _loaded() -> routinerun.Loaded:
+    return routinerun.resolve(routine_cmd(params={"secs": 1.5, "taper": 0.5}))
+
+
+def _rec():
+    return SimpleNamespace(meta={}, attach=lambda *a: None, detach=lambda: None)
 
 
 class _Call(CallFuture):
@@ -92,12 +101,7 @@ def _live(monkeypatch, frames, worker):
     )
     ref = {}
     live = SimpleNamespace(
-        session=s,
-        completed=0.0,
-        admitted_epoch=lambda: 0,
-        planning=None,
-        check_stop=lambda e: None,
-        drive=lambda *a, **k: ref.setdefault("driven", []).append(a),
+        session=s, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None, drive=lambda *a, **k: ref.setdefault("driven", []).append(a)
     )
     ref["live"] = live
     from tests.livestub import stops_for  # lazy: the Stop admission for the stub (RealLive.stops)
@@ -114,10 +118,10 @@ def test_a_script_start_is_certified_as_a_script_in_two_calls_with_percent_that_
     frames: list = []
     worker = FakeWorker({})
     live, ref = _live(monkeypatch, frames, worker)
-    realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
+    realscripts.start(live, "page", _loaded(), _rec())
     assert [c[0] for c in worker.calls] == ["script_check", "plan_home"]
     assert live.planning is None and ref.get("driven"), "cleared once it is driven"
-    assert {f["kind"] for f in frames} == {"script"} and {f["name"] for f in frames} == {"excite"}
+    assert {f["kind"] for f in frames} == {"record"} and {f["name"] for f in frames} == {_loaded().name}
     checks = [f for f in frames if f["stage"].startswith("checking")]
     ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
     assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 90  # its share
@@ -129,7 +133,7 @@ def test_a_recorded_script_is_certified_as_a_record(monkeypatch):
     frames: list = []
     live, ref = _live(monkeypatch, frames, FakeWorker({}))
     rec = SimpleNamespace(meta={}, attach=lambda *a: None, detach=lambda: None)
-    realscripts.start(live, "page", "excite", {"type": "record"}, rec)
+    realscripts.start(live, "page", _loaded(), rec)
     assert {f["kind"] for f in frames} == {"record"}
 
 
@@ -265,7 +269,7 @@ def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monk
 
     def start():
         try:
-            realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
+            realscripts.start(live, "page", _loaded(), _rec())
         except ValueError as e:
             box["refused"] = str(e)
 
@@ -285,7 +289,7 @@ def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monk
     worker.release.clear()
     live2, ref2 = _live(monkeypatch, [], FakeWorker({}))  # a fresh session: a Run after the Stop works
     live2.planning = None
-    realscripts.start(live2, "page", "excite", {"type": "script", "name": "excite"})
+    realscripts.start(live2, "page", _loaded(), _rec())
     assert ref2.get("driven") and live2.planning is None
 
 
@@ -364,7 +368,7 @@ def test_a_two_call_start_has_one_percent_that_never_goes_back_and_reaches_100_o
     calls the percent is non-decreasing, a word never shows 100 %, and 100 is shown only when the last call has finished."""
     frames: list = []
     live, _ = _live(monkeypatch, frames, FakeWorker({}))
-    realscripts.start(live, "page", "excite", {"type": "script", "name": "excite"})
+    realscripts.start(live, "page", _loaded(), _rec())
     pcts = [f["percent"] for f in frames if "percent" in f]
     assert pcts == sorted(pcts), pcts
     assert pcts[-1] == 99 and all(p < 100 for p in pcts), pcts  # (100 is the finish: `Watch.finish`, after the last word, not a frame)

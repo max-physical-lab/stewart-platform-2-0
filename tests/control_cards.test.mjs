@@ -21,30 +21,28 @@ const button = (root, label) => root.querySelectorAll('button').find((b) => b.te
 const frame = (script) => confirmed({ host: { script } });
 const running = (name, elapsed, T = 5) => ({ name, elapsed, T });
 
-test('Run while another page\'s script is still going: that script is not this one starting, and the loop stays', () => {
+test('Run: the loop runs this page\'s run again once it has ended (past T + LOOP_REST), not before', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(m), undefined, laneFor());
-  c.configure({ sway: 'sways', fast: 'fast' });
+  c.routines([{ name: 'sway', duration_us: 5e6 }, { name: 'fast', duration_us: 2e6 }]);
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   button(c.root, 'Run').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.map(noAsk), [{ type: 'script', name: 'sway' }]);
-  c.frame(frame(running('fast', 1))); // the other page's, until the host takes this one over
-  c.frame(frame(running('fast', 1.02)));
-  c.frame(frame(running('sway', 0.2))); // this one is running
-  c.frame(frame(running('sway', 5.2))); // ended, the rest elapsed: looped
+  assert.deepEqual(sent.map(noAsk), [{ type: 'script', name: 'routine', routine: 'sway', amp: 1 }]);
+  c.frame(frame(running('routine', 0.2))); // this one is running
+  c.frame(frame(running('routine', 5.2))); // ended, the rest elapsed: looped
   assert.equal(sent.length, 1);
-  c.frame(frame(running('sway', 5.6)));
-  assert.deepEqual(noAsk(sent.at(-1)), { type: 'script', name: 'sway' });
+  c.frame(frame(running('routine', 5.6)));
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'script', name: 'routine', routine: 'sway', amp: 1 });
   assert.equal(sent.length, 2);
 });
 
 test('a script run by another page is not looped by this one', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(m), undefined, laneFor());
-  c.configure({ sway: 'sways' });
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true;
-  c.frame(frame(running('sway', 1)));
-  c.frame(frame(running('sway', 6)));
+  c.frame(frame(running('routine', 1)));
+  c.frame(frame(running('routine', 6)));
   assert.equal(sent.length, 0);
 });
 

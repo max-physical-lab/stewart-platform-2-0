@@ -17,7 +17,6 @@
         "rpmMax",
         "torqueShare",
         "ratio",
-        "scripts",
         "f5Hz",
         "clearWait",
         "home",
@@ -104,9 +103,6 @@
         },
         "ratio": {
           "type": "number"
-        },
-        "scripts": {
-          "type": "object"
         },
         "generators": {
           "description": "The routine generators and their parameters (host/routines/generators catalogue); a hub without the routines verb has none",

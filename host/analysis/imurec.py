@@ -200,24 +200,38 @@ def camd(path: str, query: dict | None = None) -> dict:
         return {"ok": False, "msg": f"{type(e).__name__}: {e}"}
 
 
-def scaled(params: dict, k: float) -> dict:
-    return {**params, "amp": (np.asarray(params["amp"], float) * k).round(4).tolist()}
+AXIS_NAMES = ("x", "y", "z", "roll", "pitch", "yaw")
+
+
+def routine_of(script: str, params: dict) -> tuple[str, dict]:
+    """(generator, params) of a motion of this campaign: a chirp is the sweep's linear law with one component per axis that has an amplitude
+    (host/routines/generators/sweep.py); wave and brown are generators of their own names."""
+    if script != "chirp":
+        return script, params
+    rows = [
+        {"axis": ax, "amp": float(a), "f0": params["f0"], "f1": params["f1"], "law": "linear", "phase": 0.0}
+        for ax, a in zip(AXIS_NAMES, params["amp"], strict=True)
+        if a > 0
+    ]
+    return "sweep", {"components": rows, "secs": params["secs"]}
 
 
 def run_motion(c, tag: str, script: str, params: dict, log=print) -> tuple[dict, dict]:
-    """(the params run, the recording): asked again at SCALE_DOWN of the amplitude while the hub refuses it (nothing moved), at most SCALE_TRIES."""
+    """(the params run, the recording): the motion saved as a routine, then asked again at amp SCALE_DOWN of it while the hub refuses it (nothing moved), at most SCALE_TRIES."""
+    gen, gp = routine_of(script, params)
+    routine = c.save_routine(tag, gen, gp)
     for k in range(SCALE_TRIES):
-        p = scaled(params, SCALE_DOWN**k)
+        amp = round(SCALE_DOWN**k, 4)
         try:
-            c.record(tag, script, **p)
+            c.record(tag, "routine", routine=routine, amp=amp)
         except Exception as e:  # (only the hub's refusal is asked again smaller)
             if type(e).__name__ != "Refused" or k == SCALE_TRIES - 1:
                 raise
             log(json.dumps({"motion": tag, "refused": f"{e}"[:160], "next_scale": round(SCALE_DOWN ** (k + 1), 3)}))
             continue
-        if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=p["secs"] * 3 + 30):
+        if not c.wait_for(lambda f: f.get("host", {}).get("script") is None, timeout=params["secs"] * 3 + 30):
             raise TimeoutError(f"{script} {tag} did not end")
-        return p, c.wait_recorded(tag, timeout=120.0)
+        return {**params, "routine": routine, "amp_run": amp}, c.wait_recorded(tag, timeout=120.0)
     raise AssertionError("unreachable")
 
 

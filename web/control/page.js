@@ -204,7 +204,7 @@ export function build(app, link, first) {
     pitcher: { hello: (m) => catcher.card.win.show(!!has(m, 'sim', 'drop')) }, // the Pitcher only where the hub has a simulated world
     tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level' }) }, // Components
     forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); clearStatus(); } }, // a stopped session's alarm ends with the new one
-    stage: { hello: (m) => { script.configure(m.scripts); pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
+    stage: { hello: (m) => { pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
     'sim-windows': { hello: (m) => { catcher.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); camPanel.hello(m.kind); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
       hello: (m) => {
@@ -268,7 +268,7 @@ export function build(app, link, first) {
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
     recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(r); }, // every page: the file is written
-    runs: (m) => recorder.runs(m), // the recorded runs' catalogue
+    runs: (m) => { recorder.runs(m); script.routines(m.routines); }, // the recorded runs' catalogue, and the saved routines the Script card picks from
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     event: (m) => events(m), // a host event with no command behind it (the registry routes it: job_stopped)
     error(e) { // the session's or the world's: every page

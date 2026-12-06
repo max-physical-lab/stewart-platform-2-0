@@ -96,7 +96,7 @@
   "stmts": 0
  },
  "host/rules/setpoint_kernel.py::step": {
-  "cc": 23,
+  "cc": 22,
   "stmts": 0
  },
  "host/safety/crankway.py::by_cranks": {
@@ -127,13 +127,9 @@
   "cc": 23,
   "stmts": 0
  },
- "host/served/realscripts.py::params": {
-  "cc": 17,
-  "stmts": 0
- },
  "host/served/realsession.py::Session.open": {
-  "cc": 29,
-  "stmts": 66
+  "cc": 22,
+  "stmts": 62
  },
  "host/session/modegate.py::missing": {
   "cc": 29,
@@ -228,8 +224,8 @@
   "stmts": 0
  },
  "plant/plant.py::Plant.__init__": {
-  "cc": 28,
-  "stmts": 69
+  "cc": 23,
+  "stmts": 0
  },
  "plant/stepper.py::steps": {
   "cc": 30,

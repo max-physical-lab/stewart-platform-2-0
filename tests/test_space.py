@@ -99,14 +99,14 @@ def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_pat
 
 
 def test_the_host_scripts_are_the_scenarios_the_space_was_checked_on():
-    """host/session/scripts.py's scripts are the deleted JS twin's scenarios (frozen: tests/jsfixture.py;
+    """host/session/scenarios.py's scripts are the deleted JS twin's scenarios (frozen: tests/jsfixture.py;
     tests/test_space_assets.py walks them through the motion space)."""
-    from host.session.scripts import SCRIPTS
+    from host.session.scenarios import SCENARIOS
     from tests import jsfixture
 
     out = jsfixture.load("scenarios", samples=41)
-    assert set(out) == set(SCRIPTS)
-    for name, s in SCRIPTS.items():
+    assert set(out) == set(SCENARIOS)
+    for name, s in SCENARIOS.items():
         want = out[name]
         assert (s.label, s.duration) == (want["label"], want["duration"]), name
         got = [s.trajectory(u / 40 * s.duration) for u in range(41)]
@@ -117,7 +117,7 @@ def test_a_script_runs_about_where_its_move_home_ends():
     """ScriptRun plays the script as offsets from its home plan's end, so the
     host's home (motion_space JSON) moves every script with it."""
     from host.rules.plan import Plan
-    from host.session.scripts import SCRIPTS
+    from host.session.scenarios import SCENARIOS
     from host.session.scriptrun import ScriptRun
 
     home = np.array([0, 0, 30.0, 0, 0, 0])
@@ -125,4 +125,4 @@ def test_a_script_runs_about_where_its_move_home_ends():
     run = ScriptRun("tilt", plan, t0=1.0)
     assert np.allclose(run.pose(1.2, None), plan(0.2))
     for s in (0.1, 0.5, 0.8, 2.0):
-        assert np.allclose(run.pose(1.4 + s, None), home + SCRIPTS["tilt"].trajectory(min(s, 0.8)))
+        assert np.allclose(run.pose(1.4 + s, None), home + SCENARIOS["tilt"].trajectory(min(s, 0.8)))

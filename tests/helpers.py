@@ -30,3 +30,12 @@ def tracked(*suffixes: str) -> list[str]:
     """The repo's own tracked files with these suffixes (vendored code excluded), that exist in the working tree."""
     out = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     return [f for f in out.splitlines() if f.endswith(suffixes) and not f.startswith(VENDORED) and (ROOT / f).is_file()]
+
+
+def routine_cmd(gen: str = "excite", params: dict | None = None, amp: float = 0.25, label: str = "t", **extra) -> dict:
+    """The `script` command that runs a saved routine: the routine of generator `gen` (default: the excite multisine, 6 s) is compiled and saved into the test's
+    routines folder (conftest sets the state folder per test: core.paths.routines_dir), then named at dry-run multiplier `amp` (host/served/routinerun.py)."""
+    from host.calrun import calroutine
+
+    p = {"secs": 6.0, "taper": 1.0} if params is None and gen == "excite" else (params or {})
+    return {"type": "script", "name": "routine", "routine": calroutine.saved(label, gen, p), "amp": amp, **extra}

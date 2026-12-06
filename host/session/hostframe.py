@@ -3,7 +3,7 @@
 
 - `block(h, st, held)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
   and rates, `unreachable`, `lost`, `folded` (host/session/host.py);
-- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, scripts, f5Hz, clearWait, home, space, crank, balance,
+- `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, f5Hz, clearWait, home, space, crank, balance,
   moveLimits from `move_limits()`);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
 - `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (host/served/realframe.py, space/report.py)."""
@@ -33,7 +33,6 @@ from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.rules.plan import TORQUE_SHARE
 from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
-from host.session.scripts import SCRIPTS
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 
@@ -125,14 +124,13 @@ def move_limits() -> dict:
     return {"peakMaxDegS": MOVE_PEAK_MAX, "thetaDeg": [TH_MIN, TH_MAX]}
 
 
-def machine_hello(ratio, home, safety, balance: dict, rig: str, scripts=None) -> dict:
+def machine_hello(ratio, home, safety, balance: dict, rig: str) -> dict:
     """hello's keys about the machine: the drive's ratio, the rest pose, the motion space's extents and crank bands, Balance's target.
     moveLimits only on the crank-level rig (the platform has no crank move: the page's `?? null` refuses it there)."""
     return {
         "rpmMax": RPM_MAX,
         "torqueShare": TORQUE_SHARE,
         "ratio": ratio,
-        "scripts": {n: s.label for n, s in (SCRIPTS if scripts is None else scripts).items()},
         "f5Hz": round(1 / F5_TICK),
         "clearWait": CLEAR_WAIT,  # the page's words: the F5 timer; 0x3D to enabled again
         "home": home,
@@ -185,8 +183,7 @@ def power_can(can: dict) -> dict:
 @dataclass(frozen=True)
 class HelloView:
     """What one session says in hello: the wire's own keys (robot, rate, mode, modes, readiness, scene, power, paused, k, build), this
-    machine's identity (kind, rig, spec, device), the machine_hello part (ratio, home, safety, balance,
-    scripts) and `extra` (a simulation's `sim`, nothing else): the one builder both sessions hand to hello_of."""
+    machine's identity (kind, rig, spec, device), the machine_hello part (ratio, home, safety, balance) and `extra` (a simulation's `sim`, nothing else): the one builder both sessions hand to hello_of."""
 
     robot: dict
     frame_hz: int
@@ -207,7 +204,6 @@ class HelloView:
     home: list
     safety: object
     balance: dict
-    scripts: dict | None = None
     extra: dict = field(default_factory=dict)
 
 
@@ -225,7 +221,7 @@ def hello_of(v: HelloView) -> dict:
         k=v.k,
         build=v.build,
         **identity(v.kind, v.rig, v.spec, v.build, v.device),
-        **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig, scripts=v.scripts),
+        **machine_hello(v.ratio, v.home, v.safety, v.balance, v.rig),
         **v.extra,
     )
 

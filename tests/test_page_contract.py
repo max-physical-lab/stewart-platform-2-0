@@ -26,6 +26,7 @@ from host.contract.modereg import MODES
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
 from host.served import reallive
+from tests.helpers import routine_cmd
 
 # every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
 # (instruments, balls, camera); a change to any of them selects this test (source/affected.py), so a dead read fails the push gate
@@ -118,7 +119,7 @@ def test_a_running_script_frame_matches_the_schema(session):
             state, f"the drives did not come on (stuck at {state!r}; hold: {live.session.machine.hold_enable!r})"
         )  # keyed on the state: frames keep arriving whether or not the drives come on
         time.sleep(0.05)
-    assert live.command({"type": "script", "name": "wave"}, 7) is True
+    assert live.command(routine_cmd(), 7) is True
     checked, running, idx = 0, False, since
     stall = Stall()
     while not running:

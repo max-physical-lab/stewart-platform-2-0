@@ -7,10 +7,11 @@ import threading
 import pytest
 
 from core.rig import rig_of
-from host.served import realscripts
+from host.served import realscripts, routinerun
 from host.session.scriptrun import ScriptRun
 from host.session.host import Hold
 
+from tests.helpers import routine_cmd
 from tests.realws import emu_server, enable_on, next_msg, run, until
 from tests.test_real_scripts import _enabled
 
@@ -41,7 +42,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             await enable_on(a, live, 60)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            await a.send_str(json.dumps(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
             await _until_set(entered, 120)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state != "on", 30)
@@ -80,7 +81,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
             a, me = await _enabled(c, hub)
             seen = _watch_drive(live)
             await enable_on(a, live, 60)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            await a.send_str(json.dumps(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
             await _until_set(entered, 120)
             await a.close()  # the lease is free now
             await until(lambda: hub.lease.holder is None, 10)
@@ -121,7 +122,7 @@ def test_a_certification_past_its_limit_is_cancelled_and_its_stuck_worker_restar
     monkeypatch.setattr(certify, "GRACE", 0.05)
     w = Stuck()
     with pytest.raises(ValueError, match="not certified"):
-        realscripts.certified(w, "excite", {"scale": 0.25, "secs": 1.0, "taper": 0.5}, [0, 0, 0, 0, 0, 0], 800.0, rig_of())
+        realscripts.certified(w, routinerun.resolve(routine_cmd(params={"secs": 1.0, "taper": 0.5})), [0, 0, 0, 0, 0, 0], 800.0, rig_of())
     assert w.cancelled == [w.f] and w.restarted.wait(2)
 
 
@@ -134,7 +135,7 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
             a, me = await _enabled(c, hub)
             seen = _watch_drive(live)
             await enable_on(a, live, 60)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            await a.send_str(json.dumps(routine_cmd(params={"secs": 1.5, "taper": 0.5})))
             await _until_set(entered, 120)
             await a.send_str(json.dumps({"type": "power", "action": "stop"}))
             await until(lambda: live.session.status().state == "stopped", 30)

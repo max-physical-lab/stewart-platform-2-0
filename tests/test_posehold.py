@@ -1,12 +1,16 @@
-"""host/session/posehold.py: the pose-hold script (the camera stage's poses through the hub): each pose held after a min-jerk move, the dwells
+"""host/session/posehold.py: the waypoints script with one move and one dwell for every pose (the camera stage's poses through the hub): each pose held after a min-jerk move, the dwells
 measured in script time, refused input named."""
 
 import numpy as np
 import pytest
 
-from host.session.posehold import pose_hold, windows
+from host.session.posehold import waypoints, windows
 
 POSES = np.array([[0.0, 0.0, 2.0, 0.0, 0.0, 0.0], [3.0, -2.0, 1.0, 0.5, -0.5, 1.0], [-4.0, 1.0, -2.0, -1.0, 0.5, 0.0]])
+
+
+def pose_hold(poses, dwell, move):
+    return waypoints(poses, [move] * len(poses), [dwell] * len(poses))
 
 
 def test_each_dwell_sits_on_its_pose():
@@ -41,12 +45,12 @@ def test_the_windows_are_the_dwells_inside_the_script():
 
 @pytest.mark.parametrize("bad", [np.zeros((2, 5)), np.zeros(6), np.array([[np.nan] * 6])])
 def test_poses_must_be_six_finite_numbers_per_row(bad):
-    with pytest.raises(ValueError, match="pose_hold"):
+    with pytest.raises(ValueError, match="waypoints"):
         pose_hold(bad, dwell=1.0, move=1.0)
 
 
-def test_a_too_short_move_or_dwell_is_refused_with_the_bound():
+def test_a_too_short_move_or_a_negative_dwell_is_refused_with_the_bound():
     with pytest.raises(ValueError, match="move"):
         pose_hold(POSES, dwell=1.0, move=0.2)
     with pytest.raises(ValueError, match="dwell"):
-        pose_hold(POSES, dwell=0.1, move=1.0)
+        pose_hold(POSES, dwell=-0.1, move=1.0)

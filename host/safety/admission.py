@@ -1,8 +1,8 @@
 """The admission judgement of a motion request: one set of rules, applied by the served machine and by the in-process runs alike.
 
-- script(mover, script, home, rate, params): the script's whole trajectory, sampled at the host's tick, asked of the motion space (the FAST
+- script(mover, script, home, rate): the script's whole trajectory, sampled at the host's tick, asked of the motion space (the FAST
   wall). The first sample outside it refuses the script (`bad`). Otherwise the script's speed and crank acceleration give k, the slow-down
-  it needs (host/session/scriptgen.py speed): the caller runs `stretched(script, k)`, the same path in k times the time. Pure in its inputs.
+  it needs (host/rules/scriptmath.py speed): the caller runs `stretched(script, k)`, the same path in k times the time. Pure in its inputs.
 - move(rig, plan, rate, what): a planned path's crank acceleration at the tick, held to a plan's room (host/safety/accel.py): ValueError
   where it is over, refused, not smoothed.
 
@@ -15,7 +15,6 @@ evidence; a simulated run has neither. The lease and the tick are session plumbi
 
 from __future__ import annotations
 
-import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, TypedDict
 
@@ -45,16 +44,6 @@ class Judged(TypedDict):
     accel: float
 
 
-def speed_ceiling(params: dict[str, object]) -> float | None:
-    """The script's speed ceiling (deg/s) from the page's params: a finite number >= 0 (0: the host's ceiling), or absent (None). Anything else is a ValueError (an assert would vanish under -O)."""
-    v = params.get("vmax")
-    if v is None:
-        return None
-    if isinstance(v, bool) or not isinstance(v, int | float) or not 0 <= v < math.inf:  # a negative cap would certify with no limit
-        raise ValueError(f"vmax must be a finite number >= 0 (deg/s; 0: the host's ceiling) or absent, got {v!r}")
-    return float(v)
-
-
 def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float], list[NDArray[np.float64]]]:
     """(times, poses) of `script` about `home` at the host's tick, the poses closer together than QUANT left out: what the motion space is asked."""
     seen: set[tuple[int, ...]] = set()
@@ -73,16 +62,9 @@ CHECK_STAGE = "checking the trajectory in the motion space"  # the stage a scrip
 
 
 def script(
-    mover: Space,
-    scr: Script,
-    home: ArrayLike,
-    rate: float,
-    params: dict[str, object],
-    cancelled: Callable[[], bool] = lambda: False,
-    progress: Callable[[str, float], None] | None = None,
+    mover: Space, scr: Script, home: ArrayLike, rate: float, cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float], None] | None = None
 ) -> Judged:
-    """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
-    script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
+    """Judge `scr` about `home` (see the module doc). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
     from space.space import (
         FAST,
     )  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
@@ -94,25 +76,26 @@ def script(
             progress(CHECK_STAGE, k / len(times))
         if cancelled() or mover.check(pose, FAST) is not None:
             return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0}
-    got = speed(scr, home, rate, speed_ceiling(params))
+    got = speed(scr, home, rate)
     return {"bad": None, "peak": got["peak"], "cap": got["cap"], "k": got["k"], "accel": got["accel"]}
 
 
 def in_process(mover: Space, scr: Script, home: ArrayLike, rate: float) -> tuple[Script, float]:
-    """(the script an in-process run plays, its k), judged as the served machine judges it (vmax: the host's ceiling): Refused where the
-    served machine refuses it, else the same path stretched by the k the served machine would take (host/session/scriptgen.py stretched)."""
+    """(the script an in-process scenario plays, its k): Refused where the served machine refuses it (it leaves the motion space), else the same path
+    stretched by the k its caps need (host/rules/scriptmath.py stretched; the served machine refuses a routine past them instead: the scenarios are
+    written inside them, tests/test_space_assets.py)."""
 
-    judged = script(mover, scr, home, rate, {})
-    if (r := refusal(scr.label, {}, judged)) is not None:
+    judged = script(mover, scr, home, rate)
+    if (r := refusal(scr.label, judged)) is not None:
         raise r
     return stretched(scr, judged["k"]), judged["k"]
 
 
-def refusal(name: str, params: object, judged: Judged) -> Refused | None:
+def refusal(name: str, judged: Judged) -> Refused | None:
     """The refusal of a judged script, in the words the page shows (None: it runs as judged)."""
     if (bad := judged["bad"]) is None:
         return None
-    return Refused(f"{name} {params}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
+    return Refused(f"{name}: leaves the motion space at {bad[0]:.2f} s (pose {np.round(bad[1], 2).tolist()}): not run")
 
 
 def move(rig: dict[str, object], plan: Plan, rate: float, what: str = "the way there") -> None:

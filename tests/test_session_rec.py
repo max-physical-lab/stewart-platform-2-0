@@ -17,6 +17,7 @@ from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
 from tests.test_real_client import client_url, off_loop
+from tests.helpers import routine_cmd
 from tests.test_real_scripts import realrecord_rig
 
 
@@ -69,9 +70,10 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                 await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
                 with pytest.raises(hc.Refused, match="is on"):
                     await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s2"}))
+                cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
                 with pytest.raises(hc.Refused, match="stop it first"):
-                    await off_loop(lambda: cl.record("e2", "excite", scale=0.25, secs=1.5, taper=0.5))
-                await off_loop(lambda: cl.command({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+                    await off_loop(lambda: cl.record("e2", "routine", routine=cmd["routine"], amp=0.25))
+                await off_loop(lambda: cl.command(cmd))
                 await until(lambda: live.started_by is None and live.session.mode == "script", 120)
                 await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
                 got = await off_loop(cl.wait_recorded, "s1", 180.0)

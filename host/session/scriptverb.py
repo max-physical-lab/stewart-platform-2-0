@@ -86,7 +86,7 @@ def _pause(live, rig: str, action: str) -> None:
         with live.crank.lock:
             live.crank.note = rigverbs.script_action(live.crank, action)
         return
-    with live.session.runner.lock:  # the platform's run: its one clock (host/session/scripts.py Progress)
+    with live.session.runner.lock:  # the platform's run: its one clock (host/session/scriptrun.py Progress)
         run = live.session.host.mode
         if not isinstance(run, ScriptRun):
             raise ValueError(f"script {action}: no script is running")

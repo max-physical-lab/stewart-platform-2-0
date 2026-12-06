@@ -53,7 +53,7 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
   const power = powerCard(desk, send, { clock: () => clk.now(), later: () => 0, gate });
   power.hello(HELLO); power.frame({ ...P, state }, CAN);
   const script = scriptCard(send, gate, reasonSlot().lane(2, { visible: () => true }));
-  script.configure({ sway: 'sway' }); // hello.scripts: Run has a script to run
+  script.routines([{ name: 'sway', duration_us: 5e6 }]); // the saved routines: Run has one to run
   const legs = legsPanel(desk, send, gate);
   const now = document.createElement('section');
   const consoleRoot = document.createElement('section');

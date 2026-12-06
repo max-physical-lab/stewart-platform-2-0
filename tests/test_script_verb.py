@@ -8,6 +8,7 @@ import pytest
 
 from host.served import realcmd
 from host.session import scriptverb
+from tests.helpers import routine_cmd
 
 
 def platform_live(mode=None):
@@ -43,11 +44,17 @@ def test_a_crank_script_refuses_a_record_before_anything_runs(monkeypatch):
         scriptverb.script(crank_live([]), 1, {"type": "script", "name": "arrive", "record": "x"})
 
 
-def test_a_platform_script_goes_to_the_real_start(monkeypatch):
+def test_a_platform_script_runs_a_saved_routine_recorded_and_names_nothing_else(monkeypatch):
     seen = []
-    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, name, msg: seen.append((page, name)))
-    realcmd.script(platform_live(), 3, {"type": "script", "name": "sway"})
-    assert seen == [(3, "sway")]
+    monkeypatch.setattr(realcmd.realscripts, "start", lambda live, page, loaded, rec: seen.append((page, loaded.name, rec.name)))
+    monkeypatch.setattr(realcmd.realmodes, "refuse_second_tap", lambda live, rec: None)
+    live = platform_live()
+    live.spec = "emu"
+    cmd = routine_cmd(record="r1")
+    realcmd.script(live, 3, cmd)
+    assert seen == [(3, cmd["routine"], "r1")]
+    with pytest.raises(ValueError, match="saved routine"):
+        realcmd.script(live, 3, {"type": "script", "name": "sway"})  # (a name that is not a routine is not a platform script)
 
 
 def test_a_pause_on_the_platform_with_no_run_is_refused_and_the_crank_pause_reaches_its_engine(monkeypatch):

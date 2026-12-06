@@ -1,5 +1,5 @@
 """The certify worker's jobs on the served side: Walks is the worker process's state (its own Safety for one motion space, the
-planner's drive model warm), and its jobs build a script, plan the way home and make a recording's file. The worker is started by its
+planner's drive model warm), and its jobs judge a routine, plan the way home and make a recording's file. The worker is started by its
 factory name (host/safety/certify.py worker: "host.served.certjobs:Walks"), so the safety layer never imports this module."""
 
 from __future__ import annotations
@@ -54,27 +54,20 @@ class Walks:
         except Exception as e:  # noqa: BLE001 a warm-up only: plan_home builds it (and says why it cannot) when asked
             warnings.warn(f"certify: planner warm-up failed ({type(e).__name__}: {e})", stacklevel=2)
 
-    def script_check(
-        self, call: Call, name: str, params: dict[str, object], home: ArrayLike, rate: float, samples: NDArray[np.int32] | None = None
-    ) -> dict[str, object]:
-        """Script `name` about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST wall | None, **scriptmath.speed}
-        (the judgement: host/safety/admission.py script). A routine (`name` "routine") is its `samples` table, given whole with the call."""
-        from . import realscripts  # lazy: importing source installs its recorder
+    def script_check(self, call: Call, params: dict[str, object], home: ArrayLike, rate: float, samples: NDArray[np.int32]) -> dict[str, object]:
+        """The routine of `params` (host/served/routinerun.py Loaded.params) about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST
+        wall | None, **scriptmath.speed} (the judgement: host/safety/admission.py script). The routine is its `samples` table, given whole with the call."""
+        from host.routines.model import Routine  # lazy: defers scipy
 
-        if name == realscripts.ROUTINE:
-            from host.routines.model import Routine  # lazy: defers scipy
-
-            assert samples is not None and isinstance(params["dt_us"], int)
-            key = routine_key(samples, params["dt_us"], home, rate, params)
-            if (hit := self.judged.get(key)) is not None:
-                self.judged.move_to_end(key)
-                return dict(hit)
-            script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
-            got = dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
-            self._remember(key, got)
-            return got
-        script = realscripts.build(name, params)
-        return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+        assert isinstance(params["dt_us"], int)
+        key = routine_key(samples, params["dt_us"], home, rate, params)
+        if (hit := self.judged.get(key)) is not None:
+            self.judged.move_to_end(key)
+            return dict(hit)
+        script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
+        got = dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+        self._remember(key, got)
+        return got
 
     def _remember(self, key: tuple, judged: dict[str, object]) -> None:
         """A routine walk that passed (a refused or cancelled one is walked again: a cancel's `bad` is where it stopped, not the table's)."""

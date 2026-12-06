@@ -1,12 +1,12 @@
-"""The crank's acceleration against the cap, at the host tick: a certification refuses a path past it (realscripts, realtwin) and the
+"""The crank's acceleration against the cap, at the host tick: a certification refuses a path past it (host/served/realscripts.py, realtwin) and the
 runtime guard (realrun's AccelGuard) stops a commanded crank past it. The rig is the assets' (plant/plant.py ASSETS)."""
 
 import numpy as np
 import pytest
 
 from kin.crank import CrankIK
-from host.session import scripts
-from host.served import realscripts
+from host.routines.generators import excite
+from host.rules.scriptmath import Script
 from host.safety import accel
 from host.safety.accel import A_LIM
 from host.base.rate import HOST_HZ
@@ -19,12 +19,20 @@ def _ticks(script, home, rate: float) -> list:
     return [np.asarray(home, float) + script.trajectory(i / rate) for i in range(int(script.duration * rate) + 1)]
 
 
+AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multisine at (host/calrun/calrecord.py)
+
+
+def _excite(amp: float) -> Script:
+    s = excite.build({"secs": 6.0, "taper": 1.0})
+    return Script(s.label, lambda t: amp * s.trajectory(t), s.duration)
+
+
 def _ik() -> CrankIK:
     return CrankIK(fresh_rig())
 
 
 def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_and_leg():
-    poses = _ticks(scripts.excite(1.0, 6.0, 1.0), HOME, HOST_HZ)
+    poses = _ticks(_excite(1.0), HOME, HOST_HZ)
     th = accel.crank_path(_ik(), poses, HOST_HZ)
     acc, k, leg = accel.peak_accel(th, 1 / HOST_HZ)
     assert not accel.plannable(acc)
@@ -35,7 +43,7 @@ def test_excite_at_scale_one_is_refused_past_the_cap_and_the_message_names_time_
 
 
 def test_excite_at_the_default_scale_is_inside_the_cap():
-    poses = _ticks(scripts.excite(**realscripts.DEFAULTS), HOME, HOST_HZ)
+    poses = _ticks(_excite(AMP), HOME, HOST_HZ)
     th = accel.crank_path(_ik(), poses, HOST_HZ)
     acc, _, _ = accel.peak_accel(th, 1 / HOST_HZ)
     assert accel.plannable(acc), acc

@@ -1,5 +1,5 @@
-"""host/served/realscripts.py and host/served/realrecord.py: Excite on the served (emulated) machine through the ws and the lease, the same trajectory on
-the simulated machine offline, and a recording that is an hwc.run/1 file whichever machine made it."""
+"""host/served/realscripts.py and host/served/realrecord.py: a saved routine (the excite multisine, a wave) run on the served (emulated) machine through the ws and
+the lease, the same trajectory on the simulated machine offline, and a recording that is an hwc.run/1 file whichever machine made it."""
 
 import hashlib
 import json
@@ -9,8 +9,8 @@ import pytest
 from hwc import run as hwcrun
 
 from host import client as hc
-from host.session import scripts
-from host.served import realrecord, realscripts
+from host.routines.generators import excite
+from host.served import realrecord
 from host.served import tape_export
 from host.rules import robotjson
 from host.cal.calibrate import HOME
@@ -18,31 +18,23 @@ from host.tapes.runlog import RunLog
 from host.session.host import Follow, Hold
 from ident.sim import World, stream
 
+from tests.helpers import routine_cmd
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
 from tests.test_real_client import client_url, off_loop
 
 
 def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
-    s = scripts.excite(0.25, 3.0, 1.0)
+    s = excite.build({"secs": 3.0, "taper": 1.0})
     assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
     assert np.abs(s.trajectory(1.2)).max() > 0.2
-    for bad, why in ((dict(scale=0), "scale"), (dict(secs=99), "secs"), (dict(taper=0.0), "taper"), (dict(taper=9.0), "taper")):
-        with pytest.raises(ValueError, match=why):
-            scripts.excite(**{"scale": 0.25, "secs": 3.0, "taper": 1.0, **bad})
     w = World()
     log = stream(w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5)  # the host's Follow on the simulated machine
     t = log.tick_t - log.tick_t[0]
     assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6
     rig = realrecord_rig()
-    doc = tape_export.script_document(rig, log, None, "sim-excite", "sim", {"script": "excite"})  # the recording's code, on the sim's run
+    doc = tape_export.script_document(rig, log, None, "sim-excite", "sim", {"script": "routine"})  # the recording's code, on the sim's run
     assert hwcrun.check(doc, robotjson.robot_of(rig)) == [] and doc["fps"] == pytest.approx(200, rel=0.05)
     assert np.allclose(np.array(doc["extra"]["setpoint"])[0], HOME, atol=1e-3)
-
-
-def test_the_scale_ladder_is_the_first_rung_then_1_6_times_what_was_run_to_its_end_up_to_1():
-    ms = realscripts.max_scale
-    assert (ms(0.0), ms(0.1), ms(0.25), ms(0.4), ms(0.64), ms(1.0)) == pytest.approx((0.25, 0.25, 0.4, 0.64, 1.0, 1.0))
-    assert 0.4 <= ms(0.25) and 0.5 > ms(0.25)
 
 
 async def _enabled(c, hub):
@@ -53,27 +45,27 @@ async def _enabled(c, hub):
     return ws, me
 
 
-def test_excite_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
+def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
-            await a.send_str(json.dumps({"type": "script", "name": "excite"}))
+            cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
+            await a.send_str(json.dumps(cmd))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 2}))
-            assert "scale" in (await next_msg(a, "refused", re="script"))["message"]
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.5}))
-            assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="script"))["message"]  # the first rung of a session
+            await a.send_str(json.dumps({**cmd, "amp": 2}))
+            assert "amp" in (await next_msg(a, "refused", re="script"))["message"]
             await a.send_str(json.dumps({"type": "script", "name": "nope"}))
-            assert "one of" in (await next_msg(a, "refused", re="script"))["message"]
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 1.5, "taper": 0.5}))
+            assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps({**cmd, "routine": "nothing-saved"}))
+            assert "no such routine" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps(cmd))
             f = await next_msg(a, "frame", timeout=60, mode="script")
-            assert f["host"]["script"]["name"] == "excite" and f["host"]["script"]["T"] == 1.5
-            await a.send_str(json.dumps({"type": "script", "name": "excite"}))
+            assert f["host"]["script"]["name"] == "routine" and f["host"]["script"]["T"] == pytest.approx(1.5, abs=0.02)
+            await a.send_str(json.dumps(cmd))
             assert "running" in (await next_msg(a, "refused", re="script"))["message"]
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)  # it ran its length: held
             f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)  # the label stays (a finished script is still Script)
-            assert live.completed == 0.25  # (run to its end: the next rung is 0.4)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)
             await a.send_str(json.dumps({"type": "stopScript"}))
             assert "no script" in (await next_msg(a, "refused", re="stopScript"))["message"]
@@ -87,12 +79,12 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
+            await a.send_str(json.dumps(routine_cmd()))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
             await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None, 10)  # held, the label kept
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 10)
-            await a.send_str(json.dumps({"type": "script", "name": "excite", "scale": 0.25, "secs": 6, "taper": 1}))
+            await a.send_str(json.dumps(routine_cmd()))
             await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
             await a.close()  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
             #   speed fell to 0 in one tick): its length and the way home, not the old 10 s
@@ -110,13 +102,14 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
             try:
                 await off_loop(cl.claim)
                 await off_loop(cl.power, "enable", 30.0)
+                cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
                 with pytest.raises(hc.Refused, match="record name"):
-                    await off_loop(lambda: cl.record("bad/name", "excite"))
-                await off_loop(lambda: cl.record("e1", "excite", scale=0.25, secs=1.5, taper=0.5))
+                    await off_loop(lambda: cl.record("bad/name", "routine", routine=cmd["routine"], amp=0.25))
+                await off_loop(lambda: cl.record("e1", "routine", routine=cmd["routine"], amp=0.25))
                 got = await off_loop(cl.wait_recorded, "e1", 180.0)
                 assert got["ended"] == "done" and got["samples"] > 100
                 doc = hwcrun.read(tmp_path / "runs" / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
-                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["secs"] == 1.5
+                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["routine"] == cmd["routine"] and doc["meta"]["amp"] == 0.25
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
                 assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
                 tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
@@ -151,14 +144,14 @@ def realrecord_rig() -> dict:
     return rig_of()
 
 
-def test_a_wave_runs_on_the_served_machine_to_a_hold_at_home():
+def test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home():
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await _enabled(c, hub)
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps({"type": "script", "name": "wave", "amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}))
+            await a.send_str(json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}, amp=1.0)))
             f = await next_msg(a, "frame", timeout=60, mode="script")
-            assert f["host"]["script"]["name"] == "wave"
+            assert f["host"]["script"]["name"] == "routine"
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)
             f = await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None)
             assert f["host"]["script"] is None and np.allclose(f["host"]["setpoint"], HOME, atol=0.2)

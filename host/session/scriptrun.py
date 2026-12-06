@@ -1,4 +1,4 @@
-"""The one script run: a path followed on the one script clock (host/session/scripts.py Progress), paused and resumed through it, on every
+"""The one script run: a path followed on the one script clock (Progress below), paused and resumed through it, on every
 machine and rig. Three uses, one class:
 
   the sim's and the real platform's script   ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the
@@ -24,8 +24,27 @@ from host.tapes import tape
 from host.rules.admit import ACTIVE, LIVE, Start
 from host.base.rigdata import EASE
 from host.rules.scriptmath import Script
-from host.session.scripts import SCRIPTS, Progress
+from host.session.scenarios import SCENARIOS
 from host.tapes.tapeout import LEGS_CHANNELS
+
+
+class Progress:
+    """The one script clock: the progress along a script (s, 0..duration), advanced by the tick's time at a rate that eases toward 1
+    while it runs and toward 0 while it is paused (`ease` s each way: the command is never a step). Every script's run uses it, on both rigs
+    and in the sim: a pause or a resume is `want = False` / `True`."""
+
+    def __init__(self, duration: float, ease: float = EASE):
+        self.duration, self.ease = duration, ease
+        self.prog, self.rate, self.want, self.last = 0.0, 1.0, True, None
+
+    def advance(self, now: float) -> float:
+        dt = 0.0 if self.last is None else max(0.0, now - self.last)
+        self.last = now
+        goal = 1.0 if self.want else 0.0
+        self.rate += max(-dt / self.ease, min(dt / self.ease, goal - self.rate))
+        self.prog = min(self.duration, self.prog + self.rate * dt)
+        return self.prog
+
 
 SHAPE = {
     "arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
@@ -37,9 +56,9 @@ SHAPE = {
 class ScriptRun:
     frame = None  # (takes no camera frames)
 
-    def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None, scale: float = 0.0):
-        """A script about its home: `script` is given by the real path (its numbers), else the sim's registry looks `name` up."""
-        self.name, self.script, self.home, self.t0, self.scale = name, SCRIPTS[name] if script is None else script, home_plan, t0, scale
+    def __init__(self, name: str, home_plan, t0: float, *, script: Script | None = None):
+        """A script about its home: `script` is given by the real path (a routine's), else the sim's scenarios look `name` up."""
+        self.name, self.script, self.home, self.t0 = name, SCENARIOS[name] if script is None else script, home_plan, t0
         self.progress = Progress(self.script.duration)
         self.progress.last = t0 + home_plan.T  # the script clock starts where the way home ends, not at the first tick that asks for it
         self._init_crank(None, 0.0, 0)
@@ -48,7 +67,7 @@ class ScriptRun:
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
         """The crank-level rig's run: `start` (host/rules/admit.py), `dur` s of path, `n` the run's number in its daemon's life."""
         run = cls.__new__(cls)
-        run.name, run.script, run.home, run.t0, run.scale = None, None, None, 0.0, 0.0
+        run.name, run.script, run.home, run.t0 = None, None, None, 0.0
         run.progress = Progress(dur)
         run._init_crank(start, dur, n)
         return run

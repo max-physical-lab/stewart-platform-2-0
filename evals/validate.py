@@ -29,7 +29,7 @@ from host.session.host import Hold, Host
 from host.emu.cmachine import CMachine
 from host.base.rate import HOST_HZ
 from host.session.runner import Runner
-from host.session.scripts import SCRIPTS
+from host.session import scenarios as sim_scenarios
 from twin.massmodel import mech_model
 from kin.crank import CrankIK
 from mech.rigid import simulate
@@ -58,7 +58,7 @@ def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5
     the model does: the first servo step at or after each 1/rate tick], log: [{t,
     pose}] (t from the settle's end), dt, home, settle, start (the script's start
     on the log's clock)}: another plant can be fed the very same commands."""
-    sc, home, zero, start, settle = SCRIPTS[scenario], np.asarray(home, float), np.zeros(6), APPROACH + HOLD, 0.3
+    sc, home, zero, start, settle = sim_scenarios.SCENARIOS[scenario], np.asarray(home, float), np.zeros(6), APPROACH + HOLD, 0.3
     if sc.push:
         raise ValueError(f"scenario {scenario}: need one without a push")
 

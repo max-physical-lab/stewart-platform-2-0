@@ -195,13 +195,13 @@ function renewals(hello, times) {
 function loopAt(elapsed) {
   const { link, wire } = line();
   const c = scriptCard(link.send, undefined, laneFor());
-  c.configure({ sway: 'sway' });
+  c.routines([{ name: 'sway', duration_us: 5e6 }]);
   const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
   box.checked = true;
   box.dispatchEvent(new Event('change'));
   click(c.root, 'Run');
-  c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
-  c.frame(confirmed({ host: { script: { name: 'sway', elapsed, T: 10 } } }));
+  c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 } } })); // running
+  c.frame(confirmed({ host: { script: { name: 'routine', elapsed, T: 10 } } }));
   return wire();
 }
 
@@ -358,27 +358,27 @@ export const drivers = {
   'script.run': () => {
     const { link, wire } = line();
     const c = scriptCard(link.send, undefined, laneFor());
-    c.configure({ sway: 'sway' });
+    c.routines([{ name: 'sway', duration_us: 5e6 }]);
     click(c.root, 'Run');
     return wire();
   },
   'script.stop': () => {
     const { link, wire } = line();
     const c = scriptCard(link.send, undefined, laneFor());
-    c.configure({ sway: 'sway' });
+    c.routines([{ name: 'sway', duration_us: 5e6 }]);
     click(c.root, 'Stop');
     return wire();
   },
   'script.loop': () => {
     const { link, wire } = line();
     const c = scriptCard(link.send, undefined, laneFor());
-    c.configure({ sway: 'sway' });
+    c.routines([{ name: 'sway', duration_us: 5e6 }]);
     const box = c.root.querySelectorAll("*").find((n) => n.getAttribute?.('type') === 'checkbox');
     box.checked = true;
     box.dispatchEvent(new Event('change'));
     click(c.root, 'Run');
-    c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 3, T: 10 } } })); // running
-    c.frame(confirmed({ host: { script: { name: 'sway', elapsed: 10.6, T: 10 } } })); // ended past T + LOOP_REST: the re-run
+    c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 3, T: 10 } } })); // running
+    c.frame(confirmed({ host: { script: { name: 'routine', elapsed: 10.6, T: 10 } } })); // ended past T + LOOP_REST: the re-run
     return wire();
   },
 

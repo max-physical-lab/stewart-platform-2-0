@@ -1,5 +1,5 @@
 """host/analysis/imurec.py --wide: every pose axis is swept in each of the three bands (space: large and slow; time: up to fast and small) and
-all at once in three noise bands; a script the hub refuses is asked again smaller (nothing moved), anything else is not asked again."""
+all at once in three noise bands; a routine the hub refuses is asked again at a smaller amp (nothing moved), anything else is not asked again."""
 
 from typing import Any, cast
 
@@ -31,7 +31,12 @@ class Hub:
     def __init__(self, refuse: int, err: type[Exception] = Refused):
         self.refuse, self.err, self.asked = refuse, err, []
 
+    def save_routine(self, prefix, gen, params):
+        self.saved = (prefix, gen, params)
+        return f"{prefix}-saved"
+
     def record(self, tag, script, **p):
+        assert script == "routine" and p["routine"] == f"{tag}-saved"
         self.asked.append(p["amp"])
         if len(self.asked) <= self.refuse:
             raise self.err("too fast")
@@ -45,17 +50,17 @@ class Hub:
 
 def test_a_refused_script_is_asked_again_smaller_until_it_runs():
     hub = Hub(refuse=2)
-    ran, rec = IR.run_motion(hub, "t", "chirp", {"amp": [10.0, 0, 0, 0, 0, 0], "secs": 30.0}, log=lambda s: None)
-    assert rec["ended"] == "done" and [a[0] for a in hub.asked] == pytest.approx([10.0, 7.0, 4.9])
-    assert ran["amp"][0] == pytest.approx(4.9)
+    ran, rec = IR.run_motion(hub, "t", "chirp", {"amp": [10.0, 0, 0, 0, 0, 0], "f0": 0.2, "f1": 3.0, "secs": 30.0}, log=lambda s: None)
+    assert rec["ended"] == "done" and hub.asked == pytest.approx([1.0, 0.7, 0.49])  # (the same saved routine, at a smaller amp each time)
+    assert ran["amp_run"] == pytest.approx(0.49) and ran["routine"] == "t-saved" and hub.saved[1] == "sweep"
 
 
 def test_refused_every_time_or_any_other_error_is_raised():
     with pytest.raises(Refused):
-        IR.run_motion(Hub(refuse=99), "t", "chirp", {"amp": [10.0] * 6, "secs": 30.0}, log=lambda s: None)
+        IR.run_motion(Hub(refuse=99), "t", "chirp", {"amp": [10.0] * 6, "f0": 0.2, "f1": 3.0, "secs": 30.0}, log=lambda s: None)
     hub = Hub(refuse=1, err=TimeoutError)
     with pytest.raises(TimeoutError):
-        IR.run_motion(hub, "t", "chirp", {"amp": [10.0] * 6, "secs": 30.0}, log=lambda s: None)
+        IR.run_motion(hub, "t", "chirp", {"amp": [10.0] * 6, "f0": 0.2, "f1": 3.0, "secs": 30.0}, log=lambda s: None)
     assert len(hub.asked) == 1
 
 

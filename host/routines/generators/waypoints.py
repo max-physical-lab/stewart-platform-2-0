@@ -1,5 +1,5 @@
-"""Poses in order: from home, a smoothstep move to each pose and a dwell on it (host/session/posehold.py `waypoints`, which the camera stage's
-`pose_hold` is the equal-moves case of). The path ends held on the last pose (a routine need not return home)."""
+"""Poses in order: from home, a smoothstep move to each pose and a dwell on it (host/session/posehold.py `waypoints`; the camera stage and the
+leg mapping record it with one move and one dwell for every pose, host/calrun/calroutine.py). The path ends held on the last pose (a routine need not return home)."""
 
 from __future__ import annotations
 
