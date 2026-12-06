@@ -27,10 +27,13 @@ Spheres and hulls are in CAD coordinates; transforms are (R, t).
 
 from __future__ import annotations
 
+from typing import cast
+
 import numpy as np
 from numpy.typing import NDArray
 from scipy.spatial import ConvexHull, QhullError
 
+from source.arrays import shared
 from source.jitcache import fresh
 
 from . import nbgeom as nb
@@ -65,7 +68,7 @@ def pieces(V, F) -> tuple:
             c = tri[g].mean(1)
             ax = np.argmax(c.max(0) - c.min(0))
             order = g[np.argsort(c[:, ax], kind="stable")]
-            nxt += [order[: len(g) // 2], order[len(g) // 2:]]
+            nxt += [order[: len(g) // 2], order[len(g) // 2 :]]
         groups = nxt
     for g in groups:
         out.append(_sphere(tri[g].reshape(-1, 3)))
@@ -97,6 +100,12 @@ def _gather(R0, t0, R, t, slot, outR, outt):
                     outR[n, p, a, b] = R0[s, a, b] if n == 0 else R[n - 1, s, a, b]
 
 
+def trees(kind: str, meshes: list) -> Packed:
+    """The parts' triangle trees, packed (nbtree.pack): ~200 MB a hub's main, wall gate and planner would each build in ~3 s, built
+    once per machine and meshes, and mapped read-only (source/arrays.py; every kernel only reads them)."""
+    return cast(Packed, shared(kind, __file__, [a for m in meshes for a in m], lambda: nbtree.pack([nbtree.build(V, F) for V, F in meshes])))
+
+
 class Drift:
     def __init__(self, collider):
         self.C, self.parts = collider, collider.parts
@@ -108,11 +117,11 @@ class Drift:
         self.pc, self.pr = np.zeros((len(subs), n, 3)), np.zeros((len(subs), n))
         self.pn = np.array([len(r) for _, r in subs])
         for j, (c, r) in enumerate(subs):
-            self.pc[j, :len(r)], self.pr[j, :len(r)] = c, r
+            self.pc[j, : len(r)], self.pr[j, : len(r)] = c, r
         hulls = [hull_points(p["V"]) for p in self.parts]
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
-        self.T = nbtree.pack([nbtree.build(p["V"], p["F"]) for p in self.parts])
+        self.T = trees("drift-trees", [(p["V"], p["F"]) for p in self.parts])
         self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
         # the probe's first pass (space/nbprobe.py first) on each part's certificate, eps from its mesh: the hulls
         # and trees of fewer triangles, any bound they give less eps[i] + eps[k] still one on the meshes
@@ -120,13 +129,12 @@ class Drift:
         self.cH = np.ascontiguousarray(np.concatenate(chulls))
         self.coff = np.concatenate([[0], np.cumsum([len(h) for h in chulls])])
         self.cgraph = Graph(self.cH, self.coff)  # their vertex graphs: Gilbert's support points climbed (nbclimb)
-        self.cT = nbtree.pack([nbtree.build(p["cert"][0], p["cert"][1]) for p in self.parts])
+        self.cT = trees("drift-cert-trees", [p["cert"][:2] for p in self.parts])
         self.cnodes = np.diff(np.append(self.cT[7], len(self.cT[1])))
         self.eps = np.array([p["cert"][2] for p in self.parts], float)
         if (collider.slot >= 38).any():  # a drive group turns gain × A: its ratio would want gain × the crank's turn
             raise ValueError("Drift: drive groups (gearbox internals, collide: false) have no ratio")
-        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6)
-                              for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
+        self.body = np.array([(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) for s in collider.slot])  # (leg, body crank … mount), or (−1, ·): the frame, the plate
         self.group = np.unique(collider.slot, return_inverse=True)[1].ravel()  # a slot's parts: one placement, one ratio
 
     def at_ball(self, st, R, t, ratio, rigid):
@@ -140,8 +148,7 @@ class Drift:
             raise ValueError(f"Drift: ball states {R.shape}, {t.shape} for {n} slots")
         slot = self.C.slot  # scalar copies: numpy's gather and concatenate, and numba's 3×3 slice copies, ~4x slower
         self.R, self.t = np.empty((NS, len(slot), 3, 3)), np.empty((NS, len(slot), 3))
-        _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float),
-                np.ascontiguousarray(t, float), np.asarray(slot, np.int64), self.R, self.t)
+        _gather(np.ascontiguousarray(st.R, float), np.ascontiguousarray(st.t, float), np.ascontiguousarray(R, float), np.ascontiguousarray(t, float), np.asarray(slot, np.int64), self.R, self.t)
         leg, k = self.body[:, 0], self.body[:, 1]
         self.rr: NDArray[np.float64] = np.where(leg >= 0, np.asarray(ratio, float)[np.maximum(leg, 0), k], float(rigid))
         self._rels = {}
@@ -170,15 +177,13 @@ class Drift:
         first leaf pair short of base gives its bound, its nodes into leaf)."""
         R, t = self.rel(i, k)
         leaf = np.empty(2, np.int64) if leaf is None else leaf
-        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k),
-                            int(self.nodes[k]), leaf)
+        return nbtree.least(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), early, self._rr(i, k), int(self.nodes[k]), leaf)
 
     def witness(self, i, k, base: float, leaf) -> bool:
         """Whether leaf (k's node, i's: a pair least once stopped at) shows the
         trees short of base here (nbtree.witness): least(early) < base then."""
         R, t = self.rel(i, k)
-        return nbtree.witness(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), self._rr(i, k),
-                              int(leaf[0]), int(leaf[1]))
+        return nbtree.witness(*self.T[:7], self.T[7][k], self.T[7][i], R, t, float(base), self._rr(i, k), int(leaf[0]), int(leaf[1]))
 
     def least_later(self, i, k, base: float):
         """The trees' bound over all their leaf pairs (nbtree.need) for this ball, computed when called
@@ -194,4 +199,5 @@ class Drift:
         def low():
             c = need(self.cT, self.cnodes, float(base) + e)
             return c - e if np.isfinite(c) else need(self.T, self.nodes, float(base))
+
         return low

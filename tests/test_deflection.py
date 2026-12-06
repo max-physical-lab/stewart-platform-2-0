@@ -164,15 +164,42 @@ def test_the_collision_meshes_load_whole_and_within_slack_max():
         assert not len(m.S) or 0 <= m.S.min() <= m.S.max() <= SLACK_MAX
 
 
-def test_a_stale_collision_mesh_is_refused(tmp_path):
-    from space.scene import load_collision
+def test_the_mapped_collision_meshes_are_load_collisions_read_only(tmp_path, monkeypatch):
+    from space.scene import load_collision, mapped_collision
 
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
+    want = load_collision(ASSETS / "collision.npz")
+    for _ in range(2):  # built, then mapped
+        got = mapped_collision(ASSETS / "collision.npz")
+        assert list(got) == list(want)
+        for pid, m in got.items():
+            w = want[pid]
+            for a, b in ((m.V, w.V), (m.F, w.F), (m.S, w.S), (m.cert[0], w.cert[0]), (m.cert[1], w.cert[1])):
+                assert a.dtype == b.dtype and np.array_equal(a, b) and not a.flags.writeable
+            assert m.cert[2] == w.cert[2]
+
+
+def test_a_stale_collision_mesh_is_refused(tmp_path, monkeypatch):
+    from space.scene import load_collision, mapped_collision
+
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
     (tmp_path / "model.glb").write_bytes(b"another build")
     np.savez(tmp_path / "collision.npz", stamp=np.array("old"), ids=np.array(["a"]), voff=np.array([0, 0]), foff=np.array([0, 0]), V=np.zeros((0, 3)), F=np.zeros((0, 3), np.int64), S=np.zeros(0))
-    with pytest.raises(ValueError, match="stale"):
-        load_collision(tmp_path / "collision.npz")
-    with pytest.raises(FileNotFoundError, match="npm run build"):
-        load_collision(tmp_path / "none" / "collision.npz")
+    for load in (load_collision, mapped_collision):
+        with pytest.raises(ValueError, match="stale"):
+            load(tmp_path / "collision.npz")
+        with pytest.raises(FileNotFoundError, match="npm run build"):
+            load(tmp_path / "none" / "collision.npz")
+
+
+def test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_old_name(tmp_path, monkeypatch):
+    from space import scene
+
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
+    monkeypatch.setattr(scene.hashlib, "file_digest", lambda f, _alg: scene.hashlib.sha256(b"before a rebuild"))  # named, then rebuilt
+    with pytest.raises(ValueError, match="changed while it was read"):
+        scene.mapped_collision(ASSETS / "collision.npz")
+    assert not [d for d in (tmp_path / "arrays").glob("collision-meshes-*") if d.is_dir()]
 
 
 def test_every_collision_mesh_faces_out_and_holds_its_solids_volume():
