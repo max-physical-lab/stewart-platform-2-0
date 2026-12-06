@@ -3,6 +3,7 @@ own shutdown (reallive.RealLive._shutdown) after its users stopped. It closes on
 the judge and the port claim. The child is a recorder here: no camera, no process."""
 
 import threading
+import time
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -118,7 +119,10 @@ def test_a_user_that_does_not_stop_keeps_the_judge_and_the_port_claim(monkeypatc
     finally:
         hold.set()
         live.vision.thread.join(5)
-    assert live.companions[-1].stop() is True and judge.closed == 1  # the user has ended: now the judge closes
+    deadline = time.monotonic() + HANG_GUARD_S  # the user has ended: the shutdown's reaper closes the judge and lets the port go (#399)
+    while not (released and judge.closed) and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert judge.closed == 1 and released == ["tok"] and live.pending_stop == []
 
 
 def test_a_companion_that_raises_does_not_skip_the_others(monkeypatch, tmp_path):

@@ -18,6 +18,7 @@ import logging
 import sys
 import threading
 import time
+from typing import Protocol, runtime_checkable
 
 from host import jsonlog
 import numpy as np
@@ -80,6 +81,16 @@ def tick_thread_time_constraint(period: float, computation: float, constraint: f
 
 
 STEP_NOTE = 0.5  # a guard reading over this share of the cap is logged with its source (`cmd_step`, #384)
+
+
+@runtime_checkable
+class StepSource(Protocol):
+    """A host that says where its command came from (host/session/host.py Host, #384): the trim it adds, the last tick's command source and
+    its power. A rig's own host (host/cranklevel/rigengine.py Engine, attached in its place) has none: its cmd_step rows carry None."""
+
+    trim: np.ndarray | None
+    path: str
+    power: str
 
 
 class RealRunner:
@@ -203,7 +214,9 @@ class RealRunner:
         """A tick whose guard reading passed half the cap: logged (`cmd_step`) with what the host commanded from and the trim's own
         step, so a step the guard stops on names its writer (#384: a still Hold's leg stepped 0.07° after tick gaps, writer unknown)."""
         a = self.accel.a
-        trim = self.host.trim
+        host: object = self.host  # (typed Host, but a rig attaches its own: see StepSource)
+        src = host if isinstance(host, StepSource) else None  # (a rig's own host, the crank Engine, names no source: none logged)
+        trim = None if src is None else src.trim
         trim = None if trim is None else np.degrees(np.asarray(trim, float))
         dtrim, self._trim_deg = (None if trim is None or self._trim_deg is None else trim - self._trim_deg), trim
         if a is None or self.log is None or not a.max() > STEP_NOTE * A_LIM:
@@ -217,8 +230,8 @@ class RealRunner:
             dq_deg=np.round(self.accel.dq, 5).tolist(),
             dt_ms=round(self.accel.dt * 1e3, 3),
             dt_prev_ms=round(self.accel.dt_prev * 1e3, 3),
-            path=self.host.path,
-            state=self.host.power,
+            path=None if src is None else src.path,
+            state=None if src is None else src.power,
             dtrim_deg=None if dtrim is None else np.round(dtrim, 5).tolist(),
             mode=type(self.host.mode).__name__,
         )

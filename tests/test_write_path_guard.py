@@ -80,7 +80,7 @@ EXEMPT = {
     (
         "host/calrun/zerocheck.py",
         "mark_unsafe",
-    ): "the slip guard marks the zeros unsafe (#374): no leg moves and no zero or current is written; it only makes Enable refuse, so a Stop has nothing to void",
+    ): "the slip guard marks the zeros unsafe (#374): only the zeros marker (safe and checked false) is written, no zero angle or current, and no leg moves; it makes Enable refuse, so a Stop has nothing to void",
     (
         "host/calrun/boardcal.py",
         "write_lens",
@@ -197,7 +197,7 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     ),
     ("host/cal/geomstore.py", "write"): (
         "written by the geometry fit's child process (caljobs FIT_MODULE), which a Stop kills",
-        (("host/cal/geomfit.py", "main", "GS.write("), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
+        (("host/cal/geomfit.py", "main", 'store, secs, f"geometric identification'), ("host/calrun/caljobs.py", "FIT_MODULE", "host.cal.geomfit")),
     ),
 }
 

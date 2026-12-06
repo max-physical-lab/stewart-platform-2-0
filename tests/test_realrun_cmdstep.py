@@ -48,3 +48,17 @@ def test_a_smooth_tick_is_not_logged():
     for k in range(5):
         _tick(r, k / 800, np.radians(np.full(6, 0.001 * k)))
     assert not log.rows
+
+
+def test_a_host_that_names_no_source_logs_the_step_without_one():
+    """The crank rig's Engine is the runner's host there (rigengine.py `runner.attach`): no trim, path or power. A step is still logged, and
+    no tick raises (a raise in note_step is the runner thread's death)."""
+    log = Log()
+    r = RealRunner(cast(Any, SimpleNamespace(mode=SimpleNamespace())), cast(Any, SimpleNamespace()), Clock(), log=log)
+    h = 1 / 800
+    for k in range(3):
+        _tick(r, k * h, np.zeros(6))
+    _tick(r, 2 * h + 0.030, np.zeros(6))
+    _tick(r, 3 * h + 0.030, np.radians([0, 0, 0, 0, -0.07, 0]))  # (the step of the test above: past half the cap, under it)
+    rows = [f for kind, f in log.rows if kind == "cmd_step"]
+    assert rows and rows[0]["path"] is None and rows[0]["state"] is None and rows[0]["dtrim_deg"] is None

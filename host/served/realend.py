@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -14,6 +15,7 @@ from host.base.threadguard import guarded
 from . import realmodes, realsessionrec
 
 _LOG = logging.getLogger("host.served.reallive")
+REAP_S = 0.5  # s between the tries at the companions a shutdown left running (each try joins for at most its own STOP_S)
 
 
 class SessionEnd:
@@ -85,7 +87,8 @@ class SessionEnd:
 
     def _close_once(self) -> None:
         """The companions' stop, the session's close, the port's release: once per session (shutdown's first end, under `_closing`)."""
-        self.o.pending_stop = self.o._stop_companions()  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
+        stuck = self.o.stop_each(list(self.o.companions))  # (outside `swap`: a join never holds it; a try still waiting on it finds its halt set, and closes what it opened)
+        self.o.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             try:
                 realsessionrec.finish(self.o, "closed")  # (best effort: the process may end before its worker has written)
@@ -93,7 +96,19 @@ class SessionEnd:
             except Exception as e:  # noqa: BLE001 (said, not raised: the port's release and the fatal exit below still follow)
                 jsonlog.event(_LOG, logging.ERROR, "shutdown_close_failed", f"shutdown: closing the session failed: {type(e).__name__}: {e}")
             finally:
-                if self.o.pending_stop:  # a thread still runs: the claim stays with the session, not released under it
-                    jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept")
+                if stuck:  # a thread still runs: the claim stays with the session until it ends (the reaper), not released under it
+                    jsonlog.event(_LOG, logging.WARNING, "shutdown_still_running", f"shutdown: still running after stop: {', '.join(self.o.pending_stop)}; the port claim is kept until they end")
+                    threading.Thread(target=self._reap, args=(stuck,), name="real-reap", daemon=True).start()
                 else:
                     self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
+
+    def _reap(self, stuck: list) -> None:
+        """The companions a shutdown left running (a job that outlived its STOP_S), tried again until each has stopped, in their order (the
+        shared judge last: it closes once its users ended); then the port is let go. Until then the claim stays (#399)."""
+        while stuck:
+            time.sleep(REAP_S)
+            stuck = self.o.stop_each([c for c, _ in stuck])
+            self.o.pending_stop = [name for _, name in stuck]
+        with self.o.swap:
+            self.o._let_go_port()
+        jsonlog.event(_LOG, logging.INFO, "shutdown_reaped", "shutdown: the companions that ran on have stopped; the port claim is let go")

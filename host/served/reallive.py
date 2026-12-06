@@ -187,16 +187,16 @@ class RealLive:
         for c in done:
             c.stop()  # the tries end, joined outside `swap` (a try past its last halt check finishes under `swap`: closed there, not adopted)
 
-    def _stop_companions(self) -> list[str]:
-        """Every companion's stop, even when an earlier one raised; the names of those that did not stop (stop() returned False, or raised).
-        Companions whose stop() returns nothing are stopped and counted as stopped."""
-        pending: list[str] = []
-        for c in list(self.companions):
+    def stop_each(self, companions: list) -> list[tuple[Any, str]]:
+        """Each companion's stop, in order, even when an earlier one raised: (companion, name) of those that did not stop (stop() returned
+        False, or raised). Companions whose stop() returns nothing are stopped and counted as stopped."""
+        pending: list[tuple[Any, str]] = []
+        for c in companions:
             try:
                 if c.stop() is False:
-                    pending.append(type(c).__name__)
+                    pending.append((c, type(c).__name__))
             except Exception as e:  # noqa: BLE001 (one companion's failure is said, and the others still stop)
-                pending.append(f"{type(c).__name__} ({type(e).__name__}: {e})")
+                pending.append((c, f"{type(c).__name__} ({type(e).__name__}: {e})"))
         return pending
 
     def _let_go_port(self) -> None:

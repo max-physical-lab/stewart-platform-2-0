@@ -5,11 +5,12 @@
    in what the column leaves free. */
 :root {
   --m-col: 540px;
-  /* the palette is hwc's tokens (tokens.css, pinned light): one source of colour; the page names its roles */
+  /* the palette is hwc's tokens (tokens.css, pinned light): one source of colour; the page names its roles. Hot and live are deepened
+     toward ink: as text on the paper they hold 4.5:1 (WCAG AA), which the raw accent (4.45) and pose-yaw ink (3.68) do not */
   --m-paper: var(--bg-center); --m-ink: var(--ink); --m-ink-2: color-mix(in srgb, var(--ink) 60%, var(--ink-muted)); --m-ink-3: var(--ink-muted);
   --m-rule: var(--field-line); --m-rule-2: color-mix(in srgb, var(--field-line) 80%, var(--ink-muted));
-  --m-alarm: var(--bad-ink); --m-warn: var(--warn-ink); --m-down: var(--ink-muted); --m-cool: var(--soft-ink); --m-hot: var(--accent);
-  --m-fine: var(--ok-ink); --m-live: var(--pose-yaw-ink);
+  --m-alarm: var(--bad-ink); --m-warn: var(--warn-ink); --m-down: var(--ink-muted); --m-cool: var(--soft-ink); --m-hot: color-mix(in srgb, var(--accent) 85%, var(--ink));
+  --m-fine: var(--ok-ink); --m-live: color-mix(in srgb, var(--pose-yaw-ink) 70%, var(--ink));
   --m-serif: "Iowan Old Style", "Charter", Georgia, serif; --m-sans: -apple-system, "Helvetica Neue", Arial, sans-serif;
   --m-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
