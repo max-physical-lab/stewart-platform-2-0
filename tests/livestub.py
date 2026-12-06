@@ -49,6 +49,11 @@ def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
     return StopAdmission(TrimFreeze(live), run=run or (lambda msg: None), answer=lambda p, m, why: None, start=start or (lambda fn: None))
 
 
+def snapshot_of(stub: Any) -> Any:
+    """RealLive.snapshot() for a stub: the atomic (session, spec) read, of the stub's own `session` and `spec` at each call."""
+    return lambda: (stub.session, stub.spec)
+
+
 def session_stub(**fields: Any) -> SimpleNamespace:
     """The served session's teardown surface, as a real Session has it (host/served/realsession.py): `runner` (its lock, `failed`, the
     mark and since the verbs read), `log` (`add`), `machine` and `host` (none: no trim to bind). A test passes its own `close` beside it."""
@@ -60,7 +65,16 @@ def session_stub(**fields: Any) -> SimpleNamespace:
     return SimpleNamespace(**base)
 
 
-def double_live(emit: Any, body: dict | None = None, stop: Any = None, cmd: Any = None, others: list | None = None, session: Any = None, lease: Any = None, kind: str = "real") -> Any:
+def double_live(
+    emit: Any,
+    body: dict | None = None,
+    stop: Any = None,
+    cmd: Any = None,
+    others: list | None = None,
+    session: Any = None,
+    lease: Any = None,
+    kind: str = "real",
+) -> Any:
     """A RealLive whose collaborators a test replaces (the test double the ratchet asks for: a subclass, so an override is a method, not a
     reach from outside). `body`: method name -> function taking self first (`_run`, `_guarded`, `_shutdown`, ...), set on the subclass;
     `stop`: the stop event the constructor's is replaced by (`is_set`, `wait`, `set`); `cmd`: the command thread-local (`epoch`), both set on the

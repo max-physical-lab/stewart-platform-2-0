@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 from host.served import realmove
 from host.served.reallive import RealLive
-from tests.livestub import real_live, session_stub, stops_for
+from tests.livestub import real_live, session_stub, snapshot_of, stops_for
 from tests.lockorder import Recorder
 
 
@@ -38,7 +38,9 @@ def _drive_self(owned: list):
             self._mode = value
 
     stops = SimpleNamespace(check=lambda epoch: None, epoch=0, thaw_if_no_stop=lambda seen: None)
-    return SimpleNamespace(session=Session(), stops=stops, lease=None, started_by=None, recording=None)
+    me = SimpleNamespace(session=Session(), spec=SimpleNamespace(kind="real"), stops=stops, lease=None, started_by=None, recording=None)
+    me.snapshot = snapshot_of(me)  # (RealLive.snapshot: the atomic (session, spec) pair drive reads)
+    return me
 
 
 def test_the_drive_writes_its_label_under_the_runner_lock_with_the_install(monkeypatch):

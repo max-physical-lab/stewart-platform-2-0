@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.session.host import Host
-from tests.livestub import session_stub, stops_for
+from tests.livestub import session_stub, snapshot_of, stops_for
 
 
 def run(host, n, mode) -> list:
@@ -56,6 +56,7 @@ def make_live(h, *, ready=None, epoch: int = 0):
     )
     live.stops = stops_for(live)
     live.stops.epoch = epoch
+    live.snapshot = snapshot_of(live)
     for name in ("drive", "start_trial", "hold", "hold_locked", "hold_after"):
         setattr(live, name, (lambda n: lambda *a, **k: getattr(reallive.RealLive, n)(live, *a, **k))(name))
     return live

@@ -9,7 +9,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.served.stopadmission import TrimFreeze
-from tests.livestub import session_stub, stops_for
+from tests.livestub import session_stub, snapshot_of, stops_for
 from tests.trim_freeze_support import drive_host, make_live, run
 
 from core import paths
@@ -90,7 +90,17 @@ def test_a_platform_trim_after_a_stop_hold_does_not_move_the_sent_angles(rig_jso
     from tests.test_host_trim import run
 
     cal_path = write_cal_file(
-        tmp_path, monkeypatch, {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0] * 6, "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}}
+        tmp_path,
+        monkeypatch,
+        {
+            "version": 1,
+            "legmap": [1, 2, 3, 4, 5, 6],
+            "sign": [1, -1, 1, -1, 1, -1],
+            "turns": [0] * 6,
+            "zero": [0.0] * 6,
+            "current_ma": [1000] * 6,
+            "meta": {"by": "test"},
+        },
     )
     h = Host(rig_json)
     s = session_stub(host=h, calib=calib.load(cal_path), machine=None, log=None)
@@ -131,8 +141,9 @@ def test_a_new_drive_installed_after_a_stop_moves_the_trim_again(rig_json):
     h.trim_frozen = True
     run(h, 20, drive)
     assert h.trim is not None and np.array_equal(h.trim, np.zeros(6))
-    stub = SimpleNamespace(session=session_stub(host=h), check_stop=lambda e: None, started_by=None, recording=None)
+    stub = SimpleNamespace(session=session_stub(host=h), spec=SimpleNamespace(kind="emu"), check_stop=lambda e: None, started_by=None, recording=None)
     stub.stops = stops_for(stub)
+    stub.snapshot = snapshot_of(stub)
     reallive.RealLive.drive(cast(Any, stub), "page", drive, None)  # the install: the freeze is released under the lock
     run(h, 200, drive)
     assert h.trim is not None and np.abs(h.trim).max() > 0, "a new drive did not move the trim: the freeze outlived its Stop"

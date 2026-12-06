@@ -9,7 +9,7 @@ import threading
 from types import SimpleNamespace
 
 from host.session import powerverb
-from tests.livestub import live_stub, stops_for
+from tests.livestub import live_stub, snapshot_of, stops_for
 
 WAIT = 10.0  # s: a bound on an event that must come (a hang fails here); never a pause a passing test waits out
 HELD = 2.0  # s: a join that a held lock must outlast: the handed-off hold is still alive after it
@@ -19,7 +19,7 @@ def _platform(lock: threading.Lock, log: list):
     def drive_power(action, leg=None):
         log.append(("machine", action))
 
-    def hold_locked(why, stopped):
+    def hold_locked(why, stopped, session=None, keep_label=False, spec=None):  # (RealLive.hold_locked's signature: powerverb passes all of them)
         log.append(("hold_locked", stopped))
         return None
 
@@ -28,11 +28,13 @@ def _platform(lock: threading.Lock, log: list):
         rig_kind="platform",
         crank=None,
         session=session,
+        spec=SimpleNamespace(kind="real"),
         hold_locked=hold_locked,
-        hold_after=lambda end, why, keep: log.append(("hold_after",)),
+        hold_after=lambda end, why, keep, session=None: log.append(("hold_after",)),
         hold=lambda **k: (lock.acquire(), lock.release(), log.append(("hold", k))),  # (the real hold waits for the runner's lock)
         end=SimpleNamespace(guarded=lambda fn, name: fn),
     )
+    live.snapshot = snapshot_of(live)
     live.stops = stops_for(live)
     live.stops.tokens = 1  # the Stop's own token (admitted by RealLive.command, given back by its run)
     return live

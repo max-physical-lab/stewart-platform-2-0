@@ -10,6 +10,7 @@ import pytest
 
 from host.calrun import calreads
 from host.contract import verbs
+from host.machine.absent import AbsentMachine
 from host.served import realcmd
 from host.session.policy import REAL_POLICY, admit_common
 
@@ -33,19 +34,23 @@ def page_rows(order=CRANK_FIRST) -> dict:
 
 
 class Live:
-    """The smallest live the admission reads: an _out sink, no lease (leasing.leads: a session without a hub: every page leads)."""
+    """The smallest RealLive the admission reads: snapshot() (the (session, spec) pair), an _out sink, no lease (leasing.leads: a session
+    without a hub: every page leads). `machine` is the session's: an AbsentMachine while no G474 is plugged in (host/served/realsession.py)."""
 
-    def __init__(self, absent=False):
-        self.out, self.absent, self.spec, self.lease = [], absent, type("S", (), {"kind": "real"})(), None
-        self.session = type("Se", (), {"machine": type("M", (), {"why": "absent"})()})()
+    def __init__(self, machine=None):
+        self.out, self.lease = [], None
+        self.spec = type("S", (), {"kind": "real"})()
+        self.session = type("Se", (), {"machine": machine if machine is not None else object()})()
+
+    def snapshot(self):
+        return self.session, self.spec
 
     def _out(self, m):
         self.out.append(m)
 
 
 def test_every_real_row_has_a_handler_and_admission_names_the_rest():
-    missing = [v.name for v in verbs.on("real") if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None
-               and v.type != "claim"]
+    missing = [v.name for v in verbs.on("real") if verbs.handler_for(realcmd.REAL_HANDLERS, {"type": v.type, "action": v.action}) is None and v.type != "claim"]
     assert not missing, missing
 
 
@@ -99,6 +104,7 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
     from host.base import currents
     from host.link import wiremsg
+
     assert (currents.CURRENT_MIN, currents.CURRENT_MAX) == (wiremsg.CURRENT_MIN, wiremsg.CURRENT_MAX) == (100, 3000)
     assert currents.CURRENT_PAGE_DEFAULT == 1000 and currents.CURRENT_DEFAULT == 3000
 
@@ -117,8 +123,7 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     bad = {"type": "calrun", "action": "trim", "leg": 0, "deg": 9}
     assert admit_common(live, bad, 1, "real", "crank-level", REAL_POLICY) is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("deg -2..2, not 9")
-    assert admit_common(Live(absent=True), {"type": "mode", "mode": "idle"}, 1, "real", "platform", REAL_POLICY,
-                        device=realcmd._device) is False
+    assert admit_common(Live(AbsentMachine("no_board")), {"type": "mode", "mode": "idle"}, 1, "real", "platform", REAL_POLICY, device=realcmd._device) is False
     gone = Live()
     assert admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", "platform", REAL_POLICY) is False
     assert gone.out[-1]["code"] == "not_on_kind"
@@ -149,8 +154,13 @@ def test_the_vision_calibration_verbs_route_to_the_one_cal_read_handler():
     """cal.vision / cal.vision.live / cal.vision.measure / cal.vision.still (11-30, 12-01; host/camera/visioncal.py) are rows of the cal type: each dispatches to the calibration
     read handler (calhandlers.read), which hands the vision actions to visioncal; the rows are free, on both machines' real and emu kinds."""
     from host.calrun import calhandlers
-    for msg in ({"type": "cal", "action": "vision"}, {"type": "cal", "action": "vision.live", "on": True},
-                {"type": "cal", "action": "vision.measure"}, {"type": "cal", "action": "vision.still", "frames": 24}):
+
+    for msg in (
+        {"type": "cal", "action": "vision"},
+        {"type": "cal", "action": "vision.live", "on": True},
+        {"type": "cal", "action": "vision.measure"},
+        {"type": "cal", "action": "vision.still", "frames": 24},
+    ):
         row = verbs.find(msg)
         assert row is not None and row.lease == "free" and row.kinds >= {"emu", "real"}, msg
         assert verbs.handler_for(realcmd.REAL_HANDLERS, msg) is calhandlers.read, msg

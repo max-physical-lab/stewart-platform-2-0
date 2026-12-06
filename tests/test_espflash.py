@@ -120,6 +120,9 @@ class _Link:
         self.log = _Log()
         self.lost, self.up = None, True
 
+    def stats_snapshot(self) -> dict:  # (LinkCore.stats_snapshot: a copy of the counters, as realesp reads them)
+        return dict(self.stats)
+
 
 @pytest.fixture
 def esp(monkeypatch):

@@ -11,7 +11,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
-from tests.livestub import stops_for
+from tests.livestub import snapshot_of, stops_for
 from typing import Any, cast
 
 import numpy as np
@@ -111,7 +111,12 @@ def _probe_platform_trim(monkeypatch, tmp_path=None):
     _stop_at_write(monkeypatch, caltrim, "post_job")  # the platform rig's trim: no machine state at all
 
     def fn(state):
-        s = SimpleNamespace(calib=SimpleNamespace(rev=1, zero=(0.0,) * 6), machine=_machine(state), runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False))
+        s = SimpleNamespace(
+            calib=SimpleNamespace(rev=1, zero=(0.0,) * 6),
+            machine=_machine(state),
+            runner=SimpleNamespace(lock=threading.Lock()),
+            host=SimpleNamespace(cal=None, trim_frozen=False),
+        )
         live = SimpleNamespace(session=s)
         live.stops = stops_for(live)
         caltrim.trim(live, 0, 1.0)
@@ -317,7 +322,15 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     monkeypatch.setattr(leasing, "gui_refusal", lambda *_a: None)
     monkeypatch.setattr(leasing, "leads", lambda *_a, **_k: False)  # another page holds the lease
     monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
-    live = SimpleNamespace(spec=SimpleNamespace(kind=verbs.EMU), rig_kind=verbs.CRANK, absent=False, policy=verbs.policy_for(verbs.EMU), lease=None, _out=said.append)
+    live = SimpleNamespace(
+        session=SimpleNamespace(machine=None),
+        spec=SimpleNamespace(kind=verbs.EMU),
+        rig_kind=verbs.CRANK,
+        policy=verbs.policy_for(verbs.EMU),
+        lease=None,
+        _out=said.append,
+    )
+    live.snapshot = snapshot_of(live)  # (RealLive.snapshot: the (session, spec) pair admit reads; a connected machine, not an AbsentMachine)
     verdict = realcmd.admit(cast(Any, live), {"type": "sim", "action": "timescale", "k": 1.0}, "#2 page")
     assert verdict is False
     assert said, "the lease refusal is said to its page"
