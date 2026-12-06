@@ -415,3 +415,11 @@ def test_a_checkout_outside_home_is_never_pulled_in_the_background(monkeypatch):
     hist.pull_in_background()
     assert spawned == []  # no spawn that would only say "not-under-home"
     assert hist.pull() == "not-under-home"
+
+
+def test_timeout_and_lockf_heads_key_as_the_command_they_run():
+    """#321: a job launched as `timeout N …` or `lockf … FILE …` is the same command as run bare: its duration, flags and lock file are not part of it."""
+    assert est.signature("timeout 60 uv run pytest tests/a.py") == est.signature("pytest tests/a.py") == "pytest tests/a.py"
+    assert est.signature("timeout -k 5 -s INT 60 pytest tests/a.py") == "pytest tests/a.py"
+    assert est.signature("lockf -s -t 0 /tmp/x.lock uv run pytest tests/a.py") == "pytest tests/a.py"
+    assert est.signature("lockf -k /tmp/x.lock npm run lint") == est.signature("npm run lint") == "npm run lint"

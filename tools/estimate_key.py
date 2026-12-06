@@ -114,6 +114,20 @@ def _tokens(cmd: str) -> list[str]:
     return out
 
 
+TIMEOUT_LOCKF_VALUE_OPTS = {"timeout": frozenset({"-k", "-s"}), "lockf": frozenset({"-t"})}  # the options that take a value, per wrapper
+
+
+def _past_timeout_or_lockf(toks: list[str]) -> list[str] | None:
+    """`timeout [-k D] [-s SIG] [flags] DURATION CMD…` and `lockf [-ksn] [-t SECS] FILE CMD…`: the words after the duration or the lock
+    file, which are no part of the command (#321). None when the words do not start with either."""
+    if len(toks) < 2 or toks[0] not in TIMEOUT_LOCKF_VALUE_OPTS:
+        return None
+    value_opts, i = TIMEOUT_LOCKF_VALUE_OPTS[toks[0]], 1
+    while i < len(toks) and toks[i].startswith("-"):
+        i += 2 if toks[i] in value_opts else 1
+    return toks[i + 1 :]
+
+
 def _strip_wrappers(toks: list[str]) -> list[str]:
     while toks:
         t = toks[0]
@@ -127,6 +141,8 @@ def _strip_wrappers(toks: list[str]) -> list[str]:
             toks = toks[2:]
         elif re.fullmatch(r"-n\d+", t):  # nice -n5
             toks = toks[1:]
+        elif (head := _past_timeout_or_lockf(toks)) is not None:
+            toks = head
         else:
             break
     return toks
