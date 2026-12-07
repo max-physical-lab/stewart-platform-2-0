@@ -45,7 +45,8 @@ from . import walkbatch
 from .walkbatch import Batch, Disagrees, Run, threads
 
 COVER = 1 + 1e-9  # the float error of the cover's bound (space/box.py)
-SEGMENT = 4096  # ticks a pass over the levels takes at once: a refusal is found within one, and every level's checkpoints fill the threads' blocks
+SEGMENT = 4096  # ticks a pass over the levels takes at once at most: a refusal is found within one, and every level's checkpoints fill the threads' blocks
+FIRST = 256  # the first segment's ticks, doubling to SEGMENT: a trajectory refused early has not paid for more than twice what it needed
 LEVELS = tuple(range(LADDER, 0, -1))  # the balls tried above e, largest first (ladder index: radius e·2^k)
 
 last: dict[str, object] = {}  # the last walk's tally (tools/walktime.py): ticks, per level the ticks covered and the checkpoints asked, ticks asked alone
@@ -181,8 +182,9 @@ class Walk:
         answer, stopped = None, False
         with ThreadPoolExecutor(self.workers) as ex:
             try:
-                for a in range(0, n, SEGMENT):
-                    b = min(a + SEGMENT, n)
+                a, size = 0, min(FIRST, SEGMENT)
+                while a < n:
+                    b = min(a + size, n)
                     if self.cancelled():
                         raise _Cancelled(a)
                     while r.nxt < b and r.nxt < r.limit:
@@ -195,6 +197,7 @@ class Walk:
                         break
                     if self.progress is not None:
                         self.progress(b / n)
+                    a, size = b, min(2 * size, SEGMENT)
             except _Cancelled as c:
                 answer, stopped = c.at, True
         at = n if answer is None else answer
