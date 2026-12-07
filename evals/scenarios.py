@@ -30,7 +30,6 @@ reads it (host/safety/accel.py guard_readings): `crank_v_peak` deg/s,
 from __future__ import annotations
 
 import argparse
-import gc
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -116,10 +115,6 @@ def run(
     """One trial: (metrics, log). `policy`: (nominal ball, plant, control) -> the host's Balance policy
     (host/session/modes.py Policy); None: the Balancer of `control`. `servo`, `j0`: a refit
     machine's drive (ident/sim.py World's), the host's filter lag fitted on it."""
-    # The last trial's plant, host and machine are garbage in reference cycles whose C memory (MuJoCo's, the emulated machine's,
-    # ~290 MB a trial) Python's collector does not see, so its thresholds never fire for it: a Monte Carlo worker grew 3.8-6.6 GB
-    # and filled felix's swap. Collected here, before the next plant is built.
-    gc.collect()
     pt = perturb or Perturb()  # the truth off the nominal the host plans with (evals/perturb.py)
     nominal = BALLS[ball]
     truth = truth_ball(nominal, pt)

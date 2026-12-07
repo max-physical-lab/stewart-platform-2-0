@@ -145,9 +145,9 @@ def _radial_first(ax, ay, d0, d1, lim):
 def stop_rate(room, dwb, T):
     """The fastest rate (mm/s³) a can close on a mark `room` mm/s² away and still stop on it, its rate falling by at most dwb·T a
     tick of T s (a moves by w·T): from rate n·δ, δ = dwb·T, it stops within δ·T·n(n+1)/2, so dwb·T·(√(¼ + 2·room/(dwb·T²)) − ½);
-    T = 0 the continuous √(2·dwb·room). The tilt cap's brake (cap_brake) and the level return (Balancer._level) both stop by it."""
+    T = 0 the continuous √(2·dwb·room); dwb ≤ 0: 0. The tilt cap's brake (cap_brake) and the level return (Balancer._level) both stop by it."""
     room = room if room > 0.0 else 0.0
-    if not dwb > 0:  # no rate change allowed: no rate can stop
+    if dwb <= 0:  # no rate change allowed: only a rate of 0 stops (a NaN passes on)
         return 0.0
     if T > 0:
         return dwb * T * (math.sqrt(0.25 + 2 * room / (dwb * T * T)) - 0.5)

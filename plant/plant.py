@@ -32,6 +32,7 @@ Units: the API speaks mm, deg (poses) and s; MuJoCo runs in m, rad.
 
 from __future__ import annotations
 
+import gc
 import math
 import os
 from pathlib import Path
@@ -101,6 +102,12 @@ class Plant:
         (the host's frame); `self.host_ik`: the host's IK in that frame (kin/mech.py `identified`). gating: False: the batched stepper
         without its gate (plant/gate.py), the ungated reference its bits are checked against. hold: a released crank's dry friction, N·m
         (hw/params.py HOLD; 0: the free fall, evals/collapse.py)."""
+        # A plant, with the host and machine around it, ends as garbage in reference cycles (#440) whose memory is mostly C
+        # (MuJoCo's, the emulated machine's), not weighed by Python's collector: they outlive the trial in its oldest generation,
+        # which it collects rarely, and a process building plant after plant grew ~290 MB each (a Monte Carlo worker 767 -> 2,325 MB
+        # over 6 trials; collected here, flat). Every caller that builds plants in turn (evals/scenarios.py run, ident/ workers) frees
+        # the last ones before this one.
+        gc.collect()
         rig_cad = rig_of(xml.parent)
         self.encoder0 = np.zeros(6) if mech is None else MK.pose0(rig_cad, mech)
         if mech is None:  # CAD's legs; a backlash on them (lash alone) is in the encoders' readings, the host's IK stays CAD's reach
