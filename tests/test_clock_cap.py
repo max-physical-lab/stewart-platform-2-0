@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from host.link.linkio import AHEAD, EMU_HANG, HOLD_MAX, Clock
+from host.link.linkio import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
 from host.link.linksup import Supervisor
 
 
@@ -213,3 +213,33 @@ def test_the_hold_start_and_end_reach_the_event_log():
     m.t = EMU_HANG + 2.0  # silent past EMU_HANG: the cap is released
     s.note_hold(c.now())
     assert link.log.events == ["hold_start", "hold_end"]
+
+
+def _wall_by_parts(c: Clock, dt: float) -> float:
+    """What Clock.wall was before #406: held() and `scale`, each reading the segment."""
+    if c.held():
+        return HELD_POLL
+    return dt / c.scale if c.scale > 0 else PAUSED_POLL
+
+
+def test_wall_reads_the_segment_once_and_says_what_held_and_scale_say():
+    """#406: Clock.wall is the emulator's wait for the clock, every pass; it takes the segment once, and answers as held() and `scale` did."""
+    m = Mono()
+    c = Clock(mono=m, scale=2.0)
+    reads: list = []
+    real = c._recs.read
+    c._recs.read = lambda at: reads.append(at) or real(at)  # a test's count of the reads
+    for step in range(5):
+        if step == 1:
+            c.publish(0.0)  # an emulator at world 0
+        elif step == 2:
+            m.t = 0.01  # its line (0.02) inside the cap (0.1): not held
+        elif step == 3:
+            m.t = 1.0  # the line far past it: held
+        elif step == 4:
+            c.pause(True)
+        reads.clear()
+        got = c.wall(1.0)
+        assert reads.count(0) == 1, (step, reads)  # the segment once, whatever the cap says
+        assert got == pytest.approx(_wall_by_parts(c, 1.0)), step
+    assert got in (HELD_POLL, PAUSED_POLL)

@@ -285,9 +285,10 @@ class Clock:
     def wall(self, dt: float) -> float:
         """Wall seconds that last `dt` link seconds; while paused, or held: PAUSED_POLL / HELD_POLL, so every caller looks again soon (a resume is
         seen within it: select takes no inf)."""
-        if self.held():
+        m = self._mono()
+        link0, wall0, scale = self._segment()  # (one read of the segment: held() and `scale` each read it again)
+        if _pinned(link0 + (m - wall0) * scale, self._cap(m)):
             return HELD_POLL
-        scale = self.scale
         return dt / scale if scale > 0 else PAUSED_POLL
 
     def sleep(self, dt: float) -> None:

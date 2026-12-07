@@ -42,6 +42,7 @@ import tty
 
 
 from host import jsonlog
+from host.base.rate import HOST_HZ
 from host.emu import board as B
 from host.emu import geomsim
 from host.emu.plants import MujocoPlant
@@ -54,7 +55,12 @@ from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
 
-CHUNK = 0.004  # plant s the world advances between two looks at the pty
+CHUNK = (
+    1 / HOST_HZ
+)  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (host/link/linkio.py
+# AHEAD), so a coarser step moved it several host periods at once, and the tick loop restarts its schedule from now at a whole period late
+# (host/served/realrun.py loop: the ticks in between are not run). Measured 12-07, one oscar under 6 busy loops, 20 s of an enabled machine at scale 1:
+# 4 ms: 453 and 460 host ticks per link s of 800 (overruns 3432, 2910); one period: 710 and 726 (1080, 897); the world's pace within 5 %.
 
 
 USB_ONE_WAY = 0.0005  # s: a host frame's way to the board (the real link's round trip, p50 1.06 ms on the REAL hub 11-30: half of it)

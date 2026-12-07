@@ -9,6 +9,7 @@ import os
 import threading
 import time
 
+import numpy as np
 import pytest
 
 from host.link import clockfile
@@ -94,3 +95,15 @@ def test_a_record_is_read_once_the_lock_is_free_again(tmp_path):
     path = _file(tmp_path)
     Records(path, 8).write(0, (1.0, 2.0, 3.0))
     assert Records(path, 8).read(0) == (1.0, 1.0, 2.0, 3.0)  # (version 1: the first write)
+
+
+def test_a_read_is_a_slice_of_a_plain_array_over_the_files_memory(tmp_path):
+    """#406: the emulator and the hub read the clock at 10^4 reads a second between them; a slice of the memmap builds a memmap each time
+    (its __array_finalize__ was most of a read). The plain view is the same bytes: the other object's write shows in it, in the same floats."""
+    path = _file(tmp_path)
+    a, b = Records(path, 8), Records(path, 8)
+    assert type(a._v) is np.ndarray and np.shares_memory(a._v, a.arr)
+    assert a.write(4, (1.5, 2.5, 3.5))
+    assert b.read(4) == (1.0, 1.5, 2.5, 3.5) and all(type(x) is float for x in b.read(4))
+    a.detach()  # (its own copy from now on: the view follows it)
+    assert type(a._v) is np.ndarray and not np.shares_memory(a._v, b._v) and a.read(4) == (1.0, 1.5, 2.5, 3.5)
