@@ -380,7 +380,7 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
         vc.check_zeros()
         until(lambda: len(ran) == 1 and not vc.busy)
         vc.check_zeros()
-        until(lambda: len(ran) == 2)
-        assert vc._thread.is_alive()
+        until(lambda: len(ran) == 2 and vc.check is not None)
+        assert vc._thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
     finally:
         vc.stop()

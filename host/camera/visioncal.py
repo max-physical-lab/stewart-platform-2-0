@@ -65,6 +65,7 @@ class VisionCal:
         self.busy = False  # a measurement is being taken
         self.progress: dict | None = None  # {job, step, k, n} while the thread works (the page's bar), else None
         self.result: dict | None = None  # the last calibrate job's outcome (host/camera/visionzero.py), {at, ok, msg, …}
+        self.check: dict | None = None  # the last zero check's outcome (host/calrun/zerocheck.py run), {at, ok, msg, by, …} (#432)
         self._job = "measure"  # what the next ask runs: measure | calibrate
         self.rows: deque[dict] = deque(maxlen=ROWS)
         self.follow = VisionTrim(live)  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
@@ -248,6 +249,7 @@ class VisionCal:
             "limit_deg": LIMIT,
             "progress": self.progress,
             "result": self.result,
+            "check": self.check,
             "follow": self.follow.snapshot(),
             "slip": self.slip.tripped,
             "tau": {
@@ -271,9 +273,9 @@ class VisionCal:
             try:
                 if job == "calibrate":
                     self.result = {"at": time.time(), **visionzero.calibrate(self, self.issuer, self.epoch)}
-                    zerocheck.run(self)  # the re-zero's zeros, checked by a still taken after it
+                    self._checked(zerocheck.run(self))  # the re-zero's zeros, checked by a still taken after it
                 elif job == "zerocheck":
-                    zerocheck.run(self)
+                    self._checked(zerocheck.run(self))
                 else:
                     self.record(self.one())
             except Exception as e:  # noqa: BLE001 a job's bug: said, and the thread lives (it ended here once, and no zero check ran again, #430)
@@ -286,6 +288,15 @@ class VisionCal:
                 )
             finally:
                 self.busy, self.progress = False, None
+
+    def _checked(self, out: dict) -> None:
+        """The zero check's outcome kept (`check`) and said: the zeros' flags tell only whether it passed (#432)."""
+        self.check = {"at": time.time(), **out}
+        ok = bool(out.get("ok"))
+        level = logging.INFO if ok else logging.WARNING
+        jsonlog.event(
+            logging.getLogger(__name__), level, "zero_check", f"vision: zero check {'passed' if ok else 'not passed'}: {out.get('msg', '')}", by=out.get("by")
+        )
 
     def one(self) -> dict:
         """A measurement's row (never raises: what went wrong is its `why`)."""
