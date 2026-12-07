@@ -17,7 +17,11 @@ step, and the change compared with what each remaining choice predicts (dTilt/dq
 scale fitted within GAIN). The move is safe whatever
 the leg's turn label: it is relative in the encoder frame, the host's IK given the FK of the held cranks plus the step (`Nudge`), and
 every remaining choice's path must close. Differences of two readings, the zeros' and the base's ~1° drop out. The drives are enabled for
-it under the continuity hold (`_held_lifted`: that hold only), and stopped after: no person."""
+it under the continuity hold (`_held_lifted`: that hold only), and stopped after: no person.
+
+The IMU is read through its stored calibration (#418, host/cal/imucal.py: the mount, the accelerometer's gain and bias, the base's level):
+the CAD's frame with no bias put gravity 9.3° off at every pose (sweep6-1207), past OK_DEG; with the stored fit the holds are 0.05-0.15° off.
+`axes` below is the sensor's axes (3×3, a level base) or that calibration (`imucal.Cal`)."""
 
 from __future__ import annotations
 
@@ -30,6 +34,7 @@ from itertools import product
 import numpy as np
 
 from host.base.refused import Refused
+from host.cal import imucal
 from host.link.calmodel import TURN
 from host.sense import imumount as IM
 from host.session.host import Hold
@@ -48,28 +53,39 @@ D_OK_DEG, D_APART_DEG = 0.10, 0.20  # the probes' combined misfit: the best's at
 CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 EZ = np.array([0.0, 0.0, 1.0])
+type Axes = np.ndarray | imucal.Cal  # the sensor's axes in the plate's frame (3×3, a level base), or its stored calibration
 
 
-def gravity(machine) -> np.ndarray:
-    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (SECS link s of samples; the stream stopped after)."""
+def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
+    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (SECS link s of samples; the stream stopped after),
+    its bias and gain removed by `cal`."""
     machine.esp(CFG)
     try:  # (the stream's first sample follows the answer at once, then one each 1/STREAM_HZ s: the listen's 50 ms quiet never ends it early)
         got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)["lines"]
     finally:
         machine.esp("imu 0")
-    return mean_gravity([ln["text"] for ln in got])
+    return mean_gravity([ln["text"] for ln in got], cal)
 
 
-def mean_gravity(texts: list[str]) -> np.ndarray:
-    """The unit mean of the IMU samples among `texts` (lines of the ESP); Refused under MIN_SAMPLES."""
+def mean_gravity(texts: list[str], cal: imucal.Cal | None = None) -> np.ndarray:
+    """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`; Refused under MIN_SAMPLES."""
     f = [s[0] for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
     if len(f) < MIN_SAMPLES:
         raise Refused(f"zero.apply imu: {len(f)} IMU samples in {SECS} s (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
     m = np.mean(f, axis=0)
+    if cal is not None:
+        m = cal.specific_force(m)
     return m / np.linalg.norm(m)
 
 
-def tilt(ik, q: np.ndarray, axes: np.ndarray, f: np.ndarray) -> float:
+def _frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
+    """(the sensor's axes in the plate's frame, the true vertical in the base's frame) of `axes` (3×3, a level base) or an `imucal.Cal`."""
+    if isinstance(axes, imucal.Cal):
+        return axes.A, axes.up
+    return np.asarray(axes, float), EZ
+
+
+def tilt(ik, q: np.ndarray, axes: Axes, f: np.ndarray) -> float:
     """deg between the vertical the FK of `q` (crank rad, calibrated) puts in the sensor's frame and the IMU's `f`; inf: no pose closes."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
@@ -78,15 +94,16 @@ def tilt(ik, q: np.ndarray, axes: np.ndarray, f: np.ndarray) -> float:
     except ValueError:
         return math.inf
     R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
-    return float(np.degrees(np.arccos(np.clip((R.T @ EZ) @ axes @ f, -1.0, 1.0))))
+    A, up = _frame(axes)
+    return float(np.degrees(np.arccos(np.clip((R.T @ up) @ A @ f, -1.0, 1.0))))
 
 
-def fits(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
+def fits(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
     """Every whole-turn choice {−1, 0, +1} on `legs` with its tilt against the IMU's `f` (deg), sorted."""
     return sorted((tilt(ik, turned(q, legs, ks), axes, f), ks) for ks in product((-1, 0, 1), repeat=len(legs)))
 
 
-def choose(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
+def choose(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
     """The calibrated angles with the whole turns of `legs` the IMU alone fits, and every choice's tilt (deg, sorted). Refused when no
     choice fits within OK_DEG or two are closer than APART_DEG."""
     q = np.asarray(q, float)
@@ -99,13 +116,14 @@ def choose(ik, q: np.ndarray, legs: list[int], axes: np.ndarray, f: np.ndarray) 
     return out, table
 
 
-def vertical(ik, q: np.ndarray, axes: np.ndarray, guess=None) -> np.ndarray:
+def vertical(ik, q: np.ndarray, axes: Axes, guess=None) -> np.ndarray:
     """The unit vertical the FK of `q` puts in the sensor's frame (what the IMU reads at rest). ValueError: no pose closes."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
     pose = ik.forward(q, np.zeros(6) if guess is None else guess)
     R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
-    return axes.T @ (R.T @ EZ)
+    A, up = _frame(axes)
+    return A.T @ (R.T @ up)
 
 
 def candidates(table: list[tuple[float, tuple[int, ...]]]) -> list[tuple[int, ...]]:
@@ -119,7 +137,7 @@ def turned(q: np.ndarray, legs: list[int], ks) -> np.ndarray:
     return out
 
 
-def change(ik, q: np.ndarray, leg: int, d: int, axes: np.ndarray) -> np.ndarray:
+def change(ik, q: np.ndarray, leg: int, d: int, axes: Axes) -> np.ndarray:
     """The vertical's change (sensor frame, unit vectors' difference) the probe (leg, direction d) predicts from crank angles `q`: from after
     its take-up to after its step. ValueError: a pose on the way does not close."""
     a = np.asarray(q, float).copy()
@@ -133,7 +151,7 @@ def change(ik, q: np.ndarray, leg: int, d: int, axes: np.ndarray) -> np.ndarray:
     return vertical(ik, b, axes) - vertical(ik, a, axes)
 
 
-def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: np.ndarray) -> list[tuple[int, int]]:
+def plan(ik, q: np.ndarray, legs: list[int], cands: list[tuple[int, ...]], axes: Axes) -> list[tuple[int, int]]:
     """The probes: for each doubted leg the direction (±1) whose path closes for every choice and whose predicted changes are furthest
     apart (the closest two choices' distance); a leg with no such direction is left out. Refused when none is left."""
     out = []
@@ -237,7 +255,7 @@ def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
 
 
-def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool]) -> list[np.ndarray]:
+def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imucal.Cal | None = None) -> list[np.ndarray]:
     """The drives on (the continuity's hold lifted for it), the trim frozen (the cranks move by the steps alone), each probe: the take-up,
     gravity, the step, gravity, back to where the leg stood; the change of gravity per probe. The drives stopped after, whatever happened."""
     df = []
@@ -250,9 +268,9 @@ def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool]) -> list[
                 s.host.trim_frozen = True
             for leg, d in probes:
                 _step(s, leg, d * TAKEUP_DEG, voided)
-                fa = gravity(s.machine)
+                fa = gravity(s.machine, cal)
                 _step(s, leg, d * PROBE_DEG, voided)
-                fb = gravity(s.machine)
+                fb = gravity(s.machine, cal)
                 _step(s, leg, -d * (TAKEUP_DEG + PROBE_DEG), voided)
                 df.append(fb - fa)
         finally:
@@ -267,20 +285,23 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     since the command was admitted (the probe ends at its next step)."""
     st = s.machine.status()
     q = np.asarray(st.q, float) + s.calib.zero_error
-    ik, axes = s.host.ik, IM.sensor_axes()
-    table = fits(ik, q, legs, axes, gravity(s.machine))
+    from host.calrun.calreads import store  # lazy: the store
+
+    ik, axes = s.host.ik, imucal.of(store(s).read())
+    table = fits(ik, q, legs, axes, gravity(s.machine, axes))
     cands = candidates(table)
     how = "gravity"
     if table[0][0] <= OK_DEG and len(cands) == 1:
         out = turned(q, legs, table[0][1])
     elif table[0][0] <= OK_DEG:
         probes = plan(ik, q, legs, cands, axes)
-        df = probe(s, probes, voided)
+        df = probe(s, probes, voided, axes)
         _, ptable = choose_probed(ik, q, legs, cands, probes, axes, df)
         out = turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
         table, how = ptable, f"probes {probes}"
     else:
-        raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°): {table[:4]}")
+        hint = "" if axes.rev is not None else " (no stored IMU calibration, #418: `host.analysis.imuana --report <report.json> --save`)"
+        raise Refused(f"zero.apply imu: no whole turns fit (best {table[0][0]:.2f}°; want ≤ {OK_DEG}°){hint}: {table[:4]}")
     if s.log is not None:
-        s.log.add("imu_turns", legs=legs, how=how, table=[(round(a, 3), k) for a, k in table[:5]], at=time.time())
+        s.log.add("imu_turns", legs=legs, how=how, table=[(round(a, 3), k) for a, k in table[:5]], imu_rev=axes.rev, at=time.time())
     return out

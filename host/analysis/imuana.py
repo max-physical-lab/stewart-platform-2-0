@@ -195,12 +195,34 @@ def headline(doc: dict) -> str:
     return "\n".join(out)
 
 
+def save(doc: dict, source: str, calib: Path | None = None) -> str:
+    """Store `doc`'s calibration (host/cal/imucal.py) in the calibration file; what was written."""
+    import time
+
+    from host.cal import imucal
+    from host.cal.calstore import CalStore
+
+    sec = imucal.section(doc, source, time.strftime("%Y-%m-%dT%H:%M:%S"))
+    store = CalStore(calib)
+    new = imucal.save(store, sec)
+    return f"{store.path} rev {new.get('rev')}: imu from {source} (accel bias {np.round(np.asarray(sec['accel']['bias_g']) * 1e3, 1).tolist()} mg, tilt rms {sec['rms']['tilt_deg']:.3f}°)"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("name", nargs="?")
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--secs", type=float, default=60.0)
+    ap.add_argument("--report", type=Path, default=None, help="an identification report (report.json, or a deep.json of the same shape) to save")
+    ap.add_argument("--save", action="store_true", help="store the report's mount, gains, biases and level as the calibration's `imu` section")
+    ap.add_argument("--calib", type=Path, default=None, help="the calibration file to save into (default: the host's)")
     a = ap.parse_args()
+    if a.report is not None:
+        doc = json.loads(a.report.read_text())
+        if a.save:
+            print(save(doc, a.report.parent.name, a.calib))
+        print(headline(doc))
+        return
     if a.synthetic:
         doc = synthetic(a.secs)
     elif a.name:
@@ -209,6 +231,8 @@ def main() -> None:
         d = out_dir(a.name)
         doc = analyse(d)
         (d / "report.json").write_text(json.dumps(doc, indent=1))
+        if a.save:
+            print(save(doc, a.name, a.calib))
     else:
         raise SystemExit("imuana: NAME (an imurec record) or --synthetic")
     print(headline(doc))

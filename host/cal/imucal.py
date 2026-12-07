@@ -1,0 +1,101 @@
+"""The plate IMU's identified calibration: the calibration file's `imu` section, its one writer (`ident:imu`, host/cal/calrules.py) and its reader.
+
+What it holds (units as host/cal/imudyn.py, which identifies them; the model there):
+    gyro   w = k_g ⊙ (Aᵀ ω(t − τ)) + b_g
+    accel  f = k_a ⊙ (Aᵀ [Rᵀ (ä/g0 + v) + (α × r + ω × (ω × r))/g0]) + b_a,   v = rotvec([lx, ly, 0]) e_z
+- `A` (3×3, rows): its columns are the sensor's x, y, z in the plate's frame (one die: the gyro's and the accelerometer's);
+- `gyro`: `k` (3), `bias_rad_s` (3), `tau_s`; `accel`: `k` (3), `bias_g` (3);
+- `level_rad` (2): the base's tilt, the true vertical `v` in the base's frame; `r_mm` (3): the IMU's place on the plate;
+- `source` (the record it was fitted on), `at`, `rms`: {`tilt_deg` (the holds' IMU-vs-encoder tilt, rms), `gyro_dps`}.
+
+Why it is stored (#418): read as the CAD's frame with no bias, the accelerometer's ~146 mg z bias turns gravity by ~9.5° (sweep6-1207: every
+IMU whole-turn choice refused at a 9.3° floor); the static fit with the gyro's mount leaves the six holds 0.05-0.15° from the encoders.
+No section: `ideal` (the CAD's frame, unit gain, no bias, a level base): the emulator's sensor (host/emu/espwire.py)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+ACTOR = "ident:imu"
+KEY = "imu"
+EZ = np.array([0.0, 0.0, 1.0])
+
+
+@dataclass(frozen=True)
+class Cal:
+    A: np.ndarray  # (3, 3) the sensor's axes in the plate's frame (columns)
+    ka: np.ndarray  # (3,) the accelerometer's sensitivity
+    ba: np.ndarray  # (3,) g: its bias
+    level: np.ndarray  # (2,) rad: the base's tilt
+    rev: int | None = None  # the calibration rev it was read at (None: ideal)
+
+    @property
+    def up(self) -> np.ndarray:
+        """The true vertical in the base's frame (unit)."""
+        lx, ly = (float(x) for x in self.level)
+        th = float(np.hypot(lx, ly))
+        if th < 1e-15:
+            return EZ.copy()
+        k = np.array([lx, ly, 0.0]) / th
+        return EZ * np.cos(th) + np.cross(k, EZ) * np.sin(th) + k * (k @ EZ) * (1 - np.cos(th))
+
+    def specific_force(self, f) -> np.ndarray:
+        """The accelerometer's reading (g, sensor axes) with its bias and gain removed."""
+        return (np.asarray(f, float) - self.ba) / self.ka
+
+
+def ideal(rig: dict | None = None) -> Cal:
+    from host.sense import imumount as IM  # lazy: the rig
+
+    return Cal(IM.sensor_axes(rig), np.ones(3), np.zeros(3), np.zeros(2))
+
+
+def of(doc: dict, rig: dict | None = None) -> Cal:
+    """The stored calibration of the calibration file `doc`, else `ideal`."""
+    s = doc.get(KEY)
+    if not isinstance(s, dict):
+        return ideal(rig)
+    return Cal(
+        np.asarray(s["A"], float).reshape(3, 3),
+        np.asarray(s["accel"]["k"], float),
+        np.asarray(s["accel"]["bias_g"], float),
+        np.asarray(s["level_rad"], float),
+        doc.get("rev"),
+    )
+
+
+def section(report: dict, source: str, at: str) -> dict:
+    """The `imu` section from an identification report (host/cal/imureport.py summary: `gyro`, `static`, `lever`). ValueError without the
+    static fit (fewer than 4 holds: no accelerometer bias)."""
+    g, st = report["gyro"], report.get("static")
+    if st is None:
+        raise ValueError("the report has no static fit (fewer than 4 holds): no accelerometer bias to store")
+    j = g["joint"]
+    out = {
+        "A": np.asarray(g["A"], float).tolist(),
+        "gyro": {"k": list(map(float, j["k"])), "bias_rad_s": np.radians(j["bias_dps"]).tolist(), "tau_s": float(j["tau_ms"]) * 1e-3},
+        "accel": {"k": list(map(float, st["k"])), "bias_g": list(map(float, st["bias_g"]))},
+        "level_rad": np.radians(st["level_deg"]).tolist(),
+        "r_mm": list(map(float, report["lever"]["r_mm"])) if "lever" in report else None,
+        "source": source,
+        "at": at,
+        "rms": {"tilt_deg": float(np.sqrt(np.mean(np.square(st["tilt_vs_encoders_deg"])))), "gyro_dps": float(j["rms_dps"])},
+    }
+    for k in ("k", "bias_g"):
+        if len(out["accel"][k]) != 3:
+            raise ValueError(f"accel.{k}: want 3 values")
+    if np.asarray(out["A"]).shape != (3, 3):
+        raise ValueError("A: want 3×3")
+    return out
+
+
+def save(store, sec: dict) -> dict:
+    """Write `sec` as the file's `imu` section (the one writer); the new doc."""
+    from host.cal.calstore import origin_of  # lazy: stdlib, but keep this module light
+
+    def fn(doc: dict) -> None:
+        doc[KEY] = sec
+
+    return store.update(ACTOR, f"imu calibration from {sec['source']}", fn, origin=origin_of(ACTOR))
