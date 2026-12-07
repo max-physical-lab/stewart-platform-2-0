@@ -138,6 +138,7 @@ class Heard:
         self.meter = meter
         self.cfg: str | None = None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
         self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
+        self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:
@@ -150,6 +151,7 @@ class Heard:
             self.meter.reset("esp", self.REBASE)
             return
         if f[0] == "imu" and len(f) == 9:
+            self.imu_at = now
             frac = _ticks(f[8])
             if math.isnan(frac):
                 return
