@@ -50,7 +50,7 @@ def _session():
         runner=runner,
         mode="idle",
         log=log,
-        machine=SimpleNamespace(msg=None),  # (a recording reads the firmware's id from it)
+        machine=SimpleNamespace(msg=None, link=None),  # (a recording reads the firmware's id from it, and the link: none while no device is there)
         require_on=lambda *a, **k: None,
         ready=lambda: [plant],
         way_home=lambda plan=None: SimpleNamespace(T=1.0, t=0.0),
