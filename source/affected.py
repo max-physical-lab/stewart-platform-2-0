@@ -102,13 +102,14 @@ def _text(f: str) -> str | None:
         return None  # deleted, or binary
 
 
-def edges(f: str, ix: Index) -> set[str]:
-    """The repo files f reads directly: imports and named files (.py), ES imports (.js/.mjs)."""
+def edges(f: str, ix: Index, tree: ast.Module | None = None) -> set[str]:
+    """The repo files f reads directly: imports and named files (.py), ES imports (.js/.mjs). `tree`: f's parse, when the caller has it."""
     text = _text(f)
     if text is None:
         return set()
     if f.endswith(".py"):
-        tree = ast.parse(text)
+        if tree is None:
+            tree = ast.parse(text)
         out = ix.imports(f, tree)
         for s in _strings(tree):
             out |= ix.string(s)
@@ -155,12 +156,12 @@ def declared(tree: ast.Module) -> tuple[str, ...]:
     return ()
 
 
-def deps(test: str, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]) -> dict[str, int]:
+def deps(test: str, tree: ast.Module, ix: Index, fx: dict[str, set[str]], memo: dict[str, set[str]]) -> dict[str, int]:
     """Every repo file `test` reaches -> its distance (the test 0, what it imports or names 1, …;
     a fixture's reads count as the test's own). A third-party package (`PKG` + name) counts as the module that imports it:
-    when the package changes, that module did."""
-    names = _names(ast.parse((ROOT / test).read_text()))
-    dist, ring, d = {test: 0}, edges(test, ix).union(*(fx[n] for n in names if n in fx)) - {test}, 1
+    when the package changes, that module did. `tree`: the test's parse."""
+    names = _names(tree)
+    dist, ring, d = {test: 0}, edges(test, ix, tree).union(*(fx[n] for n in names if n in fx)) - {test}, 1
     while ring:
         for f in ring:
             dist[f] = d
@@ -256,9 +257,9 @@ def _dep_impact(base: str, touched: set[str], tests: list[str], why: bool) -> tu
 
 def _near(t: str, touched: set[str], takes: set[str], ix, fx, memo) -> dict[str, int]:
     """The changed files test `t` is near, with its distance to each (1 for a named glob or a conftest fixture it takes)."""
-    dist = deps(t, ix, fx, memo)
+    tree = ast.parse((ROOT / t).read_text())  # one parse per test: deps, the declared globs and the fixture names all read it
+    dist = deps(t, tree, ix, fx, memo)
     near = {f: dist[f] for f in touched if f in dist}
-    tree = ast.parse((ROOT / t).read_text())
     decl = declared(tree)
     near |= {f: 1 for f in touched for g in decl if fnmatch.fnmatch(f, g)}
     if takes & _names(tree):  # it takes a conftest fixture the change reached (a fixture's own takers: _names reads its args)
