@@ -19,19 +19,31 @@ def test_a_second_clock_on_the_file_reads_the_firsts_link_time():
     assert abs(a.now() - b.now()) < 1e-3
 
 
+class Mono:
+    """A monotonic clock the test advances by hand: the claims below are about the clock's arithmetic, so no wall time enters them (a loaded
+    computer stretched the old sleeps to 0.205 s against a 0.06 s bound, #378)."""
+
+    def __init__(self) -> None:
+        self.t = 1000.0
+
+    def __call__(self) -> float:
+        return self.t
+
+
 def test_a_scale_change_goes_on_from_where_link_time_is_and_zero_stops_it():
-    path = shared_clock()
-    a, b = Clock(1.0, path), Clock(1.0, path)
-    time.sleep(0.02)
+    path, mono = shared_clock(), Mono()
+    a, b = Clock(1.0, path, mono), Clock(1.0, path, mono)
+    mono.t += 0.02
     before = b.now()
+    assert before == pytest.approx(0.02)
     a.set_scale(0.0)
     held = b.now()
-    assert held >= before and held - before < 5e-3  # no jump
-    time.sleep(0.03)
+    assert held == pytest.approx(before)  # no jump
+    mono.t += 0.03
     assert b.now() == held and b.wall(1.0) == PAUSED_POLL  # (a waiter looks again that often: a resume is seen)
     a.set_scale(1.0)
-    time.sleep(0.03)
-    assert 0.025 < b.now() - held < 0.06
+    mono.t += 0.03
+    assert b.now() - held == pytest.approx(0.03)  # on from where it stood: the 0.03 s of the pause is not repaid, the 0.03 s since it resumed is
 
 
 def test_a_sleeper_waits_a_pause_out():

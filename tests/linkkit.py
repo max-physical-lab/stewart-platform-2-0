@@ -13,8 +13,11 @@ from host.machine.realmachine import RealMachine
 IDENTITY_CRC = IDENTITY.config().crc
 
 
-def machine(fake, calib=IDENTITY, link_timeout=0.5, log=None, **kw):
-    clock = Clock()
+def machine(fake, calib=IDENTITY, link_timeout=0.5, log=None, scale=1.0, **kw):
+    """A RealMachine on the scripted G474. `scale`: link seconds per wall second (host/link/linkio.py Clock): a test that waits for the G474's
+    answer, not for a speed, runs it slow, so the link's own deadlines (REPLY_TIMEOUT, link_timeout) stretch by 1/scale and a loaded or paused
+    computer (the lane's memory watchdog stops a job for 30 s and more) does not make a healthy G474 miss them (#378)."""
+    clock = Clock(scale)
     return RealMachine(fake.connect, calib, clock, log or EventLog(clock=clock), link_timeout=link_timeout, **kw)
 
 

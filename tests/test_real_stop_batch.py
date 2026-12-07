@@ -16,6 +16,7 @@ from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
 from host.served.realstops import StopQueue
 
+HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s, 15 times the two silent runs the batch needs
 STOP_SCRIPT = {"type": "stopScript"}
 POWER_STOP = {"type": "power", "action": "stop"}
 
@@ -141,17 +142,17 @@ def test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold():
 
 
 def test_a_flood_of_stops_on_a_silent_link_is_answered_within_two_reply_timeouts(monkeypatch):
-    """100 power stops at once with a link that never answers: at most one call waits and one runs, so all 100 pages are answered within
-    about two REPLY_TIMEOUT (the old batch ran each in turn: 50 s)."""
+    """100 power stops at once with a link that never answers: at most one call waits and one runs, so all 100 pages are answered after two
+    silent runs, two REPLY_TIMEOUT by construction (the old batch ran each in turn: 100 runs, 50 s). The claim is the count of silent runs
+    (each costs the fake link's REPLY_TIMEOUT), not a wall time: a loaded computer stretches the clock, never the number of runs (#378, #411:
+    1.38-1.44 s against a 1.3 s bound on felix)."""
     live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, silent=REPLY_TIMEOUT)
-    t0 = time.monotonic()
     for page in range(1, 101):
         assert live.command(POWER_STOP, page) is True
-    _drain(live, timeout=10)
-    took = time.monotonic() - t0
-    assert took < 2 * REPLY_TIMEOUT + 0.3, took
+    _drain(live, timeout=HANG_GUARD_S)
+    assert not live.stops.queue.busy, "the flood was answered inside the hang guard (the old batch ran 100 silent calls in turn)"
     assert sorted(m["to"] for m in said) == list(range(1, 101)), "every page got its answer"
-    assert len(ran) <= 2
+    assert len(ran) <= 2, f"{len(ran)} silent runs for 100 stops: at most one running and one waiting"
 
 
 def test_a_stop_commanded_while_a_call_runs_waits_for_it_and_both_run(monkeypatch):
@@ -216,19 +217,21 @@ def test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on():
 
 
 def test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound(monkeypatch):
-    """100 power stops on a silent link, then a script Stop: the script Stop is not queued behind the flood's whole batch: it runs after the
-    flood's one waiting and one running call, within about two REPLY_TIMEOUT (the E-stop latency)."""
+    """100 power stops on a silent link, then a script Stop: the script Stop is not queued behind the flood's whole batch: it runs after at
+    most the flood's one waiting and one running call (two REPLY_TIMEOUT, the E-stop latency), counted in runs, not wall seconds (#378, #411)."""
     live, ran, said = _live(monkeypatch, refuse={("power", "stop"): "the G474 did not answer"}, silent=REPLY_TIMEOUT)
     for page in range(1, 101):
         live.command(POWER_STOP, page)
-    t0 = time.monotonic()
     live.command(STOP_SCRIPT, 500)
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_S
     while time.monotonic() < deadline and not any(r[1] == "stopScript" for r in ran):
         time.sleep(0.01)
-    latency = time.monotonic() - t0
-    assert latency < 2 * REPLY_TIMEOUT + 0.3, latency
-    _drain(live, timeout=10)
+    with_it = [r[1] for r in ran]
+    assert "stopScript" in with_it, "the script Stop ran inside the hang guard"
+    assert with_it.index("stopScript") <= 2, (
+        f"{with_it.index('stopScript')} power runs finished before the script Stop: at most the flood's running and waiting call"
+    )
+    _drain(live, timeout=HANG_GUARD_S)
     assert sorted(m["to"] for m in said if m.get("re") == "power") == list(range(1, 101)), "every flood page answered"
 
 

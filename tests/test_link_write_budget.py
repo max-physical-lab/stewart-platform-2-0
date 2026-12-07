@@ -46,10 +46,14 @@ def test_the_old_constant_keeps_its_meaning_for_everything_else():
 def test_a_10_ms_stall_on_the_real_port_is_counted_and_is_not_a_fault():
     pipe = StubPipe(write_delay=0.010)  # the write takes 10 ms and goes
     core = _core(pipe)
+    t0 = time.monotonic()
     core.write(wire.Target(1.0, np.zeros(6)))  # no raise: not a dead link
+    wall_ms = (time.monotonic() - t0) * 1e3
     assert len(pipe.written) == 1
     assert core.stats["write_stall_n"] == 1
-    assert 9.0 <= core.stats["write_stall_max_ms"] < 80.0
+    # the stall it recorded is the write's own: at least the pipe's 10 ms, at most the wall time the test measured around the call (a loaded
+    # computer stretched it to 189 ms against a fixed 80 ms bound, #378; the wall time stretches with it)
+    assert 9.0 <= core.stats["write_stall_max_ms"] <= wall_ms + 1.0, (core.stats["write_stall_max_ms"], wall_ms)
     assert "write_stall" in _kinds(core)  # and in the link log
 
 

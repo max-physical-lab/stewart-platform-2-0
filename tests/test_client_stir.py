@@ -30,9 +30,11 @@ def _talk(c: Client, msgs: list[dict], every: float) -> threading.Thread:
 
 def test_progress_words_keep_a_stirred_wait_alive_past_its_timeout():
     c = _bare()
-    msgs = [{"type": "routines", "action": "progress", "fraction": k / 10} for k in range(8)] + [{"type": "routines", "id": "cli-1", "ok": True}]
-    _talk(c, msgs, 0.1)  # (0.9 s in all, a word every 0.1 s)
+    msgs = [{"type": "routines", "action": "progress", "fraction": k / 40} for k in range(40)] + [{"type": "routines", "id": "cli-1", "ok": True}]
+    t0 = time.monotonic()
+    _talk(c, msgs, 0.02)  # (0.8 s in all, a word every 0.02 s: the timeout, 0.3 s, is 15 words and shorter than the whole)
     assert c._wait(lambda: "cli-1" in c.answers, 0.3, stir=True)
+    assert time.monotonic() - t0 > 0.3  # (it waited past its timeout, kept alive by the words)
 
 
 def test_a_frame_whose_certifying_changes_stirs_and_one_that_repeats_it_does_not():
@@ -54,8 +56,19 @@ def test_silence_ends_a_stirred_wait_and_an_unstirred_one_ignores_words():
     c = _bare()
     t = time.monotonic()
     assert not c._wait(lambda: False, 0.2, stir=True)
-    assert 0.15 < time.monotonic() - t < 0.6
-    _talk(c, [{"type": "routines", "action": "progress"}] * 6, 0.05)
-    t = time.monotonic()
-    assert not c._wait(lambda: False, 0.15)  # (no stir: `timeout` in all, whatever is said)
-    assert time.monotonic() - t < 0.5
+    assert time.monotonic() - t >= 0.15  # (a silent wait runs out only after its timeout)
+    stop = threading.Event()
+
+    def talk() -> None:  # a word every 0.02 s until told to stop: a wait that counted them would never end
+        while not stop.is_set():
+            c._take({"type": "routines", "action": "progress"})
+            time.sleep(0.02)
+
+    talker = threading.Thread(target=talk, daemon=True)
+    talker.start()
+    try:
+        assert not c._wait(lambda: False, 0.15)  # (no stir: `timeout` in all, whatever is said: it returned while the words kept coming)
+        assert talker.is_alive()
+    finally:
+        stop.set()
+        talker.join(2)

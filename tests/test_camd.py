@@ -253,18 +253,32 @@ def test_http_detections_route(out):
         d.src.close()
 
 
-def test_a_consumer_that_asks_without_pause_gets_max_fps_not_every_frame():
-    """Each /detections ask wakes the head (the 1 s idle wait ends), but the spacing of max_fps holds: a stream that asked without pause
-    had every frame detected (25/s at a 15 asked, 11-30: the CPU budget the rate is for, gone)."""
+def _asks_without_pause(max_fps: float = 10.0, secs: float = 1.5) -> tuple[int, float]:
+    """(frames detected, wall s the asking took) for a consumer that asks again at once, for `secs` s, on a camera giving 50 frames a second."""
     src = LiveSrc()
-    d = camd.Camd(lambda p: src, Target(), max_fps=10.0)
+    d = camd.Camd(lambda p: src, Target(), max_fps=max_fps)
     head = d.detections()["head"]
     t0 = time.monotonic()
-    while time.monotonic() - t0 < 1.5:
+    while time.monotonic() - t0 < secs:
         d.detections(head, 0.02)
+    took = time.monotonic() - t0
     n = d.detections()["head"] - head
     src.close()
-    assert 10 <= n <= 17, n  # 1.5 s at 10/s (the camera gives 50/s)
+    return n, took
+
+
+def test_a_consumer_that_asks_without_pause_does_not_get_every_frame():
+    """Each /detections ask wakes the head (the 1 s idle wait ends), but the spacing of max_fps holds: a stream that asked without pause
+    had every frame detected (25/s at a 15 asked, 11-30: the CPU budget the rate is for, gone). Detections are spaced >= 1/max_fps, so the
+    count is at most the asking's own wall time at 10/s, whatever the load (a loaded computer detects fewer, never more)."""
+    n, took = _asks_without_pause()
+    assert n <= 10.0 * took + 2, (n, took)  # the camera gives 50/s: every frame would be 5 times this
+
+
+@pytest.mark.timing  # a rate claim: the no-pause consumer gets 10 detections a second (a speed: a loaded computer detected 7 in 1.5 s, #378; oscar's clock)
+def test_a_consumer_that_asks_without_pause_gets_max_fps():
+    n, took = _asks_without_pause()
+    assert n >= 10, (n, took)  # 1.5 s at 10/s
 
 
 def raw_call(server, method: str, path: str, headers: dict) -> int:

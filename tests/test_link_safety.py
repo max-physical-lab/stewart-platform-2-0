@@ -17,6 +17,9 @@ from tests.linkkit import IDENTITY_CRC, StubPipe, machine
 from tests.waiting import holds_within
 
 
+PATIENT = 0.05  # link s per wall s, for the tests that wait for the G474's answer and not for a speed (#378)
+
+
 @pytest.fixture
 def make():
     made = []
@@ -125,7 +128,7 @@ def test_reconnecting_to_a_machine_still_on_after_a_short_loss_stops_it(make):
 
 def test_replies_nobody_waits_for_do_not_pile_up(make):
     g = make(state="off")
-    m = machine(g, link_timeout=2.0).open()
+    m = machine(g, link_timeout=2.0, scale=PATIENT).open()
     try:
         for i in range(3):
             g.cfg = 0  # it reset: the runtime resend, whose REPLY nobody collects

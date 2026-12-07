@@ -18,6 +18,9 @@ from tests.waiting import holds_within
 from tests.test_realsession_safety import StubMachine, _read
 
 
+PATIENT = 0.05  # link s per wall s: the Enable and the reboot wait for the G474's REPLY (0.5 link s = 10 wall s), not for a speed
+
+
 def primed(state="on", qok=0x2F):
     pipe = StubPipe()
     m = RealMachine(lambda: pipe, IDENTITY, Clock(), EventLog(), link_timeout=0.05)
@@ -51,7 +54,7 @@ def test_no_target_is_written_while_a_leg_is_invalid_and_none_raises(state):
 
 def test_enable_is_refused_until_every_leg_is_valid_and_reboot_carries_its_leg():
     g = FakeG474(state="off", cfg=IDENTITY_CRC, qok=0x2F)
-    m = machine(g).open()
+    m = machine(g, scale=PATIENT).open()
     try:
         with pytest.raises(ValueError, match=r"enable: legs \[4\] have no valid position"):
             m.power("enable")

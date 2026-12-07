@@ -182,6 +182,9 @@ def test_pinning_with_no_raw_log_is_an_empty_list_not_an_error():
 
 
 # ---- the whole path against the scripted G474 ----
+PATIENT = 0.05  # link s per wall s: the host waits for the G474's answers, not for a speed (#378)
+
+
 @pytest.fixture
 def g():
     f = FakeG474(state="off", usb_fault=0.3)
@@ -191,14 +194,15 @@ def g():
 
 def test_a_host_gone_silent_ends_in_a_snapshot_with_the_health_before_it_and_the_bytes_pinned(g, tmp_path):
     log = EventLog(tmp_path / "link.jsonl", raw=True)
-    m = machine(g, log=log).open()
+    m = machine(g, log=log, scale=PATIENT).open()  # (the G474's 300 ms is its own wall clock; the host's deadlines wait for it, whatever the load)
     try:
         for k in range(30):  # the G474's HEALTH, 10 Hz, a bus whose TEC climbs
             g._put(health(k + 1, tec=(0, k * 3), reset=3, up_ms=1000 + k * 100))
             time.sleep(0.01)
         m.power("enable")
-        assert holds_within(lambda: g.state == "on")
-        assert holds_within(lambda: g.state == "fault", 5.0)  # (no TARGET came: the G474's own 300 ms)
+        # (no TARGET came: the G474 faults in its own 300 ms. Its "on" is not waited for: that window is shorter than a loaded computer's pause
+        # between two polls (#378); the snapshot's `was == "on"` below says it was on)
+        assert holds_within(lambda: g.state == "fault", 5.0)
         assert holds_within(lambda: log.events("fault_snapshot"), 5.0)
         ev = log.events("fault_snapshot")[0]
         assert ev["cause"] == "fault" and "host silent" in ev["fault"] and ev["was"] == "on"

@@ -294,13 +294,16 @@ def test_a_silent_call_is_cut_at_its_quiet_bound(worker):
     t = time.monotonic()
     with pytest.raises(TimeoutError, match="said nothing for 0.3 s"):
         f.answer(0.3)
-    assert 0.25 < time.monotonic() - t < 0.9 and f.result(10) == "woke"
+    # cut by the silence, not by the call's end: the nap is still running when the TimeoutError comes (a bound on seconds would be a speed claim,
+    # and a loaded computer overshoots it); it waited at least the quiet bound
+    assert time.monotonic() - t >= 0.25 and not f.done() and f.result(10) == "woke"
 
 
 def test_an_answer_that_is_a_timeout_error_is_raised_at_once():
     f = CallFuture()
     f.set_exception(TimeoutError("its own"))
+    quiet = 5.0
     t = time.monotonic()
     with pytest.raises(TimeoutError, match="its own"):
-        f.answer(5.0)
-    assert time.monotonic() - t < 1.0
+        f.answer(quiet)
+    assert time.monotonic() - t < quiet  # (not after the quiet bound: its own error is raised, not waited out)
