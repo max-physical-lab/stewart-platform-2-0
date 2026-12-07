@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import warnings
 import xml.etree.ElementTree as ET
+from contextlib import nullcontext
 from fnmatch import fnmatchcase
 from typing import NamedTuple
 
@@ -63,6 +64,7 @@ from .fat import fat_report, fatness, flag_fat  # noqa: F401 (fatness: the tests
 from .outer import outer
 from .slab import prisms
 from .tessellation import CHORD
+from core import procpool
 from core.units import MM
 
 PAD = CHORD  # mm: how far the true surface may bulge past the tessellation's vertices
@@ -215,10 +217,17 @@ def build(bodies: dict, catalog: dict, rig: dict, mesh_of=tessellation) -> dict:
     out, flagged = {}, []
     dec = {nm: _mesh(nm, wanted, where, names, mesh_of) for nm, _, rule, wanted in jobs if rule.shape in ("decomp", "planes")}
     pieces = dict(zip(dec, convex_pieces_many([(pts, faces, MAX_PIECES) for _, _, pts, faces in dec.values()]), strict=True))  # pass 1: one batch
-    pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD)
-    for nm, g, rule, wanted in jobs:
-        body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
-        out |= _job_geoms(nm, g, rule, bodies, body, ids, pts, faces, pieces, flagged)
+    workers = procpool.size(len(jobs))  # the parts and the jobs are independent: one worker process each, in order (core/procpool.py)
+    with procpool.pool(workers) if workers > 1 else nullcontext() as ex:
+        run = ex.map if ex is not None else map
+        pieces |= cut_planes({nm: (dec[nm][2], dec[nm][3], rule.tol) for nm, _, rule, _ in jobs if rule.shape == "planes"}, pieces, PAD, run)
+        specs = []
+        for nm, g, rule, wanted in jobs:
+            body, ids, pts, faces = dec[nm] if nm in dec else _mesh(nm, wanted, where, names, mesh_of)
+            specs.append((nm, g, rule, bodies[body]["frame"], body, ids, pts, faces, pieces.get(nm)))
+        for geoms, flags in run(_job_task, specs):
+            out |= geoms
+            flagged += flags
     if flagged:  # listed, not refused: the contact probe (evals/contacts.py) decides which overhang a neighbour reaches
         warnings.warn(fat_report(flagged), stacklevel=2)
     return out
@@ -234,14 +243,21 @@ def _jobs(rig: dict, names: dict) -> list:
     return jobs
 
 
-def _job_geoms(nm: str, g: dict | None, rule, bodies: dict, body: str, ids: list, pts, faces, pieces: dict, flagged: list) -> dict:
+def _job_task(spec: tuple) -> tuple[dict, list]:
+    """One job's geoms and the proxies it flags (a pool worker's job: top level, picklable; `spec` is _job_geoms' arguments)."""
+    flagged: list = []
+    nm, g, rule, frame, body, ids, pts, faces, pieces = spec
+    return _job_geoms(nm, g, rule, frame, body, ids, pts, faces, pieces, flagged), flagged
+
+
+def _job_geoms(nm: str, g: dict | None, rule, frame, body: str, ids: list, pts, faces, pieces: list | None, flagged: list) -> dict:
     """The geoms of one job: one per convex piece (`<nm>.<k>`) for a decomposed or cut part, a slab, or a split or stepped hull;
-    otherwise the job's single hull."""
+    otherwise the job's single hull. `pieces`: a decomposed or cut part's convex pieces; `frame`: its body's frame."""
     px = {"body": body, "parts": ids, "leg": g["index"] if g is not None else None}
-    if rule.shape in ("decomp", "planes"):  # one geom per convex piece (a planes part's: its cut pieces, twin/planes.py)
-        return _piece_geoms(nm, px, rule, pieces[nm], pts, faces, flagged)
+    if pieces is not None:  # a decomposed or planes part (build's pieces hold exactly those): one geom per convex piece
+        return _piece_geoms(nm, px, rule, pieces, pts, faces, flagged)
     if rule.shape == "slab" or rule.split > 1 or (rule.shape == "hull" and rule.axis):
-        cut = _cut(g, rule, bodies, body, pts, faces)
+        cut = _cut(g, rule, frame, pts, faces)
         return _piece_geoms(nm, px, rule, cut, pts, faces, flagged)
     grown = outer(pts, PAD + rule.tol, rule.tol)
     flag_fat(nm, rule, [pts], [grown], pts, faces, flagged)
@@ -254,14 +270,14 @@ def _piece_geoms(nm: str, px: dict, rule, pieces: list, pts, faces, flagged: lis
     return {f"{nm}.{k}": {**px, "verts": g} for k, g in enumerate(grown)}
 
 
-def _cut(g: dict | None, rule, bodies: dict, body: str, pts, faces) -> list:
+def _cut(g: dict | None, rule, frame, pts, faces) -> list:
     """The convex pieces of a slab (prisms), a part split into `rule.split` pieces, or a hull cut at its steps on a leg joint."""
     if rule.shape == "slab":
         return prisms(pts, faces)
     if rule.split > 1:
         return split(pts, faces, rule.split)
     assert g is not None and rule.axis is not None  # a hull cut at its steps: a leg part's, on a leg joint
-    return steps(pts, faces, _axis(g, rule.axis, bodies[body]["frame"])[1])
+    return steps(pts, faces, _axis(g, rule.axis, frame)[1])
 
 
 def fmt_vec(v, k: float = MM) -> str:

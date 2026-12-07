@@ -27,6 +27,7 @@ import json
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -37,7 +38,7 @@ from source import provenance
 from . import arm, bearings, crank, gearbox, housing, imu
 from .buildterms import build_terms
 from .catalog import build_catalog
-from .deflection import colliding, write_collision
+from .deflection import colliding, collision_arrays, detached, save_collision
 from .drawing import PLATE_STEP, drawing, pdf, profile
 from .drive import group_inertia, install
 from .extension import extend, hub_radius, seat_hub
@@ -146,6 +147,10 @@ def main(argv: list[str]) -> None:
     step = Path(argv[0]) if argv else DEFAULT_STEP
     t0 = time.time()
     parts, catalog, design, pairs, gear, e, hub = assemble(step)
+    # the collision meshes run in a thread beside the proxies (their own pools) and the mesh/export stages: on copies of the shapes
+    # made now, before anything below meshes the parts (twin/deflection.py detached); the result is the same as in line
+    coll_job = ThreadPoolExecutor(1)
+    coll_fut = coll_job.submit(collision_arrays, detached(colliding(parts, catalog)))
     rig = build_rig(parts, catalog)
     rig["imu"] = imu.section(rig)  # the plate IMU's place from cad/imu.step: the runtime's lever arm (host/sense/imumount.py lever)
     plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
@@ -178,7 +183,8 @@ def main(argv: list[str]) -> None:
             (stage / "stewart.xml").write_text(xml)
             check(stage / "stewart.xml")
             write_glb(parts, stage / "model.glb")
-            coll = write_collision(colliding(parts, catalog), stage / "collision.npz", stage / "model.glb")  # space/'s
+            coll = save_collision(coll_fut.result(), stage / "collision.npz", stage / "model.glb")  # space/'s
+            coll_job.shutdown()
             (stage / "catalog.json").write_text(json.dumps(cat_json, ensure_ascii=False, indent=1))
             (stage / "rig.json").write_text(json.dumps(_plain(rig), indent=1))
             _swap_in(stage, ASSETS)

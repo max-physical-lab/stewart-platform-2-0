@@ -49,6 +49,8 @@ a pair is decided at its two parts' slack, space/collide.py pslack).
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 from OCP.BRep import BRep_Tool
 from OCP.BRepAdaptor import BRepAdaptor_Surface
@@ -293,13 +295,17 @@ def colliding(parts, catalog: dict) -> list:
     return [p for p in parts if catalog["parts"][p.id].get("collide", True) is not False]
 
 
-def write_collision(parts, out, glb, key: str | None = None) -> dict:
-    """collision.npz: collision_arrays of parts (the colliding ones: the space
-    tests no other), its stamp (glb: the build's model GLB, twin/tessellation.py
-    collision_stamp) and key (content_key; twin/restamp.py passes the one the
-    tables were signed with) -> {triangles, zero (share of slack-free
-    triangles), max, eps (the certificates' largest)}."""
-    a = collision_arrays(parts)
+def detached(parts) -> list:
+    """The parts' shapes copied (no triangulation: BRepBuilderAPI_Copy's default, which collision_mesh copies again), so the
+    copies are the same whenever they are made and outlive any later meshing of the parts (twin/build.py runs
+    collision_arrays on them in a thread, beside the mesh and export stages)."""
+    return [SimpleNamespace(id=p.id, solid=SimpleNamespace(wrapped=BRepBuilderAPI_Copy(p.solid.wrapped).Shape())) for p in parts]
+
+
+def save_collision(a: dict, out, glb, key: str | None = None) -> dict:
+    """collision.npz from collision_arrays' arrays `a`, its stamp (glb: the build's model GLB, twin/tessellation.py
+    collision_stamp) and key (content_key; twin/restamp.py passes the one the tables were signed with) -> {triangles, zero (share of
+    slack-free triangles), max, eps (the certificates' largest)}."""
     S = a["S"]
     np.savez_compressed(out, stamp=np.array(collision_stamp(glb)), key=np.array(key or content_key(a)), **a)
     return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max()), "eps": float(a["eps"].max())}

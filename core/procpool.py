@@ -47,6 +47,15 @@ def _chained(initializer: Callable[..., Any] | None, initargs: tuple) -> None:
         initializer(*initargs)
 
 
+def size(jobs: int) -> int:
+    """The processes a pool of `jobs` independent jobs runs: SP2_WORKERS when set (a lane's grant, tools/lane.sh), else every core;
+    never more than one per job. (space/cores.py's workers() sizes the space layer's pools by idle cores; twin/ sits below space/.)"""
+    v = os.environ.get("SP2_WORKERS", "")
+    if v and not (v.isascii() and v.isdigit() and int(v) >= 1):
+        raise ValueError(f"SP2_WORKERS={v!r}: want a positive integer")
+    return max(1, min(jobs, int(v) if v else (os.cpu_count() or 1)))
+
+
 def pool(n: int, initializer: Callable[..., Any] | None = None, initargs: tuple = ()) -> ProcessPoolExecutor:
     """A spawn-context ProcessPoolExecutor of n workers whose workers die with this process.
 

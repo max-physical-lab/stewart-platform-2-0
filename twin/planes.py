@@ -7,6 +7,8 @@ bridge). Each cut is a boolean with a half-space (manifold3d, `_side`), so each 
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+
 import numpy as np
 import trimesh
 
@@ -73,20 +75,16 @@ MAX_PIECES_PART = 48  # the most convex pieces a part may have, cuts included (r
 CUTS = 2  # one round: the two faces nearest the worst outside point (the slot's side faces); more rounds are not used
 
 
-def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]], pad: float) -> dict[K, list[np.ndarray]]:
+def cut_planes[K](
+    parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]], pad: float, run: Callable[..., Iterable] = map
+) -> dict[K, list[np.ndarray]]:
     """The convex pieces of each part (name -> (V, F, tol)) after at most one round of two plane cuts from its worst outside
-    point (the uncut pieces `uncut[name]` stand when no point lies past the bound, or the cuts leave no closed side). Two
-    batched passes: the spikes and the halves' planes are found per part (cheap slicing), then every half is decomposed in
-    one call to convex_pieces_many (one pool for the class). Refused past MAX_PIECES_PART pieces; the overhang is reported,
-    not gated (twin/proxies.py: a warning)."""
-    halves: dict[K, list[tuple[np.ndarray, np.ndarray, int]]] = {}
-    for nm, (V, F, tol) in parts.items():
-        worst, spike = 0.0, None
-        for p in uncut[nm]:
-            over, at = overhang_point(outer(p, pad + tol, tol), V, F)
-            if over > worst:
-                worst, spike = over, at
-        halves[nm] = [] if spike is None else _halves(V, F, spike)
+    point (the uncut pieces `uncut[name]` stand when no point lies past the bound, or the cuts leave no closed side). Three
+    passes: the spikes and the halves' planes are found per part (`run`: map, or a process pool's ex.map: the parts are
+    independent), then every half is decomposed in one call to convex_pieces_many (one pool for the class). Refused past
+    MAX_PIECES_PART pieces; the overhang is reported, not gated (twin/proxies.py: a warning)."""
+    keys = list(parts)
+    halves = dict(zip(keys, run(_spike_halves, [(*parts[nm], uncut[nm], pad) for nm in keys]), strict=True))
     flat = [h for hs in halves.values() for h in hs]
     done = iter(convex_pieces_many(flat))  # pass 2: every half, one batch (in order)
     out: dict[K, list[np.ndarray]] = {}
@@ -99,6 +97,17 @@ def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: d
             raise ValueError(f"{nm}: {len(cut)} convex pieces after the cuts, past the budget of {MAX_PIECES_PART}")
         out[nm] = cut
     return out
+
+
+def _spike_halves(args: tuple) -> list[tuple[np.ndarray, np.ndarray, int]]:
+    """One part's halves along its worst outside point (cut_planes' pass 1; a pool worker's job: top level, picklable)."""
+    V, F, tol, uncut, pad = args
+    worst, spike = 0.0, None
+    for p in uncut:
+        over, at = overhang_point(outer(p, pad + tol, tol), V, F)
+        if over > worst:
+            worst, spike = over, at
+    return [] if spike is None else _halves(V, F, spike)
 
 
 def _halves(V: np.ndarray, F: np.ndarray, spike: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, int]]:
