@@ -93,7 +93,7 @@ class ServedRecording:
         self._heard = None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
         self._stream, self._at = None, None  # the vision stream (host/camera/visionstream.py: where camd's detections reach the hub) this recording taps, while
         # attached, and the link clock's monotonic -> link s (the runner's): camd's frames are on the host's monotonic clock, the tape's times are link s
-        self.cam_frames = 0  # camd's detections kept (`_cam`)
+        self.cam_frames = 0  # camd's detections kept (`cam_tap`)
         self._runner, self._mark, self._log = None, None, None
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
@@ -128,7 +128,7 @@ class ServedRecording:
             else:
                 self.aux.append((now, m.seq, m.text))
 
-    def _cam(self, d: dict) -> None:
+    def cam_tap(self, d: dict) -> None:
         """One camd detection (VisionStream.tap: the stream's thread, once the judge has placed it or not) as a camera frame of the run: the board's corners at
         their ChArUco ids, the arrival and the exposure in link s (the runner's clock), and the plate pose the judge gave (None: not placed or a poor fit). It
         goes into the Recorder's own frame list, so the tape writes it as the tick's frames are written (#423: no second reader of the camera, no second writer)."""
@@ -175,7 +175,7 @@ class ServedRecording:
                 if camera.tap is not None:  # (one recording at a time, as the AUX lines')
                     raise RuntimeError("another recording holds the camera's detections")
                 self.meta["camera"] = {"source": "camd", "tau_s": camera.tau, "tau_sd_s": None if math.isnan(camera.tau_sd) else camera.tau_sd}
-                self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self._cam
+                self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self.cam_tap
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
                 runner.sent_log = self.sent
@@ -214,7 +214,7 @@ class ServedRecording:
             self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
 
     def _untap_camera(self) -> None:
-        if self._stream is not None and self._stream.tap == self._cam:  # (ours only)
+        if self._stream is not None and self._stream.tap == self.cam_tap:  # (ours only)
             self._stream.tap = None
         self._stream = None
 

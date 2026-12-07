@@ -1,6 +1,6 @@
 """The simulated machine's camera frames, made when its tape is (#423): the ideal virtual camera over the twin's plate.
 
-REAL's tape carries camd's frames (host/served/realrecord.py ServedRecording `_cam`: the board's corner pixels and the plate pose the judge
+REAL's tape carries camd's frames (host/served/realrecord.py ServedRecording `cam_tap`: the board's corner pixels and the plate pose the judge
 gives). A SIM recording must carry the same event, same fields, so the two can be laid side by side. The simulated machine has no camd; its
 camera frames (plant/sensor.py, 120 fps) see a ball, and a script has none: `px` is empty. Here, for each of those frames:
 

@@ -92,7 +92,7 @@ def test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks
     s_old = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS, old)
     assert power_step(s_old) is False and not s_old.waiting.heartbeat
     for st, pace in ((s, realpowerup.FAST_PERIOD), (s_old, realpowerup.PERIOD)):
-        assert Powerup(cast(Any, SimpleNamespace(snapshot=lambda st=st: (st, None))))._pace() == pace
+        assert Powerup(cast(Any, SimpleNamespace(snapshot=lambda st=st: (st, None)))).pace() == pace
     assert realpowerup.FAST_PERIOD < realpowerup.PERIOD
 
 

@@ -59,10 +59,10 @@ class Powerup:
         self._said = None
         return done
 
-    def _pace(self) -> float:
+    def pace(self) -> float:
         w = self.live.snapshot()[0].waiting
         return min(self.period, FAST_PERIOD) if w is not None and w.heartbeat else self.period
 
     def _run(self) -> None:
-        while not self._halt.wait(self._pace()):
+        while not self._halt.wait(self.pace()):
             self.look()

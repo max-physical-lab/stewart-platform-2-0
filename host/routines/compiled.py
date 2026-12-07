@@ -53,7 +53,8 @@ def _judge() -> str:
     return h.hexdigest()
 
 
-def _rig() -> str:
+def rig_hash() -> str:
+    """The sha256 of the rig and servo files: the rig-and-drive-fit part of a stamp."""
     h = hashlib.sha256()
     for f in (paths.rig_json(), paths.ASSETS / "servo.json"):
         h.update(f.name.encode() + b"\0" + f.read_bytes())
@@ -64,7 +65,7 @@ def conditions(signature: str, rate: float, home: ArrayLike) -> dict[str, Any]:
     """This machine's conditions as of now (the rig and the judge are read from the files): what a stamp is made with and a Run compares against."""
     return {
         "space": signature,
-        "rig": _rig(),
+        "rig": rig_hash(),
         "rate": float(rate),
         "home": [float(x) for x in home],  # type: ignore[union-attr]  # (a pose: any sequence of numbers)
         "accel_cap": float(A_PLAN),

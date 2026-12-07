@@ -284,7 +284,7 @@ def test_a_simulated_machine_takes_no_detections_and_a_second_recording_is_refus
         raise AssertionError("a second recording took the camera's detections")
     except RuntimeError as e:
         assert "another recording" in str(e)
-    assert s.tap == first._cam  # (the first's tap is untouched, and the refused attach left no wrapper behind)
+    assert s.tap == first.cam_tap  # (the first's tap is untouched, and the refused attach left no wrapper behind)
     first.detach()
     assert s.tap is None
 

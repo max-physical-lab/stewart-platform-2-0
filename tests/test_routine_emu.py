@@ -135,7 +135,7 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                 files = {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir() if f.name != ".lock"}
                 await enable_when_allowed(cl)
                 await move_home(cl, live)
-                monkeypatch.setattr(compiled, "_rig", lambda: "f" * 64)  # this machine's rig or drive fit is not the one the routine was stamped under
+                monkeypatch.setattr(compiled, "rig_hash", lambda: "f" * 64)  # this machine's rig or drive fit is not the one the routine was stamped under
                 real_worker = certify.worker
 
                 def no_walk(sig):
