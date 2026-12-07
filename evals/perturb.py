@@ -10,6 +10,8 @@ balancer's sensitivity to knowing it wrong (evals/montecarlo.py `--perturb`, the
   lash_known     1: the host knows the true beta (an oracle, not an identified value): its trim target carries the offset (host/session/host.py use_ik)
   lash           every drive's backlash beta (deg; kin/lash.py): the plant has it (each encoder reads its crank less beta/2 on its load's side),
                  the host plans through CAD's legs and does not know it: the machine as it is today (12-01: 0.69-1.24 deg a leg by the controlled sweep, 0.77-2.14 by the main fit: docs/geometric-identification.md)
+  magnets        1: the drives' magnets are drawn (as a real machine's are) whatever the backlash; `lash=…` sets it, 0 deg included, so a lash sweep's
+                 baseline is the same machine as its rows and only the lash varies (#458); a run that names no lash keeps the plant's magnets (all 0)
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ class Perturb:
     stamp_ms: float = 0.0
     lash: float = 0.0
     lash_known: float = 0.0  # 1: the host knows the backlash (its trim target carries the offset, host/session/host.py use_ik): the compensated machine
+    magnets: float = 0.0  # 1: magnets drawn with no backlash too (`parse` sets it for any `lash=`: the sweep's 0 row has the lash rows' magnets)
 
 
 def parse(text: str) -> Perturb:
@@ -55,6 +58,8 @@ def parse(text: str) -> Perturb:
         raise ValueError(f"lash_known={known}: 0 or 1")
     if known and not lash:
         raise ValueError("lash_known=1 needs lash > 0: there is no backlash for the host to know")
+    if "lash" in out:
+        out.setdefault("magnets", 1.0)  # a sweep of lash is one machine whose backlash varies: the 0 row has the same magnets as the others
     return Perturb(**out)
 
 
@@ -106,9 +111,10 @@ def tilt_cap(plant, nominal: Ball) -> float | None:
 
 
 def draw_magnets(plant, pt: Perturb, seed: int) -> None:
-    """With a backlash the drives' magnets are drawn as a real machine's are: a plant's are all 0, which parks pose 0's encoders on the single-turn
-    wrap, where a backlash's offset (or any tiny negative landing) flips a homing turn and the plate flies off (issue 306). Without one: as they are
-    (the documented baselines keep their numbers)."""
-    if pt.lash:
+    """With a backlash, or `magnets` (any `lash=` of --perturb, 0 included), the drives' magnets are drawn as a real machine's are: a plant's are all 0,
+    which parks pose 0's encoders on the single-turn wrap, where a backlash's offset (or any tiny negative landing) flips a homing turn and the plate
+    flies off (issue 306). A lash sweep's 0 row has them too, so it differs from the lash rows by the lash alone (#458). A run that names no lash: as
+    it is (the documented baselines keep their numbers)."""
+    if pt.lash or pt.magnets:
         for dv, a in zip(plant.drives, np.random.default_rng(seed).uniform(0, 2 * math.pi, 6), strict=True):
             dv.abs0 = float(a)

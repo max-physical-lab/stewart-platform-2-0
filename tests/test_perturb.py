@@ -49,3 +49,19 @@ def test_lash_is_validated_and_lash_known_needs_a_lash():
     for bad in ("lash=-1", "lash=nan", "lash=inf", "lash_known=1", "lash=1,lash_known=0.5"):
         with pytest.raises(ValueError):
             parse(bad)
+
+
+def test_a_lash_sweeps_zero_baseline_draws_the_same_magnets_as_its_lash_rows():
+    """#458: lash=0 is the lash rows' machine with no backlash, so its magnets are theirs (the controlled comparison); a run that names no lash keeps the plant's (0)."""
+    from types import SimpleNamespace
+
+    from evals.perturb import draw_magnets, parse
+
+    def magnets(text: str, seed: int = 5) -> list[float]:
+        plant = SimpleNamespace(drives=[SimpleNamespace(abs0=0.0) for _ in range(6)])
+        draw_magnets(plant, parse(text), seed)
+        return [d.abs0 for d in plant.drives]
+
+    assert magnets("lash=0") == magnets("lash=1.2") == magnets("lash=1.2,lash_known=1") != [0.0] * 6
+    assert magnets("lash=0", 6) != magnets("lash=0", 5)  # (per trial seed, as the rows draw them)
+    assert magnets("") == magnets("kp=1.2") == [0.0] * 6
