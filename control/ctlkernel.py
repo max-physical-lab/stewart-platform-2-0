@@ -29,31 +29,42 @@ def _clip(v0, v1, cap):
 
 
 @numba.njit(inline="always")
+def approach_distance(vc, a0, d, b, w_cap):
+    """How far a ball closing at vc > 0 (mm/s) still travels toward the target: α0 (mm/s², + toward) held for d s, then falling at
+    w_cap (mm/s³) to −b, then −b to rest. Where the closing speed reaches 0 inside a phase, that is the nearest approach (#459)."""
+    if a0 < 0.0 and vc + a0 * d <= 0.0:
+        return vc * vc / (-2 * a0)
+    s = vc * d + a0 * d * d / 2
+    vc = vc + a0 * d
+    x = b + a0
+    if not x > 0.0:  # already braking at b or harder: b from here on (conservative)
+        return s + vc * vc / (2 * b)
+    t_r = x / w_cap
+    t0 = (a0 + math.sqrt(a0 * a0 + 2 * w_cap * vc)) / w_cap  # v(t) = vc + α0·t − w_cap·t²/2 reaches 0
+    if t0 < t_r:
+        return s + vc * t0 + a0 * t0 * t0 / 2 - w_cap * t0 * t0 * t0 / 6
+    v_end = vc + a0 * t_r - w_cap * t_r * t_r / 2
+    return s + vc * t_r + a0 * t_r * t_r / 2 - w_cap * t_r * t_r * t_r / 6 + v_end * v_end / (2 * b)
+
+
+@numba.njit(inline="always")
 def brake(e0, e1, v0, v1, z0, z1, wx, wy, b, w_cap, allow, q0, q1, dw):
     """Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be stopped there and
-    overshoots (60 mm: by 6 mm). Closing at vc with acceleration α0 toward the target, the jerk cap takes it to −b (b = guard·a_cap)
-    in t_r = (α0 + b)/w_cap, the acceleration falling linearly: over it the ball covers vc·t_r + α0·t_r²/2 − (α0 + b)·t_r²/6 and
-    ends closing at v1 = vc + (α0 − b)·t_r/2, then v1²/2b more to stop (α0 = 0: vc²/2b + vc·t_r/2 to first order; a ball still
-    accelerating toward the target goes on gaining speed through the first half of the turn, which vc·t_r/2 missed: a 175 mm move
-    overshot off the plate). Before that the jerk itself turns: from the rate now (q, mm/s³) to w_cap at the step's Δw bound dw,
-    (w_cap − q·u)/dw, about half of which passes before the acceleration falls (the lift bound shrinks toward the edge, so an outward
-    move turns slower: 15-24 mm overshoots at 80-105 mm). If that is more than the |e| + allow left, the jerk w brakes as hard as allowed, in proportion over the last
-    5 mm of shortfall. e: from the target (mm), v: the ball's velocity -> (wx, wy)."""
+    overshoots (60 mm: by 6 mm). Closing at vc with acceleration α0 toward the target, the jerk first turns from the rate now (q, mm/s³)
+    to w_cap at the step's Δw bound dw, (w_cap − q·u)/dw, with α0 held for half of it (a conservative stand-in for the linear turn:
+    the lift bound shrinks toward the edge, so an outward move turns slower); then the jerk cap takes the acceleration to −b
+    (b = guard·a_cap) in t_r = (α0 + b)/w_cap, and v²/2b more stops it (approach_distance). If that is more than the |e| + allow left,
+    the jerk w brakes as hard as allowed, in proportion over the last 5 mm of shortfall (a ball still accelerating toward the target
+    gains speed through the turn, which an α0 = 0 model missed: a 175 mm move overshot off the plate, #459).
+    e: from the target (mm), v: the ball's velocity -> (wx, wy)."""
     n = math.hypot(e0, e1)
     if not n < 1e-9:
         u0, u1 = e0 / n, e1 / n
         vc = -v0 * u0 + -v1 * u1
         if not vc <= 0:
-            a0 = -(z0 * u0 + z1 * u1)  # toward the target
             turn = w_cap - (q0 * u0 + q1 * u1)  # (the braking jerk is +w_cap along u)
-            d = (turn if turn > 0.0 else 0.0) / dw / 2  # s the acceleration holds at a0 while the jerk turns
-            ramp0 = vc * d + a0 * d * d / 2
-            vc = vc + a0 * d
-            x = b + a0
-            t_r = (x if x > 0.0 else 0.0) / w_cap
-            v_end = vc + (a0 - b) * t_r / 2
-            ramp = ramp0 + vc * t_r + a0 * t_r * t_r / 2 - x * t_r * t_r / 6
-            short = ramp + (v_end * v_end / (2 * b) if v_end > 0.0 else 0.0) - (n + allow)
+            d = (turn if turn > 0.0 else 0.0) / dw / 2 if dw > 0.0 else 0.0  # s α0 holds (dw 0: no lift, w cannot move at all)
+            short = approach_distance(vc, -(z0 * u0 + z1 * u1), d, b, w_cap) - (n + allow)
             y = short / 5.0
             m = w_cap * (y if y < 1.0 else 1.0) - (wx * u0 + wy * u1)
             m = m if m > 0.0 else 0.0
@@ -178,7 +189,8 @@ def cap_brake(ax, ay, wx, wy, vx, vy, a_cap, dwb, T):
     if not n > 0:
         return wx, wy, 0.0
     u0, u1 = ax / n, ay / n
-    top = stop_rate(a_cap - n - dwb * T * T, dwb, T)  # one least step short: n steps are whole, the formula's n is not (#424)
+    # planned one least step (dwb·T²) short: stop_rate's step count is fractional, a real stop is whole ticks (#424)
+    top = stop_rate(a_cap - n - dwb * T * T, dwb, T)
     excess = (wx * u0 + wy * u1) - top
     if excess > 0:
         return wx - excess * u0, wy - excess * u1, 1.0

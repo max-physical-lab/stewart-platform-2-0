@@ -108,7 +108,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("x:num@ y:num@"),
         cli="target X Y",
         summary="where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point "
-        "is beyond the reach (plate radius − S2's estimate margin − the settle band: host/served/realtarget.py)",
+        "is beyond the reach (plate radius − S2's estimate margin − the approach overshoot: host/served/realtarget.py)",
     ),
     Verb(
         "ladder",

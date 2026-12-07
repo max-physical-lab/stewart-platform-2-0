@@ -27,7 +27,7 @@ def target(live, page, msg: dict) -> None:
     """{type: target, x, y} (mm, plate): the running Balance's target, from its next tick; ValueError (refused, nothing changed) when no
     Balance runs or the point is out of reach."""
     s = live.session
-    x, y = float(msg["x"]), float(msg["y"])
+    x, y = float(msg.get("x", math.nan)), float(msg.get("y", math.nan))
     if not (math.isfinite(x) and math.isfinite(y)):
         raise ValueError(f"target: ({msg['x']}, {msg['y']}) is not a point")
     plant, _ = s.ready()

@@ -68,7 +68,7 @@ TRANSITIONS = {
     # the target moved (host/served/realtarget.py): the ball at rest on `xy` held there, then at `at` s the target `to` (settle from then).
     # Across the plate (175 mm), and from the centre to the reach (105 mm on the 140 mm plate: host/served/realtarget.py)
     "retarget": {"kind": "retarget", "xy": [-70, 52], "at": 1.0, "to": [70, -52], "duration": 3.0},
-    "reach": {"kind": "retarget", "xy": [0, 0], "at": 1.0, "to": [-98.7, -35.9], "duration": 3.0},
+    "reach": {"kind": "retarget", "xy": [0, 0], "at": 1.0, "to": [-98.66, -35.9], "duration": 3.0},
 }
 
 

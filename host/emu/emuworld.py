@@ -45,7 +45,8 @@ def disturb(live, page, msg: dict) -> None:
     emu = live.session.emulator
     if emu is None:
         raise ValueError("no emulator in this session")
-    policy = getattr(getattr(live.session.host, "mode", None), "policy", None)  # the running Balance's target (host/served/realtarget.py)
+    # the running Balance's target (host/served/realtarget.py; set_target swaps the array whole, so no lock)
+    policy = getattr(getattr(live.session.host, "mode", None), "policy", None)
     r = getattr(policy, "r", ControlSpec().target)
     band = [[float(r[0]), float(r[1])], judge_table()["settle"]] if msg["action"] == "disturb" and live.session.mode == "balance" else None
     emu.disturb({**msg, **({"band": band} if band is not None else {})})  # (the page's message as the Disturber takes it)

@@ -29,7 +29,8 @@ def _live(plant, mode: str, policy):
 
 
 def test_the_reach_is_the_plate_less_s2s_margin_and_the_approach(plant):
-    assert realtarget.reach_mm(plant) == pytest.approx(plate_radius_mm(plant) - EST_MARGIN_MM - realtarget.APPROACH_MM) == pytest.approx(105.0)
+    assert realtarget.reach_mm(plant) == pytest.approx(plate_radius_mm(plant) - EST_MARGIN_MM - realtarget.APPROACH_MM)
+    assert realtarget.reach_mm(plant) == pytest.approx(105.0)
 
 
 def test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot(plant):
@@ -55,6 +56,7 @@ def _approach(case: dict) -> tuple[dict, float]:
 
 
 def test_a_target_at_the_reach_settles_inside_s2s_margin(plant):
+    assert np.hypot(*TRANSITIONS["reach"]["to"]) <= realtarget.reach_mm(plant)  # the verb would take it
     m, est = _approach(TRANSITIONS["reach"])
     assert m["settle"] is not None and not m["lost"] and m["crank_a_over"] == 0, m
     assert est <= plate_radius_mm(plant) - EST_MARGIN_MM, est
@@ -64,4 +66,4 @@ def test_beyond_the_reach_the_approach_breaks_s2(plant):
     """The test above can fail: 20 mm past the reach (125 mm), the same approach takes the estimate past S2's margin."""
     u = np.array(TRANSITIONS["reach"]["to"]) / np.hypot(*TRANSITIONS["reach"]["to"])
     m, est = _approach({**TRANSITIONS["reach"], "to": list(u * 125.0)})
-    assert m["lost"] or est > plate_radius_mm(plant) - EST_MARGIN_MM, (m, est)
+    assert est > plate_radius_mm(plant) - EST_MARGIN_MM, (m, est)
