@@ -154,7 +154,8 @@ void fw_status(const fw_t *f, double now, fw_status_t *s) {
     }
     s->state = f->state;
     s->has_fault = f->has_fault;
-    memcpy(s->fault, f->fault, sizeof s->fault);
+    memset(s->fault, 0, sizeof s->fault);
+    memcpy(s->fault, f->fault, sizeof f->fault);
     unsigned stopping = fw_ctl_pending(f, 0xF7); /* a Stop not on the wire yet is said so, not hidden behind state "stopped" */
     if (stopping) {
         char l[24];

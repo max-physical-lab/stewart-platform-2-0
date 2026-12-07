@@ -9,11 +9,18 @@
  *     q_ref is ambiguous: no angle (qok stays 0), the reboot refused, until a CONFIG gives that leg a q_ref the host stands behind. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "fw_core.h"
 
 #define AMBIGUOUS 0.25   /* of a turn (host/safety/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
 #define PRE_KEEP 1.0     /* s with no give-up before a leg's q_pre is let go (a run of misses is FW_MISSES x FW_NO_REPLY = 0.45 s) */
+
+/* an angle in degrees as tenths, held to +-999.9 (a NaN is 0): the fault text prints it with integers, so its width is bounded, which a %f's is not */
+static int tenth_deg(double deg) {
+    if (!(fabs(deg) < 999.95)) return deg != deg ? 0 : deg < 0 ? -9999 : 9999;
+    return (int)lround(deg * 10);
+}
 
 /* a request to leg i was given up on (fw_run, before misses counts it): the first of a run keeps the leg's q as it was */
 void fw_q_giveup(fw_t *f, int i, double t) {
@@ -79,10 +86,11 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
     int k = f->turns[i];
     if (isfinite(l->q_ref)) {
         double d = l->q_ref - res, kk = nearbyint(d / turn), r = d - kk * turn;
-        char m[112];
+        char m[FW_FAULT_LEN]; /* what a fault holds: the whole text fits it (the compiler proves it: -Wformat-truncation), so the reason's tail is never cut */
         if (fabs(r) > AMBIGUOUS * turn || fabs(kk) > FW_MAX_TURNS) {
-            snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%+.1f deg from the last angle (over %.0f%% of a turn): no crank angle; CONFIG its q_ref, reboot it", i,
-                     -r * (180.0 / M_PI), AMBIGUOUS * 100);
+            int t = tenth_deg(-r * (180.0 / M_PI));
+            snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%c%d.%d deg from the last angle (over %.0f%% of a turn): no crank angle; CONFIG its q_ref, reboot it", i,
+                     t < 0 ? '-' : '+', abs(t) / 10, abs(t) % 10, AMBIGUOUS * 100);
             l->amb = true;
             fw_fail(f, m, false, false);
             return false;

@@ -263,6 +263,7 @@ static void the_quarter_turn_band(double frac) {
     for (int k = n0; k < w.n; k++) zeros += w.fr[k].id == 4 && w.fr[k].d[0] == 0x92;
     CHECK(!(w.f.qok_mask >> 3 & 1) && zeros == 0 && w.f.state == FW_FAULT && strstr(w.f.fault, "leg 3 ambiguous") != NULL);
     CHECK(w.f.leg[3].amb && isfinite(w.f.leg[3].q_ref));
+    CHECK(strstr(w.f.fault, "(over 25% of a turn): no crank angle; CONFIG its q_ref, reboot it") != NULL); /* #469: the reason's tail is not cut */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE));
     release_twice();
     reboot(3);

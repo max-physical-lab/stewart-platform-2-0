@@ -60,9 +60,12 @@ def test_status_frames_are_the_pythons_for_every_state_drive_nan_text_and_return
 
 
 def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
-    for n in range(185, 192):  # the core's field is 191 bytes: the fault text may be cut anywhere, a character included
+    for n in range(
+        193, 200
+    ):  # the status field holds more than the wire (FW_STATUS_FAULT_LEN): the wire's MAX_TEXT bytes are the one cut, a character included
         text = "a" * n + "×§" * 4
-        cut = text.encode()[:191].decode("utf-8", "ignore")
+        cut = text.encode()[: wire.MAX_TEXT].decode("utf-8", "ignore")
+        assert len(cut.encode()) <= wire.MAX_TEXT < len(text.encode()), n
         st = status(random.Random(3), fault=text)
         assert A.status_bytes(1, st, 2, 3) == wire.encode(wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3)), n
 

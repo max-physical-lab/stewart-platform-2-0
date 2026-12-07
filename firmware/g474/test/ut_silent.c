@@ -229,11 +229,38 @@ static void a_stop_in_silence_fault_settles_when_its_f7s_are_out(void) {
     CHECK(w.f.nctl == 0 && w.f.state == FW_STOPPED && !w.f.has_fault);
 }
 
+/* the longest STATUS fault (#469): a stored fault of the most FW_FAULT_LEN holds, behind the pending-Stop notice for every leg that waits: the core
+ * gives the whole of both (the wire's 200 bytes are the only cut), where it once cut the stored fault's tail inside the 192-byte status buffer */
+static void the_longest_status_fault_is_whole(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    ud_run(&w, &b, w.now + 0.4);
+    CHECK(w.f.state == FW_FAULT);
+    memset(w.f.fault, 'a', FW_FAULT_LEN - 1);
+    w.f.fault[FW_FAULT_LEN - 1] = 0;
+    w.f.fault[FW_FAULT_LEN - 2] = 'z';
+    w.refuse = true;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_STOP));
+    ud_run(&w, &b, w.now + 0.05);
+    fw_status_t s;
+    fw_status(&w.f, w.now, &s);
+    unsigned pending = fw_ctl_pending(&w.f, 0xF7);
+    CHECK(pending != 0 && s.has_fault);
+    char l[24], want[FW_STATUS_FAULT_LEN];
+    fw_legs_str(l, sizeof l, FW_ALL_LEGS); /* the notice at its longest: all six legs */
+    CHECK(strlen("stop: F7 not yet on the wire for legs ") + strlen(l) + strlen(" (its bus is recovering or full); ") <= FW_STOP_NOTE_MAX);
+    fw_legs_str(l, sizeof l, pending);
+    snprintf(want, sizeof want, "stop: F7 not yet on the wire for legs %s (its bus is recovering or full); %s", l, w.f.fault);
+    CHECK(strcmp(s.fault, want) == 0 && strlen(s.fault) > FW_FAULT_LEN && s.fault[strlen(s.fault) - 1] == 'z');
+    w.refuse = false;
+}
+
 #define RUN(f) do { f(); CHECK(w.n < UW_MAX); } while (0) /* (a full frame log would refuse the core's frames: the run would mean nothing) */
 
 void ut_silent(void) {
     RUN(a_stop_after_a_host_silence_settles_to_stopped);
     RUN(a_stop_in_silence_fault_settles_when_its_f7s_are_out);
+    RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_keeps_its_command_the_others_hold_where_they_read);
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);

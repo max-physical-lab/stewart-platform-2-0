@@ -15,6 +15,8 @@ typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
 typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_ts;
 
 #define FW_FAULT_LEN 192
+#define FW_STOP_NOTE_MAX 96 /* the pending-Stop notice fw_status puts before a fault ("stop: F7 not yet on the wire for legs [0, 1, 2, 3, 4, 5] (...); ": 90 bytes at most) */
+#define FW_STATUS_FAULT_LEN (FW_FAULT_LEN + FW_STOP_NOTE_MAX) /* a STATUS fault holds the notice and a whole stored fault: the core cuts neither (the wire's FW_MAX_TEXT is the one cut) */
 #define FW_DUE_MAX 16
 #define FW_CTL_MAX 16 /* control frames (0x92 F3 F7 0x3D...) waiting for a bus that cannot take them now */
 #define FW_TXQ_MAX 8 /* frames of a bus whose spans are corrected when the port reports them done (the port's TX FIFO is 3 deep) */
@@ -150,7 +152,7 @@ typedef struct {
     unsigned qok;                      /* bit i: leg i's q and t are valid (STATUS qok) */
     unsigned back;                     /* bit i: leg i has no crank angle (qok 0), no boot of its own under way, the machine is off or in fault, and its drive was heard from within FW_BACK_WINDOW: it is there to be recovered (fw_ping.c) */
     bool pings;                        /* this core runs the drive heartbeat (STATUS flags: the host may rely on `back`); the unhardened core, the Python model's, does not */
-    char fault[FW_FAULT_LEN];
+    char fault[FW_STATUS_FAULT_LEN];
 } fw_status_t;
 
 enum { FW_POWER_ENABLE, FW_POWER_RELEASE, FW_POWER_STOP, FW_POWER_CLEAR, FW_POWER_REBOOT };
