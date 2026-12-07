@@ -116,18 +116,27 @@ class Model:
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         need_ids(ids, len(self.L))
         px = to_model(self.intr, px_raw, self.cam0)
-        g, y, e = pnp_pose(self.cam, self.L[ids], px), px.ravel(), np.zeros(6)
+        g, y = pnp_pose(self.cam, self.L[ids], px), px.ravel()
 
         def f(e):
             return pixels(self.ik.forward(q + e, guess=g), self.cam, self.L[ids]).ravel()
 
-        for _ in range(iters):
-            r0 = f(e)
-            J = np.stack([(f(e + 1e-5 * d) - r0) / 1e-5 for d in np.eye(6)], 1)
-            st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
-            e = e + st
-            if np.abs(st).max() < 1e-7:
-                break
+        def solve(e):
+            for _ in range(iters):
+                r0 = f(e)
+                J = np.stack([(f(e + 1e-5 * d) - r0) / 1e-5 for d in np.eye(6)], 1)
+                st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
+                e = e + st
+                if np.abs(st).max() < 1e-7:
+                    break
+            return e
+
+        try:
+            e = solve(np.zeros(6))
+        except ValueError:
+            # No FK from the reading: legs whole motor turns off (12-07: drives unpowered while the plate slumped, legs 90° off).
+            # Start from the cranks the camera's own pose gives instead; the reading's error is then what the solve returns.
+            e = solve(self.ik.solve(g) - q)
         return np.degrees(e), float(np.sqrt(np.mean((y - f(e)) ** 2)))
 
 

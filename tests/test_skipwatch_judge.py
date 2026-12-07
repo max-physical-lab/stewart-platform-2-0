@@ -39,3 +39,17 @@ def test_the_judge_matches_the_base_code(case):
     assert _close(m.L, x["L"])
     assert _close([m.cam.project(m.cam.center + np.asarray(p), np.eye(3)) for p in [[10.0, -5.0, 40.0], [1.0, 2.0, 3.0]]], x["proj"])
     assert _close([m.cam.f, m.cam.cover_t, m.cam.plate_t, m.cam.plate_top], x["cam"])
+
+
+def test_a_reading_whole_turns_off_is_judged_from_the_cameras_pose():
+    """A reading several motor turns off (12-07: drives unpowered while the plate slumped) gives FK no start from the reading;
+    the judge then starts from the camera's own pose, and returns the same truth: the error grows by exactly the turns."""
+    from host.link.calmodel import TURN
+
+    c = GOLD["cases"][0]
+    m = SW.Model(json.loads((ASSETS / "rig.json").read_text()), SW.Baseline(**c["baseline"]))
+    s = c["still"]
+    k = np.array([0, 4, -2, 1, -3, 4])
+    e, rms = m.crank_error(np.array(s["q"]) - k * TURN, np.array(s["ids"]), np.array(s["px"]))
+    assert np.allclose(e, np.asarray(c["expect"]["e"]) + np.degrees(k * TURN), atol=1e-6), e
+    assert abs(rms - c["expect"]["rms"]) < 1e-6
