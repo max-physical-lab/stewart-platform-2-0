@@ -49,6 +49,7 @@ def test_each_rule_has_its_code():
 def test_drives_with_no_read_refuse_enable_before_the_position_and_not_the_way_out():
     silent = (0, 1, 2, 3, 4, 5)
     assert code("enable", v(state="off", qok=0, unread=silent)) == "no_motor_power"  # (before the position: nothing to judge without reads)
+    assert code("enable", v(state="off", qok=0x3E, unread=(0,))) == "qok_bad"  # (one reset drive: what to do is said, the host does not ask it by itself)
     assert code("reboot", v(state="fault", unread=silent), leg=2) == "ok"  # (the way out is not refused)
 
 

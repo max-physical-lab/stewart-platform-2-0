@@ -41,7 +41,7 @@ class View:
     pose_lost: str | None = None  # why the encoders give no pose (Host.lost)
     host_dead: str | None = None  # the tick (runner.failed) or the legs loop died
     crank_speed: float | None = None  # rad/s, the fastest crank of the reads (Host.enc.qd); None: no reads
-    unread: tuple[int, ...] = ()  # the legs with no valid encoder read (the drives' supply is off, or those drives do not answer: host/safety/boardstate.py)
+    unread: tuple[int, ...] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
 
 
@@ -105,8 +105,11 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
         return _no(code, f"enable: {v.held}", HELD_HINTS[code])
     if tripped := [i for i, d in enumerate(v.drives) if d == "tripped"]:
         return _no("tripped", f"enable: legs {tripped} are tripped (0x3E): Clear first")
-    if v.unread:  # (before the position: a drive that gives no read has no position to judge; the host reboots it by itself, nothing for a person to do)
-        return _no("no_motor_power", f"enable: legs {list(v.unread)} give no encoder read (is the motor power on?): the host asks them again by itself")
+    if (
+        len(v.unread) == N
+    ):  # (before the position: no drive gives a read, the motor supply: the host reboots them by itself, nothing for a person to do; fewer legs
+        # are a reset drive's: qok_bad below says what to do)
+        return _no("no_motor_power", "enable: no drive gives an encoder read (is the motor power on?): the host asks them again by itself")
     if platform and v.pose_lost:
         return _no("pose_unknown", f"not while the pose is unknown: {v.pose_lost}")
     if v.qok != QOK_ALL:
