@@ -220,7 +220,7 @@ A = ∂q̈_crank/∂τ_crank（6×6，含 armature、平台、weld、接觸：�
 |---|---|---|
 | 來源 | camd 的偵測，經主機唯一讀它的 `VisionStream`（`host/camera/visionstream.py`）；錄製在它的 `tap` 掛一個接收器（`ServedRecording._cam`），不另開讀取器 | 存檔時由 `host/served/simcam.py` 在 certify worker 補：不在 tick 上 |
 | `px` | camd 的原始角點像素 | 理想虛擬相機：孿生在曝光時刻的姿態，過視覺校正投影棋盤的印刷角點（無雜訊，取到 1e-4 px） |
-| `pose` | 判定子（`VisionWork.judge`）從像素給的頂板姿態；擬合 > `TRUST_PX` 或沒定出就是 null | 編碼器讀數（含 trim）在曝光時刻內插，過 SIM hub 驅動的那組腿（有 `identified.json` 用辨識腿，否則 CAD）的 FK |
+| `pose` | 判定子（`VisionWork.judge`）從像素給的頂板姿態；擬合 > `TRUST_PX` 或沒定出就是 null | 編碼器讀數（含 trim）在曝光時刻內插，過 SIM hub 驅動的那組腿（有辨識檔（`host/emu/geomsim.py`）用辨識腿，否則 CAD）的 FK |
 | `t_ready`／`t_exp` | 抵達與曝光（link s；曝光＝抵達 − τ，τ 在 `meta.camera.tau_s`） | 模擬相機的幀時間；曝光為真值 |
 | `simulated` | false | true |
 | `meta.camera` | `{source: camd, tau_s, tau_sd_s}`；超過 `CAM_MAX` 的幀計在 `meta.camera_dropped` | `{source: simulated, model: store \| cad, legs, frames, corners}` |

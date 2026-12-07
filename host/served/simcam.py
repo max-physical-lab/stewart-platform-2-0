@@ -5,7 +5,7 @@ gives). A SIM recording must carry the same event, same fields, so the two can b
 camera frames (plant/sensor.py, 120 fps) see a ball, and a script has none: `px` is empty. Here, for each of those frames:
 
     pose  the twin's plate pose at the exposure: the encoders' reads (trim applied) at that instant, through the host's FK on the legs the
-          SIM hub drives (the identified legs when its identified.json is there, host/emu/geomsim.py, else CAD's)
+          SIM hub drives (the identified legs when its identified file is there, host/emu/geomsim.py, else CAD's)
     px    the board's corners at that pose through the vision calibration (`VirtualCamera`): the store's accepted identification when it has one
           (lens with its distortion, camera pose, the board's map and place: host/sense/board.py VisionBoard), else CAD's camera (the rig's pinhole
           through its two slabs) and the board as printed. Noise-free; a corner is seen when it is on the print and inside the image
