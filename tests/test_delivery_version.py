@@ -33,10 +33,11 @@ from source.closure import code_fingerprint, imports
 # has the drives powered and its link up, so none of it runs: VERSION kept
 # 12-07: host/emu/board.py homing_turns takes the frame's zero error (#442): a CMachine without a hidden zero passes the same err the magnets give,
 # so the CONFIG, the boot and the measurement are the same: VERSION kept
-# 12-07: the cooling fan moves to the G474 (#457): wire.py/wiremsg.py/wirefan.py FAN, FANST and HEALTH's fan tail, linkcore/linksup letting a FANST answer a command,
-# host/emu/applib.py's bindings; a delivery run sends no FAN and its link answers none, and the core's fan_sync is a no-op at duty 0: VERSION kept, delivery.json
+# 12-07: the cooling fan moves to the G474 (#457): host/link/wire.py, host/link/wiremsg.py, host/link/wirefan.py FAN, FANST and HEALTH's fan tail, linkcore/linksup letting a FANST answer a command,
+# host/emu/applib.py's bindings; a delivery run sends no FAN and its link answers none, and the core's fan_sync is a no-op at duty 0: VERSION kept, the delivery table
 # regenerated with the new firmware term. (origin/main b88a20a81 already fails this pin at 3346a933fff7defe, before this change: another change's, not pinned here.)
-PIN = (1, "89c8a31c7d3aa57b")
+# 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept. Also, by their own commits' words, no delivery run reads: plant/loads.py without the base-acceleration machinery no host verb drives (5837d2701), the plants' cycles collected (3d7c19e60), host/safety/accel.py and the evals' accessors (c9cf459e5, a8c20289d), twin/tessellation.py (#410): not re-measured here.
+PIN = (1, "2064851423b128c1")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
