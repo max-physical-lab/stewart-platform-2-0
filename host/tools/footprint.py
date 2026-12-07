@@ -41,12 +41,12 @@ PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample
 REPEAT_S = 600.0  # s: a tree that stays over the ceiling is said again this often
 REARM = 0.9  # a tree is "back under" below this fraction of the ceiling (one that hovers at it does not say it every sample)
 
-RUSAGE_INFO_V2 = 2  # <sys/resource.h>
+RUSAGE_INFO_V2 = 2  # the macOS SDK resource header
 _LOG = logging.getLogger(__name__)
 
 
 class _RusageInfoV2(ctypes.Structure):
-    """struct rusage_info_v2 (<sys/resource.h>)."""
+    """struct rusage_info_v2 (the macOS SDK resource header)."""
 
     _fields_ = [("ri_uuid", ctypes.c_uint8 * 16)] + [
         (name, ctypes.c_uint64)
