@@ -41,6 +41,7 @@ def _recording(monkeypatch, tmp_path):
 def test_the_lines_while_tapped_are_kept_with_the_ranges_in_force_and_none_after(monkeypatch, tmp_path):
     heard, host, machine, rec = _recording(monkeypatch, tmp_path)
     heard(9.0, _line(1, "ok imu accel=4g gyro=500dps dlpf=3"), 0)  # (before the recording: its ranges are kept, the line is not)
+    heard(9.1, _line(2, "ok imu rate=200"), 0)  # (a rate answer is not the ranges)
     rec.attach(host, cast(Any, machine))
     assert rec.meta["imu_cfg"] == "ok imu accel=4g gyro=500dps dlpf=3" and heard.tap is not None
     heard(10.1, _line(2, "imu -123 456 16384 -12 34 -56 2345 1234567"), 0)

@@ -19,6 +19,7 @@ import math
 
 from host.link import wire
 from host.link.linkio import LinkBusy, LinkClosed, LinkError
+from host.sense.imumount import parse_cfg
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -136,7 +137,7 @@ class Heard:
     def __call__(self, now: float, m, lost: int) -> None:
         if (tap := self.tap) is not None:
             tap(now, m)
-        if m.text.startswith("ok imu "):
+        if parse_cfg(m.text) is not None:  # (a range answer only: `ok imu rate=200` is not one, sweep2hz-1207 kept it as the ranges)
             self.cfg = m.text
         f = m.text.split() or [""]
         if f[0] in ("boot", "rebooting"):
