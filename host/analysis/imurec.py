@@ -105,6 +105,7 @@ class Tap:
         self.c, self.stop, self.err = c, threading.Event(), None
         self.imu, self.clock = (d / "imu.jsonl").open("a"), (d / "clock.jsonl").open("a")
         self.last, self.n = -1, 0
+        self.t0 = time.monotonic()  # (reset at __enter__) a line read before it is the hub's backlog, not this record's (#420)
         self.th = threading.Thread(target=self._run, daemon=True)
 
     def _read(self) -> None:
@@ -112,8 +113,11 @@ class Tap:
         mono = time.monotonic()  # (after the reply: its ages are against the hub's now at the reply, a few ms before)
         for ln in (got or {}).get("lines", []):
             if self.last < 0 or 0 < (ln["seq"] - self.last) % SEQ_MOD < SEQ_MOD // 2:  # (a 16-bit count: newer is ahead by under half its range)
-                self.imu.write(json.dumps({"seq": ln["seq"], "mono": round(mono - ln["age"], 6), "text": ln["text"]}) + "\n")
-                self.last, self.n = ln["seq"], self.n + 1
+                self.last, at = ln["seq"], mono - ln["age"]
+                if at < self.t0:  # the hub's AUX backlog from before this record (#420: an earlier stream's samples under another
+                    continue  # range, read at this record's scale, and its gaps in the record's clock): seen, not written
+                self.imu.write(json.dumps({"seq": ln["seq"], "mono": round(at, 6), "text": ln["text"]}) + "\n")
+                self.n += 1
         f = self.c.frame(fresh=True, timeout=2.0)
         self.clock.write(json.dumps({"mono": round(time.monotonic(), 6), "t": f.get("host", {}).get("t")}) + "\n")
 
@@ -127,6 +131,7 @@ class Tap:
             self.stop.wait(max(0.0, POLL - (time.monotonic() - t0)))
 
     def __enter__(self) -> Tap:
+        self.t0 = time.monotonic()
         self.th.start()
         return self
 
