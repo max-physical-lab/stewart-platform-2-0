@@ -4,7 +4,7 @@
 // ?vs=<name> compares it with another (web/replay/compare.js). A failure stays on the page: the .sys status line.
 import { startReplay } from 'hwc/replay/page.js';
 import { runProblem } from 'hwc/replay/run.js';
-import { boot } from '../shared/boot.js';
+import { boot, SIMPLIFY } from '../shared/boot.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { makeBall } from '../shared/ball.js';
 import { eyeCam } from './eyecam.js';
@@ -44,7 +44,7 @@ function compareLoad(ctx, run) {
 
 startReplay({
   boot, ui, themeKey: THEME_KEY,
-  rerecord: RERECORD, interp: { ball_quat: 'quat' },
+  rerecord: RERECORD, interp: { ball_quat: 'quat' }, simplify: SIMPLIFY, // the bound the control page draws at (web/shared/boot.js)
 
   setup(ctx) {
     P.ghost = makeGhost(ctx);

@@ -13,6 +13,11 @@ import { attachRig } from './rig.js';
 import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
 
+// The interactive pages (control, monitor, replay) draw the model at this bound: each part's geometry simplified within 0.3 % of its
+// extent (0.07 mm on a 22 mm bearing; hwc/web/shared/simplify.js). The model is tessellated for fabrication (1.3 M triangles; the bearings
+// alone 0.7 M), so the as-built draw is the cost they avoid. The agent page passes no bound: its captures stay exact.
+export const SIMPLIFY = 0.003;
+
 // container: where the canvas goes; status: element the simulation playback
 // writes its readout into (null: none, the page shows playback itself);
 // coalesce: one render per animation frame (viewer.js; the interactive page); simplify: the parts' geometry within this bound

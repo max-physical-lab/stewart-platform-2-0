@@ -3,7 +3,7 @@
 // rule 6, tests/test_repo_rules.py). The toggle turns the watching on or off (off: the socket closes, and with the last page the hub's own
 // connection to the real hub); its choice is kept in this browser. The 3D view draws the platform where the host's frame says (its pose
 // and joints: no IK in the page).
-import { boot } from '../shared/boot.js';
+import { boot, SIMPLIFY } from '../shared/boot.js';
 import { monitorView } from './view.js';
 import { monitorPage } from './render.js';
 
@@ -95,7 +95,7 @@ function tick(now) {
   if (frame) slow ||= setTimeout(() => { slow = 0; wake(); }, SLOW_MS);
 }
 
-boot(document.getElementById('view'), status, { coalesce: true })
+boot(document.getElementById('view'), status, { coalesce: true, simplify: SIMPLIFY })
   .then((ctx) => { drawn = ctx.kin; status.textContent = ''; changed(); })
   .catch((e) => { status.textContent = `3D view: ${e.message}`; });
 if (feed.on) connect();
