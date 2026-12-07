@@ -1,6 +1,7 @@
 // The control page's startup (loader.js draws each stage): main.js hands in `build`, which
 // makes the panels once the host's hello and the model are in.
 import { boot } from '../shared/boot.js';
+import { askAt } from '../shared/inspect.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 import { readinessRouter } from './earlyready.js';
@@ -15,6 +16,7 @@ const SIMPLIFY = 0.003;
 // panels are built on its hello, and the page is up once the first frame is drawn.
 export async function start(build) {
   codeLoaded();
+  askAt(() => hubTarget.origin()); // the geometry questions (place, heat, simulate, ...) go to the hub the line is on, not the one that served the page
   // held: the latest frame before the panels; alarms: the session's errors before them (shown by them)
   let hello = null, ui = null, early = [], drawn = false, held = null;
   const alarms = [];

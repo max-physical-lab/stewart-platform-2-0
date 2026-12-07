@@ -5,14 +5,20 @@
 // runs in the browser. Adds no input handlers (the agent page is read-only).
 import { token } from 'hwc/shared/tokens.js';
 
-// A question to the host: GET with no body, else POST of JSON. Rejects with
-// the host's reason (a 400 is the question's fault: {error}), or once
-// `timeout` ms pass unanswered or `signal` aborts (none: it waits).
 // The opacity of the parts a check leaves ghosted (the rest): one owner for every page's inspection (control's ghost toggle reads it too)
 export const GHOST = 0.12;
 
+// Where the questions go: the page's own hub (a relative URL), or the origin a page whose line can move to a sibling hub gives
+// (askAt: control's hubTarget.origin; shared/ does not import control/). Read at each question, so a switch redirects the next one.
+let origin = () => '';
+export const askAt = (f) => { origin = f; };
+
+// A question to the host: GET with no body, else POST of JSON. Rejects with
+// the host's reason (a 400 is the question's fault: {error}), or once
+// `timeout` ms pass unanswered or `signal` aborts (none: it waits).
 export async function ask(what, body, { timeout = undefined, signal = timeout ? AbortSignal.timeout(timeout) : undefined } = {}) {
-  const r = await fetch(`./api/${what}`, body === undefined ? { signal }
+  const at = origin();
+  const r = await fetch(at ? `${at}/api/${what}` : `./api/${what}`, body === undefined ? { signal }
     : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   const out = await r.json().catch((e) => { // an answer that cannot be read is none (never a refusal)
     if (r.ok) throw e;
