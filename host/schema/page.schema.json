@@ -697,6 +697,13 @@
             }
           }
         },
+        "playback": {
+          "description": "a recording played in place (host/served/playframe.py): its name, kind, length T s and the frames' rate hz.",
+          "type": [
+            "object",
+            "null"
+          ]
+        },
         "est": {
           "description": "Balance's ball estimate (control/estimator.py BallKF.state): {ok: false} while there is no estimate, else the plate-frame pos and vel (mm, mm/s) and the rest. No mode sets it in a served frame today (hostframe.no_mode).",
           "type": [

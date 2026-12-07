@@ -50,6 +50,9 @@ class _Done:
     def result(self, timeout=None):
         return self.value
 
+    def answer(self, timeout=None):
+        return self.value
+
 
 class _Walks:
     """The served path's worker handle (host/served/realscripts.py `_ask` calls `call`): the certify worker's `script_check` run here,
