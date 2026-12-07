@@ -46,6 +46,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
+from space.project import ranges, slide
 from space.space import FAST
 
 if TYPE_CHECKING:
@@ -97,7 +98,6 @@ class Work:
         if gen != self.gen:
             return None  # an earlier stream's target (a start since), or a refused one's
         from space.error import ERR  # lazy: defers numba
-        from space.project import slide
 
         def segment(aim: ArrayLike) -> tuple[NDArray[np.float64], str | None]:
             w = self.stream_space.segment(aim, meshes=FAST)
@@ -112,8 +112,6 @@ class Work:
 
     def ranges(self, key: object, pose: object, box: object = None) -> Walk:
         """A generator (yields between samples) -> ("ranges", key, reply)."""
-        from space.project import ranges
-
         sp = self.stream_space.srv.space  # this process's engine, its own platform: no other thread here
         if self.range_space is None:
             self.range_space = sp.platform()

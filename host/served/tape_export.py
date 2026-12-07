@@ -125,9 +125,8 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.session.hostframe import (
-        Aim,
-    )  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool  # lazy: defers coal/mujoco/numba/scipy
+    # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool
+    from host.session.hostframe import Aim  # lazy: defers coal/mujoco/numba/scipy
     from host.session.host import ZERO  # lazy: defers numba
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]

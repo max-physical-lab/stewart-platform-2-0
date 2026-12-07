@@ -14,9 +14,9 @@ SELECTED_BY = ("*.py", "pyproject.toml")  # any Python change can add or fix a f
 PACKAGES = tuple(tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["importlinter"]["root_packages"])
 BUDGET = {  # package directory -> unannotated function-level first-party imports (measured; lower it when one is fixed)
     "host/cal": 2,
-    "host/safety": 2,
+    "host/safety": 1,
     "host/served": 0,
-    "host/session": 32,
+    "host/session": 31,
     "host/tools": 2,
     "ident": 2,
     "ident/geomstudy": 4,

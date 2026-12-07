@@ -14,6 +14,7 @@ import numpy as np
 
 from core import durable
 from host.session.posehold import windows
+from host.tapes import tape as _tape
 
 
 def holds(frame_t, frame_px, t0: float, poses, dwell: float, move: float) -> tuple[np.ndarray, np.ndarray]:
@@ -53,9 +54,8 @@ def collect_holds(tape: str, dest) -> str:
     from the saved routine's recipe (the run's meta names it by id). ValueError: the tape is not such a run, has no script time 0, or its routine is gone."""
     from core import paths  # lazy: importing source installs its recorder
     from host.cal.calibrate import HOME  # lazy: defers numba
-    from host.routines import store
-    from host.routines.model import AXES
-    from host.tapes import tape as _tape
+    from host.routines import store  # lazy: scipy
+    from host.routines.model import AXES  # lazy: scipy
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     rec = _tape.read(tape)

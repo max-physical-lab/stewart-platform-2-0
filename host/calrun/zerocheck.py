@@ -24,6 +24,7 @@ from collections.abc import Callable
 
 import numpy as np
 
+from host.base.refused import Refused
 from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
@@ -150,7 +151,6 @@ def _no_still(vc, store: CalStore, z: dict, before, e: ValueError) -> dict:
 def run_imu(vc, store: CalStore, z: dict, before, why_not_camera: str) -> dict:
     """The safety half of the check by the plate IMU (see the module): never raises. The zeros stay unverified unless every leg's own whole
     turn is the IMU's one choice."""
-    from host.base.refused import Refused
     from host.calrun import imuturn  # lazy: scipy
 
     live = vc.live
