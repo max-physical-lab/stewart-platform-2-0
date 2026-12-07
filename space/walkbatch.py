@@ -122,6 +122,7 @@ class Batch:
 
     def __init__(self, space):
         self.sp, C = space, space.collider
+        self._loaded = False  # the kernels loaded by a block run on the calling thread (_submit)
         pr, D = space.prober, space.prober.drift
         self.P0, self.err = space.platform(), space.err
         key = (True, space.partners)
@@ -197,7 +198,7 @@ class Batch:
                     while run.nxt < run.limit and len(pend) < INFLIGHT * workers:
                         a, b = run.feed()
                         if b > a:
-                            pend.append((a, b, ex.submit(self._block, rows, run.Q, run.RP, run.TP, a, b)))
+                            pend.append((a, b, self._submit(ex, rows, run, a, b)))
                     if not pend:
                         answer = run.limit if run.limit < n else None  # the pose the prepass could not solve, if every one before it passed
                         break
@@ -218,6 +219,16 @@ class Batch:
             self._canary(P, rows, at, run.before)
         P.restore(run.before(at))
         return answer
+
+    def _submit(self, ex: ThreadPoolExecutor, rows: NDArray[np.float64], run: _Run, a: int, b: int) -> Future[NDArray[np.int64]]:
+        """Block [a, b) to a thread: the first block of the process's first walk on this thread instead, which loads the kernels (numba's first
+        call of a cached or new kernel from several threads at once crashed the process: its loading is not safe to race)."""
+        if self._loaded:
+            return ex.submit(self._block, rows, run.Q, run.RP, run.TP, a, b)
+        done: Future[NDArray[np.int64]] = Future()
+        done.set_result(self._block(rows, run.Q, run.RP, run.TP, a, b))
+        self._loaded = True
+        return done
 
     def _confirm(self, P: Platform, rows: NDArray[np.float64], flagged: NDArray[np.int64], run: _Run) -> int | None:
         """The first of the flagged poses `check` itself stops, from its own start state (step 3), or None."""
