@@ -133,7 +133,7 @@ def test_profile_switch_refused_while_recording(out):
 
 
 def test_status_names_the_commit_it_runs(out):
-    """deploy-felix.sh polls camd's /status for the sha it staged (endpoints.json probe /status): the 12 hex digits of HEAD, as the host reports."""
+    """deploy-felix.sh polls camd's /status for the sha it staged (ops.json probe /status): the 12 hex digits of HEAD, as the host reports."""
     d = camd.Camd(lambda p: FakeSrc(), Target())
     head = subprocess.run(
         ["git", "-C", str(camd.__file__).rsplit("/vision/", 1)[0], "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True, check=True

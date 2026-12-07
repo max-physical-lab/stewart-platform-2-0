@@ -1,5 +1,5 @@
 """GET /api/hubs (sp2.hubs/1): the machines a person can switch the playground between — one hub per machine (the sim's, the real one's:
-deploy/endpoints.json services with a `page`) — each as it answers now, for the page's switcher (web/control/hubswitch.js). The machinery
+deploy/ops.json services with a `page`) — each as it answers now, for the page's switcher (web/control/hubswitch.js). The machinery
 (the table of hubs, their siblings, the probe of each /api/deploy, `self`) is hw-console's, hwc/serve/hubs.py; this module reads this repo's
 table. Each hub is the others' sibling (hwc.serve.access siblings): host/server.py make_app passes `siblings(port)` to the access guard."""
 
@@ -14,7 +14,7 @@ from hwc.serve import hubs as hwc_hubs
 __all__ = ["ENDPOINTS", "SCHEMA", "handler", "hubs", "siblings", "table"]
 
 SCHEMA = "sp2.hubs/1"
-ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "endpoints.json"
+ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "ops.json"
 
 
 def _read(path: Path) -> dict:

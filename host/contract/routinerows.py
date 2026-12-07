@@ -4,7 +4,7 @@ routine; and the `runs` rows (list, delete: the recorded runs' catalogue and the
 The routines are on the platform rig only (a routine is a path of the plate; the crank-level rig has none); the runs' rows are on both rigs. Not in `NEEDS_DEVICE_TYPES`: nothing here drives or calibrates
 (a compile walks the certify worker's own motion space, a save writes a file); an absent G474 does not stop planning. None of them touches the machine, so
 none takes the lease or a power state (`lease="free"`, `power="any"`, taken paused): the routines page plans with no one driving, and the catalogue is one
-folder for every hub (SP2_ROUTINES_DIR, deploy/svc-env.sh; host/routines/store.py keeps two hubs' writes apart). Running a routine is the `script` verb's."""
+folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; host/routines/store.py keeps two hubs' writes apart). Running a routine is the `script` verb's."""
 
 from __future__ import annotations
 

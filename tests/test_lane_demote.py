@@ -20,7 +20,7 @@ from tests.waiting import wait_until
 
 ROOT = Path(__file__).resolve().parent.parent
 WATCH = ROOT / "tools" / "lanewatch.sh"
-ENDPOINTS = ROOT / "deploy" / "endpoints.json"
+ENDPOINTS = ROOT / "deploy" / "ops.json"
 OFF = {"state": "off", "drives": ["off"] * 6, "energized": False, "fault": "", "run": {"phase": "done"}}
 
 
@@ -213,7 +213,7 @@ def test_off_legs_leave_the_jobs_alone(tmp_path):
 
 
 def test_the_watchdog_never_stops_holds_or_signals_a_job_and_reads_no_python_or_address(tmp_path):
-    """Its code: no STOP, no hard kill, no python, no machine address (the address comes from deploy/endpoints.json). jq is allowed: it reads
+    """Its code: no STOP, no hard kill, no python, no machine address (the address comes from deploy/ops.json). jq is allowed: it reads
     the hub's status JSON (the header says why), and it is the one JSON reader the deploy scripts use."""
     code = [line for line in WATCH.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
     text = "\n".join(code)
@@ -228,7 +228,7 @@ def test_the_status_source_is_the_real_hub(tmp_path):
     ep.write_text(
         "\n".join(
             [
-                '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
+                '{"schema": "hwc.ops/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
                 ' "services": {',
                 '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
                 '  "legsd": {"host": "felix", "port": 8749, "bind": "tailnet", "live": true}',

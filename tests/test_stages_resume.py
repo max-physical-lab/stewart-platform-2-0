@@ -81,7 +81,9 @@ def _killed_in_stage_2(tmp: Path, **env: str):
     wait = f"i=0; until [ -e {go} ]; do i=$((i+1)); [ $i -lt {WAIT_TICKS} ] || exit 3; sleep 0.1; done"
     cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f'echo x >> {ran}/3; printf %s "${{UV_PROJECT_ENVIRONMENT:-none}}" > {ran}/venv']
     ck, state = _checkout(tmp, cmds), tmp / "state"
-    runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    runner = subprocess.Popen(
+        [sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    )
     status = ck / "design" / "out" / "stages" / "fake" / "status.json"
 
     def in_stage_2():

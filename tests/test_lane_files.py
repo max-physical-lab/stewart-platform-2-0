@@ -1,5 +1,5 @@
 """tools/lane-files, the one list of lane files a machine needs to probe its lane from another Mac (tools/run.sh remote_room, tools/where.sh's
-probe, tools/labctl_hosts.py LANE_FILES). The list is complete (every file the lane sources is in it, lockf.sh included), the three readers
+probe, tools/labctl_hosts.py LANE_FILES). The list is complete (every file the lane sources is in it, tools/lockf.sh included), the three readers
 agree, and a copy made from it runs `lane.sh --room` (#134: the old list left out lane-lib.sh, so the room probe exited 1)."""
 
 import re
@@ -37,12 +37,18 @@ def test_the_three_readers_share_the_list():
 
 
 def test_a_copy_of_the_listed_files_runs_the_room_probe(tmp_path):
-    """Ship the list as run.sh does (tar of the names, unpacked elsewhere) and run `lane.sh --room`: one `room` line with its twelve fields."""
+    """Ship the list as run.sh does (sp2_pack: the names, the ops table and hwc's shell tools, unpacked elsewhere) and run `lane.sh --room`: one `room` line with its twelve fields."""
     dest = tmp_path / "ship"
     dest.mkdir()
-    ship = subprocess.run(["tar", "--no-xattrs", "-C", str(ROOT), "-cf", "-", *[f"tools/{n}" for n in listed()]], capture_output=True, check=True)
+    names = " ".join(f"tools/{n}" for n in listed())
+    ship = subprocess.run(["sh", "-c", f'. "{TOOLS}/plat.sh" && sp2_pack "{ROOT}" {names}'], capture_output=True, check=True)  # as run.sh ships it
     subprocess.run(["tar", "-C", str(dest), "-xf", "-"], input=ship.stdout, check=True)
-    e = lane_env(tmp_path, slots=8, SP2_PLAT_AVAIL_GB="100", SP2_PLAT_SWAPUSED_MB="0")
+    e = {
+        k: v
+        for k, v in lane_env(tmp_path, slots=8, SP2_PLAT_AVAIL_GB="100", SP2_PLAT_SWAPUSED_MB="0").items()
+        if k not in ("HWC_OPS_SH", "UV_PROJECT_ENVIRONMENT")
+    }  # only the shipped copy's own tools
     r = subprocess.run(["sh", str(dest / "tools" / "lane.sh"), "--room", "-m", "0.5", "1"], env=e, capture_output=True, text=True, timeout=60)
     fields = r.stdout.split()
+    assert (dest / ".hwc-ops" / "ops-lib.sh").exists() and (dest / "deploy" / "ops.json").exists()
     assert r.returncode == 0 and fields[:1] == ["room"] and len(fields) == 12, (r.returncode, r.stdout, r.stderr)

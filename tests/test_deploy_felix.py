@@ -114,7 +114,7 @@ def test_stale_assets_stop_the_deploy_before_the_switch(tmp_path, svc):
 
 
 def test_the_check_sees_the_environment_the_service_gets(tmp_path):
-    """The check runs under the service's environment (deploy/svc-env.sh, as sp2-host.sh reads it): the file's rig, machine and camera;
+    """The check runs under the service's environment (hwc's ops_service_env and deploy/hooks/env.sh, as service-host.sh reads it): the file's rig, machine and camera;
     a stray echo in the file is not part of a value; the state dir is the one the service would use."""
     (tmp_path / "state/env").mkdir(parents=True)
     (tmp_path / "state/env/sim.env").write_text('export SP2_RIG=crank-level\nexport SP2_MACHINE="real:/dev/x"\nexport SP2_CAMERA=usb:1\necho noise\n')

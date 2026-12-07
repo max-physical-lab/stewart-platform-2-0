@@ -10,6 +10,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 
 
+def ops_sh() -> str:
+    """hw-console's shell tools (hwc/ops/sh), found the way every script of this repo finds them (tools/plat.sh)."""
+    return subprocess.run(["sh", "-c", f'. "{ROOT}/tools/plat.sh" && printf %s "$HWC_OPS_SH"'], capture_output=True, text=True, check=True).stdout
+
+
 def shims(tmp: Path, **scripts: str) -> dict:
     """PATH with these commands first (each a sh script body); every call is appended to tmp/calls."""
     b = tmp / "bin"
@@ -89,9 +94,9 @@ def felix_deploy(
     repo, deploys = tmp / "repo", tmp / "deploy"
     (repo / "web/assets").mkdir(parents=True)
     (repo / "web/assets/rig.json").write_text("{}")
-    (repo / "deploy").mkdir()  # the staged checkout has the deploy tools it runs: the environment helper and the endpoint table
-    for f in ("svc-env.sh", "endpoints.json"):
-        shutil.copy(DEPLOY / f, repo / "deploy" / f)
+    (repo / "deploy").mkdir()  # the staged checkout has the deploy files it runs: the ops table and the hooks (the environment, the launch)
+    shutil.copy(DEPLOY / "ops.json", repo / "deploy" / "ops.json")
+    shutil.copytree(DEPLOY / "hooks", repo / "deploy" / "hooks")
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
     subprocess.run([*git, "-C", str(repo), "commit", "-qm", "the commit to deploy"], check=True)
@@ -109,13 +114,13 @@ def felix_deploy(
     uv = (
         f'case "$1" in sync) {stray}; exit 0;; esac\n'
         f"case \"$*\" in *assetsfresh*) echo '{fresh_msg}' >&2; exit {fresh_rc};; esac\n"
-        'case "$*" in *" -c "*) exit 0;; *core.paths*) echo http://127.0.0.1:9; exit 0;; esac\n'
+        'case "$*" in *" -c "*) exit 0;; esac\n'
         f'case "$*" in *--check*) echo "rig=$SP2_RIG machine=$SP2_MACHINE camera=$SP2_CAMERA state=$SP2_STATE_DIR" > {tmp}/check-env; echo \'{{"ok": true}}\'; exit 0;; esac\n'
         "exit 0"
     )
     lc = f'case "$1" in print) exit {0 if installed else 1};; esac\nexit 0'
     answer = sha12 if answers is True else answers or None
-    probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/endpoints.json probe)
+    probe = "/status" if svc == "camd" else "/api/deploy"  # the path the service answers its sha on (deploy/ops.json probe)
     # what answers follows the symlink: the new version while it points at the new checkout (or nowhere: the simsha query), else the previous
     # checkout's HEAD when prev_answers (a rollback that answers), else nothing (a previous version that does not answer)
     new_ans = f"'{answer}'" if answer else "''"
@@ -134,7 +139,7 @@ def felix_deploy(
         "SP2_STATE_DIR": str(tmp / "state"),
         "SP2_DEPLOY_DIR": str(deploys),
         "SP2_REPO": str(repo),
-        "SP2_DEPLOY_LOCKED": "1",
+        "HWC_DEPLOY_LOCKED": "1",
         "SP2_POLL_S": "1",
         "SP2_PLAT_MACHINE": "felix",
         "GIT_AUTHOR_NAME": "t",

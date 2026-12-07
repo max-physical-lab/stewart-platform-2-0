@@ -1,7 +1,7 @@
 """GET /ws/monitor: the real machine's frames for the monitor page (web/index.html), relayed by whichever hub serves the page, one way.
 
 The page cannot reach the real hub itself (another port is another origin: hwc.serve.access refuses it, host/tools/hubs.py), so this
-server asks it, server to server, as /api/hubs does: one websocket to the real hub's /ws (deploy/endpoints.json `real`), opened while at
+server asks it, server to server, as /api/hubs does: one websocket to the real hub's /ws (deploy/ops.json `real`), opened while at
 least one monitor page is connected and closed when the last one goes (no monitor: no load on the real hub). Read-only by construction:
 what a monitor page sends is dropped here and nothing is ever sent upstream, so no command can reach the machine through it.
 
@@ -31,7 +31,7 @@ FeedState = Literal["connecting", "up", "down"]  # the feed's own states (web/mo
 
 
 def source(path: Path = ENDPOINTS) -> str:
-    """The real hub's websocket URL (the `real` service of deploy/endpoints.json)."""
+    """The real hub's websocket URL (the `real` service of deploy/ops.json)."""
     rows = [r for r in table(path) if r["name"] == "real"]  # (no `view` key since the BOTH view went, 396916500)
     if not rows:
         raise RuntimeError(f"{path}: no `real` service: the monitor has no machine to watch")

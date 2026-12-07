@@ -1,4 +1,4 @@
-"""GET /api/hubs (host/tools/hubs.py): the hubs with a page in deploy/endpoints.json, each as its /api/deploy answers; a silent one is down."""
+"""GET /api/hubs (host/tools/hubs.py): the hubs with a page in deploy/ops.json, each as its /api/deploy answers; a silent one is down."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def test_an_answering_hub_says_its_machine_and_a_silent_one_is_down(tmp_path):
                     "camd": {"host": "me", "port": 1},
                 },
             }
-            p = tmp_path / "endpoints.json"
+            p = tmp_path / "ops.json"
             p.write_text(json.dumps(ep))
             return await hubs.hubs(f"127.0.0.1:{srv.port}", p)
 

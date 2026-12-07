@@ -2,12 +2,14 @@
 not known (no answer, a failed launchd query, an answer without `energized`) passes under its own code; a person overrides only with a reason."""
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
 import pytest
 
 from core import paths
+from tests.deploy_harness import ops_sh
 from hwc.ops import deploygate as gate
 
 from host.tools import deployinfo, deploygate
@@ -112,10 +114,16 @@ def test_label_state_anything_else_is_a_failed_query(monkeypatch, kw):
     assert _launchctl(monkeypatch, **kw) == (QUERY_FAILED, None)
 
 
-def test_the_gate_names_are_the_names_endpoints_sh_accepts():
-    """One table, two readers: the shell's sp2_services (deploy-felix.sh, sp2-host.sh, install.sh) and the gate's argparse choices."""
+def test_the_gate_names_are_the_names_the_ops_table_gives_the_shell():
+    """One table, two readers: the shell's ops_services (hwc's deploy.sh, service-host.sh, hwc/ops/sh/install.sh) and the gate's argparse choices."""
     sh = (
-        subprocess.run(["sh", "-c", f'. "{DEPLOY}/endpoints.sh"; sp2_services "{DEPLOY}/endpoints.json"'], capture_output=True, text=True, check=True)
+        subprocess.run(
+            ["sh", "-c", f'. "{ops_sh()}/ops-lib.sh"; ops_services'],
+            env={**os.environ, "HWC_OPS_FILE": str(DEPLOY / "ops.json")},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
         .stdout.strip()
         .split("|")
     )
@@ -136,9 +144,9 @@ def test_a_name_outside_the_table_is_refused_by_argparse():
 
 
 def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch, tmp_path, capsys):
-    table = json.loads((DEPLOY / "endpoints.json").read_text())
+    table = json.loads((DEPLOY / "ops.json").read_text())
     table["services"]["spare"] = {"host": "felix", "port": 8752, "bind": "loopback", "label": "com.stewart2.spare"}
-    path = tmp_path / "endpoints.json"
+    path = tmp_path / "ops.json"
     path.write_text(json.dumps(table))
     monkeypatch.setenv("SP2_ENDPOINTS", str(path))
     paths.endpoints.cache_clear()

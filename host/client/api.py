@@ -38,7 +38,7 @@ EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action
 
 class Client:
     def __init__(self, url: str | None = None, timeout: float = 30.0, who: str | None = None):
-        url = url or paths.url("dev")  # (None: the dev hub, deploy/endpoints.json; a default here would read the table at import)
+        url = url or paths.url("dev")  # (None: the dev hub, deploy/ops.json; a default here would read the table at import)
         self._state(who)
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)

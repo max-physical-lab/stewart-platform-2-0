@@ -26,10 +26,10 @@ from functools import lru_cache
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parent
-sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/endpoints.json)
+sys.path.insert(0, str(TOOLS.parent))  # the repo's core package: core.paths reads the endpoint table (deploy/ops.json)
 from core import durable, paths  # (after the path above, as tools/stages.py does)
 
-PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/endpoints.json `hosts`, read by core.paths)
+PEERS = {"oscar": "felix", "felix": "oscar"}  # this Mac -> the other Mac (its addresses: deploy/ops.json `hosts`, read by core.paths)
 MIRROR_TTL_S = 900  # at most one pull attempt per this many seconds; the attempt's verdict is kept in its stamp (a stale mirror is older, never wrong)
 CLAIM_S = 180  # a pull holds its claim while it runs: longer than its worst case (ssh and tar each time out at 60 s), so only a dead pull's claim is taken over
 
@@ -49,7 +49,7 @@ def hist_dir() -> Path:
 @lru_cache(maxsize=1)
 def machine() -> str:
     """oscar or felix (tools/plat.sh plat_machine, which honours SP2_PLAT_MACHINE); 'unknown' elsewhere."""
-    r = subprocess.run(["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True, timeout=10)
+    r = subprocess.run(["sh", "-c", '. "$1" && plat_machine', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True, timeout=10, env=paths.shell_env())
     return r.stdout.strip() or "unknown"
 
 
@@ -211,9 +211,9 @@ def _pull_once(peer: str, rel: str, mirror: Path) -> str:
     try:
         target = paths.endpoints()["hosts"][peer]["ssh"]
     except (OSError, ValueError, KeyError, TypeError) as e:
-        return f"misconfigured ({type(e).__name__}: no ssh address for {peer} in deploy/endpoints.json)"
+        return f"misconfigured ({type(e).__name__}: no ssh address for {peer} in deploy/ops.json)"
     if not isinstance(target, str) or not target:
-        return f"misconfigured (no ssh address for {peer} in deploy/endpoints.json)"
+        return f"misconfigured (no ssh address for {peer} in deploy/ops.json)"
     # the peer backfills its own history, then sends its runs; no runs yet is an empty archive, not a failure
     remote = (
         f'cd "$HOME"/{shlex.quote(rel)} || exit 3; '  # 3: no checkout at this path on the peer

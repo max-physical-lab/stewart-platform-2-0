@@ -61,7 +61,7 @@ report() {  # report <name> <this machine?> : the probe's lines (here, or over s
 if [ "${1:-}" = --probe ]; then probe; exit 0; fi  # (the other machine runs only this: it has no checkout, so the table is read below)
 
 tool=where
-. "$here/felix-lib.sh"  # the host table ($oscar, $felix) and ssh_ (tools/felix-lib.sh: jq and deploy/endpoints.json, or it says so and exits 2)
+. "$here/felix-lib.sh"  # the host table ($oscar, $felix) and ssh_ (tools/felix-lib.sh: jq and deploy/ops.json, or it says so and exits 2)
 
 me=$(plat_machine); [ "$me" != unknown ] || me=  # (tools/plat.sh: by the Tailscale IP)
 lane_files=$(sed -e 's/#.*//' -e '/^ *$/d' -e 's|^|tools/|' "$here/lane-files")  # the lane files a probe on the other Mac needs (tools/lane-files)
@@ -70,7 +70,7 @@ for r in oscar felix; do
     report "$r (here)" "$(probe)"
   else
     host=$oscar; [ "$r" = oscar ] || host=$felix
-    report "$r" "$(COPYFILE_DISABLE=1 tar --no-xattrs -C "$here/.." -cf - tools/where.sh $lane_files 2>/dev/null | ssh_timeout=4 ssh_ "$host" 'd=$(mktemp -d /tmp/sp2-where.XXXXXX) && tar -C "$d" -xf - && sh "$d/tools/where.sh" --probe; r=$?; rm -rf "$d"; exit $r' 2>/dev/null)"
+    report "$r" "$(sp2_pack "$here/.." tools/where.sh $lane_files | ssh_timeout=4 ssh_ "$host" 'd=$(mktemp -d /tmp/sp2-where.XXXXXX) && tar -C "$d" -xf - && sh "$d/tools/where.sh" --probe; r=$?; rm -rf "$d"; exit $r' 2>/dev/null)"
   fi
 done
 # this checkout's web/assets: what felix-run would ship from here (host/tools/assetspair.py: the leaf judge and the pair: fresh or stale, and why)

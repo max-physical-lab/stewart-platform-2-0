@@ -25,7 +25,11 @@ ROOT = TOOLS.parent
 LIVE = ("running", "queued")  # a record whose run has not ended
 STALE_RC = 65  # EX_DATAERR: a record whose checkout or pipeline moved on; nothing is run
 MAX_RESUMES = 3  # a chain of resumes that keeps dying (an OOM or a power cut at every login) stops here: the record says failed
-KEEP_ENV = ("UV_PROJECT_ENVIRONMENT", "UV_FROZEN", "UV_NO_SYNC")  # the project's python the run had (felix-run.sh keys a venv for a worktree that has none): a relaunch gets it back (#464)
+KEEP_ENV = (
+    "UV_PROJECT_ENVIRONMENT",
+    "UV_FROZEN",
+    "UV_NO_SYNC",
+)  # the project's python the run had (felix-run.sh keys a venv for a worktree that has none): a relaunch gets it back (#464)
 SHED_ENV = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS")  # not inherited by a relaunch
 
 
@@ -35,7 +39,7 @@ def jobs_dir() -> Path:
 
 def boot_time() -> str:
     """The machine's boot time (tools/plat.sh plat_boottime); "" when unknown."""
-    r = subprocess.run(["sh", "-c", '. "$1" && plat_boottime', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True)
+    r = subprocess.run(["sh", "-c", '. "$1" && plat_boottime', "sh", str(TOOLS / "plat.sh")], capture_output=True, text=True, env=paths.shell_env())
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
@@ -217,6 +221,11 @@ def _mark(rec: dict, state: str, note: str, dry: bool) -> None:
         save(rec)
 
 
+def kept_env(rec: dict) -> dict:
+    """The project-python variables the record's run had (none for a record from before they were kept: the resuming job has none either)."""
+    return rec.get("env") or {}
+
+
 def resume(pipelines: dict, dry: bool) -> int:
     """Relaunch every interrupted pipeline run (see the module doc); `dry` says what would happen and changes nothing."""
     boot = boot_time()
@@ -251,12 +260,27 @@ def resume(pipelines: dict, dry: bool) -> int:
         if dry:
             _say(rec, f"would resume {how} as {rid}")
             continue
-        proc = spawn(argv, cwd, name, rec.get("env") or {})
+        env = kept_env(rec)
+        proc = spawn(argv, cwd, name, env)
         stages = [dict(s) for s in rec["stages"][: k - 1]] + [
             {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k
         ]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
-        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"], state="queued", pid=proc.pid, env=rec.get("env") or {})
+        start(
+            name,
+            rec["sha"],
+            cwd,
+            Path(rec["status"]),
+            prefix,
+            rec["lane"],
+            stages,
+            k,
+            rid=rid,
+            resume_of=rec["id"],
+            state="queued",
+            pid=proc.pid,
+            env=env,
+        )
         rec.update(state="resumed", resumed_by=rid)
         save(rec)
         _say(rec, f"resumed {how} as {rid} (pid {proc.pid})")

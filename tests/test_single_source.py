@@ -45,15 +45,15 @@ RULES: dict[str, Rule] = {
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
     "machine IPs": Rule(
-        r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"), only=("deploy/endpoints.json",), skip=("tests/",)
+        r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json"), only=("deploy/ops.json",), skip=("tests/",)
     ),  # tests pin the values they check
-    # The dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
-    # file itself and cannot import core/paths or read endpoints.json.
+    # The dev hub's port is ops.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
+    # file itself and cannot import core/paths or read ops.json.
     "dev port": Rule(
         r"\b8710\b",
-        ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json", ".claude/launch.json"),
+        ("*.py", "*.sh", "*.mjs", "*.js", "deploy/ops.json", ".claude/launch.json"),
         most=2,
-        only=("deploy/endpoints.json", ".claude/launch.json"),
+        only=("deploy/ops.json", ".claude/launch.json"),
         skip=("tests/",),
     ),
 }

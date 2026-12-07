@@ -5,7 +5,7 @@ listed fails it, and so does an entry no non-test file names any more.
 """
 
 REGISTRY: dict[str, str] = {
-    "SP2_ALLOW": "comma-separated tailnet addresses allowed to reach a hub (deploy/sp2-host.sh, from endpoints.json `allow`)",
+    "SP2_ALLOW": "comma-separated tailnet addresses allowed to reach a hub (deploy/sp2-host.sh, from ops.json `allow`)",
     "SP2_ALLOW_DUP": "1 runs a job again although the same job is already running at the same commit (tools/stages.py)",
     "SP2_ARRAY_CACHE": "cache directory of read-only build products mapped by every process (default ~/.cache/sp2-arrays) (source/arrays.py)",
     "SP2_ASSETS_JUDGE": "test override: the command that judges a built-assets directory in place of source.assetsfresh / host.tools.assetspair (tools/assets-pull.sh)",
@@ -27,8 +27,7 @@ REGISTRY: dict[str, str] = {
     "SP2_DECOMP_CACHE": "cache directory of the decomposition (default ~/.cache/sp2-decomp) (twin/decomp.py)",
     "SP2_DEPLOY_KEEP": "releases kept beside the ones a service symlink names, newest first (default 3) (deploy/prune-deploys.sh)",
     "SP2_DEPLOY_DIR": "deploy root holding the sp2-<sha> worktrees and the service symlinks (default ~/deploy)",
-    "SP2_DEPLOY_LOCKED": "set by deploy-felix.sh once it holds its lock, so its re-exec does not lock again",
-    "SP2_ENDPOINTS": "endpoint table path (default deploy/endpoints.json); tests and lanewatch override it (core/paths.py)",
+    "SP2_ENDPOINTS": "ops table path (default deploy/ops.json, schema hwc.ops/1); tests and lanewatch override it (core/paths.py)",
     "SP2_ESTIMATE_DIR": "the time-estimate history (runs/, junit/): default <main checkout>/design/out/estimates (tools/estimate_history.py)",
     "SP2_ESTIMATE_IN_TESTS": "1 lets a unit test record into its own tmp history (tools/estimate_history.py); otherwise a test's own runs are not history",
     "SP2_ESTIMATE_NO_PULL": "1 keeps the time estimate from pulling the other Mac's history in the background (unit tests set it) (tools/estimate_history.py)",
@@ -62,6 +61,8 @@ REGISTRY: dict[str, str] = {
     "SP2_LANE_PS_WAIT_S": "seconds a lane waiter waits while the process list cannot be read (ps failed) before it exits 75, busy (default 60) (tools/lane.sh)",
     "SP2_LANE_RAMP_PCT": "percent of a job's declared slots charged while it ramps up (default 50) (tools/lane-mem.sh)",
     "SP2_LANE_RAMP_S": "seconds a new lane job is charged its ramp (default 60) (tools/lane-mem.sh)",
+    "SP2_LANE_SLOTS_CAP": "slot cap of the lane on this machine, overriding ops.json hosts.<name>.lane_slots_cap; SP2_OSCAR_SLOTS is its old name (hwc/ops/sh/plat.sh)",
+    "SP2_LANE_UNCAPPED": "1 removes the slot cap of the lane on this machine; SP2_OSCAR_UNCAPPED is its old name (hwc/ops/sh/plat.sh)",
     "SP2_LANE_RESERVE": "GB kept for the system and the sessions when the lane is sized (default 4) (tools/plat.sh)",
     "SP2_LANE_SETTLE_S": "seconds between two memory-guard SIGSTOPs (default 30) (tools/lane-mem.sh)",
     "SP2_LANE_SLOTS": "the lane's half-GB slots (default: from the machine's memory) (tools/lane.sh)",
@@ -70,6 +71,7 @@ REGISTRY: dict[str, str] = {
     "SP2_LANE_WATCH_IDLE_S": "seconds after the lane empties before the memory guard stops (default 20) (tools/lane-mem.sh)",
     "SP2_LANE_WATCH_TICK": "seconds between the memory guard's samples (default 10) (tools/lane-mem.sh)",
     "SP2_LEGS_STATUS_URL": "URL lanewatch polls for the real hub's status (default: real's /api/deploy) (tools/lanewatch.sh)",
+    "SP2_ARCHIVE_LOCAL_H": "the name hw-console's backup tool reads for SP2_LINKS_LOCAL_H (either works; SP2_ARCHIVE_LOCAL_H wins)",
     "SP2_LINKS_LOCAL_H": "hours a closed raw link record stays in the state dir once the cold drive holds a checked copy (default 24) (deploy/backup.sh)",
     "SP2_LOCAL": "1 marks a timing measurement: it runs here, outside the lane and the move to felix (tools/plat.sh, run.sh)",
     "SP2_LOG_MAX_MB": "size in MB at which a service's logs are rotated (default 50) (deploy/sp2-host.sh)",
@@ -88,6 +90,7 @@ REGISTRY: dict[str, str] = {
     "SP2_PLAT_MACHINE": "test override: which machine this is, oscar, felix or unknown (tools/plat.sh)",
     "SP2_PLAT_OS": "forces the platform branch of tools/plat.sh: darwin or linux",
     "SP2_PLAT_RSS_FILE": "test override: '<pid> <kb>' lines standing in for the RSS of a pid (tools/plat.sh)",
+    "SP2_PLAT_SWAP_PAGES": "swapouts per second that count as paging (default 256); SP2_SWAP_PAGES is its old name (tools/plat.sh)",
     "SP2_PLAT_SWAPPING": "test override: 1 when the machine is paging (tools/plat.sh)",
     "SP2_PLAT_SWAPPING_FILE": "test override: a file read at each call for the paging flag (tools/plat.sh)",
     "SP2_PLAT_SWAPUSED_FILE": "test override: a file read at each call for the swap in use (tools/plat.sh)",

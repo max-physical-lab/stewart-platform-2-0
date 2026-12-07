@@ -77,7 +77,9 @@ def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(
         for line in (ROOT / "tools" / "lane-files").read_text().splitlines()  # tools/lane-files (#134)
         if line.strip() and not line.startswith("#")
     ]
-    assert sorted(listing) == sorted(shared) and "tools/lane-lib.sh" in listing, listing
+    files = sorted(f.removeprefix("./") for f in listing if not f.endswith("/"))
+    assert [f for f in files if f.startswith("tools/")] == sorted(shared) and "tools/lane-lib.sh" in files, listing  # the lane files (#134) ...
+    assert "deploy/ops.json" in files and ".hwc-ops/ops-lib.sh" in files and len(files) > len(shared), listing  # ... and what a copy needs (sp2_pack)
 
 
 def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):

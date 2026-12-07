@@ -14,8 +14,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { makePacer } from './pace.js';
 
-// The dev hub's port: the one table (deploy/endpoints.json), not a copy of it.
-const devPort = JSON.parse(readFileSync(new URL('../deploy/endpoints.json', import.meta.url), 'utf8')).services.dev.port;
+// The dev hub's port: the one table (deploy/ops.json), not a copy of it.
+const devPort = JSON.parse(readFileSync(new URL('../deploy/ops.json', import.meta.url), 'utf8')).services.dev.port;
 const HOST = process.env.HOST ?? `http://127.0.0.1:${devPort}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

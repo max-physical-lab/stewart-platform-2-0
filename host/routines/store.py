@@ -12,7 +12,7 @@ NameTaken), so the document's presence is what makes a routine exist. Nothing is
 by construction). Everything read back is checked before it is trusted (a file is untrusted input): its size, its schema, its id against its own
 bytes. The id only catches damage; it is not a seal, and certification at run time is the real boundary.
 
-One folder serves every hub of a deployment (SP2_ROUTINES_DIR: deploy/svc-env.sh), so two processes write it. Each file is written whole and exclusively (a
+One folder serves every hub of a deployment (SP2_ROUTINES_DIR: deploy/hooks/env.sh), so two processes write it. Each file is written whole and exclusively (a
 temporary file made durable, then linked or renamed in: host/core durable), so a reader never sees half a routine and a name is taken by one writer only; a
 save's other check (the same routine under another name) and a delete take an advisory lock on the folder (`.lock`, flock) so two hubs cannot both pass it."""
 

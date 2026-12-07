@@ -44,7 +44,7 @@ IMPORT_NAMES = {
     "protobuf": ("google",),
     "msgpack-python": ("msgpack",),
 }
-PATHS = {"hwc": ("web/*.js", "web/*.mjs", "web/*.html")}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
+PATHS = {"hwc": ("web/*.js", "web/*.mjs", "web/*.html", "deploy/*.sh", "tools/*.sh")}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
 DECLARED = {"hwc": "hwc-dependency"}  # a pseudo path a test file names in SELECTED_BY = (…) to be selected by that package's change
 DEPENDENCY = (
     ("project", "dependencies"),

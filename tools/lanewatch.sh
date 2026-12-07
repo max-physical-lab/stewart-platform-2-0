@@ -9,10 +9,10 @@
 # once neither holds. An unreachable daemon is unsafe, and logged once per edge (down, back). Nothing is stopped or held; only QoS changes (except the one-time SIGCONT of --continue-stopped).
 #
 #   --restore            once, and exit: every lane job tree back to normal QoS (taskpolicy -B -p), and the demotion marker removed.
-#                        install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
+#                        deploy/install.sh --uninstall runs it after the watchdog has stopped, so no job is left throttled with nothing watching.
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
-# Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/endpoints.json),
+# Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/ops.json),
 # SP2_LANEWATCH_PERIOD (1 s), SP2_LANEWATCH_MATCH (the lane jobs' command-line marks, |-separated, default /tmp/sp2-run-|<lane dir>/:
 # run.sh's jobs and every job lane.sh admits, whose lockf on the lane dir's slot locks is in its command line: the CI runner's too, 12-01),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
@@ -29,8 +29,8 @@
 
 set -u
 dir=${SP2_LANEWATCH_DIR:-$HOME/tmp/sp2}
-# The status URL: service real in deploy/endpoints.json (the one host table; one entry per line), read once with sed.
-ep=${SP2_ENDPOINTS:-$(dirname "$0")/../deploy/endpoints.json}
+# The status URL: service real in deploy/ops.json (the one host table; one entry per line), read once with sed.
+ep=${SP2_ENDPOINTS:-$(dirname "$0")/../deploy/ops.json}
 # service_url <name> <path>: http://<the service's address>:<its port><path>, both from the one host table (empty when it has none)
 service_url() {
   jq -r --arg n "$1" --arg p "$2" '

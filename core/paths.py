@@ -1,5 +1,5 @@
-"""Where things live and who listens where: the one place for state paths and the endpoint table (deploy/endpoints.json, sp2.endpoints/1;
-the questions over the table are hw-console's, hwc/ops/endpoints.py, and `python -m core.paths` is hwc.ops.ops_cli.run over it).
+"""Where things live and who listens where: the one place for state paths and the endpoint table (deploy/ops.json, hwc.ops/1, the file the shell
+tools read too; the questions over the table are hw-console's, hwc/ops/endpoints.py, and `python -m core.paths` is hwc.ops.ops_cli.run over it).
 
 stdlib only (hwc.ops is too), nothing created at import (callers mkdir what they write): the shell tools, camd and the real-machine path all
 import it. No SP2_STATE_DIR -> ROOT/design/out, so every *_dir() is today's path; felix sets it to ~/sp2-state."""
@@ -11,14 +11,14 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
+from hwc import ops
 from hwc.ops import config, endpoints as ep, ops_cli
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
 FW_G474 = ROOT / "firmware" / "g474"  # the G474 firmware tree: the simulated core is built from it (host/emu/lib.py), the delivery reads its sources
 LOOPBACK = ep.LOOPBACK
-PREFIX = "SP2"  # this project's environment prefix (the endpoint table of this schema carries none)
-ENDPOINTS_SCHEMA = "sp2.endpoints/1"
+PREFIX = "SP2"  # this project's environment prefix (also the table's env_prefix)
 RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")  # a record's name: the stem of its file under a folder
 
 
@@ -51,7 +51,7 @@ def runs_dir() -> Path:
 
 def routines_dir() -> Path:
     """SP2_ROUTINES_DIR, else <state>/routines: the saved routines (host/routines/store.py). Absolute like SP2_STATE_DIR. Every service of a deployment
-    gets the same one (deploy/svc-env.sh sets it to <state>/routines for each, the SIM hub's state being its own): one catalogue, whichever hub saved a
+    gets the same one (deploy/hooks/env.sh sets it to <state>/routines for each, the SIM hub's state being its own): one catalogue, whichever hub saved a
     routine (store.py keeps two hubs' writes apart)."""
     raw = os.environ.get("SP2_ROUTINES_DIR")
     if not raw:
@@ -100,19 +100,25 @@ def delivery_json() -> Path:
     return ASSETS / "delivery.json"
 
 
+def shell_env() -> dict[str, str]:
+    """The environment for a shell that sources tools/plat.sh: this python's own hw-console shell tools (hwc/ops/sh), named first so the script need not
+    search for them (tools/plat.sh looks in the cwd's checkout, which is not this one when a tool runs another checkout's job)."""
+    return {**os.environ, "HWC_OPS_SH": str(ops.SH)}
+
+
 @lru_cache(maxsize=1)
 def endpoints() -> dict:
     """The table. SP2_ENDPOINTS points at another file (tests only); tests call endpoints.cache_clear() after changing it. An unreadable file
     raises OSError, one that is not JSON ValueError, a table of another schema ValueError."""
-    path = Path(os.environ.get("SP2_ENDPOINTS") or ROOT / "deploy" / "endpoints.json")
+    path = Path(os.environ.get("SP2_ENDPOINTS") or ROOT / "deploy" / "ops.json")
     table = json.loads(path.read_text())
-    if problems := config.check_ops(table, accept=(ENDPOINTS_SCHEMA,)):
+    if problems := config.check_ops(table):
         raise ValueError("\n".join(p.text(str(path)) for p in problems))
     return table
 
 
 def deployable() -> tuple[str, ...]:
-    """The names deploy/endpoints.sh accepts (sp2_services): the services with a launchd label, in table order."""
+    """The names the deploy scripts accept (hwc ops_services): the services with a launchd label, in table order."""
     return ep.deployable(endpoints())
 
 

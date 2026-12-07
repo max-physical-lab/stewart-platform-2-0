@@ -3,7 +3,7 @@
 #   osascript -e 'tell application "System Events" to make login item at end with properties {path:"/Users/chenliangyu/sp2-state/camd.command", hidden:false}' && open ~/sp2-state/camd.command
 # camd, inside Terminal.app: the camera (TCC) is granted to Terminal, not to ssh or launchd. A login item opens this at every login
 # (System Settings > General > Login Items). The loop restarts camd when it exits (a camera unplugged, a crash) and each start runs
-# from the real deploy of that moment (~/deploy/real -> sp2-<sha>, deploy/sp2-host.sh camd: loopback, deploy/endpoints.json).
+# from the real deploy of that moment (~/deploy/real -> sp2-<sha>, deploy/sp2-host.sh camd: loopback, deploy/ops.json).
 # One camd: a second copy of this window waits while the port is taken.
 # Logs: stdout and the loop's own lines in camd.out.log, stderr in camd.err.log (where deploy/crashreport.sh reads a crash's lines: #438 was
 # filed with an empty log because stderr went to camd.out.log). The exit status is read before anything else runs: `$?` inside the echo's

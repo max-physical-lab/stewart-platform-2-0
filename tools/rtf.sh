@@ -35,7 +35,7 @@ pcores() {
   [ -z "${SP2_RTF_PCORES:-}" ] || { echo "$SP2_RTF_PCORES"; return; }
   plat_pcores_physical
 }
-devport=$(jq -r .services.dev.port "$(dirname "$0")/../deploy/endpoints.json") || { echo "rtf: needs jq and deploy/endpoints.json" >&2; exit 2; }
+devport=$(jq -r .services.dev.port "$(dirname "$0")/../deploy/ops.json") || { echo "rtf: needs jq and deploy/ops.json" >&2; exit 2; }
 twin() {  # paused | busy | down
   pid=$(lsof -ti tcp:"$devport" -sTCP:LISTEN 2>/dev/null | head -1)
   [ -n "$pid" ] || { echo down; return; }

@@ -111,7 +111,7 @@ def test_state_dir_expands_tilde_and_rejects_relative(monkeypatch):
 
 
 def test_bind_addr_rejects_local_tailnet(monkeypatch, tmp_path):
-    table = json.loads((paths.ROOT / "deploy/endpoints.json").read_text())
+    table = json.loads((paths.ROOT / "deploy/ops.json").read_text())
     table["services"]["bad"] = {"host": "local", "port": 9999, "bind": "tailnet"}
     f = tmp_path / "e.json"
     f.write_text(json.dumps(table))
@@ -129,7 +129,7 @@ def test_calibration_env_beats_state_dir(monkeypatch, tmp_path):
 
 def test_endpoints_schema():
     t = paths.endpoints()
-    assert t["schema"] == "sp2.endpoints/1"
+    assert t["schema"] == "hwc.ops/1"
     ports = [s["port"] for s in t["services"].values()]
     assert len(ports) == len(set(ports))
     for name, s in t["services"].items():
@@ -188,9 +188,9 @@ def test_server_runs_dir_follows_state_dir(monkeypatch, tmp_path):
 
 
 def test_no_felix_literal_in_code():
-    """The hosts' addresses live in deploy/endpoints.json only (tests keep their own fixtures: they pin what they check)."""
+    """The hosts' addresses live in deploy/ops.json only (tests keep their own fixtures: they pin what they check)."""
     out = subprocess.run(
-        ["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab", ":!deploy/endpoints.json", ":!tests/"],
+        ["git", "grep", "-nE", r"100\.118\.39\.104|100\.79\.106\.79", "--", "*.py", "*.sh", "*.mjs", "*.js", "lab", ":!deploy/ops.json", ":!tests/"],
         cwd=paths.ROOT,
         capture_output=True,
         text=True,

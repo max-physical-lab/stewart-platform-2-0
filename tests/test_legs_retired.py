@@ -1,6 +1,6 @@
 """host/legs is retired and host.server is the one owner: one verb table, one set of safety rules, one calibration file. The legsd
 control (arrive, roundtrip, traj, EASE, RUN_PEAK, TH, gate) is in no module, and the retired :8740 is nowhere in code. The retired port is read
-from deploy/endpoints.json (its retirement note), never written here."""
+from deploy/ops.json (its retirement note), never written here."""
 
 import ast
 import re
@@ -50,7 +50,7 @@ def test_each_legsd_control_name_is_defined_once_or_not_at_all():
     assert not copies, copies
 
 
-LEGSD_PORT = 8740  # the retired legs daemon's port (its deploy/endpoints.json row went in 41353fd5)
+LEGSD_PORT = 8740  # the retired legs daemon's port (its deploy/ops.json row went in 41353fd5)
 
 
 def test_the_retired_port_appears_only_in_the_retirement_note():

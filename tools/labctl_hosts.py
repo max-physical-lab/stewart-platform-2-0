@@ -1,20 +1,21 @@
-"""tools/labctl.py's reading side: this Mac and the other one, reached over ssh (the endpoints of deploy/endpoints.json, the table
+"""tools/labctl.py's reading side: this Mac and the other one, reached over ssh (the endpoints of deploy/ops.json, the table
 felix-lib.sh reads). Every fact comes from its owner, run on that Mac: lane.sh --report (the lane: slots, running jobs, the queue),
 tools/stages.py jobs --json (pipeline records), tools/felix-job.sh list (detached runs). Nothing here reimplements them."""
 
 from __future__ import annotations
 
+import io
 import json
-import os
 import re
 import shlex
 import subprocess
+import tarfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ENDPOINTS = ROOT / "deploy" / "endpoints.json"
+ENDPOINTS = ROOT / "deploy" / "ops.json"
 REPO = "project/max-physical-lab/stewart-platform-2-0"  # the main checkout on each Mac (felix-lib.sh's $repo)
 # the lane files shipped to the other Mac (no checkout needed there): the one list, tools/lane-files, that run.sh and where.sh read too
 LANE_FILES = ["tools/" + line.strip() for line in (ROOT / "tools" / "lane-files").read_text().splitlines() if line.strip() and not line.startswith("#")]
@@ -60,16 +61,30 @@ def hosts() -> list[MacHost]:
     return out
 
 
+def lane_tar() -> bytes:
+    """The lane files, the table they read (deploy/ops.json) and hw-console's shell tools (hwc/ops/sh, as `.hwc-ops/`: tools/plat.sh finds them
+    there), as one tar: what a Mac needs to run the lane's probe with no checkout of this version (and no uv sync of its own)."""
+    from hwc.ops import SH
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as t:
+        for f in (*LANE_FILES, "deploy/ops.json"):
+            t.add(ROOT / f, arcname=f)
+        for f in sorted(SH.glob("*.sh")):
+            t.add(f, arcname=f".hwc-ops/{f.name}")
+    return buf.getvalue()
+
+
 def lane(h: MacHost, args: str) -> tuple[int, str, str]:
-    """`lane.sh <args>` on that Mac. Remote: this checkout's four lane files are shipped in a temp dir (no checkout of this version needed)."""
+    """`lane.sh <args>` on that Mac. Remote: this checkout's lane files are shipped in a temp dir (lane_tar: no checkout of this version needed)."""
     if h.target is None:
         return h.sh(f"SP2_LANE_MAIN=1 sh tools/lane.sh {args}")
-    env = {**os.environ, "COPYFILE_DISABLE": "1"}
-    tar = subprocess.run(["tar", "--no-xattrs", "-C", str(ROOT), "-cf", "-", *LANE_FILES], capture_output=True, env=env)
-    if tar.returncode != 0:
-        return 1, "", "could not pack the lane files: " + tar.stderr.decode(errors="replace")
+    try:
+        data = lane_tar()
+    except (OSError, ImportError) as e:
+        return 1, "", f"could not pack the lane files: {e}"
     script = f'd=$(mktemp -d /tmp/labctl.XXXXXX) && tar -C "$d" -xf - && SP2_LANE_MAIN=1 sh "$d/tools/lane.sh" {args}; r=$?; rm -rf "$d"; exit $r'
-    return h.sh(script, stdin=tar.stdout)
+    return h.sh(script, stdin=data)
 
 
 def parse_kv(words: list[str]) -> dict:

@@ -8,6 +8,7 @@ web/.assets-*/
 .pio/
 design/out/
 .hwc-web
+.hwc-ops
 
 # firmware/g474 host build
 firmware/g474/build/

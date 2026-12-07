@@ -1,4 +1,4 @@
-"""deploy/: the plists render and lint; sp2-host.sh waits for its address and execs with the service's environment; install.sh
+"""deploy/: the plists render and lint; sp2-host.sh waits for its address and execs with the service's environment; deploy/install.sh
 refuses real when the gate does; deploy-felix.sh never kickstarts a non-sim service without the gate just before. Shell tools run
 against PATH shims (ifconfig, uv, launchctl): nothing is loaded into launchd, nothing is started."""
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.deploy_harness import harvest, shims
+from tests.deploy_harness import harvest, ops_sh, shims
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
@@ -49,7 +49,7 @@ def test_plist_templates_lint_with_plutil(tmp_path):
 def host_env(tmp: Path, svc: str, lines: str, **scripts: str) -> dict:
     state = tmp / "state"
     (state / "env").mkdir(parents=True)
-    # the knobs go in the env file: sp2-host.sh drops the caller's SP2_* (deploy/svc-env.sh: launchd gives a service none)
+    # the knobs go in the env file: service-host.sh drops the caller's SP2_* (hwc's ops_service_env: launchd gives a service none)
     (state / "env" / f"{svc}.env").write_text(lines + "SP2_WAIT_S=1\n")
     return {**shims(tmp, **scripts), "SP2_STATE_DIR": str(state)}
 
@@ -139,9 +139,9 @@ def test_install_renders_bootstraps_and_is_idempotent(tmp_path):
 
 
 def test_deploy_script_never_kickstarts_real_without_gate():
-    lines = (DEPLOY / "deploy-felix.sh").read_text().splitlines()
+    lines = (Path(ops_sh()) / "deploy.sh").read_text().splitlines()
     kicks = [i for i, ln in enumerate(lines) if "launchctl kickstart" in ln and not ln.lstrip().startswith("#")]
-    gates = [i for i, ln in enumerate(lines) if ln.strip() == '[ "$svc" = sim ] || gate "$staging"']
+    gates = [i for i, ln in enumerate(lines) if ln.strip() == 'gate "$staging"']
     links = [i for i, ln in enumerate(lines) if ln.strip().startswith("ln -sfn") and "$sha12" in ln]
     assert kicks and gates and links
     last_gate = max(gates)
@@ -157,24 +157,26 @@ def test_shell_tools_parse():
 
 
 def test_script_names_come_from_the_endpoint_table(tmp_path):
-    """The deploy scripts' names are endpoints.json's (services with a launchd label; install.sh adds its jobs). An unknown name is
+    """The deploy scripts' names are ops.json's (services with a launchd label; deploy/install.sh adds its jobs). An unknown name is
     usage (64) listing them, and a name holding a | matches nothing."""
     env = {**os.environ, "HOME": str(tmp_path)}
     for script, args, names in (
-        ("deploy-felix.sh", ["bogus", "main"], "sim|real|camd"),
-        ("sp2-host.sh", ["bogus"], "sim|real|camd"),
-        ("install.sh", ["bogus"], "sim|real|camd|backup|lanewatch|resume"),
+        ("deploy-felix.sh", ["bogus", "main"], "hwc ops deploy sim|real|camd"),
+        ("sp2-host.sh", ["bogus"], "sh service-host.sh sim|real|camd"),
+        ("install.sh", ["bogus"], "hwc ops install sim|real|camd|backup|lanewatch|resume"),
     ):
         r = subprocess.run(["sh", str(DEPLOY / script), *args], env=env, capture_output=True, text=True, timeout=60)
-        assert r.returncode == 64 and f"usage: sh deploy/{script} {names}" in r.stderr, (script, r.stderr)
-    lib = f'. "{DEPLOY}/endpoints.sh"; '
-    table = str(DEPLOY / "endpoints.json")
+        assert r.returncode == 64 and f"usage: {names}" in r.stderr, (script, r.stderr)
+    lib = f'. "{ops_sh()}/ops-lib.sh"; '
+    tenv = {**os.environ, "HWC_OPS_FILE": str(DEPLOY / "ops.json")}
     got = {
-        fn: subprocess.run(["sh", "-c", f'{lib}{fn} "{table}"'], capture_output=True, text=True, check=True).stdout.strip()
-        for fn in ("sp2_services", "sp2_jobs")
+        fn: subprocess.run(["sh", "-c", f"{lib}{fn}"], env=tenv, capture_output=True, text=True, check=True).stdout.strip()
+        for fn in ("ops_services", "ops_jobs")
     }
-    assert got == {"sp2_services": "sim|real|camd", "sp2_jobs": "backup|lanewatch|resume"}, got
-    has = subprocess.run(["sh", "-c", f'{lib}sp2_has "sim|real" "sim|real"; echo $?; sp2_has "sim|real" real; echo $?'], capture_output=True, text=True)
+    assert got == {"ops_services": "sim|real|camd", "ops_jobs": "backup|lanewatch|resume"}, got
+    has = subprocess.run(
+        ["sh", "-c", f'{lib}ops_has "sim|real" "sim|real"; echo $?; ops_has "sim|real" real; echo $?'], env=tenv, capture_output=True, text=True
+    )
     assert has.stdout.split() == ["1", "0"], has
 
 
@@ -223,11 +225,11 @@ def test_deploy_runs_on_felix_only(tmp_path):
         **shims(tmp_path),
         "SP2_STATE_DIR": str(tmp_path / "s"),
         "SP2_DEPLOY_DIR": str(tmp_path / "deploy"),
-        "SP2_DEPLOY_LOCKED": "1",
+        "HWC_DEPLOY_LOCKED": "1",
         "SP2_PLAT_MACHINE": "oscar",
     }
     r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "main"], env=env, capture_output=True, text=True, timeout=30)
-    assert r.returncode == 64 and "run on felix, this is oscar" in r.stderr and not (tmp_path / "deploy").exists()
+    assert r.returncode == 64 and "runs on felix, this is oscar" in r.stderr and not (tmp_path / "deploy").exists()
 
 
 CACHES = 'env | grep -E "^(UV_CACHE_DIR|UV_LINK_MODE|PIP_CACHE_DIR|npm_config_cache|GOMODCACHE|HOMEBREW_CACHE)=" > "$(dirname "$0")/../uv-caches"; exit 0'

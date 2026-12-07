@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import subprocess
 import time
 from pathlib import Path
@@ -47,13 +46,23 @@ def test_mtime_is_the_files_not_a_filesystem_report(tmp_path):
     assert plat(f'plat_mtime "{f}"') == "1700000000" and plat(f'plat_mtime "{tmp_path}/none"') == "0"
 
 
-def test_the_mac_ips_in_plat_sh_are_the_endpoints_table():
-    """plat.sh keeps its own copy of the two Tailscale IPs (it is shipped over ssh stdin, where deploy/endpoints.json is absent); this pins the copy to the table."""
-    hosts = json.loads((ROOT / "deploy" / "endpoints.json").read_text())["hosts"]
-    src = (ROOT / "tools" / "plat.sh").read_text()
-    for name in ("oscar", "felix"):  # plat_machine's awk pattern spells the dots as regex escapes
-        ip = hosts[name]["ip"]
-        assert ip in src or re.escape(ip) in src, f"tools/plat.sh lacks {name}'s IP from deploy/endpoints.json"
+def test_plat_machine_names_the_host_of_the_ops_table_this_mac_has_an_ip_of(tmp_path):
+    """plat_machine is the table's host whose ip this machine has (deploy/ops.json: the one place the Macs' addresses live; the other Mac gets
+    the table shipped beside the lane files), `unknown` with no table, and the override wins."""
+    hosts = {"box": {"ip": "127.0.0.1", "ssh": "me@127.0.0.1"}, "elsewhere": {"ip": "100.64.9.9", "ssh": "x"}}
+    table = tmp_path / "ops.json"
+    table.write_text(
+        json.dumps(
+            {"schema": "hwc.ops/1", "project": "p", "slug": "p", "hosts": hosts, "services": {"dev": {"host": "local", "port": 8710, "bind": "loopback"}}}
+        )
+    )
+    run = lambda env, cmd="plat_machine": subprocess.run(
+        ["sh", "-c", f'. "{ROOT}/tools/plat.sh"; {cmd}'], env={**os.environ, **env}, capture_output=True, text=True, check=True
+    ).stdout.strip()
+    assert run({"HWC_OPS_FILE": str(table)}) == "box"  # (every Mac has 127.0.0.1)
+    assert run({"HWC_OPS_FILE": str(table), "SP2_PLAT_MACHINE": "felix"}) == "felix"
+    real = json.loads((ROOT / "deploy" / "ops.json").read_text())["hosts"]
+    assert {"oscar", "felix"} <= set(real) and all(h["ip"].startswith("100.") for h in real.values())  # the real table names both Macs by tailnet ip
 
 
 def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):

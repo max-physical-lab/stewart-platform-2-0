@@ -31,7 +31,7 @@ from .tap import TapSource
 from .plate import SQUARE, plate_target
 from .target import Target, detect, detector
 
-BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/endpoints.json (loopback: pages reach it through the hub)
+BIND, PORT = paths.bind_addr("camd"), paths.port("camd")  # deploy/ops.json (loopback: pages reach it through the hub)
 OUT = paths.board_dir()
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept

@@ -6,6 +6,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from tests.deploy_harness import ops_sh
 from tests.lane_harness import track
 from tests.waiting import path_appears
 
@@ -27,7 +28,8 @@ class Box:
         (tmp / "bin").mkdir()
         for f in FILES:
             shutil.copy(ROOT / "tools" / f, tmp / "tools" / f)
-        shutil.copytree(ROOT / "deploy", tmp / "deploy")  # felix-lib.sh and where.sh read the hosts from the endpoint table
+        shutil.copytree(ROOT / "deploy", tmp / "deploy")  # felix-lib.sh and where.sh read the hosts from the ops table
+        shutil.copytree(ops_sh(), tmp / ".hwc-ops")  # hwc's shell tools where a shipped copy has them (sp2_pack, tools/plat.sh)
         self.write(
             tmp / "tools" / "felix-run.sh",
             f"""

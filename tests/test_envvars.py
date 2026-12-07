@@ -1,5 +1,7 @@
 """core/envvars.py is the one registry of the SP2_* environment variables: every name that non-test code or a script
-names is registered with its meaning, and every registered name is still named. Tests may read names the registry leaves out.
+names is registered with its meaning, and every registered name is still named. Tests may read names the registry leaves out. The shell tools of hw-console
+(hwc/ops/sh) read a knob as `hwc_env KEY` (HWC_KEY, else <PREFIX>_KEY; this project's prefix is SP2), so those keys name SP2_<KEY> with no
+SP2_ text in the tool.
 """
 
 from __future__ import annotations
@@ -9,6 +11,7 @@ import subprocess
 from pathlib import Path
 
 from core.envvars import REGISTRY
+from hwc import ops
 
 ROOT = Path(__file__).resolve().parent.parent
 SCANNED = ("*.py", "*.sh", "*.mjs", "*.js", "*.in", "*.command", "*.yml")  # code, scripts, launchd templates, CI
@@ -22,9 +25,21 @@ def scanned_files() -> list[str]:
     return [f for f in out.split("\0") if f]
 
 
-def used() -> dict[str, set[str]]:
-    """Each SP2_* name in non-test code and scripts -> the files that name it."""
+KNOB = re.compile(r"\bhwc_env ([A-Z][A-Z0-9_]*)")
+
+
+def hwc_knobs() -> dict[str, set[str]]:
+    """Each SP2_<KEY> the installed hwc's shell tools read as a knob (`hwc_env KEY`) -> the tools."""
     names: dict[str, set[str]] = {}
+    for f in sorted(ops.SH.glob("*.sh")):
+        for key in KNOB.findall(f.read_text()):
+            names.setdefault(f"SP2_{key}", set()).add(f"hwc/ops/sh/{f.name}")
+    return names
+
+
+def used() -> dict[str, set[str]]:
+    """Each SP2_* name in non-test code and scripts (and the knobs of hwc's shell tools) -> the files that name it."""
+    names: dict[str, set[str]] = {k: set(v) for k, v in hwc_knobs().items()}
     for f in scanned_files():
         for name in NAME.findall((ROOT / f).read_text(errors="replace")):
             names.setdefault(name, set()).add(f)

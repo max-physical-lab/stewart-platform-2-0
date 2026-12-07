@@ -67,7 +67,7 @@ def check(spec, camera: str = "none") -> dict:
             preflight.imports("host.served.reallive"),
             _machine(spec, camera),
             preflight.writable(paths.state_dir),
-            preflight.table(paths.endpoints, "deploy/endpoints.json"),
+            preflight.table(paths.endpoints, "deploy/ops.json"),
         ],
         {"machine": str(spec), "state_dir": str(paths.state_dir())},
     )

@@ -1,0 +1,49 @@
+{
+  "schema": "hwc.ops/1",
+  "project": "stewart-platform-2-0",
+  "slug": "sp2",
+  "env_prefix": "SP2",
+  "repo": "max-physical-lab/stewart-platform-2-0",
+  "checkout_rel": "project/max-physical-lab/stewart-platform-2-0",
+  "state_dir": "~/sp2-state",
+  "deploy_dir": "~/deploy",
+  "launchd_prefix": "com.stewart2",
+  "hosts": {
+    "felix": {"ip": "100.118.39.104", "ssh": "chenliangyu@100.118.39.104", "role": "primary"},
+    "oscar": {"ip": "100.79.106.79", "ssh": "chenliangyu@100.79.106.79", "lane_slots_cap": 4}
+  },
+  "services": {
+    "dev":       {"host": "local", "port": 8710, "bind": "loopback"},
+    "scratch1":  {"host": "felix", "port": 8711, "bind": "tailnet"},
+    "scratch2":  {"host": "felix", "port": 8739, "bind": "tailnet"},
+    "sim":       {"host": "felix", "port": 8730, "bind": "tailnet", "label": "com.stewart2.sim", "page": "/control.html", "state_subdir": "sim"},
+    "real":      {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real", "page": "/control.html", "not_ahead_of": "sim", "post_deploy": "camd"},
+    "camd":      {"host": "felix", "port": 8751, "bind": "loopback", "label": "com.stewart2.camd", "probe": "/status"}
+  },
+  "jobs": {
+    "backup":    "hwc ops backup (deploy/backup.sh): ~/sp2-state to the cold drive, daily (launchd, no port)",
+    "lanewatch": "tools/lanewatch.sh: demotes the lane jobs while the legs are unsafe (launchd, no port)",
+    "resume":    "tools/stages.py resume: relaunches the pipeline runs a reboot interrupted, once at login (launchd, RunAtLoad, no port)"
+  },
+  "allow": {"oscar": "100.79.106.79", "iphone171": "100.71.198.106"},
+  "assets": {
+    "dirs": ["web/assets", "cad/out"],
+    "marker": "web/assets/rig.json",
+    "fresh_cmd": "uv run --frozen python -m source.assetsfresh --repair",
+    "build_cmd": "sh tools/lane.sh 4 npm run assets",
+    "clone_from": ["$svc", "sim", "sp2-live"]
+  },
+  "deploy": {
+    "gated": ["real", "camd"],
+    "gate_cmd": "uv run --frozen python -m host.tools.deploygate",
+    "check_cmd": "uv run --frozen python -m host.server --check --machine \"${SP2_MACHINE:-emu}\" ${SP2_CAMERA:+--camera \"$SP2_CAMERA\"}",
+    "estimate_cmd": "uv run python tools/estimate.py deploy --svc \"$svc\" $asset_flag",
+    "legacy": {"sim": "sp2-live"}
+  },
+  "backup": {
+    "dest": "/Volumes/TOSHIBA EXT/sp2-state",
+    "log_max_mb": 100,
+    "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 24, "index": "links/ARCHIVED.sha256"}
+  },
+  "power": {"driving": ["on", "tripped", "clearing"], "safe": ["off", "fault"]}
+}

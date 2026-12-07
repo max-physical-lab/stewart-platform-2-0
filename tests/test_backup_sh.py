@@ -210,7 +210,7 @@ def test_closed_raw_link_records_leave_the_state_dir_only_once_their_drive_copy_
     assert (state / "links" / "link-a.jsonl").exists()  # not a raw record
     assert (dest / "links" / "link-a.jsonl.raw.0").read_bytes() == content["link-a.jsonl.raw.0"]
     assert "links/link-a.jsonl.raw.0" in (state / "links" / "ARCHIVED.sha256").read_text()
-    assert [e["step"] for e in read_log(state)][-2:] == ["links", "done"]
+    assert [e["step"] for e in read_log(state)][-2:] == ["archive", "done"]
 
 
 def test_an_old_raw_record_whose_drive_copy_differs_stays(tmp_path):
@@ -225,4 +225,4 @@ def test_an_old_raw_record_whose_drive_copy_differs_stays(tmp_path):
     r = run_backup(tmp_path, state, dest, path=f"{path}:")
     assert r.returncode == 0, r.stdout + r.stderr
     assert (state / "links" / "link-c.jsonl.raw.0").exists()
-    assert "0 raw record(s) archived" in r.stdout and "1 kept" in r.stdout
+    assert "0 record(s) archived" in r.stdout and "1 kept" in r.stdout
