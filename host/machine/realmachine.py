@@ -211,12 +211,14 @@ class RealMachine:
     def status(self) -> Status:
         link = self.link
         with link.lock:
-            msg, lost, age = link.msg, link.lost, link.clock.now() - link.rx
+            msg, lost = link.msg, link.lost
         if msg is None:  # (only before open() returned)
             raise LinkError(f"no status from the G474 ({lost})")
         st = self._known(msg)
-        if lost is None and age > link.link_timeout:  # (the reader decides whether it is a loss, once it has drained the pipe:
-            lost = f"no status for {age * 1e3:.0f} ms"  # a host stalled by its own work finds a backlog, not silence)
+        # A STATUS older than link_timeout is not a fault here: the reader decides whether it is a loss, once it has drained the pipe
+        # (host/link/linksup.py watch), and a host stalled by its own work finds a backlog, not silence. Read as a fault, a 49 ms stall of
+        # the hub cut a running motion and held it at the lagging reads, and the accel guard stopped the machine (#417). Nothing is sent on a
+        # stale status meanwhile (`send`), so the G474 plays its last TARGET out (FW_HOLD) and holds.
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
         if not link.holds(msg.cfg):

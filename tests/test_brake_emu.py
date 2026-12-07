@@ -54,13 +54,23 @@ def _drive(s) -> None:
     s.clock.sleep(0.31)  # (its fastest: a quarter period)
 
 
-def test_the_old_stop_dropped_the_speed_in_one_tick_and_the_guard_killed_the_tick(emu):
+def test_the_old_stop_dropped_the_speed_in_one_tick_the_guard_trips_and_the_hub_serves_on(emu):
+    """A guard's trip is a fault, not the host's death (#417; the user 2026-12-07): the drives are told stop, `tripped` says why, the
+    tick lives, and the next Enable clears it."""
     s = emu
     _drive(s)
     with s.runner.lock:
         s.host.mode = Hold(s.host.setpoint)
     s.clock.sleep(0.3)
-    assert s.runner.failed is not None and "accelerates" in s.runner.failed, s.runner.failed
+    assert s.runner.failed is None, s.runner.failed
+    assert s.runner.tripped is not None and "accelerates" in s.runner.tripped, s.runner.tripped
+    assert s.runner.trips == 1 and s.runner.thread is not None and s.runner.thread.is_alive()
+    assert s.wait("stopped", 5.0)  # the drives told stop: braked and holding
+    assert s.report()["tripped"] == s.runner.tripped
+    s.drive_power("enable")
+    assert s.wait("on", 10.0)
+    s.clock.sleep(0.1)
+    assert s.runner.tripped is None and s.runner.failed is None and s.runner.trips == 1
 
 
 def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):

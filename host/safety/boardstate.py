@@ -24,6 +24,7 @@ playground read both; neither derives a state of its own.
                 turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): Enable is held
                 cal_pending     a calibration write's outcome is unknown: Enable is held
     ready       off             drives off, every check passed: Enable may be pressed
+                tripped         a runtime guard stopped the drives (host/served/realrun.py _trip): braked and holding, the hub serves on
                 stopped         braked and holding (F7)
                 on              enabled, holding where it stands, no mode drives it
                 running         enabled, a mode drives it (stream, move, script, balance)
@@ -141,6 +142,13 @@ STATES: dict[str, dict[str, str]] = {
         "next": "restart the server (its open reconciles it)",
     },
     "off": {"layer": "ready", "title": "off", "tone": "cool", "means": "the drives are off and every check passes: Enable may be pressed", "next": "Enable"},
+    "tripped": {
+        "layer": "ready",
+        "title": "guard trip",
+        "tone": "alarm",
+        "means": "a runtime guard (the acceleration cap or the jump check) stopped the drives: braked and holding; the hub serves on",
+        "next": "read why, then Enable resumes",
+    },
     "stopped": {"layer": "ready", "title": "stopped", "tone": "hot", "means": "braked and holding (F7)", "next": "Enable resumes, Release lets it down"},
     "on": {"layer": "ready", "title": "on", "tone": "fine", "means": "enabled, holding where it stands; no mode drives it", "next": "pick a mode"},
     "running": {"layer": "ready", "title": "running", "tone": "live", "means": "enabled, a mode drives it", "next": ""},
@@ -164,6 +172,7 @@ class Facts:
     qok: int = QOK_ALL
     held: str | None = None  # the machine's Enable hold (`turn_doubt: …` or `cal_pending: …`)
     mode: str = "idle"  # the host's mode
+    tripped: str | None = None  # the runner's last guard trip, until the drives are on again (host/served/realrun.py _trip)
 
 
 Board = dict[str, str | list[int] | None]  # frame.board: {state, why, legs}
@@ -216,6 +225,8 @@ def _position(f: Facts) -> Board | None:
 
 
 def _ready(f: Facts) -> Board:
+    if f.tripped and f.state != "on":
+        return _out("tripped", f.tripped)
     if f.state == "on":
         return _out("on") if f.mode == "idle" else _out("running", f.mode)
     if f.state in ("off", "stopped"):

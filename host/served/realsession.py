@@ -366,6 +366,7 @@ class Session:
             "link": dict(self.machine.stats),
             "tick": self.runner.jitter(),
             "failed": self.runner.failed,
+            "tripped": self.runner.tripped,
             "camera": None if self.runner.sensor is None else self.runner.sensor.report(),
             "camera_fault": self.runner.sensor_fault,
         }

@@ -35,8 +35,10 @@ CASES = [
     ("turn_doubt", Facts(state="off", held="turn_doubt: continuity leg 3 k=+1")),
     ("cal_pending", Facts(state="stopped", held="cal_pending: rezero 7 outcome unknown")),
     ("off", Facts(state="off")),
+    ("tripped", Facts(state="stopped", tripped="the commanded crank accelerates 31,000 deg/s²")),  # a guard's stop: the hub serves on (#417)
     ("stopped", Facts(state="stopped")),
     ("on", Facts(state="on", mode="idle")),
+    ("on", Facts(state="on", tripped="x")),  # (Enable again: the trip is the runner's to clear; never shown over a driven machine)
     ("running", Facts(state="on", mode="stream")),
 ]
 

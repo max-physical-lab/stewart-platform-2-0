@@ -115,7 +115,8 @@ def frame(live) -> dict:
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
-        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost))
+        tripped = run.tripped
+        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped))
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -151,6 +152,7 @@ def frame(live) -> dict:
             "link": json_safe(link),
             "tick": run.jitter(),
             "failed": failed,
+            "tripped": tripped,
             "late_frames": live.late_frames,
             "recording": realsessionrec.state(live, t),
             "zeros": zerocheck.frame_block(live),
@@ -161,7 +163,7 @@ def frame(live) -> dict:
     )
 
 
-def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None) -> boardstate.Facts:
+def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None, tripped: str | None = None) -> boardstate.Facts:
     """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `m` the session's machine (the one `st` was read
     from: a swap meanwhile is the next frame's), `st` its status, `lost` its link."""
     if absent:
@@ -177,6 +179,7 @@ def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, 
         qok=int(m.qok),
         held=m.hold_enable,
         mode=mode,
+        tripped=tripped,
     )
 
 

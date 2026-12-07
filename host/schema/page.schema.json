@@ -233,6 +233,7 @@
                 "turn_doubt",
                 "cal_pending",
                 "off",
+                "tripped",
                 "stopped",
                 "on",
                 "running"
@@ -470,6 +471,7 @@
                 "turn_doubt",
                 "cal_pending",
                 "off",
+                "tripped",
                 "stopped",
                 "on",
                 "running"
@@ -820,6 +822,13 @@
           "type": "object"
         },
         "failed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tripped": {
+          "description": "the last runtime guard trip's why (host/served/realrun.py _trip: the drives stopped, the hub serves on), until the drives are on again; null: none.",
           "type": [
             "string",
             "null"

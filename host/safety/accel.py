@@ -129,10 +129,15 @@ def guard_reading(dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64
     return np.abs(dq / dt - v_prev) / ((dt + dt_prev) / 2)
 
 
+class GuardTrip(RuntimeError):
+    """A runtime guard's trip (this cap, realrun's jump check): the drives are told stop and the session faults, the hub serves on
+    (realrun `_trip`; the user 2026-12-07). Not the host's death: that is any other exception of the tick (`_died`)."""
+
+
 class AccelGuard:
     """The runtime detector (realrun): the commanded crank of each tick. The first two commanded ticks after the drives come on set the
     velocity reference (the enable gap is a position step, bounded by the tick's jump check); from the third the guard reading is held
-    to the cap. `push` raises RuntimeError past it: the host dies, the drives are stopped, the failure logged."""
+    to the cap. `push` raises GuardTrip past it: the drives are stopped, the trip logged and shown, the host lives (realrun `_trip`)."""
 
     def __init__(self) -> None:
         self.reset()
@@ -157,7 +162,7 @@ class AccelGuard:
                 self.dq, self.dt, self.dt_prev = q - self.prev_q, dt, self.prev_dt
                 leg = int(np.argmax(a))
                 if not within(float(a[leg])):
-                    raise RuntimeError(
+                    raise GuardTrip(
                         f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > {A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped"
                     )
             self.prev_v, self.prev_dt = (q - self.prev_q) / dt, dt

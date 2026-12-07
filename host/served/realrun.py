@@ -7,8 +7,11 @@ schedule restarts from now: no burst of catch-up frames, since the G474 plays fr
 (g474-delivery.md §2) and a crowd of late ones is worse than one skipped. The lateness of every tick against
 its schedule is kept (`jitter`: the host's own, beside host/link/usb.py TICK_JITTER's assumed 30 µs σ).
 
-A tick that raises (a mode's bug, a pose with no IK), or a thread that dies of anything else (host/base/threadguard.py), is the host's
-death: the drives are told `stop` (braked and holding) and the loop ends; `failed` says why. A machine that cannot be read (LinkError) skips the tick, counted.
+A guard's trip (host/safety/accel.py GuardTrip: the acceleration cap, the jump check) is a fault, not a death: the drives are told `stop`,
+the host is put in Hold (a script ends, its tape is kept), `tripped` says why, and the loop ticks on (`_trip`; the user 2026-12-07: stop,
+fault, the hub serves on). Anything else a tick raises (a mode's bug, a pose with no IK), or a thread that dies of anything else
+(host/base/threadguard.py), is the host's death: the drives are told `stop` (braked and holding) and the loop ends; `failed` says why.
+A machine that cannot be read (LinkError) skips the tick, counted.
 """
 
 from __future__ import annotations
@@ -25,8 +28,8 @@ import numpy as np
 from host.base.stallwatch import StallWatch
 from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
-from ..safety.accel import A_LIM, AccelGuard
-from host.session.host import Host
+from ..safety.accel import A_LIM, AccelGuard, GuardTrip
+from host.session.host import Hold, Host
 from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
@@ -113,6 +116,9 @@ class RealRunner:
         self.late = np.zeros(KEEP)
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
+        self.tripped: str | None = None  # the last guard trip's why (`_trip`): kept until the drives are on again
+        self.trips = 0  # guard trips in this runner's life
+        self._halt = False  # a trip's stop is sent and the G474 still says `on`: nothing is sent until it says otherwise
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._sent_t = 0.0  # and the link time they were sent at
         self._rebased = 0  # the host's `rebased` (host/cranklevel/rigengine.py) the guard last saw
@@ -181,7 +187,10 @@ class RealRunner:
             if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
-                self.tick(now)
+                try:
+                    self.tick(now)
+                except GuardTrip as e:
+                    self._trip(e)
             self.late[self.ticks % KEEP] = now - self.next
             self.ticks += 1
             if now - self.next >= period:  # a whole period late: restart the schedule from now
@@ -200,14 +209,20 @@ class RealRunner:
         if (sensor := self.sensor) is not None:
             self._look(sensor)
         q = self.host.tick(t, st)
+        if self._halt:  # a trip's stop is on its way: nothing is sent while the G474 still says `on` (it plays out FW_HOLD and holds)
+            if st.state == "on":
+                return
+            self._halt = False
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
+            if self._sent is None:  # on again (after a trip: its fault is cleared by this Enable)
+                self.tripped = None
             ref, what = (self._sent, "the last tick's") if self._sent is not None else (st.q, "the drives' read")
             gap = np.abs(np.asarray(q, float) - ref).max()
             ticks = min(max(1.0, (t - self._sent_t) * self.rate), FW_HOLD * self.rate) if self._sent is not None else 1.0
             if not gap <= (
                 JUMP * ticks if self._sent is not None else ENABLE_GAP
             ):  # (not `>`: a NaN gap is no jump by that, and a non-finite angle must be told to nothing)
-                raise RuntimeError(
+                raise GuardTrip(
                     f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
                     f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()}; "
                     f"source: {getattr(self.host, 'path', None)})"
@@ -218,7 +233,7 @@ class RealRunner:
                 self.accel.reset()
             self.note_switch()
             try:
-                self.accel.push(t, q)  # raises past the cap: _loop's death (the drives told to stop), not a smoothed angle
+                self.accel.push(t, q)  # raises past the cap: a trip (`_trip`: the drives told to stop), not a smoothed angle
             finally:
                 self.note_step(t, q)
         elif (m := self.machine.msg) is None or m.status.state != "on":  # the G474 says its drives do not follow: the next Enable starts over
@@ -277,6 +292,22 @@ class RealRunner:
                 self.host.mode = stop_mode(self.host)
             if self.log is not None:
                 self.log.add("camera_fault", why=self.sensor_fault)
+
+    def _trip(self, e: GuardTrip) -> None:
+        """A guard's trip, under the lock: the drives told stop (braked and holding), the host put in Hold where it stands (a script or move
+        ends: host/served/realhold.py keeps its tape), the guards' references dropped; `tripped` says why until the drives are on again.
+        The loop and the hub go on (the user 2026-12-07); the session shows the fault (host/served/reallive.py _frames)."""
+        self.tripped, self.trips, self._halt = str(e), self.trips + 1, True
+        self._sent = None
+        self.accel.reset()
+        if self.log is not None:
+            self.log.add("guard_trip", why=self.tripped, n=self.trips)
+        if self.host.mode is not None:  # (the crank rig's Engine has no mode: it holds by its own stop)
+            self.host.mode = Hold(self.host.setpoint)
+        try:
+            self.machine.power("stop")
+        except (ValueError, LinkError):
+            pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
 
     def _died(self, e: BaseException) -> None:
         """The tick thread's death, whatever raised it (the guard re-raises it, so the thread's hook prints the traceback): `failed` says why,
