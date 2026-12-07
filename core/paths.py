@@ -140,7 +140,8 @@ def table() -> str:
 def main(argv: list[str]) -> int:
     """python -m core.paths url sim | port camd | bind camd | ssh felix | state | table (hwc.ops.ops_cli.run: exit 2 on a bad name or table)"""
     try:
-        return ops_cli.run(argv, endpoints(), ROOT, PREFIX)
+        # `state` needs no table (a shell tool asks it before any deploy file exists): the one answer, with an empty one
+        return ops_cli.run(argv, {} if argv == ["state"] else endpoints(), ROOT, PREFIX, usage=main.__doc__ or "")
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 2

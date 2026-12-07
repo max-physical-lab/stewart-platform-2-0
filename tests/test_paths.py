@@ -158,6 +158,21 @@ def test_cli(capsys):
     assert paths.main(["table"]) == 0 and "camd" in capsys.readouterr().out
 
 
+def test_state_is_the_shell_tools_variable_and_needs_no_table(monkeypatch, tmp_path, capsys):
+    """`python -m core.paths state` (space/shard.py, vision/snap.py) answers from SP2_STATE_DIR alone, as deploy/*.sh read it; a stray
+    HWC_STATE_DIR (another hwc project's shell) moves nothing; the usage line is this entry's own."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "a"))
+    monkeypatch.setenv("HWC_STATE_DIR", str(tmp_path / "zzz"))
+    monkeypatch.setenv("SP2_ENDPOINTS", str(tmp_path / "missing.json"))  # no table at all
+    paths.endpoints.cache_clear()
+    assert paths.state_dir() == tmp_path / "a"
+    assert paths.main(["state"]) == 0 and capsys.readouterr().out.strip() == str(tmp_path / "a")
+    assert paths.main(["url", "sim"]) == 2 and "missing.json" in capsys.readouterr().err  # the other verbs still need it
+    monkeypatch.delenv("SP2_ENDPOINTS")
+    paths.endpoints.cache_clear()
+    assert paths.main(["bogus"]) == 2 and "python -m core.paths url sim" in capsys.readouterr().err
+
+
 def test_paths_imports_stdlib_only():
     code = "import sys, core.paths; sys.exit(1 if {'numpy', 'mujoco', 'coal'} & set(sys.modules) else 0)"
     assert subprocess.run([sys.executable, "-c", code], cwd=paths.ROOT).returncode == 0

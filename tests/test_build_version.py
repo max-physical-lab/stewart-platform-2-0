@@ -21,7 +21,8 @@ from twin.buildterms import VERSION, build_terms
 # only adds that section after build_rig (the MJCF, meshes and collision are not touched: unverified byte-for-byte), and the old builds lack it.
 # 12-07: core/durable.py, core/proc.py, core/owner.py and core/paths.py became thin imports of hw-console's hwc.ops (the same atomic writer, process
 # group, owner note and endpoint table: no build code reads a changed value): VERSION kept.
-PIN = (2, "13237257f2fe3723")
+# 12-07: core/paths.py's command line answers `state` with no endpoint table and names its own usage (#456), which no build code calls: VERSION kept.
+PIN = (2, "05fd37ec2d294b22")
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():
