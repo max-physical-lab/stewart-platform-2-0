@@ -3,9 +3,11 @@ same host code as the bench's (host/machine/realesp.py, host/calrun/imuturn.py),
 
 What it says, as the firmware does: `$ESP,<seq>,<up_ms>` at HEARTBEAT_HZ; an answer to each host line (`ping`, `imu`, `imu cfg a g d`,
 `imu N`, `status`, else `? <line>`); and, at the asked rate, `imu ax ay az gx gy gz temp stamp` samples of the plate it rides on. A sample
-is the plate's specific force at rest (gravity, in the sensor's axes: host/sense/imumount.py sensor_axes, the bench's frame) and its rate
-(from the attitude's change since the last sample), with the MPU-6500's white noise; not modelled: the plate's linear acceleration, the
-lever arm, the sensor's scale, bias and mounting error (the bench's are measured: host/cal/imudyn.py). The ESP's clock is the plant's."""
+is the specific force at the IMU's place on the plate (the plate's linear acceleration and the lever arm, in the sensor's axes:
+host/sense/imumount.py sensor_axes, the bench's frame; the lever arm is the build's, host/sense/imumount.py lever) and its rate (from the
+attitude's change since the last sample), with the MPU-6500's white noise. Not modelled: the sensor's scale, bias and mounting error (the
+ideal sensor: the bench's are measured, host/cal/imudyn.py), its filters and its delay (the sample is the plant's instant). The ESP's
+clock is the plant's."""
 
 from __future__ import annotations
 
@@ -21,6 +23,7 @@ RATE_MAX = 1000  # imu.cpp RATE_MAX
 NOISE_G, NOISE_RAD = 0.002, math.radians(0.02)  # per sample, 1 σ: the 12-04 holds' at-rest spread (0.014 °/s gyro, ~2 mg accel)
 TEMP_C = 30.0
 EZ = np.array([0.0, 0.0, 1.0])
+G0 = IM.G0  # m/s² per g
 
 
 def nmea(body: str) -> bytes:
@@ -45,13 +48,15 @@ def lines(buf: bytearray) -> list[str]:
 class EspWire:
     """`board` (host/emu/board.py Board): its firmware's AUX bytes and the plant's plate. A wire of the emulator (next_event, pump)."""
 
-    def __init__(self, board, seed: int = 0, axes: np.ndarray | None = None):
+    def __init__(self, board, seed: int = 0, axes: np.ndarray | None = None, lever: np.ndarray | None = None):
         self.board, self.rng = board, np.random.default_rng(seed + 0xE5)
         self.axes = IM.sensor_axes() if axes is None else axes
+        self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
         self.rx = bytearray()
         self.next_beat = self.next_sample = 0.0
         self.last: tuple[float, Rotation] | None = None
+        self.track: list[tuple[float, np.ndarray]] = []  # the IMU's place (t s, mm) at the last four samples, oldest first
 
     @property
     def t(self) -> float:
@@ -100,13 +105,43 @@ class EspWire:
         return f"ok imu accel={2 << a}g gyro={250 << g}dps dlpf={f}"
 
     def _rate(self, hz: int) -> str:
-        self.rate, self.next_sample, self.last = min(hz, RATE_MAX), self.t, None
+        self.rate, self.next_sample, self.last, self.track = min(hz, RATE_MAX), self.t, None, []
         return f"ok imu rate={self.rate}"
 
+    def _accel(self, t: float, p: np.ndarray) -> np.ndarray:
+        """m/s² (world) at t, from the IMU's places p (mm) at t and at the last samples (`track`, oldest first, strictly before t). Three
+        consecutive places (t₀, t₁, t₂) give the second difference 2 (v₁ − v₀) / (t₂ − t₀), v the first differences: the mean acceleration
+        over the two spacings, centred on t₁. The newest such centre is one spacing before t, so the centres (up to three) are extrapolated
+        to t by Lagrange's polynomial (quadratic: its error is O((ωΔ)³) in the motion's frequency ω and the spacing Δ). Fewer centres, a
+        lower order; none: zero."""
+        pts = [x for x in self.track if x[0] < t] + [(t, p)]
+        cs = []
+        for (t0, p0), (t1, p1), (t2, p2) in zip(pts, pts[1:], pts[2:], strict=False):  # (three consecutive samples per centre)
+            v0, v1 = (p1 - p0) / (t1 - t0), (p2 - p1) / (t2 - t1)
+            cs.append((t1, 2 * (v1 - v0) / (t2 - t0) * 1e-3))  # (mm → m)
+        cs = cs[-3:]
+        out = np.zeros(3)
+        for j, (tj, aj) in enumerate(cs):
+            wj = 1.0
+            for m, (tm, _) in enumerate(cs):
+                if m != j:
+                    wj *= (t - tm) / (tj - tm)
+            out = out + wj * aj
+        return out
+
     def sample(self, t: float) -> str:
+        """One sample at plant time t. The specific force is the IMU's place's: f = axesᵀ Rᵀ (p̈/g0 + e_z), with p = the pose's translation
+        + R·r the IMU's place in the world (mm) and p̈ from the plant's exact positions over the last samples (`_accel`): the second
+        differences of three consecutive samples are averages over the two spacings, centred one spacing before t, and are extrapolated to
+        t, so the result is the acceleration at t (not a lagged average: the ideal sensor has no delay). The gyro is the attitude's change
+        since the last sample, as before. A stream's first samples, and those after a rate change, have less history: the order drops, and
+        with none p̈ is 0."""
         pose = self.board.world.p.plant.pose()  # mm, deg from pose 0 (plant/plant.py)
         R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True)
-        f = self.axes.T @ (R.inv().apply(EZ)) + self.rng.normal(0, NOISE_G, 3)
+        p = pose[:3] + R.apply(self.r)  # mm: the IMU's place in the world
+        f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.rng.normal(0, NOISE_G, 3)
+        if not self.track or t > self.track[-1][0]:
+            self.track = (self.track + [(t, p)])[-4:]
         w = np.zeros(3)
         if self.last is not None and t > self.last[0]:
             w = self.axes.T @ ((self.last[1].inv() * R).as_rotvec() / (t - self.last[0]))  # (the body rate, plate axes -> the sensor's)
