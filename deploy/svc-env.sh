@@ -4,7 +4,7 @@
 #   echo must not become part of a value), then SP2_STATE_DIR (the SIM hub's is <state>/sim; the others' is <state>), SP2_ROUTINES_DIR (every
 #   service's is <state>/routines unless its env file says otherwise: one catalogue of saved routines, whichever hub saved it; the SIM hub's
 #   state is its own, the routines are not), SP2_SERVICE and SP2_ALLOW (endpoints.json `allow`). Returns 78 when the env file is unreadable, or jq cannot read the table.
-# Also dropped: a build cache the caller's interactive shell moved onto a removable volume (felix's ~/.zshrc sources ssd-env.sh, and
+# Also dropped: a build cache the caller's interactive shell moved onto a removable volume (felix's ~/.zshrc points it at a scratch volume, and
 # camd.command, run by Terminal.app, inherits it). A service never depends on a removable disk: 12-07 camd's `uv run` blocked 3 h on
 # Terminal's "Removable Volumes" permission prompt (nobody at the clamshell Mac to click it), with no listener and nothing in the log (#438).
 sp2_service_env() {

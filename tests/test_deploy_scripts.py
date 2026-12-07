@@ -234,7 +234,7 @@ CACHES = 'env | grep -E "^(UV_CACHE_DIR|UV_LINK_MODE|PIP_CACHE_DIR|npm_config_ca
 
 
 def test_a_service_never_runs_on_a_cache_on_a_removable_volume(tmp_path):
-    """#438: felix's interactive shell moves uv's cache to /Volumes/SSD-SCRATCH (ssd-env.sh) and Terminal.app's camd.command inherits it;
+    """#438: felix's interactive shell moves uv's cache to /Volumes/SSD-SCRATCH (its shell profile) and Terminal.app's camd.command inherits it;
     macOS then asks Terminal for "Removable Volumes" and `uv run` waits for a click nobody at the clamshell Mac gives (3 h, no listener, no log)."""
     env = host_env(tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
     env.update(UV_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/uv", PIP_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/pip", GOMODCACHE="/Volumes/SSD-SCRATCH/cache/go-mod")
