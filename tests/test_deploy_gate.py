@@ -1,4 +1,4 @@
-"""host/tools/deploygate.py: may a service be (re)started now? Real is refused only with its drives known on; a power state that is
+"""host/tools/deploygate.py (hwc.ops.deploygate with this project's `camd` rule): may a service be (re)started now? Real is refused only with its drives known on; a power state that is
 not known (no answer, a failed launchd query, an answer without `energized`) passes under its own code; a person overrides only with a reason."""
 
 import json
@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 
 from core import paths
+from hwc.ops import deploygate as gate
+
 from host.tools import deployinfo, deploygate
 from host.tools.deploygate import NOT_LOADED, PID, QUERY_FAILED, verdict
 
@@ -57,12 +59,12 @@ def test_an_unknown_power_state_passes_under_its_own_code():
 
 
 def test_only_drives_known_on_refuse_and_a_reason_overrides(monkeypatch, capsys):
-    monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
+    monkeypatch.setattr(gate, "fetch", lambda url, timeout=3.0: None)
     for label, code in (((PID, 777), "owner_unreachable"), ((QUERY_FAILED, None), "query_failed"), (NONE, "no_owner")):
-        monkeypatch.setattr(deploygate, "label_state", lambda label, got=label: got)
+        monkeypatch.setattr(gate, "label_state", lambda label, got=label: got)
         assert deploygate.main(["real"]) == deploygate.OK
         assert f'"{code}"' in capsys.readouterr().out
-    monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: info("on", ON6))
+    monkeypatch.setattr(gate, "fetch", lambda url, timeout=3.0: info("on", ON6))
     assert deploygate.main(["real"]) == deploygate.REFUSED
     assert deploygate.main(["real", "--force-human", "at the machine"]) == deploygate.OK
 
@@ -72,7 +74,7 @@ def test_force_human_logged_reason_required(monkeypatch, capsys):
     assert ok and code == "forced:drives_on" and "Max at the bench" in msg
     assert verdict(info("on", ON6), "real", "   ", None)[:2] == (False, "drives_on")
     assert verdict(info("off", OFF6), "real", "x", None)[1] == "ok"  # nothing to override: not logged as forced
-    monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: info("on", ON6))
+    monkeypatch.setattr(gate, "fetch", lambda url, timeout=3.0: info("on", ON6))
     assert deploygate.main(["real", "--force-human", "checked at the machine"]) == deploygate.OK
     assert "forced:drives_on" in capsys.readouterr().out
 
@@ -83,8 +85,8 @@ def _launchctl(monkeypatch, rc=0, out="", err="", raises=None):
             raise raises
         return subprocess.CompletedProcess(a, rc, out, err)
 
-    monkeypatch.setattr(deploygate.subprocess, "run", run)
-    return deploygate.label_state("com.stewart2.real")
+    monkeypatch.setattr(subprocess, "run", run)  # (the one module object hwc.ops.deploygate calls)
+    return gate.label_state("com.stewart2.real")
 
 
 def test_label_state_running_pid(monkeypatch):
@@ -141,8 +143,8 @@ def test_a_labelled_service_without_a_rule_is_refused_not_a_keyerror(monkeypatch
     monkeypatch.setenv("SP2_ENDPOINTS", str(path))
     paths.endpoints.cache_clear()
     try:
-        monkeypatch.setattr(deploygate, "fetch", lambda url, timeout=3.0: None)
-        monkeypatch.setattr(deploygate, "label_state", lambda label: (deploygate.NOT_LOADED, None))
+        monkeypatch.setattr(gate, "fetch", lambda url, timeout=3.0: None)
+        monkeypatch.setattr(gate, "label_state", lambda label: (deploygate.NOT_LOADED, None))
         assert "spare" in paths.deployable()
         assert deploygate.main(["spare"]) == deploygate.REFUSED
         assert '"no_rule"' in capsys.readouterr().out

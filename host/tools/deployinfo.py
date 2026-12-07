@@ -1,29 +1,30 @@
-"""GET /api/deploy (sp2.deploy/1): what this server is — which service, which commit, which machine, its calibration and assets,
-where its state lives, and (emu/real) the drives' power. deploy/deploy-felix.sh polls `sha` to know the new one answers;
-host/tools/deploygate.py reads `energized` (the one power predicate, `energized()` below) before a real deploy; the pill shows the two hubs' `sha` side by side.
+"""GET /api/deploy (sp2.deploy/1): what this server is — which service, which commit, which machine, its calibration and assets, where its state
+lives, and (emu/real) the drives' power. The machinery (the facts read once off the loop, `sha` and `dirty` parsed from the describe string,
+`power` with the one `energized` predicate) is hw-console's, hwc/serve/deployinfo.py; this module keeps what is Stewart's: the machine, the real
+machine's calibration file, the assets' freshness, and the power as a RealLive's session reports it.
 
-`git` is source.provenance.commit() as it is (`git describe --always --dirty --abbrev=12`, the string the runs carry); with 19 tags
-it is not a bare sha, so `sha` (its 12 hex digits) and `dirty` are parsed out of it: compare `sha` with `git rev-parse --short=12`.
-The facts are worked out once, on the first request (git and the assets' provenance cost a second or two; a test making apps
-never asks). Imports no simulator (tests/test_real_no_sim_imports.py): the heavy readers load inside `facts`."""
+deploy/deploy-felix.sh polls `sha` to know the new one answers; host/tools/deploygate.py reads `energized` before a real deploy; the pill shows
+the two hubs' `sha` side by side. Imports no simulator (tests/test_real_no_sim_imports.py): the heavy readers load inside `extra_facts`."""
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
-import os
-import time
 from collections.abc import Awaitable, Callable
 
 from aiohttp import web
+from hwc.serve import deployinfo as hwc_deployinfo
 
 from core import paths
 from core.rig import rig_of
 from host.rules import robotjson
 
+__all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "handler", "power_info"]
+
 SCHEMA = "sp2.deploy/1"
 SERVICE_ENV = "SP2_SERVICE"  # deploy/sp2-host.sh sets it (sim | real | camd); a hand-started server is `dev`
+DRIVING = hwc_deployinfo.DRIVING
+energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deployinfo.py): served, and read by the deploy gate and tools/lanewatch.sh
 
 
 def describe(spec, rig: str | None = None) -> dict:
@@ -61,35 +62,9 @@ def assets() -> dict:
     return {"robot_hash": robot_hash, "stale": stale}
 
 
-def facts(spec, rig: str | None = None, started: float | None = None) -> dict:
-    """Everything that does not change while the server runs."""
-    from source import provenance  # lazy: importing source installs its recorder
-
-    git = provenance.commit()
-    sha, dirty = provenance.parse_describe(git)  # the one parse (source/provenance.py)
-    return {
-        "schema": SCHEMA,
-        "service": os.environ.get(SERVICE_ENV, "dev"),
-        "pid": os.getpid(),
-        "started": time.time() if started is None else started,
-        "git": git,
-        "sha": sha,
-        "dirty": dirty,
-        "cwd": str(paths.ROOT),
-        "machine": describe(spec, rig),
-        "calibration": calibration(spec),
-        "assets": assets(),
-        "state_dir": str(paths.state_dir()),
-    }
-
-
-DRIVING = ("on", "tripped", "clearing")  # drives that may hold power (a tripped one counts as running: firmware/g474/core/fw_power.c)
-
-
-def energized(state: str | None, drives) -> bool:
-    """Whether the legs may hold power: the one predicate, served as /api/deploy's `energized` and read by the deploy gate and the lane
-    watchdog (tools/lanewatch.sh). Unknown counts as energized: any state but off or fault, or any drive that is on, tripped or clearing."""
-    return any(d in DRIVING for d in drives) or state not in ("off", "fault")
+def extra_facts(spec, rig: str | None = None) -> dict:
+    """What this project adds to the facts every hub serves: its machine, calibration and assets."""
+    return {"machine": describe(spec, rig), "calibration": calibration(spec), "assets": assets()}
 
 
 def power_info(live) -> dict | None:
@@ -101,18 +76,20 @@ def power_info(live) -> dict | None:
     return {"state": st.state, "drives": [str(d) for d in st.drives]}
 
 
+def _git() -> str | None:
+    from source import provenance  # lazy: importing source installs its recorder
+
+    return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
+
+
 def handler(spec, live: Callable[[], object], rig: str | None = None) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None."""
-    started = time.time()
-    cached: list[dict] = []
-
-    async def serve(_request: web.Request) -> web.Response:
-        if not cached:  # git and the provenance read block: off the loop that sends the frames
-            cached.append(await asyncio.get_running_loop().run_in_executor(None, facts, spec, rig, started))
-        out = {**cached[0], "uptime_s": round(time.time() - started, 1)}
-        if (p := power_info(live())) is not None:
-            out["power"] = p
-            out["energized"] = energized(p["state"], p["drives"])  # absent when the power is not known (no session yet)
-        return web.json_response(out)
-
-    return serve
+    return hwc_deployinfo.handler(
+        paths.ROOT,
+        lambda: paths.state_dir(),
+        schema=SCHEMA,
+        service_env=SERVICE_ENV,
+        git=_git,
+        extra_facts=lambda: extra_facts(spec, rig),
+        live_status=lambda: power_info(live()),
+    )

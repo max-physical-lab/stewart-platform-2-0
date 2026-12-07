@@ -30,7 +30,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - `cal/`：純校正模型（store、擬合、幾何求解、跳過規則）；`safety/`：安全閘；`rules/`：規劃數學（plan、setpoint、stream budget、dynamics、admit）；`contract/`：動詞表（`verbtable.py`、`verbs.py`）與模式註冊表（`modereg.py`）；`tapes/`：錄製格式。
   - `session/`：模式機與腳本（host、modes、scripts、runner、leasing、policy、modegate、holdtap）；`calrun/`：校正工作（zero、homing、skips、boards）；`served/`：實機與 emu 的 session；`camera/`、`shadow/`、`cranklevel/`。
   - `routines/`：軌跡規劃器的核心（純函式，在 session 之上、served 之下）：生成器＋參數 → 編譯成不可變的 Routine（整數微單位取樣表＋id）→ 存取（`store.py` 是唯一知道檔案怎麼放的模組，`SP2_ROUTINES_DIR`）；`generators/` 加一個檔＋清單一行即新增一種生成器。
-  - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層。
+  - `client/`、`analysis/`、`tools/`（hubs、routetable、deploygate、deployinfo、preflight、inspect、busload、calcli、assetspair）：服務層（其中 hubs、deploygate、deployinfo、preflight 的通用部分在 hw-console `hwc.ops`／`hwc.serve`，這裡是薄轉接）。
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`、`/api/simulate`）。
