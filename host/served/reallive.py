@@ -151,7 +151,7 @@ class RealLive:
         equals a zero-length plan_home's cold time). Started here, in the background, so the first Run or Go is not the one that pays it.
         Nothing waits on it; a failure is printed (the first certification builds it again, and says why it cannot)."""
         try:
-            certify.worker(self.session.ready()[0].signature)  # (a new worker's child builds in its own process: this returns at once)
+            certify.planner(self.session.ready()[0].signature)  # (a new worker's child builds in its own process: this returns at once)
         except Exception as e:  # noqa: BLE001 a warm-up only: the first certification starts the worker again and reports why it cannot
             jsonlog.event(_LOG, logging.WARNING, "warmup_failed", f"warm-up: the certify worker did not start: {type(e).__name__}: {e}", worker="certify")
 

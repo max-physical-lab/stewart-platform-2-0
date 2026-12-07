@@ -69,7 +69,7 @@ def start(live, page, msg: dict) -> None:
     watch = certify.Watch({"kind": "move", "name": "move", "move": target.tolist(), "mode": "move"})
     live.planning = watch  # the frames' `certifying` meanwhile; a Stop from here on cancels it, even before the worker is made
     try:
-        walks = watch.worker = certify.worker(p.signature)
+        walks = watch.worker = certify.planner(p.signature)
         plan = ask(walks, "plan_home", since, target, s.runner.rate, p.rig, float(speed), watch=watch)
         if not dry:
             live.drive(page, Go(plan), None, since, epoch, label="move")

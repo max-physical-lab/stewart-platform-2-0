@@ -1,5 +1,5 @@
 """The served machine's wall (emu and real): host/safety/guard.py Safety (its stream walks and the sliders' ranges on
-the fast mesh wall, in the wallgate's child process), so every kind certifies a stream and answers ranges the same way (user 11-30:
+the fast mesh wall, on the wallgate's thread), so every kind certifies a stream and answers ranges the same way (user 11-30:
 MIL, SIL and HIL share one format and one state).
 
 The host ticks on the G474's clock, so this companion's thread polls the Safety: each certified stream pose (the target, or where the walk stopped short) is handed in order

@@ -153,7 +153,9 @@ class RealRunner:
             self.start()
 
     def start(self) -> None:
-        sys.setswitchinterval(5e-4)  # the reader thread gets the GIL within 0.5 ms of a frame, not 5
+        sys.setswitchinterval(
+            1e-4
+        )  # the reader and the tick get the GIL within 0.1 ms of a frame, not 5 (the planner and the wall are threads here: 800 Hz p99.9 0.47 -> 0.38 ms beside a busy walk, not 0.5 ms)
         # (no gc.freeze here: the process's heap is frozen once, before its first session, host/base/heap.py; a freeze per start froze
         # each session's cycles for good, #398)
         self.next = self.clock.now() + 1 / self.rate

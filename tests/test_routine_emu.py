@@ -136,12 +136,12 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                 await enable_when_allowed(cl)
                 await move_home(cl, live)
                 monkeypatch.setattr(compiled, "rig_hash", lambda: "f" * 64)  # this machine's rig or drive fit is not the one the routine was stamped under
-                real_worker = certify.worker
+                real_worker = certify.planner
 
                 def no_walk(sig):
                     raise AssertionError("a Run must walk and plan nothing: the certify worker was asked")
 
-                monkeypatch.setattr(certify, "worker", no_walk)
+                monkeypatch.setattr(certify, "planner", no_walk)
                 mode = live.session.host.mode
                 began = time.monotonic()
                 with pytest.raises(
@@ -150,11 +150,11 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                     await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}, until=lambda: False, timeout=5.0))
                 seen["refuse_s"] = time.monotonic() - began
                 assert live.session.host.mode is mode and not isinstance(mode, ScriptRun), refused  # nothing started
-                monkeypatch.setattr(certify, "worker", real_worker)  # (a compile is the one walker)
+                monkeypatch.setattr(certify, "planner", real_worker)  # (a compile is the one walker)
                 new = await off_loop(
                     lambda: cl.ask(compile_msg("waypoints", LIFT), 120.0)
                 )  # (the recompile on this machine, whose conditions are now different)
-                monkeypatch.setattr(certify, "worker", no_walk)
+                monkeypatch.setattr(certify, "planner", no_walk)
                 assert new["table"] == old["table"] and new["id"] != old["id"] and new["conditions"] != old["conditions"]
                 await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift-b", "compiled": new["id"]}))
                 assert files.items() <= {f.name: f.read_bytes() for f in (tmp_path / "routines").iterdir()}.items()  # the old one, byte for byte
@@ -167,7 +167,7 @@ def test_a_routine_compiled_for_another_machine_is_refused_at_once_and_a_recompi
                         timeout=5.0,
                     )
                 )
-                monkeypatch.setattr(certify, "worker", real_worker)  # (the run's file is written by that worker, after the run: not part of a start)
+                monkeypatch.setattr(certify, "planner", real_worker)  # (the run's file is written by that worker, after the run: not part of a start)
                 assert (await off_loop(cl.wait_recorded, "lift-b-run", 180.0))["ended"] == "done"
                 with pytest.raises(hc.Refused, match="compiled for another machine"):  # the old one is still the old machine's
                     await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "lift"}))

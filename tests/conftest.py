@@ -174,33 +174,25 @@ def pytest_xdist_auto_num_workers(config) -> int:
 
 
 def _spawned() -> dict[int, Any]:
-    """The multiprocessing children this process has alive (host/base/worker.py Worker, the wall of host/safety/wallgate.py, core/procpool.py
-    pools), by pid."""
+    """The multiprocessing children this process has alive (host/base/worker.py Worker, core/procpool.py pools), by pid."""
     import multiprocessing
 
     return {p.pid: p for p in multiprocessing.active_children() if p.pid is not None}
 
 
-def _kept_on_purpose() -> set[int]:
-    """The children a module keeps for the life of the process by design: host/safety/certify.py WORKERS (one walk worker per motion space)."""
-    certify = sys.modules.get("host.safety.certify")
-    return {w.proc.pid for w in certify.WORKERS.values()} if certify is not None else set()
-
-
 @pytest.fixture(autouse=True, scope="module")
 def _no_child_left_running():
-    """A module ends every child it made (#402). A Worker, WallGate or pool that a session or twin built and nobody closed idles in
-    `time_sleep` until the xdist worker exits: 66 children and 3.1 GB on felix mid-suite. The children alive when the module starts and
-    the ones kept on purpose (_kept_on_purpose) are not its; any other is ended here after its fixtures are closed, and fails the module that
+    """A module ends every child it made (#402). A Worker or pool that a session or twin built and nobody closed idles in
+    `time_sleep` until the xdist worker exits: 66 children and 3.1 GB on felix mid-suite. The children alive when the module starts
+    are not its; any other is ended here after its fixtures are closed, and fails the module that
     left it. (A module, not a test: a module-scoped fixture's Worker starts a new child after the one a test killed, and that child is
     closed with the fixture.)"""
     before = set(_spawned())
     yield
-    kept = _kept_on_purpose()
     deadline = time.monotonic() + 5  # a close may still be reaping it
 
     def left() -> list:
-        return [p for pid, p in _spawned().items() if pid not in before and pid not in kept]
+        return [p for pid, p in _spawned().items() if pid not in before]
 
     while left() and time.monotonic() < deadline:
         time.sleep(0.05)

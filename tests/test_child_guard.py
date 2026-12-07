@@ -1,6 +1,5 @@
 """tests/conftest.py `_no_child_left_running` (#402): a module ends the multiprocessing children it made. Run on tiny modules in a pytest of
-their own (the guard is a fixture: its verdict is a module's error), so a guard that never fires, or fires on the one child kept on purpose,
-is seen here."""
+their own (the guard is a fixture: its verdict is a module's error), so a guard that never fires is seen here."""
 
 from __future__ import annotations
 
@@ -39,16 +38,5 @@ def test_a_child_the_module_closes_is_not_a_leak(tmp_path):
 
 def test_a_module_scoped_owner_that_closes_after_the_tests_is_not_a_leak(tmp_path):
     body = "import pytest\n\n\n@pytest.fixture(scope='module')\ndef owner():\n    p = make()\n    yield p\n    p.terminate()\n    p.join(10)\n\n\ndef test_uses_it(owner):\n    assert owner.is_alive()\n"
-    out = _run(tmp_path, body)
-    assert out.returncode == 0, out.stdout[-1500:]
-
-
-def test_the_certify_workers_child_is_kept_on_purpose(tmp_path):
-    body = (
-        "def test_certify_keeps_one():\n"
-        "    from host.safety import certify\n"
-        "    from host.base.worker import Worker\n\n"
-        "    certify.WORKERS['sig'] = Worker('host.tools.inspect:Served')  # (what certify.worker(signature) keeps for the process)\n"
-    )
     out = _run(tmp_path, body)
     assert out.returncode == 0, out.stdout[-1500:]

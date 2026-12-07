@@ -50,10 +50,10 @@ def test_every_certified_pose_is_handed_on_in_order(safety):
 
 def test_a_refused_start_ends_the_stream_an_old_ones_refusal_does_not(safety):
     safety.start(home())
-    safety.wall.inline.append(("error", "start", "an older stream's", safety.wall.gen - 1))
+    safety.wall.replies.append(("error", "start", "an older stream's", safety.wall.gen - 1))
     safety.poll()
     assert safety.anchored
-    safety.wall.inline.append(("error", "start", "this one's", safety.wall.gen))
+    safety.wall.replies.append(("error", "start", "this one's", safety.wall.gen))
     safety.poll()
     assert not safety.anchored and safety.replies[-1][2] == "this one's"
     with pytest.raises(ValueError, match="no start"):

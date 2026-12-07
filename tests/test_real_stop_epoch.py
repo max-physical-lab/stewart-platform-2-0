@@ -75,12 +75,12 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())}))
-    monkeypatch.setattr(realscripts.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
+    monkeypatch.setattr(realscripts.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     monkeypatch.setattr(realscripts, "at_home", lambda s: None)  # (a Run's own checks, all before its install: the hook stands where a start is built)
     monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
     monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
-    monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
+    monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
 
 
@@ -137,7 +137,7 @@ def balance_fakes(monkeypatch, live):
     monkeypatch.setattr(realmodes, "TRIAL_MODES", ("balance",))
     from host.safety import certify
 
-    monkeypatch.setattr(certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
+    monkeypatch.setattr(certify, "planner", lambda sig: SimpleNamespace(cancel=lambda f: None))
     monkeypatch.setattr(realscripts, "ask", lambda walks, name, *a, watch=None: lambda s, t, r: None)
     monkeypatch.setattr(live.session, "way_home", lambda f: SimpleNamespace(T=1.0, t=0.0), raising=False)
     import host.session.automodes as automodes

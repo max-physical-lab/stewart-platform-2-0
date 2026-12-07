@@ -17,7 +17,7 @@ from host.safety import certify
 class _Worker:
     instances: list = []
 
-    def __init__(self, factory, signature, qos=None):
+    def __init__(self, factory, signature):
         self.signature = signature
         _Worker.instances.append(self)
 
@@ -36,8 +36,8 @@ def _live(ready):
 
 def _fresh(monkeypatch):
     _Worker.instances = []
-    monkeypatch.setattr(certify, "Worker", _Worker)
-    monkeypatch.setattr(certify, "WORKERS", {})
+    monkeypatch.setattr(certify, "Planner", _Worker)
+    monkeypatch.setattr(certify, "PLANNERS", {})
 
 
 def test_the_session_start_does_not_wait_for_the_worker_to_be_started(monkeypatch):
@@ -70,7 +70,7 @@ def test_the_first_certification_gets_the_warmed_worker(monkeypatch):
             break
         time.sleep(0.01)
     assert len(_Worker.instances) == 1, "the worker was started by the start, before any certification asks for it"
-    assert certify.worker("sig") is _Worker.instances[0], "the Run's worker is the warmed one: its build is not paid again"
+    assert certify.planner("sig") is _Worker.instances[0], "the Run's worker is the warmed one: its build is not paid again"
     assert len(_Worker.instances) == 1
 
 

@@ -107,7 +107,7 @@ def _live(monkeypatch, frames, worker):
     from tests.livestub import stops_for  # lazy: the Stop admission for the stub (RealLive.stops)
 
     live.stops = stops_for(live)
-    monkeypatch.setattr(realscripts.certify, "worker", lambda sig: worker)
+    monkeypatch.setattr(realscripts.certify, "planner", lambda sig: worker)
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live: None)
     monkeypatch.setattr(realscripts, "ScriptRun", type("ScriptRun", (), {"__init__": lambda self, *a, **k: None}))
     worker.work = _work(frames, ref)

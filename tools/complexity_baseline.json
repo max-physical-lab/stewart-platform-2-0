@@ -112,14 +112,10 @@
   "stmts": 0
  },
  "host/safety/powerrules.py::verdict": {
-  "cc": 23,
+  "cc": 17,
   "stmts": 0
  },
  "host/safety/recover.py::step": {
-  "cc": 16,
-  "stmts": 0
- },
- "host/safety/wallgate.py::WallGate._send": {
   "cc": 16,
   "stmts": 0
  },
@@ -128,8 +124,8 @@
   "stmts": 0
  },
  "host/served/realsession.py::Session.open": {
-  "cc": 22,
-  "stmts": 62
+  "cc": 20,
+  "stmts": 60
  },
  "host/session/modegate.py::missing": {
   "cc": 29,
@@ -140,7 +136,7 @@
   "stmts": 0
  },
  "host/shadow/engine.py::Shadow.feed": {
-  "cc": 32,
+  "cc": 24,
   "stmts": 0
  },
  "host/shadow/metrics.py::window": {
@@ -148,7 +144,7 @@
   "stmts": 0
  },
  "host/tapes/runlog.py::RunLog.from_tape": {
-  "cc": 26,
+  "cc": 21,
   "stmts": 0
  },
  "host/world/dstream.py::stream": {
@@ -256,11 +252,11 @@
   "stmts": 0
  },
  "space/collide.py::Collider.__init__": {
-  "cc": 45,
-  "stmts": 55
+  "cc": 42,
+  "stmts": 0
  },
  "space/drift.py::Drift.__init__": {
-  "cc": 18,
+  "cc": 17,
   "stmts": 0
  },
  "space/extent.py::climb": {
@@ -305,7 +301,7 @@
  },
  "space/probe.py::Probe._probe": {
   "cc": 24,
-  "stmts": 51
+  "stmts": 0
  },
  "space/reseed.py::reseed": {
   "cc": 20,
@@ -485,7 +481,7 @@
  },
  "vision/camd_http.py::make_handler": {
   "cc": 0,
-  "stmts": 70
+  "stmts": 55
  },
  "vision/detect.py::Detector._refine": {
   "cc": 0,

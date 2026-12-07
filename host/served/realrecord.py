@@ -318,7 +318,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
 
     live.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
-        walks = certify.worker(live.session.ready()[0].signature)
+        walks = certify.planner(live.session.ready()[0].signature)
         rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
         walks.call(
             "save_run",

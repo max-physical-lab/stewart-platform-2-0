@@ -33,7 +33,7 @@ def fakes(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, keep_label=False: None)  # (the stand-in session has no runner)
     monkeypatch.setattr(relink_mod, "LOOK", 3600.0)  # (no try is made: the hub is never started)
-    monkeypatch.setattr(reallive.certify, "worker", lambda signature: None)  # (the warm-up an adoption starts: no child here)
+    monkeypatch.setattr(reallive.certify, "planner", lambda signature: None)  # (the warm-up an adoption starts: no child here)
 
 
 def _names(live) -> list[str]:

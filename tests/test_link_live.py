@@ -79,8 +79,8 @@ def g474_process():
 
 @pytest.mark.timing  # a latency claim: the reader gets the GIL back inside the 50 ms LINK_TIMEOUT beside two burning threads (a speed: a loaded computer starves the emulator process too: "no status for 112 ms", #378; oscar's clock)
 def test_a_cpu_bound_thread_in_the_host_does_not_make_the_link_lose_a_healthy_g474(g474_process):
-    """GIL starvation: pure-Python loops beside the link threads (what a mode's planning does). realrun.py sets the switch interval
-    to 0.5 ms for this; the reader gets the GIL back that fast, so the 50 ms timeout holds and no write sticks."""
+    """GIL starvation: pure-Python loops beside the link threads (what a mode's planning does). realrun.py sets the switch interval (0.1 ms; this test holds at 0.5)
+    for this; the reader gets the GIL back that fast, so the 50 ms timeout holds and no write sticks."""
     clock = Clock()
     device = g474_process
     m = RealMachine(

@@ -16,7 +16,7 @@ geometry is certified before execution and timing only chooses when:
   certified pose comes back a few ms after its target (poll), and every one
   is handed to the host in order, one a poll: the chain the walks certified
   is the host's, each walked from the last. A stream is anchored where the
-  host comes to rest (start): a refused start or a dead gate leaves it
+  host comes to rest (start): a refused start or an ended gate leaves it
   unanchored, the next target starts it anew; a move under the stream holds
   its targets until it ends (host/session/streammode.py). The stream filter's path
   between two certified poses is not a straight line while it turns
@@ -123,8 +123,8 @@ def wire_of(msg: Reply) -> dict[str, object]:
 class Safety:
     def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False, background: bool = False) -> None:
         """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
-        (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
-        slider ranges in their own process (the server's). The stream's platform is the wall's
+        (the certify planner's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
+        slider ranges on a thread of their own (the server's). The stream's platform is the wall's
         (host/safety/wallgate.py), not one here."""
         self.srv: SpaceState = srv or server()
         if signature is not None and self.srv.signature != signature:

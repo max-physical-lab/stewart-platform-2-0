@@ -1,6 +1,6 @@
-"""The certify worker's jobs on the served side: Walks is the worker process's state (its own Safety for one motion space, the
-planner's drive model warm), and its jobs judge a routine, plan the way home and make a recording's file. The worker is started by its
-factory name (host/safety/certify.py worker: "host.served.certjobs:Walks"), so the safety layer never imports this module."""
+"""The certify planner's jobs on the served side: Walks is the planner thread's state (its own Safety for one motion space, the
+planner's drive model warm), and its jobs judge a routine, plan the way home and make a recording's file. The planner is started by its
+factory name (host/safety/certify.py planner: "host.served.certjobs:Walks"), so the safety layer never imports this module."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class Walks:
     )  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
 
     def __init__(self, signature: str):
-        from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
+        from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers numba/scipy
 
         self.safety = Safety(signature, walks=True)
         from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy

@@ -123,7 +123,7 @@ def start(live, page, msg: dict) -> None:
         live.planning = watch
         rig = s.ready()[0].rig  # the twin's rig (the one the way home is planned on, as the session's own way_home plans it)
         try:
-            walks = watch.worker = certify.worker(s.ready()[0].signature)
+            walks = watch.worker = certify.planner(s.ready()[0].signature)
             way = s.way_home(lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch))
         except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
             raise ValueError(

@@ -1,10 +1,11 @@
-"""The motion space's slow questions, answered in a process of its own (host/base/worker.py): a way out of a rest outside the space walked
+"""The motion space's slow questions, answered on a thread of the process (host/safety/planner.py): a way out of a rest outside the space walked
 on the meshes (4–16 s on felix, longer on a loaded laptop), a script's check, the way home planned, a recorded run's file. The host's
-tick must not wait on them (coal holds the GIL through each query: on a thread of the server the plant ran at 0.68 of its idle speed
-while a way out was walked). One worker per motion space (`Walks`: its own Safety and collider), shared by every session of the
-process, at the default QoS class: someone always waits on a way out while the machine only holds still (at utility, an overloaded
-felix crawled for minutes). A command waiting on a call (a Go, a script's start: host/served/realmove.py, realscripts.py) is said in
-the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelled has its child restarted (host/base/worker.py).
+tick must not wait on them: the walks' kernels hold no GIL (space/nbjit.py; under coal, which did, the plant ran at 0.68 of its idle speed
+while a way out was walked on a thread, so they took a process with a collider of its own). One planner per motion space (`Walks`: its
+own Safety, a lane of the one collider), shared by every session of the process, at the default QoS class: someone always waits on a way
+out while the machine only holds still (at utility, an overloaded felix crawled for minutes). A command waiting on a call (a Go, a script's
+start: host/served/realmove.py, realscripts.py) is said in the frames as `certifying` (`Watch`); one stuck past GRACE after it was cancelled
+is abandoned and the calls behind it go to a new thread (host/safety/planner.py restart).
 """
 
 from __future__ import annotations
@@ -14,12 +15,13 @@ import threading
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from host.base.worker import DEFAULT, CallFuture, Worker
+from host.base.worker import CallFuture
+from host.safety.planner import Planner
 
-GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before its worker is restarted
+GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before it is abandoned
 
 
-def restart_after_grace(walks: Worker, f: CallFuture) -> None:
+def restart_after_grace(walks: Planner, f: CallFuture) -> None:
     """`f` was cancelled: if it still runs after GRACE (a walk that does not stop at its next sample), its child is restarted, which
     fails `f` ("the worker stopped") and hands the calls queued behind it to a new one. Bounds a Stop's wait on a walk that keeps talking
     (the wait itself runs out only on the worker's silence, worker.CallFuture.answer: #416 review)."""
@@ -34,7 +36,7 @@ def restart_after_grace(walks: Worker, f: CallFuture) -> None:
 
 
 class Call(Protocol):
-    """The call a worker runs (host/base/worker.py _Call): its cancel flag and its progress hearer."""
+    """The call the planner runs (host/safety/planner.py _Call): its cancel flag and its progress hearer."""
 
     def cancelled(self) -> bool: ...
 
@@ -60,7 +62,7 @@ class Watch:
     installed. `worker` is None until the worker is made: a Stop before that is seen at the attach."""
 
     about: dict[str, object]
-    worker: Worker | None = None
+    worker: Planner | None = None
     future: CallFuture | None = None
     at: dict[str, object] = field(default_factory=dict)  # the current call's stage and percent (what the frames say)
     stopped: bool = False
@@ -125,25 +127,25 @@ class Watch:
         return {**self.about, **({"stage": waits} if waits else at)}
 
 
-WORKERS: dict[str, Worker] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
-_lock = threading.Lock()  # the warm-up thread and a command may ask at once: one check-and-make, one child per space
+PLANNERS: dict[str, Planner] = {}  # per motion space: the process's sessions share it (a rebuild keeps it)
+_lock = threading.Lock()  # the warm-up thread and a command may ask at once: one check-and-make, one planner per space
 
 
-def worker(signature: str) -> Worker:
+def planner(signature: str) -> Planner:
     with _lock:
-        if signature not in WORKERS:
-            for old in WORKERS.values():  # npm run space since: the old space's is moot
+        if signature not in PLANNERS:
+            for old in PLANNERS.values():  # npm run space since: the old space's is moot
                 old.close()
-            WORKERS.clear()
-            WORKERS[signature] = Worker("host.served.certjobs:Walks", signature, qos=DEFAULT)
-        return WORKERS[signature]
+            PLANNERS.clear()
+            PLANNERS[signature] = Planner("host.served.certjobs:Walks", signature)
+        return PLANNERS[signature]
 
 
 def _close() -> None:
     with _lock:
-        for w in WORKERS.values():
+        for w in PLANNERS.values():
             w.close()
-        WORKERS.clear()
+        PLANNERS.clear()
 
 
 atexit.register(_close)

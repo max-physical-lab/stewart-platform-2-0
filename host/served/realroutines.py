@@ -136,7 +136,7 @@ class Registry:
         passed the call while it waited (`Interrupted`)."""
         s = self.live.session
         p = s.ready()[0]
-        walks = certify.worker(p.signature)
+        walks = certify.planner(p.signature)
         rate = s.runner.rate
         f = walks.call("routine_compile", gen, params, np.asarray(p.home, float).tolist(), rate, progress=progress)
         try:

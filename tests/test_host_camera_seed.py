@@ -159,7 +159,7 @@ class _FakeWorker:
 def _live(s, monkeypatch):
     """A served live for realmove.start, the real Watch and the real `watch.worker =` assignment: only the worker (a process) and `_ask`
     (its call) are stubbed, and camd is down (vision None, as zerogate.kick reads it). `_ask` records the start it was given and the Watch's worker at that moment (set before the call; the Watch is
-    created before the worker exists, so `worker` is None until `certify.worker` returns)."""
+    created before the worker exists, so `worker` is None until `certify.planner` returns)."""
     asked = {}
     fake = _FakeWorker()
 
@@ -168,7 +168,7 @@ def _live(s, monkeypatch):
         asked["walks"], asked["watch_worker"] = walks, (None if watch is None else watch.worker)
         return SimpleNamespace(T=1.0, Tmin=0.5, binding="speed")
 
-    monkeypatch.setattr(realmove.certify, "worker", lambda sig: fake)
+    monkeypatch.setattr(realmove.certify, "planner", lambda sig: fake)
     monkeypatch.setattr(realmove, "ask", ask)
     told, driven = [], []
     s.log = SimpleNamespace(add=lambda *a, **k: None)
@@ -221,7 +221,7 @@ def test_a_found_host_plans_from_its_setpoint(monkeypatch):
 
 
 def test_go_through_the_real_start_sets_the_watch_worker_before_the_call_and_clears_the_watch(monkeypatch):
-    """Regression (440bbe31): `watch.worker = certify.worker(...)` in realmove.start ran on a Watch that a test had stubbed to None. The real
+    """Regression (440bbe31): `watch.worker = certify.planner(...)` in realmove.start ran on a Watch that a test had stubbed to None. The real
     Watch exists before its worker and gets it before the call: the call sees the worker, and the frames' watch is cleared after."""
     live, asked, _ = _live(_session(_host_lost(STUCK)), monkeypatch)
     realmove.start(live, "page", {"type": "move", "target": ZERO.tolist(), "speed": 0.5, "dry": True})
