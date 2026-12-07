@@ -9,7 +9,7 @@ stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
   the rigid model, mech/rigid.py: tests/test_balance_plant.py compares them).
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
 - a ball (hw/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
-- the world's loads (xfrc_applied on the plate) and a weight's body on it (plant/loads.py);
+- the world's loads (xfrc_applied on the plate: plant/loads.py);
 - without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
   model of their own, loaded on its first ray (`visual`), the table's height comes from the full
   model's world body (plant/visual.py);
@@ -134,7 +134,7 @@ class Plant:
         self.rig, self.center = rig, np.asarray(rig["platform"]["center"], float)
         plate = self.m.geom("plate")
         self.plate_top = (plate.pos[2] + plate.size[1]) / MM  # mm above the plate body origin
-        self.ext = External(self.m, dt, self.plate_top * MM)  # the world's loads, the weight (plant/loads.py)
+        self.ext = External(self.m)  # the world's loads (plant/loads.py)
         self.world = BallWorld(self.m, self.d, self.ball, self.table, self.plate_top, self._drag)  # the ball's contact state and constants
         self._envelope = envelope  # home.balance | None: checked when tilt_cap is read
         abs0 = np.zeros(self.n) if abs0 is None else abs0
@@ -371,7 +371,7 @@ class Plant:
             )
             d.xfrc_applied[dg.body, :3] = fb[:3]
         d.qfrc_applied[:], d.xfrc_applied[self._plate], x = 0, 0.0, self.ext
-        if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):  # the world's loads
+        if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, x.E, self._dt):  # the world's loads
             to_xfrc(d.xmat[self._plate], x.E, d.xfrc_applied[self._plate])
         if passive is not None:
             d.qfrc_applied[self.a_dof] += passive * N / self.drive["efficiency"]

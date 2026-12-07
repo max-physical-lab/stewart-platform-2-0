@@ -3,7 +3,7 @@ plant/mjb.py). `inputs` is everything the specs depend on besides the assets and
 
     physics: stewart XML (web/assets) with the drives fitted (hw/servo.py: motors on the shaft, the rotor and belts as armature, the
              gearbox's hold friction), the identified legs laid in when `rig` is given (plant/identified.py), the ball and the world it
-             can hit (plant/ballbody.py, plant/ballworld.py), the weight's body (plant/loads.py); without the visual meshes
+             can hit (plant/ballbody.py, plant/ballworld.py), without the visual meshes
     visual:  those meshes alone, on the same bodies and joints (plant/visual.py `split`): what the camera's sightline casts against
     lowest:  the world body's lowest point in the full model (plant/visual.py `world_lowest`): where the table goes
 
@@ -28,7 +28,6 @@ from plant import mjb
 from plant.ballbody import add_ball
 from plant.ballworld import add_world
 from plant.identified import overlay
-from plant.loads import add_load
 from plant import visual
 
 
@@ -71,7 +70,6 @@ def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
     if i["ball"] is not None:
         add_ball(spec, Ball(**i["ball"]))
         add_world(spec)  # the parts and the table it can hit
-    add_load(spec)
     vis = visual.split(spec)  # the CAD's shapes: the camera's alone, a model of their own
     return spec, vis
 

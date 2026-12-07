@@ -157,7 +157,6 @@ strict = [
     "host/world/actions.py",
     "hw/__init__.py",
     "hw/ball.py",
-    "hw/puck.py",
     "ident/__init__.py",
     "ident/geomstudy/__init__.py",
     "ident/steps.py",

@@ -8,6 +8,7 @@ import math
 import numpy as np
 
 from host.base.refused import Refused
+from plant.loads import NR
 from host.world.ballcaps import hit_cap as ball_hit, stream_cap as ball_stream
 from host.world.kinds import HIT, STREAM, TTL, phrase
 
@@ -59,7 +60,7 @@ def stream(self, eid, vec, end=False) -> None:
     if e["on"] == "ball":
         p.push[:] = v
     else:
-        row = np.zeros(9)
+        row = np.zeros(NR)
         row[COL[e["on"]] :][:3] = v
         p.ext.set_row(e["slot"], row)
     if n > 1e-12:

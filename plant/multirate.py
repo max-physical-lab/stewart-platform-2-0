@@ -28,7 +28,7 @@ resting contact needs no PER_CONTACT steps of an impact, only ω·h ≤ REST_W (
 at 0.5 the rolling ball slips 2.6 % of its speed on a rocking plate, at 1.0 6 %, single-rate 0.18 %).
 
 Layout: MI (ints), MF (floats), MV (rows × n: the predicted crank q, q̇, the bias b, τ̄, the
-macro's sums of ctrl and of the passive force), MA (A, n × n), MW (the world's wrench, 6, gravity, 3,
+macro's sums of ctrl and of the passive force), MA (A, n × n), MW (the world's wrench, 6,
 summed). Kernel callers: plant/stepper.py (`steps`).
 """
 
@@ -64,10 +64,9 @@ TA, REST_V, REST_W, REST_T, A_EVERY, DELTA, GEAR, DQMAX, DQSS, DWMAX, NGAP, QUIE
 NF = 13
 QP, VP, BIAS, TREF, SCTRL, SPASS = range(6)  # MV rows
 NV = 6
-# MW: wrench sums (0:6), gravity sums (6:9), any step moving the base, any wrench, the plate's xfrc this DT
-# (XNOW, 6) and at the last physics step (XREF, 6)
-WMOV, WON, XNOW, XREF = 9, 10, 11, 17
-NW = 23
+# MW: wrench sums (0:6), any wrench, the plate's xfrc this DT (XNOW, 6) and at the last physics step (XREF, 6)
+WON, XNOW, XREF = 6, 7, 13
+NW = 19
 NAMES = {REST_V: "rest_v", REST_S: "rest_slip", REST_W: "rest_wh", REST_T: "rest_t", A_EVERY: "a_every", DELTA: "fd_delta"}
 DEFAULTS = {k: MULTIRATE_DEFAULTS[n] for k, n in NAMES.items()}  # (source/terms.py: the values the delivery was measured on)
 
@@ -159,7 +158,7 @@ def shafts(F, MV, ratio, q0, theta, omega):
 
 
 @numba.njit(cache=True)
-def load(MW, E, on, grav, R):
+def load(MW, E, on, R):
     """One DT's world loads into the macro's sums (loads.total just wrote them; R: the plate's
     xmat), and as the plate's xfrc this DT (the predictor's)."""
     if on:
@@ -169,10 +168,6 @@ def load(MW, E, on, grav, R):
         loads.to_xfrc(R, E, MW[XNOW : XNOW + 6])
     else:
         MW[XNOW : XNOW + 6] = 0.0
-    if E[loads.MOVING] != 0.0:
-        MW[WMOV] = 1.0
-    for c in range(3):
-        MW[6 + c] += grav[c]
 
 
 @numba.njit(cache=True)
@@ -196,8 +191,8 @@ def tick(MI, MF, MV, MA, MW, alpha, passive, j0, ratio, eff, dt):
 
 
 @numba.njit(cache=True)
-def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, grav, dof, dt):
-    """The macro's mean torque, passive force, world wrench (and the base's gravity) for MuJoCo
+def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, dof, dt):
+    """The macro's mean torque, passive force and world wrench for MuJoCo
     -> its span (s): J·DT."""
     j = MI[J]
     for i in range(dof.shape[0]):
@@ -212,10 +207,6 @@ def close(MI, MV, MW, ctrl, qfrc, xfrc_plate, E, R, grav, dof, dt):
     else:
         for c in range(6):
             xfrc_plate[c] = 0.0
-    if MW[WMOV] != 0.0:  # the base moved within the macro: its mean for MuJoCo, and loads.total writes
-        for c in range(3):  # g anew next DT (the base's now, or g itself once it stopped: a mean never stays)
-            grav[c] = MW[6 + c] / j
-        E[loads.MOVING] = 1.0
     MW[:XNOW] = 0.0
     return j * dt
 

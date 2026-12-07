@@ -204,7 +204,7 @@
   "stmts": 0
  },
  "plant/loads.py::total": {
-  "cc": 20,
+  "cc": 16,
   "stmts": 0
  },
  "plant/multirate.py::physics": {

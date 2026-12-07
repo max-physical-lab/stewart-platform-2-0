@@ -123,7 +123,7 @@ def steps(
         if MI[MR.FLUSH]:  # Python's (Plant.flush): the macro's MuJoCo step now, over the steps it has
             MI[MR.FLUSH] = 0
             if MI[MR.J] and MI[MR.COARSE] and C[RESUME] < 0:
-                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
+                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], dof, dt)
                 MR.physics(
                     m,
                     d,
@@ -222,9 +222,9 @@ def steps(
                 anyp = True
                 passive[i] = -G[DETENT] * math.sin(G[DETENTS] * (F[i, K.THETA] + F[i, K.ABS0]))
         if MI[MR.COARSE]:  # the world's loads metered every step, MuJoCo at the macro's end on its means
-            MR.load(MW, E, loads.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt), grav, xmat[H[PLATE]])
+            MR.load(MW, E, loads.total(s, X, T, xmat[H[PLATE]], wrench, E, dt), xmat[H[PLATE]])
             if MR.tick(MI, MF, MV, MA, MW, alpha, passive, G[J0], G[RATIO], G[EFF], dt):
-                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], grav, dof, dt)
+                span = MR.close(MI, MV, MW, ctrl, qfrc, xfrc[H[PLATE]], E, xmat[H[PLATE]], dof, dt)
                 MR.physics(
                     m,
                     d,
@@ -291,7 +291,7 @@ def steps(
             for i in range(n):
                 ctrl[i] = G[J0] * alpha[i]
             qfrc[:] = 0.0
-            if loads.total(s, X, T, xmat[H[PLATE]], wrench, grav, E, dt):  # the world's loads (plant/loads.py)
+            if loads.total(s, X, T, xmat[H[PLATE]], wrench, E, dt):  # the world's loads (plant/loads.py)
                 loads.to_xfrc(xmat[H[PLATE]], E, xfrc[H[PLATE]])
             else:
                 xfrc[H[PLATE], 0], xfrc[H[PLATE], 1], xfrc[H[PLATE], 2] = 0.0, 0.0, 0.0

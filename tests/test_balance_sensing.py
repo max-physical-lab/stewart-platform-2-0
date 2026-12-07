@@ -119,19 +119,6 @@ def test_the_host_reads_frames_with_its_belief_of_the_plate():
     assert max(a["frame_rms"]) < 0.12 and max(b["frame_rms"]) < 0.12 and max(b["frame_rms"]) <= max(a["frame_rms"])
 
 
-def test_a_weight_and_where_it_stood_hide_nothing_else():
-    p = Plant("golf")
-    s = Sensor(p)
-    p.place_ball((60, 0))
-    p.ext.weight(p.m, 0.5, (0.0, 0.0))  # at the center: not between the camera and the ball at 60 mm
-    p._forward()
-    assert s.sight.visible(p.d, p.ball_state()["world"])
-    p.ext.weight(p.m, 0.0)  # lifted: its geometry stays where it stood, out of the rays (group 3)
-    p.place_ball((0, 0))
-    p._forward()
-    assert s.sight.visible(p.d, p.ball_state()["world"])
-
-
 def test_diameter_given_its_pixel_is_the_diameter_projected_anew(cam):
     # the sensor hands over the pixel it just projected (plant/sensor.py): no second projection, same bits
     for R, x in ((np.eye(3), cam.center), (pose_rotation(10, -6, 15), cam.center + [5, -8, 12])):

@@ -21,6 +21,7 @@ from collections import deque
 
 import numpy as np
 
+from plant.loads import NR
 from host.world.kinds import HIT, STREAM, TTL, check_hit, phrase, resolve, tap
 from host.world.world import nominal
 from host.world import dstream
@@ -66,7 +67,7 @@ class Disturber:
             if not stream:
                 check_hit(ev, self.hit_cap("force"))
             vec = np.array(ev["axis"] if ev["on"] == "torque" else ev["dir"])
-            rows = np.zeros((len(s), 9))
+            rows = np.zeros((len(s), NR))
             col = dstream.COL[ev["on"]]
             rows[:, col : col + 3] = ev["size"] * s[:, None] * vec
             at = ev.get("at") or [0.0, 0.0]
