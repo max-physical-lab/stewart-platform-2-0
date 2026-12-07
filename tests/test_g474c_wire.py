@@ -7,6 +7,7 @@ from __future__ import annotations
 import math
 import random
 import struct
+from dataclasses import replace
 from typing import cast
 import zlib
 
@@ -202,7 +203,23 @@ def _auxline_c(f: dict, raw: bytes) -> None:  # the G474 only writes AUXLINE: it
     assert A.auxline_bytes(f["seq"], f["text"]) == raw
 
 
-_ONE_WAY = {"origin": _origin_c, "aux": _aux_c, "auxline": _auxline_c}  # the frames only one end of the G474 has
+def _fan_c(f: dict, raw: bytes) -> None:  # the G474 only reads FAN: its deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, m.fan_level) == (wire.T_FAN, f["seq"], f["level"])
+
+
+def _fanstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes FANST: its encoder makes the golden bytes
+    assert A.fanst_bytes(wire.FanState(f["level"], f["pm"], f["duty"], f["kick"], f["seq"])) == raw
+
+
+def _health_prefan_c(
+    f: dict, raw: bytes
+) -> None:  # the layout of a board before the fan: the C encoder always writes the fan tail, so only Python writes this one
+    assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) != raw
+
+
+# the frames only one end of the G474 has (by the golden's name, else its type)
+_ONE_WAY = {"origin": _origin_c, "aux": _aux_c, "auxline": _auxline_c, "fan": _fan_c, "fanstate": _fanstate_c, "health_prefan": _health_prefan_c}
 
 
 @pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
@@ -212,10 +229,10 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         assert A.status_bytes(f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"]) == raw
     elif f["type"] == "reply":
         assert A.reply_bytes(f["seq"], f["ok"], f["text"]) == raw
+    elif one_way := _ONE_WAY.get(case["name"], _ONE_WAY.get(f["type"])):
+        one_way(f, raw)
     elif f["type"] == "health":  # the C encoder (fw_wire_health) makes these bytes from the fields
         assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) == raw
-    elif f["type"] in _ONE_WAY:
-        _ONE_WAY[f["type"]](f, raw)
     else:
         got = A.decode(raw)
         assert got.frames == 1 and got.bad == 0
@@ -250,7 +267,10 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     assert wire.decode(wire.encode(t)[:-1]).aux is None  # (the layout before the ESP link's tail)
     a = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER))
     assert wire.decode(wire.encode(a)[:-1]) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
-    assert A.health_bytes(a) == wire.encode(a)  # the C encoder agrees, byte for byte
+    assert wire.decode(wire.encode(a)[:-1]).fan is None  # (the layout before the fan's tail)
+    f = replace(a, fan=wire.FanState(1000, 180, 160, True))
+    assert wire.decode(wire.encode(f)[:-1]) == f  # the cooling fan (fw_fan.h, 2026-12-07)
+    assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():

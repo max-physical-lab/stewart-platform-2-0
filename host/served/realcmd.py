@@ -105,9 +105,9 @@ def esp(live, page, msg: dict) -> None:
 
 
 def fan(live, page, msg: dict) -> None:
-    """fan.set / fan.get: the cooling fan on the ESP32-C3 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
+    """fan.set / fan.get: the cooling fan on the G474 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
     m = live.session.machine
-    got = fanmod.set_level(m.esp, float(msg["level"])) if msg.get("action") == "set" else fanmod.get(m.esp)
+    got = fanmod.set_level(m, float(msg["level"])) if msg.get("action") == "set" else fanmod.get(m)
     live._out({"type": "fan", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 

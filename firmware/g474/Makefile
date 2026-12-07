@@ -3,7 +3,7 @@
 # (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
-CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest $(CFLAGS)
+CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude $(CFLAGS)
 B := build
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
@@ -16,7 +16,7 @@ all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 $(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(B)/fwtest: $(UT) test/ut.h $(OBJ) | $(B)
+$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_fan.c include/board.h $(OBJ) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
 $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) | $(B)

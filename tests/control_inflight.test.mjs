@@ -45,7 +45,7 @@ const CASE = {
   'routines.get': { values: { name: 'wobble' } },
   'routines.save': { values: { name: 'wobble', compiled: 'a' } },
   'routines.delete': { values: { name: 'wobble' } },
-  'fan.set': { values: { level: 0.5 } }, // by: 'reply' (the ESP's answer, a `fan` message: web/control/panels/fan.js reply)
+  'fan.set': { values: { level: 0.5 } }, // by: 'reply' (the G474's answer, a `fan` message: web/control/panels/fan.js reply)
   'fan.get': { values: {} },
 };
 

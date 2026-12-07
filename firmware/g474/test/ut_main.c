@@ -27,6 +27,8 @@ int main(void) {
     ut_app();
     ut_ctl();
     ut_ping();
+    ut_fan();
+    ut_fan_hal();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }

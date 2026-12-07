@@ -64,7 +64,7 @@ DELIBERATE = {
             ("cal", "wiring"),
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
-            ("fan", "get"),  # the fan's state as the ESP answers it: a read (host/machine/fan.py)
+            ("fan", "get"),  # the fan's state as the G474 answers it: a read (host/machine/fan.py)
             VISION,
             VISION_LIVE,
             VISION_MEASURE,

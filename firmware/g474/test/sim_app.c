@@ -23,10 +23,16 @@ size_t sw_reply(uint8_t *out, int seq, int ok, const char *text) { return fw_wir
 
 size_t sw_auxline(uint8_t *out, int seq, const char *body) { return fw_wire_auxline(out, (uint16_t)seq, body); }
 
+/* FANST: the firmware's own encoder; fan = level, pm, duty, kick */
+size_t sw_fanst(uint8_t *out, int seq, const uint32_t *fan) {
+    fw_fan_state f = {(uint16_t)fan[0], (uint16_t)fan[1], (uint16_t)fan[2], (uint8_t)fan[3]};
+    return fw_wire_fanst(out, (uint16_t)seq, &f);
+}
+
 /* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
- * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms. */
+ * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms; fan = level, pm, duty, kick. */
 size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc,
-                 const uint32_t *aux) {
+                 const uint32_t *aux, const uint32_t *fan) {
     fw_health_t h;
     memset(&h, 0, sizeof h);
     h.f5_deferred = c[0]; h.f5_clipped = c[1]; h.stray = c[2]; h.bad_crc = c[3]; h.tx_refused = c[4];
@@ -40,6 +46,7 @@ size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, in
     h.turns_crc = turns_crc;
     h.aux_bytes = aux[0]; h.aux_good = aux[1]; h.aux_bad = aux[2]; h.aux_uart_err = aux[3]; h.aux_gaps = aux[4];
     h.aux_last_seq = aux[5]; h.aux_age_ms = aux[6];
+    h.fan.level = (uint16_t)fan[0]; h.fan.pm = (uint16_t)fan[1]; h.fan.duty = (uint16_t)fan[2]; h.fan.kick = (uint8_t)fan[3];
     return fw_wire_health(out, (uint16_t)seq, &h);
 }
 
@@ -64,7 +71,7 @@ size_t sw_origin(uint8_t *out, int seq, const int16_t *turns) {
     return k;
 }
 
-typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; char aux[FW_AUX_TEXT + 1]; } sw_msg;
+typedef struct { int32_t type, seq, action, leg; int64_t tag_us; float q[FW_N]; uint8_t addr[FW_N]; int8_t sign[FW_N]; int16_t turns[FW_N]; uint16_t current[FW_N]; uint8_t ref_mask; float q_ref[FW_N]; char aux[FW_AUX_TEXT + 1]; uint16_t fan_level; } sw_msg;
 
 /* a fresh deframer over `in`: the messages (up to `max`), then its counters */
 int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frames, uint32_t *bad) {
@@ -77,7 +84,7 @@ int sw_decode(const uint8_t *in, size_t n, sw_msg *out, int max, uint32_t *frame
             o->type = m.type; o->seq = m.seq; o->action = m.action; o->leg = m.leg; o->tag_us = m.tag_us;
             memcpy(o->q, m.q, sizeof o->q); memcpy(o->addr, m.addr, sizeof o->addr);
             memcpy(o->sign, m.sign, sizeof o->sign); memcpy(o->turns, m.turns, sizeof o->turns); memcpy(o->current, m.current, sizeof o->current);
-            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref); memcpy(o->aux, m.aux, sizeof o->aux);
+            o->ref_mask = m.ref_mask; memcpy(o->q_ref, m.q_ref, sizeof o->q_ref); memcpy(o->aux, m.aux, sizeof o->aux); o->fan_level = m.fan_level;
         }
     *frames = d->frames; *bad = d->bad;
     free(d);
@@ -111,6 +118,8 @@ typedef struct {
     int depth, fifo[2], refused;  /* the port's TX FIFO (0: no limit, none reported done: the Python mirror's world): frames queued, not yet on the wire, by bus */
     char aux[SA_AUX];  /* bytes to the ESP not yet taken (sa_aux_out): USART3's transmit buffer (hal_aux.c), its size the board's */
     size_t aux_n;
+    int fan_pm;        /* the fan's PWM duty the core last gave the port (fw_app_port.fan_pwm), per mille: what the pin does */
+    uint32_t fan_calls; /* how many times it was given */
 } sa;
 
 static bool can_tx(void *ctx, int bus, const fw_frame *fr) {
@@ -142,6 +151,12 @@ static bool aux_write(void *ctx, const char *p, size_t n) {
     return true;
 }
 
+static void fan_pwm(void *ctx, int pm) {
+    sa *s = ctx;
+    s->fan_pm = pm;
+    s->fan_calls++;
+}
+
 static void can_ec(void *ctx, int bus, uint8_t *tec, uint8_t *rec) {
     const sa *s = ctx;
     *tec = s->ec[bus][0]; *rec = s->ec[bus][1];
@@ -167,7 +182,7 @@ sa *sa_new(const double *c, double now, int reset) {
     cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.hardened = c[8] != 0; cfg.fw_id = (uint32_t)c[9];
     s->depth = (int)c[10];
-    fw_app_port io = {s, can_tx, usb_write, console, can_ec};
+    fw_app_port io = {s, can_tx, usb_write, console, can_ec, NULL, fan_pwm};
     fw_app_init(&s->app, &cfg, &io, (fw_reset)reset, now);
     return s;
 }
@@ -281,6 +296,7 @@ double sa_get(sa *s, int what, int i) { /* app counters */
     case 11: return a->core.leg[i].drive; case 12: return a->core.booted_mask; case 13: return a->core.leg[i].t_read; case 14: return a->ack;
     case 15: return a->core.usb_slewed; case 16: return a->core.usb_late; case 17: return a->core.adopted_mask;
     case 18: return a->core.qok_mask; case 19: return a->core.leg[i].cmd; case 20: return s->refused;
+    case 21: return s->fan_pm; case 22: return s->fan_calls;
     }
     return NAN;
 }

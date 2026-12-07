@@ -90,7 +90,7 @@ class Supervisor:
         if not done():
             raise LinkError(what())
 
-    def _reply(self, seq: int, what: str):
+    def _reply(self, seq: int, what: str) -> wire.Reply:
         """The REPLY to command `seq` sent during the handshake (LinkError if none comes)."""
         link = self.link
         link._mark_waiting(seq)
@@ -101,6 +101,8 @@ class Supervisor:
         rep = link.replies.pop(seq, None)
         if rep is None:
             raise LinkError(f"the G474 did not answer {what} within {REPLY_TIMEOUT:g} s (its USB receive may be deaf)")
+        if not isinstance(rep, wire.Reply):
+            raise LinkError(f"the G474 answered {what} with a {type(rep).__name__}")
         return rep
 
     def _handshake(self) -> None:

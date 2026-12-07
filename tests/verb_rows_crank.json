@@ -423,7 +423,7 @@
     "args": {
       "level": "num"
     },
-    "summary": "the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the ESP32-C3 answers; no safety device: any state, the lease like esp send",
+    "summary": "the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the G474 answers; no safety device: any state, the lease like esp send",
     "bounds": {
       "level": [
         0.0,
@@ -444,7 +444,7 @@
     "stop": false,
     "power": "any",
     "args": {},
-    "summary": "the cooling fan's state as the ESP32-C3 reports it (target and pin duty, per mille; kick while the start-up runs)"
+    "summary": "the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)"
   },
   {
     "type": "cal",

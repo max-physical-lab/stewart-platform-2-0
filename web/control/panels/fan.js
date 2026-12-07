@@ -1,6 +1,6 @@
-// The Fan window (Control group; a card): the cooling fan on the ESP32-C3's MOSFET gate (host/machine/fan.py). A switch and a level (0-1 on the
+// The Fan window (Control group; a card): the cooling fan on the G474's PC7 MOSFET gate (host/machine/fan.py). A switch and a level (0-1 on the
 // fan's measured 11-18 % PWM window, so the slider never sits where the fan does nothing). What the card shows is the board's answer to the last
-// `fan.set` / `fan.get` (a `fan` message to this page: pm asked, the duty on the pin now, the start-up kick), never what was pressed: the switch
+// `fan.set` / `fan.get` (a `fan` message to this page: its level, the duty that is, the duty on the pin now, the start-up kick), never what was pressed: the switch
 // is repainted from the answer, and is as it was until one comes. The fan is no safety device: its verbs need no power state. Every message is
 // built on the host's verb rows (cmd.run); this file is the DOM only. On the simulated machine the fan is a state only (nothing physical).
 import { bindLock } from '../gate/bind.js';
@@ -13,7 +13,7 @@ import { inlineNote, stateWord } from '../notice/index.js';
 const pct = (share) => `${num(share * 100, 1)} %`;
 const DEFAULT_LEVEL = 0.5;
 
-// the readout's words for the board's state: {pm, duty, applied, kick, level} (host/machine/fan.py parse; duty and applied are shares 0-1)
+// the readout's words for the board's state: {pm, duty, applied, kick, level} (host/machine/fan.py state; duty and applied are shares 0-1)
 export function words(s) {
   if (!s) return 'not read yet';
   if (s.pm === 0) return 'off';
@@ -55,7 +55,7 @@ export function fanPanel(desk, send, gate = openGate()) {
   return {
     win,
     status: say,
-    /** the host refused a fan command (owned: the registry routes `fan` here), or the ESP did not answer: its words; the board's state is unknown now */
+    /** the host refused a fan command (owned: the registry routes `fan` here), or the G474 did not answer (or its firmware has no fan): its words; the board's state is unknown now */
     refused(text) { board = null; paint(); say.set(text, 'bad'); },
     /** the board's state, as the page has just been told it (a `fan` message) */
     reply(m) {

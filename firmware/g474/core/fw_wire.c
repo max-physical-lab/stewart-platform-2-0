@@ -172,6 +172,10 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->aux_gaps);
     p = u32(p, h->aux_last_seq);
     p = u32(p, h->aux_age_ms);
+    p = u16(p, h->fan.level); /* the fan's tail: its presence is the capability */
+    p = u16(p, h->fan.pm);
+    p = u16(p, h->fan.duty);
+    p = u8(p, h->fan.kick);
     return frame(body, (size_t)(p - body), out);
 }
 
@@ -193,6 +197,17 @@ size_t fw_wire_auxline(uint8_t *out, uint16_t seq, const char *body) {
     p = u8(p, (unsigned)n);
     p = put(p, body, n);
     return frame(buf, (size_t)(p - buf), out);
+}
+
+size_t fw_wire_fanst(uint8_t *out, uint16_t seq, const fw_fan_state *f) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_FANST);
+    p = u16(p, seq);
+    p = u16(p, f->level);
+    p = u16(p, f->pm);
+    p = u16(p, f->duty);
+    p = u8(p, f->kick);
+    return frame(body, (size_t)(p - body), out);
 }
 
 /* ---- down ---- */
@@ -230,6 +245,9 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
         memcpy(&m->seq, p, 2);
         memcpy(m->aux, p + 3, p[2]);
         m->aux[p[2]] = 0;
+    } else if (b[0] == WT_FAN && len == 4) { /* seq, level */
+        memcpy(&m->seq, p, 2);
+        memcpy(&m->fan_level, p + 2, 2);
     } else {
         return WT_NONE;
     }

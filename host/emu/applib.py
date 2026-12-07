@@ -34,6 +34,7 @@ class Msg(C.Structure):
         ("ref_mask", C.c_uint8),
         ("q_ref", C.c_float * N),
         ("aux", C.c_char * (wire.AUX_TEXT + 1)),
+        ("fan_level", C.c_uint16),
     ]
 
 
@@ -72,7 +73,11 @@ _SIG = {
     ),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
-    "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32)]),
+    "sw_fanst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
+    "sw_health": (
+        C.c_size_t,
+        [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)],
+    ),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
     "sa_new": (vp, [dp, C.c_double, C.c_int]),
@@ -184,7 +189,19 @@ def health_bytes(m) -> bytes:
         (C.c_int16 * N)(*m.turns),
         m.turns_crc or 0,
         (C.c_uint32 * 7)(*(m.aux or (0,) * 7)),
+        (C.c_uint32 * 4)(*_fan_fields(m.fan)),
     )
+    return out.raw[:n]
+
+
+def _fan_fields(f) -> tuple:
+    return (0, 0, 0, 0) if f is None else (f.level, f.pm, f.duty, int(f.kick))
+
+
+def fanst_bytes(f) -> bytes:
+    """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/link/wiremsg.py FanState `f` (its `seq` the FAN it answers)."""
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_fanst(out, f.seq, (C.c_uint32 * 4)(*_fan_fields(f)))
     return out.raw[:n]
 
 

@@ -252,7 +252,7 @@ _ROWS: tuple[Verb, ...] = (
         cli="esp lines [--n N]",
         summary="the ESP32-C3's last n lines (20), whenever they came",
     ),
-    # ---- the cooling fan on the ESP32-C3's MOSFET gate (host/machine/fan.py; the ESP answers with its own state) ----
+    # ---- the cooling fan on the G474's PC7 MOSFET gate (host/machine/fan.py; the G474 answers with its own state) ----
     Verb(
         "fan",
         "set",
@@ -260,7 +260,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("level:num[0,1]@"),
         widget="fan.set",
         cli="fan set LEVEL",
-        summary="the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the ESP32-C3 answers; no safety device: any state, the lease like esp send",
+        summary="the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the G474 answers; no safety device: any state, the lease like esp send",
     ),
     Verb(
         "fan",
@@ -269,7 +269,7 @@ _ROWS: tuple[Verb, ...] = (
         lease="free",
         widget="fan.get",
         cli="fan get",
-        summary="the cooling fan's state as the ESP32-C3 reports it (target and pin duty, per mille; kick while the start-up runs)",
+        summary="the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)",
     ),
     *CAL_ROWS,
 )

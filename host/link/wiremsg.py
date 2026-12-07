@@ -36,6 +36,11 @@ MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
 T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_REPLY, T_HEALTH = (_WT[k] for k in ("target", "power", "config", "origin", "status", "reply", "health"))
 T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line down to it, a line up from it
+T_FAN, T_FANST = _WT["fan"], _WT["fanst"]  # the cooling fan: a level down, the board's state up
+FAN_LEVEL_MAX = int(
+    const("FAN_LEVEL_MAX")
+)  # a FAN's level is 0-FAN_LEVEL_MAX per mille of the fan's run window (the window itself is the firmware's: fw_cfg.h FW_FAN_*)
+FAN_QUERY = 0xFFFF  # a FAN with this level only asks (fw_fan.h FW_FAN_QUERY)
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
@@ -109,6 +114,26 @@ class AuxCmd:
 
 
 @dataclass(frozen=True)
+class FanCmd:
+    """The cooling fan (host/link/wire.py FAN): set its level per mille of the run window (0 off), or ask (`level` FAN_QUERY); answered by a FanState."""
+
+    seq: int
+    level: int = FAN_QUERY
+
+
+@dataclass(frozen=True)
+class FanState:
+    """The fan as the board has it (FANST, and HEALTH's fan tail): the level asked, the duty that level is, the duty on the pin now (the start-up kick's while
+    it runs), all per mille (level of the window, the duties of the 25 kHz period). `seq` is the FanCmd's it answers (0 in a HEALTH frame)."""
+
+    level: int
+    pm: int
+    duty: int
+    kick: bool
+    seq: int = 0
+
+
+@dataclass(frozen=True)
 class AuxLine:
     """A line from the ESP32-C3 that is not its heartbeat (AUXLINE): `seq` counts these lines on the G474, so a gap is one lost."""
 
@@ -160,6 +185,8 @@ class HealthMsg:
     # the ESP32-C3 link on USART3 (firmware/g474/core/fw_aux.h): (bytes, good, bad, uart_err, gaps, last_seq, age_ms), age_ms
     # AUX_NEVER when no good ESP line came since boot; None: an older layout
     aux: tuple | None = None
+    # the cooling fan now (fw_fan.h): its presence is the capability (a firmware without it sends the layouts before, None); needs the layouts above it
+    fan: FanState | None = None
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,7 @@
 #define FW_APP_H
 #include "fw_core.h"
 #include "fw_aux.h"
+#include "fw_fan.h"
 #include "fw_wire.h"
 
 typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOWPOWER } fw_reset;
@@ -20,6 +21,9 @@ typedef struct {
     /* bytes to the ESP32-C3 on USART3 (fw_aux.h: the 1 Hz `$G474` line, the host's AUX lines): may be NULL (no link here: AUX is refused);
      * false: not taken (its transmit buffer is full), nothing of them sent */
     bool (*aux_write)(void *ctx, const char *p, size_t n);
+    /* the cooling fan's PWM duty, per mille of the period (0 = the gate low): called when the duty on the pin changes (a FAN, the start-up kick's end); may be NULL (no fan
+     * on this machine: a FAN is still answered) */
+    void (*fan_pwm)(void *ctx, int pm);
 } fw_app_port;
 
 typedef struct {
@@ -38,6 +42,8 @@ typedef struct {
     double t_boot;                        /* the core's clock at fw_app_init: HEALTH's up_ms counts from it */
     fw_aux aux;                           /* the ESP32-C3 link's counts (HEALTH aux_*) */
     uint32_t aux_div;                     /* STATUS ticks since the last `$G474` line */
+    fw_fan fan;                           /* the cooling fan's level and start-up kick (fw_fan.h) */
+    int fan_pin;                          /* the duty per mille last given to the port (the pin starts low: 0) */
 } fw_app;
 
 #define FW_AUX_TICKS 800 /* STATUS ticks per `$G474` line: 1 Hz (fw_aux.h) */

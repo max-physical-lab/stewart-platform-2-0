@@ -24,7 +24,7 @@ const SOURCE = {
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb: the dock's three actions
   legs: { owns: ['script.pause', 'script.resume'], library: { group: 'Control', rank: 4, default: true }, layout: { column: 'left', size: 'm' } }, // pause and resume are its own (exact keys); Run and move-all share their types with Pose control and Move (web/control/panels/legs.js)
-  fan: { owns: ['fan', 'fan.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the cooling fan on the ESP32-C3's gate (web/control/panels/fan.js)
+  fan: { owns: ['fan', 'fan.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the cooling fan on the G474's PC7 gate (web/control/panels/fan.js)
   drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
   tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2 } },
   ball: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 'm', shrink: 7, strip: 4 } },

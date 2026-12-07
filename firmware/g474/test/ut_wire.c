@@ -61,6 +61,7 @@ static void health_golden(void) {
     for (int i = 0; i < FW_N; i++) h.turns[i] = turns[i];
     h.turns_crc = 0xDEADBEEF;
     h.aux_bytes = 61; h.aux_good = 62; h.aux_bad = 63; h.aux_uart_err = 64; h.aux_gaps = 65; h.aux_last_seq = 66; h.aux_age_ms = 0xFFFFFFFFU;
+    h.fan.level = 500; h.fan.pm = 145; h.fan.duty = 160; h.fan.kick = 1;
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_health(out, 9, &h);
     CHECK(n == sizeof V_HEALTH && memcmp(out, V_HEALTH, n) == 0);

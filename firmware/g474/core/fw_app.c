@@ -32,7 +32,16 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     }
 }
 
+/* the duty on the pin follows the fan state: a set, and the end of the start-up kick (each STATUS tick looks) */
+static void fan_sync(fw_app *a, double now) {
+    int pm = (int)fw_fan_duty(&a->fan, now);
+    if (pm == a->fan_pin) return;
+    a->fan_pin = pm;
+    if (a->io.fan_pwm) a->io.fan_pwm(a->io.ctx, pm);
+}
+
 void fw_app_report(fw_app *a) {
+    fan_sync(a, a->core.now);
     uint8_t out[FW_WIRE_OUT];
     fw_status_t st;
     fw_status(&a->core, a->core.now, &st);
@@ -56,6 +65,7 @@ void fw_app_report(fw_app *a) {
         h.turns_crc = fw_picked_crc(&a->core);
         h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;
         h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
+        h.fan = fw_fan_get(&a->fan, a->core.now);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }
@@ -97,6 +107,20 @@ static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+/* FAN: the level is set (FW_FAN_QUERY only asks) and the fan is answered as the board has it; a level out of range is refused, nothing changed */
+static void fan_cmd(fw_app *a, double now, const fw_down *m) {
+    a->ack = m->seq;
+    if (m->fan_level != FW_FAN_QUERY && !fw_fan_set(&a->fan, m->fan_level, now)) {
+        reply(a, m->seq, false, "fan: a level is 0-" FW_STR(FW_FAN_LEVEL_MAX) " per mille of the window");
+        return;
+    }
+    fan_sync(a, now);
+    uint8_t out[FW_WIRE_OUT];
+    fw_fan_state s = fw_fan_get(&a->fan, now);
+    size_t n = fw_wire_fanst(out, m->seq, &s);
+    a->io.usb_write(a->io.ctx, out, n, false);
+}
+
 static void handle(fw_app *a, double now, const fw_down *m) {
     if (m->type == WT_TARGET) {
         double q[FW_N];
@@ -124,6 +148,8 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         const char *why = aux_send(a, m->aux);
         a->ack = m->seq;
         reply(a, m->seq, !*why, why);
+    } else if (m->type == WT_FAN) {
+        fan_cmd(a, now, m);
     }
 }
 

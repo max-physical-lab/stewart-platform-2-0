@@ -1,6 +1,6 @@
 // The Fan card (web/control/panels/fan.js): its verbs' messages, and that what it shows is the board's answer (a `fan` message), never what was pressed:
 // the switch is as the board last said until an answer comes, the slider follows the board, a refusal says so and forgets the state, and the card waits
-// for the gate like any control (paused: locked; the crank rig has the rows too: the fan is the ESP's, not the platform's).
+// for the gate like any control (paused: locked; the crank rig has the rows too: the fan is the G474's board, not the platform's).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -14,7 +14,7 @@ const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
 
 const ROWS = JSON.parse(readFileSync(new URL('./verb_rows_platform.json', import.meta.url), 'utf8'));
-const board = (pm, applied = pm / 1000, kick = false, level = null) => ({ pm, duty: pm / 1000, applied, kick, level, line: `fan pm=${pm}` });
+const board = (pm, applied = pm / 1000, kick = false, level = null) => ({ pm, duty: pm / 1000, applied, kick, level });
 const answer = (action, data) => ({ type: 'fan', action, ok: true, data });
 
 function build(facts = {}) {
@@ -82,10 +82,10 @@ test('Read asks fan.get; a hello asks it once, and not while the gate says the f
   assert.equal(paused.button('Read').getAttribute('aria-disabled'), 'true');
 });
 
-test('a refusal (the ESP did not answer, an old firmware) is said on the card and the board\'s state is unknown again', () => {
+test('a refusal (the G474 did not answer, an old firmware) is said on the card and the board\'s state is unknown again', () => {
   const t = build();
   t.panel.reply(answer('set', board(145, 0.145, false, 0.5)));
-  t.panel.refused('fan: the ESP32-C3 did not answer (no ESP on the link, or its firmware is not running)');
+  t.panel.refused('fan: the G474 did not answer (no answer within 0.5 s)');
   assert.equal(t.button('Fan').getAttribute('aria-pressed'), 'false');
   assert.match(t.text(), /not read yet/);
   assert.match(t.text(), /did not answer/);

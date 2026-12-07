@@ -27,7 +27,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espflash, realdiag, realesp
+from host.machine import espflash, fan, realdiag, realesp
 from host.machine.machine import check_enable
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
@@ -394,6 +394,11 @@ class RealMachine:
         """`text` to the ESP32-C3 through the G474, and the lines it answers within `wait` s (realesp.send). Any state: the G474 passes
         the line on without reading it, and nothing on the motor side changes."""
         return realesp.send(self.link, text, wait)
+
+    # ---- the cooling fan on the G474's PC7 (fan.set, fan.get: host/machine/fan.py) ----
+    def fan(self, level: int) -> wire.FanState:
+        """The fan to `level` per mille of its window (wire.FAN_QUERY: only ask), and the state the G474 answers. Any machine state: the fan is no safety device."""
+        return fan.ask(self.link, level)
 
     def esp_flash(self, image: bytes) -> dict:
         """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""

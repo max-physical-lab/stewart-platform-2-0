@@ -41,6 +41,11 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
   0x05 AUX     seq u16, body u8 length + ASCII (≤ AUX_TEXT)                                       -> REPLY
                A line for the ESP32-C3 on USART3 (firmware/g474/core/fw_aux.h): the G474 sends `$<body>*HH\r\n` without reading it, and
                answers ok once it is queued, or why not (no link, a body with `$`, `*` or a non-printable character, its buffer full).
+  0x06 FAN     seq u16, level u16 (per mille of the fan's run window, 0 off, 0xFFFF = only ask)                                 -> FANST
+               The cooling fan on PC7 (LR7843 low-side gate, 25 kHz PWM, TIM8 CH2; firmware/g474/core/fw_fan.c). The window (an 11-18 % duty, the fan does
+               nothing under 11 % and saturates near 18 %) and the start-up kick (a start from off to under 16 % runs 16 % for 1 s first) are the
+               firmware's: this frame says only where in the window. A level above 1000 (and not 0xFFFF) is answered by a REPLY ok=0 and changes nothing.
+               The fan is no safety device: any machine state takes it, a reset leaves it off.
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable; bit 1 the G474 runs the drive
                heartbeat, and then bit 2 + i = leg i's drive is back; see below),
@@ -59,9 +64,14 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                ack: the seq of the last POWER, CONFIG or ORIGIN it processed (answered or refused). They are the host's proof
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
                G474 (USB receive hung) whatever its STATUS otherwise says. The fixed fields come first, the text last.
-  0x82 REPLY   seq u16 (of the POWER, CONFIG or ORIGIN), ok u8, text u8 length + UTF-8 (a refusal's reason)
+  0x82 REPLY   seq u16 (of the POWER, CONFIG, ORIGIN, AUX or a refused FAN), ok u8, text u8 length + UTF-8 (a refusal's reason)
   0x84 AUXLINE seq u16, body u8 length + ASCII: a good line from the ESP32-C3 that is not its `ESP,` heartbeat (checksum checked,
                `$` and `*HH` cut). seq counts these lines on the G474: a gap is one the USB could not take.
+  0x85 FANST   seq u16 (of the FAN), level u16, pm u16 (the duty that level is, per mille of the period), duty u16 (the duty on the pin now: the
+               kick's while it runs), kick u8. HEALTH carries the same fields as its last tail (level, pm, duty, kick; no seq): a firmware that has
+               the fan sends it and an older one does not (HealthMsg.fan: None), which is how the host knows the capability. HEALTH is read by length
+               (each older layout still decodes, with None for what it lacks), so a host from before the fan drops a fan firmware's HEALTH as `bad`, as it
+               did when each earlier tail came: host and firmware are shipped together.
 STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
 tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
@@ -76,6 +86,7 @@ import struct
 
 import numpy as np
 
+from . import wirefan
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS,
@@ -101,6 +112,8 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     T_ORIGIN,
     T_AUX,
     T_AUXLINE,
+    T_FAN,
+    T_FANST,
     T_POWER,
     T_REPLY,
     T_STATUS,
@@ -109,6 +122,10 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     AuxCmd,
     AuxLine,
     ConfigCmd,
+    FAN_LEVEL_MAX,
+    FAN_QUERY,
+    FanCmd,
+    FanState,
     HealthMsg,
     OriginCmd,
     PowerCmd,
@@ -184,6 +201,8 @@ def _encode(msg) -> bytes:
         return _encode_reply(msg)
     if isinstance(msg, (AuxCmd, AuxLine)):
         return _encode_aux(msg)
+    if isinstance(msg, FanCmd | FanState):
+        return wirefan.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -209,6 +228,8 @@ def _encode_health(msg: HealthMsg) -> bytes:
             body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
             if msg.aux is not None:
                 body += _HEALTH_AUX.pack(*msg.aux)
+                if msg.fan is not None:
+                    body += wirefan.tail(msg.fan)
     return frame(T_HEALTH, body)
 
 
@@ -351,12 +372,14 @@ def _decode_health(p: bytes) -> HealthMsg:
     base = _HEALTH.size
     tail_reset = base + _HEALTH_RESET.size
     tail_turns = tail_reset + _HEALTH_TURNS.size
-    if len(p) not in (base, tail_reset, tail_turns, tail_turns + _HEALTH_AUX.size):
+    tail_aux = tail_turns + _HEALTH_AUX.size
+    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_aux + wirefan.TAIL.size):
         raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms, + turns; each read with None for what it lacks)
     v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
     reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
     tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
-    aux = _HEALTH_AUX.unpack(p[tail_turns:]) if len(p) > tail_turns else None
+    aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
+    fan = wirefan.decode_tail(p[tail_aux:]) if len(p) > tail_aux else None
     if reset is not None and reset >= len(RESETS):
         raise WireError("health: reset cause out of range")
     f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
@@ -379,6 +402,7 @@ def _decode_health(p: bytes) -> HealthMsg:
         None if tail is None else tail[:6],
         None if tail is None else tail[6],
         aux,
+        fan,
     )
 
 
@@ -415,6 +439,8 @@ _DECODERS = {
     T_REPLY: _decode_reply,
     T_AUX: lambda p: _decode_aux(p, AuxCmd),
     T_AUXLINE: lambda p: _decode_aux(p, AuxLine),
+    T_FAN: wirefan.decode_cmd,
+    T_FANST: wirefan.decode_state,
 }
 
 

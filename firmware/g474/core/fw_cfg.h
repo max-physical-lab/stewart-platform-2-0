@@ -99,6 +99,15 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * a drive that answers is "back" (STATUS flags, fw_wire.h): the one place a drive coming back is detected. The host acts on that report and no longer asks by rebooting */
 #define FW_PING_PERIOD 0.5
 #define FW_BACK_WINDOW (FW_PING_PERIOD + FW_NO_REPLY + 0.05) /* s a heard drive stays back: a ping every FW_PING_PERIOD, its answer within FW_NO_REPLY (a drive that went away again is dropped within it) */
+/* the cooling fan (fw_fan.c; the DRG ST-10's PC7 -> the LR7843 low-side MOSFET gate, gate high = fan on, 25 kHz PWM: board.h BOARD_FAN_*). Its measured run window
+ * (operator, 2026-11-14, commit 2937c4f0a: "Mapped 11-18 %"): under 11 % duty it does nothing and it saturates near 18 %; below ~15 % it only holds a speed it was
+ * first spun above. So the wire's level (0-FW_FAN_LEVEL_MAX, per mille of the window) is 0 = off and anything above it FW_FAN_PM_LO..FW_FAN_PM_HI per mille of
+ * the period, and a start from off to a duty under FW_FAN_KICK_PM runs FW_FAN_KICK_PM for FW_FAN_KICK_S first. The fan is no safety device: nothing here looks at the machine's state */
+#define FW_FAN_LEVEL_MAX 1000 /* the wire's level: 1000 = the top of the window */
+#define FW_FAN_PM_LO 110      /* duty per mille at the smallest level above 0 */
+#define FW_FAN_PM_HI 180      /* duty per mille at level FW_FAN_LEVEL_MAX */
+#define FW_FAN_KICK_PM 160
+#define FW_FAN_KICK_S 1.0
 /* the power commands */
 #define FW_RELEASE_AFTER 0.01
 #define FW_RECHECK 0.01

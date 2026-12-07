@@ -103,3 +103,95 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     from ident import tap
 
     assert tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO  # the tap's count scale reads the host's ratio
+
+
+# ---- the cooling fan on PC7 (core/fw_fan.c, src/hal_fan.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
+SRC = CORE.parent / "src"
+BOARD = CORE.parent / "include" / "board.h"
+
+
+def _src(name: str) -> str:
+    return strip_c((SRC / name).read_text())
+
+
+def test_the_fans_window_and_kick_are_the_measured_ones():
+    """The operator's 2026-11-14 measurement (commit 2937c4f0a): it runs on 11-18 % duty, and a start under 16 % kicks at 16 % for 1 s."""
+    assert (const("FAN_PM_LO"), const("FAN_PM_HI"), const("FAN_KICK_PM"), const("FAN_KICK_S"), const("FAN_LEVEL_MAX")) == (110, 180, 160, 1.0, 1000)
+    assert wiremsg.FAN_LEVEL_MAX == const("FAN_LEVEL_MAX")
+
+
+def test_the_fan_is_pc7_on_tim8_ch2_at_25_khz_and_no_other_part_has_that_pin_or_timer():
+    """DS12288 Rev 6 Table 13, row PC7: AF2 TIM3_CH2, AF4 TIM8_CH2. TIM3 is the FDCAN timestamp counter (a 25 kHz period would wrap it every 40 us), so the fan is TIM8."""
+    board = strip_c(BOARD.read_text())
+    defs = dict(re.findall(r"#define (BOARD_FAN_\w+)\s+(.+)", board))
+    assert (defs["BOARD_FAN_PORT"], defs["BOARD_FAN_PIN"], defs["BOARD_FAN_AF"], defs["BOARD_FAN_TIM"]) == ("GPIOC", "GPIO_PIN_7", "GPIO_AF4_TIM8", "TIM8")
+    sysclk, hz = (int(re.findall(rf"#define {n}\s+(\d+)", board)[0]) for n in ("BOARD_SYSCLK_HZ", "BOARD_FAN_PWM_HZ"))
+    assert hz == 25000 and sysclk % hz == 0 and sysclk // hz - 1 <= 0xFFFF  # an exact period, which TIM8's 16-bit ARR holds
+    for f in sorted(SRC.glob("*.[ch]")) + [BOARD]:  # nobody else names the pin or the timer
+        code = strip_c(f.read_text())
+        if f.name != "hal_fan.c" and f != BOARD:
+            assert not re.search(r"\bTIM8\b|GPIO_PIN_7\b|BOARD_FAN", code), f"{f.name} touches the fan's pin or timer"
+    assert len(re.findall(r"GPIO_PIN_7\b", board)) == 1 and not re.search(r"\bTIM8\b", board.replace("BOARD_FAN_TIM TIM8", ""))
+
+
+def test_the_fan_driver_never_names_tim2_or_tim3_and_the_timestamp_counter_is_as_it_was():
+    """TIM2 is the core's clock and TIM3 counts the same ticks as a free-running 16-bit counter that the FDCAN stamps frames with (hal_ts_to_s reads it): the fan driver has no
+    reference to either, and the lines that set TIM3 up are the ones that were (test/ut_fan_hal.c runs the driver against mock registers and checks both blocks byte for byte)."""
+    fan = _src("hal_fan.c")
+    assert not re.search(r"\bTIM[23]\b", fan)  # (comments are stripped: they say why)
+    time = _src("hal_time.c")
+    for line in ("TIM3->PSC = psc;", "TIM3->ARR = 0xFFFFU;", "TIM3->EGR = TIM_EGR_UG;", "TIM3->CR1 |= TIM_CR1_CEN;", "__HAL_RCC_TIM3_CLK_ENABLE();"):
+        assert line in time, f"hal_time.c lost {line}: TIM3's timestamp setup changed"
+    can = _src("hal_can.c")
+    assert "HAL_FDCAN_ConfigTimestampCounter(h, FDCAN_TIMESTAMP_PRESC_1)" in can and "HAL_FDCAN_EnableTimestampCounter(h, FDCAN_TIMESTAMP_EXTERNAL)" in can
+    for f in sorted(SRC.glob("*.c")):  # and no other file writes a TIM3 register
+        if f.name != "hal_time.c":
+            assert not re.search(r"\bTIM3->", _src(f.name)), f"{f.name} writes TIM3"
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _c_item(code: str, head: str) -> str:
+    """The text of the C item that starts with `head` (a one-line #define / static const, or a function through its closing brace at column 0), white space collapsed."""
+    start = code.index(head)
+    if head.endswith("{"):
+        end = code.find("\n}\n", start)
+        end = len(code) if end < 0 else end + 2
+    else:
+        end = code.index("\n", start)
+    return _norm(code[start:end])
+
+
+_DFU_ITEMS = (  # (head, sha256 of its comment-free, white-space-collapsed text), as they were before the fan: USB `DFU!` is the way back after a flash, so none may drift
+    ("#define DFU_MAGIC", "7401557aebfb5c27ad27d0da226293ab54a93d471af3dee7baea111fc087fa8b"),
+    ("static const char DFU_WORD[]", "73215f7dbc1cdf7b002b8d02d52f1538825a0b72d4808c346b0b7ef6d85f6beb"),
+    ("void dfu_if_asked(void) {", "738bc90cc7a79bc7d8f2bd1296358bda98978c8c356a0352389b1dc9477e2703"),
+    ("static void watch_dfu(uint8_t c) {", "e23b22d8639fd9c99b6e83ce89c2fa2c5288b9d77e9e8e46f8fa153e7d4f250a"),
+    ("static void dfu_watch(const uint8_t *p, size_t n) {", "a4d2664c982cc55e48e76e997dd735f55b84e026738fba9310162e800427d571"),
+)
+
+
+def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
+    """`DFU!\\n` on the link (while off, faulted or booting) -> a magic in TAMP BKP0R -> a system reset -> main() jumps into the ROM before anything else runs (the watchdog and the fan's
+    timer included: a reset has cleared TIM8, so PC7 floats there as it did before the fan moved here). It is how an image is flashed remotely and how a bad one is replaced, so its
+    words, magic, state gate, jump and place in main() are pinned by hash; changing one is a decision to make on purpose (then update the hash here)."""
+    import hashlib
+
+    link = strip_c((SRC / "usb_link.c").read_text())
+    for head, want in _DFU_ITEMS:
+        assert hashlib.sha256(_c_item(link, head).encode()).hexdigest() == want, f"usb_link.c: {head} changed: the DFU! path is pinned"
+    main = strip_c((SRC / "main.c").read_text())
+    body = _c_item(main, "int main(void) {")
+    assert body.startswith("int main(void) { SCB->VTOR = FLASH_BASE; dfu_if_asked(); HAL_Init();")  # the first statements, as before
+    assert (
+        body.index("dfu_if_asked();") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
+    )  # the ROM jump is before the clocks, the fan after them
+    flash = _norm((CORE.parent / "flash.sh").read_text())
+    assert (
+        "printf 'DFU!\\n' > \"$port\"" in flash and "0483:df11" in flash and "-a 0 -s 0x08000000:leave" in flash
+    )  # the host's side: the word, and the ROM's DFU id
+    for name in ("hal_fan.c", "fw_fan.c"):  # the fan's files have no part in the reset or the jump
+        code = strip_c(((SRC if name.startswith("hal") else CORE) / name).read_text())
+        assert not re.search(r"BKP0R|TAMP|DFU|NVIC_SystemReset|SYSCFG|0x1FFF0000", code), f"{name} touches the DFU path"

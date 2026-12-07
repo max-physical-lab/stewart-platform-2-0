@@ -15,8 +15,6 @@
 //   imu <hz>       a stream of those lines to the link (0 stops; at most 1000)
 //   imu cfg <a> <g> <dlpf>  ranges ±2/4/8/16 g (a 0-3: 16384 >> a counts/g), ±250/500/1000/2000 dps (g 0-3: 131 >> g counts/dps), filter 0-6
 //   imu id         its WHO_AM_I        i2c scan   the addresses that acknowledge
-//   fan            `fan pm=<target> duty=<now> kick=<0|1>`: the cooling fan's MOSFET gate (src/fan.h)
-//   fan <pm>       the same after setting the gate's duty, per mille (0 off, 1000 always on; a start under 16 % kicks first: src/fanline.h)
 //   ota begin <size> <md5> · D<off><base64> · ota end · ota abort · ota confirm · ota status   a firmware update (src/ota.h)
 // Anything else is answered `? <line>`. The USB also gets a report once a second, with tx_bytes: a link test reads the offered load beside
 // what the G474 counts (HEALTH aux).
@@ -24,7 +22,6 @@
 
 #include <esp_timer.h>
 
-#include "fan.h"
 #include "imu.h"
 #include "ota.h"
 
@@ -65,7 +62,7 @@ static void command(const char *c, bool from_link, char *out, size_t cap) {
                  (unsigned long)g474_seq);
         return;
     }
-    if (imu_command(c, out, cap) || ota_command(c, out, cap) || fan_command(c, millis(), out, cap)) return;
+    if (imu_command(c, out, cap) || ota_command(c, out, cap)) return;
     if (strcmp(c, "counts") == 0) {
         uint32_t n, skipped;
         imu_counts(&n, &skipped);
@@ -122,7 +119,6 @@ void setup() {
     Serial1.begin(baud, SERIAL_8N1, PIN_RX, PIN_TX);
     pinMode(PIN_LED, OUTPUT);
     digitalWrite(PIN_LED, HIGH);
-    fan_begin();  // (the gate low first: a reset never leaves the fan on)
     imu_begin();
     link_line("boot");  // the ESP's clock begins again: the host's map of it starts anew (host/machine/realesp.py Heard)
     enableLoopWDT();  // a loop stuck 5 s resets (and an image on probation then rolls back: src/ota.h)
@@ -167,7 +163,6 @@ void loop() {
             cmd[cmd_n++] = c;
         }
     }
-    fan_poll(now);
     char imu[BODY + 1];
     if (!ota_busy() && imu_poll(us, imu, sizeof imu) && !link_line(imu)) drop_imu++;  // (a sample with no room is dropped, and counted: counts)
     if (reboot_at && (int32_t)(now - reboot_at) >= 0) {

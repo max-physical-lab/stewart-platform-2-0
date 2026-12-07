@@ -30,7 +30,7 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   // role=gui: a person's page (host/session/leasing.py: with this server's own Origin, which a browser sends, it may take the lease)
   const query = '?progress=1&role=gui';
   // the types a verb answers to this page only (their own function: onMessage's chain stays under the complexity limit):
-  // a routines verb's answer (web/control/script/main.js; the Playground gives no hook), the cooling fan's state as the ESP32-C3 answered it (panels/fan.js)
+  // a routines verb's answer (web/control/script/main.js; the Playground gives no hook), the cooling fan's state as the G474 answered it (panels/fan.js)
   const toThisPage = (m) => { if (m.type === 'routines') onRoutines(m); else if (m.type === 'fan') onFan(m); };
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
   let pacer = null; // the line's playout (hwc makes it through `playout` below): retarget drops what it holds

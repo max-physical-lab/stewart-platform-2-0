@@ -3,12 +3,13 @@ per message type (tests/fixtures/wire_frames.json: a C firmware tests against th
 
 import json
 import math
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from host.link import wire
+from host.link import wire, wirefan
 from host.link.wiremsg import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
@@ -55,6 +56,8 @@ _PLAIN = {  # the types whose fields are their constructor's arguments, near eno
     "origin": lambda f: wire.OriginCmd(f["seq"], tuple(f["turns"])),
     "aux": lambda f: wire.AuxCmd(f["seq"], f["text"]),
     "auxline": lambda f: wire.AuxLine(f["seq"], f["text"]),
+    "fan": lambda f: wire.FanCmd(f["seq"], f["level"]),
+    "fanstate": lambda f: wire.FanState(f["level"], f["pm"], f["duty"], f["kick"], f["seq"]),
 }
 
 
@@ -86,6 +89,7 @@ def _msg(f: dict):
             tuple(f["turns"]),
             f["turns_crc"],
             tuple(f["aux"]),
+            wire.FanState(**f["fan"]) if "fan" in f else None,
         )
     st = Status(
         np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]),
@@ -112,11 +116,23 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
     if case["fields"]["type"] == "status":
         assert got.status.state == case["fields"]["state"] and got.seq == case["fields"]["seq"]
         assert (got.tgt, got.ack, got.qok) == (case["fields"]["tgt"], case["fields"]["ack"], case["fields"]["qok"])
-    assert {c["fields"]["type"] for c in GOLD["frames"]} == {"target", "power", "config", "origin", "reply", "status", "health", "aux", "auxline"}
+    assert {c["fields"]["type"] for c in GOLD["frames"]} == {
+        "target",
+        "power",
+        "config",
+        "origin",
+        "reply",
+        "status",
+        "health",
+        "aux",
+        "auxline",
+        "fan",
+        "fanstate",
+    }
 
 
-def _golden(kind: str) -> tuple[dict, bytes]:
-    (case,) = [c for c in GOLD["frames"] if c["fields"]["type"] == kind]
+def _golden(name: str) -> tuple[dict, bytes]:
+    (case,) = [c for c in GOLD["frames"] if c["name"] == name]
     return case["fields"], bytes.fromhex(case["hex"])
 
 
@@ -128,6 +144,42 @@ def test_health_decodes_field_by_field_to_the_golden_fields():
     assert {k: getattr(m, k) for k in scalars} == {k: f[k] for k in scalars}
     tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns", "aux")
     assert {k: getattr(m, k) for k in tuples} == {k: tuple(f[k]) for k in tuples}
+    assert m.fan == wire.FanState(**f["fan"]) and m.fan.kick is True
+
+
+def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_the_only_difference():
+    f, raw = _golden("health_prefan")
+    (m,) = wire.Decoder().feed(raw)
+    assert m.fan is None and "fan" not in f and m.aux == tuple(f["aux"])  # (the capability is the tail: this board has none)
+    _, full = _golden("health")
+    (mf,) = wire.Decoder().feed(full)
+    assert (
+        replace(mf, fan=None) == m and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size
+    )  # (additive: the same fields, 7 bytes more)
+
+
+def test_the_fan_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would():
+    f, raw = _golden("fan")
+    (m,) = wire.Decoder().feed(raw)
+    assert (m.seq, m.level) == (f["seq"], f["level"])
+    (q,) = wire.Decoder().feed(_golden("fan_query")[1])
+    assert q.level == wire.FAN_QUERY
+    (st,) = wire.Decoder().feed(_golden("fanstate")[1])
+    assert (st.seq, st.level, st.pm, st.duty, st.kick) == (13, 500, 145, 160, True)
+    for bad in (
+        wire.FanCmd(1, 1001),
+        wire.FanCmd(1, 65534),
+        wire.FanState(1001, 0, 0, False),
+        wire.FanState(0, 1001, 0, False),
+        wire.FanState(0, 0, 1001, False),
+    ):
+        with pytest.raises(wire.WireError):
+            wire.encode(bad)
+    for body in (b"\x01\x00\xe9\x03", b"\x01\x00\xfe\xff", b"\x01\x00\x00"):  # a level 1001, 65534, a short body: not frames
+        dec = wire.Decoder()
+        assert dec.feed(wire.frame(wire.T_FAN, body)) == [] and dec.bad == 1
+    dec = wire.Decoder()
+    assert dec.feed(wire.frame(wire.T_FANST, b"\x01\x00" + bytes([0, 0, 0, 0, 0, 0, 2]))) == [] and dec.bad == 1  # kick 2
 
 
 def test_origin_decodes_field_by_field_to_the_golden_fields():

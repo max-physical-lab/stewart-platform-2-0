@@ -49,6 +49,10 @@ void hal_aux_init(void);
 void hal_aux_drain(double now); /* core level: the bytes and errors since the last drain into fw_app_aux_rx */
 bool hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write: into a 512-byte transmit ring, false when it has no room */
 
+/* the cooling fan (hal_fan.c): the gate low first, then TIM8 CH2 PWM; the core gives it the duty per mille (fw_app_port.fan_pwm) */
+void hal_fan_init(void);
+void hal_fan_pwm(void *ctx, int pm);
+
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);
 bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable);
