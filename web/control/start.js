@@ -46,6 +46,7 @@ export async function start(build) {
     onRecorded: (r) => ui?.recorded(r),
     onRuns: (m) => ui?.runs(m),
     onJobStopped: (m) => ui?.event(m),
+    onFan: (m) => ui?.fan(m),
     onRefused: (r) => ui?.refused(r),
     onError: (e) => { // a fatal one closes the line: a new session on reconnect
       if (ui) ui.error(e);

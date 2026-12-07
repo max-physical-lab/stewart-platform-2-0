@@ -20,6 +20,7 @@ export const SNAPSHOT = {
   'drives': ['configure:function', 'update:function'],
   'gate': ['changed:function', 'facts:function', 'on:function', 'subscribers:function', 'why:function'],
   'follow': ['arg:function', 'hello:function', 'show:function', 'tail:object'],
+  'fan': ['forget:function', 'hello:function', 'refused:function', 'reply:function', 'status:object', 'win:object'],
   'feed': ['add:function', 'clear:function', 'hist:object', 'onSpan:function', 'push:function', 'redraw:function', 'remove:function', 'setSpan:function', 'span:function'],
   'ghost': ['place:function', 'show:function', 'shown:function', 'visible:function'],
   'hubs': ['paint:function', 'root:object'],
@@ -57,7 +58,7 @@ export const SNAPSHOT = {
 // the test reads its object through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
 export const NOT_WINDOWS = ['deep', 'F', 'P', 'h', 'modes', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
-export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'event', 'error', 'down', 'linkUp'];
+export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'fan', 'event', 'error', 'down', 'linkUp'];
 
 // ---- build()'s units in source order: a plain unit's calls, a bus.add unit's stages and each stage's calls ----
 export const UNITS = {
@@ -100,6 +101,7 @@ export const UNITS = {
     'recorderPanel',
     'playback.enter',
     'playback.exit',
+    'fanPanel',
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
@@ -236,6 +238,7 @@ export const UNITS = {
     'pose.failed',
     'move.escape',
     'disturbs.failed',
+    'fan.refused',
     'calib.refused',
     'calib.stopped',
     'recorder.refused',
@@ -297,6 +300,7 @@ export const UNITS = {
     'camPanel.hello',
     'bar.configure',
     'pause.hello',
+    'fan.hello',
     'store.setPower',
     'stateValue',
     'store.setHello',
@@ -402,6 +406,7 @@ export const UNITS = {
     'lease.forget',
     'power.forget',
     'recorder.forget',
+    'fan.forget',
     'clearStatus',
     'store.setLease',
   ],
@@ -425,6 +430,7 @@ export const UNITS = {
     'recorder.runs',
     'script.routines',
     'refusals.refused',
+    'fan.reply',
     'events',
     'now.alert',
     'built.restarted',

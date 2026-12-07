@@ -125,6 +125,7 @@ const ALLOW_TEXT = {
     { fn: 'open', lhs: 'meta.textContent', rhs: "`id ${id} · ${num(entry.volume / 1000, 2)} cm³`", why: 'a pick row\'s id and volume: data' },
     { fn: 'sync', lhs: 'isolate.textContent', rhs: "shown() === picked.mesh.userData.name ? 'Show all' : 'Isolate'", why: 'the isolate button\'s label (Isolate / Show all): a control label' },
   ],
+  'panels/fan.js': [{ fn: 'paint', lhs: 'put(mini)', rhs: "board == null ? '—' : board.pm > 0 ? 'on' : 'off'", why: 'the Fan card\'s head readout: the board\'s state word (on, off, or none yet), a data cell of the board\'s last answer' }],
   'pose.js': [{ fn: 'readout', lhs: 'put(mini)', rhs: "off ? `${off} ax${off > 1 ? 'es' : 'is'} off home` : 'home'", why: 'the Pose control\'s mini readout (the offset from home): a state word of the card' }],
   'power.js': [
     { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },

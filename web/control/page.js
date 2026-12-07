@@ -1,4 +1,4 @@
-// Size: 289 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 293 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -68,6 +68,7 @@ import { viewCube } from './viewcube.js';
 import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
+import { fanPanel } from './panels/fan.js';
 import { recorderPanel } from './panels/recorder.js';
 import { makePlayback } from './playback/index.js';
 import { hubTarget } from './hubtarget.js';
@@ -96,6 +97,7 @@ export function build(app, link, first) {
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
   const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
+  const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
   // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
@@ -175,6 +177,7 @@ export function build(app, link, first) {
     pitcher: { status: catcher.card.status, gate: () => catcher.card.lock(gate.why('sim.drop')), refused: (t, a) => catcher.failed(t, a) }, power: { status: power.status, gate: () => power.gate(gate.why('power.enable'), gate.why('power.release')), refused: (t) => power.failed(t) },
     target: { status: poseCtl.status, gate: () => { pose.lock(modeOf() === 'stream' ? gate.why('stream') : null); move.gate(gate.why('move')); if (slider(modeOf())) pose.hint(targetHint(modeOf(), sendWhy())); }, refused: (t, a, re) => (re === 'move' ? move.failed(t) : /script/.test(re) ? script.failed(t) : pose.failed(t)), cancel: () => move.escape() },
     disturb: { status: disturbs.status, gate: () => {}, refused: (t) => disturbs.failed(t) },
+    fan: { status: fan.status, gate: () => {}, refused: (t) => fan.refused(t) },
     calibrate: { status: calib.status, gate: () => {}, refused: (t) => calib.refused(t), event: (m) => calib.stopped(m) }, recorder: { status: now.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['collision', 'legs', 'drives', 'tracking', 'ball', 'camera', 'now', 'time'].map((id) => [id, { status: now.status, gate: () => {}, refused: (t) => (id === 'legs' ? legs.refused(t) : now.alert(t)) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on Now, the one path
   });
   const refusals = makeRefusals({ windows: W, fallback: (t) => now.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on Now too
@@ -191,7 +194,7 @@ export function build(app, link, first) {
   // the next host's, and no window keeps a status line (a refusal, a thrown ValueError) from the old session (#245, #241). Each hello
   // then sets the lease and the power from its own message (the bus's lease and power steps), and the forget step clears the rest.
   const clearStatus = () => { for (const w of W.values()) w.status.clear(); script.forget(); };
-  const forgetHost = () => { playback?.exit(); lease.forget(); power.forget(); recorder.forget(); clearStatus(); store.setLease(null); }; // (a recording is one hub's: it ends with the line)
+  const forgetHost = () => { playback?.exit(); lease.forget(); power.forget(); recorder.forget(); fan.forget(); clearStatus(); store.setLease(null); }; // (a recording is one hub's: it ends with the line)
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
@@ -207,7 +210,7 @@ export function build(app, link, first) {
     tabs: { hello: (m) => desk.tabs.offer({ pitcher: has(m, 'sim', 'drop'), disturb: m.sim?.disturb, legs: m.machineInfo?.rig === 'crank-level' }) }, // Components
     forget: { hello: () => { built.forget(); refusals.forget(); inflight.clear(); now.alert(''); clearStatus(); } }, // a stopped session's alarm ends with the new one
     stage: { hello: (m) => { pose.home(m.home, m.space); timeline.home(m.home); timeline.limits(m.crank ?? null, m.restDeg ?? 0); legs.hello(m); } },
-    'sim-windows': { hello: (m) => { catcher.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); camPanel.hello(m.kind); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); } },
+    'sim-windows': { hello: (m) => { catcher.hello(m); calib.hello(m); disturbs.hello(m); drives.configure(m); camPanel.hello(m.kind); bar.configure(m.sim ?? null, m.kind); pause.hello(m.sim ?? null); fan.hello(); } },
     gate: { // the power as the host says it is before the first frame; then the gate, the ball, the mode
       hello: (m) => {
         store.setPower(stateValue(m.power)); store.setHello(m); // a session is a change: the locks follow (the gate's subscriber)
@@ -278,6 +281,7 @@ export function build(app, link, first) {
     recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(); }, // every page: the file is written
     runs: (m) => { recorder.runs(m); script.routines(m.routines); }, // the recorded runs' catalogue, and the saved routines the Script card picks from
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
+    fan: (m) => fan.reply(m), // the cooling fan's state as the ESP32-C3 answered this page (panels/fan.js)
     event: (m) => events(m), // a host event with no command behind it (the registry routes it: job_stopped)
     error(e) { // the session's or the world's: every page
       now.alert(e.fatal ? `${e.message} — a new session on reconnect` : e.message, !!e.fatal);

@@ -27,7 +27,7 @@ test('every registry window is bound on the page, in registry order, with gate, 
 });
 
 test('the desk\'s windows are the ones the page puts on the desk: each has its desk window (the registry names no other)', () => {
-  for (const id of ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'drives', 'tracking', 'ball', 'camera', 'calibrate', 'recorder', 'now', 'time']) {
+  for (const id of ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'fan', 'drives', 'tracking', 'ball', 'camera', 'calibrate', 'recorder', 'now', 'time']) {
     assert.ok(WINDOW_IDS.includes(id), `${id} is a registry window`);
   }
   assert.ok(WINDOW_IDS.includes('console'), 'the top bar is a window too (it owns the modes, the lease and the rate)');
@@ -114,6 +114,7 @@ const sinkOf = (owner, row, m) => {
     case 'calibrate': return [call('calib', 'refused', m)];
     case 'legs': return [call('legs', 'refused', m)]; // pause and resume: the legs card's own line
     case 'recorder': return [call('recorder', 'refused', m)]; // rec and runs: the Recorder window's own line
+    case 'fan': return [call('fan', 'refused', m)]; // fan.set and fan.get: the Fan card's own line
     default: throw new Error(`no sink for owner ${owner}`);
   }
 };
@@ -121,7 +122,7 @@ const sinkOf = (owner, row, m) => {
 test('every verb row\'s refusal reaches its owner: the exact owner, and the exact obj.method(args) the owner calls (spied on the page)', () => {
   const log = [];
   const SPIES = [['bar', 'say'], ['pause', 'failed'], ['now', 'alert'], ['move', 'failed'], ['script', 'failed'], ['pose', 'failed'],
-    ['catcher', 'failed'], ['calib', 'refused'], ['legs', 'refused'], ['recorder', 'refused'], ['power', 'failed'], ['disturbs', 'failed']];
+    ['catcher', 'failed'], ['calib', 'refused'], ['legs', 'refused'], ['recorder', 'refused'], ['fan', 'refused'], ['power', 'failed'], ['disturbs', 'failed']];
   const undo = SPIES.map(([obj, method]) => {
     const o = win[obj], orig = o[method];
     o[method] = (...a) => { log.push(`${obj}.${method}(${a.map((x) => JSON.stringify(x)).join(', ')})`); };
@@ -166,7 +167,7 @@ const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows 
 import { PLAN } from '../web/control/plan.js';
 
 test('the desk\'s columns, bottom fill and narrow view are the plan (derived from the registry\'s columns)', () => {
-  assert.deepEqual(PLAN.left, ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs']);
+  assert.deepEqual(PLAN.left, ['power', 'target', 'collision', 'pitcher', 'disturb', 'legs', 'fan']);
   assert.deepEqual(PLAN.right, ['drives', 'tracking', 'ball', 'camera', 'calibrate', 'recorder']);
   assert.deepEqual(PLAN.bottom, ['now', 'time']);
   assert.equal(PLAN.fill, 'time');
@@ -206,7 +207,7 @@ test('a change of the gate\'s facts calls every window\'s gate, in the registry 
 
 // the component menu before it was derived from the registry (library.js GROUPS and DEFAULT): the snapshot the derivation keeps
 const OLD_GROUPS = {
-  Control: ['power', 'target', 'pitcher', 'disturb', 'legs'],
+  Control: ['power', 'target', 'pitcher', 'disturb', 'legs', 'fan'],
   Calibration: ['calibrate', 'collision'],
   Monitor: ['now', 'time', 'drives', 'tracking', 'ball', 'camera', 'recorder'],
 };

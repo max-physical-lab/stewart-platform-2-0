@@ -32,6 +32,7 @@ const NULL_OK = {
   'disturb/guia.js sim.disturb': 'the action row: tag(el(…, grid.root), …), each tile\'s word is ACTIONS (see the Disturb test below)',
   'disturb/guia.js sim.stream': 'the action grid: tag(grid.root, …), each tile\'s word is ACTIONS (see the Disturb test below)',
   'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
+  'panels/fan.js fan.set': 'the Fan switch: tag(sw.root, …), its word is the kit toggle\'s (Fan)',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
   'power.js power.reboot': 'the reboot cells: tag(el(…), …), its words are the cells\' own',
 };

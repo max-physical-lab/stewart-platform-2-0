@@ -125,10 +125,11 @@ const verbOfBound = (first) => {
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'calibrate/wiring.js': 1,
-  'console/rate.js': 1, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/fan.js': 3, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
+  'panels/fan.js::fan.set': 'the Fan card\'s level slider: its range is the kit slider\'s (no tag of its own); its release sends fan.set, as the switch (tagged fan.set) does',
   'calibrate/legs.js::calrun.current': 'the legs card\'s current button: its builder sends calrun.current (legs.js one sender)',
   'calibrate/legs.js::calrun.zero.apply': 'the legs card\'s zero button: its builder sends calrun.zero.apply',
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
@@ -151,6 +152,7 @@ const EXEMPT = {
   'script/compileloop.js::fire::routines.compile': 'a compile is a read of the host\'s planner (lease free, paused ok, nothing driven): it is asked at each pause in editing, and its answer is the form\'s verdict; Save and Run are the gated commands',
   'lease.js::renew::claim': 'the lease renewal on the page\'s own clock while it drives: never gated (the lease is what the gate reads)',
   'page.js::sim::?': 'the simulated world\'s one sender (sim(action, values)): each sim control is bound or gated where it is built (pause.js, catch, disturb)',
+  'panels/fan.js::ask::?': 'the Fan card\'s one sender (ask): the switch and the level slider (fan.set) and Read (fan.get) are bindLock\'d where built (panels/fan.js)',
   'panels/legs.js::attempt::?': 'legsPanel\'s one sender (attempt): arrive, roundtrip, move all, pause and resume are bound where built (panels/legs.js bindLock)',
   'power.js::act::?': 'the power card\'s one sender (act): Enable, Clear, Release and Reboot are locked in paint() from the gate (gate.why in paint)',
   'scriptcard.js::stop::stopScript': 'Stop\'s callback: stopBtn is bindLock\'d with its verb (stopScript, a stop: never locked, DV8)',
@@ -185,7 +187,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 32);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 35);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {
