@@ -244,7 +244,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         plant = s.ready()[0]
         meter = Meter(tr, plant.home, plate_radius_mm(plant))
         if rec is not None:
-            rec.attach(h, s.machine, s.runner)
+            rec.attach(h, s.machine, s.runner, camera=realrecord.camera_of(live))
         try:  # (until live.recording holds it, nothing else would detach it: a step that fails here undoes the attach)
             hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
             live.trial, live.meter = tr, meter

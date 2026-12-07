@@ -459,7 +459,7 @@ class RealLive:
                     raise ValueError("not run: the machine moved while it was certified")
             realmodes.refuse_second_tap(self, recording)
             if recording is not None:
-                recording.attach(h, s.machine, s.runner)
+                recording.attach(h, s.machine, s.runner, camera=realrecord.camera_of(self))
             h.mode, self.started_by, self.recording = mode, page, recording
             if (
                 label is not None

@@ -45,7 +45,7 @@ def start(live, name: str | None, label: str | None) -> None:
             raise ValueError(f"rec start: the session recording {live.session_rec.name} is on")
         if live.recording is not None:
             raise ValueError(f"rec start: the recording {live.recording.name} of the run under way holds the tap: it ends with the run")
-        rec.attach(s.host, s.machine, s.runner, log=s.log)
+        rec.attach(s.host, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
         live.session_rec = rec
     s.log.add("rec_start", name=name)  # (the tap sees it: the tape's first event)
 

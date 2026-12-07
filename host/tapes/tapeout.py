@@ -42,7 +42,10 @@ SCRIPT_CHANNELS = {
         {"name": "read_q", "shape": [6], "unit": "rad", "frame": "crank (read, raw encoder)"},
     ],
     "event": {
-        "frame": "camera frame: t_ready, t_exp (sim only), px",
+        "frame": "camera frame: t_ready (host s it arrived), t_exp (the exposure: the simulated camera's true one; REAL's, arrival − τ, meta.camera.tau_s), px "
+        "(the board's corners at their ChArUco ids, NaN: unseen or not printed; one row: the ball; null: none seen), pose (the plate pose it carries, mm and deg, the host's frame: "
+        "REAL's the camera's own measurement through the judge, SIM's the twin's at the exposure; null: none), simulated (true: the simulated machine's, "
+        "pixels from the virtual camera, host/served/simcam.py; false: a real camera's) (#423; add-only: a tape from before has no `pose` or `simulated`)",
         "health": "one G474 HEALTH frame: t, core, leg",
         "sent": "one sent sample of the runner's log: t, q (rad)",
         "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
@@ -71,16 +74,19 @@ def _tick(run, i: int) -> dict:
 
 
 def _frames(run) -> Iterator[dict]:
-    truth = run.frame_truth_t
+    truth, poses = run.frame_truth_t, run.frame_pose
     for i, t in enumerate(run.frame_t):
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
+        pose = poses[i] if i < len(poses) else None
         yield {
             "kind": "event",
             "type": "frame",
             "t_ready": json_safe(t),
             "t_exp": exp,
             "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)],
+            "pose": None if pose is None else _row(pose),
+            "simulated": bool(run.frame_simulated),
         }
 
 

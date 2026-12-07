@@ -71,7 +71,7 @@ def test_a_recorders_run_carries_the_machines_health_and_its_camera_truth_apart(
     rec.machine = Fw()  # pyright: ignore[reportAttributeAccessIssue]  # a stand-in with only has_firmware and health(), the run's HEALTH source
     z = np.zeros(6)
     rec.tick = [(t, z, z, z, 0.0, z) for t in (0.0, 0.004)]
-    rec.frames = [(0.001, None, 0.5)]
+    rec.frames = [(0.001, None, 0.5, None)]
     run = rec.run()
     assert run.health.present and run.health.t.tolist() == [0.002] and run.frame_truth_t.tolist() == [0.5]
     run.save(tmp_path / "rec.npz")  # (the saved file is what the bench reads)

@@ -10,13 +10,17 @@ from that tape by host/served/tape_export.py, the one builder of hwc.run/1 docum
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections.abc import Mapping, Sequence
 from typing import Any
 from pathlib import Path
 
+import numpy as np
+
 from core import paths
+from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog
@@ -40,11 +44,21 @@ EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway log
 AUX_MAX = 30_000  # the ESP's AUX lines one recording keeps (#423: the plate IMU at 200 Hz over the longest recording, 130 s, is 26,000; past it: aux_dropped)
 AUX_BYTES = 240  # bytes one kept `imu` line holds, a (t, seq, text) tuple and its list slot (its longest text, 60 chars: 223 B; firmware/esp32c3-link/src/imu.cpp; tests/test_record_aux.py); AUX_MAX: 7.2 MB. Another line may run to the AUX text's 224 chars (~390 B) but is rare (a range answer, a boot)
 # is held on top of TAP_BUDGET (the ticks' and the log's), so no recording's length limit moves for it
+CAM_MAX = 4_000  # camd's detections one recording keeps (#423): the longest recording, 130 s, at camd's MAX_FPS (15, vision/camd.py: the rate it detects at while watched) is
+# 1,950; twice that. Past it: camera_dropped. Held on top of TAP_BUDGET, as AUX_MAX is
+CAM_BYTES = 5_200  # bytes one kept detection holds: its (N_IDS, 2) pixel rows (4.6 kB, host/sense/marker.py pad), the pose and the tuple (measured 5,040, tests/test_camtape.py); CAM_MAX: 21 MB
 TEE_SKIP = frozenset(
     {"ticks"}
 )  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
+
+
+def camera_of(live):
+    """The hub's vision stream (host/camera/visionstream.py): where camd's detections reach the hub, and what a recording taps for its camera frames
+    (`ServedRecording.attach(camera=)`). None: the hub has no vision calibration."""
+    vc = live.vision
+    return None if vc is None else vc.stream
 
 
 def tape_path(name: str) -> Path:
@@ -77,6 +91,9 @@ class ServedRecording:
         self.aux: list[tuple[float, int, str]] = []  # the ESP's AUX lines as the link filed them (host s, seq, text: the plate IMU's raw samples,
         # its `imu cfg` answers, its boots), while tapped (`_aux`); written to the tape only (#423)
         self._heard = None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
+        self._stream, self._at = None, None  # the vision stream (host/camera/visionstream.py: where camd's detections reach the hub) this recording taps, while
+        # attached, and the link clock's monotonic -> link s (the runner's): camd's frames are on the host's monotonic clock, the tape's times are link s
+        self.cam_frames = 0  # camd's detections kept (`_cam`)
         self._runner, self._mark, self._log = None, None, None
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
@@ -111,10 +128,28 @@ class ServedRecording:
             else:
                 self.aux.append((now, m.seq, m.text))
 
-    def attach(self, host, machine, runner=None, log=None) -> None:
+    def _cam(self, d: dict) -> None:
+        """One camd detection (VisionStream.tap: the stream's thread, once the judge has placed it or not) as a camera frame of the run: the board's corners at
+        their ChArUco ids, the arrival and the exposure in link s (the runner's clock), and the plate pose the judge gave (None: not placed or a poor fit). It
+        goes into the Recorder's own frame list, so the tape writes it as the tick's frames are written (#423: no second reader of the camera, no second writer)."""
+        assert self._at is not None
+        ids = np.asarray(d["ids"], int)
+        t_ready, t_exp = float(self._at(d["mono"])), float(self._at(d["t_exp"]))
+        px = pad(ids, np.asarray(d["px"], float).reshape(-1, 2), N_IDS) if len(ids) else None
+        pose = None if d["pose"] is None else np.asarray(d["pose"], float)
+        with self._tee_lock:
+            if self.cam_frames >= CAM_MAX:
+                self.meta["camera_dropped"] = self.meta.get("camera_dropped", 0) + 1
+            else:
+                self.cam_frames += 1
+                self._tap.frame_seen(t_ready, px, t_exp, pose)
+
+    def attach(self, host, machine, runner=None, log=None, camera=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
-        kept too (a session recording: the modes, moves and power changes between the ticks)."""
+        kept too (a session recording: the modes, moves and power changes between the ticks). With `camera` (the hub's vision stream, `camera_of`) a REAL
+        machine's camd detections are kept as the run's camera frames (`meta.camera`); a simulated machine has none (its frames are the virtual camera's,
+        made when the tape is: host/served/simcam.py), and without a runner there is no link clock to put them on."""
         msg = machine.msg
         self.meta |= {
             "fw": None if msg is None else int(msg.fw),
@@ -136,6 +171,11 @@ class ServedRecording:
                     heard.cfg
                 )  # the IMU's ranges as the run begins (its last `ok imu` answer; None: none heard yet; a range set later is its own aux line)
                 self._heard, heard.tap = heard, self._aux
+            if camera is not None and runner is not None and not self.simulated():
+                if camera.tap is not None:  # (one recording at a time, as the AUX lines')
+                    raise RuntimeError("another recording holds the camera's detections")
+                self.meta["camera"] = {"source": "camd", "tau_s": camera.tau, "tau_sd_s": None if math.isnan(camera.tau_sd) else camera.tau_sd}
+                self._stream, self._at, camera.tap = camera, runner.clock.at_monotonic, self._cam
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
                 runner.sent_log = self.sent
@@ -154,6 +194,7 @@ class ServedRecording:
             if self._heard.tap == self._aux:  # (ours only)
                 self._heard.tap = None
             self._heard = None
+        self._untap_camera()
         if self._runner is not None:
             self._runner.sent_log, self._runner, self._mark = None, None, None
 
@@ -166,10 +207,20 @@ class ServedRecording:
             self._log.observer = None
         if self._heard is not None and self._heard.tap == self._aux:  # (ours only)
             self._heard.tap = None
+        self._untap_camera()
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
             self._runner.sent_log = None
             self.meta["loop"] = self._runner.since(self._mark)  # the loop over this run: lateness (ms), overruns, skipped, ticks
+
+    def _untap_camera(self) -> None:
+        if self._stream is not None and self._stream.tap == self._cam:  # (ours only)
+            self._stream.tap = None
+        self._stream = None
+
+    def simulated(self) -> bool:
+        """The machine is the simulated one (its spec `emu`: host/session/machsel.py; its camera frames are the virtual camera's, not camd's)."""
+        return str(self.meta.get("machine", "")).split(":")[0] == "emu"
 
     def run(self) -> RunLog:
         return self._tap.run()
@@ -201,7 +252,14 @@ def make(
     out_dir.mkdir(parents=True, exist_ok=True)
     # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
     # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
-    run_meta = json_safe({k: v for k, v in meta.items() if k not in TAPE_OWNED})
+    run_meta = {k: v for k, v in meta.items() if k not in TAPE_OWNED}
+    if (
+        str(meta.get("machine", "")).split(":")[0] == "emu"
+    ):  # a simulated machine: its camera frames are the virtual camera's, made here (host/served/simcam.py)
+        from host.served.simcam import virtual_frames  # lazy: its FK and camera model load in the worker
+
+        run, run_meta["camera"] = virtual_frames(run)
+    run_meta = json_safe(run_meta)
     hdr = tape.header(
         str(meta.get("kind", "script")),
         channels=SCRIPT_CHANNELS,

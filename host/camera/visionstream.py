@@ -65,6 +65,11 @@ class VisionStream:
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
+        self.tap: Callable[[dict], None] | None = (
+            None  # a recording's (host/served/realrecord.py ServedRecording): each detection as the camera saw it, in detection
+        )
+        # order, once it is judged: {seq, mono, t_exp (monotonic s), ids, px (raw, as camd gave them), pose (the judged plate pose, mm and deg; None: not
+        # placed or a poor fit), rms_px}. The one place the hub reads camd's detections: a recording takes them here, never from a reader of its own (#423)
         self.counts = {"detections": 0, "rows": 0, "gap": 0, "few": 0, "no_reads": 0, "dropped": 0, "errors": 0, "restarts": 0}
         self._worker = worker  # the judge child: its owner (VisionCal, or the session through realbuild) closes it, never this stream
         self._pending: deque[tuple[dict, Future | None]] = deque()  # (meta, the judge's future; None: already known not judged)
@@ -144,7 +149,17 @@ class VisionStream:
     def submit(self, d: dict) -> None:
         t_exp = d["mono"] - self.tau
         q, v = self.reads.at([t_exp])
-        meta = {"seq": d["seq"], "mono": d["mono"], "t_exp": t_exp, "at": d["wall"], "corners": len(d["ids"]), "q": q[0], "v": v[0]}
+        meta = {
+            "seq": d["seq"],
+            "mono": d["mono"],
+            "t_exp": t_exp,
+            "at": d["wall"],
+            "corners": len(d["ids"]),
+            "q": q[0],
+            "v": v[0],
+            "ids": d["ids"],
+            "px": d["px"],
+        }
         if len(self._pending) >= PENDING:
             self._pending.popleft()
             self.counts["dropped"] += 1
@@ -164,13 +179,29 @@ class VisionStream:
             meta, fut = self._pending.popleft()
             if fut is None:
                 self._emit(self._not_judged(meta, meta["why"]))
+                self._seen(meta, None)
                 continue
             try:
                 judged = fut.result()
             except Exception as e:  # noqa: BLE001 the judge failed (the model, the FK): the row says so
                 self._emit(self._not_judged(meta, f"{type(e).__name__}: {e}"))
+                self._seen(meta, None)
                 continue
             self._emit(self._row(meta, judged))
+            self._seen(meta, judged)
+
+    def _seen(self, meta: dict, judged: dict | None) -> None:
+        """The detection to the recording's tap (`tap`), after its row went out. A tap that raises is counted in `errors` and said in `error`: it never takes a row or the thread."""
+        tap = self.tap
+        if tap is None:
+            return
+        fit = None if judged is None else float(judged["rms_px"])
+        plate = None if judged is None or judged.get("plate") is None or fit is None or fit > TRUST_PX else judged["plate"]
+        try:
+            tap({"seq": meta["seq"], "mono": meta["mono"], "t_exp": meta["t_exp"], "ids": meta["ids"], "px": meta["px"], "pose": plate, "rms_px": fit})
+        except Exception as e:  # noqa: BLE001 a recording's fault, not the camera's: counted
+            self.counts["errors"] += 1
+            self.error = f"tap: {type(e).__name__}: {e}"
 
     def _not_judged(self, meta: dict, why: str) -> dict:
         return {

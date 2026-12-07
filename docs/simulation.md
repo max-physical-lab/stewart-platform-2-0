@@ -212,6 +212,23 @@ A = ∂q̈_crank/∂τ_crank（6×6，含 armature、平台、weld、接觸：�
 
 已知限制：球像取球心投影（實際擬合輪廓在視野邊緣偏 ~1 mm）；沒有動態模糊、曝光時間、滾動快門；延遲與像素雜訊待實測。
 
+### SIM 與 REAL 的相機欄位（錄製檔的 `frame` 事件，#423）
+
+兩台機器的 tape 用同一個事件、同樣的欄位（只加不改：`sp2.tape/1`、`hwc.run/1` 不變；沒有這些欄位的舊 tape 照讀）：`{type: frame, t_ready, t_exp, px, pose, simulated}`。`px` ＝ 棋盤角點在各自 ChArUco id 的像素（`(N_IDS, 2)`，看不到或沒印的是 null）；`pose` ＝ 這一幀帶的頂板姿態（mm、deg，主機座標）；`simulated` ＝ 是否為模擬機器的。讀它們只有一條路：`RunLog.from_tape` 的 `frame_t`／`frame_px`／`frame_pose`／`frame_simulated`（錄的也只有一條：`tapeout.write_run`）。
+
+| | REAL | SIM |
+|---|---|---|
+| 來源 | camd 的偵測，經主機唯一讀它的 `VisionStream`（`host/camera/visionstream.py`）；錄製在它的 `tap` 掛一個接收器（`ServedRecording._cam`），不另開讀取器 | 存檔時由 `host/served/simcam.py` 在 certify worker 補：不在 tick 上 |
+| `px` | camd 的原始角點像素 | 理想虛擬相機：孿生在曝光時刻的姿態，過視覺校正投影棋盤的印刷角點（無雜訊，取到 1e-4 px） |
+| `pose` | 判定子（`VisionWork.judge`）從像素給的頂板姿態；擬合 > `TRUST_PX` 或沒定出就是 null | 編碼器讀數（含 trim）在曝光時刻內插，過 SIM hub 驅動的那組腿（有 `identified.json` 用辨識腿，否則 CAD）的 FK |
+| `t_ready`／`t_exp` | 抵達與曝光（link s；曝光＝抵達 − τ，τ 在 `meta.camera.tau_s`） | 模擬相機的幀時間；曝光為真值 |
+| `simulated` | false | true |
+| `meta.camera` | `{source: camd, tau_s, tau_sd_s}`；超過 `CAM_MAX` 的幀計在 `meta.camera_dropped` | `{source: simulated, model: store \| cad, legs, frames, corners}` |
+
+虛擬相機的模型：校正檔有已接受的幾何辨識（`sense.board`）就用它的鏡頭（含畸變）、相機外參、棋盤的 map 與 place（`host/sense/board.py` `VisionBoard`）；沒有就用 CAD 的相機（rig 的針孔加兩片壓克力）與印刷的棋盤。帶球的幀保留球的像素（一列），只補 `pose`。SIM hub 要有相機規格（`SP2_CAMERA=emu`）才有幀；REAL 要 camd 在跑且 `VisionCal` 的 stream 在跑（hub 啟動就跑）。
+
+**已知缺口**（虛擬相機不是真相機）：沒有校正以外的鏡頭畸變（校正檔沒有的畸變項就沒有）、沒有動態模糊與曝光時間、沒有像素雜訊、沒有頂座對棋盤的遮擋、沒有 18–23 Hz 的頂板振動（孿生的頂板與模型一樣硬，#421）；`pose` 是編碼器的 FK，不含背隙以外的頂板柔度。REAL 的 `pose` 只有判定子放行的幀；camd 偵測率（≤ 15 Hz）遠低於 SIM 的 120 fps，兩邊逐幀比對要以 `t_exp` 對齊內插。
+
 ### 外部相機（頂板邊緣三顆，`plant/cameras.py`）
 
 三顆相機裝在移動頂板的邊緣、隨板動（世界位姿 = 曝光時刻真頂板 × 安裝；主機用它相信的頂板還原射線），每顆一條射線進 `plant/cameras.py` 的濾波器（`ray`，Joseph 更新，晚到的觀測倒回重放，不用未來資訊）。未模擬：時脈偏差、曝光時間與動態模糊、時間戳同步誤差（模組文件逐項列出）。
