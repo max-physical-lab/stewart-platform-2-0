@@ -107,6 +107,7 @@
 - `tag()`：動詞進 `data-verb`、控件進 `data-widget`，調色盤與拒絕路由各靠一個；對調或漏設，錯位不報錯。
 - 收合的狀態行用 `.collapsed`，不用 `hidden`／`display:none`：後者把播報節點移出無障礙樹。
 - 停止列（E-stop、Script Stop）永不鎖，不交給 `bindLock`（`web/control/gate/gate.js` `STOP_ROW`）。
+- 頁面規則換狀態底色，同一條規則也寫字色：層疊會把這條的底配到套件那條的字（Components 選單被選的列曾是白字配近白底）（[#](docs/pitfalls.md#fill-and-ink-together)）。
 
 **[運算](docs/pitfalls.md#compute-group)**
 - `lane.sh -m` 要用量到的 RSS（`/usr/bin/time -l`）不要猜：lane 收 max(宣告, 實測 RSS)，看門狗會 SIGSTOP 最新工作；放行時的「可用記憶體」看不到事後成長（[#](docs/pitfalls.md#lane-underdeclared)）。

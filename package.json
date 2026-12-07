@@ -26,7 +26,8 @@
     "lint": "uv run python tools/stages.py exec lint -- sh tools/lint.sh",
     "vendor:three": "sh tools/vendor-three.sh",
     "lint:all": "uv run python tools/stages.py exec lint-all -- sh tools/lint.sh --all",
-    "test:smoke": "node tests/browser/smoke.mjs"
+    "test:smoke": "node tests/browser/smoke.mjs",
+    "test:theme": "node tests/browser/themecheck.mjs"
   },
   "devDependencies": {
     "@types/three": "0.187.0",
