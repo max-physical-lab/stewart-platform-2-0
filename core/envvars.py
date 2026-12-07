@@ -119,5 +119,6 @@ REGISTRY: dict[str, str] = {
     "SP2_SWAP_PAGES": "swapouts per second that count as paging (default 256) (tools/plat.sh)",
     "SP2_TESTS_STATE": "path of the push gate's state (the commit covered, its failed test files, the C unit result): CI sets it, tools/test-changed.sh records it",
     "SP2_WAIT_S": "seconds sp2-host.sh waits for its tailnet address before it exits 75 (default 180)",
+    "SP2_WALK_THREADS": "most threads one routine certification walk runs (a positive integer; default the cores, never more than the cores idle now, unless a lane grant is set); a bad value raises (space/walkbatch.py, tools/walktime.py --threads)",
     "SP2_WORKERS": "worker processes a job may use; the lane grants the count (space/cores.py, tools/lane.sh)",
 }
