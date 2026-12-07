@@ -114,6 +114,7 @@ REGISTRY: dict[str, str] = {
     "SP2_SERVICE": "the service a server runs as: sim, real or camd; dev when started by hand (deploy/sp2-host.sh)",
     "SP2_STAGED": "set by tools/stages.py for a job already under a runner, so only one watcher runs",
     "SP2_STAGES_DIR": "tools/stages.py's stage root (default <checkout>/design/out/stages); tests/test_lane.py points it at its tmp dir (#320)",
+    "SP2_STAGE_MAX": "the furthest ladder stage a hub opens, S1 or S2; unset: no stage mode runs (deploy/sp2-host.sh -> host.server --stage-max, host/session/modegate.py)",
     "SP2_STATE_DIR": "the state root, an absolute path (default design/out) (core/paths.py; felix: ~/sp2-state)",
     "SP2_STOP_GRACE_S": "seconds sp2-host.sh waits after TERM before it KILLs its service (default 30; inside the plist's ExitTimeOut 60)",
     "SP2_SWAP_PAGES": "swapouts per second that count as paging (default 256) (tools/plat.sh)",

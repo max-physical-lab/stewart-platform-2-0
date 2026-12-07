@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/sp2-host.sh <sim|real|camd>: what every com.stewart2.<svc> plist runs (deploy/launchd/*.plist.in), from the service's
 # deploy directory (~/deploy/<svc> -> ~/deploy/sp2-<sha12>). One place for what a service needs before Python starts:
-#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_RIG; the only environment file), then
+#   1. its environment: ~/sp2-state/env/<svc>.env (SP2_MACHINE, SP2_CAMERA, SP2_STAGE_MAX, SP2_RIG; the only environment file), then
 #      SP2_STATE_DIR, SP2_SERVICE and SP2_ALLOW (deploy/endpoints.json `allow`). The SIM hub's state is ~/sp2-state/sim: its machine
 #      is another machine (the emulator's magnets, landing and turns), so its calibration, last pose, vision log, tapes and runs are
 #      its own (12-01: they were the real machine's, and a trim or Follow on SIM wrote the real machine's calibration JSON);
@@ -14,7 +14,7 @@
 #      lines begin in the error log and its pids). launchd's TERM/INT/HUP are passed on to it (the hub stops the drives
 #      and closes), and a stop this way is no crash; a child still running SP2_STOP_GRACE_S (30 s) later is killed (KILL), as is one that
 #      stops answering its probe (the liveness probe below: status 70, a crash). host.server <port> <ip> --machine M [--camera C: SP2_CAMERA, e.g. emu for the SIM
-#      hub's emulator] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
+#      hub's emulator] [--stage-max S: SP2_STAGE_MAX, the furthest ladder stage the hub opens (S1, S2); unset, no stage mode runs] (the rig: SP2_RIG in the environment, which host/session/machsel.py rig_kind reads; host.server has no --rig)
 #      [--log <links>/link-<utc>.jsonl: the real machine's only, the bench's record; an emulator's run is reproduced, not kept: an
 #      always-on SIM hub's raw wire at 800 Hz would only fill the disk]; camd: vision.camd --bind <ip> --port <port>.
 #      Exit status (docs/entrypoints.md): 128+N with N a stop signal (1, 2, 15) = a stop, logged by deploy/crashreport.sh, never filed;
@@ -74,6 +74,7 @@ if [ "$svc" = camd ]; then
 else
   set -- "$port" "$ip" --machine "$machine"
   [ -z "${SP2_CAMERA:-}" ] || set -- "$@" --camera "$SP2_CAMERA"
+  [ -z "${SP2_STAGE_MAX:-}" ] || set -- "$@" --stage-max "$SP2_STAGE_MAX"
   case $machine in
   real*)
     mkdir -p "$state/links"

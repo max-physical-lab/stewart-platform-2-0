@@ -131,7 +131,7 @@ class Snapshot:
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | live | stale | dead | slow
     ball: str = "golf"
-    stage_max: str | None = None  # the furthest stage the deploy opens, when something sets it (nothing does yet: #453)
+    stage_max: str | None = None  # the furthest stage the deploy opens: --stage-max (SP2_STAGE_MAX), None when the hub was started without one
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built

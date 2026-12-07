@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
+from host.safety.ladder import STAGES
 from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
 from host.cal import calib as calibration
 from host.link import calmodel
@@ -116,15 +117,19 @@ def add_real_arguments(ap) -> None:
 
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
-    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] ->
+    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] [--stage-max S] ->
     (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --ball and --booted are the
-    emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none)."""
+    emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none).
+    --stage-max: the furthest ladder stage (host/safety/ladder.py STAGES) this deploy opens, default none (host/session/modegate.py refuses every stage mode)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
     ap.add_argument("port", nargs="?", type=int, default=paths.port("dev"))
     ap.add_argument("addr", nargs="?", default="127.0.0.1", help="felix's deploy binds its Tailscale IP")
     add_argument(ap)
     add_real_arguments(ap)
     ap.add_argument("--camera", default=None, help="where the ball is seen from (see above)")
+    ap.add_argument(
+        "--stage-max", default=None, choices=sorted(STAGES), help="the furthest ladder stage this deploy opens (default none: only the S0 modes run)"
+    )
     args = ap.parse_args(argv)
     try:
         spec = parse(args.machine)
@@ -132,7 +137,7 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         ap.error(str(e))
     if spec.kind == "real" and (args.ball != "golf" or args.booted):
         ap.error("--ball and --booted are the emulator's (--machine emu)")
-    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none")
+    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max)
 
 
 def server_args(argv) -> tuple[int, str, MachineSpec]:
