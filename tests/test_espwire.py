@@ -130,6 +130,81 @@ def test_the_runtime_lever_arm_is_the_cad_mount_the_build_stored():
     assert np.allclose(IM.lever(), IM.plate_frame().r, atol=1e-9)
 
 
+def sweep(t):
+    """A moving pose trajectory (mm, deg): a 3 Hz 8 mm translation, ±5° roll, a 2 Hz pitch, a yaw."""
+    return [8 * np.sin(2 * np.pi * 3 * t), 5 * np.cos(2 * np.pi * 2 * t), 4 * np.sin(2 * np.pi * 1.3 * t),
+            5 * np.sin(2 * np.pi * 3 * t), 3 * np.sin(2 * np.pi * 2.2 * t), 4 * np.sin(2 * np.pi * 1.7 * t + 1)]  # fmt: skip
+
+
+def rates(b, w, T) -> np.ndarray:
+    """The gyro's samples at the times T, rad/s, in the plate's frame (AXES orthonormal)."""
+    out = []
+    for t in T:
+        b.world.p.t = t
+        got = IM.parse(w.sample(t))
+        assert got is not None, "the sample line did not parse"
+        out.append(AXES @ got[1])
+    return np.array(out)
+
+
+@pytest.mark.parametrize(
+    "fs, tol", [(100.0, 0.01), (200.0, 0.003)]
+)  # (of the rate's own peak; measured 0.46 % and 0.11 %: the reference is a discrete model too)
+def test_the_gyro_is_the_models_body_rate_at_the_sample_instant(quiet, fs, tol):
+    """On the sweep, the wire's gyro is imudyn's body rate (`motion().w`, the ideal sensor: no lag) at the sample's own instant. The old
+    gyro, a backward difference, lagged half a spacing: 8.2 % of the peak off at 100 Hz, 4.1 % at 200 Hz on this sweep (#431). The error that remains
+    is the two discrete models' own (imudyn's linear interpolation of the midpoint rates, the wire's quadratic extrapolation)."""
+    T = np.arange(0.0, 3.0, 1 / fs)
+    b, w = moving(sweep)
+    got = rates(b, w, T)
+    want = D.motion(T, np.array([sweep(t) for t in T])).w
+    s = slice(10, -10)  # (the first samples' history, and the motion's edge)
+    peak = np.linalg.norm(want, axis=1).max()
+    err = np.abs(got[s] - want[s]).max()
+    assert err < tol * peak, (err, peak, err / peak)
+
+
+def test_the_gyro_and_the_accelerometer_share_one_instant(quiet):
+    """A pure sinusoidal roll: the gyro's phase is the plate's own at t, as the accelerometer's (the rate at t is ω A cos ωt; a lag of a
+    half spacing at 100 Hz would show as a phase error of ω Δ/2 = 0.09 rad here)."""
+    fs, f = 100.0, 3.0
+    T = np.arange(0.0, 2.0, 1 / fs)
+    b, w = moving(lambda t: [0, 0, 0, 5 * np.sin(2 * np.pi * f * t), 0, 0])
+    got = rates(b, w, T)[10:, 0]
+    want = np.radians(5) * 2 * np.pi * f * np.cos(2 * np.pi * f * T[10:])
+    assert np.abs(got - want).max() < 0.005 * want.max()
+
+
+def test_at_rest_the_gyro_is_zero_apart_from_the_noise():
+    pose = [0, 0, 0, 6.0, -4.0, 10.0]
+    b, w = moving(lambda t: pose)
+    got = rates(b, w, 0.5 + 0.01 * np.arange(3000))
+    assert np.abs(got.mean(axis=0)).max() < 4 * E.NOISE_RAD / np.sqrt(len(got))  # (zero mean: no rate, no bias)
+    assert np.allclose(got.std(axis=0), E.NOISE_RAD, rtol=0.1)  # (the white noise's σ, no more)
+
+
+def test_at_rest_without_noise_the_gyro_reads_zero_to_the_count(quiet):
+    b, w = moving(lambda t: [0, 0, 0, 6.0, -4.0, 10.0])
+    assert np.abs(rates(b, w, 0.5 + 0.01 * np.arange(20))).max() < IM.RESET.rad_per_count
+
+
+def test_the_first_samples_and_those_after_a_rate_change_degrade_order_without_blowing_up(quiet):
+    """A constant 1 rad/s turn about x: every order has the exact rate; with no history the rate is 0 (not NaN, not a spike). A step in the
+    rate (1 → 2 rad/s): the quadratic extrapolation overshoots by its weights (0.375, −1.25, 1.875: at most 2.875 here), bounded, and it settles in
+    three samples. `imu N` (a new stream) forgets the history: the order drops again."""
+    b, w = moving(lambda t: [0, 0, 0, np.degrees(1.0 * t) if t < 1.0 else np.degrees(1.0 + 2.0 * (t - 1.0)), 0, 0])
+    T = 0.9 + 0.01 * np.arange(30)
+    got = rates(b, w, T)[:, 0]
+    assert got[0] == 0.0  # (no history)
+    assert abs(got[1] - 1.0) < 1e-3 and abs(got[2] - 1.0) < 1e-3  # (one midpoint: the backward difference; two: linear: exact for a constant rate)
+    assert np.isfinite(got).all() and got.max() < 3.0 and got[1:].min() > 0.0  # (the 1 → 2 step's overshoot is bounded)
+    assert np.allclose(got[-5:], 2.0, atol=1e-3)  # (settled)
+    assert w._rate(100).startswith("ok imu rate=100") and w.track == []
+    b.world.p.t = T[-1] + 0.02
+    first = IM.parse(w.sample(T[-1] + 0.02))
+    assert first is not None and first[1][0] == 0.0  # (the stream's first sample again has no history)
+
+
 def test_the_sensor_is_the_model_the_calibration_fits(quiet):
     """On a moving pose trajectory (3 Hz 8 mm translation, ±5° roll, a 2 Hz pitch, a yaw), the wire's specific force is imudyn's model at
     level 0 and the lever arm (`Terms.at`), to 1 % of the translation's own peak. Both are discrete: imudyn's motion() differences the
@@ -137,14 +212,9 @@ def test_the_sensor_is_the_model_the_calibration_fits(quiet):
     error is of the same order at 200 Hz (measured: 0.3 %), so the test runs at 200 Hz."""
     fs = 200.0
     T = np.arange(0.0, 3.0, 1 / fs)
-
-    def pose_of(t):
-        return [8 * np.sin(2 * np.pi * 3 * t), 5 * np.cos(2 * np.pi * 2 * t), 4 * np.sin(2 * np.pi * 1.3 * t),
-                5 * np.sin(2 * np.pi * 3 * t), 3 * np.sin(2 * np.pi * 2.2 * t), 4 * np.sin(2 * np.pi * 1.7 * t + 1)]  # fmt: skip
-
-    b, w = moving(pose_of)
+    b, w = moving(sweep)
     got = np.array([AXES @ reading(b, w, t) for t in T])  # the plate's frame (AXES orthonormal)
-    want = D.terms(D.motion(T, np.array([pose_of(t) for t in T]))).at(np.zeros(2), LEVER)
+    want = D.terms(D.motion(T, np.array([sweep(t) for t in T]))).at(np.zeros(2), LEVER)
     s = slice(10, -10)  # (the first samples' history, and the motion's edge)
     peak = 8e-3 * (2 * np.pi * 3) ** 2 / IM.G0  # g: the translation's own peak
     err = np.abs(got[s] - want[s]).max()
