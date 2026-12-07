@@ -17,13 +17,20 @@ GENERATOR = ["twin/deflection.py", "twin/nbcover.py", "twin/nbpieces.py", "twin/
 
 def collision_stamp(glb) -> str:
     """What a current collision.npz carries: its build's model GLB, the code that
-    made it and OCCT's version (the mesher), without importing OCP."""
+    made it and OCCT's version (the mesher), without importing OCP.
+
+    The GLB is hashed as a stream (hashlib.file_digest: a fixed buffer, the file's every byte): the digest is the
+    one of the whole bytes, so the stamp proves what it proved when the file was read whole, a changed byte
+    anywhere in the mesh still refuses. Read whole, the 37 MB stayed in every engine process (malloc keeps the
+    freed block: +38 MB footprint each, #410)."""
     import hashlib
     from importlib.metadata import version
 
     from source.closure import code_fingerprint  # lazy: importing source installs its recorder
 
-    return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
+    with open(glb, "rb") as f:
+        digest = hashlib.file_digest(f, "sha256").hexdigest()[:16]
+    return f"{digest}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
 KEYED = ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps")

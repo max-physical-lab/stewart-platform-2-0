@@ -207,6 +207,41 @@ def test_a_stale_collision_mesh_is_refused(tmp_path, monkeypatch):
             load(tmp_path / "none" / "collision.npz")
 
 
+def test_the_stamp_is_the_whole_glbs_digest_and_a_changed_mesh_is_refused(tmp_path, monkeypatch):
+    """collision_stamp streams the GLB (#410): its digest is the whole bytes' (past the read buffer, a byte at either end),
+    and a collision.npz stamped for one GLB is refused beside another."""
+    import hashlib
+
+    from space.scene import load_collision, mapped_collision
+    from twin.tessellation import collision_stamp
+
+    monkeypatch.setenv("SP2_ARRAY_CACHE", str(tmp_path / "arrays"))
+    glb = tmp_path / "model.glb"
+    body = bytes(range(256)) * 40_000  # 10 MB: many reads of file_digest's buffer
+    glb.write_bytes(body)
+    stamp = collision_stamp(glb)
+    assert stamp.split("-")[0] == hashlib.sha256(body).hexdigest()[:16]
+    np.savez(
+        tmp_path / "collision.npz",
+        stamp=np.array(stamp),
+        ids=np.array(["a"]),
+        voff=np.array([0, 0]),
+        foff=np.array([0, 0]),
+        V=np.zeros((0, 3)),
+        F=np.zeros((0, 3), np.int64),
+        S=np.zeros(0),
+    )
+    for load in (load_collision, mapped_collision):  # its own build's: past the stamp (the arrays here predate the winding), not stale
+        with pytest.raises(ValueError, match="predates"):
+            load(tmp_path / "collision.npz")
+    for at in (0, len(body) // 2, len(body) - 1):  # a changed byte anywhere in the mesh
+        glb.write_bytes(body[:at] + bytes([body[at] ^ 1]) + body[at + 1 :])
+        assert collision_stamp(glb) != stamp
+        for load in (load_collision, mapped_collision):
+            with pytest.raises(ValueError, match="stale"):
+                load(tmp_path / "collision.npz")
+
+
 def test_a_collision_file_that_changes_under_its_build_is_not_stored_under_the_old_name(tmp_path, monkeypatch):
     from space import scene
 

@@ -22,8 +22,8 @@ SELECTED_BY = ("core/*.py", "source/*.py", "space/*.py")  # space/cleartables.py
 ROOT = Path(__file__).resolve().parent.parent
 
 # (VERSION, the closure's code fingerprint) when VERSION was last decided. 12-05: VERSION 1 is the version the tables were signed with
-# beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula); 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept; 12-06: core/paths.py routines_dir (the routines store), read by no clearance code: VERSION kept.
-PIN = (1, "73adfc26daaeafe4")
+# beside the code hash (#352 drops the hash; the tables are the same: one rebuild for the signature's new formula); 12-05: space/tracked_platform.py Platform keeps its rig (#337, an attribute no computation reads) and ruff-format reflows: VERSION kept; 12-06: core/paths.py routines_dir (the routines store), read by no clearance code: VERSION kept; 12-07: twin/tessellation.py collision_stamp streams the GLB's hash (#410; the clearance tables never read the stamp) and the tree had drifted since the last pin (6444a262bd458849 at 2cd7248bf): VERSION kept.
+PIN = (1, "965e2a7f888d9402")
 
 
 def test_the_tables_are_versioned_with_the_code_that_makes_them():
