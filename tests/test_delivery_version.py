@@ -33,7 +33,10 @@ from source.closure import code_fingerprint, imports
 # has the drives powered and its link up, so none of it runs: VERSION kept
 # 12-07: host/emu/board.py homing_turns takes the frame's zero error (#442): a CMachine without a hidden zero passes the same err the magnets give,
 # so the CONFIG, the boot and the measurement are the same: VERSION kept
-PIN = (1, "03d9b08b71117329")
+# 12-07: the cooling fan moves to the G474 (#457): wire.py/wiremsg.py/wirefan.py FAN, FANST and HEALTH's fan tail, linkcore/linksup letting a FANST answer a command,
+# host/emu/applib.py's bindings; a delivery run sends no FAN and its link answers none, and the core's fan_sync is a no-op at duty 0: VERSION kept, delivery.json
+# regenerated with the new firmware term. (origin/main b88a20a81 already fails this pin at 3346a933fff7defe, before this change: another change's, not pinned here.)
+PIN = (1, "89c8a31c7d3aa57b")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
