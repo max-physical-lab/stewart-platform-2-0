@@ -73,6 +73,15 @@ def _seen(live, h) -> tuple:
     return by, lost, m, running, over, tr is not None and tr.over(h.t)
 
 
+def _new_trip(run) -> str | None:
+    """A guard trip the watchdog has not held on yet (under the runner's lock): its why, once per trip; None: none new."""
+    n = getattr(run, "trips", 0)  # (a rig's own runner double may have none)
+    if n == getattr(run, "trips_held", 0):
+        return None
+    run.trips_held = n
+    return run.tripped or "a runtime guard stopped the drives"
+
+
 def watch(live) -> None:
     """One pass of the watchdog, on the session as it is now: a demote or a relink's adoption swaps it (a sim reset, a replug); a host
     read once at the thread's start was the old session's after that (a finished move never held, a lost lease never seen: #351)."""
@@ -80,7 +89,11 @@ def watch(live) -> None:
     try:
         with s.runner.lock:
             by, lost, m, running, over, trial_over = _seen(live, s.host)
-        if lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
+            trip = _new_trip(s.runner)
+        if trip is not None:  # a guard tripped (host/served/realrun.py _trip: drives stopped, the host in Hold): the run, trial and lease
+            live._finishing = None  # end here as any hold ends them, the recording saved and the pages told why (#417 review r1)
+            live.hold(f"guard trip: {trip}")
+        elif lost and running and not over:  # a certified move or script ends at rest; held mid-way, its speed drops to 0 in one tick
             if live._finishing != by:  # (30,394 deg/s² on 11-30, the acceleration guard stopped the machine): it runs on to its end, held there
                 live._finishing = by
                 s.log.add("leader_left", why=f"page #{by} no longer leads: the certified {type(m).__name__} runs to its end")

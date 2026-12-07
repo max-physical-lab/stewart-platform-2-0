@@ -59,3 +59,25 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
     t.join(5.0)
     assert not t.is_alive(), "the watchdog never held the new session's finished move"
     assert held == [new]
+
+
+def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
+    """#417 review r1: the runner's trip (host/served/realrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
+    one way (RealLive.hold: the trial, the leader and the recording ended, the pages told), once per trip, with the guard's words."""
+    from host.served import realhold
+    from host.session.host import Hold
+
+    run = SimpleNamespace(lock=_Passed(), failed=None, trips=1, trips_held=0, tripped="the commanded crank accelerates 31,000 deg/s²")
+    s = session_stub(host=SimpleNamespace(mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
+    held: list = []
+    live = SimpleNamespace(
+        session=s, started_by=None, lease=SimpleNamespace(holder=None), trial=None, meter=None, recording=None, session_rec=None, _finishing=None
+    )
+    live.hold = lambda why=None, keep_label=False, stopped=False: held.append(why)
+    live._out = lambda m: held.append(("out", m))
+    realhold.watch(live)
+    realhold.watch(live)  # (the same trip: not held again)
+    assert held == ["guard trip: the commanded crank accelerates 31,000 deg/s²"] and run.trips_held == 1
+    run.trips = 2
+    realhold.watch(live)
+    assert len(held) == 2

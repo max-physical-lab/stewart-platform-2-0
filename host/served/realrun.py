@@ -118,6 +118,7 @@ class RealRunner:
         self.failed: str | None = None
         self.tripped: str | None = None  # the last guard trip's why (`_trip`): kept until the drives are on again
         self.trips = 0  # guard trips in this runner's life
+        self.trips_held = 0  # of which the session's watchdog has held on (host/served/realhold.py _new_trip)
         self._halt = False  # a trip's stop is sent and the G474 still says `on`: nothing is sent until it says otherwise
         self._sent: np.ndarray | None = None  # the last angles sent while the drives were on (the jump guard's reference)
         self._sent_t = 0.0  # and the link time they were sent at
@@ -209,10 +210,8 @@ class RealRunner:
         if (sensor := self.sensor) is not None:
             self._look(sensor)
         q = self.host.tick(t, st)
-        if self._halt:  # a trip's stop is on its way: nothing is sent while the G474 still says `on` (it plays out FW_HOLD and holds)
-            if st.state == "on":
-                return
-            self._halt = False
+        if self._halting(st):
+            return
         if st.state == "on":  # the drives follow: a jump is told to nothing (2026-11-27: Enable, each crank 9° at once, the rods torn apart)
             if self._sent is None:  # on again (after a trip: its fault is cleared by this Enable)
                 self.tripped = None
@@ -242,6 +241,17 @@ class RealRunner:
         self.machine.send(q, t)
         if self.sent_log is not None:
             self.sent_log.append((t, np.array(q, float)))
+
+    def _halting(self, st) -> bool:
+        """A trip's stop on its way: nothing is sent while the G474 itself still says `on` (it plays out FW_HOLD and holds; a stop it did not
+        hear: its 250 ms silence faults it). Its own word, not `st`: a stale or lost link reads `fault` there while the drives may still follow."""
+        if not self._halt:
+            return False
+        m = self.machine.msg
+        if (st.state if m is None else m.status.state) == "on":
+            return True
+        self._halt = False
+        return False
 
     def note_switch(self) -> None:
         """The host's source switch of this tick (host/session/switch.py), logged (`source_switch`): its difference taken out as an offset or
@@ -300,14 +310,15 @@ class RealRunner:
         self.tripped, self.trips, self._halt = str(e), self.trips + 1, True
         self._sent = None
         self.accel.reset()
-        if self.log is not None:
-            self.log.add("guard_trip", why=self.tripped, n=self.trips)
         if self.host.mode is not None:  # (the crank rig's Engine has no mode: it holds by its own stop)
             self.host.mode = Hold(self.host.setpoint)
+        stop_failed = None
         try:
             self.machine.power("stop")
-        except (ValueError, LinkError):
-            pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
+        except (ValueError, LinkError) as err:  # (refused: nothing was running; no answer: nothing is sent, so the G474's 250 ms faults it)
+            stop_failed = f"{type(err).__name__}: {err}"
+        if self.log is not None:
+            self.log.add("guard_trip", why=self.tripped, n=self.trips, stop_failed=stop_failed)
 
     def _died(self, e: BaseException) -> None:
         """The tick thread's death, whatever raised it (the guard re-raises it, so the thread's hook prints the traceback): `failed` says why,
