@@ -106,7 +106,8 @@ def frame(live) -> dict:
     h, run = s.host, s.runner
     with run.lock:
         st = s.machine.status()
-        blk = hostframe.block(h, st, s.machine.hold_enable)
+        keeper = getattr(s, "keeper", None)  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
+        blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted)
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
         t, mode, link, failed = run.clock.now(), mode_of(s), dict(s.machine.stats), run.failed
         time_ = emutime.state(run.clock)  # (an emulator's pause and timescale; a real machine's: never paused, k 1)

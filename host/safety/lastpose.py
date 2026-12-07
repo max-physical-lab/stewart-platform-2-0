@@ -106,6 +106,7 @@ class Keeper:
         last = c.read_last_pose(path)  # (any frame: only the sequence number carries on from it)
         self.seq: int = last.seq if last is not None else 0
         self.held: str | None = None  # the hold this keeper set; a seed clears it, nothing else does
+        self.doubted: tuple[int, ...] = ()  # the legs that hold names as in doubt, as data (#392: the page offers the IMU for them; () otherwise)
         self._prev: str | None = None  # the machine's state at the last pass (a stop is a transition out of `on`)
         self._owed = False  # a clean stop's write is due and not yet made
         self._trail: tuple[float, ...] | None = None  # the last sample that did not jump a turn; None until a pass has judged the file
@@ -128,28 +129,28 @@ class Keeper:
             if self.held is not None:
                 return
             try:
-                msg = self._judge()
+                judged = self._judge()
             except LinkError:
                 return
-            if msg is not None:
-                self._hold(msg)
+            if judged is not None:
+                self._hold(*judged)
 
-    def _judge(self) -> str | None:
-        """None: the G474 stands where the reference says (or cannot be judged yet); else the hold's message."""
+    def _judge(self) -> tuple[str, tuple[int, ...]] | None:
+        """None: the G474 stands where the reference says (or cannot be judged yet); else the hold's message and the legs in doubt."""
         m = self.machine
         if m.qok != wire.QOK_ALL:
             return None
         st = m.status()
         last = c.read_last_pose(self.path, self.frame())
         if last is None:
-            return NO_REFERENCE
+            return NO_REFERENCE, ()
         bad = [(i, v) for i, v in enumerate(c.classify(last.q, _legs(st.q), TURN)) if v.holds]
         if not bad:
             return None
-        return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad)
+        return "turn_doubt: continuity " + "; ".join(_word(i, v) for i, v in bad), tuple(i for i, _ in bad)
 
-    def _hold(self, msg: str) -> None:
-        self.held = msg
+    def _hold(self, msg: str, doubted: tuple[int, ...] = ()) -> None:
+        self.held, self.doubted = msg, tuple(doubted)
         if self.machine.hold_enable is None:  # (a reconcile hold already says why: it stands, and this one is the same refusal)
             self.machine.hold_enable = msg
         self._note("hold", why=msg)
@@ -235,7 +236,7 @@ class Keeper:
                 if self.held is not None:
                     if m.hold_enable == self.held:
                         m.hold_enable = None
-                    self.held = None
+                    self.held, self.doubted = None, ()
                 self._note("seed", seq=self.seq, rev=rev)
 
     # ---- the housekeeping thread ----

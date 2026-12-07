@@ -82,12 +82,20 @@ def known(a) -> list | None:
     return a.tolist() if np.isfinite(a).all() else None
 
 
-def block(h, st, held: str | None = None) -> dict:
+def block(h, st, held: str | None = None, doubted: tuple[int, ...] = ()) -> dict:
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
-    machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py)."""
+    machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in
+    doubt, as data, so the page need not read them from its words (#392))."""
     enc = h.enc
     return {
-        "power": {"state": st.state, "drives": list(st.drives), "fault": st.fault, "clearable": st.clearable, "held": held},
+        "power": {
+            "state": st.state,
+            "drives": list(st.drives),
+            "fault": st.fault,
+            "clearable": st.clearable,
+            "held": held,
+            "doubted": [int(i) for i in doubted],
+        },
         "pose": h.measured().tolist(),
         "setpoint": h.setpoint.tolist(),
         "qTarget": known(h.q),

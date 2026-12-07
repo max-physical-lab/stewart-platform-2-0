@@ -133,10 +133,12 @@ def test_mcu_reset_off_landing_flips_and_zero_apply_fixes(emu):
     with pytest.raises(ValueError, match="continuity leg 3 k=-1"):
         s.drive_power("enable")
     assert s.keeper.held is not None
+    assert s.keeper.doubted == (3,)  # the leg in doubt as data (#392): the frame carries it, so the page's "Let the IMU choose" needs no words
+    assert hostframe.block(s.host, s.machine.status(), s.machine.hold_enable, s.keeper.doubted)["power"]["doubted"] == [3]
     rezero.rezero(s, truth, [3], keep_fraction=True)  # the one exit: the zero apply, a commit that seeds the reference
     verify_zeros(s)
     s.clock.sleep(0.3)
-    assert s.keeper.held is None and s.machine.hold_enable is None
+    assert s.keeper.held is None and s.machine.hold_enable is None and s.keeper.doubted == ()
     assert s.calib.turns[3] == t0  # the leg's own whole turn (the one it read before the flip): the G474 goes from its flipped turn back to it
     assert abs(_read(s)[3] - SEED_TRUTH_LEG3) < math.radians(0.05)
     assert abs(_last(s).q[3] - s.machine.status().q[3]) < math.radians(0.05)  # the file holds the angles the reads now have
