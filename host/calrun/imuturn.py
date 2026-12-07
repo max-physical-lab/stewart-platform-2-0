@@ -52,26 +52,36 @@ D_OK_DEG, D_APART_DEG = 0.10, 0.20  # the probes' combined misfit: the best's at
 # (12-05). The REAL model error these must cover is to be measured (#340)
 CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
+WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)
 EZ = np.array([0.0, 0.0, 1.0])
 type Axes = np.ndarray | imucal.Cal  # the sensor's axes in the plate's frame (3×3, a level base), or its stored calibration
 
 
 def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
-    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (SECS link s of samples; the stream stopped after),
-    its bias and gain removed by `cal`."""
+    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (reads of SECS link s until MIN_SAMPLES, WINDOWS at
+    most; the stream stopped after), its bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet
+    (host/machine/realesp.py QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal."""
     machine.esp(CFG)
-    try:  # (the stream's first sample follows the answer at once, then one each 1/STREAM_HZ s: the listen's 50 ms quiet never ends it early)
-        got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)["lines"]
+    texts: list[str] = []
+    reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read
+    try:
+        for _ in range(WINDOWS):
+            got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)
+            texts += [ln["text"] for ln in got["lines"]]
+            reads.append((sum(IM.parse(ln["text"], IM.Range(1, 1, 3)) is not None for ln in got["lines"]), int(got.get("lost", 0))))
+            if sum(n for n, _ in reads) >= MIN_SAMPLES:
+                break
     finally:
         machine.esp("imu 0")
-    return mean_gravity([ln["text"] for ln in got], cal)
+    return mean_gravity(texts, cal, reads)
 
 
-def mean_gravity(texts: list[str], cal: imucal.Cal | None = None) -> np.ndarray:
+def mean_gravity(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> np.ndarray:
     """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`; Refused under MIN_SAMPLES."""
     f = [s[0] for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
     if len(f) < MIN_SAMPLES:
-        raise Refused(f"zero.apply imu: {len(f)} IMU samples in {SECS} s (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
+        how = "" if reads is None else f" in {len(reads)} reads of {SECS} s (samples, lines lost: {reads})"
+        raise Refused(f"zero.apply imu: {len(f)} IMU samples{how} (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
     m = np.mean(f, axis=0)
     if cal is not None:
         m = cal.specific_force(m)
