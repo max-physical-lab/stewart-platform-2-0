@@ -230,11 +230,24 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 | 單側 hop 限制 | 只實作在 aug 內 | 與 aug 一起丟 |
 | `lift` 0.5 → 0.8 | 4 Hz 搖晃 29 → 32；沉降無差 | 增加跳球風險 |
 
-## 目前在預設裡的三個機制
+## 目前在預設裡的四個機制
 
-1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`control/ctlkernel.py` step）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc 逼近目標時，以 b = 0.8·a_cap 煞車需要 vc²/2b 加上 jerk 上限把加速度帶到 −b 的斜坡 vc·t_r/2；超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。
+1. **煞車守衛（`ControlSpec.guard` 0.8、`allow` 1 mm，`control/ctlkernel.py` step）。** 線性律對傾角速率上限（slew 100°/s）是盲的：60 mm 偏置在 0.5 s 首次到達時速度已 150 mm/s，煞不住，過衝 6 mm。現在球以 vc、加速度 α0 逼近目標時，`ctlkernel.approach_distance` 算到停的距離：jerk 先以這步的 Δw 上限從現在的速率轉向（α0 保持一半的轉向時間），再以 jerk 上限把加速度帶到 −b（b = 0.8·a_cap），最後 v²/2b；任一段裡逼近速度歸零就取那一點（最近點）。超過剩下的 |e| + 1 mm 就把 jerk 設成允許的最大。60 mm 沉降 0.70 → 0.46 s。舊式只算 vc²/2b + vc·t_r/2（α0＝0、沒有轉向時間），長距離換目標時低估，175 mm 換目標會掉出板（#459）；改後 offset 沉降 0.767 → 0.487 s（種子 1）。
 2. **Lagged 姿態信念。** 主機指令的姿態領先板 ~4 ms；信念取 `LAG`＝0.004 s 前的設定值。`Host.pose_at(t, kind)`／`belief(t, kind)`，`BELIEFS = ("command", "lagged")`。Return 的 A/B（720 對）：標稱相機 zone ≤ 300 mm Δ 0.000；fish180 level 0 的 ≤ 100 mm Δ +0.088；Catch（j276 對 j273，200／階段）損失相同、各項成對 CI 含 0。
 3. **持續負載檢定（`control/load.py`，`KFSpec.load_min` 300）。** 幀上的二次擬合證明一個負載撐滿 1 s 窗、且是 bias 沒學到的 ≥ 300 mm/s²，就把 L = d − b 加到平衡器的 bias；見 Phase 2。
+4. **曲柄可行的傾角變化（#424、#427；`control/feasible.py`、`Balancer.bound`）。** 律的輸入 w = ȧ 經主機 IK 到曲柄：q̈ = J·ẇ + wᵀHw，所以 |ẇ| ≤ dw_crank = (A_PLAN − H·w_cap²)/J 保證每 tick 的曲柄加速度（守衛的讀法：Δv／((dt+dt_prev)/2)）不超過 A_PLAN 4,943 °/s²（高爾夫：傾角加速度約 4,200 °/s²，球的 lift 限制在中心是 28,100）。傾角上限前的煞車是離散停止律 `ctlkernel.stop_rate`（以 0.8 份額規劃、徑向優先），失球回水平（`_level`）也走同一個 Δw 限制與停止律，w 連續。綁定在 `host/session/automodes.py`（實機／emu）與 `host/session/simtrial.py` Trial（模擬，於 `use_ik` 之後）。實測（種子 1、高爾夫，`tests/test_balance_crank.py`）：所有命名情境、失球回來與換目標 0 tick 超過 A_PLAN，峰值 3,663–4,381 °/s²（之前到 25k）；沉降 offset 0.487、flick 0.637、push 0.997、drop 0.817、lost 0.392 s（push 種子 2–8 為 0.70–0.71）。代價：穩態 rms 0.07 → 0.2–0.3 mm，因果已隔離（dw_crank ×1／×3／×10／∞：offset 0.32／0.10／0.065／0.071 mm；未綁定的 0.07 要 25–35k °/s²，實機會觸發守衛）。MC（種子 0、n 1000，成對於 7a00b7d5 同一組抽樣，事前宣告的接受條件：0 個試驗超過 A_PLAN、成功 ≥ 之前 −3、每類沉降中位數 ≤ +0.05 s 且 p90 ≤ +0.10 s；全部通過）：
+
+| 類 | n | 沉降中位數（成對差） | p90 | 終值 rms 中位數 | hop p90 | 曲柄峰值 °/s² |
+|---|---|---|---|---|---|---|
+| offset | 233 | 0.752 → 0.687（−0.020） | 1.077 → 0.877 | 1.44 → 1.51 | 0.34 → 0.20 | 4,426 |
+| flick | 251 | 0.972 → 0.842（+0.005） | 1.242 → 1.152 | 1.52 → 1.57 | 0.09 → 0.06 | 4,420 |
+| push | 275 | 0.927 → 0.897（+0.000） | 1.330 → 1.311 | 1.45 → 1.51 | 0.06 → 0.01 | 4,307 |
+| drop | 240 | 0.784 → 0.767（−0.012） | 1.064 → 1.007 | 1.50 → 1.62 | 12.56 → 11.71 | 4,424 |
+| 全部 | 999 | 0.837 → 0.782（−0.005） | 1.212 → 1.147 | 1.49 → 1.55 | 5.91 → 5.28 | 4,426 |
+
+成功 999 → 999（同一個失敗，原有）；超過 A_PLAN 的試驗 0。量測在 9affe6ef（rebase 前；之後到 main 只差 dw ≤ 0 的守衛與文字，MC 裡不會走到）。
+
+**目標點（`target X Y`，`host/served/realtarget.py`）。** 執行中的 Balance 可把球停在任一點，從下一個 tick 起（`Balancer.set_target`，積分保留）。可達半徑是規則推出來的，不是另設的上限：S2 要求整個試驗中估測位置離板緣 ≥ 20 mm（`host/safety/ladder.py` `EST_MARGIN_MM`），而逼近會越過目標最多 15 mm（`APPROACH_MM`：105 mm 目標、8 個起點 × 2 種球實測，高爾夫最壞 13.5、乒乓 10.5），所以 140 − 20 − 15 = 105 mm；超出、不是點或 Balance 沒在跑都拒絕。emu 的擾動沉降帶跟著目前目標。`tests/test_balance_target.py`：105 mm 會沉降且估測 ≤ 120 mm；125 mm 的同一次逼近會越過 120（反例）。軌跡跟隨（隨時間變的目標＋前饋）尚未實作：#460。
 
 ## 已知缺口
 
