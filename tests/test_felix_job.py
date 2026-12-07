@@ -11,6 +11,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -29,7 +30,8 @@ for last; do :; done
 case $last in *ensure-node*) last=$(printf '%s' "$last" | sed "s|sh tools/felix-venv.sh ensure-node [^|)]*|echo $FAKE_NODE|")
   case $last in *ensure-node*) echo "fake ssh: felix-run's ensure-node call changed shape; update SSH_STUB" >&2; exit 97 ;; esac  # (never a real npm ci)
   cd "$HOME" || exit 1; exec sh -c "$last" ;; esac
-case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV"; echo "$FAKE_VENV"; exit 0 ;; esac
+# the keyed venv: lane.sh refuses (78) a project python that cannot import hwc.ops (#455), so the stub's bin/python is this test's own interpreter
+case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV/bin"; printf '#!/bin/sh\nexec "%s" "$@"\n' "$FAKE_PY" > "$FAKE_VENV/bin/python"; chmod +x "$FAKE_VENV/bin/python"; echo "$FAKE_VENV"; exit 0 ;; esac
 # FAKE_SSH_DROP_START set: the start runs on felix and its reply is lost (the connection drops after the remote side acted)
 case $last in *"-- 'start'"*) if [ -e "$FAKE_SSH_DROP_START" ]; then sh -c "$last" >/dev/null 2>&1; exit 255; fi ;; esac
 cd "$HOME" || exit 1  # a remote shell starts in the home directory
@@ -87,6 +89,7 @@ class Sandbox:
             HOME=str(self.home),
             PATH=f"{self.bin}:{os.environ['PATH']}",
             FAKE_VENV=str(tmp / "venv"),
+            FAKE_PY=sys.executable,
             FAKE_NODE=str(tmp / "node"),
             FAKE_SSH_DOWN=str(tmp / "ssh-down"),
             FAKE_SSH_DROP_START=str(tmp / "drop-start"),
