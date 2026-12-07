@@ -4,7 +4,9 @@ factory name (host/safety/certify.py worker: "host.served.certjobs:Walks"), so t
 
 from __future__ import annotations
 
+import hashlib
 import warnings
+from collections import OrderedDict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -20,6 +22,15 @@ from core.rig import rig_of
 if TYPE_CHECKING:
     from ..tapes.runlog import RunLog
 
+JUDGED_KEEP = 16  # routine walks a worker remembers (#419: a 120 s routine's walk is ~71 s on felix)
+
+
+def routine_key(samples: ArrayLike, dt_us: int, home: ArrayLike, rate: float, params: dict[str, object]) -> tuple:
+    """What a routine's walk (admission.script) is a function of in one worker (its space is the worker's `signature`): the table's bytes,
+    its sample period, home, the tick rate and the speed ceiling. Not its name, id or amp: the table is already scaled by amp."""
+    table = hashlib.sha256(np.ascontiguousarray(samples, "<i4").tobytes()).hexdigest()
+    return table, int(dt_us), tuple(float(x) for x in np.asarray(home, float)), float(rate), admission.speed_ceiling(params)
+
 
 class Walks:
     """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
@@ -32,6 +43,8 @@ class Walks:
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
 
         self.safety = Safety(signature, walks=True)
+        self.judged: OrderedDict[tuple, dict[str, object]] = OrderedDict()  # routine walks that passed, by routine_key (#419): a compile's
+        # walk at amp 1 and every run's are remembered, so the same table about the same home is walked once per worker
         from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
         try:
@@ -50,21 +63,37 @@ class Walks:
             from host.routines.model import Routine  # lazy: defers scipy
 
             assert samples is not None and isinstance(params["dt_us"], int)
+            key = routine_key(samples, params["dt_us"], home, rate, params)
+            if (hit := self.judged.get(key)) is not None:
+                self.judged.move_to_end(key)
+                return dict(hit)
             script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
-        else:
-            script = realscripts.build(name, params)
+            got = dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+            self._remember(key, got)
+            return got
+        script = realscripts.build(name, params)
         return dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+
+    def _remember(self, key: tuple, judged: dict[str, object]) -> None:
+        """A routine walk that passed (a refused or cancelled one is walked again: a cancel's `bad` is where it stopped, not the table's)."""
+        if judged["bad"] is not None:
+            return
+        self.judged[key] = dict(judged)
+        self.judged.move_to_end(key)
+        while len(self.judged) > JUDGED_KEEP:
+            self.judged.popitem(last=False)
 
     def routine_compile(self, call: Call, gen: str, params: dict[str, object], home: ArrayLike, rate: float) -> dict[str, object]:
         """Generator `gen` with `params` compiled (host/routines/compile.py) and its table judged about `home` at amp 1, off the session's GIL:
         {samples, dt_us, recipe, roundtrip, check: {bad, peak, cap, k, accel}}. The walk is never cancelled (`cancelled` is never true): a Stop
         or a later start raises the worker's cancel mark above every call that is under way (host/base/worker.py), and a compile must not take that for
-        its own cancel (a false "leaves the motion space"). The routine is the one the run will certify again (host/served/realscripts.py)."""
+        its own cancel (a false "leaves the motion space"). Its walk is remembered (`judged`): a run of the same table at amp 1 is not walked again (#419)."""
         from host.routines import compile as routine_compile  # lazy: defers scipy
 
         call.progress("compiling the routine", None)
         c = routine_compile.compile_routine(gen, params)  # RoutineError (a ValueError): the worker says it as a refusal
         check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress)
+        self._remember(routine_key(c.routine.samples, c.routine.dt_us, home, rate, {}), dict(check))  # (a run at amp 1 is not walked again)
         return {"samples": c.routine.samples, "dt_us": c.routine.dt_us, "recipe": c.recipe, "roundtrip": c.roundtrip, "check": dict(check)}
 
     def plan_home(self, call: Call, start: ArrayLike, home: ArrayLike, rate: float, rig: dict, speed: float = WAY_SPEED) -> object:
