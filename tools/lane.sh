@@ -167,11 +167,16 @@ memok() {  # the real-memory gate: available less what the running jobs have yet
 # Under tools/stages.py (a log, a status file, a heartbeat, a stall watchdog and the machine's job registry: `uv run python tools/stages.py ps`); SP2_NO_STAGES=1 runs it bare.
 # A lane.sh with no stages.py beside it (a copy: the lane tests' temp tools) runs bare too, not exit 2.
 # stages.py imports hw-console (hwc.ops via core/), so it runs in the project's own python (UV_PROJECT_ENVIRONMENT, else the checkout's .venv: no uv
-# start, 0 ms), never a bare `uv run --no-project` one; with none of those the job runs bare (one line says so) rather than fail.
+# start), never a bare `uv run --no-project` one. A python that is missing or cannot import hwc.ops (a venv from before the pin) is refused
+# here with the remedy (exit 78, before the job queues): running the job bare would drop its stages record without a word. SP2_NO_STAGES=1 is the explicit way out.
 stages=$(cd "$(dirname "$0")" && pwd)/stages.py
 venvpy="${UV_PROJECT_ENVIRONMENT:-$(dirname "$stages")/../.venv}/bin/python"
 if [ -z "${SP2_NO_STAGES:-}" ] && [ -f "$stages" ]; then
-  if [ -x "$venvpy" ]; then set -- "$venvpy" "$stages" exec -- "$@"; else echo "lane: no project python at $venvpy: the job runs without its stages record" >&2; fi
+  "$venvpy" -c 'import hwc.ops' 2>/dev/null || {
+    echo "lane: refused (exit 78, no project python): $venvpy is missing or cannot import hw-console (hwc.ops); run \`uv sync\` in this checkout, or SP2_NO_STAGES=1 to run without the stages record" >&2
+    exit 78
+  }
+  set -- "$venvpy" "$stages" exec -- "$@"
 fi
 # The request as the waiter's ticket holds it (cwd, GB, processes as asked, then the command's words one per line): tools/labctl.py move resubmits it.
 req_text=$(printf '%s\n' "$PWD" "$gb" "$req_p" "$@")

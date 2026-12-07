@@ -242,3 +242,17 @@ def test_rerun_runs_felix_run_in_this_checkout_not_in_the_callers_directory(tmp_
     monkeypatch.chdir(tmp_path)  # not a git checkout
     assert labctl.cmd_rerun(types.SimpleNamespace(id="job-1")) == 0
     assert seen["cwd"] == ROOT
+
+
+def test_stage_rows_names_a_python_that_cannot_import_hwc_with_the_remedy(tmp_path, monkeypatch):
+    """The stages listing runs in the checkout's python; one without hwc.ops answers the reason and the remedy, not a traceback."""
+    sys.path.insert(0, str(ROOT / "tools"))  # (labctl's modules sit beside it, not in a package)
+    from labctl_hosts import MacHost, stage_rows  # pyright: ignore[reportMissingImports]  (tools/ is on sys.path above)
+
+    venv = tmp_path / "venv" / "bin"
+    venv.mkdir(parents=True)
+    (venv / "python").write_text("#!/bin/sh\nexit 1\n")
+    (venv / "python").chmod(0o755)
+    monkeypatch.setenv("UV_PROJECT_ENVIRONMENT", str(tmp_path / "venv"))
+    rows, why = stage_rows(MacHost("local", None))
+    assert rows == [] and why.startswith("run uv sync there"), why

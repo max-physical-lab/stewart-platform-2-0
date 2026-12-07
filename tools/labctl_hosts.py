@@ -149,7 +149,10 @@ def descendants(table: dict[int, int], root: int) -> list[int]:
 def stage_rows(h: MacHost) -> tuple[list[dict], str]:
     """Live pipeline records (tools/stages.py jobs --json), the newest 200 kept; (rows, why-not)."""
     # stages.py imports hw-console (core/ -> hwc.ops): it runs in the checkout's own python (UV_PROJECT_ENVIRONMENT, else .venv), never a bare one
-    cmd = 'py="${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python"; if [ -x "$py" ]; then "$py" tools/stages.py jobs --json --limit 200; else echo "no project python at $py" >&2; exit 3; fi'
+    cmd = (
+        'py="${UV_PROJECT_ENVIRONMENT:-.venv}/bin/python"; if "$py" -c "import hwc.ops" 2>/dev/null; then "$py" tools/stages.py jobs --json --limit 200; '
+        'else echo "run uv sync there: $py is missing or cannot import hw-console (hwc.ops)" >&2; exit 3; fi'
+    )
     script = f"cd {ROOT} && {PATH_PRE} {cmd}" if h.target is None else f'cd "$HOME/{REPO}" && {PATH_PRE} {cmd}'
     rc, out, err = h.sh(script)
     if rc != 0:

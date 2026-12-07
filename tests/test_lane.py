@@ -5,6 +5,7 @@ comes back. The slots are the RAM less the reserve; a
 job waits while the available memory would fall under the floor."""
 
 import subprocess
+import sys
 from functools import partial
 from pathlib import Path
 
@@ -216,3 +217,49 @@ def test_a_job_is_refused_before_it_starts_when_the_disk_is_under_the_floor(tmp_
     assert r.returncode == 77 and "refused (exit 77, disk)" in r.stderr and not mark.exists(), r.stderr
     r = subprocess.run(["sh", str(LANE), "1", "touch", str(mark)], env={**e, "SP2_LANE_DISK_FLOOR_GB": "0"}, capture_output=True, text=True)
     assert r.returncode == 0 and mark.exists(), r.stderr
+
+
+def _fake_python(tmp: Path, can_import: bool) -> Path:
+    """A venv's python for the stages runner: it either imports hwc.ops or does not (a venv from before the hwc pin)."""
+    venv = tmp / "fakevenv"
+    (venv / "bin").mkdir(parents=True)
+    py = venv / "bin" / "python"
+    py.write_text(f'#!/bin/sh\n[ "$1" = -c ] && exit {0 if can_import else 1}\nexec {sys.executable} "$@"\n')
+    py.chmod(0o755)
+    return venv
+
+
+@pytest.mark.parametrize("state", ["stale", "absent"])
+def test_a_project_python_that_cannot_import_hwc_is_refused_with_the_remedy(tmp_path, state):
+    """The stages record is never dropped silently: a stale venv (no hwc.ops) or none is refused (exit 78, `uv sync`), the job does not run."""
+    venv = _fake_python(tmp_path, can_import=False) if state == "stale" else tmp_path / "no-such-venv"
+    p = subprocess.run(
+        ["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"],
+        env=env(tmp_path, 3, SP2_LANE_GB="0.5", UV_PROJECT_ENVIRONMENT=str(venv)),
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert p.returncode == 78 and "uv sync" in p.stderr and "hwc.ops" in p.stderr, p.stderr
+    assert not (tmp_path / "ran").exists() and not list((tmp_path / "lane" / "queue").glob("*"))
+
+
+def test_a_project_python_with_hwc_runs_the_job_in_stages_and_no_stages_is_explicit(tmp_path):
+    venv = _fake_python(tmp_path, can_import=True)
+    ok = subprocess.run(
+        ["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"],
+        env=env(tmp_path, 3, SP2_LANE_GB="0.5", UV_PROJECT_ENVIRONMENT=str(venv)),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert ok.returncode == 0 and (tmp_path / "ran").exists(), ok.stderr
+    (tmp_path / "ran").unlink()
+    bare = subprocess.run(
+        ["sh", str(LANE), "1", "sh", "-c", f"touch {tmp_path}/ran"],
+        env=env(tmp_path, 3, SP2_LANE_GB="0.5", UV_PROJECT_ENVIRONMENT=str(tmp_path / "no-such-venv"), SP2_NO_STAGES="1"),
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert bare.returncode == 0 and (tmp_path / "ran").exists(), bare.stderr  # the explicit opt-out
