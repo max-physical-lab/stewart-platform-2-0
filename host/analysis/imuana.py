@@ -15,13 +15,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
 
 from core.rig import rig_of
+from host.cal import imucal
 from host.cal import imudyn as D
 from host.cal import imureport as RP
+from host.cal.calstore import CalStore, origin_of
 from host.sense import imumount as IM
 
 SEQ_MOD = 1 << 16  # the hub's line seq (host/analysis/imurec.py Tap)
@@ -196,15 +199,15 @@ def headline(doc: dict) -> str:
 
 
 def save(doc: dict, source: str, calib: Path | None = None) -> str:
-    """Store `doc`'s calibration (host/cal/imucal.py) in the calibration file; what was written."""
-    import time
-
-    from host.cal import imucal
-    from host.cal.calstore import CalStore
-
+    """Store `doc`'s calibration as the calibration file's `imu` section (host/cal/imucal.py), its one writer (actor ident:imu); what was
+    written. Offline: run by hand, no zero, current or machine state moves (tests/test_write_path_guard.py PROVEN offline)."""
     sec = imucal.section(doc, source, time.strftime("%Y-%m-%dT%H:%M:%S"))
     store = CalStore(calib)
-    new = imucal.save(store, sec)
+
+    def put(d: dict) -> None:
+        d[imucal.KEY] = sec
+
+    new = store.update(imucal.ACTOR, f"imu calibration from {source}", put, origin=origin_of(imucal.ACTOR))
     return f"{store.path} rev {new.get('rev')}: imu from {source} (accel bias {np.round(np.asarray(sec['accel']['bias_g']) * 1e3, 1).tolist()} mg, tilt rms {sec['rms']['tilt_deg']:.3f}°)"
 
 

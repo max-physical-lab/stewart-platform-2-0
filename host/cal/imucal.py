@@ -1,4 +1,5 @@
-"""The plate IMU's identified calibration: the calibration file's `imu` section, its one writer (`ident:imu`, host/cal/calrules.py) and its reader.
+"""The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section`) and read here (`of`); its one writer is
+the offline CLI host/analysis/imuana.py `save` (actor `ident:imu`, host/cal/calrules.py: no other actor may change the section).
 
 What it holds (units as host/cal/imudyn.py, which identifies them; the model there):
     gyro   w = k_g ⊙ (Aᵀ ω(t − τ)) + b_g
@@ -89,13 +90,3 @@ def section(report: dict, source: str, at: str) -> dict:
     if np.asarray(out["A"]).shape != (3, 3):
         raise ValueError("A: want 3×3")
     return out
-
-
-def save(store, sec: dict) -> dict:
-    """Write `sec` as the file's `imu` section (the one writer); the new doc."""
-    from host.cal.calstore import origin_of  # lazy: stdlib, but keep this module light
-
-    def fn(doc: dict) -> None:
-        doc[KEY] = sec
-
-    return store.update(ACTOR, f"imu calibration from {sec['source']}", fn, origin=origin_of(ACTOR))
