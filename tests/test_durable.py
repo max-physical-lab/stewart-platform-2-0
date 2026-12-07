@@ -1,4 +1,4 @@
-"""core/durable.py is hw-console's hwc.ops.durable (its behavior is tested there: tests/test_ops_durable.py in hw-console). Here:
+"""core/durable.py is hw-console's hwc.ops.durable (its behavior is tested there, in hw-console's own durable tests). Here:
 test_one_atomic_replace_implementation: no production module of this repo renames over a file (every atomic write goes through the one
 writer), and core.durable is that writer, not a copy of it."""
 
