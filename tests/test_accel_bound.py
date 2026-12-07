@@ -39,3 +39,20 @@ def test_a_plan_at_its_room_under_a_ramping_trim_is_within_the_guard():
                     break
         else:
             assert ok, "a plan at A_LIM under a ramping trim must trip the guard (the 11-30 stop)"
+
+
+def test_guard_readings_of_a_recorded_path_are_the_guards_own():
+    """evals' measure (guard_readings) reads a recorded crank path exactly as AccelGuard.push reads it live, on uneven ticks."""
+    from host.safety.accel import guard_readings
+
+    rng = np.random.default_rng(3)
+    t = np.cumsum(rng.choice([0.0012, 0.0013, 0.0025, 0.0001], size=60))
+    q = np.cumsum(rng.normal(0, 2e-7, (60, 6)), axis=0)  # within the cap: a trip ends the live reading's sequence
+    g, live = AccelGuard(), []
+    for ti, qi in zip(t, q, strict=True):
+        g.push(ti, qi)
+        if g.a is not None:
+            live.append(g.a.copy())
+    v, a = guard_readings(t, q)
+    assert a.shape == (58, 6) and v.shape == (59, 6)
+    assert np.allclose(a, np.array(live), rtol=1e-12, atol=0)

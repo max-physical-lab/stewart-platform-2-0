@@ -129,6 +129,17 @@ def guard_reading(dq: NDArray[np.float64], dt: float, v_prev: NDArray[np.float64
     return np.abs(dq / dt - v_prev) / ((dt + dt_prev) / 2)
 
 
+def guard_readings(t: ArrayLike, q_rad: ArrayLike) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    """A recorded commanded crank path (t s, q rad per tick, (n, 6)) read as AccelGuard reads it, tick by tick from the first: (|velocity|
+    per step (n−1, 6) deg/s, the guard's reading per tick from the third (n−2, 6) deg/s², `guard_reading` on uneven ticks). The evals'
+    measure of a mode's command (evals/scenarios.py metrics): the same numbers a real run's guard would hold to A_LIM."""
+    t, q = np.asarray(t, float), np.degrees(np.asarray(q_rad, float))
+    dt = np.diff(t)
+    v = np.diff(q, axis=0) / dt[:, None]
+    a = np.abs(v[1:] - v[:-1]) / ((dt[1:] + dt[:-1]) / 2)[:, None]
+    return np.abs(v), a
+
+
 class GuardTrip(RuntimeError):
     """A runtime guard's trip (this cap, realrun's jump check): the drives are told stop and the session faults, the hub serves on
     (realrun `_trip`; the user 2026-12-07). Not the host's death: that is any other exception of the tick (`_died`)."""

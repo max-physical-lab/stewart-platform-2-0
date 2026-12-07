@@ -20,7 +20,9 @@ plate (gap < LANDED_MM) and within SETTLE_MM of the target to the end, at
 least DWELL s (None: never), `max_r` mm, `final_rms` mm over the
 last 0.5 s, `peak_tilt` deg commanded, `hop` mm the largest gap under the
 ball once it has landed, `lost` (off the plate at the end: a ball that falls
-stays fallen).
+stays fallen). Over the whole run, the commanded crank as a real run's guard
+reads it (host/safety/accel.py guard_readings): `crank_v_peak` deg/s,
+`crank_a_peak` deg/s², `crank_a_over` ticks over A_PLAN.
 
     uv run python -m evals.scenarios [-o DIR]  (default: core/paths.out_dir("balance"))
 """
@@ -35,6 +37,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
+from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
 from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
@@ -58,6 +61,11 @@ NAMED = {
     "drop": {"kind": "drop", "xy": [30, 20], "height": 30, "v": [150, -80]},
     "level": {"kind": "level", "level": [1.5, -1.0]},
 }
+# The law's transitions (not in the baselines' NAMED set): the ball taken away at 0.5 s (forgotten LOST later: the tilt back to level)
+# and put back at `back` s, at rest at `xy` (the estimate starts over from it).
+TRANSITIONS = {
+    "lost": {"kind": "lost", "back": 2.2, "xy": [30, 20], "duration": 4.0},
+}
 
 
 def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
@@ -66,6 +74,10 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     start = 0.0
     if kind == "offset":
         p.place_ball(case["xy"])
+    elif kind == "lost":
+        p.place_ball((0, 0))
+        trial.runner.at(t0 + 0.5, lambda q: q.park_ball())
+        trial.runner.at(t0 + case["back"], lambda q: q.place_ball(case["xy"]))
     elif kind == "drop":
         p.place_ball(case["xy"], case["height"], [*case["v"], 0])
     else:
@@ -135,8 +147,8 @@ def run(
     trial.run(trial.t_base - p.t + WARMUP)  # no ball yet: home, then held there
     t0 = p.t
     start = _stage(trial, p, truth, case, t0)
-    log = trial.run(duration)
-    log["t"], log["t0"] = log["t"] - t0, t0
+    log = trial.run(case.get("duration", duration))
+    log["t"], log["crank_t"], log["t0"] = log["t"] - t0, log["crank_t"] - t0, t0
     return metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=control.target), log
 
 
@@ -152,7 +164,11 @@ def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0
     lost = bool(np.hypot(*log["pos"][-1]) > edge or log["gap"][-1] < -5)
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     last = t >= t[-1] - 0.5
+    v, a = guard_readings(log["crank_t"], log["crank_q"])  # the commanded crank as the real run's guard reads it (whole run)
     return {
+        "crank_v_peak": float(v.max()),
+        "crank_a_peak": float(a.max()),
+        "crank_a_over": int((a.max(axis=1) > A_PLAN).sum()),  # ticks over a plan's room (A_PLAN: the cap less the trim's share)
         "settle": settle,
         "max_r": float(r[after].max()),
         "final_rms": float(np.sqrt(np.mean(r[last] ** 2))),

@@ -101,12 +101,20 @@ class Trial:
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner
+        self.cranks: list = []  # (t, sent crank rad) per host tick: what a real run's AccelGuard reads (host/served/realrun.py)
+        self.runner.on_tick.append(self._crank)
+
+    def _crank(self, _p) -> None:
+        """Before each tick (Runner.on_tick): the last tick's sent angles (host/session/switch.py SourceSwitch), once."""
+        s = self.host.switch
+        if s.last is not None and s.t is not None and (not self.cranks or self.cranks[-1][0] != s.t):
+            self.cranks.append((s.t, s.last.copy()))
 
     def run(self, duration: float, log_every: float = 0.005) -> dict:
         """Run `duration` s on; log truth (the ball also in the world: mm,
         quaternion), estimate, setpoint and pose, and the machine's joint vector (6×6
         rad: plant/joints.py)."""
-        p, rows, seen = self.plant, [], len(self.mode.frames)
+        p, rows, seen, ticked = self.plant, [], len(self.mode.frames), len(self.cranks)
         adr = joints.addresses(p.m, p.rig)
         every = round(log_every / p.m.opt.timestep)
         t_end = p.t + duration
@@ -135,6 +143,8 @@ class Trial:
         cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat", "joints")
         log: dict[str, Any] = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
+        ck = self.cranks[max(0, ticked - 2) :]  # this run's ticks, with the two before it the guard's first reading needs
+        log["crank_t"], log["crank_q"] = np.array([c[0] for c in ck]), np.array([c[1] for c in ck]).reshape(-1, 6)
         return log
 
 
