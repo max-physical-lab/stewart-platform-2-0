@@ -21,7 +21,7 @@ from host.contract import verbs
 from . import emuadmit
 from host.machine import fan as fanmod, realmachine
 from host.machine.absent import AbsentMachine
-from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, routinerun
+from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, realtarget, routinerun
 from host.session import modegate
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.cranklevel import rigverbs
@@ -187,6 +187,7 @@ RECORD_HUB = calrecord.Hub(script=record, mode=realmodes.start, tape_path=realre
 REAL_HANDLERS = {
     "power": lambda live, page, msg: powerverb.power(live, msg),  # host/session/powerverb.py: the one handler (the recover ladder included)
     "mode": mode_verb,
+    "target": realtarget.target,
     "ladder": ladder,
     "readiness": readiness,
     "rec": realsessionrec.verb,

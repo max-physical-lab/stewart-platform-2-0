@@ -65,6 +65,10 @@ NAMED = {
 # and put back at `back` s, at rest at `xy` (the estimate starts over from it).
 TRANSITIONS = {
     "lost": {"kind": "lost", "back": 2.2, "xy": [30, 20], "duration": 4.0},
+    # the target moved (host/served/realtarget.py): the ball at rest on `xy` held there, then at `at` s the target `to` (settle from then).
+    # Across the plate (175 mm), and from the centre to the reach (105 mm on the 140 mm plate: host/served/realtarget.py)
+    "retarget": {"kind": "retarget", "xy": [-70, 52], "at": 1.0, "to": [70, -52], "duration": 3.0},
+    "reach": {"kind": "retarget", "xy": [0, 0], "at": 1.0, "to": [-98.7, -35.9], "duration": 3.0},
 }
 
 
@@ -81,6 +85,11 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         start = case["back"]
     elif kind == "drop":
         p.place_ball(case["xy"], case["height"], [*case["v"], 0])
+    elif kind == "retarget":
+        trial.policy.set_target(case["xy"])
+        p.place_ball(case["xy"])
+        trial.runner.at(t0 + case["at"], lambda q: trial.policy.set_target(case["to"]))
+        start = case["at"]
     else:
         p.place_ball((0, 0))
     u = np.array([np.cos(np.radians(case.get("angle", 0))), np.sin(np.radians(case.get("angle", 0)))])
@@ -149,7 +158,8 @@ def run(
     start = _stage(trial, p, truth, case, t0)
     log = trial.run(case.get("duration", duration))
     log["t"], log["crank_t"], log["t0"] = log["t"] - t0, log["crank_t"] - t0, t0
-    return metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=control.target), log
+    target = case["to"] if case["kind"] == "retarget" else control.target
+    return metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target), log
 
 
 def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0, 0.0)) -> dict:

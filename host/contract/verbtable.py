@@ -101,6 +101,16 @@ _ROWS: tuple[Verb, ...] = (
         summary="switch the mode; balance on the real machine is a timed trial (secs, scale, record). power is the strictest of its values: idle takes any state (host/served/realcmd.mode has no state check; the page reads mode:idle as any)",
     ),
     Verb(
+        "target",
+        None,
+        drives=True,
+        power="on",
+        args=args("x:num@ y:num@"),
+        cli="target X Y",
+        summary="where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point "
+        "is beyond the reach (plate radius − S2's estimate margin − the settle band: host/served/realtarget.py)",
+    ),
+    Verb(
         "ladder",
         "status",
         rigs=BOTH,

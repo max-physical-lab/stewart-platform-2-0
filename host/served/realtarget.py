@@ -1,0 +1,44 @@
+"""`target`: where a running Balance rests the ball (control/balancer.py Balancer.set_target), on the real machine and the emulator alike.
+
+The reach is the trial's own rule, not a cap of its own: S2 passes only with the estimate EST_MARGIN_MM inside the plate over the
+whole trial (host/safety/ladder.py), the approach included, and the law's approach overshoots the target by up to APPROACH_MM, so a
+target at most plate radius − EST_MARGIN_MM − APPROACH_MM from the centre (105 mm on the 140 mm plate). The approach is the law's
+(control/ctlkernel.py brake and the crank's Δw bound, #424)."""
+
+from __future__ import annotations
+
+import math
+
+from host.safety.ladder import EST_MARGIN_MM
+
+from .realmodes import plate_radius_mm
+
+# mm: the approach's overshoot past a new target (measured at the 105 mm reach, seed 1, from the centre and from across the plate in
+# four directions: golf worst 13.5 mm (the estimate out to 118.7 of S2's 120), ping-pong 10.5; tests/test_balance_target.py holds it)
+APPROACH_MM = 15.0
+
+
+def reach_mm(plant) -> float:
+    """The largest distance (mm) from the plate's centre a target may lie."""
+    return plate_radius_mm(plant) - EST_MARGIN_MM - APPROACH_MM
+
+
+def target(live, page, msg: dict) -> None:
+    """{type: target, x, y} (mm, plate): the running Balance's target, from its next tick; ValueError (refused, nothing changed) when no
+    Balance runs or the point is out of reach."""
+    s = live.session
+    x, y = float(msg["x"]), float(msg["y"])
+    if not (math.isfinite(x) and math.isfinite(y)):
+        raise ValueError(f"target: ({msg['x']}, {msg['y']}) is not a point")
+    plant, _ = s.ready()
+    reach, r = reach_mm(plant), math.hypot(x, y)
+    if r > reach:
+        raise ValueError(
+            f"target: ({x:g}, {y:g}) is {r:.1f} mm out; the reach is {reach:.1f} mm "
+            f"(plate {plate_radius_mm(plant):g} − S2 margin {EST_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
+        )
+    with s.runner.lock:
+        set_target = getattr(getattr(getattr(s.host, "mode", None), "policy", None), "set_target", None)
+        if s.mode != "balance" or set_target is None:
+            raise ValueError("target: Balance is not running")
+        set_target((x, y))

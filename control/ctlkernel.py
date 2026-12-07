@@ -29,19 +29,31 @@ def _clip(v0, v1, cap):
 
 
 @numba.njit(inline="always")
-def brake(e0, e1, v0, v1, z0, z1, wx, wy, b, w_cap, allow):
+def brake(e0, e1, v0, v1, z0, z1, wx, wy, b, w_cap, allow, q0, q1, dw):
     """Brake in time. The linear law is blind to the tilt's rate cap: it arrives at the target too fast to be stopped there and
-    overshoots (60 mm: by 6 mm). Closing at vc, braking at b (= guard·a_cap) needs vc²/2b to stop, plus vc·t_r/2 while the jerk cap
-    takes the acceleration z from where it is to −b (t_r); if that is more than the |e| + allow left, the jerk w brakes as hard as
-    allowed, in proportion over the last 5 mm of shortfall. e: from the target (mm), v: the ball's velocity -> (wx, wy)."""
+    overshoots (60 mm: by 6 mm). Closing at vc with acceleration α0 toward the target, the jerk cap takes it to −b (b = guard·a_cap)
+    in t_r = (α0 + b)/w_cap, the acceleration falling linearly: over it the ball covers vc·t_r + α0·t_r²/2 − (α0 + b)·t_r²/6 and
+    ends closing at v1 = vc + (α0 − b)·t_r/2, then v1²/2b more to stop (α0 = 0: vc²/2b + vc·t_r/2 to first order; a ball still
+    accelerating toward the target goes on gaining speed through the first half of the turn, which vc·t_r/2 missed: a 175 mm move
+    overshot off the plate). Before that the jerk itself turns: from the rate now (q, mm/s³) to w_cap at the step's Δw bound dw,
+    (w_cap − q·u)/dw, about half of which passes before the acceleration falls (the lift bound shrinks toward the edge, so an outward
+    move turns slower: 15-24 mm overshoots at 80-105 mm). If that is more than the |e| + allow left, the jerk w brakes as hard as allowed, in proportion over the last
+    5 mm of shortfall. e: from the target (mm), v: the ball's velocity -> (wx, wy)."""
     n = math.hypot(e0, e1)
     if not n < 1e-9:
         u0, u1 = e0 / n, e1 / n
         vc = -v0 * u0 + -v1 * u1
         if not vc <= 0:
-            x = b - (z0 * u0 + z1 * u1)
+            a0 = -(z0 * u0 + z1 * u1)  # toward the target
+            turn = w_cap - (q0 * u0 + q1 * u1)  # (the braking jerk is +w_cap along u)
+            d = (turn if turn > 0.0 else 0.0) / dw / 2  # s the acceleration holds at a0 while the jerk turns
+            ramp0 = vc * d + a0 * d * d / 2
+            vc = vc + a0 * d
+            x = b + a0
             t_r = (x if x > 0.0 else 0.0) / w_cap
-            short = vc * vc / (2 * b) + vc * t_r / 2 - (n + allow)
+            v_end = vc + (a0 - b) * t_r / 2
+            ramp = ramp0 + vc * t_r + a0 * t_r * t_r / 2 - x * t_r * t_r / 6
+            short = ramp + (v_end * v_end / (2 * b) if v_end > 0.0 else 0.0) - (n + allow)
             y = short / 5.0
             m = w_cap * (y if y < 1.0 else 1.0) - (wx * u0 + wy * u1)
             m = m if m > 0.0 else 0.0
@@ -97,12 +109,12 @@ def step(
     k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
     wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))
     wy = fma(k3, z1, fma(k2, vel[1], fma(k1, e1, k0 * i1)))
-    if guard > 0:
-        wx, wy = brake(e0, e1, vel[0], vel[1], z0, z1, wx, wy, guard * a_cap, w_cap, allow)
     h = math.hypot(pos[0], pos[1])
     theta_dd = lift * G_MM / (h if h > s_min else s_min)
     dw_ball = G_MM / (1 + k) * theta_dd
     dw = dw_ball if dw_ball < dw_crank else dw_crank
+    if guard > 0:
+        wx, wy = brake(e0, e1, vel[0], vel[1], z0, z1, wx, wy, guard * a_cap, w_cap, allow, w0[0], w0[1], dw)
     dwb = dw_crank if dw_crank < math.inf else dw  # the cap's brake may use all the crank allows (the cap before a hop)
     wx, wy = _clip(wx, wy, w_cap)
     braking = cap_brake(a[0], a[1], wx, wy, w0[0], w0[1], a_cap, CAP_BRAKE * dwb, dt if dt > dt_prev else dt_prev)
@@ -166,7 +178,7 @@ def cap_brake(ax, ay, wx, wy, vx, vy, a_cap, dwb, T):
     if not n > 0:
         return wx, wy, 0.0
     u0, u1 = ax / n, ay / n
-    top = stop_rate(a_cap - n, dwb, T)
+    top = stop_rate(a_cap - n - dwb * T * T, dwb, T)  # one least step short: n steps are whole, the formula's n is not (#424)
     excess = (wx * u0 + wy * u1) - top
     if excess > 0:
         return wx - excess * u0, wy - excess * u1, 1.0

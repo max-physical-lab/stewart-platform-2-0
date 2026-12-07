@@ -163,6 +163,14 @@ class Balancer:
         self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
         self.dw_crank = float(self.limits.dw)
 
+    def set_target(self, xy) -> None:
+        """Rest the ball at `xy` (mm, plate) from the next tick: the error p − r jumps as an offset start does (the approach brake and
+        the step's Δw bound hold the motion: control/ctlkernel.py step). The integral stays: it carries the level error, the same at any target."""
+        r = np.asarray(xy, float)
+        if r.shape != (2,) or not np.isfinite(r).all():
+            raise ValueError(f"target {xy!r}: two finite mm")
+        self.r = r
+
     def reset(self, t: float | None = None) -> None:
         """Level, at rest, nothing integrated, its clock at t (None: from its next call)."""
         self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives

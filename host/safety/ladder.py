@@ -24,6 +24,7 @@ from host.contract.modereg import MODES
 FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, always allowed
 RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
 TOP = 1.0  # a graded stage is passed at this scale
+EST_MARGIN_MM = 20.0  # mm: S2's estimate stays this far inside the plate (and so a Balance target, host/served/realtarget.py)
 SCHEMA = "sp2.ladder/1"
 
 
@@ -91,11 +92,11 @@ def s1_checks(s: Summary) -> list[Check]:
 
 def s2_checks(s: Summary) -> list[Check]:
     """S1's, plus: the ball seen in >= 80 % of the samples after the first sighting, no LOST reset after it, and the estimate
-    at least 20 mm inside the plate."""
+    at least EST_MARGIN_MM inside the plate."""
     return _balance_checks(s) + [
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
-        _c("estimate inside the plate", s["est_margin_mm"], ">= 20 mm", s["est_margin_mm"] >= 20),
+        _c("estimate inside the plate", s["est_margin_mm"], f">= {EST_MARGIN_MM:g} mm", s["est_margin_mm"] >= EST_MARGIN_MM),
     ]
 
 

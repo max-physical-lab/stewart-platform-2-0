@@ -1,5 +1,7 @@
 """control/ctlkernel.py `brake`: the law brakes in time for a stop at the target, and leaves everything else alone."""
 
+import math
+
 import numpy as np
 
 from control.balancer import Balancer, ControlSpec
@@ -10,7 +12,7 @@ K, PIV = 2 / 5, np.array([0.0, 0.0, 10.0])
 
 def _brake(b: Balancer, w, e, vel) -> np.ndarray:
     """The guard on w at target offset e (mm) and ball velocity vel, the plate at rest (z = 0)."""
-    return np.array(brake(e[0], e[1], vel[0], vel[1], 0.0, 0.0, w[0], w[1], b.spec.guard * b.a_cap, b.w_cap, b.spec.allow))
+    return np.array(brake(e[0], e[1], vel[0], vel[1], 0.0, 0.0, w[0], w[1], b.spec.guard * b.a_cap, b.w_cap, b.spec.allow, 0.0, 0.0, math.inf))
 
 
 def test_brakes_when_a_stop_no_longer_fits():
