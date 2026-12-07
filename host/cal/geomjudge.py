@@ -4,14 +4,19 @@
 
     e = the encoder angles the camera implies (the plate's pose from the board alone, through the identified legs' IK) - q
 
-The pose solve starts from the encoders' own pose (FK of q through the identified legs): the board's 3-fold twin never comes up, and the
-solve starts within a degree or so of the answer. The same quantity as host/cal/geomsolve.py camera_cranks (pinned in tests/test_geomid.py)."""
+The camera measures the plate's pose by itself: the encoders are only one of its starts. The solve tries, in order, the encoders' own pose (FK of
+q through the identified legs: the board's 3-fold twin never comes up, and it starts within a degree or so of the answer), the home pose (the
+plate rests near it, and the reads need not have a pose: legs a turn off each have none), and a PnP from nothing; the first whose residual is
+trusted (host/cal/skiprule.py TRUST_PX) is the pose, else the one with the least. So a machine the reads cannot place (the 2026-11-29 incident:
+every leg a turn off, FK raises) is judged all the same, and e = reach(pose) - q names the legs whose turn is wrong. The same quantity as
+host/cal/geomsolve.py camera_cranks (pinned in tests/test_geomid.py)."""
 
 from __future__ import annotations
 
 import numpy as np
 
 from host.cal import geomstore as GS
+from host.cal.skiprule import TRUST_PX
 
 from host.emu import geomread
 from space.scene import home_pose
@@ -44,9 +49,34 @@ class GeomModel:
             raise NotPlaceable(f"{len(ids)} corners: a still is judged on {MIN_IDS} or more")
         q = np.asarray(q, float)
         obs = BoardObs(np.asarray(ids, int), np.asarray(px_raw, float).reshape(-1, 2))
-        guess = self.ik.forward(q, guess=self.home)  # (the identified IK reads encoder angles: kin/mech.py identified)
-        pose, _ = self.vb.estimate(obs, self.p, guess)
+        best = None
+        for guess in self._starts(q):
+            try:
+                pose, _ = self.vb.estimate(obs, self.p, guess)
+            except NotPlaceable:  # (no PnP start from these corners: the other starts stand)
+                continue
+            rms = self._rms(pose, obs)
+            if np.isfinite(rms) and (best is None or rms < best[1]):
+                best = (pose, rms)
+            if rms <= TRUST_PX:
+                break
+        if best is None:
+            raise NotPlaceable(f"{len(ids)} corners place no pose")
+        pose, rms = best
         e = self.ik.reach(pose)[0] - q
-        lens, cam0 = self.vb.lens(self.p), self.vb.cam0  # rms in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)
+        return np.degrees(e), rms, np.asarray(pose, float)
+
+    def _starts(self, q: np.ndarray):
+        """The pose estimate's starts, in order (the module): the reads' FK when it has a pose, home, None (a PnP from nothing)."""
+        try:
+            yield self.ik.forward(q, guess=self.home)  # (the identified IK reads encoder angles: kin/mech.py identified)
+        except ValueError:  # (no pose fits these reads: legs a turn off)
+            pass
+        yield self.home
+        yield None
+
+    def _rms(self, pose: np.ndarray, obs) -> float:
+        """The residual's rms at `pose`, in the model camera's pixels, as skipwatch.Model's (TRUST_PX's basis)."""
+        lens, cam0 = self.vb.lens(self.p), self.vb.cam0
         r = lens.to_model(self.vb.predict(pose, self.p, obs.ids), cam0) - lens.to_model(obs.raw, cam0)
-        return np.degrees(e), float(np.sqrt(np.mean(r**2))), np.asarray(pose, float)
+        return float(np.sqrt(np.mean(r**2)))
