@@ -43,10 +43,10 @@ function build(make) {
 test('the three cards: the desk.add fields and the DOM after a fixed sequence match the record', () => {
   const out = {};
   out.disturb = build((desk, send) => {
-    const c = disturbCard(desk, send, {});
+    const c = disturbCard(desk);
     c.status.set('a status line', 'ok');
     c.failed('a refused load');
-    c.configure({ kinds: {}, limits: {}, massMax: 1, dock: { presets: {} } }, null);
+    c.configure({ sample: 0.0025, gesture: { stream: {}, hit: {}, ttl: 1 } }, null);
     return c;
   });
   out.pitcher = build((desk, send) => {

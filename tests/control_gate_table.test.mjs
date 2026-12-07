@@ -99,13 +99,13 @@ test('Script: Run waits for the power and the pause; Stop never does; bench move
   assert.equal(gateIn(VERB_ROWS, paused).why('move'), WHY.paused);
 });
 
-test('Disturb Apply waits for the pause; the timescale is taken while paused (the lease only)', () => {
+test('A hand (sim.disturb) waits for the pause; the timescale is taken while paused (the lease only)', () => {
   const paused = { up: true, paused: true, lead: null, state: 'on' };
   const led = { up: true, paused: false, lead: '#7 agent', state: 'on' };
   assert.equal(gateIn(VERB_ROWS, paused).why('sim.disturb'), WHY.paused);
   assert.equal(gateIn(VERB_ROWS, paused).why('sim.timescale'), null);
   assert.equal(gateIn(VERB_ROWS, led).why('sim.timescale'), LEASED('#7 agent'));
-  assert.equal(gateIn(VERB_ROWS, led).why('sim.undisturb'), null);
+  assert.equal(gateIn(VERB_ROWS, led).why('sim.preview'), null);
 });
 
 test('power: Enable is the power\'s own (any state), Release is taken paused', () => {

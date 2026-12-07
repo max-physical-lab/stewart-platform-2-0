@@ -118,8 +118,8 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
         os.close(r)
 
 
-def test_a_tap_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_reported():
-    """tests/test_host_disturb.py's tap, on the booted emulator (holding pose 0): the event is in its world report, its response
+def test_a_hit_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_reported():
+    """tests/test_host_disturb.py's hit, on the booted emulator (holding pose 0): the event is in its world report, its response
     is sampled against the pose the drives are told and closes survived and settled; an unknown event is refused, the emulator goes on."""
     emu = launch(booted=True, seed=5, timescale=SCALE)
     try:
@@ -128,17 +128,17 @@ def test_a_tap_on_the_emulators_plate_is_tracked_as_the_sims_and_its_world_is_re
             time.sleep(0.05)
         assert emu.world is not None and emu.world["ball"] is None and len(emu.world["load"]) == 6
         time.sleep(0.3 / SCALE)  # the baseline window (host/world/disturb.py WINDOW)
-        eid = emu.disturb({"type": "sim", "action": "disturb", "kind": "tap", "size": 0.08, "at": [90, -30], "dir": [0, 0, -1]})
+        eid = emu.disturb({"type": "sim", "action": "disturb", "kind": "hit", "size": 0.08, "point": [90, -30], "dir": [0, 0, -1]})
         assert eid == 1
         ev, end = None, time.monotonic() + 4 / SCALE
         while time.monotonic() < end:
             if (evs := emu.world["disturb"]["events"]) and (ev := evs[-1])["metrics"]["done"]:  # (a report from before it has none)
                 break
             time.sleep(0.1)
-        assert ev is not None and ev["id"] == 1 and ev["kind"] == "tap", ev
+        assert ev is not None and ev["id"] == 1 and ev["kind"] == "hit", ev
         m = ev["metrics"]
         assert m["done"] and m["survived"] and m["peakMm"] > 0.005 and m["settle"] is not None and m["fault"] is None, m
-        with pytest.raises(ValueError, match="no event 9"):
-            emu.disturb({"type": "sim", "action": "undisturb", "id": 9})
+        with pytest.raises(ValueError, match="no live stream event 9"):
+            emu.disturb({"type": "sim", "action": "stream", "id": 9, "vec": [1, 0, 0]})
     finally:
         emu.close()

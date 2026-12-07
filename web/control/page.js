@@ -128,7 +128,7 @@ export function build(app, link, first) {
     body: inspect.collide }); // inspect.js's card body, on the desk (a Calibration window: Live | Off)
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
-  const disturbs = makeDisturb(app, { send: link.send, desk, feed, controls: camera.controls, router, gate, onLoads: (on) => bar?.loads(on) }); // the world's loads (their gestures are the Disturb tool's)
+  const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   const calib = calibratePanel(desk, { send: link.send, gate }); // the Calibration windows and reads (calibrate/panel.js)
   lib = libraryMenu(desk); const pal = palette({ verbs: () => (h ?? first).verbs ?? [] }); // Components (library.js); the ⌘K palette (palette.js)
   const calOn = () => calib.active(!desk.tabs.isAway('calibrate')); desk.tabs.onChange(calOn); calOn(); // its reads while it is on the desk
@@ -167,7 +167,7 @@ export function build(app, link, first) {
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     onGhost: (on) => ghost.visible(on && powered),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
-    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button, onEndLoads: () => disturbs.stopAll(),
+    feed, onReset: () => desk.reset(), show: inspect.showControls, pause: pause.button,
   });
   bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
   const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Now panel)

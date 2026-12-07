@@ -15,150 +15,37 @@
     {
      "tag": "div",
      "attrs": {
-      "class": "gest-said"
+      "class": "row"
      },
      "disabled": null,
      "title": null,
      "kids": [
       {
-       "tag": "span",
-       "attrs": {
-        "class": "said-text note"
-       },
-       "disabled": null,
-       "title": null,
-       "kids": [
-        "nothing applied yet"
-       ]
-      }
-     ]
-    },
-    {
-     "tag": "div",
-     "attrs": {},
-     "disabled": null,
-     "title": null,
-     "kids": [
-      {
-       "tag": "div",
-       "attrs": {
-        "class": "row"
-       },
-       "disabled": null,
-       "title": null,
-       "kids": [
-        {
-         "tag": "label",
-         "attrs": {},
-         "disabled": null,
-         "title": "%",
-         "kids": [
-          "Cap"
-         ]
-        },
-        {
-         "tag": "input",
-         "attrs": {
-          "type": "range"
-         },
-         "disabled": false,
-         "title": null,
-         "kids": []
-        },
-        {
-         "tag": "input",
-         "attrs": {
-          "aria-label": "Cap value",
-          "type": "number"
-         },
-         "disabled": false,
-         "title": "%",
-         "kids": []
-        }
-       ]
-      },
-      {
-       "tag": "span",
-       "attrs": {
-        "class": "muted"
-       },
-       "disabled": null,
-       "title": null,
-       "kids": []
-      }
-     ]
-    },
-    {
-     "tag": "div",
-     "attrs": {
-      "class": "cells two"
-     },
-     "disabled": null,
-     "title": null,
-     "kids": [
-      {
-       "tag": "button",
-       "attrs": {
-        "class": "btn primary",
-        "data-verb": "sim.disturb",
-        "data-widget": "disturb.add",
-        "type": "button"
-       },
-       "disabled": false,
-       "title": null,
-       "kids": [
-        "Apply"
-       ]
-      },
-      {
-       "tag": "button",
-       "attrs": {
-        "class": "btn",
-        "type": "button"
-       },
-       "disabled": false,
-       "title": "nothing applied yet",
-       "kids": [
-        "copy as command"
-       ]
-      }
-     ]
-    },
-    {
-     "tag": "details",
-     "attrs": {
-      "class": "dist-adv",
-      "data-min": "m"
-     },
-     "disabled": null,
-     "title": null,
-     "kids": [
-      {
-       "tag": "summary",
+       "tag": "label",
        "attrs": {},
        "disabled": null,
-       "title": null,
+       "title": "%",
        "kids": [
-        "Advanced ▸ fields, where"
+        "Cap"
        ]
       },
       {
-       "tag": "div",
+       "tag": "input",
        "attrs": {
-        "data-min": "m"
+        "type": "range"
        },
-       "disabled": null,
+       "disabled": false,
        "title": null,
        "kids": []
       },
       {
-       "tag": "div",
+       "tag": "input",
        "attrs": {
-        "class": "muted line",
-        "data-min": "m"
+        "aria-label": "Cap value",
+        "type": "number"
        },
-       "disabled": null,
-       "title": null,
+       "disabled": false,
+       "title": "%",
        "kids": []
       }
      ]

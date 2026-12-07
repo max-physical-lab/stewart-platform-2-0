@@ -5,4 +5,4 @@ space) validates its actions against them.
 """
 
 BALL_ACTIONS = ("place", "drop", "throw", "flick", "push", "remove")  # the world's hand: the emulator's `sim` actions (the verb table reads it)
-DISTURB_ACTIONS = ("disturb", "undisturb", "stream")  # the world's disturbances (host/world/disturb.py)
+DISTURB_ACTIONS = ("disturb", "stream")  # the world's disturbances (host/world/disturb.py)

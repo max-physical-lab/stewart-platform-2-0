@@ -66,7 +66,7 @@ function checkBounds(b, name0, key, v) {
 }
 
 // an open row (a sim world's): the fields beyond its args are the world's, as the page gives them (host/world/disturb.py, host/world/pitch.py)
-// a null here is refused, not sent: the host reads each field as given (host/world/recipes.py resolve: a null overrides the preset, and
+// a null here is refused, not sent: the host reads each field as given (host/world/kinds.py resolve: a null is no number, and
 // its check refuses it), so an absent field is left out and a null one says so on the page
 function addOpenFields(msg, row, values, name0) {
   if (!row.open) return;

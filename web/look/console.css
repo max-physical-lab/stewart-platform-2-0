@@ -1,4 +1,4 @@
-/* Size: 143 lines, under the 150 target: the console card's rows and states (the View menu is viewmenu.css, the phone layout console-phone.css). */
+/* Size: 142 lines, under the 150 target: the console card's rows and states (the View menu is viewmenu.css, the phone layout console-phone.css). */
 /* The console (control/console.js): one card, fixed at the top right, the same width whatever it shows; every row keeps
    its room (a lock, a refusal, a load never moves a control). The machine's color (SIM sky, EMU amber, REAL red) is its
    badge and its left edge (kinds.css .sys: --kind). A phone: across the top, compact; ⋯ opens the rest. */
@@ -41,10 +41,9 @@
 .console .lwhere { color: var(--ink-muted); }
 .console .lcounts { font-size: var(--text-label); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
 
-/* End loads (a sim's), at the TOOL row's end: a kit lock while no load acts (its reason is its title). E-stop is the Power card's (power.js) */
+/* the danger button (E-stop is the Power card's, power.js) */
 .console .opt.danger { background: var(--danger); color: var(--danger-ink); }
 .console .opt.danger:hover:not([aria-disabled="true"]) { background: var(--danger); filter: brightness(1.12); }
-.console .endloads { margin-left: auto; padding: 2px var(--space-3); }
 
 /* the mode switch (modeswitch.js, at the top of Pose control): the kit's groups (.segs, each caption over its .seg); a group
    starts at its content's width and wraps to the next line when the card is narrow (no flex-basis 0: at the card's 260 and

@@ -159,18 +159,6 @@
   "cc": 21,
   "stmts": 73
  },
- "host/world/primitive.py::lower": {
-  "cc": 31,
-  "stmts": 0
- },
- "host/world/profiles.py::series": {
-  "cc": 0,
-  "stmts": 51
- },
- "host/world/recipes.py::resolve": {
-  "cc": 32,
-  "stmts": 0
- },
  "host/world/response.py::Response.sample": {
   "cc": 25,
   "stmts": 0

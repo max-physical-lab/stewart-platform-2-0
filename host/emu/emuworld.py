@@ -2,7 +2,7 @@
 where host/world/world.py ball acts on its plant (host/emu/camwire.py, the wire its runner for a push's end). A throw's preview
 (sim.preview) is answered by the same process, to the asking page. The ball is the camera's world: an emulator launched without its
 camera (--camera emu) refuses them. A drop or throw is told to every page ({type: throw}), timed in link seconds. The disturbances
-(sim.disturb, undisturb, stream) are host/world/disturb.py's Disturber on the emulator's plant (host/emu/worldwire.py). hello.sim and the
+(sim.disturb, stream) are host/world/disturb.py's Disturber on the emulator's plant (host/emu/worldwire.py). hello.sim and the
 frame's `sim` say what only a simulation has."""
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def preview(live, page, msg: dict) -> None:
 
 
 def disturb(live, page, msg: dict) -> None:
-    """sim.disturb, undisturb, stream: on the emulator's plant (host/emu/worldwire.py: host/world/disturb.py's Disturber), with Balance's
+    """sim.disturb, stream: on the emulator's plant (host/emu/worldwire.py: host/world/disturb.py's Disturber), with Balance's
     settle band while Balance runs (a response has settled when the ball has); ValueError: refused."""
     emu = live.session.emulator
     if emu is None:

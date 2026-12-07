@@ -1,4 +1,4 @@
-// Size: 138 lines, under the 150 target: makeConsole is one card whose rows read one state (acting, why, said, toolSeg); the TIME row
+// Size: 126 lines, under the 150 target: makeConsole is one card whose rows read one state (acting, why, said, toolSeg); the TIME row
 // and its state (the rate, its ceiling, the hold) are console/rate.js, which this file calls only through configure and frame.
 // The control page's console (web/look/console.css): one fixed card at the top right, the same size and place whatever
 // happens — no control appears, moves or reflows when a lock, a refusal or a load comes; each has its own room. Its rows,
@@ -7,37 +7,27 @@
 //   DRIVER    who drives (lease.js), Take control
 //   LINK      the real machine's device and counters (not on a sim)
 //   TIME      a sim's: Pause (pause.js), the time scale (console/rate.js)
-//   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D), and End loads at its end (the hands'
-//             loads: lit while one acts). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
+//   TOOL      a sim's: the tool of a press on the view (✥ Drag | ✋ Disturb, pointer.js; M / D). E-stop is the Power card's (pinned: power.js); the modes are Pose control's (modeswitch.js)
 //   foot      the status (why the controls wait, else what a press was refused (say, 4 s), else ready: always there, the row's
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
 import { setVar } from './style.js';
-import { bindLock, relock } from './gate/bind.js';
 import { isAbsent, openGate } from './gate/gate.js';
 import { icon } from './disturb/gicons.js';
-import { button, el, lockNode, seg, tag, toggle } from './ui.js';
+import { el, seg, toggle } from './ui.js';
 import { viewMenu } from './viewmenu.js';
 import { makeRate } from './console/rate.js';
 import { notice } from './notice/index.js';
 import { policy } from './policy.js';
 
 const READY = 'ready';
-const NO_LOAD = 'no load is acting: nothing to end';
 
-// onGhost(on); onRate(k); onEndLoads(); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
+// onGhost(on); onRate(k); feed: the charts' (its window); onReset: the layout; show: Show's nodes; pause: Pause
 // (pause.js); machine: machinePill(); lease: its root (lease.js); tabs: the phone's Components button; palette: the ⌘K button.
-export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onReset, show, pause,
+export function makeConsole({ onGhost, onRate, feed, onReset, show, pause,
   machine = null, lease = null, tabs = null, palette = null, gate = openGate() }) {
   const row = (cls, label, ...c) => el('div', { class: `row ${cls}` }, label == null ? null : el('b', {}, label), ...c);
-
-  // ---- End loads (a sim's): the one control of sim.undisturb (the Disturb card has none). The gate's reason first (the link);
-  // then the page's own: no load acts, nothing to end (loads(on) asks again)
-  let acting = false;
-  const endLoads = tag(button('End loads', () => onEndLoads(), { shape: 'pill', variant: 'danger', title: 'end every load and take the weight off',
-    attrs: { class: 'endloads' } }), 'sim.undisturb', 'disturb.off');
-  bindLock(endLoads, gate, 'sim.undisturb', () => (acting ? null : NO_LOAD));
 
   // ---- TIME (a sim's): the row and its state are console/rate.js ----
   const timing = makeRate({ pause, onRate, gate });
@@ -45,7 +35,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
 
   // ---- TOOL (a sim's): what a press on the view does ----
   const toolBox = el('div', { class: 'tools' }); // Drag | Disturb: tools(router) fills it
-  const world = row('world', 'TOOL', toolBox, endLoads);
+  const world = row('world', 'TOOL', toolBox);
 
   // ---- status: what was refused (say: assertive, policy.notice.say), else the lock's reason, else ready ----
   // a refusal's words hold for their time whatever the lock says (the lock is shown again when they clear): say is never hidden by lock()
@@ -105,7 +95,7 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
       // a press asks the router; the router's tool is what the choice shows (a refused press leaves it where it was)
       const s = seg({ options: [
         { id: 'move', label: tool('move', 'Drag'), title: 'Drag the plate to set the target (M)', refire: true },
-        { id: 'disturb', label: tool('hand', 'Disturb'), title: 'Disturb: push the plate, ball, table (D)', refire: true }],
+        { id: 'disturb', label: tool('hand', 'Disturb'), title: 'Disturb: drag, rotate or hit the plate and the ball (D)', refire: true }],
       size: 'sm', label: 'Tool', onChange: (t) => { const r = router.use(t); if (!r.ok && r.reason) say(r.reason); s.set(router.tool()); } });
       toolSeg = s;
       toolBox.append(s.root);
@@ -115,7 +105,6 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
         s.retitle('move', can ? 'Drag the plate to set the target (M)' : `Drag: ${router.reason() ?? 'not here'}`);
       });
     },
-    loads(on) { acting = on; relock(endLoads); },
     // why the controls wait (null: none): the status line (the mode pills are Pose control's: modeswitch.js)
     lock(w) {
       why = isAbsent(w) ? null : w; // a control not on this rig is hidden where it is, no lock here
@@ -127,7 +116,6 @@ export function makeConsole({ onGhost, onRate, onEndLoads = () => {}, feed, onRe
     configure(simInfo, kind = simInfo ? 'sim' : 'real') {
       root.dataset.kind = simInfo ? 'sim' : kind;
       world.hidden = !simInfo;
-      endLoads.hidden = !simInfo?.disturb;
       if (machine?.link) machine.link.hidden = !!simInfo;
       if (toolSeg) toolSeg.button('disturb').hidden = !simInfo?.disturb;
       timing.configure(simInfo);

@@ -1,16 +1,12 @@
-// What is under the pointer, for the hand gestures (gesture.js): the ball (a sphere at the frame's ball), the plate
-// (its top, within the radius; the outer RIM_FRAC of it, or any press with Alt, is the twist's), or the table (a part
-// of the machine's frame, when nothing nearer is hit). Plus the planes a drag is read in and the plate's radius on the
-// screen (px: a drag's length is measured against it). Geometry only: the picks carry the press point P (world mm), the
-// plate point xy (mm) and a surface normal n.
-import { pointRay, visible } from '../ray.js';
+// What is under the pointer, for the hand gestures (gesture.js): the ball (a sphere at the frame's ball) or the plate (its top, within
+// the radius). Plus the planes a drag is read in and the plate's radius on the screen (px: a drag's length is measured against it).
+// Geometry only: a pick carries the press point P (world mm), the plate point xy (mm), a surface normal n and, on the ball, the
+// direction a hit sends it (away from the hand: horizontal).
+import { pointRay } from '../ray.js';
 
-export const RIM_FRAC = 0.82; // of the plate's radius: beyond it a press is a twist
-
-// v: the viewer; loads: draw.js (onTop, plateNormal); radius: the plate's (mm); parts: the model's (app.parts);
-// ball(): {pos [x, y, z] mm, radius} | null
-export function makePicker(v, loads, radius, parts, ball) {
-  const { THREE } = v, canvas = v.renderer.domElement, picker = pointRay(v), ray = picker.ray;
+// v: the viewer; loads: draw.js (onTop, plateNormal); radius: the plate's (mm); ball(): {pos [x, y, z] mm, radius} | null
+export function makePicker(v, loads, radius, ball) {
+  const { THREE } = v, canvas = v.renderer.domElement, picker = pointRay(v);
   const rayAt = (e) => picker.aim(e.clientX, e.clientY).ray;
   function plateXY(e) { // the pointer on the plate's plane: {P, xy} (anywhere on the plane)
     const n = loads.plateNormal(), c = loads.onTop([0, 0]);
@@ -25,28 +21,26 @@ export function makePicker(v, loads, radius, parts, ball) {
     const r = canvas.getBoundingClientRect(), a = loads.onTop([0, 0]).project(v.camera), b = loads.onTop([radius, 0]).project(v.camera);
     return Math.hypot((b.x - a.x) * r.width / 2, (b.y - a.y) * r.height / 2);
   }
-  let frame = []; // the frame's meshes (the table), found once: a ray against the whole model is for clicks, not for hovers
-  function tableAt(e) { // the machine's frame under the pointer (off the plate and the ball)
-    if (!frame.length) parts.root.traverse((o) => { if (o.isMesh && o.userData.name?.startsWith('frame/')) frame.push(o); });
-    rayAt(e);
-    const h = ray.intersectObjects(frame, false).find((x) => visible(x.object) && x.object.material.opacity >= 0.5);
-    return h && { P: h.point.clone(), n: new THREE.Vector3(0, 0, 1), mesh: h.object };
+  // the way a hit sends the ball: the pressed point's normal reversed, flattened onto the table; a press on its very top goes the
+  // way the ray looks
+  function awayFrom(n, ray) {
+    const d = new THREE.Vector3(-n.x, -n.y, 0);
+    if (d.length() < 0.2) d.set(ray.direction.x, ray.direction.y, 0);
+    return d.normalize();
   }
 
   return {
-    rayAt, plateXY, flat, radiusPx, forget: () => { frame = []; },
-    // {key: ball | rim | plate | table, P, xy?, n, over (the ball/table's mesh)} | null
-    pick(e) {
-      const b = ball(), r = rayAt(e);
+    rayAt, plateXY, flat, radiusPx,
+    // {key: ball | plate, P, xy?, n, dir? (the ball's hit)} | null; `balls` false: the ball is not grabbable (Rotate turns the plate under it)
+    pick(e, balls = true) {
+      const b = balls && ball(), r = rayAt(e);
       const onBall = b && r.intersectSphere(new THREE.Sphere(new THREE.Vector3(...b.pos), b.radius * 1.15), new THREE.Vector3());
-      if (onBall) return { key: 'ball', P: onBall, n: onBall.clone().sub(new THREE.Vector3(...b.pos)).normalize(), center: b.pos, radius: b.radius };
-      const p = plateXY(e);
-      if (p && Math.hypot(...p.xy) <= radius) {
-        const rim = e.altKey || Math.hypot(...p.xy) > RIM_FRAC * radius;
-        return { key: rim ? 'rim' : 'plate', ...p, n: loads.plateNormal() };
+      if (onBall) {
+        const n = onBall.clone().sub(new THREE.Vector3(...b.pos)).normalize();
+        return { key: 'ball', P: onBall, n, dir: awayFrom(n, r).toArray(), center: b.pos, radius: b.radius };
       }
-      const t = tableAt(e);
-      return t && { key: 'table', ...t };
+      const p = plateXY(e);
+      return p && Math.hypot(...p.xy) <= radius ? { key: 'plate', ...p, n: loads.plateNormal() } : null;
     },
   };
 }

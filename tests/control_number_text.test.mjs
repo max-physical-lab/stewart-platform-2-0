@@ -15,7 +15,6 @@ const { jobCard } = await import('../web/control/calibrate/job.js');
 const { fmt } = await import('../web/control/catch/range.js');
 const { clearText } = await import('../web/control/inspect.js');
 const { liveSay } = await import('../web/control/disturb/gesture.js');
-const { fmt: badgeFmt } = await import('../web/control/disturb/guia.js');
 
 test('sigValue is the number the old toPrecision text read back to, for every finite value', () => {
   for (const v of [0.5, -0.5, 2.675, -2.675, 12345, 9.9e20, 1.5e21, 1.5e-7, -1.5e-7, 0.0001, 1, 0, -0.0001, 999.96]) {
@@ -35,15 +34,12 @@ test('sigText: the text of sigValue; a non-finite value is the dash, never NaN o
   assert.equal(sigText(1.5e-7, 2), '1.5e-7');
 });
 
-test('the text sites: a non-finite value shows the dash (the badge, the chart tick, the HUD live line)', () => {
-  assert.equal(badgeFmt({ level: NaN }), '–');
-  assert.equal(badgeFmt({ level: -Infinity }), '–');
-  assert.equal(badgeFmt({ level: 0.5 }), '0.5');
+test('the text sites: a non-finite value shows the dash (the chart tick, the HUD live line)', () => {
   assert.equal(tickLabel(NaN), '–');
   assert.equal(tickLabel(Infinity), '–');
   assert.equal(tickLabel(-1.5), '-1.5');
-  assert.equal(liveSay('TWIST', 'N·m', NaN, 0.5, '+yaw', Infinity), 'TWIST – N·m · 50 % · +yaw · cap – N·m');
-  assert.equal(liveSay('PUSH', 'N', 2, 1, 'x', 4), 'PUSH 2 N · 100 % · x · cap 4 N');
+  assert.equal(liveSay('ROTATE', 'N·m', NaN, 0.5, '+z', Infinity), 'ROTATE – N·m · 50 % · +z · cap – N·m');
+  assert.equal(liveSay('DRAG', 'N', 2, 1, 'x', 4), 'DRAG 2 N · 100 % · x · cap 4 N');
 });
 
 test('a non-finite value in a status sentence is the dash, never NaN', () => {

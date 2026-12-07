@@ -8,8 +8,6 @@
 .sys.pick { left: var(--pick-x, auto); top: var(--pick-y, auto); }
 .libpop { left: var(--lib-x, auto); top: var(--lib-y, auto); }
 .viewpop { right: var(--view-r, auto); top: var(--view-y, auto); }
-.gest-tip { left: var(--tip-x, auto); top: var(--tip-y, auto); }
-.gest-pins > .gest-pin { left: var(--pin-x, auto); top: var(--pin-y, auto); }
 .guide.v { left: var(--guide-x, auto); }
 .guide.h { top: var(--guide-y, auto); }
 .guide.shown { display: block; }

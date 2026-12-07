@@ -108,7 +108,6 @@ def test_one_page_drives_any_page_stops():
         {"type": "power", "action": "stop"},
         {"type": "stopScript"},
         {"type": "sim", "action": "pause", "on": True},
-        {"type": "sim", "action": "undisturb"},
         {"type": "ranges", "pose": [0] * 6},
         {"type": "sim", "action": "preview"},
     ):

@@ -1,5 +1,5 @@
-// web/control/disturb/ghud.js on happy-dom and three: what the hands draw (the lit target, the charge ring, the drag arrow, the twist's
-// arc, the table's ripples) and the one line under the view (a live reading, a result, a clearing). Pinned through the scene graph
+// web/control/disturb/ghud.js on happy-dom and three: what the hands draw (the lit target, the charge ring, the drag arrow, the rotate's
+// arc) and the one line under the view (a live reading, a result, a clearing). Pinned through the scene graph
 // (the group's children in their order, their visibility, geometry and positions), so the split into one module per element keeps
 // every drawing the same.
 import assert from 'node:assert/strict';
@@ -15,63 +15,42 @@ const realMatches = proto.matches;
 proto.matches = function matches(sel) { if (sel === ':popover-open') return this.hasAttribute('data-open'); return realMatches.call(this, sel); };
 globalThis.MutationObserver ??= class { observe() {} };
 window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
-// a frame loop is the test's to drive: the ripples and the dispose run under this stub (a global rAF left on would keep the run alive)
-const frames = [];
-
-function withFrames(fn) {
-  const had = [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame];
-  globalThis.requestAnimationFrame = (f) => { frames.push(f); return frames.length; };
-  globalThis.cancelAnimationFrame = () => {};
-  try { fn(); } finally { [globalThis.requestAnimationFrame, globalThis.cancelAnimationFrame] = had; }
-}
-
 // the tokens the marks are coloured by: happy-dom reads the custom properties the page sets on the root
-for (const [k, c] of [['--accent', '#0000ff'], ['--pose-roll', '#00ff00'], ['--sky', '#ffff00'], ['--red', '#ff0000']]) document.documentElement.style.setProperty(k, c);
+for (const [k, c] of [['--accent', '#0000ff'], ['--pose-roll', '#00ff00'], ['--pose-yaw', '#ffff00'], ['--red', '#ff0000']]) document.documentElement.style.setProperty(k, c);
 const { makeHud, plainWords } = await import('../web/control/disturb/ghud.js');
 
-// a plate of radius 60 mm on the table, with one frame mesh of the table (lit by the table hover) and the view's three members
+// a plate of radius 60 mm on the table and the view's three members
 // two rotations are the same (q and -q are one rotation)
 const sameQ = (a, b) => { const x = a.toArray(), y = b.toArray(); return x.every((c, i) => Math.abs(Math.abs(c) - Math.abs(y[i])) < 1e-9); };
 
 function rig({ ball = () => null } = {}) {
   document.body.querySelectorAll('.gest-line').forEach((n) => n.remove()); // each hud appends its line: one per test
-  const frame = { isMesh: true, userData: { name: 'frame/rail' }, material: { emissive: new THREE.Color(0x000000), emissiveIntensity: 0 } };
-  const parts = { root: { traverse(cb) { cb(frame); } } };
   const scene = new THREE.Scene();
   const renders = { n: 0 };
   const v = { THREE, scene, render: () => { renders.n++; }, stage: { watchTheme() {} } };
   const loads = { plateNormal: () => new THREE.Vector3(0, 0, 1), onTop: (xy) => new THREE.Vector3(xy[0] ?? 0, xy[1] ?? 0, 10) };
-  const hud = makeHud(v, loads, 60, { parts, ball, center: [0, 0] });
+  const hud = makeHud(v, loads, 60, { ball });
   const group = scene.children.find((o) => o.name === 'gesture-hud');
-  const [disc, rim, band, orb, ringM, arrow, arc, ...ripples] = group.children;
-  return { hud, group, scene, frame, disc, rim, band, orb, ringM, arrow, arc, ripples, renders, v };
+  const [disc, rim, orb, ringM, arrow, arc] = group.children;
+  return { hud, group, scene, disc, rim, orb, ringM, arrow, arc, renders, v };
 }
 
-test('the lit target: the plate lights its disc and rim, the rim its band, the ball its orb (sized to the ball), and off the target all is hidden', () => {
+test('the lit target: the plate (and a rotate, which turns it) lights its disc and rim, the ball its orb (sized to the ball), and off the target all is hidden', () => {
   const r = rig({ ball: () => ({ pos: [10, 20, 30], radius: 5 }) });
-  const vis = () => [r.disc, r.rim, r.band, r.orb].map((o) => o.visible);
+  const vis = () => [r.disc, r.rim, r.orb].map((o) => o.visible);
   r.hud.hover('plate');
-  assert.deepEqual(vis(), [true, true, false, false]);
+  assert.deepEqual(vis(), [true, true, false]);
   assert.ok(Math.abs(r.disc.position.z - 10.6) < 1e-9, 'the plate’s marks lie on its top, lifted 0.6 mm');
   assert.equal(r.disc.material.color.getHexString(), '0000ff', 'the plate takes --accent');
-  r.hud.hover('rim');
-  assert.deepEqual(vis(), [false, true, true, false]);
+  r.hud.hover('spin');
+  assert.deepEqual(vis(), [true, true, false]);
   r.hud.hover('ball');
-  assert.deepEqual(vis(), [false, false, false, true]);
+  assert.deepEqual(vis(), [false, false, true]);
   assert.equal(r.orb.material.color.getHexString(), '00ff00', 'the ball takes its target colour (--pose-roll)');
   assert.equal(r.orb.scale.x, 6, 'the ball’s radius times 1.2');
   assert.deepEqual(r.orb.position.toArray(), [10, 20, 30]);
   r.hud.hover(null);
-  assert.deepEqual(vis(), [false, false, false, false]);
-});
-
-test('the table: hovering it glows the frame meshes (emissive 0.35), and leaving it puts each back as it was', () => {
-  const r = rig();
-  r.hud.hover('table');
-  assert.equal(r.frame.material.emissiveIntensity, 0.35);
-  r.hud.hover('plate');
-  assert.equal(r.frame.material.emissiveIntensity, 0, 'the glow is put back');
-  assert.deepEqual(r.frame.material.emissive.toArray(), [0, 0, 0]);
+  assert.deepEqual(vis(), [false, false, false]);
 });
 
 test('the charge ring: shown at the press, its sweep as a share of the turn (at least 2 %), red when full; null hides it', () => {
@@ -138,28 +117,11 @@ test('the twist arc: its geometry is rebuilt only when its sweep moves by half a
   assert.equal(r.arc.visible, false);
 });
 
-test('the ripples: shown while the table shakes, out from the machine’s centre; stopped and hidden on false', () => withFrames(() => {
-  const r = rig();
-  r.hud.ripple(true, 0.5);
-  frames.at(-1)(performance.now() + 550); // the frame that draws them
-  const ripples = r.ripples;
-  assert.ok(ripples.every((o) => o.visible && o.position.z === 0.5 && o.position.x === 0), 'three ripples, each at the centre on the floor');
-  assert.ok(ripples.every((o) => o.scale.x >= 40 && o.scale.x <= 40 + 120 + 260 * 0.5 + 1e-9), 'the radius grows with the level');
-  for (const o of ripples) { // each ripple: its own phase (the i/3 offset), its opacity fading with its travel
-    const k = (o.scale.x - 40) / 250;
-    assert.ok(Math.abs(o.material.opacity - (1 - k) * 0.5) < 1e-9, 'the opacity fades with the travel (level 0.5)');
-  }
-  assert.equal(new Set(ripples.map((o) => o.scale.x)).size, 3, 'three phases, three radii');
-  r.hud.ripple(false);
-  assert.ok(ripples.every((o) => o.visible === false));
-  assert.ok(r.renders.n > 0);
-}));
-
 test('the line: a live reading shows with its meter; a result shows in plain words; clearSay hides the line', () => {
   const r = rig();
   const line = document.body.querySelector('.gest-line');
   assert.ok(line, 'the line is appended to the body');
-  r.hud.say('PUSH 1 N · 40 %', 'live', 0.4);
+  r.hud.say('DRAG 1 N · 40 %', 'live', 0.4);
   assert.equal(line.hasAttribute('data-open'), true);
   assert.equal(line.dataset.tone, 'live');
   assert.equal(line.querySelector('.gest-meter').hidden, false);
@@ -189,14 +151,13 @@ test('plainWords: the engine’s words become plain English (not settled → not
   assert.equal(plainWords('settled 2 s · ok'), 'at rest after 2 s, ok');
 });
 
-test('dispose: the group leaves the scene, the line leaves the page, and the table glow is put back', () => withFrames(() => {
+test('dispose: the group leaves the scene and the line leaves the page', () => {
   const r = rig();
-  r.hud.hover('table');
+  r.hud.hover('plate');
   r.hud.dispose();
   assert.equal(r.scene.children.includes(r.group), false);
   assert.equal(document.body.querySelector('.gest-line'), null);
-  assert.equal(r.frame.material.emissiveIntensity, 0);
-}));
+});
 
 // the repaints: the page is coalesced (start.js), so a change that does not call v.render() is not painted until another draw.
 // Each call repaints exactly as the file before the split did (render counts per call, pinned by the scenario in the PR).
@@ -205,13 +166,12 @@ test('a lit-target change repaints once, and the same target again does not', ()
   const delta = (f) => { const n = r.renders.n; f(); return r.renders.n - n; };
   assert.equal(delta(() => r.hud.hover('plate')), 1);
   assert.equal(delta(() => r.hud.hover('plate')), 0, 'no change: no repaint');
-  assert.equal(delta(() => r.hud.hover('rim')), 1);
+  assert.equal(delta(() => r.hud.hover('spin')), 1);
   assert.equal(delta(() => r.hud.hover('ball')), 1);
-  assert.equal(delta(() => r.hud.hover('table')), 1);
   assert.equal(delta(() => r.hud.hover(null)), 1);
 });
 
-test('every other mark call repaints as the file before the split did: ring, arrow, twist and their clears once; the line and the ripples’ start none', () => {
+test('every other mark call repaints as the file before the split did: ring, arrow, twist and their clears once; the line none', () => {
   const r = rig();
   const delta = (f) => { const n = r.renders.n; f(); return r.renders.n - n; };
   const P = new THREE.Vector3(0, 0, 0), Q = new THREE.Vector3(0, 40, 0), N = new THREE.Vector3(0, 0, 1);
@@ -221,12 +181,10 @@ test('every other mark call repaints as the file before the split did: ring, arr
   assert.equal(delta(() => r.hud.arrow(null)), 1);
   assert.equal(delta(() => r.hud.twist(0.3, 1.2)), 1);
   assert.equal(delta(() => r.hud.twist(0.3, null)), 1);
-  assert.equal(delta(() => withFrames(() => r.hud.ripple(true, 0.2))), 0, 'the ripples draw on their frame, not at the start');
   assert.equal(delta(() => r.hud.say('x', 'live', 0.4)), 0);
   assert.equal(delta(() => r.hud.result('x', 'ok')), 0);
   assert.equal(delta(() => r.hud.clearSay()), 0);
-  assert.equal(delta(() => withFrames(() => r.hud.ripple(false))), 1);
-  assert.equal(delta(() => withFrames(() => r.hud.dispose())), 0);
+  assert.equal(delta(() => r.hud.dispose()), 0);
 });
 
 test('the marks start hidden and at render order 5 (ghud-base’s hide): every mesh of the group, the arrow and the arc groups included', () => {
@@ -240,15 +198,3 @@ test('the marks start hidden and at render order 5 (ghud-base’s hide): every m
   }
 });
 
-test('the ripples restart after a stop: cancel() forgets the run, so a new start schedules a frame', () => {
-  const r = rig();
-  withFrames(() => {
-    const start = frames.length;
-    r.hud.ripple(true, 0.5);
-    assert.equal(frames.length, start + 1, 'the first start schedules a frame');
-    r.hud.ripple(false);
-    const before = frames.length;
-    r.hud.ripple(true, 0.5);
-    assert.equal(frames.length, before + 1, 'after a stop, a start schedules again (the run was forgotten)');
-  });
-});

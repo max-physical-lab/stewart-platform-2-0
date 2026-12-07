@@ -125,7 +125,7 @@ const verbOfBound = (first) => {
 // bindLock call sites per file: an exact count (a site added or removed is a change the list shows)
 const BIND_SITES = {
   'calibrate/history.js': 3, 'calibrate/job.js': 3, 'calibrate/legs.js': 4, 'calibrate/vision.js': 5, 'calibrate/wiring.js': 1,
-  'console.js': 1, 'console/rate.js': 1, 'disturb/card.js': 1, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
+  'console/rate.js': 1, 'panels/legs.js': 5, 'panels/recorder.js': 4, 'power/landing.js': 1, 'script/detail.js': 1, 'script/editor.js': 1, 'script/rundata.js': 1, 'scriptcard.js': 2,
 };
 // a bindLock whose verb is not in its first argument (the button is built elsewhere: the verb is its builder's) is pinned by file and key
 const UNVERIFIED = {
@@ -134,7 +134,6 @@ const UNVERIFIED = {
   'calibrate/legs.js::calrun.trim': 'the legs card\'s trim buttons (down, up): its builder sends calrun.trim',
   'calibrate/vision.js::cal.vision.live': 'the Live switch\'s button b: each Live | Off button sends cal.vision.live (vision.js)',
   'console/rate.js::sim.timescale': 'the rate slider: its builder sends sim.timescale',
-  'console.js::sim.undisturb': 'End loads: its node is built and tagged in console.js (a variable here); its press is onEndLoads (page.js: disturbs.stopAll, the card\'s endAll, EXEMPT)',
   'panels/legs.js::script': 'arrive, roundtrip: the legs panel\'s startCmd sends script (bound where built)',
   'panels/legs.js::move': 'move all: the legs panel\'s moveCmd sends move (bound where built)',
   'panels/legs.js::script.pause': 'pause: the legs panel\'s pauseCmd sends script.pause (bound where built)',
@@ -147,8 +146,6 @@ const EXEMPT = {
   'calibrate/panel.js::read::?': 'read(action): the gate asks gate.why(`cal.${action}`) on the line before the send (a template key: the guard reads literal keys only)',
   'calibrate/vision.js::onChange::cal.vision.live': 'the Live switch\'s onChange: each of its Live | Off buttons is bound (bindLock in vision.js); the switch is built before its change',
   'calibrate/vision.js::onChange::calrun.vision.follow': 'the Follow toggle\'s onChange: the toggle is bound after it is built (bindLock on follow.root)',
-  'disturb/card.js::endAll::sim.undisturb': 'sim.undisturb (End loads): free and taken while paused, so only the link holds it (the gate gives null but the link)',
-  'disturb/pins.js::(anon)::sim.undisturb': 'sim.undisturb (a pin\'s ✕): free and taken while paused, so only the link holds it',
   'lease.js::(anon)::?': 'the lease protocol (take, release): never gated; the lease is what the gate reads',
   'script/main.js::listRuns::runs.list': 'the routines page\'s read of the catalogue (runs list): free and taken while paused (verb table), so only the link holds it; the page sends it at each hello and after a recording',
   'script/compileloop.js::fire::routines.compile': 'a compile is a read of the host\'s planner (lease free, paused ok, nothing driven): it is asked at each pause in editing, and its answer is the form\'s verdict; Save and Run are the gated commands',
@@ -161,7 +158,6 @@ const EXEMPT = {
 };
 // the raw sends (a send( that is not cmd.run), pinned by file, enclosing function and callee, with the reason
 const RAW_SENDS = {
-  'disturb/card.js::fire::send': 'Apply: a message built by cmd.build (command()) and sent with its own refusal; the Apply button is bindLock\'d to sim.disturb',
   'disturb/gmodel.js::sendBuilt::send': 'a continuous hand (sim.disturb / sim.stream, sendBuilt): built by cmd.build, no per-message answer (inflight does not apply). GAP: a hand is not gated where it starts (a paused drag is refused by the host and shown)',
   'drag.js::move::send': 'a local pose pump (onDrag): not a wire send; the stream is sent by main.js (cmd.run(link.send, \'stream\'))',
   'link.js::send::line.send': 'the link\'s own transport (line.send): the wire itself',
@@ -189,7 +185,7 @@ test('bindLock is called at exactly the pinned sites (per file); a site added or
   const per = {};
   for (const { file } of calls('bindLock')) per[file] = (per[file] ?? 0) + 1;
   assert.deepEqual(per, BIND_SITES);
-  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 34);
+  assert.equal(Object.values(BIND_SITES).reduce((a, b) => a + b, 0), 32);
 });
 
 test('each bindLock key is the verb of the command it guards (the tag\'s verb or the cmd.run\'s), or is pinned UNVERIFIED by file and key', () => {

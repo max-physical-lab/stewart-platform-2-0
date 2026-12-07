@@ -96,19 +96,19 @@ test('the calibration poll: one read per policy.calibrate.poll (1500 ms) while t
   assert.equal(c.count(policy.calibrate.poll), 3);
 });
 
-test('the gesture beat: while a hold streams, one repeat per policy.gesture.beat (200 ms)', (t) => {
+test('the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)', (t) => {
   const c = clock(t);
   const sent = [];
-  const hud = { ring: () => {}, arrow: () => {}, twist: () => {}, ripple: () => {}, hover: () => {}, say: () => {}, clearSay: () => {}, result: () => {} };
+  const hud = { ring: () => {}, arrow: () => {}, twist: () => {}, hover: () => {}, say: () => {}, clearSay: () => {} };
   const picker = { pick: () => ({ key: 'plate', P: { x: 0, y: 0, z: 0, toArray: () => [0, 0, 0] }, xy: [0, 0] }),
     flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }), plateXY: (e) => ({ xy: [e.clientX, e.clientY] }), radiusPx: () => 100 };
   const loads = { plateNormal: () => ({ negate() { return this; }, toArray: () => [0, 0, 1] }) };
-  const state = { pct: 100, kind: 'hit', lift: false, dir: 0, twist: 1 };
-  const caps = () => ({ stream: { force: 10, torque: 1, ball: 10, base: 1 }, hit: { force: 10, torque: 1, ball: 10, base: 1 } });
+  const state = { pct: 100, action: 'drag' };
+  const caps = () => ({ stream: { force: 10, torque: 1, ball: 10 }, hit: { force: 10, ball: 10 } });
   let claimed = null;
   const router = { add(spec) { claimed = spec; }, tool: () => 'disturb', use: () => {} };
-  attachGesture({}, loads, hud, picker, router, { send: (m) => { sent.push(m); return true; }, enabled: () => true, caps, state: () => state,
-    set: () => {}, windS: () => 2, ui: () => {}, failed: () => {} });
+  attachGesture(loads, hud, picker, router, { send: (m) => { sent.push(m); return true; }, enabled: () => true, caps, state: () => state,
+    set: () => {}, ui: () => {}, failed: () => {} });
   const ev = (x, y) => ({ pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', shiftKey: false });
   const h = claimed.claim(ev(0, 0));
   h.move(ev(50, 0));

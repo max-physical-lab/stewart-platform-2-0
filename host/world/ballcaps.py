@@ -1,4 +1,4 @@
-"""What a hand may do to the ball, per ball (the gestures' caps, host/world/primitive.py, are the other targets').
+"""What a hand may do to the ball, per ball (the plate's caps, host/world/kinds.py, are the other target's).
 
 A force on the ball is a wind: the machine holds the ball against it by tilting the plate, so the largest wind it
 can hold is the plate's own: the rolling acceleration g·sin(tilt)/(1 + k) (control/balancer.py a_cap), i.e. a force
@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import math
 
-from core.units import G_M as G  # m/s² (the name tests/test_host_primitive.py imports)
+from core.units import G_M as G  # m/s²
 
 WIND = 0.3  # of the plate's holding limit: below the wind ladder's 0.36 (golf, default control)
 KICK = 0.5  # m/s: a tap's speed at its cap (the kick ladder's limit: 0.673)

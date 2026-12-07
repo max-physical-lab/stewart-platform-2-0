@@ -29,7 +29,8 @@ const NULL_OK = {
   'catch/pitcher.js sim.kind': 'the kind selector: tag(kind.root, …), its options are the kit segs\'',
   'catch/pad.js sim.preview': 'the aim pad: an svg (aria-label \'aim the throw\'), not a button',
   'console/rate.js sim.timescale': 'the TIME slider: tag(sl.range, …), its name is the kit slider\'s label',
-  'disturb/guia.js sim.stream': 'the gesture grid: tag(grid.root, …), each tile\'s word is NAME[g] (see the Push test below)',
+  'disturb/guia.js sim.disturb': 'the action row: tag(el(…, grid.root), …), each tile\'s word is ACTIONS (see the Disturb test below)',
+  'disturb/guia.js sim.stream': 'the action grid: tag(grid.root, …), each tile\'s word is ACTIONS (see the Disturb test below)',
   'modeswitch.js mode': 'the mode segs: tag(s ? s.root : …, …), the mode names are the host\'s (modereg.py)',
   'pause.js sim.pause': 'the Pause button: tag(pauseT.root, …), its word is the pause kit\'s',
   'power.js power.reboot': 'the reboot cells: tag(el(…), …), its words are the cells\' own',
@@ -85,8 +86,8 @@ test('no page string calls the drag tool Move or the hands Hand', () => {
   assert.deepEqual(bad, []);
 });
 
-// the Disturb panel's Push tile (guia.js NAME, on a grid whose label is a variable) reads Push, as the host's push kind does
-test('the Disturb Push tile reads Push, as the host\'s push kind does', () => {
-  assert.match(read('disturb/guia.js'), /push: 'Push'/, 'the tile (NAME)');
-  assert.match(readFileSync(new URL('../host/world/recipes.py', import.meta.url), 'utf8'), /"push": \{"label": "Push"/, 'the host kind (recipes.py KINDS)');
+// the Disturb dock's three actions (gmodel.js ACTIONS, on a grid whose label is a variable) read as the host's kinds do (kinds.py KINDS)
+test('the Disturb dock offers Drag, Rotate and Hit, as the host\'s kinds are', () => {
+  assert.match(read('disturb/gmodel.js'), /ACTIONS = \[\['drag', 'Drag'\], \['rotate', 'Rotate'\], \['hit', 'Hit'\]\]/, 'the tiles (ACTIONS)');
+  assert.match(readFileSync(new URL('../host/world/kinds.py', import.meta.url), 'utf8'), /KINDS = \("drag", "rotate", "hit"\)/, 'the host kinds (kinds.py KINDS)');
 });

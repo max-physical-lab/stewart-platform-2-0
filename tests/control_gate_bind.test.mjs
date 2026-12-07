@@ -14,7 +14,6 @@ const { createGate, openGate, WHY, LEASED } = await import('../web/control/gate/
 const { rowOf } = await import('../web/control/verbmsg.js');
 const { bindLock } = await import('../web/control/gate/bind.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { disturbCard } = await import('../web/control/disturb/card.js');
 const { legsCard } = await import('../web/control/calibrate/legs.js');
 
 // the page's facts, set per test; gate.changed() is what lock() does after a change
@@ -50,18 +49,6 @@ test('Script: Run waits for the pause and the power; Stop is never locked (DV8)'
   apply({});
   assert.equal(locked(byLabel(card.root, 'Run')), false);
   assert.deepEqual(sent, [], 'a locked Run sends nothing');
-});
-
-test('Disturb Apply waits while paused (sim.disturb is not taken while paused)', () => {
-  const shown = []; // the card's window: its body, built on the desk
-  disturbCard({ add: (o) => { shown.push(o); return { root: document.createElement('section'), ...o }; } }, () => {}, { gate, onSet: () => {}, onSay: () => {} });
-  const root = document.createElement('section'); root.append(...shown.flatMap((o) => o.body ?? []));
-  apply({ paused: true });
-  const b = byLabel(root, 'Apply');
-  assert.equal(locked(b), true);
-  assert.equal(reason(b), WHY.paused);
-  apply({});
-  assert.equal(locked(b), false);
 });
 
 test('Calibrate writes: a crank-level trim waits for the power on and the lease; a platform trim waits for the lease only', () => {
@@ -171,9 +158,9 @@ test('bindLock with a key function: the verb is asked at each change (the toggle
   apply({ paused: true });
   assert.equal(locked(node), true, 'sim.disturb: a paused page waits');
   assert.equal(reason(node), WHY.paused);
-  verb = 'sim.undisturb'; // paused-ok: the same node, asking the verb it now names, is free
+  verb = 'sim.timescale'; // paused-ok: the same node, asking the verb it now names, is free
   apply({ paused: true });
-  assert.equal(locked(node), false, 'sim.undisturb is taken paused: the node follows the key it is given');
+  assert.equal(locked(node), false, 'sim.timescale is taken paused: the node follows the key it is given');
 });
 
 // a control whose row is not on this rig is hidden (its absence is not a lock), and shown again on a rig that has the row; only what

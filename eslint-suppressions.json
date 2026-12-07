@@ -27,31 +27,18 @@
       "count": 1
     }
   },
-  "web/control/disturb/card.js": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "web/control/disturb/draw.js": {
     "max-lines-per-function": {
       "count": 1
     }
   },
   "web/control/disturb/gesture.js": {
-    "complexity": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
   },
   "web/control/disturb/ghud-arrow.js": {
     "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/disturb/guia.js": {
-    "max-lines-per-function": {
       "count": 1
     }
   },

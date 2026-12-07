@@ -7,7 +7,7 @@
 
 // ---- members of each object build() makes (name:kind, sorted) ----
 export const SNAPSHOT = {
-  'bar': ['configure:function', 'frame:function', 'ghost:function', 'loads:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
+  'bar': ['configure:function', 'frame:function', 'ghost:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
   'built': ['forget:function', 'restarted:function', 'see:function'],
   'bus': ['add:function', 'frame:function', 'hello:function', 'play:function', 'playing:function', 'show:function'],
   'calib': ['status:object', 'active:function', 'hello:function', 'refused:function', 'reply:function', 'stopped:function'],
@@ -16,7 +16,7 @@ export const SNAPSHOT = {
   'catcher': ['ball:function', 'card:object', 'failed:function', 'frame:function', 'hello:function', 'preview:function', 'show:function', 'status:function', 'thrown:function'],
   'collision': ['body:object', 'root:object', 'show:function', 'size:function'],
   'desk': ['add:function', 'dispose:function', 'ready:function', 'reset:function', 'tabs:object'],
-  'disturbs': ['status:object', 'failed:function', 'frame:function', 'hello:function', 'sample:function', 'stopAll:function'],
+  'disturbs': ['status:object', 'failed:function', 'frame:function', 'hello:function', 'sample:function'],
   'drives': ['configure:function', 'update:function'],
   'gate': ['changed:function', 'facts:function', 'on:function', 'subscribers:function', 'why:function'],
   'follow': ['arg:function', 'hello:function', 'show:function', 'tail:object'],
@@ -153,7 +153,6 @@ export const UNITS = {
     'desk.add',
     'makeCatch',
     'makeDisturb',
-    'bar.loads',
     'calibratePanel',
     'libraryMenu',
     'palette',
@@ -202,7 +201,6 @@ export const UNITS = {
     'ghost.visible',
     'sim',
     'desk.reset',
-    'disturbs.stopAll',
     'bar.tools',
     'bindAll',
     'bar.say',
@@ -445,4 +443,4 @@ export const DESK_WIN = ['body', 'root', 'show', 'size'];
 
 // ---- the event types the page's listeners are registered for (document, elements and window), sorted: a misspelt type is a new one ----
 export const EVENTS = ['blur', 'change', 'click', 'contextmenu', 'dblclick', 'input', 'keydown', 'keyup', 'lostpointercapture', 'mousedown',
-  'pointercancel', 'pointerdown', 'pointerenter', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];
+  'pointercancel', 'pointerdown', 'pointerleave', 'pointermove', 'pointerup', 'resize', 'visibilitychange', 'wheel'];

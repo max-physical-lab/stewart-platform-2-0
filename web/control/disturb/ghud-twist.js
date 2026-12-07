@@ -31,7 +31,7 @@ export function makeTwist(THREE, loads, radius, v) {
       arc.position.copy(loads.onTop([0, 0]).addScaledVector(loads.plateNormal(), 1.5));
       arc.quaternion.setFromUnitVectors(up, loads.plateNormal());
       arc.rotateZ(s > 0 ? a0 : a0 - L); // about the plate's normal, from its orientation
-      for (const m of [arcM, tip]) m.material.color.set(token(TARGETS.rim.color));
+      for (const m of [arcM, tip]) m.material.color.set(token(TARGETS.spin.color));
       arc.visible = arcM.visible = tip.visible = true;
       v.render();
     },

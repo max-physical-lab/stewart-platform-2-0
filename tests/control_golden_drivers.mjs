@@ -38,11 +38,7 @@ const { historyCard } = await import('../web/control/calibrate/history.js');
 const { visionCal } = await import('../web/control/calibrate/vision.js');
 const { wiringCard } = await import('../web/control/calibrate/wiring.js');
 const { calibratePanel } = await import('../web/control/calibrate/panel.js');
-const { disturbCard } = await import('../web/control/disturb/card.js');
-const { makeConsole } = await import('../web/control/console.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
-const { attachWeight } = await import('../web/control/disturb/gweight.js');
-const { makePins } = await import('../web/control/disturb/pins.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
 
 // the host's hello.verbs rows (the calibrate tests' fixture: the bounds and defaults verbMsg checks and fills)
@@ -108,29 +104,29 @@ function legsDriver(act) {
 // ---- calibrate (calibrate/*.js): every read and write is a cmd.run ----
 const calibrateDriver = (make, act) => { const { link, wire } = line(); act(make(link.send)); return wire(); };
 
-// ---- disturb (disturb/*.js): the hands on the 3D view, the weight, the ✕ chips and the card ----
-const CAPS = { stream: { force: 10, torque: 1, ball: 10, base: 1 }, hit: { force: 10, torque: 1, ball: 10, base: 1 } };
+// ---- disturb (disturb/*.js): the hands on the 3D view ----
+const CAPS = { stream: { force: 10, torque: 1, ball: 10 }, hit: { force: 10, ball: 10 } };
 const ev = (x, y, extra = {}) => ({ pointerId: 1, clientX: x, clientY: y, pointerType: 'mouse', shiftKey: false, ...extra });
 function atTime(t, fn) { // performance.now is the gesture's clock: pinned to t (ms) while fn runs
   const real = performance.now;
   performance.now = () => t;
   try { return fn(); } finally { performance.now = real; }
 }
-// a hand on a target of the Disturb tool (key: plate | rim | ball | table): the press's claim (router), the hand's moves and release.
-// rest: {at, ms} lets the page's timers run for ms just before move `at` (the release is move moves.length): the hand resting, the stream's
-// beat. The ms are literals, not BEAT_MS: a beat-period mutant must change the beats the rest produces. The plate's xy is the event's
-// own (clientX, clientY), so a rim drag's angle is the pointer's; normal: the plate's (up); dir: the dock's arrow; twist: the rim's sign.
-function hand(kind, moves, release, rest = null, { key = 'plate', normal = [0, 0, 1], dir = 0, twist = 1 } = {}) {
+// a hand of the Disturb tool (action: drag | rotate | hit; key: plate | ball, what is under the pointer): the press's claim (router), the
+// hand's moves and release. rest: {at, ms} lets the page's timers run for ms just before move `at` (the release is move moves.length):
+// the hand resting, the stream's beat. The ms are literals, not the beat's period: a beat-period mutant must change the beats the rest
+// produces. The plate's xy is the event's own (clientX, clientY), so a rotate's angle is the pointer's; normal: the plate's (up).
+function hand(action, moves, release, rest = null, { key = 'plate', normal = [0, 0, 1] } = {}) {
   const { link, wire } = line();
   let claimed = null;
   const router = { add(spec) { claimed = spec; }, tool: () => 'disturb', use() {} };
-  const hud = { ring() {}, arrow() {}, twist() {}, ripple() {}, say() {}, clearSay() {}, result() {}, hover() {} };
+  const hud = { ring() {}, arrow() {}, twist() {}, say() {}, clearSay() {}, hover() {} };
   const P0 = { x: 0, y: 0, z: 0, toArray: () => [0, 0, 0] };
-  const xy = key === 'plate' || key === 'rim' ? [0, 0] : undefined;
-  const picker = { pick: () => ({ key, P: P0, xy }), flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }), plateXY: (e) => ({ xy: [e.clientX, e.clientY] }), radiusPx: () => 100 };
+  const pick = (e, balls = true) => (key === 'ball' && balls ? { key, P: P0, dir: [1, 0, 0] } : { key: 'plate', P: P0, xy: [0, 0] });
+  const picker = { pick, flat: (e) => ({ x: e.clientX, y: e.clientY, toArray: () => [e.clientX, e.clientY, 0] }), plateXY: (e) => ({ xy: [e.clientX, e.clientY] }), radiusPx: () => 100 };
   const loads = { plateNormal: () => { const v = normal.slice(); return { negate() { for (let i = 0; i < 3; i++) v[i] = -v[i]; return this; }, toArray: () => v.slice() }; } };
-  const state = { pct: 100, kind, lift: false, dir, twist };
-  attachGesture({}, loads, hud, picker, router, { send: link.send, enabled: () => true, caps: () => CAPS, state: () => state, set() {}, windS: () => 2, ui() {} });
+  const state = { pct: 100, action };
+  attachGesture(loads, hud, picker, router, { send: link.send, enabled: () => true, caps: () => CAPS, state: () => state, set() {}, ui() {} });
   atTime(1000, () => {
     const h = claimed.claim(ev(0, 0));
     moves.forEach(([t, e, ticks], i) => {
@@ -143,26 +139,6 @@ function hand(kind, moves, release, rest = null, { key = 'plate', normal = [0, 0
   return wire();
 }
 // (a move may be [t, e, ticks]: the page's timers run ticks ms at that move's pinned time, after it)
-// the wiggle of the hand on the plate's plane (2 Hz for 3 s, 25 ms a move), and on the rim's angle (the sweep follows it)
-const sineMoves = () => Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]);
-const rimSineMoves = () => Array.from({ length: 120 }, (_, i) => { const a = 0.5 * Math.sin(2 * Math.PI * 2 * i * 0.025); return [1010 + 25 * i, ev(30 * Math.cos(a), 30 * Math.sin(a))]; });
-
-// the ✕ chips of loads that stay (the held sine), and the weight (a press's drop on the plate)
-function chips() {
-  const { link, wire } = line();
-  const canvas = document.createElement('canvas');
-  const wrap = document.createElement('div');
-  wrap.append(canvas);
-  const proto = Object.getPrototypeOf(canvas);
-  proto.getBoundingClientRect ??= () => ({ left: 0, top: 0, width: 1, height: 1 });
-  globalThis.window ??= { addEventListener() {}, removeEventListener() {} };
-  class V3 { copy() { return this; } project() { return this; } }
-  const pins = makePins({ THREE: { Vector3: V3 }, renderer: { domElement: canvas }, camera: {} }, { anchor: () => ({}), onTop: () => ({}) }, link.send, null);
-  pins.hello({ stays: ['sine'] });
-  pins.frame({ events: [{ live: true, shape: 'sine', id: 7, t0: 1, say: 'SINE 1 Hz' }] }, null);
-  click(wrap, '✕ SINE 1 Hz');
-  return wire();
-}
 
 // ---- pitcher (web/control/catch/pitcher.js): the sim's actions go through link.sim, as the page wires them ----
 const LAUNCH = { range: {}, height: null, distance: null, spin: null, aimFraction: 0.5, envelopes: { verified: { label: 'Verified', r_mm: 40 } } };
@@ -205,30 +181,6 @@ function loopAt(elapsed) {
   return wire();
 }
 
-// ---- disturb's Apply (web/control/disturb/card.js, model.js): the preset as the card edits it, sent as one command ----
-const APPLY_KINDS = {
-  kinds: { hit: { shape: 'tap', on: 'force', ms: 5, at: [0, 0, 0], size: 2 }, sine: { shape: 'sine', on: 'force', f: 2, T: 20, at: [0, 0, 0], dir: [1, 0, 0], size: 3 },
-    wind: { shape: 'wind', on: 'force', mean: 0, lo: 0.5, hi: 5, T: 10, at: [0, 0, 0], dir: [1, 0, 0], size: 3 } },
-  limits: { tap: { force: 10 }, sine: { force: 10 }, wind: { force: 10 } }, massMax: 1, dock: { presets: { hit: 'hit', sine: 'sine', wind: 'wind' } },
-};
-function applyCard(kind, edit) {
-  const { link, wire } = line();
-  const d = desk();
-  const c = disturbCard(d, link.send);
-  c.configure(APPLY_KINDS, null);
-  c.show(kind, 100);
-  if (edit) edit(d.last);
-  click(d.last, 'Apply');
-  return wire();
-}
-// the field of a preset's slider, by its label (the number box beside the range), set as a person would (its input event)
-function setField(root, label, value) {
-  const field = [...root.querySelectorAll("*")].find((n) => n.getAttribute?.('aria-label') === `${label} value`); // the box beside the slider's range
-  if (!field) throw new Error(`no field "${label}"`);
-  field.value = value;
-  field.dispatchEvent(new Event('input'));
-}
-
 export const drivers = {
   'legs.arrive-gate': () => bench(startMsg({ mode: 'arrive', to: 40, peak: 7, gate: 5 })),
   'legs.roundtrip-gate': () => bench(startMsg({ mode: 'roundtrip', to: 40, peak: 7, gate: 5 })),
@@ -241,75 +193,19 @@ export const drivers = {
   'lease.renew-set': () => renewals({ leaseRenewS: 2 }, [0, 1999, 2000, 3999, 4000]),
   'script.loop-boundary': () => loopAt(10.5),
   'script.loop-early': () => loopAt(10.45),
-  'disturb.throttle': () => hand('hit', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
-  'disturb.throttle-last': () => hand('hit', [[1010, ev(10, 0)], [1015, ev(20, 0)]], ev(20, 0)),
+  'disturb.drag': () => hand('drag', [[1010, ev(30, 0)]], ev(30, 0)),
+  'disturb.drag-beat': () => hand('drag', [[1010, ev(30, 0)]], ev(30, 0), { at: 1, ms: 600 }), // three beats of 200 ms
+  'disturb.throttle': () => hand('drag', [[1010, ev(10, 0)], [1040, ev(20, 0), 5], [1045, ev(30, 0)], [1100, ev(40, 0)]], ev(40, 0)),
+  'disturb.throttle-last': () => hand('drag', [[1010, ev(10, 0)], [1015, ev(20, 0)]], ev(20, 0)),
+  'disturb.diag-drag': () => hand('drag', [[1010, ev(30, 30)]], ev(30, 30)),
+  'disturb.ball.drag': () => hand('drag', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
+  'disturb.rotate': () => hand('rotate', [[1010, ev(0, 30)]], ev(0, 30)),
+  'disturb.rotate-back': () => hand('rotate', [[1010, ev(0, -30)]], ev(0, -30)),
+  'disturb.hit': () => hand('hit', [], ev(0, 0)),
+  'disturb.hit-tilt': () => hand('hit', [], ev(0, 0), null, { normal: [0.123456, 0, 0.992] }),
+  'disturb.ball.hit': () => hand('hit', [], ev(0, 0), null, { key: 'ball' }),
   'pitcher.throw-speed-high': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'throw', command({ aim: [0, 0], height: 1000, azimuth: 0, distance: 3000, by: 'speed', value: 9, arc: 'high', spin: 0 })); return wire(); },
   'pitcher.throw-spin': () => { const { link, wire } = line(); cmd.run(link.send, 'sim', 'throw', command({ aim: [0, 0], height: 1000, azimuth: 0, distance: 0, by: 'rest', value: 0, arc: 'low', spin: 1 })); return wire(); },
-  'disturb.apply-equal': () => applyCard('hit', (r) => setField(r, 'for', 5)),
-  'disturb.apply-tap': () => applyCard('hit', (r) => setField(r, 'for', 3)),
-  'disturb.apply-sine': () => applyCard('sine'),
-  'disturb.apply-sine-equal': () => applyCard('sine', (r) => setField(r, 'freq', 2)),
-  'disturb.apply-wind': () => applyCard('wind'),
-  'disturb.off': () => {
-    const { link, wire } = line();
-    const card = disturbCard(desk(), link.send);
-    card.configure({ kinds: {}, limits: {}, massMax: 1, dock: { presets: {} } }, null);
-    // End loads is the console's (its one control of sim.undisturb): the console's press runs the card's stop
-    const bar = makeConsole({ onGhost() {}, onRate() {}, onEndLoads: () => card.stopAll(), feed: { span: () => 1, setSpan() {}, onSpan() {} },
-      onReset() {}, show: [], pause: document.createElement('button') });
-    bar.configure({ kMax: 4, disturb: {} }, 'sim');
-    bar.loads(true);
-    click(bar.root, 'End loads');
-    return wire();
-  },
-  'disturb.add': () => {
-    const { link, wire } = line();
-    const d = desk();
-    const c = disturbCard(d, link.send);
-    c.configure({ kinds: { hit: { shape: 'tap', on: 'force', ms: 5, at: [0, 0, 0], size: 2 } }, limits: { tap: { force: 10 } }, massMax: 1, dock: { presets: { hit: 'hit' } } }, null);
-    c.show('hit', 100);
-    click(d.last, 'Apply');
-    return wire();
-  },
-  'disturb.pin': chips,
-  'disturb.weight': () => {
-    const { link, wire } = line();
-    const icon = document.createElement('div'); // the drop lands off the 0.1 grid: the page rounds it
-    const ptr = { pointerId: 1, isPrimary: true, button: 0, target: { closest: () => null }, clientX: 0, clientY: 0, preventDefault() {} };
-    attachWeight(icon, { plateXY: () => ({ xy: [10.26, 20.04] }) }, 100, { hover() {} }, { host: document.createElement('div'), enabled: () => true, send: link.send });
-    listeners(icon, 'pointerdown').forEach((f) => f(ptr));
-    listeners(icon, 'pointerup').forEach((f) => f(ptr));
-    return wire();
-  },
-  'disturb.tap': () => hand('hit', [], ev(0, 0)),
-  'disturb.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0)),
-  'disturb.hold': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0, { shiftKey: true }), { at: 1, ms: 600 }), // three beats of 200 ms
-  'disturb.sweep': () => hand('sine', Array.from({ length: 160 }, (_, i) => { const ph = i < 80 ? 2 * Math.PI * 2 * i * 0.025 : 2 * Math.PI * 2 * 80 * 0.025 + 2 * Math.PI * 3.2 * (i - 80) * 0.025; return [1010 + 25 * i, ev(30 * Math.sin(ph), 0)]; }), ev(0, 0)),
-  'disturb.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0)),
-  'disturb.sine': () => hand('sine', Array.from({ length: 120 }, (_, i) => [1010 + 25 * i, ev(30 * Math.sin(2 * Math.PI * 2 * i * 0.025), 0)]), ev(0, 0), { at: 10, ms: 400 }),
-  // the targets the UI offers: the rim (a torque, its sign the drag's), the ball and the table (no point; the dock's arrow)
-  'disturb.rim.tap': () => hand('hit', [], ev(0, 0), null, { key: 'rim' }),
-  'disturb.rim.twist-back': () => hand('hit', [], ev(0, 0), null, { key: 'rim', twist: -1 }),
-  'disturb.rim.drag': () => hand('hit', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
-  'disturb.rim.hold': () => hand('hold', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
-  'disturb.rim.sine': () => hand('sine', rimSineMoves(), ev(0, 0), null, { key: 'rim' }),
-  'disturb.rim.wind': () => hand('wind', [[1010, ev(0, 30)]], ev(0, 30), null, { key: 'rim' }),
-  'disturb.rim.wind-back': () => hand('wind', [[1010, ev(0, -30)]], ev(0, -30), null, { key: 'rim' }),
-  'disturb.ball.tap': () => hand('hit', [], ev(0, 0), null, { key: 'ball' }),
-  'disturb.ball.tap-dir': () => hand('hit', [], ev(0, 0), null, { key: 'ball', dir: 1 }),
-  'disturb.ball.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
-  'disturb.ball.hold': () => hand('hold', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
-  'disturb.ball.sine': () => hand('sine', sineMoves(), ev(0, 0), { at: 10, ms: 400 }, { key: 'ball' }),
-  'disturb.ball.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'ball' }),
-  'disturb.table.tap': () => hand('hit', [], ev(0, 0), null, { key: 'table' }),
-  'disturb.table.drag': () => hand('hit', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
-  'disturb.table.hold': () => hand('hold', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
-  'disturb.table.sine': () => hand('sine', sineMoves(), ev(0, 0), { at: 10, ms: 400 }, { key: 'table' }),
-  'disturb.table.wind': () => hand('wind', [[1010, ev(30, 0)]], ev(30, 0), null, { key: 'table' }),
-  // rounding: a 45-degree drag (its direction has more than 3 decimals), a tilted plate's normal
-  'disturb.diag-drag': () => hand('hit', [[1010, ev(30, 30)]], ev(30, 30)),
-  'disturb.diag-hold': () => hand('hold', [[1010, ev(30, 30)]], ev(30, 30)),
-  'disturb.tilt-tap': () => hand('hit', [], ev(0, 0), null, { normal: [0.123456, 0, 0.992] }),
 
   'pitcher.kind': () => pitcher(WORLD, (root) => {
     const sel = [...root.querySelectorAll('select')].find((s) => s.children.some((o) => o.value === 'pingpong'));

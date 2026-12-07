@@ -106,7 +106,7 @@ class Verb:
     gui_only: tuple = ()  # argument names only a GUI connection may send ("*": the whole row)
     value_defaults: tuple = ()  # (enum arg, its value, arg, default): a pre-fill that holds for one value of an enum arg (mode balance: secs)
     open_args: bool = (
-        False  # the message's fields beyond its declared args are the world's (a sim kind's recipe, host/world/recipes.py): the page passes them as given
+        False  # the message's fields beyond its declared args are the world's (a sim kind's fields, host/world/kinds.py): the page passes them as given
     )
     summary: str = ""
 

@@ -95,21 +95,8 @@ const ALLOW_TEXT = {
   ],
   'console/rate.js': [{ fn: 'frame', lhs: 'put(rateMax)', rhs: "rtMax == null ? '' : `max ${rateText(Math.min(kMax, rtMax))}`", why: 'the rate ceiling readout (max N×) beside the TIME slider: a data cell' }],
   'disturb/card.js': [
-    { fn: 'render', lhs: 'put(capNote)', rhs: "`${r.label} ${edits[r.key]} ${r.unit} at ${pct} %`", why: 'the weight\'s cap readout (edits and the unit): a data readout of the card' },
-    { fn: 'changed', lhs: 'put(where)', rhs: "k.on === 'torque' ? `about ${k.axis}` : k.on === 'base' ? `the table, along ${vec(dir, 2)}` : `at ${vec(at)} mm${dir ? `, along ${vec(dir, 2)}` : ''}`", why: 'the drag\'s where readout (about the axis, along the vector): a data readout' },
-    { fn: 'frame', lhs: 'put(mini)', rhs: "live ? `${live} acting` : d.weight ? `${d.weight.mass} kg on` : ''", why: 'the disturb card\'s mini readout (acting, the weight on): a state word of the card' },
+    { fn: 'frame', lhs: 'put(mini)', rhs: "live ? `${live} acting` : ''", why: 'the disturb card\'s mini readout (how many loads act): a state word of the card' },
   ],
-  'disturb/gweight.js': [
-    { fn: 'pm', lhs: 'put(kgText)', rhs: "`${session.kept} kg`", why: 'the weight ghost\'s kg readout (after a wheel step): a data readout of the drag' },
-    { fn: 'show', lhs: 'ghost.children[0].textContent', rhs: "'⚖'", why: 'the weight ghost\'s glyph: a fixed symbol of the drag' },
-    { fn: 'show', lhs: 'ghost.children[1].textContent', rhs: "`${drag.kg} kg`", why: 'the weight ghost\'s kg readout: a data readout of the drag' },
-    { fn: 'attachWeight', lhs: 'put(kgText)', rhs: "`${session.kept} kg`", why: 'the weight ghost\'s kg readout (on attach): a data readout of the drag' },
-  ],
-  'disturb/guia.js': [
-    { fn: 'sync', lhs: 'dirBtn@aria-label', rhs: '`${dir}: click direction`', why: "the direction button's accessible name (its direction, click direction): a control label, not a message" },
-    { fn: 'sync', lhs: 'twistBtn@aria-label', rhs: '`${twist}: sign`', why: "the twist button's accessible name (its sign): a control label, not a message" },
-  ],
-  'disturb/pins.js': [{ fn: 'frame', lhs: 'c.el.textContent', rhs: "text", why: 'a pin\'s value cell: a data cell of the host frame' }],
   'lease.js': [{ fn: 'paint', lhs: 'take.textContent', rhs: "confirming ? 'Confirm take' : 'Take control'", why: 'the take control button\'s label (Take control / Confirm take): a control label' }],
   'library.js': [{ fn: 'update', lhs: 'r.name.textContent', rhs: "it.title", why: 'a window\'s name in the Components menu: data (the window\'s title)' }],
   // the loader draws before the page's code (it imports the kit's plumbing only, never notice/ or ui.js): its own lines, by design. Its

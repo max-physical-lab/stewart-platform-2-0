@@ -309,15 +309,6 @@
   }
  },
  {
-  "verb": "sim.undisturb",
-  "widget": "disturb.off",
-  "args": {
-   "params": {
-    "type": "params"
-   }
-  }
- },
- {
   "verb": "sim.place",
   "widget": "pitcher.place",
   "args": {

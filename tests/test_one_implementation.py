@@ -215,8 +215,7 @@ ROLES: list[tuple[str, set[str], set[str], str]] = [
     ("motion: smoothstep is one curve", _defs("smoothstep"), {"core/profile.py"}, "smoothstep"),
     ("geometry: one Rodrigues", _defs("rot", "rotvec", "rodrigues", "rot_vec", "_rot", "_turn", "rot_into"), {"core/rot.py", *RODRIGUES_COPIES}, "rodrigues"),
     ("geometry: one angle wrap", _defs("wrap", "_wrap", "wrap_deg"), {"core/angle.py", *WRAP_COPIES}, "wrap"),
-    ("message: one JSON-number check", _json_number_checks(), {"host/base/refused.py", "host/world/profiles.py"}, "is-number"),
-    # (profiles' _num reads a field with its range through is_number)
+    ("message: one JSON-number check", _json_number_checks(), {"host/base/refused.py"}, "is-number"),
     ("refusal: one class", _defs("Refused"), {"host/base/refused.py"}, "refused"),
     ("stream: one filter", _defs("StreamFilter"), {"host/rules/setpoint.py"}, "stream-filter"),
     ("move: one planner", _defs("plan_move", "start_ramp"), {"host/rules/planning.py"}, "move-planner"),

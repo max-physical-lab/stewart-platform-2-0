@@ -1,7 +1,7 @@
 """The emulated machine's world report and disturbances: host/world/disturb.py's Disturber and the frame's `sim` block on
 the emulator's plant (the inner plant.plant.Plant: needs --plant mujoco).
 
-`disturb <json>` lines on stdin (host/emu/emuworld.py: the page's sim.disturb, undisturb and stream as they are, with `band`, Balance's
+`disturb <json>` lines on stdin (host/emu/emuworld.py: the page's sim.disturb and stream as they are, with `band`, Balance's
 settle band while it runs) are answered by one EMU_DISTURB line (the event's id, or why not). The responses are sampled on the
 plant's clock (Disturber.tick, each SAMPLE s while one is open) against the pose the drives are told: forward kinematics of the
 crank angles the firmware's TARGETs were admitted at, less the encoders' zero error, the firmware's fault beside it. Every
@@ -26,13 +26,12 @@ CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET wa
 
 
 class WorldWire:
-    def __init__(self, world, plant, seed: int, ik, err):
+    def __init__(self, world, plant, ik, err):
         """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; ik: the host's IK in the encoders' frame
         (plant/plant.py `host_ik`: CAD's, or the identified machine's with its backlash); err: the encoders' zero error
         (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
         self.world, self.plant, self.ik, self.err = world, plant, ik, np.asarray(err, float)
         self.d = Disturber(plant)
-        self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
         self.pace = lambda: {}  # the emulator's (host/emu/emulator.py Emulator.pace: rt, rtMax), set when it serves
         self.out: Callable[[dict], None] = lambda report: print(
@@ -56,19 +55,16 @@ class WorldWire:
         return st["fault"] if st["has_fault"] else None
 
     def command(self, msg: dict) -> dict:
-        """One page command (sim.disturb, undisturb, stream): {"id"} of a new event, {} done, or {"refused"}."""
+        """One page command (sim.disturb, stream): {"id"} of a new event, {} done, or {"refused"}."""
         d, p, act = self.d, self.plant, msg["action"]
         try:
             if act == "stream":
                 d.stream(msg.get("id"), msg.get("vec"), msg.get("end") is True)
                 return {}
-            if act != "disturb":
-                d.stop(msg.get("id"))
-                return {}
             band = msg.pop("band", None)
             if (sp := self.setpoint()) is not None:  # the baseline has now in it (host/world/disturb.py command)
                 d.note(p.t, Readout(p).read()[0] - sp)
-            return {"id": d.start(msg, self.rng, None if band is None else (tuple(band[0]), float(band[1])))["id"]}
+            return {"id": d.start(msg, None if band is None else (tuple(band[0]), float(band[1])))["id"]}
         except ValueError as e:  # (host/base/refused.py Refused is one: said, the emulator goes on)
             return {"refused": f"{act}: {e}"}
 

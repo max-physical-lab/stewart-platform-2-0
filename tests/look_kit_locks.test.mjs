@@ -117,17 +117,6 @@ test('a locked pitcher ✕ gets no hover colour; an open one takes the bad ink',
   assert.equal(winner('color', q('#open'), ':hover'), 'var(--bad-ink)');
 });
 
-test('a pin chip keeps its ink on hover (the kit tint is the hover); its colour swap is on :focus-visible only', () => {
-  mount('<div class="win"><div class="gest-pins"><button class="gest-pin opt" id="pin">✕ hit</button></div></div>');
-  assert.equal(winner('color', q('#pin'), ':hover'), winner('color', q('#pin')), 'hover paints no colour');
-  assert.equal(painted('background', q('#pin'), ':hover'), 'var(--panel)', 'the hover fill is the pill own panel, not the kit tint');
-  assert.equal(painted('background', q('#pin')), 'var(--panel)', 'and unhovered the same');
-  assert.equal(winner('color', q('#pin')), 'var(--panel-ink)');
-  assert.equal(winner('color', q('#pin'), ':focus-visible'), 'var(--panel)', 'focus-visible keeps the swap');
-  assert.equal(painted('background', q('#pin'), ':focus-visible'), 'var(--red)', 'focus-visible fills the pin red');
-  assert.equal(winner('pointer-events', q('#pin')), 'auto', 'the pin takes the pointer (its .gest-pins parent is none)');
-});
-
 test('a locked console option shows the default cursor; an open one the pointer', () => {
   mount('<div class="viewpop"><button class="opt" id="locked" aria-disabled="true">Reset</button><button class="opt" id="open">Reset</button></div>');
   assert.equal(winner('cursor', q('#locked')), 'default');
@@ -141,27 +130,14 @@ test('the dock note is ink when the dock is inert (Move); the muted ink otherwis
   assert.equal(winner('color', q('#note')), 'var(--ink-muted)', 'not inert: the muted ink');
 });
 
-test('Dir, Twist and Lift keep the old look: height auto, the soft fill unpressed, the 8px radius, the 2px focus ring; Lift pressed keeps the kit pill', () => {
-  mount('<div class="win"><div class="g-mods"><button class="btn quiet" id="dir">Dir up</button>'
-    + '<button class="btn quiet" id="lift" aria-pressed="true">Lift</button></div></div>');
-  assert.equal(winner('height', q('#dir')), 'auto');
-  assert.equal(winner('background', q('#dir')), 'var(--soft)');
-  assert.equal(winner('border-radius', q('#dir')), '8px');
-  assert.equal(winner('background', q('#lift')), 'var(--pill-on)', 'a pressed Lift keeps the kit pill');
-  assert.equal(winner('outline', q('#dir'), ':focus-visible'), '2px solid var(--accent)');
-});
-
 test('the ✕ keeps its 18 px on the phone: the kit phone rule (40 px for every window button) gives way to the page min-height 0', () => {
   mount('<div class="win"><button class="x" id="x">×</button></div>', 'phone');
   assert.equal(winner('min-height', q('#x')), '0');
   assert.equal(winner('height', q('#x')), '18px');
 });
 
-test('the phone rule leaves the ± buttons and the pin chips their old height (0), and the tiles their 44 px', () => {
-  mount('<div class="win"><div class="g-tiles"><div class="seg tiles" role="group"><button class="g-ic" id="tile"></button></div>'
-    + '<div class="g-step"><button class="g-pm btn" id="pm">−</button></div></div><div class="gest-pins"><button class="gest-pin opt" id="pin">✕</button></div></div>', 'phone');
-  assert.equal(winner('min-height', q('#pm')), '0');
-  assert.equal(winner('min-height', q('#pin')), '0');
+test('the phone rule leaves the action tiles their 44 px', () => {
+  mount('<div class="win"><div class="g-tiles"><div class="seg tiles" role="group"><button class="g-ic" id="tile"></button></div></div></div>', 'phone');
   assert.equal(winner('min-height', q('#tile')), '44px');
 });
 
@@ -177,22 +153,16 @@ test('a launch row with its hidden label has no caption column: minmax(0, 1fr) 8
   assert.equal(winner('grid-template-columns', q('#row')), 'minmax(0, 1fr) 8ch');
 });
 
-// Move: the kinds, the modifiers and the gestures are kit-locked, so the kit dims each one once and the dock keeps no opacity of its own:
-// a locked tile sits under no dimmed ancestor (one .45), and the ± row (not kit-locked) is dimmed by its own rule alone
-test('Move: no ancestor of a locked control dims it again (one dim, the kit one), and the ± row is dimmed once by its own rule', () => {
-  mount('<div class="win"><div class="gui-a-dock inert" id="dock"><div class="g-mods" id="mods"><button class="btn" id="lift" aria-disabled="true"></button></div>'
-    + '<div class="g-tiles" id="tiles"><div class="seg tiles" role="group"><button class="g-ic" id="tile" aria-disabled="true"></button></div>'
-    + '<div class="g-step" id="step"><button class="g-pm btn" id="pm">−</button></div></div></div></div>');
-  assert.equal(winner('opacity', q('#mods')), null, 'the modifiers wrapper: no opacity of its own');
+// Move: the actions are kit-locked, so the kit dims each one once and the dock keeps no opacity of its own: a locked tile sits under
+// no dimmed ancestor (one .45)
+test('Move: no ancestor of a locked action dims it again (one dim, the kit one)', () => {
+  mount('<div class="win"><div class="gui-a-dock inert" id="dock"><div class="g-tiles" id="tiles"><div class="seg tiles" role="group">'
+    + '<button class="g-ic" id="tile" aria-disabled="true"></button></div></div></div></div>');
   assert.equal(winner('opacity', q('#tiles')), null, 'the tiles wrapper: no opacity of its own');
   assert.equal(winner('opacity', q('#tile')), 'var(--disabled-opacity)', 'the locked tile: the kit dims it once');
-  assert.equal(winner('opacity', q('#lift')), 'var(--disabled-opacity)', 'the locked modifier: the kit dims it once');
-  assert.equal(winner('opacity', q('#step')), 'var(--disabled-opacity, .35)', 'the ± row: its own single dim');
-  for (const id of ['#tile', '#lift']) {
-    for (let a = q(id).parentElement; a && a !== document.body; a = a.parentElement) {
-      const o = winner('opacity', a);
-      assert.ok(o === null || o === '1', `${id} under ${a.className}: opacity ${o}`);
-    }
+  for (let a = q('#tile').parentElement; a && a !== document.body; a = a.parentElement) {
+    const o = winner('opacity', a);
+    assert.ok(o === null || o === '1', `#tile under ${a.className}: opacity ${o}`);
   }
 });
 

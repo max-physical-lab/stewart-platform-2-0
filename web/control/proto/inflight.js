@@ -13,7 +13,7 @@
 // A Stop (stop: true) is confirmed by the frame that shows it stopped (power.stop, stopScript); a Stop a frame shows after its wait lapsed is
 // shown late (frame()), so its cue clears. A Stop whose certification is winding down (the frame shows `certifying`) waits for the wind-down,
 // up to policy.inflight.planning from its press. STOP_UNANSWERED (confirm.js) is the cue a Stop shows when nothing answers within its ask wait.
-// The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim stream and undisturb messages through its own
+// The commands cmd.run sends are all here. Two sends are not: Disturb's hand sends its sim disturb and stream messages through its own
 // builder (web/control/disturb/gmodel.js sendBuilt), a continuous hand with no per-message answer; its refusals still reach the card (refusals.js).
 // A busy control (ui.js busyAnnounce while its command asks) swallows its clicks until the ask resolves, so a second press with other
 // values (a second Run with another script) is not sent while the first asks: intended, one ask at a time; the wait is bounded by the

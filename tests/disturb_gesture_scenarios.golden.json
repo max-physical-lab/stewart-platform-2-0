@@ -1,24 +1,6 @@
 {
- "hit/false/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
+ "drag/tap": {
+  "sent": [],
   "log": [
    [
     "clearSay"
@@ -29,26 +11,16 @@
    ],
    [
     "clearSay"
-   ],
-   [
-    "send"
    ]
   ]
  },
- "hit/false/drag": {
+ "drag/drag": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -89,7 +61,7 @@
    ],
    [
     "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
+    "DRAG 5 N · 50 % · +x · cap 10 N",
     "live",
     0.5
    ],
@@ -102,7 +74,7 @@
    ],
    [
     "say",
-    "PUSH 8.1 N · 81 % · +x · cap 10 N",
+    "DRAG 8.1 N · 81 % · +x · cap 10 N",
     "live",
     0.8062257748298549
    ],
@@ -122,111 +94,7 @@
    ]
   ]
  },
- "hit/false/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hit/false/cancel": {
+ "drag/cancel": {
   "sent": [],
   "log": [
    [
@@ -238,20 +106,13 @@
    ]
   ]
  },
- "hit/false/cancelAfterDrag": {
+ "drag/cancelAfterDrag": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -283,7 +144,7 @@
    ],
    [
     "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
+    "DRAG 5 N · 50 % · +x · cap 10 N",
     "live",
     0.5
    ],
@@ -293,7 +154,7 @@
    ],
    [
     "say",
-    "PUSH 7 N · 70 % · +x · cap 10 N",
+    "DRAG 7 N · 70 % · +x · cap 10 N",
     "live",
     0.7
    ],
@@ -310,20 +171,13 @@
    ]
   ]
  },
- "hit/false/dispose": {
+ "drag/dispose": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -355,7 +209,7 @@
    ],
    [
     "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
+    "DRAG 5 N · 50 % · +x · cap 10 N",
     "live",
     0.5
    ],
@@ -372,20 +226,13 @@
    ]
   ]
  },
- "hit/false/linkdown": {
+ "drag/linkdown": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -399,8 +246,7 @@
     "send"
    ],
    [
-    "fail",
-    null
+    "fail"
    ],
    [
     "ui",
@@ -408,20 +254,13 @@
    ]
   ]
  },
- "hit/false/dragPastCap": {
+ "drag/dragPastCap": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -453,7 +292,7 @@
    ],
    [
     "say",
-    "PUSH 10 N · 100 % · +x · cap 10 N",
+    "DRAG 10 N · 100 % · +x · cap 10 N",
     "live",
     1
    ],
@@ -473,20 +312,13 @@
    ]
   ]
  },
- "hit/false/dragAfterCancel": {
+ "drag/dragAfterCancel": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "kind": "drag",
     "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
      0,
      0
     ]
@@ -518,7 +350,7 @@
    ],
    [
     "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
+    "DRAG 5 N · 50 % · +x · cap 10 N",
     "live",
     0.5
    ],
@@ -535,43 +367,7 @@
    ]
   ]
  },
- "hit/false/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "hit/false/pct0": {
+ "drag/tapAtOnce": {
   "sent": [],
   "log": [
    [
@@ -586,14 +382,402 @@
    ]
   ]
  },
- "hit/true/tap": {
+ "drag/pct0": {
+  "sent": [],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "rotate/tap": {
+  "sent": [],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "rotate/drag": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
+    "kind": "rotate"
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     0.921
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "end": true
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 0.92 N·m · 92 % · +z · cap 1 N·m",
+    "live",
+    0.9208331516788689
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "rotate/cancel": {
+  "sent": [],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "ui",
+    null
+   ]
+  ]
+ },
+ "rotate/cancelAfterDrag": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "rotate"
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "end": true
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "ui",
+    null
+   ]
+  ]
+ },
+ "rotate/dispose": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "rotate"
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "end": true
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "ui",
+    null
+   ]
+  ]
+ },
+ "rotate/linkdown": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "rotate"
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "fail"
+   ],
+   [
+    "ui",
+    null
+   ]
+  ]
+ },
+ "rotate/dragPastCap": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "rotate"
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "end": true
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "rotate/dragAfterCancel": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "rotate"
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "vec": [
+     0,
+     0,
+     1
+    ]
+   },
+   {
+    "type": "sim",
+    "action": "stream",
+    "end": true
+   }
+  ],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "send"
+   ],
+   [
+    "send"
+   ],
+   [
+    "say",
+    "ROTATE 1 N·m · 100 % · +z · cap 1 N·m",
+    "live",
+    1
+   ],
+   [
+    "ui",
+    "drag"
+   ],
+   [
+    "send"
+   ],
+   [
+    "ui",
+    null
+   ]
+  ]
+ },
+ "rotate/tapAtOnce": {
+  "sent": [],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "rotate/pct0": {
+  "sent": [],
+  "log": [
+   [
+    "clearSay"
+   ],
+   [
+    "ui",
+    null
+   ],
+   [
+    "clearSay"
+   ]
+  ]
+ },
+ "hit/tap": {
+  "sent": [
+   {
+    "type": "sim",
+    "action": "disturb",
+    "kind": "hit",
     "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
     "size": 3.33,
     "point": [
      0,
@@ -622,62 +806,22 @@
    ]
   ]
  },
- "hit/true/drag": {
+ "hit/drag": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
+    "kind": "hit",
     "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "size": 2.5,
     "point": [
      0,
      0
     ],
     "dir": [
-     1,
      0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
      0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
+     -1
     ]
    }
   ],
@@ -686,151 +830,18 @@
     "clearSay"
    ],
    [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
     "ui",
     null
-   ]
-  ]
- },
- "hit/true/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
+   ],
    [
     "clearSay"
    ],
    [
     "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
    ]
   ]
  },
- "hit/true/cancel": {
+ "hit/cancel": {
   "sent": [],
   "log": [
    [
@@ -842,71 +853,11 @@
    ]
   ]
  },
- "hit/true/cancelAfterDrag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
+ "hit/cancelAfterDrag": {
+  "sent": [],
   "log": [
    [
     "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "PUSH 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
    ],
    [
     "ui",
@@ -914,61 +865,11 @@
    ]
   ]
  },
- "hit/true/dispose": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
+ "hit/dispose": {
+  "sent": [],
   "log": [
    [
     "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
    ],
    [
     "ui",
@@ -976,22 +877,22 @@
    ]
   ]
  },
- "hit/true/linkdown": {
+ "hit/linkdown": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
+    "kind": "hit",
     "target": "plate",
-    "kind": "force",
-    "profile": "stream",
+    "size": 0.1,
     "point": [
      0,
      0
     ],
     "dir": [
-     1,
      0,
-     0
+     0,
+     -1
     ]
    }
   ],
@@ -1000,69 +901,9 @@
     "clearSay"
    ],
    [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
     "ui",
     null
-   ]
-  ]
- },
- "hit/true/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     10,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 10,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
+   ],
    [
     "clearSay"
    ],
@@ -1070,23 +911,7 @@
     "send"
    ],
    [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
+    "fail"
    ],
    [
     "ui",
@@ -1094,76 +919,13 @@
    ]
   ]
  },
- "hit/true/dragAfterCancel": {
+ "hit/dragPastCap": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
+    "kind": "hit",
     "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "PUSH 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hit/true/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
     "size": 0.1,
     "point": [
      0,
@@ -1192,266 +954,7 @@
    ]
   ]
  },
- "hit/true/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "hold/false/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "hold/false/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/cancel": {
+ "hit/dragAfterCancel": {
   "sent": [],
   "log": [
    [
@@ -1463,328 +966,13 @@
    ]
   ]
  },
- "hold/false/cancelAfterDrag": {
+ "hit/tapAtOnce": {
   "sent": [
    {
     "type": "sim",
     "action": "disturb",
+    "kind": "hit",
     "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "HOLD 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/dispose": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     10,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 10,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/dragAfterCancel": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/false/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
     "size": 0.1,
     "point": [
      0,
@@ -1813,2576 +1001,7 @@
    ]
   ]
  },
- "hold/false/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "hold/true/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "hold/true/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/cancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/cancelAfterDrag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "HOLD 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/dispose": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     10,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   },
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "hold",
-    "size": 10,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/dragAfterCancel": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "HOLD 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "hold/true/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "hold/true/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "sine/false/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "sine/false/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/false/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/false/cancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/false/cancelAfterDrag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "SINE 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/false/dispose": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/false/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/false/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     10,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/false/dragAfterCancel": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/false/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "sine/false/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "sine/true/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "sine/true/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/true/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     7.9978,
-     0.9997,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/true/cancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/true/cancelAfterDrag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "SINE 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/true/dispose": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/true/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/true/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     10,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "result",
-    "No wiggle detected",
-    "bad"
-   ]
-  ]
- },
- "sine/true/dragAfterCancel": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "stream",
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "vec": [
-     5,
-     0,
-     0
-    ]
-   },
-   {
-    "type": "sim",
-    "action": "stream",
-    "end": true
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ],
-   [
-    "send"
-   ],
-   [
-    "say",
-    "SINE 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "send"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "sine/true/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "sine/true/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/false/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "wind/false/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/false/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/false/cancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/false/cancelAfterDrag": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/false/dispose": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/false/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 9,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 9 N · 90 % · +x · cap 10 N",
-    "live",
-    0.9
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/false/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 10,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/false/dragAfterCancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/false/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "wind/false/pct0": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/true/tap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 3.33,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "wind/true/drag": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/true/dragshift": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 8.06,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0.9923,
-     0.124,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 8.1 N · 81 % · +x · cap 10 N",
-    "live",
-    0.8062257748298549
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/true/cancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/true/cancelAfterDrag": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 7 N · 70 % · +x · cap 10 N",
-    "live",
-    0.7
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/true/dispose": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/true/linkdown": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 9,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "say",
-    "WIND 9 N · 90 % · +x · cap 10 N",
-    "live",
-    0.9
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "fail",
-    null
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/true/dragPastCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "noise",
-    "size": 10,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     1,
-     0,
-     0
-    ],
-    "T": 2
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 10 N · 100 % · +x · cap 10 N",
-    "live",
-    1
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "send"
-   ],
-   [
-    "clearSay"
-   ]
-  ]
- },
- "wind/true/dragAfterCancel": {
-  "sent": [],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "say",
-    "WIND 5 N · 50 % · +x · cap 10 N",
-    "live",
-    0.5
-   ],
-   [
-    "ui",
-    "drag"
-   ],
-   [
-    "ui",
-    null
-   ]
-  ]
- },
- "wind/true/tapZeroCap": {
-  "sent": [
-   {
-    "type": "sim",
-    "action": "disturb",
-    "target": "plate",
-    "kind": "force",
-    "profile": "impulse",
-    "size": 0.1,
-    "point": [
-     0,
-     0
-    ],
-    "dir": [
-     0,
-     0,
-     -1
-    ]
-   }
-  ],
-  "log": [
-   [
-    "clearSay"
-   ],
-   [
-    "ui",
-    null
-   ],
-   [
-    "clearSay"
-   ],
-   [
-    "send"
-   ]
-  ]
- },
- "wind/true/pct0": {
+ "hit/pct0": {
   "sent": [],
   "log": [
    [

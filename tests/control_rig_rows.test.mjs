@@ -15,7 +15,7 @@ const key = (r) => (r.action ? `${r.type}.${r.action}` : r.type);
 const HERE = { platform: new Set(ROWS.platform.map(key)), crank: new Set(ROWS.crank.map(key)) };
 const UNION = [...new Set([...HERE.platform, ...HERE.crank])];
 const CRANK_ABSENT = ['mode', 'ranges', 'rec.start', 'rec.end', 'routines.compile', 'routines.get', 'routines.list', 'routines.save', 'routines.delete', 'sim.disturb', 'sim.drop', 'sim.flick', 'sim.kind', 'sim.pause', 'sim.place',
-  'sim.preview', 'sim.push', 'sim.remove', 'sim.reset', 'sim.stream', 'sim.throw', 'sim.timescale', 'sim.undisturb'];
+  'sim.preview', 'sim.push', 'sim.remove', 'sim.reset', 'sim.stream', 'sim.throw', 'sim.timescale'];
 const FACTS = { free: {}, paused: { paused: true }, leased: { lead: '#7 agent' } };
 const STOPS = new Set(['power.stop', 'stopScript', 'calrun.job.stop']);
 

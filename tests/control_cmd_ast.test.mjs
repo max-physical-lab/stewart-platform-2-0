@@ -41,14 +41,6 @@ const DYNAMIC_ALLOW = {
     'out[out.length - 1]': 'the last label of the layout (chart geometry, pixels); never a message',
     'res[i]': 'the layout result by label index (chart geometry, pixels); never a message',
   },
-  'disturb/card.js': {
-    '[r.key]': 'the range\'s own field name (sizeRange: "size"), into the card\'s local edits; the command goes through cmd.build (verbMsg)',
-    '[key]': 'a field name from the FIELDS table (a literal list), into the card\'s local edits; the command goes through cmd.build (verbMsg)',
-  },
-  'disturb/guia.js': { 'badges[g]': 'a DOM badge by the guide\'s own name, a local table of elements; never a message' },
-  'disturb/model.js': {
-    'fields[key]': 'command(): the card\'s own edited fields (its FIELDS names) into cmd.build; a null on a declared arg is left out or refused as its row says, an open row refuses it (verbmsg.js)',
-  },
   'ghost.js': {
     'mounts[b.i]': 'a three.js mesh by leg index in a local table; never a message',
     'links[b.i]': 'a three.js mesh list by leg index in a local table; never a message',

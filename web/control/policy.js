@@ -10,8 +10,8 @@ function every(fn, ms) { const id = setInterval(fn, ms); /** @type {any} */ (id)
 function clear(id) { if (id == null || id === 0) return; clearTimeout(id); clearInterval(id); }
 
 export const policy = Object.freeze({
-  // the disturb gesture: the hold that charges a full hit (s), the twist's loop length (s), and a tap's ring fade (ms)
-  disturb: Object.freeze({ chargeS: 1.2, loopS: 20, pulseMs: 450 }),
+  // the disturb gesture: the hold that charges a full hit (s), and a hit's ring fade (ms)
+  disturb: Object.freeze({ chargeS: 1.2, pulseMs: 450 }),
   // the script card's loop: held this long (s) after the script's end before it runs again
   script: Object.freeze({ loopRestS: 0.5 }),
   // a recording played back in place (web/control/playback/): the speeds the menu offers, a jump's length (s), and the history a seek refills the time charts with (frames, at most)

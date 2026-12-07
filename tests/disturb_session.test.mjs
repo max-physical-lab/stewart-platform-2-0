@@ -1,73 +1,54 @@
-// The Disturb tool's session policy, no DOM (web/control/disturb/gmodel.js, gtarget.js, gloop.js): what a click, a drag, a
-// Hold, a Sine and a Wind send, the Escape ladder's order, and what Move and a pause take away from the hands. The DOM
-// parts (the dock, the card, the HUD) are not driven here: their rules are these functions.
+// The Disturb tool's session policy, no DOM (web/control/disturb/gmodel.js, gtarget.js): what a click, a drag and a rotate send, the
+// Escape ladder, and what Move and a pause take away from the hands. The DOM parts (the dock, the card, the HUD) are not driven
+// here: their rules are these functions.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
-import { analyse } from '../web/control/disturb/gloop.js';
-import { TARGETS, holdMsg, levelOf, loopMsg, noiseMsg, startMsg, tapMsg } from '../web/control/disturb/gtarget.js';
+import { ACTIONS, endMsg, escapeStep, handsOn, impulseOf, streamMsg } from '../web/control/disturb/gmodel.js';
+import { TARGETS, hitMsg, levelOf, startMsg, twistOf } from '../web/control/disturb/gtarget.js';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
-const CAP = { force: 60, torque: 3, base: 8 };
-const wiggle = (f, n = 100) => Array.from({ length: n }, (_, i) => {
-  const t = i * 33, s = 30 * Math.sin(2 * Math.PI * f * t / 1000);
-  return { t, v: [0.6 * s, 0.8 * s, 0] };
+const CAP = { force: 60, torque: 3 };
+
+test('the actions are exactly Drag, Rotate and Hit', () => {
+  assert.deepEqual(ACTIONS, [['drag', 'Drag'], ['rotate', 'Rotate'], ['hit', 'Hit']]);
 });
 
-test('a click is an impulse, linear in its hold (a light tap is still felt)', () => {
+test('a hit is an impulse, linear in its hold (a light tap is still felt), down onto the plate', () => {
   const normal = [0, 0, -1];
-  const half = tapMsg(TARGETS.plate, [0, 0], impulseOf(600, 2.5), normal);
-  const full = tapMsg(TARGETS.plate, [0, 0], impulseOf(5000, 2.5), normal);
-  assert.deepEqual([half.profile, half.size, full.size], ['impulse', 1.25, 2.5]);
+  const half = hitMsg(TARGETS.plate, [0, 0], impulseOf(600, 2.5), normal);
+  const full = hitMsg(TARGETS.plate, [0, 0], impulseOf(5000, 2.5), normal);
+  assert.deepEqual([half.kind, half.size, full.size], ['hit', 1.25, 2.5]);
   assert.deepEqual(half.dir, normal);
   assert.equal(impulseOf(0, 2.5), 0.025);
+  assert.equal(hitMsg(TARGETS.ball, [0, 0], 0.01, [1, 0, 0]).target, 'ball');
+  assert.ok(!('point' in hitMsg(TARGETS.ball, [0, 0], 0.01, [1, 0, 0])), 'the ball is hit where it is: no plate point');
 });
 
-test('a drag starts a stream along its vector and ends with the end message; the stream saturates at the cap', () => {
-  assert.equal(startMsg(TARGETS.plate, [1, 2]).profile, 'stream');
-  const L = levelOf(TARGETS.plate, { h: [0, -1], s: [0, -1] }, 900, 60, CAP.force); // far past the radius
-  const m = streamMsg(L.vec);
-  assert.deepEqual(m.vec, [0, -60, 0]); // the drag's direction, at the cap
-  const soft = levelOf(TARGETS.plate, { h: [0.6, 0.8], s: [0.6, -0.8] }, 30, 60, CAP.force);
-  const v = streamMsg(soft.vec).vec;
-  assert.ok(Math.abs(v[0] / v[1] - 0.75) < 1e-3, 'the drag direction, not the camera’s');
+test('a drag starts a stream at the press point and ends with the end message; the level saturates at the cap', () => {
+  assert.deepEqual([startMsg('drag', TARGETS.plate, [1, 2]).kind, startMsg('drag', TARGETS.plate, [1, 2]).point], ['drag', [1, 2]]);
+  assert.equal(startMsg('drag', TARGETS.ball, [1, 2]).target, 'ball');
+  const L = levelOf([0, -1], 900, 60, CAP.force); // far past the radius
+  assert.deepEqual(streamMsg(L.vec).vec, [0, -60, 0]); // the drag's direction, at the cap
+  const soft = levelOf([0.6, 0.8], 30, 60, CAP.force);
+  assert.ok(Math.abs(soft.vec[0] / soft.vec[1] - 0.75) < 1e-3, 'the drag direction');
+  assert.equal(levelOf([1, 0], 2, 60, CAP.force), null, 'a drag too short has no direction');
   assert.deepEqual(endMsg(), { type: 'sim', action: 'stream', end: true });
 });
 
-test('Hold keeps the level the hand had on release, as the level and its direction', () => {
-  const h = holdMsg(TARGETS.plate, [5, 5], [0, -6, 0]);
-  assert.deepEqual([h.profile, h.size, h.dir], ['hold', 6, [0, -1, 0]]);
+test('a rotate starts a stream with no point; its torque is the sweep over a quarter turn, signed', () => {
+  const m = startMsg('rotate', TARGETS.spin, [5, 5]);
+  assert.deepEqual([m.kind, 'point' in m, 'target' in m], ['rotate', false, false]);
+  assert.equal(twistOf(0.01, CAP.torque), null, 'no sweep yet');
+  assert.deepEqual(twistOf(Math.PI / 2, CAP.torque).vec, [0, 0, 3]);
+  assert.deepEqual(twistOf(-Math.PI / 4, CAP.torque).vec, [0, 0, -1.5]);
 });
 
-test('Sine: a wiggle is read, and looped at its own frequency', () => {
-  const a = analyse(wiggle(2), CAP.force);
-  assert.ok(a && Math.abs(a.f - 2) < 0.1, 'a wiggle at 2 Hz');
-  const l = loopMsg(TARGETS.plate, [0, 0], a);
-  assert.deepEqual([l.profile, l.T], ['periodic', 20]);
-  assert.equal(analyse(wiggle(2).map((s) => ({ t: s.t, v: [1, 1, 0] })), CAP.force), null, 'no wiggle: no loop');
-});
-
-test('Wind: a gust on release, its size the level, for 10 s', () => {
-  const g = noiseMsg(TARGETS.plate, [0, 0], 4, [1, 0, 0], 10);
-  assert.deepEqual([g.profile, g.size, g.T], ['noise', 4, 10]);
-});
-
-test('Escape: a press in progress is pointer.js’s; else Lift off, the kind to Hit, the tool to Move, in that order', () => {
-  assert.equal(escapeStep({ pressing: true, lift: true, kind: 'sine', tool: 'disturb' }), null);
-  const steps = [];
-  let s = { pressing: false, lift: true, kind: 'sine', tool: 'disturb' };
-  for (let i = 0; i < 4; i++) {
-    const step = escapeStep(s);
-    if (!step) break;
-    steps.push(step);
-    if (step === 'lift') s = { ...s, lift: false };
-    else if (step === 'kind') s = { ...s, kind: 'hit' };
-    else s = { ...s, tool: 'move' };
-  }
-  assert.deepEqual(steps, ['lift', 'kind', 'tool']);
-  assert.equal(escapeStep({ pressing: false, lift: false, kind: 'hit', tool: 'move' }), null);
+test('Escape: a press in progress is pointer.js’s; else the tool goes back to Move', () => {
+  assert.equal(escapeStep({ pressing: true, tool: 'disturb' }), null);
+  assert.equal(escapeStep({ pressing: false, tool: 'disturb' }), 'tool');
+  assert.equal(escapeStep({ pressing: false, tool: 'move' }), null);
 });
 
 test('Move and a pause take the hands away', () => {

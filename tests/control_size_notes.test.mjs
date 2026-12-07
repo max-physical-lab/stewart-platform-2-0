@@ -37,8 +37,8 @@ test('each Size note states the file\'s count and the side of the budget it is o
   }
 });
 
-test('the guard covers the files it claims: web/control js and web/look css (a count of 11 js and 1 css at or over the budget)', () => {
+test('the guard covers the files it claims: web/control js and web/look css (a count of 10 js and 1 css at or over the budget)', () => {
   const big = PAGE.filter((f) => linesOf(f) >= BUDGET);
-  assert.equal(big.filter((f) => f.endsWith('.js')).length, 11);
+  assert.equal(big.filter((f) => f.endsWith('.js')).length, 10);
   assert.equal(big.filter((f) => f.endsWith('.css')).length, 1);
 });

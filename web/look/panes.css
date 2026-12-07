@@ -1,4 +1,4 @@
-/* Size: 194 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
+/* Size: 177 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
 /* What the control page's windows hold (control/panels/*, power.js,
    pose.js, scriptcard.js, catch/pitcher.js, catch/balldash.js): built from
    look/tokens.css; the windows themselves are look/desk.css, the buttons
@@ -19,6 +19,9 @@
 .win .x { width: 18px; height: 18px; border: 0; background: none; color: var(--ink-muted); cursor: pointer;
   font-size: var(--text-ui); line-height: 1; padding: 0; border-radius: var(--radius-chip); }
 .win .x:hover:not([aria-disabled="true"]) { color: var(--bad-ink); }
+/* the ✕ keeps its 18 px on the phone: the kit's phone rule `body.phone .win :is(.btn, button):not(.lights *)` gives every window button
+   40 px, at specificity [0,4,1]. The doubled .x is a plain specificity bump to [0,4,2] so this wins; it is not a selector distinction */
+body.phone .win button.x.x { min-height: 0; }
 
 /* Power: the state in the title, a dot per drive (small), a cell per drive */
 .pword { font: var(--weight-strong) var(--text-ui) var(--font-mono); letter-spacing: 0; text-transform: none; color: var(--ink); }
@@ -126,7 +129,7 @@
 .showpop .check { margin: var(--space-2) 0 0; }
 .pair .deg { display: block; color: var(--panel-muted); font-variant-numeric: tabular-nums; }
 
-/* Disturb (disturb/card.js): the presets, the responses */
+/* Disturb (disturb/card.js): the responses */
 .dist-events { list-style: none; margin: var(--space-3) 0 0; padding: 0; font: var(--text-data) var(--font-mono); }
 .dist-events li { padding: var(--space-1) 0; border-top: 1px solid var(--card-line); }
 .dist-events li b { display: inline-block; width: 1.4em; }
@@ -134,28 +137,8 @@
 .dist-events li.bad b { color: var(--bad-ink); }
 .dist-events li .muted { font-size: 0.92em; padding-left: 1.4em; }
 .dist-charts .chart { margin-top: var(--space-2); }
-.gest-tip { position: fixed; z-index: 50; pointer-events: none; padding: 3px var(--space-4) 3px var(--space-2); border-radius: var(--radius-pill);
-  background: var(--panel); color: var(--panel-ink); font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow);
-  display: flex; gap: var(--space-2); align-items: center; white-space: nowrap; }
-.gest-tip .ic { font-size: 1.2em; line-height: 1; }
 canvas[data-cur=move] { cursor: move; }
 canvas[data-cur=hands] { cursor: grab; }
-.gest-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.gest-pins > .gest-pin { position: absolute; transform: translate(-50%, -100%); pointer-events: auto; cursor: pointer; padding: var(--space-1) var(--space-4);
-  border-radius: var(--radius-pill); border: 1px solid var(--red); background: var(--panel); color: var(--panel-ink);
-  font: var(--text-data) var(--font-mono); box-shadow: var(--float-shadow); white-space: nowrap;
-  --hover: var(--panel); } /* the kit's hover fill is --hover: a pin keeps its own fill on hover (the light ink stays readable) */
-/* the kit's hover tint is the hover of a pin (its ink stays readable); the red swap is the keyboard's focus only */
-.gest-pins > .gest-pin:focus-visible { background: var(--red); color: var(--panel); }
-body.phone .win .gest-pins > button.gest-pin { min-height: 0; }
-/* the ✕ keeps its 18 px on the phone: the kit's phone rule `body.phone .win :is(.btn, button):not(.lights *)` gives every window button
-   40 px, at specificity [0,4,1]. The doubled .x is a plain specificity bump to [0,4,2] so this wins; it is not a selector distinction */
-body.phone .win button.x.x { min-height: 0; }
-.gest-said { display: flex; gap: var(--space-3); align-items: center; justify-content: space-between; margin: var(--space-2) 0;
-  font: var(--text-data) var(--font-mono); }
-.gest-said .btn { padding: var(--space-1) var(--space-3); }
-.dist-adv { margin-top: var(--space-3); }
-.dist-adv summary { cursor: pointer; color: var(--ink-muted); }
 
 /* the six legs (cranks, drives): this machine's names for hwc's generic series hues (look/tokens.css --series0..5) */
 :root {

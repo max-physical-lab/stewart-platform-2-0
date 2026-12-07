@@ -71,7 +71,7 @@ class EmuProcess:
         return self.ask(f"ball {act} {json.dumps(msg)}" if msg else f"ball {act}")["info"]
 
     def disturb(self, msg: dict) -> int | None:
-        """A page's sim.disturb, undisturb or stream (host/emu/worldwire.py): a new event's id, else None; ValueError: refused."""
+        """A page's sim.disturb or stream (host/emu/worldwire.py): a new event's id, else None; ValueError: refused."""
         return self.ask(f"disturb {json.dumps(msg)}").get("id")
 
     def close(self) -> None:

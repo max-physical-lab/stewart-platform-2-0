@@ -388,7 +388,7 @@ def main(argv=None) -> None:
     if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
         assert isinstance(board.world.p, MujocoPlant)
         inner = board.world.p.plant  # plant/plant.py's Plant
-        world = WorldWire(board.world, inner, args.seed, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
+        world = WorldWire(board.world, inner, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
     _mute_drives(board, args.unpowered)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))

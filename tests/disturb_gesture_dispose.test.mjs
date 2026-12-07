@@ -14,41 +14,40 @@ globalThis.document.addEventListener ??= () => {};
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 const { pressEscape } = await import('../web/control/pointer.js');
 
-// a router that keeps its owners as pointer.js's does (add sorts by prio; remove takes out every owner of a name)
+// a router that keeps its owners as pointer.js's does (add sorts by prio; remove takes out every owner of a name) and the tools asked of it
 function fakeRouter() {
-  const owners = [];
-  return { owners,
+  const owners = [], used = [];
+  return { owners, used,
     add(o) { owners.push(o); owners.sort((a, b) => b.prio - a.prio); },
     remove(name) { for (let i = owners.length - 1; i >= 0; i--) if (owners[i].name === name) owners.splice(i, 1); },
-    tool: () => 'disturb', use: () => {} };
+    tool: () => 'disturb', use: (t) => used.push(t) };
 }
 
-function attach(router, set) {
+function attach(router) {
   const P0 = { x: 0, y: 0, z: 0, toArray: () => [0, 0, 0] };
   const picker = { pick: () => ({ key: 'plate', P: P0, xy: [0, 0] }), flat: () => null, plateXY: () => null, radiusPx: () => 100 };
   const loads = { plateNormal: () => ({ negate: () => ({ toArray: () => [0, 0, -1] }) }) };
-  const state = { pct: 100, kind: 'hit', lift: true, dir: 0, twist: 1 };
-  return attachGesture({}, loads, { ring() {}, arrow() {}, twist() {}, ripple() {}, hover() {}, say() {}, clearSay() {}, result() {} },
-    picker, router, { send: () => true, enabled: () => true, caps: () => ({ stream: {}, hit: { force: 10, torque: 1, ball: 10, base: 1 } }),
-      state: () => state, set, windS: () => 2, ui() {}, failed() {} });
+  const state = { pct: 100, action: 'hit' };
+  return attachGesture(loads, { ring() {}, arrow() {}, twist() {}, hover() {}, say() {}, clearSay() {} },
+    picker, router, { send: () => true, enabled: () => true, caps: () => ({ stream: {}, hit: { force: 10, ball: 10 } }),
+      state: () => state, set() {}, ui() {}, failed() {} });
 }
 
 test('dispose takes the hands out of the router: no owner is left, and a press no longer reaches the gesture', () => {
   const router = fakeRouter();
-  const g = attach(router, () => {});
+  const g = attach(router);
   assert.equal(router.owners.length, 1, 'attached: the hands are the disturb owner');
   g.dispose();
   assert.equal(router.owners.length, 0, 'disposed: no owner named hands remains');
 });
 
-test('dispose takes the Escape step out too: Escape no longer lowers the lift (the step is the gesture’s only while attached)', () => {
+test('dispose takes the Escape step out too: Escape no longer sends the tool back to Move (the step is the gesture’s only while attached)', () => {
   const router = fakeRouter();
-  const seen = [];
-  const g = attach(router, (patch) => seen.push(patch));
+  const g = attach(router);
   pressEscape();
-  assert.deepEqual(seen, [{ lift: false }], 'attached: Escape lowers the lift');
+  assert.deepEqual(router.used, ['move'], 'attached: Escape asks for the Move tool');
   g.dispose();
-  seen.length = 0;
+  router.used.length = 0;
   pressEscape();
-  assert.deepEqual(seen, [], 'disposed: Escape reaches no step of the gesture');
+  assert.deepEqual(router.used, [], 'disposed: Escape reaches no step of the gesture');
 });

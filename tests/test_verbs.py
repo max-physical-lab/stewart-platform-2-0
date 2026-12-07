@@ -12,18 +12,18 @@ from host.contract import verbs, verbtable
 ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
 
-# host/session/policy.py before the table (3ba6e417 :20-36, :44-50), literally
+# host/session/policy.py before the table (3ba6e417 :20-36, :44-50), literally; less ("sim", "undisturb"), deleted 12-07 with the Disturb card's End loads (nothing a hand does outlasts it)
 OLD_SIM = dict(
     urgent={STOP, REL},
     coalesced={"stream", "ranges"},
     drives={"mode", "stream", "move", "script", "power"},
-    free={STOP, REL, SS, ("sim", "undisturb"), ("ranges", None), ("sim", "preview")},
+    free={STOP, REL, SS, ("ranges", None), ("sim", "preview")},
     pausing={("sim", "pause")},
     with_action={"power", "sim"},
     refusal_action={"sim"},
 )
 OLD_REAL = dict(OLD_SIM, drives=OLD_SIM["drives"] | {"record"}, free={STOP}, pausing=set(), refusal_action=set())
-OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), ("sim", "undisturb"), STOP, REL, SS}
+OLD_TAKEN = {("sim", "timescale"), ("sim", "preview"), STOP, REL, SS}
 OLD_KINDS = {"mode", "stream", "move", "script", "stopScript", "ranges", "return", "rally", "power", "sim", "claim", "record"}
 # every difference is on purpose. (field, kind) -> (added, removed)
 TAKE = ("claim", "take")  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
@@ -93,7 +93,7 @@ def test_derived_policy_equals_previous_except_listed():
         assert _diff(field, "real", OLD_REAL) == DELIBERATE.get((field, "real"), (set(), set())), field
     emu, real = verbs.policy_for("emu"), verbs.policy_for("real")  # the emulator's: the real machine's and its world (host/emu/emutime.py, emuworld.py)
     assert emu.pausing == {("sim", "pause")} and not real.pausing and emu.with_action - real.with_action == {"sim"}
-    assert emu.free - real.free == {("sim", "undisturb"), ("sim", "preview")} and real.free <= emu.free  # (every page may end a disturbance, as on the SIM)
+    assert emu.free - real.free == {("sim", "preview")} and real.free <= emu.free
     assert (emu.urgent, emu.coalesced, emu.drives) == (real.urgent, real.coalesced, real.drives)
     assert (
         verbs.taken("emu") - OLD_TAKEN

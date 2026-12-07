@@ -202,7 +202,6 @@ _ROWS: tuple[Verb, ...] = (
     _sim("pause", pausing=True, paused_ok=False, args=args("on:bool"), widget="bar.pause", cli="sim pause --on|--no-on"),
     _sim("timescale", paused_ok=True, args=args("k:num"), widget="bar.rate", cli="sim timescale --k K"),
     _sim("preview", lease="free", paused_ok=True, widget="pitcher.preview"),
-    _sim("undisturb", lease="free", paused_ok=True, widget="disturb.off"),
     *(_sim(a, widget=f"pitcher.{a}") for a in BALL_ACTIONS),
     _sim("reset", cli="sim reset"),  # no widget: the page has no Reset (a new ball, sim.kind, rebuilds)
     _sim("kind", args=args("kind:str@"), widget="pitcher.kind", cli="sim kind NAME"),

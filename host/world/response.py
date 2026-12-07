@@ -40,7 +40,7 @@ def size(dev) -> tuple[float, float]:
 
 class Response:
     def __init__(self, t0: float, t1: float | None, baseline=(0.0, 0.0), placed: bool = False, settle=None):
-        """t0, t1: the disturbance's start and end (None: until removed, a weight: settled from t0);
+        """t0, t1: the disturbance's start and end (None: until the hand lets go);
         baseline: the deviation's peak (mm, deg) just before it; placed: a ball on the plate at t0;
         settle: (target xy mm, band mm), the ball's settle band (Balance); used only while placed."""
         self.t0, self.t1 = t0, t1
@@ -54,13 +54,8 @@ class Response:
         self.last_check, self.t, self.done = -math.inf, t0, False
 
     def end_at(self, t: float) -> None:
-        """The load comes off at t (an open-ended one: lifted): settled from there, open again."""
+        """The load comes off at t (an open-ended one: the hand let go): settled from there, open again."""
         self.t1, self.done, self.out_t = t, False, max(self.out_t, t)
-
-    def close(self) -> None:
-        """Ended where it stands (a weight replaced by another: what follows is the other's)."""
-        if not self.done:
-            self.done = True
 
     @property
     def end(self) -> float:

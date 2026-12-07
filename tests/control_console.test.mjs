@@ -1,10 +1,9 @@
 // The console (web/control/console.js) on happy-dom: no E-stop and no mode pills (user 11-30: the Power card's E-stop,
-// Pose control's mode switch: control_modeswitch.test.mjs); End loads keeps its room; a refusal's words show in its status line; a sim has TIME and TOOL and no LINK, a real machine the other way round;
+// Pose control's mode switch: control_modeswitch.test.mjs); a refusal's words show in its status line; a sim has TIME and TOOL and no LINK, a real machine the other way round;
 // View ▾'s help is grouped (a heading and a list per group).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from './dom.mjs';
-import { VERB_ROWS } from './control_rows.mjs';
 
 install();
 // happy-dom nodes lack the few DOM calls the console makes on placement and hit tests
@@ -20,7 +19,6 @@ document.body.append = (...n) => appended.push(...n.filter((x) => x.getAttribute
 document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('../web/control/console.js');
 const { machinePill } = await import('../web/control/machinepill.js');
-const { createGate } = await import('../web/control/gate/gate.js');
 const { icon } = await import('../web/control/disturb/gicons.js');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -39,40 +37,6 @@ test('the console has no E-stop and no mode pills: the Power card has the one E-
   assert.equal(button('E-stop'), undefined);
   assert.equal(find(appended.find((n) => cls(n, 'console')), (n) => n.getAttribute?.('data-verb') === 'mode'), undefined);
   b.lock('Not connected to the host');
-});
-
-test('End loads sends its stop, and its room stays while no load acts', () => {
-  appended.length = 0;
-  let ends = 0;
-  const b = makeBar({ onGhost: noop, onRate: noop, onEndLoads: () => { ends += 1; }, feed, onReset: noop, show: [],
-    pause: document.createElement('button') });
-  const end = button('End loads');
-  assert.ok(end, 'End loads is a button of the console');
-  assert.ok(cls(end, 'danger') && cls(end, 'opt'), 'the safety tier');
-  // a kit lock while no load acts (console.js: its reason is the title; its room kept)
-  b.loads(false);
-  assert.equal(end.getAttribute('aria-disabled'), 'true', 'no load acts: locked');
-  b.loads(true);
-  assert.equal(end.getAttribute('aria-disabled'), null, 'a load acts: unlocked');
-  end.dispatchEvent(new Event('click'));
-  assert.equal(ends, 1);
-});
-
-// Phase 6: End loads is the one control of sim.undisturb (the Disturb card has none); its lock is the gate's (the link) and the
-// console's own (no load acts), the gate's reason first
-test('End loads is the one sim.undisturb control, locked by the gate\'s link as well as by no load acting', () => {
-  appended.length = 0;
-  // the real sim.undisturb row: an absent row now hides (cb214cc3), so the link-down case reads the row this machine has
-  const rowOf = (type, action = null) => VERB_ROWS.find((v) => v.type === type && (v.action ?? null) === action) ?? null;
-  const down = createGate(() => ({ up: false, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf }));
-  const b = makeBar({ onGhost: noop, onRate: noop, onEndLoads: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), gate: down });
-  const end = button('End loads');
-  assert.equal(end.getAttribute('data-verb'), 'sim.undisturb');
-  assert.equal(end.getAttribute('data-widget'), 'disturb.off');
-  assert.equal(end.getAttribute('aria-disabled'), 'true');
-  assert.equal(titleOf(end), 'Not connected to the host', 'the gate\'s reason first');
-  b.loads(true);
-  assert.equal(end.getAttribute('aria-disabled'), 'true', 'a load acting does not unlock a link that is down');
 });
 
 test('a refusal says its words in the status line (role=alert) and a lock does not hide them; ready when neither', () => {
@@ -103,7 +67,6 @@ test('a sim has TIME and TOOL and no LINK; a real machine has LINK and neither',
   assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [false, false, true]);
   b.configure(null, 'real');
   assert.deepEqual(['time', 'world', 'link'].map((c) => rowOf(c).hidden), [true, true, false]);
-  assert.equal(button('End loads').hidden, true, 'nothing to end on a real machine');
 });
 
 test('the help in View ▾: a heading and a list per group, the page words kept', () => {
@@ -114,7 +77,7 @@ test('the help in View ▾: a heading and a list per group, the page words kept'
   assert.deepEqual(heads, ['Time', 'Mouse', 'Keys', 'Disturb']);
   assert.equal(every(help).filter((n) => n.tagName === 'UL').length, 4);
   const disturb = every(help).filter((n) => n.tagName === 'LI').map((li) => li.textContent);
-  assert.ok(disturb.includes('Hit taps the plate') && disturb.includes('Wind gusts the ball'));
+  assert.deepEqual(disturb.slice(-3), ['Drag pushes the plate or the ball', 'Rotate twists the plate', 'Hit knocks the plate or the ball']);
 });
 
 test('the tool icons are SVG in the SVG namespace: icon() declares it, so the parsed pictogram draws (a null namespace draws nothing)', () => {
@@ -136,26 +99,6 @@ test('the TOOL row: Drag and Disturb, and the Drag title says why it is dim (Dra
   assert.deepEqual(names, ['Drag', 'Disturb']);
   const drag = every(b.root).find((n) => n.getAttribute?.('title')?.startsWith('Drag'));
   assert.equal(drag.getAttribute('title'), 'Drag: Pick Stream or Move mode');
-});
-
-// End loads is a kit lock while no load acts: aria-disabled with its reason as the title; the press is swallowed; a load acting unlocks it
-test('End loads: locked with the reason until a load acts; a locked press does nothing', () => {
-  let ended = 0;
-  const c = makeBar({ onGhost: noop, onRate: noop, onEndLoads: () => { ended += 1; }, feed, onReset: noop, show: [], pause: document.createElement('button') });
-  c.configure({ kMax: 4, disturb: true });
-  const end = find(c.root, (n) => n.tagName === 'BUTTON' && n.textContent === 'End loads');
-  assert.equal(end.getAttribute('aria-disabled'), 'true');
-  assert.match(end.title, /no load is acting/);
-  assert.equal(end.getAttribute('data-off'), null, 'no data-off hack');
-  end.dispatchEvent(new Event('click'));
-  assert.equal(ended, 0);
-  c.loads(true);
-  assert.equal(end.getAttribute('aria-disabled'), null);
-  assert.equal(end.title, 'end every load and take the weight off');
-  end.dispatchEvent(new Event('click'));
-  assert.equal(ended, 1);
-  c.loads(false);
-  assert.equal(end.getAttribute('aria-disabled'), 'true');
 });
 
 // View ▾ is a disclosure (aria-expanded, aria-controls its popover); Reset layout is a kit button in it

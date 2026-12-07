@@ -1101,24 +1101,6 @@
   },
   {
     "type": "sim",
-    "action": "undisturb",
-    "lease": "free",
-    "urgent": false,
-    "widget": "disturb.off",
-    "cli": "sim undisturb [k=v \u2026]",
-    "drives": false,
-    "pausedOk": true,
-    "stopNow": false,
-    "stop": false,
-    "power": "any",
-    "args": {
-      "params?": "params"
-    },
-    "summary": "",
-    "open": true
-  },
-  {
-    "type": "sim",
     "action": "place",
     "lease": "lease",
     "urgent": false,

@@ -250,8 +250,8 @@ host 回應
 
 - **Drag**：工具（指標的一種，拖曳頂板的姿態把手；`pointer.js`，✥）。**Disturb**：工具（對頂板、球、桌面施力；✋）。`M`／`D` 切換，按住暫借。
 - **Move**：模式（主機的 `move`：Go 送目標，認證整條直線後規劃移動），不是工具。**Stream**、**Script**、**Balance** 也是模式。
-- **Push**：擾動的一種（Disturb 的 Push 預設，`web/control/disturb/guia.js`），以及投球的 Push 動作（只在 sim）。
-- **End loads**：全頁只有一顆，在 console 的 TOOL 列尾（`console.js`），工具有負載在作用時亮起。
+- **Drag／Rotate／Hit**：Disturb 工具的三個動作（`web/control/disturb/gmodel.js` `ACTIONS`）：拖（對頂板或球施一個持續的力，沿手的方向）、轉（對頂板繞中心施力矩）、打（衝量，按越久越重）。投球另有 Push 動作（只在 sim）。
+- 拖與轉在手放開（或 1 s 沒有串流）時結束，沒有常駐的負載，所以沒有「End loads」。
 - 工具與模式不混用：Drag、Disturb 指工具；Move、Stream、Script、Balance 指模式與它的指令。
 
 ### 通知（五形式，`web/control/notice/`）
@@ -287,7 +287,7 @@ host 回應
   - **Move**：滑桿只移 ghost；Go 先過碰撞檢查，再送 `move` 列（target、speed）。主機以 FAST 牆認證整條直線（離開運動空間就 refused 並說走得到哪裡），`host/rules/plan.py` 規劃直線 min-jerk 移動（唯一參數「速度」= T_min／T；T_min 由轉速 `hw/servo.py` `RPM_MAX` 2500 與轉矩求得）。
   - **Balance**：主機自己平衡（相機 → 濾波 → 平衡器，`host/session/modes.py`），沒有操作平台的輸入。頁面依投球判斷 falling → bouncing → catching → settling → caught／lost（`web/control/catch/track.js`，與 `evals/scenarios.py` 同門檻；主機不判定接球）。
 - **球**（`web/control/catch/pitcher.js`、`web/control/catch/throwspec.js`，Pitcher 視窗，每個模式都在）：模擬世界的「手」（`host/world/pitch.py`）：預設投法、墊子、高度與距離、發射、自轉；每次改動向主機要預覽（弧線、落點、撞擊速度、標籤「verified for Balance／beyond」）。主機不擋物理上可行的投法；只有非物理的輸入會被拒。Place、Flick、Push、Remove 只在 sim 可用。球不是控制模式，任何模式都照物理滾。
-- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`）：`web/control/disturb/guia.js` 的預設（Click、Push、Rim、Ball、Table、Weight、Loop），3D 內畫力箭頭與底座加速度，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在卡片下方。
+- **擾動**（`disturb/`，Disturb 視窗，每個模式都在；`host/world/disturb.py`、`kinds.py`）：只有三個動作——拖（頂板／球）、轉（頂板）、打（頂板／球），`web/control/disturb/guia.js` 的 Action 三選一加 More（力道百分比）；3D 內畫力箭頭、扭轉弧與蓄力環，每個事件的回應（峰值、settle、轉矩、球、是否離開動作空間）列在卡片下方。線上格式 `{type: sim, action: disturb, kind: drag|rotate|hit, target?, size?, point?, dir?}` 與 `{action: stream, vec, end?}`；擾動只在 sim（實機上它們是人手做的）。
 - **碰撞**（Stream、Move）：檢查目標姿態（`POST /api/report`）；放開滑桿後自動檢查，姿態一動就丟掉還在路上的答案。
   - **熱圖**（`POST /api/heat`，`space/heat.py`；頁面 `heat.js` 只上色與畫）：相撞與近距零件依帶號距離上色（內部深紅 → 接觸紅 → 1.5 mm 橙 → 4 mm 黃），只取 4 mm 內的面，細分到 1.25 mm（`space/nbrefine.py`，全部零件共用 8 萬面預算）；距離在 `space/nbnear.py`（球樹最近點、角度加權偽法向量）。兩曲面交線畫白線。
   - 清單每一項可點：相機轉到接觸點（報告的 `at`）。

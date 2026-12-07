@@ -15,7 +15,7 @@ class World:
     def __init__(self, seed: int = 5, ball: str = "golf"):
         self.sim = assemble(np.random.default_rng(seed), ball)
         self.plant = p = self.sim.plant
-        self.wire = WorldWire(self.sim.machine.world, p, seed, p.host_ik, self.sim.machine.err)
+        self.wire = WorldWire(self.sim.machine.world, p, p.host_ik, self.sim.machine.err)
         self.hand = CamWire(p, None, seed)  # its frames go nowhere: a test reads the plant
         self.reports: list[dict] = []
         self.wire.out = self.reports.append
@@ -40,8 +40,9 @@ class World:
         """A page's sim.disturb as the emulator takes it: {"id"} or {"refused"}."""
         return self.wire.command({"action": "disturb", **msg})
 
-    def undisturb(self, eid=None) -> dict:
-        return self.wire.command({"action": "undisturb", "id": eid})
+    def command_stream(self, **msg) -> dict:
+        """A page's sim.stream: {} or {"refused"}."""
+        return self.wire.command({"action": "stream", **msg})
 
     def ball(self, act: str, **msg) -> dict | None:
         """The hand (host/world/world.py ball, as the emulator's camera wire runs it): what a drop or throw let go, else None."""
