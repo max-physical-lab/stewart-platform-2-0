@@ -13,22 +13,22 @@ from host.served import certjobs
 
 @pytest.fixture
 def walks(monkeypatch):
-    w = certjobs.Walks.__new__(certjobs.Walks)  # (not its __init__: no collider; the walk is counted instead)
-    w.safety = SimpleNamespace(mover=None)
-    w.judged = OrderedDict()
-    w.walked = []
-    verdict = {"bad": None}
+    """The worker's script_check and routine_compile on a Walks made without its __init__ (no collider); the walk is counted instead."""
+    w = certjobs.Walks.__new__(certjobs.Walks)
+    vars(w).update(safety=SimpleNamespace(mover=None), judged=OrderedDict())
+    spy = SimpleNamespace(w=w, walked=[], verdict={"bad": None})
 
     def script(mover, scr, home, rate, params, cancelled=lambda: False, progress=None):
-        w.walked.append(scr.label)
-        return {"bad": verdict["bad"], "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 5.0}
+        spy.walked.append(scr.label)
+        return {"bad": spy.verdict["bad"], "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 5.0}
 
     monkeypatch.setattr(certjobs.admission, "script", script)
-    w.verdict = verdict
-    return w
+    return spy
 
 
 CALL = SimpleNamespace(cancelled=lambda: False, progress=lambda *a: None)
+
+
 def _table(k: int = 1) -> np.ndarray:
     """A routine's table (int32 µm/µrad rows): home at both ends, `k` scales the middle."""
     t = np.zeros((10, 6), "<i4")
@@ -45,8 +45,8 @@ def _params(name="a", amp=1.0):
 
 
 def test_the_same_table_home_and_rate_is_walked_once_under_any_name(walks):
-    a = walks.script_check(CALL, "routine", _params("a"), HOME, 800.0, TABLE)
-    b = walks.script_check(CALL, "routine", _params("b"), HOME, 800.0, TABLE.copy())
+    a = walks.w.script_check(CALL, "routine", _params("a"), HOME, 800.0, TABLE)
+    b = walks.w.script_check(CALL, "routine", _params("b"), HOME, 800.0, TABLE.copy())
     assert a == b and len(walks.walked) == 1
 
 
@@ -62,17 +62,17 @@ def test_the_same_table_home_and_rate_is_walked_once_under_any_name(walks):
     ids=["table", "home", "rate", "ceiling", "dt"],
 )
 def test_anything_the_walk_depends_on_walks_it_again(walks, change):
-    walks.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
     t, h, r, p = change(TABLE, HOME, 800.0, _params())
-    walks.script_check(CALL, "routine", p, h, r, t)
+    walks.w.script_check(CALL, "routine", p, h, r, t)
     assert len(walks.walked) == 2
 
 
 def test_a_refused_walk_is_not_remembered(walks):
     walks.verdict["bad"] = (1.0, [0] * 6)
-    walks.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
-    walks.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
-    assert len(walks.walked) == 2 and not walks.judged
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    assert len(walks.walked) == 2 and not walks.w.judged
 
 
 def test_the_compile_walk_is_the_first_run_at_amp_1(walks, monkeypatch):
@@ -80,12 +80,12 @@ def test_the_compile_walk_is_the_first_run_at_amp_1(walks, monkeypatch):
     from host.routines.model import Routine
 
     monkeypatch.setattr(routine_compile, "compile_routine", lambda gen, params: SimpleNamespace(routine=Routine(TABLE, 10000), recipe={}, roundtrip=None))
-    walks.routine_compile(CALL, "g", {}, HOME, 800.0)
-    walks.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.routine_compile(CALL, "g", {}, HOME, 800.0)
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
     assert len(walks.walked) == 1
 
 
 def test_the_worker_keeps_a_bounded_number(walks):
     for k in range(certjobs.JUDGED_KEEP + 3):
-        walks.script_check(CALL, "routine", _params(), HOME, 800.0, _table(k + 1))
-    assert len(walks.judged) == certjobs.JUDGED_KEEP
+        walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, _table(k + 1))
+    assert len(walks.w.judged) == certjobs.JUDGED_KEEP
