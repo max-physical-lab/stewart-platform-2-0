@@ -49,11 +49,23 @@ def parse(lines: list[dict]) -> dict:
 Esp = Callable[[str, float], dict]  # RealMachine.esp / AbsentMachine.esp: (line, wait) -> {sent, lines, lost}
 
 
+def _ask(esp: Esp, line: str) -> dict:
+    """One line to the board and its answer. A line that was already on the wire (the tail of an IMU stream, a stale `ok`) can end the listening
+    before the answer: the board is alive then, and both verbs are idempotent, so one more ask is safe."""
+    got = esp(line, WAIT)["lines"]
+    try:
+        return parse(got)
+    except ValueError as e:
+        if not got or "did not answer" not in str(e):
+            raise
+    return parse(esp(line, WAIT)["lines"])
+
+
 def get(esp: Esp) -> dict:
     """The fan's state, as the board says it."""
-    return parse(esp("fan", WAIT)["lines"])
+    return _ask(esp, "fan")
 
 
 def set_level(esp: Esp, level: float) -> dict:
     """The fan to `level` (0 off, 1 the top of its window), and the state the board answers."""
-    return parse(esp(f"fan {pm_of(level)}", WAIT)["lines"])
+    return _ask(esp, f"fan {pm_of(level)}")
