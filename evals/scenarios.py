@@ -76,8 +76,9 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         p.place_ball(case["xy"])
     elif kind == "lost":
         p.place_ball((0, 0))
-        trial.runner.at(t0 + 0.5, lambda q: q.park_ball())
+        trial.runner.at(t0 + 0.5, lambda q: q.park_ball())  # (parked: 1 m up, no contact; settle and hop count from its return)
         trial.runner.at(t0 + case["back"], lambda q: q.place_ball(case["xy"]))
+        start = case["back"]
     elif kind == "drop":
         p.place_ball(case["xy"], case["height"], [*case["v"], 0])
     else:

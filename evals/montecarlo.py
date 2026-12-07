@@ -122,15 +122,14 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
             "refused": sum(t["refused"] is not None for t in ts),
             "settle_median": float(np.median(st)) if st else None,
             "settle_p90": float(np.percentile(st, 90)) if st else None,
-            "crank_a_peak": max(
-                (t["crank_a_peak"] for t in ts if t["crank_a_peak"] is not None), default=None
-            ),  # deg/s², the guard's reading (evals/scenarios.py metrics)
-            "crank_over": sum(t["crank_a_over"] > 0 for t in ts),  # trials with a tick over A_PLAN
+            # deg/s², the guard's reading (evals/scenarios.py metrics; a trial recorded before it, or refused, has none)
+            "crank_a_peak": max((t["crank_a_peak"] for t in ts if t.get("crank_a_peak") is not None), default=None),
+            "crank_a_over": sum(t.get("crank_a_over", 0) > 0 for t in ts),  # the trials with a tick over A_PLAN
         }
         s = summary[kind]
         print(
             f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  refused {s['refused']}  median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s  "
-            f"crank ≤ {_f(s['crank_a_peak'])} deg/s², {s['crank_over']} over A_PLAN"
+            f"crank ≤ {_f(s['crank_a_peak'])} deg/s², {s['crank_a_over']} over A_PLAN"
         )
     return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "belief": belief, "opts": opts or {}, "summary": summary, "trials": trials}
 

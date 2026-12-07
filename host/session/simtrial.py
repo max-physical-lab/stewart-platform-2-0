@@ -143,7 +143,8 @@ class Trial:
         cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat", "joints")
         log: dict[str, Any] = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
-        ck = self.cranks[max(0, ticked - 2) :]  # this run's ticks, with the two before it the guard's first reading needs
+        self._crank(p)  # (the run's last tick: on_tick records a tick only before the next one)
+        ck = self.cranks[max(0, ticked - 2) :]  # this run's ticks, with those before it the guard's first reading needs
         log["crank_t"], log["crank_q"] = np.array([c[0] for c in ck]), np.array([c[1] for c in ck]).reshape(-1, 6)
         return log
 
