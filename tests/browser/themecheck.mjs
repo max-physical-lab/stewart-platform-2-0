@@ -1,7 +1,7 @@
 // The real-browser colour check (npm run test:theme; not in the lint gate, like test:smoke): every text the pages show reads at WCAG AA (4.5:1) on the
 // surface behind it, in BOTH themes, in the states a user reaches: at rest, the Components menu open with every row (chosen and not), each control
 // hovered and keyboard-focused, and a live switch between the themes (the system's colour scheme flipped under the open page, and the page's own
-// data-theme pin). The measuring is contrastsweep.mjs (in the page); the token side is hw-console's tests/theme_contrast.test.mjs and this repo's
+// data-theme pin). The measuring is contrastsweep.mjs (in the page); the token side is hw-console's own theme-contrast test and this repo's
 // tests/theme_rules.test.mjs, which run without a browser.
 // Env: THEMECHECK_BASE (a running host, e.g. http://127.0.0.1:8741); unset: an own emu host on THEMECHECK_PORT (default 8798). THEMECHECK_SHOTS=<dir>
 // writes a JPEG per theme and page. Exit 0 = pass or SKIP (no system Chrome); 1 = a text under 4.5:1 or a page error; 2 = the host did not start.

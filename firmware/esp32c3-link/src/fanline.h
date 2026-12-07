@@ -1,4 +1,4 @@
-/* The fan's command line and its start-up kick, in plain C99 (no Arduino): host-tested by test/test_fanline.c, and compiled again by
+/* The fan's command line and its start-up kick, in plain C99 (no Arduino): host-tested by firmware/esp32c3-link/test/test_fanline.c, and compiled again by
  * tests/test_fan_parity.py to hold host/emu/espwire.py (the emulated ESP) to the same words. The pin and the PWM are src/fan.cpp's.
  *
  * `fan`           -> `fan pm=<target> duty=<now> kick=<0|1>`

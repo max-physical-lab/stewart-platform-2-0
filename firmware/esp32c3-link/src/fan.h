@@ -1,4 +1,4 @@
-// The cooling fan's MOSFET gate (LR7843, low side) on one GPIO as 25 kHz PWM: command `fan` / `fan <pm>` (src/fanline.h has the words). The
+// The cooling fan's MOSFET gate (LR7843, low side) on one GPIO as 25 kHz PWM: command `fan` / `fan <pm>` (firmware/esp32c3-link/src/fanline.h has the words). The
 // fan is not a safety device: it is off at boot and after a reset, and a lost link leaves it as it was.
 #pragma once
 #include <stddef.h>

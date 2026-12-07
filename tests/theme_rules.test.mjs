@@ -1,7 +1,7 @@
 // The colour pairs of the look sheets (this repo's web/look and hwc's look/*.css), as rules that need no browser. The bug these pin (12-07: the
 // Components menu's chosen rows were white on near-white in light and dark on dark in dark): a state rule (.libitem[aria-pressed]) set a new
 // FILL and left the INK to a rule that owns the other state of the same element (the kit's .btn[aria-pressed]: pill-on-ink), so the cascade
-// paired one rule's fill with another's ink. The tokens themselves were fine in both themes (hwc tests/theme_contrast.test.mjs checks them).
+// paired one rule's fill with another's ink. The tokens themselves were fine in both themes (hw-console's own theme-contrast test checks them).
 //   1. a state rule that sets a surface fill sets its ink in the same block (an ink is part of the fill);
 //   2. an ink made for a fill (pill-on-ink, accent-ink, danger-ink) is set only with that fill in the same block;
 //   3. no literal white or black colour: a colour that must follow the theme comes from a token.

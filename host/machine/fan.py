@@ -1,4 +1,4 @@
-"""The cooling fan behind the ESP32-C3 (firmware/esp32c3-link/src/fan.cpp, words in src/fanline.h): one line to it through the G474's AUX
+"""The cooling fan behind the ESP32-C3 (firmware/esp32c3-link/src/fan.cpp, words in firmware/esp32c3-link/src/fanline.h): one line to it through the G474's AUX
 tunnel (host/machine/realesp.py) and the state it answers. The fan is a MOSFET (LR7843, low side) on a 25 kHz PWM gate; it is no
 safety device (nothing here looks at power, the lease is the page's own like any other non-motion verb).
 
