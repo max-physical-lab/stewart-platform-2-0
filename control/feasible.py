@@ -1,0 +1,95 @@
+"""The Balance law's crank-feasible limits (#424): how fast its tilt may change so the commanded crank stays within the guard's cap.
+
+The law's state a (2,, mm/s²: the ball's acceleration the tilt gives, control/balancer.py) is a pose (control/ctlkernel.py
+tilt_pose about the pivot c, plus the base the mode balances about) and, through the host's own IK (its legs: the identified ones
+on the real machine, host/session/host.py use_ik), crank angles q(a). Per leg i, with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
+H_i = ∂²q_i/∂a²,
+    q̇_i = J_i·w,    q̈_i = J_i·ẇ + wᵀ·H_i·w.
+The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/ctlkernel.py step; ẇ as the guard reads it, its step's Δw over the guard's
+Δt), so per leg |q̈_i| ≤ ‖J_i‖·dw + ‖H_i‖₂·w_cap² and |q̇_i| ≤ ‖J_i‖·w_cap: the induced norms, so no direction of w is an exception.
+Over the law's whole cone (|a| ≤ a_cap) that is
+    dw_crank = (A − H·w_cap²) / J,    J = max_i,a ‖J_i‖,  H = max_i,a ‖H_i‖₂,
+A the room a plan has (host/safety/accel.py A_PLAN: the cap less the trim's share).
+
+Sampled, not certified: J_i and H_i on a polar grid of a (RINGS × SPOKES, by central differences of the IK), each maximum raised by
+the largest relative change of that quantity between neighbouring grid points (`margin`): how much a maximum between samples can
+exceed the sampled one when nothing varies faster than within a cell (the IK is smooth away from a singularity, and Balance's cone
+is certified inside the motion space, control/envelope.py). The runtime guard (AccelGuard) still reads every tick.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+
+from control.ctlkernel import tilt_pose
+
+RINGS = 12  # radii of a, 0 … a_cap
+SPOKES = 48  # directions of a
+H_REL = 1e-3  # the central differences' step, × a_cap (mm/s²)
+
+
+@dataclass(frozen=True)
+class CrankLimits:
+    dw: float  # mm/s⁴: the bound on |ẇ| that keeps the crank within the budget everywhere in the cone (dw_crank)
+    J: float  # deg per mm/s²: max_i,a ‖∂q_i/∂a‖, margin included
+    H: float  # deg per (mm/s²)²: max_i,a ‖∂²q_i/∂a²‖₂, margin included
+    v_peak: float  # deg/s: J·w_cap, the fastest crank the law's tilt rate can make
+    budget: float  # deg/s²: A the limits keep to
+    margin: float  # the larger of the two margins applied (relative)
+
+
+def crank_limits(ik, base, c, k: float, tilt_max: float, w_cap: float, budget: float, v_max: float) -> CrankLimits:
+    """The law's limits on the IK `ik` (its `reach`) about pose `base` (6,), pivot c (3,, mm), ball k, tilt cap tilt_max (deg),
+    the law's tilt-rate cap w_cap (mm/s³), within the crank acceleration `budget` (deg/s²) and speed `v_max` (deg/s).
+    ValueError where a pose of the cone does not close, the speed ceiling is passed, or the tilt rate alone spends the budget."""
+    from core.units import G_MM
+
+    base, c = np.asarray(base, float), np.ascontiguousarray(c, float)
+    a_cap = G_MM / (1 + k) * math.sin(math.radians(tilt_max))
+    h = H_REL * a_cap
+    pose = np.empty(6)
+    home, ok = ik.reach(base)
+    if not ok.all():
+        raise ValueError("crank_limits: the base pose does not close")
+
+    def q(ax: float, ay: float) -> np.ndarray:
+        tilt_pose(ax, ay, k, tilt_max, c, pose)
+        out, ok = ik.reach(base + pose, home)
+        if not ok.all():
+            raise ValueError(f"crank_limits: the law's pose at a = ({ax:.1f}, {ay:.1f}) mm/s² does not close")
+        return np.degrees(out)
+
+    r = (a_cap - 2 * h) * np.arange(RINGS + 1) / RINGS  # (the stencil stays inside the cap: tilt_pose clamps past it)
+    phi = 2 * np.pi * np.arange(SPOKES) / SPOKES
+    J = np.zeros((RINGS + 1, SPOKES))
+    H = np.zeros((RINGS + 1, SPOKES))
+    for i, ri in enumerate(r):
+        for j, f in enumerate(phi):
+            x, y = ri * math.cos(f), ri * math.sin(f)
+            q0 = q(x, y)
+            qx0, qx1, qy0, qy1 = q(x - h, y), q(x + h, y), q(x, y - h), q(x, y + h)
+            dx, dy = (qx1 - qx0) / (2 * h), (qy1 - qy0) / (2 * h)
+            hxx, hyy = (qx1 - 2 * q0 + qx0) / h**2, (qy1 - 2 * q0 + qy0) / h**2
+            hxy = (q(x + h, y + h) - q(x + h, y - h) - q(x - h, y + h) + q(x - h, y - h)) / (4 * h**2)
+            J[i, j] = np.hypot(dx, dy).max()  # per leg the gradient's 2-norm, the largest leg
+            # per leg the symmetric 2×2's spectral norm: |mean| + sqrt(((hxx − hyy)/2)² + hxy²)
+            H[i, j] = (np.abs((hxx + hyy) / 2) + np.sqrt(((hxx - hyy) / 2) ** 2 + hxy**2)).max()
+    mJ, mH = _margin(J), _margin(H)
+    Jm, Hm = J.max() * (1 + mJ), H.max() * (1 + mH)
+    v_peak = Jm * w_cap
+    if v_peak > v_max:
+        raise ValueError(f"crank_limits: the law's tilt rate makes the crank {v_peak:.0f} deg/s > its ceiling {v_max:.0f}")
+    room = budget - Hm * w_cap**2
+    if not room > 0:
+        raise ValueError(f"crank_limits: the tilt rate alone needs {Hm * w_cap**2:.0f} deg/s² of the crank's {budget:.0f}")
+    return CrankLimits(dw=room / Jm, J=Jm, H=Hm, v_peak=v_peak, budget=budget, margin=max(mJ, mH))
+
+
+def _margin(f: np.ndarray) -> float:
+    """The largest relative change of f between neighbouring grid points (rings and spokes, the spokes wrapping)."""
+    scale = max(float(np.abs(f).max()), 1e-300)
+    d = max(float(np.abs(np.diff(f, axis=0)).max()), float(np.abs(f - np.roll(f, 1, axis=1)).max()))
+    return d / scale

@@ -25,6 +25,7 @@ from host.session import modegate
 from host.session.ready import unread
 from host.machine.absent import AbsentMachine
 from host.session.host import Hold
+from host.session.modectx import tilt_cap
 from . import realroutines, realsessionrec
 from .realmove import Go
 from host.session.streammode import Stream
@@ -55,10 +56,7 @@ def hello(live) -> dict:
     s, machine_spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
     plant, safety = s.ready()
     spec = ControlSpec()
-    try:
-        cap = spec.tilt_max if plant.tilt_cap is None else plant.tilt_cap
-    except RuntimeError:  # no certified Balance cone in motion_space JSON yet (npm run space unfinished): no tilt is offered to Balance; moves are unaffected
-        cap = 0.0
+    cap, _ = tilt_cap(plant, spec)  # min(spec, certified); 0.0 without a certified Balance cone yet: no tilt is offered to Balance; moves are unaffected
     return hostframe.hello_of(
         hostframe.HelloView(
             robot=robotjson.robot_of(live.rig),
@@ -78,8 +76,8 @@ def hello(live) -> dict:
             ratio=live.ratio,
             home=plant.home.tolist(),
             safety=safety,
-            balance={"target": list(spec.target), "tiltMax": min(spec.tilt_max, cap)},
-            extra={**_sim_hello(live, s, plant, min(spec.tilt_max, cap)), **realroutines.hello(live)},
+            balance={"target": list(spec.target), "tiltMax": cap},
+            extra={**_sim_hello(live, s, plant, cap), **realroutines.hello(live)},
         )
     )
 
