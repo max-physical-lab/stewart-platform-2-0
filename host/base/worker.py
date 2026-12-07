@@ -19,6 +19,12 @@ the caller's to choose: host/safety/certify.py measured it.
     w.cancel(f)      # the call's `cancelled()` turns true (checked between samples)
     w.close()
 
+`Worker(factory, *args, idle=s)` is a lazy worker, the one lifecycle of every worker that must not cost memory while nobody asks (the inspect
+and vision judge children, ~475 and ~148 MB: host/tools/inspect.py, host/camera/visionwork.py): no child until the first call, and the child
+ends once it has no call pending and said nothing for `idle` s; the next call starts a new one (its build costs seconds again: `idle_after`
+says how long to keep it for that cost). The server's side decides when to end it (under the lock a call is sent under), so a call is never
+sent to a child that is ending. Without `idle` the child starts with the worker and lives until `close()`.
+
 The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
 `call.progress(stage, fraction)` reach the caller (progress on the reader
 thread, `progress` must be quick). `CallFuture.answer(quiet_s)` waits while the
@@ -50,6 +56,7 @@ import os
 import threading
 import time
 import traceback
+import weakref
 from concurrent.futures import Future
 from typing import Any, Protocol, runtime_checkable
 
@@ -59,6 +66,23 @@ from core.procpool import parent_gone
 
 DEFAULT = 0x15  # QOS_CLASS_DEFAULT (macOS macOS's QoS header), below the live threads' 0x21
 POLL = 0.02  # s between a held child's looks at its gate
+WAIT_VS_HOLD = 60.0  # s of a held child that one second of an operator's wait is worth (idle_after)
+MIN_IDLE_S = 30.0  # s: no child ends sooner than this after its last word (a restart this soon after an end is a thrash, whatever its build costs)
+LIVE: weakref.WeakSet[Worker] = weakref.WeakSet()  # the workers of this process (`children`)
+
+
+def idle_after(start_s: float) -> float:
+    """How long a lazy worker's child is kept after its last word: the ski-rental break-even. Ending it saves the memory it holds each second;
+    keeping it saves the wait of a new child's build, `start_s` (measured: the first call's latency on a cold child). The wait is the
+    operator's, and a second of it is worth WAIT_VS_HOLD s of a held child (about one minute of half a gigabyte on a 16 GB Mac: cheap against
+    a stall at a slider release), so the child is kept for `WAIT_VS_HOLD * start_s`, at least MIN_IDLE_S. An operator who comes back inside
+    it never waits; one who stays away longer than that has paid for the memory he left held no more than twice what an ideal choice would."""
+    return max(MIN_IDLE_S, WAIT_VS_HOLD * start_s)
+
+
+def children() -> dict[int, str]:
+    """The live children of this process's workers: pid -> factory (host/tools/footprint.py names each process by it)."""
+    return {w.proc.pid: w.factory for w in list(LIVE) if w.proc is not None and w.proc.pid is not None and w.proc.is_alive()}
 
 
 class CallFuture(Future[Any]):
@@ -112,17 +136,32 @@ class Flag:
 class Worker:
     running: int | None  # the id of the call its child runs (None: none)
     ready: bool  # the child is built
+    proc: Any  # the child's Process (None: none started yet, a lazy worker's)
+    conn: Any  # the pipe to it
 
-    def __init__(self, factory: str, *args, qos: int = DEFAULT):
-        self.factory, self.args, self.qos = factory, args, qos
+    def __init__(self, factory: str, *args, qos: int = DEFAULT, idle: float | None = None):
+        """`idle`: seconds a lazy worker's child is kept with no call pending and no word (`idle_after`); None: the child starts now and lives
+        until `close()`."""
+        self.factory, self.args, self.qos, self.idle = factory, args, qos, idle
         self.ctx = mp.get_context("spawn")
         self.ids = itertools.count(1)
         self.lock = threading.Lock()  # sends, and the table of calls
+        self.cv = threading.Condition(self.lock)  # the idle thread's wait: a call, an answer, a start, a close
         self.calls: dict[int, tuple] = {}  # id -> (future, progress, the conn it went to)
         self.sent: dict[int, tuple] = {}  # id -> (name, args): resent to a restarted child
         self.gate = Flag(self.ctx)
         self.closed = False  # close() ended the worker: a call after it fails, it does not start a child nobody would close
-        self._start()
+        self.proc, self.conn = None, None
+        self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
+        self.ready, self.running, self.ended = False, None, False
+        self.retired = False  # the idle thread ended the child: the next call starts another
+        self.touched = time.monotonic()  # the last call or word of the child (the idle thread's clock)
+        LIVE.add(self)
+        if idle is None:
+            with self.lock:
+                self._start()
+        else:
+            threading.Thread(target=self._idle_loop, name="worker idle", daemon=True).start()
 
     def waiting(self, f: CallFuture) -> str | None:
         """Why call `f` has not started (None: it has, or is done)."""
@@ -138,7 +177,8 @@ class Worker:
         self.conn, child = self.ctx.Pipe()
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running = False, None  # the child built; the call it runs (its id)
-        self.ended = False  # the child said it ends (its build failed): the next call starts another
+        self.ended, self.retired = False, False  # the child said it ends (its build failed), or the idle thread ended it: the next call starts another
+        self.touched = time.monotonic()
         self.proc = self.ctx.Process(
             target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos), name=f"worker {self.factory}", daemon=True
         )
@@ -146,6 +186,7 @@ class Worker:
         child.close()
         self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)
         self.reader.start()
+        self.cv.notify_all()
 
     def call(self, name: str, *args, progress=None) -> CallFuture:
         f = CallFuture()
@@ -153,8 +194,9 @@ class Worker:
             if self.closed:
                 f.set_exception(RuntimeError("the worker is closed"))
                 return f
-            if self.ended or not self.proc.is_alive():
+            if self.ended or self.retired or self.proc is None or not self.proc.is_alive():
                 self._start()
+            self.touched = time.monotonic()
             i = next(self.ids)
             f.id = i
             self.calls[i] = (f, progress, self.conn)  # the child it went to: failed with it
@@ -193,6 +235,7 @@ class Worker:
                     self.sent.pop(i, None)
                     if self.running == i:
                         self.running = None
+                    self.cv.notify_all()  # (the idle thread: no call pending now)
             if f is None:
                 continue
             if kind == "progress":
@@ -208,13 +251,17 @@ class Worker:
             for i in gone:
                 self.sent.pop(i, None)
             if conn is self.conn:
-                self.running = None
+                self.running, self.ready = None, False
+            self.cv.notify_all()
         for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
+        conn.close()  # (this reader's: the child is gone, or ended by close() or the idle thread)
 
     def _heard(self, conn) -> None:
-        """A word from `conn`'s child: the calls pending on it heard it (CallFuture.answer). Under the lock."""
+        """A word from `conn`'s child: the calls pending on it heard it (CallFuture.answer), and the idle clock restarts. Under the lock."""
         now = time.monotonic()
+        if conn is self.conn:
+            self.touched = now
         for f, _, c in self.calls.values():
             if c is conn:
                 f.heard = now
@@ -238,13 +285,29 @@ class Worker:
                 f.heard = time.monotonic()  # (a new child: its silence is counted from now, not the stuck one's)
                 self.conn.send((i, *self.sent[i]))
 
-    def close(self) -> None:
-        with self.lock:
-            self.closed = True
-            proc, conn = self.proc, self.conn
-        self.gate.set()
-        with self.cancelled.get_lock():
-            self.cancelled.value = 2**62
+    def _idle_loop(self) -> None:
+        """A lazy worker's thread: ends the child once it has no call pending and said nothing for `idle` s (`retired`: the next call starts
+        another). It decides under the lock calls are sent under, so no call goes to a child that is ending."""
+        assert self.idle is not None
+        while True:
+            with self.cv:
+                while True:
+                    if self.closed:
+                        return
+                    if self.proc is None or self.retired or self.calls:
+                        self.cv.wait()
+                        continue
+                    left = self.touched + self.idle - time.monotonic()
+                    if left > 0:
+                        self.cv.wait(left)
+                        continue
+                    self.retired = True
+                    proc, conn = self.proc, self.conn
+                    break
+            self._end(proc, conn)
+
+    def _end(self, proc, conn) -> None:
+        """The child told to end, then ended (outside the lock: a join waits seconds)."""
         try:
             conn.send(None)
         except (OSError, EOFError):
@@ -253,6 +316,18 @@ class Worker:
         if proc.is_alive():
             proc.terminate()
             proc.join(5)
+
+    def close(self) -> None:
+        with self.cv:
+            self.closed = True
+            proc, conn = self.proc, self.conn
+            self.cv.notify_all()
+        self.gate.set()
+        with self.cancelled.get_lock():
+            self.cancelled.value = 2**62
+        if proc is None:
+            return
+        self._end(proc, conn)
         conn.close()
 
 

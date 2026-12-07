@@ -307,3 +307,84 @@ def test_an_answer_that_is_a_timeout_error_is_raised_at_once():
     with pytest.raises(TimeoutError, match="its own"):
         f.answer(quiet)
     assert time.monotonic() - t < quiet  # (not after the quiet bound: its own error is raised, not waited out)
+
+
+# ---- the lazy worker (`idle=`): no child until the first call, none after `idle` s with nothing pending ----
+
+IDLE = 0.4  # s: a lazy worker's idle bound in these tests (the child's build is ~1 s: the bound is only the test's clock)
+
+
+def _alive(w) -> bool:
+    return w.proc is not None and w.proc.is_alive()
+
+
+def test_a_lazy_worker_starts_no_child_until_its_first_call():
+    from host.base import worker as W
+
+    w = Worker("test_host_worker:Echo", 10, idle=IDLE)
+    try:
+        assert w.proc is None and w.ready is False and w.proc not in W.children()
+        assert w.call("add", 1).result(60) == 11
+        assert _alive(w) and W.children()[w.proc.pid] == "test_host_worker:Echo"
+    finally:
+        w.close()
+    assert not _alive(w) and w.proc.pid not in W.children()
+
+
+def test_an_eager_worker_starts_with_it_and_never_ends_for_being_idle():
+    w = Worker("test_host_worker:Echo", 10)
+    try:
+        assert w.proc is not None and w.call("add", 1).result(60) == 11
+        time.sleep(0.5)
+        assert _alive(w)  # (no idle bound: it lives to close)
+    finally:
+        w.close()
+
+
+def test_a_lazy_childs_idle_end_frees_it_and_the_next_call_starts_a_new_one():
+    w = Worker("test_host_worker:Echo", 10, idle=IDLE)
+    try:
+        first = w.call("where").result(60)
+        old = w.proc
+        assert holds_within(lambda: not old.is_alive(), 60)  # ended by the idle thread, not by close
+        assert w.retired and not w.closed
+        again = w.call("where").result(60)
+        assert again != first and w.proc is not old and w.call("add", 2).result(30) == 12
+    finally:
+        w.close()
+
+
+def test_a_call_pending_keeps_the_child_whatever_the_idle_bound():
+    w = Worker("test_host_worker:Echo", 10, idle=IDLE)
+    try:
+        pid = w.call("where").result(60)
+        assert w.call("nap", 3 * IDLE).result(60) == "woke"  # silent for 3 × idle: pending, so not idle
+        assert w.call("where").result(30) == pid  # (the same child: nothing ended it mid-call)
+    finally:
+        w.close()
+
+
+def test_a_call_is_never_lost_to_a_child_that_is_ending():
+    """The calls arrive about when the idle bound runs out: each is answered, by the old child or a new one, none fails or hangs."""
+    w = Worker("test_host_worker:Echo", 10, idle=IDLE)
+    try:
+        for gap in (0.0, IDLE * 0.5, IDLE * 0.9, IDLE * 0.99, IDLE * 1.01, IDLE * 1.1, IDLE * 1.5):
+            assert w.call("add", 1).result(60) == 11
+            time.sleep(gap)
+    finally:
+        w.close()
+
+
+def test_a_lazy_workers_close_before_any_call_starts_nothing():
+    w = Worker("test_host_worker:Echo", 10, idle=IDLE)
+    w.close()
+    assert w.proc is None
+    with pytest.raises(RuntimeError, match="closed"):
+        w.call("add", 1).result(5)
+    assert w.proc is None
+
+
+def test_idle_after_is_the_breakeven_of_the_childs_build_and_never_below_its_floor():
+    from host.base.worker import MIN_IDLE_S, WAIT_VS_HOLD, idle_after
+
+    assert idle_after(10.0) == 10.0 * WAIT_VS_HOLD and idle_after(0.01) == MIN_IDLE_S
