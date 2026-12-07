@@ -34,6 +34,28 @@ def _stairs(f: StreamFilter, every: float, secs: float = 1.0, pause=(1e9, 1e9), 
     return np.array(out)
 
 
+@pytest.mark.parametrize("omega", [50.0, 80.0, 120.0])
+@pytest.mark.parametrize("jitter", [0.003, 0.006])
+@pytest.mark.parametrize("every", [1 / 60, 1 / 30])
+def test_a_jittered_staircase_has_a_bounded_jerk(every, jitter, omega):
+    """#390, the numbers: the page's staircase (a drag every 17 ms, the slider every 33 ms, arrivals ± 3 / 6 ms) on a ramp of SPEED. The
+    spring's jerk is ωn²·(the target's slope − v) − 2ωn·a: with each target a step it is ωn²·Δr per tick, a spike of ~every/H times
+    ωn²·SPEED (measured 16-31 times at ωn 50-80, 1.7e6-1.0e7 units/s³ at SPEED 50); played back, the target is a line whose slope is
+    at most a few times the hand's (playout.BUNCH keeps a late target's segment from being a step), so the jerk stays within 3·ωn²·SPEED
+    (measured at most 2.8 over ωn 50-200, 17 ms-8 ms spacings, jitter up to 10 ms, 10 seeds). Worst of 3 seeds here."""
+    bound = 3 * omega**2 * SPEED
+
+    def worst(hold):
+        out = []
+        for seed in range(3):
+            f = StreamFilter(CrankBudget(1e6, 1e9), np.zeros(6), omega=omega, hold=hold)
+            x = _stairs(f, every, jitter=jitter, seed=seed)[int(0.3 * HOST_HZ) :, 1]
+            out.append(np.abs(np.diff(x, 3)).max() / H**3)
+        return max(out)
+
+    assert worst(HOLD_MAX) < bound < worst(0.0)
+
+
 @pytest.mark.parametrize("every", [1 / 60, 1 / 30])
 def test_a_staircase_is_followed_without_the_stairs_acceleration_jumps(every):
     """The acceleration's largest tick-to-tick change on a ramp sent as stairs: each stair a step, it jumps by ωn²·Δr; played back, not."""
