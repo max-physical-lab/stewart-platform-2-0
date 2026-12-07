@@ -22,26 +22,49 @@ from __future__ import annotations
 import math
 from collections import deque
 
+import numba
+import numpy as np
+
+from source.jitcache import fresh
+
+fresh(__file__)  # frame_bits' kernel below
+
 CAN_BIT_RATE = 500e3  # bit/s
 BUSES = ((0, 1, 2), (3, 4, 5))  # legs on bus 0 (FDCAN2: drive IDs 1-3) and bus 1 (FDCAN1: IDs 4-6), §0
 TAIL_BITS = 1 + 2 + 7 + 3  # CRC delimiter, ACK slot and delimiter, EOF, intermission: none stuffed
 
 
-def _crc15(bits: list[int]) -> int:
-    """The CAN CRC-15 (x^15 + x^14 + x^10 + x^8 + x^7 + x^4 + x^3 + 1) over the unstuffed bits."""
-    crc = 0
-    for b in bits:
-        top = ((crc >> 14) & 1) ^ b
+@numba.njit(cache=True)
+def _count(ident: int, data: np.ndarray) -> int:
+    """frame_bits' count: the bits SOF..CRC with the stuffing rule applied, then TAIL_BITS. The steps are the pure-Python
+    reference's (tests/test_canbits_kernel.py keeps it and checks this on random frames): the same integers, numba instead of
+    ~110 Python iterations a frame (17.6 µs; 7.5 % of the emulator's wall time, 3409 frames per sim-second)."""
+    n_data = data.shape[0]
+    bits = np.zeros(1 + 11 + 3 + 4 + 8 * n_data + 15, np.int64)  # SOF 0, then the id, RTR IDE r0 (0), DLC, data, CRC
+    k = 1
+    for i in range(10, -1, -1):
+        bits[k] = (ident >> i) & 1
+        k += 1
+    k += 3
+    for i in range(3, -1, -1):
+        bits[k] = (n_data >> i) & 1
+        k += 1
+    for j in range(n_data):
+        for i in range(7, -1, -1):
+            bits[k] = (np.int64(data[j]) >> i) & 1
+            k += 1
+    crc = 0  # CRC-15 (x^15 + x^14 + x^10 + x^8 + x^7 + x^4 + x^3 + 1) over the unstuffed bits
+    for j in range(k):
+        top = ((crc >> 14) & 1) ^ bits[j]
         crc = (crc << 1) & 0x7FFF
         if top:
             crc ^= 0x4599
-    return crc
-
-
-def _stuffed_length(bits: list[int]) -> int:
-    """Bits after stuffing: a bit of the opposite level after every five alike, the stuff bit counting toward the next run."""
-    n, last, run = 0, -1, 0
-    for b in bits:
+    for i in range(14, -1, -1):
+        bits[k] = (crc >> i) & 1
+        k += 1
+    n, last, run = 0, -1, 0  # stuffed length: a bit of the opposite level after every five alike; the stuff bit counts toward the next run
+    for j in range(k):
+        b = bits[j]
         n += 1
         if b == last:
             run += 1
@@ -50,7 +73,7 @@ def _stuffed_length(bits: list[int]) -> int:
         if run == 5:
             n += 1
             last, run = 1 - b, 1
-    return n
+    return n + TAIL_BITS
 
 
 def frame_bits(ident: int, data: bytes) -> int:
@@ -58,14 +81,7 @@ def frame_bits(ident: int, data: bytes) -> int:
     stuff bits included, from SOF through the intermission."""
     if not (0 <= ident < 0x800 and len(data) <= 8):
         raise ValueError(f"a standard CAN frame: id < 0x800 and at most 8 data bytes (got {ident:#x}, {len(data)} bytes)")
-    bits = [0]  # SOF
-    bits += [(ident >> i) & 1 for i in range(10, -1, -1)]
-    bits += [0, 0, 0]  # RTR, IDE, r0
-    bits += [(len(data) >> i) & 1 for i in range(3, -1, -1)]
-    bits += [(byte >> i) & 1 for byte in data for i in range(7, -1, -1)]
-    crc = _crc15(bits)
-    bits += [(crc >> i) & 1 for i in range(14, -1, -1)]
-    return _stuffed_length(bits) + TAIL_BITS
+    return _count(ident, np.frombuffer(bytes(data), np.uint8))
 
 
 def frame_time(ident: int, data: bytes) -> float:

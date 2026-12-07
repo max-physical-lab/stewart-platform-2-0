@@ -13,7 +13,7 @@
 
 1. **Python 一律 `uv run`／`uv add`**，禁用 `python`/`python3`；Node 只跑 ESM 測試和靜態伺服。
 2. **每個檔案 ≤ 500 行，依職責拆**：一個模組一個職責；不為湊行數把一個類拆成共享隱藏狀態的 mixin（同一狀態的方法留在同一檔）。
-3. **耗時操作一律背景**（build ~70 s、pytest 整合 ~25 s、任何 > ~10 s）。
+3. **耗時操作一律背景**（build 6–9 min（5 次 stage log：366–521 s，中位 463 s）、pytest 整合 ~25 s、任何 > ~10 s）。
 4. **結構要親眼看過**：零件是什麼、怎麼連，必須在 viewer 隔離／上色渲染確認；只看特徵數據的結論標「未經目視確認」。
 5. **過程影像全保存**：有意義的截圖依序存 `docs/process/NN-描述.jpg`（截圖一律 .jpg；繪圖模組產出的圖表為 .png），並在 `docs/process/README.md` 加一行（原檔 `mcp-Claude_Browser-blob-*.jpg` 在 tool-results）。
 6. **四個頁面，操作分開**：agent 頁（`web/agent.html` + `main.js` + hwc 的 `agent.js`）唯讀，不加按鈕、滑桿、OrbitControls、事件處理器，只經 `window.twin`／URL 參數操作；UI 只加在 `web/control.html`、`web/replay.html`、`web/script.html`（Routine 規劃頁，程式在 `web/control/script/`，只做動作生成（編譯、存檔、載入、刪除）與兩台機器錄下的 run 資料管理（標 emu／real：列表、看、下載、刪），**不下令給任何機器、不用租約、不看電源**——跑動作是 control.html 的 Script 卡；與 control.html 共用 `link.js`、gate、`cmd`，一樣只送動詞列的命令、畫主機回報的東西）；共用模組不加輸入處理。**控制只在主機 `host/`**，**頁面不跑 IK**，只依主機的關節向量組 FK（[全文](docs/workflow.md#鐵律全文claudemd-只留摘要)）。
@@ -87,7 +87,7 @@
 
 **[MuJoCo 與 plant](docs/pitfalls.md#mujoco)**
 - 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
-- 模型要能批次（RL、MJX）就不准有逐步 Python。模型可批次（批次 API 與現況見 `docs/simulation.md`〈拓撲〉），MJX 不行（全動態接觸 31 248 對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
+- 模型要能批次（RL、MJX）就不准有逐步 Python。模型可批次（批次 API 與現況見 `docs/simulation.md`〈拓撲〉），MJX 不行（全動態接觸：1,598 個 DYN 代理、1,135,123 個可碰對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
 - 接觸代理自己長大 PAD、geom margin 0（`twin/proxies.py` `CONTACT`；沒有 `<pair>`），tol 用 Hausdorff 判。
 - 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`plant/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。
 - 一個胖凸包當代理會在網格相距的姿態互穿：先量凸包／零件體積比，> 2 要切（`Rule.split`／`Rule.axis`）或以認證姿態的最小間隙驗後標 `fat_ok`，否則 build 拒絕（[#](docs/pitfalls.md#contact-proxy)）。

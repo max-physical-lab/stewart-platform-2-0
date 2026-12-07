@@ -179,6 +179,7 @@ strict = [
     "tests/test_balancer.py",
     "tests/test_ballbody.py",
     "tests/test_bootstrap.py",
+    "tests/test_canbits_kernel.py",
     "tests/test_certify_limit.py",
     "tests/test_cite_guard_docs.py",
     "tests/test_clock_shared.py",
