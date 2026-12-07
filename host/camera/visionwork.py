@@ -6,10 +6,15 @@ drive (one accepted after the session opened is the next session's): its errors 
 Only this child imports the models (mujoco, cv2, scipy, and the identified legs' kernels); the server takes numbers back through host/base/worker.py, never the model. The
 model is built once per store content (the hash of the sections it is made from), so a still costs one crank-error solve, not a rebuild.
 
-    w = Worker("host.camera.visionwork:VisionWork", rig)
+    w = judge_worker(rig)      (a lazy worker: no child until the first judgement, none after IDLE_S without one; the one place it is made)
     w.call("judge", store_path, still, geom).result()   -> {e_deg, rms_px, corners, bad, q_rad, mono, plate}   (geom: applied_geom(live);
                                                         plate: the still's pose (mm, deg), None on the board model)
-    w.call("warm", store_path, geom)                    the model built ahead of the first still (host/camera/visioncal.py: at the hub's start)
+
+The child (~148 MB, 12-07 felix) lives only while there is something to judge: the slip guard's stream (host/camera/visioncal.py: from the hub's
+start, #374) submits each detection the camera makes, so with a board in view the judge runs on and is never idle; with none (camd down, the
+board out of view, too few corners, no trusted reads) nothing is submitted and the child ends after IDLE_S. The first detection after such a gap
+starts it again: the slip guard's rows then come START_S late, once, and the stream keeps the detections meanwhile (its pending queue holds
+PENDING of them: host/camera/visionstream.py). No warm-up: a warm-up would start the child at the hub's start whatever the camera sees.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 
+from host.base.worker import Worker, idle_after
 from host.emu import geomread
 from host.cal.calstore import CalStore
 from host.cal.skiprule import LIMIT, TRUST_PX
@@ -30,6 +36,15 @@ from host.cal.geomjudge import GeomModel as _Geom
 if TYPE_CHECKING:
     from host.cal.geomjudge import GeomModel
     from host.calrun.skipwatch import Model  # (mujoco and numba: imported here, in the child, only)
+
+
+START_S = 1.0  # s: the first judgement's latency on a cold child (spawn, imports, the board model's build, one solve): 0.89–0.92 s measured over 6 starts (oscar, 12-07)
+IDLE_S = idle_after(START_S)  # s: a child is kept this long after its last judgement (host/base/worker.py idle_after)
+
+
+def judge_worker(rig: dict) -> Worker:
+    """The judge's worker: lazy, one place that says how (the session's shared judge, host/served/realbuild.py, and a user's own, host/camera/visioncal.py)."""
+    return Worker("host.camera.visionwork:VisionWork", rig, idle=IDLE_S)
 
 
 def model_kind(doc: dict) -> str | None:
@@ -71,14 +86,6 @@ class VisionWork:
                 self._model = _Model.from_store(doc, self.rig)
             self._key, self.kind = key, kind
         return self._model
-
-    def warm(self, call, store_path: str, geom: dict | None = None) -> bool:
-        """The model built now (the first judge then costs a solve, not a build); False: there is none to build."""
-        try:
-            self._model_of(store_path, geom)
-        except ValueError:
-            return False
-        return True
 
     def judge(self, call, store_path: str, still: dict, geom: dict | None = None) -> dict:
         """One still (`q` rad (6,), `ids`, `px` (k, 2) raw pixels, `mono` s) -> its crank errors (deg, true − read) and its verdict's inputs.

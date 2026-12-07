@@ -39,7 +39,7 @@ from host.link.readhist import machine_feed
 from host.camera.visionstream import VisionStream
 from host.base.stopthread import join as join_thread
 from host.camera.visiontrim import VisionTrim
-from host.camera.visionwork import applied_geom
+from host.camera.visionwork import applied_geom, judge_worker
 from host.base.worker import Worker
 from host.cal.skiprule import LIMIT, TRUST_PX
 
@@ -75,20 +75,16 @@ class VisionCal:
             rig,
             worker,
             worker is None,
-        )  # the judge child: one for Measure and Live (injected by realbuild, else its own), warmed by start()
+        )  # the judge child: one for Measure and Live (injected by realbuild, else its own), started by its first judgement
         self._thread = threading.Thread(target=self._run, name="real-vision", daemon=True)
 
     def start(self) -> None:
         self._thread.start()
         self._ensure_stream()  # from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
-        try:  # the child and its board model built now, in the background: a Live started later had no row for the build's seconds
-            self._judge().call("warm", self.store_path, applied_geom(self.live))
-        except Exception as e:  # noqa: BLE001 (a warm-up only: the first still builds it)
-            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "judge_not_warmed", f"vision: the judge not warmed ({type(e).__name__}: {e})")
 
     def _judge(self) -> Worker:
         if self._worker is None:
-            self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
+            self._worker = judge_worker(self._rig)
         return self._worker
 
     def stop(self) -> bool:

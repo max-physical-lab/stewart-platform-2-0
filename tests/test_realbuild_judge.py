@@ -12,7 +12,7 @@ import pytest
 from host.base import stopthread
 from host.contract import verbs
 from host.cal import calib
-from host.camera import visionzero
+from host.camera import visionwork, visionzero
 from host.served import realbuild, reallive
 
 
@@ -23,7 +23,7 @@ class _Child:
         self.closed, self.on_close = 0, lambda: None
 
     def call(self, name, *args, **_kwargs):
-        return SimpleNamespace(result=lambda: None)  # (VisionCal.start's warm-up)
+        return SimpleNamespace(result=lambda: None)
 
     def close(self):
         self.closed += 1
@@ -59,11 +59,11 @@ HANG_GUARD_S = 30  # s: only a hang ends the wait; the event sets the moment the
 def _patch(monkeypatch, tmp_path):
     made = []
 
-    def make(factory, rig, qos=None):
+    def make(factory, rig, qos=None, idle=None):
         made.append(_Child())
         return made[-1]
 
-    monkeypatch.setattr(realbuild, "Worker", make)
+    monkeypatch.setattr(visionwork, "Worker", make)
     monkeypatch.setattr(realbuild, "rig_of", lambda: {})
     monkeypatch.setattr(calib, "default_path", lambda: tmp_path / "calibration.json")
     monkeypatch.setattr("host.served.realwall.RealWall", _Stub)

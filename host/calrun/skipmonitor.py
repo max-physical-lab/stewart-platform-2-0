@@ -28,8 +28,7 @@ from host.cal import calib
 from host.link.readhist import machine_feed
 from host.rules.rigmap import to_target
 from host.base.stopthread import join as join_thread
-from host.base.worker import Worker
-from host.camera.visionwork import applied_geom
+from host.camera.visionwork import applied_geom, judge_worker
 from host.cal.skiprule import SIGMA_SOURCE, SIGMA_STILL, TOL, Decision, Judgement, chance_of_tooth, correction, decide, verdict
 from host.cal.stills import stills
 from host.base.rigdata import HOME_TOL
@@ -209,7 +208,7 @@ class SkipMonitor:
         if still is None:
             return None
         if self._worker is None:
-            self._worker = Worker("host.camera.visionwork:VisionWork", self._rig)
+            self._worker = judge_worker(self._rig)
         v = self._worker.call("judge", self.store_path, still, applied_geom(self.live)).result()  # a judge that fails raises here: check() says not_judged
         return Judgement(
             state=state,

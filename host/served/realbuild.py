@@ -24,6 +24,7 @@ from host.base.rate import HOST_HZ
 from .realsession import Session
 from .realtwin import Twin, shared
 from host.base.worker import Worker
+from host.camera.visionwork import judge_worker
 from core.rig import rig_of
 from hw.servo import load
 
@@ -66,8 +67,8 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     from ..camera.visioncal import VisionCal  # lazy: defers aiohttp/numba
 
     rig = rig_of()
-    judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
-    try:  # (the child spawns in its constructor: a failure below closes it, nothing else has started)
+    judge = judge_worker(rig)  # one lazy child for all (started by the first judgement): a skip judgement waits at most one Live judge call
+    try:  # (a failure below closes it: nothing else has started)
         live.vision = VisionCal(live, rig, worker=judge)
         users: list[Any] = [live.vision]
         live.companions.append(live.vision)
