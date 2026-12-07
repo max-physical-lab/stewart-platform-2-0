@@ -47,9 +47,11 @@ TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = (
     0.5,
 )  # crank deg: the backlash's take-up (≥ its 0.7-2.3°), the probed step; s a step takes, s at rest after
 GAIN = (0.8, 1.2)  # the probe's step as made / as asked: the range its fitted factor may take
-D_OK_DEG, D_APART_DEG = 0.10, 0.20  # the probes' combined misfit: the best's at most, every other's at least. Measured on the model (CAD legs, all 64
-# gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next ≥ 0.20° (home), ≥ 0.355°
-# (12-05). The REAL model error these must cover is to be measured (#340)
+D_OK_DEG, D_APART_DEG = 0.17, 0.20  # the probes' combined misfit: the best's at most, every other's at least (the one choice the error bound leaves).
+# Model (CAD legs, all 64 gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next
+# ≥ 0.20° (home), ≥ 0.355° (12-05). REAL 12-07 (six doubted legs, the rest pose, CAD legs, the stored IMU calibration, 3 runs): the truth 0.134,
+# 0.129, 0.113°, the next (±1 alternating) 0.247, 0.253, 0.273°; the truth's misfit is the CAD legs' (refitting the mount and level leaves
+# 0.104°), 0.01-0.09° a probe of a 3.5° change. D_OK = the largest measured + 3.5× the runs' spread (0.01°). One pose measured (#434)
 CFG = "imu cfg 1 1 3"  # ±4 g, ±500 dps, gyro filter 41 Hz (host/analysis/imurec.py RANGE)
 STREAM_HZ, SECS, MIN_SAMPLES = 100, 1.0, 50  # Hz, s of gravity read at rest, samples it needs
 WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)
