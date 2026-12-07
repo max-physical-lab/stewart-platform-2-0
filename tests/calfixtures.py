@@ -47,8 +47,8 @@ def check_vc(s):
 
     from host.calrun.slipguard import SlipGuard
 
-    live = SimpleNamespace(session=s)
-    return SimpleNamespace(live=live, slip=SlipGuard(live))
+    live = SimpleNamespace(session=s, stops=SimpleNamespace(epoch=0, came_since=lambda _epoch: False))
+    return SimpleNamespace(live=live, slip=SlipGuard(live), stopping=lambda: False)
 
 
 def verify_zeros(s) -> None:

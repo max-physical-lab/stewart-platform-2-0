@@ -1,0 +1,87 @@
+"""The zeros check without a camera still (host/calrun/zerocheck.py run_imu): the plate IMU decides the safety bound only. Every leg's own
+whole turn chosen alone marks the zeros safe `by: imu` and clears the refusal; accuracy stays flagged for the camera. A leg the IMU puts a
+turn off, a refusal of the IMU, or a stop leaves the zeros unverified."""
+
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.base.refused import Refused
+from host.cal.calstore import CalStore
+from host.calrun import imuturn, zerocheck
+from host.link.calmodel import TURN
+from tests.calfixtures import check_vc
+from tests.test_zerocheck import _rezero_once
+
+
+def _dark(monkeypatch):
+    def no_still(_vc, label):
+        raise ValueError(f"{label}: no trusted still in 3 tries (no board)")
+
+    monkeypatch.setattr(zerocheck, "trusted_still", no_still)
+
+
+def _reads(s):
+    return np.asarray(s.machine.status().q, float) + s.calib.zero_error
+
+
+def test_the_imu_marks_the_zeros_safe_and_leaves_accuracy_to_the_camera(tmp_path, monkeypatch):
+    s, path = _rezero_once(tmp_path, monkeypatch)
+    try:
+        _dark(monkeypatch)
+        seen = {}
+        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: seen.setdefault("legs", legs) and _reads(sess))
+        out = zerocheck.run(check_vc(s))
+        assert out["ok"] and out["by"] == "imu" and out["accurate"] is False and seen["legs"] == list(range(6))
+        z = CalStore(path).read()["zeros"]
+        assert z["safe"] is True and z["checked"] is False and z["by"] == "imu"
+        assert s.machine.zeros_unverified is None and s.machine.zeros_accuracy is not None
+    finally:
+        s.close()
+
+
+def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monkeypatch):
+    s, path = _rezero_once(tmp_path, monkeypatch)
+    try:
+        _dark(monkeypatch)
+        before = CalStore(path).read()["zeros"]
+        monkeypatch.setattr(imuturn, "truth", lambda sess, legs, voided: _reads(sess) + np.array([0, 0, 0, -1, 0, 0]) * TURN)
+        out = zerocheck.run(check_vc(s))
+        assert not out["ok"] and out["legs"] == [3] and out["turns"][3] == -1
+        assert CalStore(path).read()["zeros"] == before and s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
+def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch):
+    s, path = _rezero_once(tmp_path, monkeypatch)
+    try:
+        _dark(monkeypatch)
+
+        def refuse(sess, legs, voided):
+            raise Refused("zero.apply imu: the probes fit no whole turns alone")
+
+        monkeypatch.setattr(imuturn, "truth", refuse)
+        out = zerocheck.run(check_vc(s))
+        assert not out["ok"] and "no camera still" in out["msg"] and "the IMU" in out["msg"]
+        assert s.machine.zeros_unverified is not None
+    finally:
+        s.close()
+
+
+@pytest.mark.parametrize("case", ["stopping", "already_safe"])
+def test_no_imu_after_a_stop_or_for_accuracy_alone(tmp_path, monkeypatch, case):
+    s, path = _rezero_once(tmp_path, monkeypatch)
+    try:
+        _dark(monkeypatch)
+        monkeypatch.setattr(imuturn, "truth", lambda *a: pytest.fail("the IMU must not run"))
+        vc = check_vc(s)
+        if case == "stopping":
+            vc = SimpleNamespace(**{**vars(vc), "stopping": lambda: True})
+        else:
+            CalStore(path).update("host:zerocheck", "safe (test)", lambda d: d["zeros"].update({"safe": True}))
+        out = zerocheck.run(vc)
+        assert not out["ok"] and "by" not in out
+    finally:
+        s.close()

@@ -1,7 +1,7 @@
 """The zeros gate: a zero-dependent act (enable, a move that drives, a script) is refused while the machine's zeros may have a whole turn wrong
 (`zeros_unverified`, the safety bound of host/calrun/zerocheck.py). A zero that is safe but not yet verified to its accuracy
 (`zeros_accuracy`) is not refused: the check is asked for, and the flag shows until a near-home still clears it. The check is asked for from the
-vision thread when camd is up."""
+vision thread, which falls back to the plate IMU for the safety bound when it takes no still (camd down, the dark)."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def gate(live) -> str | None:
     kick(live)
     if live.vision is None:
         return f"{why}; camd is not running (no camera): start it, the hub then takes the check still itself"
-    return f"{why}; the hub takes the check still itself"
+    return f"{why}; the hub checks them itself (a camera still, or without one the plate IMU, which moves each leg a few degrees)"
 
 
 def kick(live) -> None:
