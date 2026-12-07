@@ -1,0 +1,28 @@
+{
+ "poses": 100000,
+ "unmatched_poses": 0,
+ "accept_agree": 41593,
+ "reject_agree_same_pair": 58407,
+ "reject_agree_other_pair": 0,
+ "verdict_disagree": [],
+ "nominal": {
+  "compared": 64617,
+  "collision_set_differs": [],
+  "near_count_differs": [],
+  "max_dmin_diff": 1.1834977442504169e-13,
+  "dmin_over_1e-6": []
+ },
+ "accepted": 41593,
+ "rejected_by_type": {
+  "collision": 1805,
+  "clearance": 6241,
+  "bound": 0,
+  "other": 50361
+ },
+ "kinds": {
+  "box1.3": 25000,
+  "box0.7": 25000,
+  "box0.4": 25000,
+  "wall": 25000
+ }
+}

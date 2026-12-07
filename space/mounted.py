@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 
-def carried(C, n, R, t, state, tf, margin):
+def carried(C, n, R, t, state, margin):
     """A mount–mount pair: decided once at its relative placement, carried along."""
     i, k = C.pairs[n][:2]
     rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
@@ -16,7 +16,7 @@ def carried(C, n, R, t, state, tf, margin):
         np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
         and np.abs(hit[1][1] - rel[1]).max() <= 1e-9
     ):
-        hit = (C.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
+        hit = (C.pair(n, R, t, state, margin), rel, (R[i], t[i]))
         C._rigid[(n, margin)] = hit
     res, _, (R0, t0) = hit
     if res is None:

@@ -26,9 +26,9 @@ reachable box (IK samples over BOX, widened by WIDEN), to OUTER outside it.
 from __future__ import annotations
 
 import math
+import weakref
 from typing import Literal
 
-import coal
 import numpy as np
 from numpy.typing import NDArray
 
@@ -45,7 +45,6 @@ SAMPLES = 4000
 CAP = 4.0  # mm: a cell's loss the meshes are asked at (a wider margin costs coal ~10 ms a query)
 EPS = 1e-6  # mm: a CLEAR cell's distance above base
 SHORT, CLEAR = -1, -2  # leaves: some point of the cell may be closer than base / none is
-IDENTITY = coal.Transform3s(np.eye(3), np.zeros(3))
 
 Frame = tuple[NDArray[np.float64], NDArray[np.float64]]  # (R 3×3, t 3)
 Screw = tuple[int, int, int]  # (leg, joint, sign)
@@ -194,11 +193,19 @@ def reach_box(rig, seed=0):
     return np.maximum(q.min(0) - WIDEN, -math.pi), np.minimum(q.max(0) + WIDEN, math.pi)
 
 
-def _within(bi, bk, R, t, margin) -> bool:
-    req, res = coal.CollisionRequest(), coal.CollisionResult()
-    req.security_margin, req.num_max_contacts, req.enable_contact = margin, 1, False
-    coal.collide(bi, IDENTITY, bk, coal.Transform3s(R, t), req, res)
-    return res.isCollision()
+_BVHS: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()  # collider -> part -> its coal BVH (a build makes ~8 ms a part, once)
+
+
+def _coal_bvh(coal, C, n):
+    d = _BVHS.setdefault(C, {})
+    if n not in d:
+        m = d[n] = coal.BVHModelOBBRSS()
+        V, F = C.parts[n]["V"], C.parts[n]["F"]
+        m.beginModel(len(F), len(V))
+        m.addVertices(V)
+        m.addTriangles(F)
+        m.endModel()
+    return d[n]
 
 
 def build(C, spec: Spec, inner):
@@ -210,13 +217,23 @@ def build(C, spec: Spec, inner):
     of base (a guess: a cell left SHORT only costs a fallback). Four leaves
     alike merge. inner: (lo_a, hi_a, lo_b, hi_b) rad, where cells split
     down to DEPTH (elsewhere OUTER)."""
+    import coal  # lazy: the tables are built offline on coal's OBBRSS distances (their signature names its version); the runtime never loads it
+
     i, k = C.pairs[spec.n][:2]
-    bi, bk, b = C.parts[i]["bvh"], C.parts[k]["bvh"], spec.base
+    bi, bk, b = _coal_bvh(coal, C, i), _coal_bvh(coal, C, k), spec.base
+    identity, request, result = coal.Transform3s(np.eye(3), np.zeros(3)), coal.CollisionRequest(), coal.CollisionResult()
+
+    def within(R, t, margin) -> bool:
+        request.security_margin, request.num_max_contacts, request.enable_contact = margin, 1, False
+        result.clear()
+        coal.collide(bi, identity, bk, coal.Transform3s(R, t), request, result)
+        return result.isCollision()
+
     g, short, queries = 2 * math.pi / 2**DEPTH, {}, [0]
 
     def ask(qa, qb, margin):
         queries[0] += 1
-        return _within(bi, bk, *spec.T(qa, qb), margin)
+        return within(*spec.T(qa, qb), margin)
 
     def bad(ia, ib):  # a grid point short of base
         if (ia, ib) not in short:

@@ -1,7 +1,7 @@
-"""Part-level collision at any platform state on coal: exact triangle
-meshes in oriented-box BVHs (OBBRSS), so a part tilted in the CAD frame
-prunes as well as an aligned one (axis-aligned boxes need per-part frames
-and split facets for that: docs/pitfalls.md#obb-bvh).
+"""Part-level collision at any platform state on the exact triangle meshes, in trees of spheres over single triangles (space/nbtree.py;
+space/nbmesh.py walks them, compiled, without the GIL): a sphere has no frame, so a part tilted in the CAD frame prunes as well as an
+aligned one (axis-aligned boxes need per-part frames and split facets for that: docs/pitfalls.md#obb-bvh). It answers what coal's OBBRSS
+BVHs answered (tests/test_nbmesh.py; tools/colliderproof.py), with none of its 278 MB of C++ heap a process.
 
 Every pair of parts that can move relative to each other (space/pairs.py)
 is tested on its meshes: triangle–triangle intersections give contact
@@ -14,7 +14,7 @@ mount–mount pairs of different legs never change, so they are decided once.
 
 A design variant (design/) moves parts rigidly without copying meshes: the
 scene's rest transforms (mesh -> CAD) are composed into every placement,
-so a part's BVH, built once on its mesh, serves every variant that moves
+so a part's tree, built once on its mesh, serves every variant that moves
 it (cache: BVHs, kept by the caller across colliders).
 
 check(state)  every contact and every clearance under the margin: the
@@ -26,14 +26,10 @@ decided by that joint's angle instead of the meshes.
 
 from __future__ import annotations
 
-import threading
-
-import coal
 import numpy as np
 
-
-from . import nbbroad
-from .bvh import BVHs, _bvh, _has_area
+from . import nbbroad, nbmesh, nbobb, nbtree
+from .bvh import BVHs, boxes, has_area, trees
 from .depth import depth
 from .legkin import bearing
 from .mounted import carried
@@ -47,10 +43,9 @@ from . import terms  # SLACK is read at call time: space/terms.py is its one sou
 from .terms import CLEAR, ZONE  # (space/terms.py: the judge reads these without this module)
 
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
-ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
+ROOM = 4096  # triangle pairs a contact query has room for at first (nbmesh.touching counts what does not fit: asked again)
 _NONE = np.zeros((0, 3))
 _NONE.flags.writeable = False
-_TLS = threading.local()  # coal's requests and results, reused per thread (a fresh pair costs ~1 µs a query)
 I3, Z3 = np.eye(3), np.zeros(3)
 
 
@@ -61,54 +56,24 @@ def on_meshes(margin: float, slack: float | None = None) -> float:
     return margin + (terms.SLACK if slack is None else slack)
 
 
-def _queries():
-    q = getattr(_TLS, "q", None)  # (c) a thread-local: unset in each thread until its first query
-    if q is None:
-        within, contacts = coal.CollisionRequest(), coal.CollisionRequest()
-        within.num_max_contacts, within.enable_contact = 1, False
-        contacts.num_max_contacts, contacts.enable_contact = ALL, False
-        q = _TLS.q = (within, contacts, coal.CollisionResult(), coal.DistanceRequest(), coal.DistanceResult())
-    return q
-
-
 class Collider:
     def __init__(self, scene: Scene, zone: dict = ZONE, cache: BVHs | None = None):
-        """cache: BVHs shared by the colliders of design variants (a BVH is
-        8 ms per part: 2.1 s of the twin's 3.3 s build)."""
+        """cache: BVHs shared by the colliders of design variants (a tree is
+        ~8 ms a part: 2.1 s of the twin's 3.3 s build); without it the trees are the machine's one mapped copy (space/bvh.py trees)."""
         rig, self.rig, self.zone, self.catalog = scene.rig, scene.rig, zone, scene.catalog
         rest = scene.rest or {}
         classify, place = classifier(rig), Placement(rig)
         self.placement: Placement = place
         if scene.render and terms.SLACK:  # (design variants: collision meshes)
             raise ValueError("the page's meshes (render) are decided only at SLACK 0 (tests/jsfixture.py js_meshes)")
-        self.parts = []
         self._probe = None  # this collider's one Probe (space/probe.py Probe.of)
-        for e in scene.catalog["parts"]:
-            if e.get("collide") is False:  # enclosed by another part that is tested (gearbox internals)
-                continue
-            mesh = scene.meshes.get(e["id"])
-            if mesh is None:
-                raise ValueError(f"no mesh for part {e['id']} ({e['name']})")
-            bvh, area = cache(mesh) if cache is not None else (None, _has_area(mesh))
-            if not area:
-                raise ValueError(f"part {e['id']} ({e['name']}): mesh has no facet with area")
-            bvh = bvh or _bvh(mesh.V, mesh.F)
-            Rr, tr = rest.get(e["id"], (I3, Z3))
-            self.parts.append(
-                {
-                    "id": e["id"],
-                    "name": e["name"],
-                    "m": classify(e["id"], e["name"]),
-                    "V": mesh.V,
-                    "F": mesh.F,
-                    "bvh": bvh,
-                    "slot": place.slot[e["id"]],
-                    "cert": mesh.cert or (mesh.V, mesh.F, 0.0),  # space/drift.py's fast certificates
-                    "slack": SLACK_MAX if mesh.S is None or not len(mesh.S) else min(float(mesh.S.max()), SLACK_MAX),
-                    "rest": (np.asarray(Rr, float), np.asarray(tr, float)),
-                }
-            )
+        loaded = [
+            self._part(e, scene, rest, classify, place, cache) for e in scene.catalog["parts"] if e.get("collide") is not False
+        ]  # (gearbox internals: enclosed by a tested part)
+        self.parts = [part for part, _ in loaded]
+        built = [tree for _, tree in loaded]  # each part's tree (a cache's: in memory), when the machine's mapped copy is not used
         P = self.parts
+        self.T, self.B = self._trees(built, [(p["V"], p["F"]) for p in P], cache is not None)  # the parts' triangle trees and their nodes' oriented boxes
         self._restR = np.array([p["rest"][0] for p in P]).reshape(-1, 3, 3)
         self._restt = np.array([p["rest"][1] for p in P]).reshape(-1, 3)
         self._moved = any(e["id"] in rest for e in scene.catalog["parts"])
@@ -169,6 +134,37 @@ class Collider:
         return bool((np.abs(a) <= self.zone["axial"]).all() and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all())
 
     @staticmethod
+    def _trees(built: list, meshes: list, cached: bool) -> tuple[nbtree.Packed, nbobb.Boxes]:
+        """The parts' trees and boxes: a cache's (built, in memory), else the machine's one mapped copy (space/bvh.py)."""
+        if cached:
+            return nbtree.pack(built), nbobb.pack(built)
+        T = trees("drift-trees", meshes)
+        return T, boxes("drift-boxes", meshes, T)
+
+    @staticmethod
+    def _part(e: dict, scene: Scene, rest: dict, classify, place: Placement, cache: BVHs | None) -> tuple[dict, object]:
+        """The catalog entry e as a part (its mesh, class, slot, slack, rest pose) and its tree when a cache builds them."""
+        mesh = scene.meshes.get(e["id"])
+        if mesh is None:
+            raise ValueError(f"no mesh for part {e['id']} ({e['name']})")
+        tree, area = cache(mesh) if cache is not None else (None, has_area(mesh))
+        if not area:
+            raise ValueError(f"part {e['id']} ({e['name']}): mesh has no facet with area")
+        Rr, tr = rest.get(e["id"], (I3, Z3))
+        part = {
+            "id": e["id"],
+            "name": e["name"],
+            "m": classify(e["id"], e["name"]),
+            "V": mesh.V,
+            "F": mesh.F,
+            "slot": place.slot[e["id"]],
+            "cert": mesh.cert or (mesh.V, mesh.F, 0.0),  # space/drift.py's fast certificates
+            "slack": SLACK_MAX if mesh.S is None or not len(mesh.S) else min(float(mesh.S.max()), SLACK_MAX),
+            "rest": (np.asarray(Rr, float), np.asarray(tr, float)),
+        }
+        return part, tree
+
+    @staticmethod
     def cad(p) -> np.ndarray:
         """A part's vertices in CAD coordinates (its rest move applied)."""
         R, t = p["rest"]
@@ -202,55 +198,58 @@ class Collider:
         n = self._all if among is None else np.asarray(among, np.int64)
         return nbbroad.overlapping(self.I, self.K, n, lo, hi)
 
-    def contacts(self, i, k, joint, R, t, state, tf):
+    def rel(self, i, k, R, t):
+        """Part k's placement in part i's frame (R 3×3, t 3), as the trees' kernels take it."""
+        return np.ascontiguousarray(R[i].T @ R[k]), np.ascontiguousarray(R[i].T @ (t[k] - t[i]))
+
+    def contacts(self, i, k, joint, R, t, state):
         """Penetrating contact segments of parts i, k (world), outside the
         bearing zone of `joint` (≥ 0: adjacent bodies) -> (start, end)."""
-        _, req, res, _, _ = _queries()
-        res.clear()
-        coal.collide(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
-        if not res.isCollision():
+        Rr, tr = self.rel(i, k, R, t)
+        T, room = self.T, ROOM
+        while True:
+            out = np.empty((room, 2), np.int64)
+            n = nbmesh.touching(*T[:7], *self.B, T[7][k], T[7][i], Rr, tr, nbmesh.EPS, out)
+            if n <= room:
+                break
+            room = n
+        if not n:
             return _NONE, _NONE
-        cs = res.getContacts()
-        b1, b2 = np.array([c.b1 for c in cs]), np.array([c.b2 for c in cs])
-        A, B = self.parts[i], self.parts[k]
-        Ta = A["V"][A["F"][b1]] @ R[i].T + t[i]
-        Tb = B["V"][B["F"][b2]] @ R[k].T + t[k]
+        corners = np.arange(3)
+        Ta = T[0][out[:n, 1, None] + corners] @ R[i].T + t[i]  # i's triangles, world
+        Tb = T[0][out[:n, 0, None] + corners] @ R[k].T + t[k]
         s, e, hit = segments(Ta, Tb)  # zero-area facets (the GLB has a few) come back as no hit
         s, e = s[hit], e[hit]
         if joint >= 0 and len(s):
-            leg = A["m"].leg
+            leg = self.parts[i]["m"].leg
             keep = ~(self.in_zone(s, leg, joint, state) & self.in_zone(e, leg, joint, state))
             s, e = s[keep], e[keep]
         return s, e
 
-    def distance(self, i, k, tf):
-        """Exact mesh distance of parts i and k and the closest points (world)."""
-        req, res = _queries()[3:]
-        res.clear()
-        coal.distance(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
-        return res.min_distance, np.array(res.getNearestPoint1()), np.array(res.getNearestPoint2())
+    def distance(self, i, k, R, t, cap=np.inf):
+        """Exact mesh distance of parts i and k, if at most cap (else inf), and the closest points (world; on i, on k): where the
+        meshes cross, 0 and the point they cross at."""
+        Rr, tr = self.rel(i, k, R, t)
+        on_k, on_i = np.empty(3), np.empty(3)
+        T = self.T
+        d = nbmesh.nearest(*T[:7], *self.B, T[7][k], T[7][i], Rr, tr, float(cap), False, on_k, on_i)
+        return d, R[i] @ on_i + t[i], R[i] @ on_k + t[i]
 
-    def within(self, i, k, tf, margin) -> bool:
-        """Any point of parts i and k closer than margin (a contact included)?"""
-        req, _, res, _, _ = _queries()
-        req.security_margin = margin
-        res.clear()
-        coal.collide(self.parts[i]["bvh"], tf[i], self.parts[k]["bvh"], tf[k], req, res)
-        return res.isCollision()
+    def within(self, i, k, R, t, margin) -> bool:
+        """Any point of parts i and k closer than margin (a contact included)? margin ≥ 0 (every pair's base is: bases; coal's negative margin
+        asked for a crossing, which is not a distance)."""
+        if margin < 0:
+            raise ValueError(f"within: margin {margin} < 0")
+        Rr, tr = self.rel(i, k, R, t)
+        T = self.T
+        return nbmesh.nearest(*T[:7], *self.B, T[7][k], T[7][i], Rr, tr, float(margin), True, np.empty(3), np.empty(3)) <= margin
 
-    def _transforms(self, R, t, cand):
-        """coal transforms of the parts in pairs `cand` (others None)."""
-        tf: list[coal.Transform3s | None] = [None] * len(R)
-        for n in np.unique(np.concatenate([self.I[cand], self.K[cand]])) if len(cand) else []:
-            tf[n] = coal.Transform3s(R[n], t[n])
-        return tf
-
-    def pair(self, n, R, t, state, tf, margin):
+    def pair(self, n, R, t, state, margin):
         """Pair n -> a collision {a, b, kind, count, segs, center[, leg, bearing]},
         a clearance {a, b, kind, d, pa, pb} under margin (not for self pairs), or None."""
         i, k, kind, joint, _ = self.pairs[n]
-        if kind == "self" or self.within(i, k, tf, 0.0):
-            s, e = self.contacts(i, k, joint, R, t, state, tf)
+        if kind == "self" or self.within(i, k, R, t, 0.0):
+            s, e = self.contacts(i, k, joint, R, t, state)
             if len(s):
                 out = {
                     "a": self.names[i],
@@ -265,10 +264,10 @@ class Collider:
                 return out
             if kind == "self":
                 return None
-        if not self.within(i, k, tf, margin):
+        d, pa, pb = self.distance(i, k, R, t, margin)
+        if not d < margin:  # (inf: none within it)
             return None
-        d, pa, pb = self.distance(i, k, tf)
-        return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb} if d < margin else None
+        return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb}
 
     def depth(self, state, a: str, b: str) -> float:
         """How deep parts a and b (names, as a pair reports them) are into each other (space/depth.py)."""
@@ -289,13 +288,12 @@ class Collider:
         base, ps = self.bases(margin), self.pslack  # the true surfaces keep margin
         R, t = self.placed(state)
         cand = self.candidates(R, t, on_meshes(margin), among=subset)
-        tf = self._transforms(R, t, cand)
         collisions, near = [], []
         for n in cand:
             i, k, kind, joint, partner = self.pairs[n]
             if limits is not None and (joint >= 0 or (partner and partners)):
                 continue
-            res = (carried if kind == "mount-mount" else Collider.pair)(self, n, R, t, state, tf, float(base[n]))
+            res = (carried if kind == "mount-mount" else Collider.pair)(self, n, R, t, state, float(base[n]))
             if res:
                 res["slack"] = float(ps[n])  # the mesh distances' to the true surfaces
                 (collisions if "count" in res else near).append(res)

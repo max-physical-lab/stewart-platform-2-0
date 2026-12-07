@@ -9,7 +9,7 @@ out at half a thin part's thickness and falls past it (clamp_a × end_plate_a
 pressed down: 1.47 mm at z −24, 2.33 at −26, 1.16 at −36), and two faces
 crossing with no vertex inside read 0 (motor_block × rod: 0.38 mm at z −28,
 0 from −30). host/safety/wayout.py therefore ratchets it only within SEPARATE
-samples of a start's contact. Not coal's contact depth: its EPA on two
+samples of a start's contact. Not coal's contact depth (the collider's first): its EPA on two
 crossing flat triangles is ill-conditioned (16.8 mm for parts 0.3 mm into
 each other). ~15 ms a pair (oscar, idle) to ~100 ms (loaded, long
 intersections): a pair's vertices near the intersection × the other's faces.
@@ -17,21 +17,20 @@ intersections): a pair's vertices near the intersection × the other's faces.
 
 from __future__ import annotations
 
-import coal
+from typing import cast
+
 import numpy as np
 
-from . import nbgeom
+from . import nbgeom, nbmesh, nbtree
 
 REACH = 10.0  # mm around two parts' intersection where a vertex inside is looked for
-_POINT = coal.Sphere(1e-9)
 
 
 def depth(C, state, n: int) -> float:
     """Pair n of collider C at a placement state -> mm (≥ 0)."""
     i, k, _, joint, _ = C.pairs[n]
     R, t = C.placed(state)
-    tf = {i: coal.Transform3s(R[i], t[i]), k: coal.Transform3s(R[k], t[k])}
-    s, e = C.contacts(i, k, joint, R, t, state, tf)  # outside the bearing zone already
+    s, e = C.contacts(i, k, joint, R, t, state)  # outside the bearing zone already
     if not len(s):
         return 0.0
     lo, hi = np.minimum(s, e).min(0) - REACH, np.maximum(s, e).max(0) + REACH
@@ -46,8 +45,10 @@ def depth(C, state, n: int) -> float:
             continue
         w = np.empty(len(v))
         nbgeom.winding(np.ascontiguousarray((v - t[y]) @ R[y]), Y["V"], Y["F"], w)  # in y's frame
-        for p in v[w > 0.5]:
-            req, res = coal.DistanceRequest(), coal.DistanceResult()
-            coal.distance(_POINT, coal.Transform3s(np.eye(3), p), Y["bvh"], tf[y], req, res)
-            out = max(out, abs(res.min_distance))  # inside a surface mesh: the unsigned distance to it
+        inside = np.ascontiguousarray((v[w > 0.5] - t[y]) @ R[y])  # in y's frame
+        if len(inside):
+            far = np.empty(len(inside))
+            T = cast(nbtree.Packed, C.T)
+            nbmesh.to_points(*T[:7], T[7][y], inside, far)
+            out = max(out, float(far.max()))  # inside a surface mesh: the unsigned distance to it
     return out

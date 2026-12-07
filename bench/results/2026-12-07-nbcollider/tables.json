@@ -1,0 +1,11 @@
+{
+ "pairs": 225,
+ "queries": 4050,
+ "within_disagree": [],
+ "contact_disagree": [],
+ "max_dd": 5.6094018319186034e-14,
+ "dd_over_1e-6": [],
+ "within_short": 1466,
+ "within_clear": 9010,
+ "contact_compared": 304
+}

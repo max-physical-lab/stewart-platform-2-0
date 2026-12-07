@@ -14,6 +14,7 @@ from space import cleartables
 from space import clearance as cl
 from space.cleartables import FILE, Tables, build, require, signature
 from space.collide import CLEAR, Collider
+from tests.coal_oracle import CoalMeshes
 from space.nbclear import clear
 from space.tracked_platform import Platform
 from space.scene import ASSETS, load_scene
@@ -61,6 +62,7 @@ def test_every_point_of_a_clear_cell_clears_its_base(setup):
     C, specs, T = setup
     assert len(T) == len(specs) and (T.tab >= 0).sum() == len(specs)
     rng, I, checked = np.random.default_rng(2), coal.Transform3s(np.eye(3), np.zeros(3)), 0
+    oracle = CoalMeshes(C)
     by = {s.n: s for s in specs}
     for n in rng.choice(np.flatnonzero(T.tab >= 0), 60, replace=False):
         s, t = by[n], T.tab[n]
@@ -70,7 +72,7 @@ def test_every_point_of_a_clear_cell_clears_its_base(setup):
             _, a0, b0, size = clear_cells[j]
             for qa, qb in [(a0, b0), (a0 + size, b0 + size), *(rng.uniform(0, 1, (2, 2)) * size + [a0, b0])]:
                 req, res = coal.DistanceRequest(), coal.DistanceResult()
-                coal.distance(C.parts[i]["bvh"], I, C.parts[k]["bvh"], coal.Transform3s(*s.T(qa, qb)), req, res)
+                coal.distance(oracle.bvh[i], I, oracle.bvh[k], coal.Transform3s(*s.T(qa, qb)), req, res)
                 assert res.min_distance > s.base, (C.names[i], C.names[k], qa, qb, res.min_distance)
                 checked += 1
     assert checked > 100

@@ -161,9 +161,9 @@ def test_gc_drops_sets_not_mapped_and_old_temporaries_and_keeps_the_rest(cache):
     assert not old.exists() and not stale.exists() and kept.exists() and fresh.exists()
 
 
-def test_drifts_trees_are_nbtree_pack_mapped_and_named_by_drifts_closure(cache, monkeypatch):
-    from space import drift, nbtree
-    from space.drift import trees
+def test_the_colliders_trees_and_boxes_are_nbtree_and_nbobb_mapped_and_named_by_bvhs_closure(cache, monkeypatch):
+    from space import bvh, nbobb, nbtree
+    from space.bvh import boxes, trees
 
     owners, key = [], arrays.source_key
     monkeypatch.setattr(arrays, "source_key", lambda owner: owners.append(owner) or key(owner))
@@ -171,9 +171,13 @@ def test_drifts_trees_are_nbtree_pack_mapped_and_named_by_drifts_closure(cache, 
     rng = np.random.default_rng(0)
     meshes = [(rng.normal(size=(8, 3)), rng.integers(0, 8, size=(10, 3)).astype(np.int64)) for _ in range(3)]
     want = nbtree.pack([nbtree.build(V, F) for V, F in meshes])
+    want_boxes = nbobb.pack([nbobb.of(nbtree.build(V, F)) for V, F in meshes])
     for _ in range(2):  # built, then mapped
         got = trees("drift-trees", meshes)
         assert len(got) == len(want) and all(np.array_equal(x, y) and x.dtype == y.dtype for x, y in zip(got, want, strict=True))
         assert not any(x.flags.writeable for x in got)
-    assert len(list(cache.glob("drift-trees-*/"))) == 1
-    assert set(owners) == {drift.__file__}, "the recipe's module: its closure holds nbtree, source/arrays.py and the recipe"
+        gotb = boxes("drift-boxes", meshes, got)
+        assert all(np.allclose(x, y, atol=1e-9) and x.dtype == y.dtype for x, y in zip(gotb, want_boxes, strict=True))
+        assert not any(x.flags.writeable for x in gotb)
+    assert len(list(cache.glob("drift-trees-*/"))) == 1 and len(list(cache.glob("drift-boxes-*/"))) == 1
+    assert set(owners) == {bvh.__file__}, "the recipe's module: its closure holds nbtree, nbobb, source/arrays.py and the recipe"

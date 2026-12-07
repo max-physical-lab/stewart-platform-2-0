@@ -22,6 +22,7 @@ tests/test_space_climb.py holds it to the scan."""
 
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -68,6 +69,12 @@ class Graph:
     @property
     def args(self) -> tuple:
         return self.ptr, self.idx, self.ok, self.hm, self.seen, self.stack, self.stamp
+
+    def lane(self) -> Graph:
+        """The same graphs with scratch of their own (the arrays a climb writes): for a thread of its own."""
+        g = copy.copy(self)
+        g.seen, g.stack, g.stamp = np.zeros_like(self.seen), np.empty_like(self.stack), np.zeros(1, np.int64)
+        return g
 
 
 @njit(inline="always")

@@ -14,6 +14,7 @@ whose file already carries the current signature is kept, not remade.
 
 from __future__ import annotations
 
+import copy
 import time
 import zipfile
 from importlib.metadata import version
@@ -137,6 +138,12 @@ class Tables:
     @property
     def args(self):
         return self.tab, self.joints, self.base, self.root, self.child, *self.stack
+
+    def lane(self) -> Tables:
+        """The same tables with a search stack of their own: for a thread of its own."""
+        c = copy.copy(self)
+        c.stack = tuple(np.empty_like(a) for a in self.stack)
+        return c
 
     def __len__(self):
         return len(self.root)

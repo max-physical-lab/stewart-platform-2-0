@@ -23,12 +23,14 @@ import numpy as np
 from source.jitcache import fresh
 
 from .nbgeom import _mv
+from . import nbobb
 from .nbjit import njit
 from .nbtri import pt_tri, seg_seg
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
 EPS = 1e-6  # mm: two triangles this close are candidates for a contact (space/tritri.py ON, TOUCH: a segment it takes is of two triangles that cross)
+SCRATCH = 15  # floats of a query's scratch (nbobb.gap)
 STACK = 256  # node pairs: a pair's walk holds at most both trees' depths (≈ 2·log₂ m)
 
 
@@ -88,6 +90,19 @@ def _pierce(P, ds, T, x):
 
 
 @njit()
+def _cross(A, B, pa, pb, x):
+    """Whether triangles A and B cross (no corner or edge of either need be near: each must straddle the other's plane): the crossing point -> pa, pb."""
+    da, db = np.empty(3), np.empty(3)
+    if _side(A, B[0], B[1], B[2], da) and _side(B, A[0], A[1], A[2], db):
+        if not ((da > 0).all() or (da < 0).all() or (db > 0).all() or (db < 0).all()):
+            if _pierce(A, da, B, x) or _pierce(B, db, A, x):
+                pa[:] = x
+                pb[:] = x
+                return True
+    return False
+
+
+@njit()
 def tri_dist(A, B, pa, pb, w):
     """Distance between triangles A and B (3×3 corners) -> d, their closest points in pa, pb (where they cross, the crossing point in
     both); w scratch (6) and 4×3 below."""
@@ -111,23 +126,21 @@ def tri_dist(A, B, pa, pb, w):
             best = d
             pa[:] = x
             pb[:] = B[i]
-    if best > 0.0:  # they may cross with no corner or edge near: each must straddle the other's plane
-        da, db = np.empty(3), np.empty(3)
-        if _side(A, B[0], B[1], B[2], da) and _side(B, A[0], A[1], A[2], db):
-            if not ((da > 0).all() or (da < 0).all() or (db > 0).all() or (db < 0).all()):
-                if _pierce(A, da, B, x) or _pierce(B, db, A, x):
-                    pa[:] = x
-                    pb[:] = x
-                    return 0.0
+    if best > 0.0 and _cross(A, B, pa, pb, x):  # they may cross with no corner or edge near
+        return 0.0
     return math.sqrt(best)
 
 
-@njit(inline="always")
-def _gap(R, t, c, r, a, b, x):
-    """Spheres a (of k, carried by R, t) and b (of i): their distance, less the radii (a lower bound on any pair of triangles under them)."""
+@njit()
+def _gap(R, t, c, r, bc, bA, bh, a, b, cut, x, sc):
+    """A lower bound on any pair of triangles under nodes a (of k, carried by R, t) and b (of i): the spheres' distance less their radii, and where
+    that is not past `cut`, the boxes' (nbobb.gap)."""
     _mv(R, c[a], x)
     e0, e1, e2 = x[0] + t[0] - c[b, 0], x[1] + t[1] - c[b, 1], x[2] + t[2] - c[b, 2]
-    return math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b]
+    g = math.sqrt(e0 * e0 + e1 * e1 + e2 * e2) - r[a] - r[b]
+    if g > cut:
+        return g
+    return max(g, nbobb.gap(R, t, bc, bA, bh, a, b, cut, sc))
 
 
 @njit(inline="always")
@@ -140,60 +153,65 @@ def _leaf_k(P, lo, R, t, a, A, x):
 
 
 @njit()
-def nearest(P, lo, hi, left, right, c, r, ka, ib, R, t, cap, early, pa, pb):
+def _push_near(left, right, R, t, c, r, bc, bA, bh, a, b, best, stack, top, x, sc):
+    """Split the larger of the node pair (a, b) and push the child pairs that may hold a pair within best, the nearer on top (popped first)
+    -> the new top."""
+    la, lb = left[a] < 0, left[b] < 0
+    split_a = lb or (not la and r[a] >= r[b])
+    n0, n1 = (left[a], right[a]) if split_a else (left[b], right[b])
+    if split_a:
+        g0, g1 = _gap(R, t, c, r, bc, bA, bh, n0, b, best, x, sc), _gap(R, t, c, r, bc, bA, bh, n1, b, best, x, sc)
+    else:
+        g0, g1 = _gap(R, t, c, r, bc, bA, bh, a, n0, best, x, sc), _gap(R, t, c, r, bc, bA, bh, a, n1, best, x, sc)
+    if g0 > g1:
+        n0, n1, g0, g1 = n1, n0, g1, g0
+    for n, g in ((n1, g1), (n0, g0)):
+        if g <= best:
+            stack[top, 0], stack[top, 1] = (n, b) if split_a else (a, n)
+            top += 1
+    return top
+
+
+@njit()
+def nearest(P, lo, hi, left, right, c, r, bc, bA, bh, ka, ib, R, t, cap, early, pa, pb):
     """Trees ka (k's root, carried into i's frame by R, t) and ib (i's, held; trees packed by nbtree.pack: P, lo … r) -> the least distance of
     a triangle of k to a triangle of i, if it is at most cap (else inf); pa on k, pb on i, both in i's frame (0, and the crossing point:
     where they cross). early: the first pair within cap ends it (then the distance is only that pair's)."""
     best, found = cap, False
     stack = np.empty((STACK, 2), np.int64)
-    x, A, w, qa, qb = np.empty(3), np.empty((3, 3)), np.empty(6), np.empty(3), np.empty(3)
+    x, A, w, qa, qb, sc = np.empty(3), np.empty((3, 3)), np.empty(6), np.empty(3), np.empty(3), np.empty(SCRATCH)
     stack[0, 0], stack[0, 1], top = ka, ib, 1
     while top:
         top -= 1
         a, b = stack[top, 0], stack[top, 1]
-        if _gap(R, t, c, r, a, b, x) > best:
+        if _gap(R, t, c, r, bc, bA, bh, a, b, best, x, sc) > best:
             continue
-        la, lb = left[a] < 0, left[b] < 0
-        if la and lb:
-            _leaf_k(P, lo, R, t, a, A, x)
-            d = tri_dist(A, P[lo[b] : hi[b]], qa, qb, w)
-            if d < best or (not found and d <= best):
-                best, found = d, True
-                pa[:] = qa
-                pb[:] = qb
-                if early or d <= 0.0:
-                    return best
+        if left[a] >= 0 or left[b] >= 0:
+            top = _push_near(left, right, R, t, c, r, bc, bA, bh, a, b, best, stack, top, x, sc)
             continue
-        split_a = lb or (not la and r[a] >= r[b])
-        n0, n1 = (left[a], right[a]) if split_a else (left[b], right[b])
-        if split_a:
-            g0, g1 = _gap(R, t, c, r, n0, b, x), _gap(R, t, c, r, n1, b, x)
-        else:
-            g0, g1 = _gap(R, t, c, r, a, n0, x), _gap(R, t, c, r, a, n1, x)
-        if g0 > g1:  # the nearer is popped first
-            n0, n1, g0, g1 = n1, n0, g1, g0
-        for n, g in ((n1, g1), (n0, g0)):
-            if g <= best:
-                if split_a:
-                    stack[top, 0], stack[top, 1] = n, b
-                else:
-                    stack[top, 0], stack[top, 1] = a, n
-                top += 1
+        _leaf_k(P, lo, R, t, a, A, x)
+        d = tri_dist(A, P[lo[b] : hi[b]], qa, qb, w)
+        if d < best or (not found and d <= best):
+            best, found = d, True
+            pa[:] = qa
+            pb[:] = qb
+            if early or d <= 0.0:
+                return best
     return best if found else math.inf
 
 
 @njit()
-def touching(P, lo, hi, left, right, c, r, ka, ib, R, t, eps, out):
+def touching(P, lo, hi, left, right, c, r, bc, bA, bh, ka, ib, R, t, eps, out):
     """Every pair of triangles (k's, i's) within eps -> how many; the first len(out) as the corner offsets of their leaves (out[n] = (k's
     lo, i's lo), in tree order). More than len(out): asked again with room for the count."""
     n = 0
     stack = np.empty((STACK, 2), np.int64)
-    x, A, w, qa, qb = np.empty(3), np.empty((3, 3)), np.empty(6), np.empty(3), np.empty(3)
+    x, A, w, qa, qb, sc = np.empty(3), np.empty((3, 3)), np.empty(6), np.empty(3), np.empty(3), np.empty(SCRATCH)
     stack[0, 0], stack[0, 1], top = ka, ib, 1
     while top:
         top -= 1
         a, b = stack[top, 0], stack[top, 1]
-        if _gap(R, t, c, r, a, b, x) > eps:
+        if _gap(R, t, c, r, bc, bA, bh, a, b, eps, x, sc) > eps:
             continue
         la, lb = left[a] < 0, left[b] < 0
         if la and lb:

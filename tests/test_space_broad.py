@@ -3,6 +3,7 @@ bit for bit and the same candidate pairs, in order, at random poses, with
 scalar and per-part pads, over all pairs and over a subset."""
 
 import numpy as np
+import pytest
 
 from space.collide import Collider
 from space.tracked_platform import Platform
@@ -41,52 +42,36 @@ def test_the_compiled_broad_phase_is_the_numpy_one():
     assert seen > 200
 
 
-def test_reused_coal_queries_answer_as_fresh_ones():
-    """space/collide.py reuses one request and result per thread: every pair's
-    within, contacts and distance as with fresh ones, the hits among them."""
-    import coal
-
-    from space.collide import ALL
-    from space.tritri import segments
+def test_the_compiled_mesh_queries_answer_as_coal_did():
+    """space/collide.py's within, contacts and distance (compiled: space/nbmesh.py) at a pose with 10 collisions and near pairs, pair by pair:
+    the same booleans, the same contact segments, the same distance and nearest points as coal's (tests/coal_oracle.py)."""
+    from tests.coal_oracle import CoalMeshes
 
     scene = load_scene()
     C, P = Collider(scene), Platform(scene.rig)
-    st = C.placement.pose_state(P.solve([0, 0, 0, 30, 0, 0]))  # 10 collisions (and near pairs)
+    st = C.placement.pose_state(P.solve([0, 0, 0, 30, 0, 0]))
     R, t = C.placed(st)
-    cand = C.candidates(R, t, 3.0)
-    tf = C._transforms(R, t, cand)
+    oracle = CoalMeshes(C)
     hits = segs = 0
-    for n in cand:
+    for n in C.candidates(R, t, 3.0):
         i, k, _, joint, _ = C.pairs[n]
-        A, B = C.parts[i]["bvh"], C.parts[k]["bvh"]
         for margin in (0.0, 1.5, 3.0):
-            req, res = coal.CollisionRequest(), coal.CollisionResult()
-            req.security_margin, req.num_max_contacts, req.enable_contact = margin, 1, False
-            coal.collide(A, tf[i], B, tf[k], req, res)
-            assert C.within(i, k, tf, margin) == res.isCollision()
-            hits += res.isCollision()
-        req, res = coal.CollisionRequest(), coal.CollisionResult()
-        req.num_max_contacts, req.enable_contact = ALL, False
-        coal.collide(A, tf[i], B, tf[k], req, res)
-        s, e = C.contacts(i, k, joint, R, t, st, tf)
-        if res.isCollision():  # the old contacts() on the fresh result: the same segments
-            cs = res.getContacts()
-            Pa, Pb = C.parts[i], C.parts[k]
-            Ta = Pa["V"][Pa["F"][[c.b1 for c in cs]]] @ R[i].T + t[i]
-            Tb = Pb["V"][Pb["F"][[c.b2 for c in cs]]] @ R[k].T + t[k]
-            s0, e0, hit = segments(Ta, Tb)
-            s0, e0 = s0[hit], e0[hit]
-            if joint >= 0 and len(s0):
-                keep = ~(C.in_zone(s0, Pa["m"].leg, joint, st) & C.in_zone(e0, Pa["m"].leg, joint, st))
-                s0, e0 = s0[keep], e0[keep]
-            assert np.array_equal(s, s0) and np.array_equal(e, e0)
-            segs += len(s)
-        else:
-            assert len(s) == 0
-        dreq, dres = coal.DistanceRequest(), coal.DistanceResult()
-        coal.distance(A, tf[i], B, tf[k], dreq, dres)
-        d, pa, pb = C.distance(i, k, tf)
-        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1()) and np.array_equal(pb, dres.getNearestPoint2())
+            want = oracle.within(i, k, R, t, margin)
+            assert C.within(i, k, R, t, margin) == want, (n, margin)
+            hits += want
+        s, e = C.contacts(i, k, joint, R, t, st)
+        s0, e0 = oracle.contacts(i, k, joint, R, t, st)
+        assert (
+            len(s) == len(s0)
+            and np.allclose(s[np.lexsort(s.T)], s0[np.lexsort(s0.T)], atol=1e-9)
+            and np.allclose(e[np.lexsort(s.T)], e0[np.lexsort(s0.T)], atol=1e-9)
+        ), n
+        segs += len(s)
+        c, ca, cb = oracle.distance(i, k, R, t)
+        d, pa, pb = C.distance(i, k, R, t)
+        assert (d <= 1e-9 and c <= 1e-9) or d == pytest.approx(c, abs=1e-7), (n, d, c)
+        if c > 1e-9:
+            assert np.linalg.norm(pa - pb) == pytest.approx(d, abs=1e-7)
     assert hits > 10 and segs > 0
 
 

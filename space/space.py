@@ -76,7 +76,7 @@ def run[T](g: Generator[object, None, T]) -> T:
 
 
 class Space:
-    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None):
+    def __init__(self, rig, collider=None, limits=None, margin: float = CLEAR, step=None, err=None, prober: Probe | None = None):
         if err and limits is None:
             raise ValueError("Space: the operational error needs the joint tables (limits)")
         self.rig, self.collider, self.limits, self.margin, self.err = rig, collider, limits, margin, err
@@ -84,9 +84,9 @@ class Space:
         self.partners = bool(limits is not None and limits.partners and limits.margin == margin)
         self.prober: Probe | None = None
         if collider is not None:  # every moving part's bounding sphere (CAD)
-            from .probe import Probe  # lazy: coal (the collision library; a kinematic Space never loads it)
+            from .probe import Probe  # lazy: the collision side (a kinematic Space never loads it)
 
-            prober = self.prober = Probe.of(collider)
+            prober = self.prober = prober or Probe.of(collider)
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]
             self._c, self._r = prober.c_whole[moving], prober.r_whole[moving]
@@ -95,6 +95,14 @@ class Space:
 
     def platform(self) -> Platform:
         return Platform(self.rig)
+
+    def lane(self) -> Space:
+        """This space for a thread of its own: the same rig, collider, tables and error, a probe of its own memory and scratch
+        (space/probe.py Probe.lane). Queries on one lane are one thread's at a time (the caller's lock); two lanes' run at once."""
+        from .probe import Probe  # lazy: the collision side
+
+        assert self.collider is not None
+        return Space(self.rig, self.collider, self.limits, self.margin, self.step, self.err, prober=Probe.of(self.collider).lane())
 
     def moved(self, st0, st1) -> float:
         """Most any part moves from one placement state to another (mm, a bound)."""

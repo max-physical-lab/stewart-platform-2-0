@@ -134,7 +134,7 @@ def test_the_answer_does_not_depend_on_the_threads(safety, monkeypatch, threads)
 
 def test_no_block_shares_a_written_array_with_the_engine_or_another_block(safety):
     """The compiled loops write the certificate tables' search stack and the hull graphs' seen/stack/stamp: two threads on one array crashed the process."""
-    b = walkbatch.Batch.of(safety.mover.srv.space)
+    b = walkbatch.Batch.of(safety.mover.sp)
     assert b is not None
     (c1, g1), (c2, g2) = b.scratch(), b.scratch()
     written = [*b.certs[-4:], b.graph.seen, b.graph.stack, b.graph.stamp]
@@ -224,7 +224,7 @@ class _Chain:
 
 @pytest.mark.parametrize(("scale", "seed"), [(1.0, 1), (1.6, 2), (2.2, 3)])
 def test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes(safety, scale, seed):
-    chain = _Chain(safety.mover.srv.space, _edge_chain(safety.mover.srv.space, 700, scale, seed))
+    chain = _Chain(safety.mover.sp, _edge_chain(safety.mover.sp, 700, scale, seed))
     flagged, stops = chain.flagged(), chain.stops()
     assert set(stops) <= flagged, "a pose check stops that the batch passes"
     assert flagged == set(stops), "the batch flags a pose check passes (allowed, but then the exact-judgement claim is moot here)"
@@ -245,7 +245,7 @@ def test_a_disagreement_found_on_the_way_out_falls_back_to_the_one_pose_walk(saf
 def _walk(safety, poses) -> tuple[walkcover.Walk, int | None]:
     mover = safety.mover
     mover.reset()
-    w = walkcover.Walk(mover.srv.space, mover.P, np.asarray(poses, float), lambda: False, None)
+    w = walkcover.Walk(mover.sp, mover.P, np.asarray(poses, float), lambda: False, None)
     return w, w.run()
 
 
@@ -408,7 +408,7 @@ def test_an_exception_in_a_walk_thread_propagates_and_never_passes_the_block(saf
     mover = safety.mover
     poses = _line([0, 0, -90, 0, 0, 0], 3000)  # far from the wall the large balls cover it, nearer the small ones, at the wall its ticks are asked alone
     _batched(mover, poses[:300])  # (the kernels loaded, and every batch's first block with them: later blocks go to the threads)
-    w = walkcover.Walk(mover.srv.space, mover.P, np.asarray(poses, float), lambda: False, None)
+    w = walkcover.Walk(mover.sp, mover.P, np.asarray(poses, float), lambda: False, None)
     target, real, seen = w.batches[level], walkbatch.Batch.flags, []
 
     def flags(self, *a):

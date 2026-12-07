@@ -1,5 +1,5 @@
 """The machine's motion space for the host (host/safety/guard.py), the plant and
-the tests: space/ in this process (exact-mesh collision on coal, the IK
+the tests: space/ in this process (exact-mesh collision on the compiled triangle trees, the IK
 and joint tables, the operational error ball), a platform per Space.
 
 One engine per process holds the scene, the collider and the joint tables
@@ -7,12 +7,12 @@ One engine per process holds the scene, the collider and the joint tables
 changed — `npm run space` since — gets a new one; an existing Space keeps
 its engine: callers compare signatures); each Space is a platform of
 its own on it, starting at zero (pose 0) and carrying its IK branch, so
-every query walks on from where the last one left it. Queries on one engine
-are serialized. Its probe's memory is shared by every Space on it and only
-skips work: a verdict is a function of the pose (or chord) and the
-operational error alone (space/probe.py; tests/test_space_history.py), so
-no query depends on what was asked before. Parallel walks take a process
-each (control/envelope.py): coal holds the GIL.
+every query walks on from where the last one left it, and a lane of the engine (its probe's memory and
+scratch: space/space.py lane) and a lock. Queries on one Space are serialized; two Spaces' run at once, on threads of
+this process: the kernels hold no GIL (space/nbjit.py), so the stream's wall, a planner's walk and a Go
+share the one collider, its trees and its tables (the hub's one copy). The probe's memory only skips work: a verdict is a function of
+the pose (or chord) and the operational error alone (space/probe.py; tests/test_space_history.py), so
+no query depends on what was asked before, or on which lane asked it.
 
     s = Space()
     w = s.segment([0, -60, 0, 0, 0, 0])   # Walk(pose≈[0, -43.0, …], u≈0.72, stop={…, 'text': …})
@@ -176,7 +176,9 @@ class Space:
 
     def __init__(self, srv: SpaceState | None = None):
         self.srv = srv or server()
-        self.P: Platform | None = self.srv.space.platform()
+        self.sp = self.srv.space.lane()  # this Space's own probe memory and scratch over the engine's one collider: its queries run beside any other Space's
+        self.lock = threading.Lock()  # one thread at a time on this Space (its platform and probe)
+        self.P: Platform | None = self.sp.platform()
         self.signature, self.margin, self.err = self.srv.signature, self.srv.margin, self.srv.err
 
     def close(self) -> None:
@@ -190,7 +192,7 @@ class Space:
 
     def reset(self) -> None:
         """Back to zero (pose 0)."""
-        with self.srv.lock:
+        with self.lock:
             self._platform().reset()
 
     def check(self, pose: ArrayLike, meshes: Meshes = True) -> Stop | None:
@@ -198,8 +200,8 @@ class Space:
         meshes: False = the kinematic constraints only; FAST = the meshes by
         their bounds alone (space/project.py: the Stream gate's wall)."""
         pose, P = _pose(pose), self._platform()
-        with self.srv.lock:
-            return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
+        with self.lock:
+            return _stop(self.sp.check(P, pose, meshes=meshes)["stop"])
 
     def first_stop(
         self,
@@ -218,23 +220,23 @@ class Space:
         whose own e-check fails from loose bounds may pass inside a covering ball, and the 2e and 4e balls are audited (space/climbaudit.py),
         not proven. The loop below answers a short walk, one the batch declines, or one it disagreed on (the walk's exit check)."""
         rows = np.asarray(poses, float)
-        with self.srv.lock:
+        with self.lock:
             P = self._platform()
             if start is not None:
                 P.restore(start)
             if meshes == FAST and rows.ndim == 2 and rows.shape[1] == 6 and len(rows) >= MIN_POSES and np.isfinite(rows).all():
-                batch = Batch.of(self.srv.space)
+                batch = Batch.of(self.sp)
                 if batch is not None:
                     s0 = P.save()
                     try:
-                        return CoverWalk(self.srv.space, P, rows, cancelled, progress).run()
+                        return CoverWalk(self.sp, P, rows, cancelled, progress).run()
                     except Disagrees as e:
                         warnings.warn(f"the batched walk disagreed with check ({e}): walked pose by pose", RuntimeWarning, stacklevel=2)
                         P.restore(s0)
             for i, pose in enumerate(rows):
                 if progress is not None:
                     progress(i / len(rows))
-                if cancelled() or self.srv.space.check(P, _pose(pose), meshes=meshes)["stop"] is not None:
+                if cancelled() or self.sp.check(P, _pose(pose), meshes=meshes)["stop"] is not None:
                     return i
         return None
 
@@ -249,11 +251,11 @@ class Space:
         [{leg, joint, past deg}] past their swept range}; or {'reach': legs}
         when it does not close (the platform stays). The platform moves there."""
         pose, P = _pose(pose), self._platform()
-        sp = self.srv.space
+        sp = self.sp
         coll, limits = sp.collider, sp.limits
         if coll is None or limits is None:  # SpaceState builds the full space
             raise RuntimeError("the space is not built: no collider or limits")
-        with self.srv.lock:
+        with self.lock:
             r = P.solve(pose)  # transactional: on failure P stays
             if not r.ok:
                 return {"reach": [i for i, ok in enumerate(r.legs_ok) if not ok]}
@@ -270,8 +272,8 @@ class Space:
         meshes: False = the kinematic constraints only (IK, joint tables);
         FAST = the fast wall's walk (space/project.py)."""
         to, P = _pose(to), self._platform()
-        with self.srv.lock:
-            r = self.srv.space.segment(P, to, meshes=meshes)
+        with self.lock:
+            r = self.sp.segment(P, to, meshes=meshes)
         return Walk(np.array(r["pose"], float), float(r["u"]), _stop(r["stop"]))
 
     def certify_path(self, poses, meshes: Meshes = True) -> PathWalk:
@@ -282,8 +284,8 @@ class Space:
         if not len(rows):
             raise ValueError("certify_path: no poses")
         rows, P = [_pose(p) for p in rows], self._platform()
-        with self.srv.lock:
-            r = self.srv.space.certify(P, rows, meshes)
+        with self.lock:
+            r = self.sp.certify(P, rows, meshes)
         return PathWalk(np.array(r["pose"], float), int(r["index"]), float(r["u"]), _stop(r["stop"]))
 
     def slice(self, axis: int, sign: int) -> dict[str, Bound]:
@@ -293,14 +295,14 @@ class Space:
         if axis not in range(6) or sign not in (-1, 1):
             raise ValueError(f"axis 0..5 and sign ±1, got {axis}, {sign}")
         P, out = self._platform(), {}
-        with self.srv.lock:
-            for y in self.srv.space.slice(P, axis, sign):
+        with self.lock:
+            for y in self.sp.slice(P, axis, sign):
                 if "value" in y:
                     out[y["pass"]] = {"value": y["value"], "stop": _stop(y["stop"])}
         return out
 
     def pose(self) -> NDArray[np.float64]:
-        with self.srv.lock:
+        with self.lock:
             return self._platform().last()
 
     def nominal(self, pose: Iterable[float]) -> bool:
@@ -308,10 +310,10 @@ class Space:
         parts come closer than the margin (the meshes). No operational error ball: that is `check`'s, for where a command may go."""
         from space.stops import kinematic  # the engine's process only
 
-        sp = self.srv.space
+        sp = self.sp
         if sp.collider is None:  # SpaceState builds the full space
             raise RuntimeError("the space is not built: no collider")
-        with self.srv.lock:
+        with self.lock:
             P = self._platform()
             P.reset()
             k = kinematic(P, [float(x) for x in pose], sp.limits, sp.partners, None)
@@ -322,7 +324,7 @@ class Space:
 
     def crank_deg(self) -> NDArray[np.float64]:
         """Crank angles (space/legkin.py q[0], deg) at the current pose."""
-        with self.srv.lock:
+        with self.lock:
             return np.degrees(self._platform().last_q()[:, 0])
 
 

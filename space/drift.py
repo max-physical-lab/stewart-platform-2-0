@@ -27,17 +27,17 @@ Spheres and hulls are in CAD coordinates; transforms are (R, t).
 
 from __future__ import annotations
 
-from typing import cast
+import copy
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy.spatial import ConvexHull, QhullError
 
-from source.arrays import shared
 from source.jitcache import fresh
 
 from . import nbgeom as nb
 from . import nbtree
+from .bvh import trees
 from .ik import njit
 from .nbclimb import Graph
 from .nbfall import NS
@@ -100,12 +100,6 @@ def _gather(R0, t0, R, t, slot, outR, outt):
                     outR[n, p, a, b] = R0[s, a, b] if n == 0 else R[n - 1, s, a, b]
 
 
-def trees(kind: str, meshes: list) -> Packed:
-    """The parts' triangle trees, packed (nbtree.pack): ~200 MB a hub's main, wall gate and planner would each build in ~3 s, built
-    once per machine and meshes, and mapped read-only (source/arrays.py; every kernel only reads them)."""
-    return cast(Packed, shared(kind, __file__, [a for m in meshes for a in m], lambda: nbtree.pack([nbtree.build(V, F) for V, F in meshes])))
-
-
 class Drift:
     def __init__(self, collider):
         self.C, self.parts = collider, collider.parts
@@ -121,7 +115,7 @@ class Drift:
         hulls = [hull_points(p["V"]) for p in self.parts]
         self.H = np.ascontiguousarray(np.concatenate(hulls))
         self.off = np.concatenate([[0], np.cumsum([len(h) for h in hulls])])
-        self.T = trees("drift-trees", [(p["V"], p["F"]) for p in self.parts])
+        self.T: nbtree.Packed = collider.T  # the collision meshes' trees: the collider's (one mapped copy)
         self.nodes = np.diff(np.append(self.T[7], len(self.T[1])))  # each part's tree's node count
         # the probe's first pass (space/nbprobe.py first) on each part's certificate, eps from its mesh: the hulls
         # and trees of fewer triangles, any bound they give less eps[i] + eps[k] still one on the meshes
@@ -138,6 +132,13 @@ class Drift:
             [(-1, 0) if s < 2 else ((s - 2) // 6, (s - 2) % 6) for s in collider.slot]
         )  # (leg, body crank … mount), or (−1, ·): the frame, the plate
         self.group = np.unique(collider.slot, return_inverse=True)[1].ravel()  # a slot's parts: one placement, one ratio
+
+    def lane(self) -> Drift:
+        """The same certificates for a thread of its own: what `at_ball` sets (the ball's states, pads, ratios) is its own, and so is the hull
+        graphs' scratch; every array the certificates read is shared."""
+        d = copy.copy(self)
+        d.cgraph = self.cgraph.lane()
+        return d
 
     def at_ball(self, st, R, t, ratio, rigid):
         """The ball around state st, its other states as slot arrays (R B×slots×3×3, t B×slots×3:

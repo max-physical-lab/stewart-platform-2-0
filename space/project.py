@@ -119,7 +119,9 @@ def ladder(sp) -> list:
         from .space import Space
 
         e, rho = sp.err["e"], sp.err["rho"]
-        sp._ladder = [sp] + [Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}) for j in range(1, LADDER + 1)]
+        sp._ladder = [sp] + [
+            Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}, prober=sp.prober) for j in range(1, LADDER + 1)
+        ]
     return sp._ladder
 
 

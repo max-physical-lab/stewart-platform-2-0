@@ -37,7 +37,8 @@ from source.closure import code_fingerprint, imports
 # host/emu/applib.py's bindings; a delivery run sends no FAN and its link answers none, and the core's fan_sync is a no-op at duty 0: VERSION kept, the delivery table
 # regenerated with the new firmware term. (origin/main b88a20a81 already fails this pin at 3346a933fff7defe, before this change: another change's, not pinned here.)
 # 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept. Also, by their own commits' words, no delivery run reads: plant/loads.py without the base-acceleration machinery no host verb drives (5837d2701), the plants' cycles collected (3d7c19e60), host/safety/accel.py and the evals' accessors (c9cf459e5, a8c20289d), twin/tessellation.py (#410): not re-measured here.
-PIN = (1, "2064851423b128c1")
+# 12-07: the runtime's mesh queries are compiled instead of coal's (space/nbmesh.py, nbobb.py, collide.py), same verdicts on 100 000 seeded poses; a delivery run asks no collider: VERSION kept
+PIN = (1, "a387fc57e99d4bec")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

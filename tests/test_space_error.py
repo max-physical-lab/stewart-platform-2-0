@@ -5,7 +5,6 @@ parts close in over the ball by at most their bound; the slab along the
 closest points bounds the distance at every state of the ball. Needs the
 built assets (`npm run assets`)."""
 
-import coal
 import numpy as np
 import pytest
 
@@ -52,7 +51,7 @@ def closest(C, st, i, k):
     """Mesh distance of parts i and k at a placement state, and the unit vector
     from i's closest point to k's in i's CAD frame (None at a contact)."""
     R, t = C.placed(st)
-    d, pa, pb = C.distance(i, k, {i: coal.Transform3s(R[i], t[i]), k: coal.Transform3s(R[k], t[k])})
+    d, pa, pb = C.distance(i, k, R, t)
     v = pb - pa
     return d, (R[i].T @ (v / np.linalg.norm(v)) if d > 0 and np.linalg.norm(v) > 1e-9 else None)
 

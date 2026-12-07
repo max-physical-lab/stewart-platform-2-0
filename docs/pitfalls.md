@@ -79,7 +79,10 @@
 - **距離查詢只能在 margin 上做**：`maxThreshold` 放到 5–10 mm，每個姿態要 0.3–6 s（近處的面都要比）。所以動作空間不拿「離最近零件多遠」當步長，而是布林查詢 `minThreshold = maxThreshold = margin`（找到第一個低於 margin 的點就停），步長由零件包圍球的位移界定（`space/probe.py`）。精確距離在近平行的面上尤其貴：4k 面的跨腿夾板 12–18 ms／次、同腿 `plate_lower` × 夾板 ~100 ms／次（要證明 3.5 mm 內沒有點）。要的是**下界**時用凸包 slab（`space/drift.py`：沿一個固定在零件上的方向，兩件凸包支撐之差，任何擺位都 ≤ 距離，µs 級；方向取最近點或 Gilbert 算的凸包最近方向）：操作誤差的切片因此從 20–120 s 降到 4–8 s，每條只剩 5–7 次精確距離。
 
 <a id="obb-bvh"></a>
-- **對齊座標軸的 BVH 包圍盒，零件歪著放就會失效**：斜放的細長面包圍盒遠大於面本身（連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間），CAD 座標裡歪著的平行面剪不掉（fork 在頂板下 2.0 mm，佔 37 ms 中的 20 ms）。舊 JS 版（three-mesh-bvh）為此把每個零件轉到自己的座標再切開長斜面；`space/bvh.py` 用 coal 的有向盒（`BVHModelOBBRSS`），沒有這個問題——換 BVH 類型前先想到這條。效能問題先逐對量測（`space/collide.py` `check` 的 `subset`），不要用猜的。
+- **對齊座標軸的 BVH 包圍盒，零件歪著放就會失效**：斜放的細長面包圍盒遠大於面本身（連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間），CAD 座標裡歪著的平行面剪不掉（fork 在頂板下 2.0 mm，佔 37 ms 中的 20 ms）。舊 JS 版（three-mesh-bvh）為此把每個零件轉到自己的座標再切開長斜面；`space/nbtree.py` 的球樹在各零件自己的座標切成單一三角形，旋轉不變，沒有這個問題（舊的 coal 有向盒 `BVHModelOBBRSS` 同理，2026-12-07 已移出執行期）——換樹類型前先想到這條。效能問題先逐對量測（`space/collide.py` `check` 的 `subset`），不要用猜的。
+
+<a id="sphere-tree-loose"></a>
+- **執行期的精確網格查詢（`space/nbmesh.py`）只用球樹會慢三個數量級，要有向盒（`space/nbobb.py`）**：球樹（`space/nbtree.py`，一個三角形一葉）圍細長三角形的球半徑可達數十 mm，與貼近的零件（夾具對頂板 1.56 mm 的 margin）處處相交，剪不掉：一對 1.5 s、一個姿態 2.9 s（coal 的有向盒 10 µs）。節點另配有向盒（三角形角點的主軸、各軸伸展），一對節點用 15 條分離軸的最大間隙剪（任一單位軸上的間隙是距離的下界）：同一姿態 36 µs／次 within、0.2 ms／次 distance，400 姿態 15.7 s（coal 版 19.7 s）。誤差只在樹的節點界：葉上的三角形對三角形距離是精確的（`nbmesh.tri_dist`），所以與 coal 的判定逐位一致（`tests/test_nbmesh.py`、`tools/colliderproof.py`）。
 
 <a id="penetration-depth"></a>
 - **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/depth.py`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 15–100 ms。**它只在淺時單調**：到對方表面的距離最多半個薄件厚度，壓過去反而變小（clamp_a × end_plate_a：z −26 2.33 mm、−36 1.16 mm），沒有頂點在裡面的面交叉讀 0（motor_block × rod：z −30 起）——拿來當棘輪時一定要另有上界（`host/safety/wayout.py` 的 SEPARATE）。
@@ -97,7 +100,7 @@
 ## numba 與位元重現
 
 <a id="numba-kernel"></a>
-- **numba 核心不准用 `@`、不准在迴圈裡配置小陣列**：3×3 的 `@` 走 BLAS（~0.5 µs），小陣列 ~50 ns 一個；一隻腿的 IK 原本 15 µs，改成 tuple 向量與預配 scratch 後 1.8 µs（`space/ik.py`）。coal 的查詢不釋放 GIL：平行走路要用行程（`control/envelope.py`、`space/pipeline.py`），執行緒沒用。numba 的磁碟快取只比對函式自己的檔：內聯別檔的核心（`nbtree` → `nbgeom` → `nbfall.rest`）在常駐 checkout 會繼續跑舊碼，所以每個核心模組在第一個核心前呼叫 `source/jitcache.py` 的 `fresh(__file__)`，快取鍵含它整個 import 閉包的雜湊（`tests/test_jitcache_guard.py` 守住每個 `cache=True` 的模組都有呼叫）。鍵是**這個行程實際編譯的原始碼**（`source/imported.py` 在 import 時記下 bytes），不是磁碟現況：共享 checkout 在行程跑到一半被合併時，舊碼編出的核心不能存進新碼的鍵。快取放 `~/.cache/sp2-numba/<工具鏈>/<模組>/<鍵>/`（`source/jitdir.py`），所有 worktree 共用（新 worktree 第一次 reach 115 s → 17 s）；工具鏈含 numba/llvmlite/numpy/Python 版本與所有 `NUMBA_*` 設定；`uv run python -m source.jitdir gc [天]` 清久未載入的。核心模組的閉包在 import 時不准讀檔或環境變數（numba 會把全域凍進核心，共享快取就把一份資產帶到別的 worktree；guard 同檔）。
+- **numba 核心不准用 `@`、不准在迴圈裡配置小陣列**：3×3 的 `@` 走 BLAS（~0.5 µs），小陣列 ~50 ns 一個；一隻腿的 IK 原本 15 µs，改成 tuple 向量與預配 scratch 後 1.8 µs（`space/ik.py`）。執行期的網格查詢（`space/nbmesh.py`）是 numba 核心、不占 GIL，所以牆與規劃走主行程的執行緒；離線平行走路（`control/envelope.py`、`space/pipeline.py`）仍用行程（離線的 clearance 建置才用 coal，它不釋放 GIL）。numba 的磁碟快取只比對函式自己的檔：內聯別檔的核心（`nbtree` → `nbgeom` → `nbfall.rest`）在常駐 checkout 會繼續跑舊碼，所以每個核心模組在第一個核心前呼叫 `source/jitcache.py` 的 `fresh(__file__)`，快取鍵含它整個 import 閉包的雜湊（`tests/test_jitcache_guard.py` 守住每個 `cache=True` 的模組都有呼叫）。鍵是**這個行程實際編譯的原始碼**（`source/imported.py` 在 import 時記下 bytes），不是磁碟現況：共享 checkout 在行程跑到一半被合併時，舊碼編出的核心不能存進新碼的鍵。快取放 `~/.cache/sp2-numba/<工具鏈>/<模組>/<鍵>/`（`source/jitdir.py`），所有 worktree 共用（新 worktree 第一次 reach 115 s → 17 s）；工具鏈含 numba/llvmlite/numpy/Python 版本與所有 `NUMBA_*` 設定；`uv run python -m source.jitdir gc [天]` 清久未載入的。核心模組的閉包在 import 時不准讀檔或環境變數（numba 會把全域凍進核心，共享快取就把一份資產帶到別的 worktree；guard 同檔）。
 
 <a id="numba-assoc"></a>
 - **把 Python 的判定鏈改寫成 numba 時，連加法的結合都要照抄**：`b + pi + pk`（= (b + pi) + pk）和 `b + (pi + pk)` 差一個 ulp，曾讓 `nbscreen.screen` 少清一對 Python 鏈清得掉的（review of 1d7a645）。numpy 的 stacked matmul／einsum 與 2-D 的逐位元相同，numba 的純量和不同：要保位元就照用 numpy，或照抄同序的純量和（`tests/test_space_ball.py`、`test_space_screen.py` 守住）。numba 裡 strided 3×3 slice 的賦值比純量迴圈慢 ~4 倍（`Drift.at_ball`）。`space.bench` 的姿態檔依簽章（含 SEARCH）重生：SEARCH 一改，a 系列的輸入就跟著變，前後比較要用同一份 design/out/bench_poses.json。
@@ -169,7 +172,7 @@
 ## 實機主機（tick、卡死的回收）
 
 <a id="worker-cancel-watermark"></a>
-- **worker 的 cancel 是 id 高水位，不是只取消那一筆**（`host/base/worker.py` `cancel()`＝`max(cancelled, f.id)`，`_serve` 拒絕所有 id ≤ 水位且尚未開始的呼叫）：取消一個呼叫會連帶殺掉排在它前面、還沒開始的 `save_run`（錄製檔遺失）或另一個 script 的 certify；水位升高後，id 較小、仍在跑的呼叫在下個取樣點 `cancelled()` 回 True，`admission.script` 回的是 `bad` 而非例外（假拒絕）。所以 Routine 的 compile（`host/served/realroutines.py`）與 start 共用同一個 worker 卻**永不取消**，compile 傳入永遠 False 的 `cancelled`，被水位拒絕的回 `interrupted`（頁面重送一次）。現行 Stop 取消 Watch 有同樣性質，未改。
+- **worker／planner 的 cancel 是 id 高水位，不是只取消那一筆**（`host/base/worker.py` `cancel()`、`host/safety/planner.py` `Planner.cancel`＝`max(cancel_mark, f.id)`，`_serve` 拒絕所有 id ≤ 水位且尚未開始的呼叫）：取消一個呼叫會連帶殺掉排在它前面、還沒開始的 `save_run`（錄製檔遺失）或另一個 script 的 certify；水位升高後，id 較小、仍在跑的呼叫在下個取樣點 `cancelled()` 回 True，`admission.script` 回的是 `bad` 而非例外（假拒絕）。所以 Routine 的 compile（`host/served/realroutines.py`）與 start 共用同一個 worker 卻**永不取消**，compile 傳入永遠 False 的 `cancelled`，被水位拒絕的回 `interrupted`（頁面重送一次）。現行 Stop 取消 Watch 有同樣性質，未改。
 
 <a id="jump-per-elapsed-tick"></a>
 - **跳變守衛要以「經過的 tick」計，不是「跑過的 tick」**：2026-12-01 REAL 在 felix（load 22–31）上主機今天死了四次，每次都在動作中把機器停住。從 raw link log 解出來：計畫中的 move 內兩個 tick 相隔 22 ms（另一次 47 ms），下一個點就是同一條軌跡上 3.5°（9.3°）之後，被當成「一個 tick 跳 3.5°」（上限 2°）殺掉主機。TARGET 帶時間標籤，G474 依序播，餓死的 tick 送出的是同一條軌跡，不是跳變。`host/served/realrun.py` 改為每經過一個 tick 允許 `JUMP`；同樣的步距只隔一個 tick 仍拒絕（`tests/test_real_jump_guard.py`）。tick 執行緒被餓死本身沒有解決：REAL hub 約 1.2 核、SIM hub＋模擬器約 2.2 核長駐、lane 降級後仍 load 22，tick overruns 3,751／25 分鐘。
