@@ -144,6 +144,30 @@ def test_the_vectorised_script_side_is_the_scalar_one_bit_for_bit(safety):
         assert np.array_equal(qi, q1, equal_nan=True) and np.array_equal(oki, ok1)
 
 
+def test_the_certify_worker_walks_a_long_routine_on_its_pool(safety, monkeypatch):
+    """A certify worker is a daemonic process: it must still be able to start the children (space/walkrun.py), and its answer is the in-process one."""
+    from host.base.worker import Worker
+    from host.routines import compile as routine_compile
+
+    monkeypatch.setenv("SP2_WALK_PROCS", "2")
+    params = {
+        "components": [
+            {"axis": "x", "amp": 6.0, "f0": 0.5, "f1": 3.0, "law": "log", "phase": 0.0},
+            {"axis": "pitch", "amp": 4.0, "f0": 0.7, "f1": 3.0, "law": "log", "phase": 90.0},
+        ],
+        "secs": 3.0,
+        "ramp": 1.0,
+    }
+    w = Worker("host.served.certjobs:Walks", safety.srv.signature)
+    try:
+        got = w.call("routine_compile", "sweep", params, list(HOME), HOST_HZ).result(timeout=300)["check"]
+    finally:
+        w.close()
+    scr = routine_compile.compile_routine("sweep", params).routine.script()
+    assert len(admission.trajectory(scr, np.asarray(HOME, float), HOST_HZ)[1]) >= 1500, "long enough for the worker to use its pool"
+    assert got == admission.script(safety.mover, scr, np.asarray(HOME, float), HOST_HZ, {})
+
+
 @pytest.mark.timing
 def test_the_pool_walks_faster_than_the_caller(safety, pool, monkeypatch):
     monkeypatch.setattr(walkrun, "CHUNK", 128)

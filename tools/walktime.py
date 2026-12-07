@@ -4,7 +4,7 @@
 
 params.json: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --procs: the walk pool's children
 (0: the caller walks, as before the pool; default SP2_WALK_PROCS, else space/walkrun.py procs()). Prints one JSON line: the import and space
-build, the pool's build (the first long walk pays it once per worker), each rep's walk in seconds, the machine's load, and the verdict. The
+build, the pool's build (the first long walk pays it once per worker), each rep's walk in seconds, the walk's CPU seconds (the cost whatever else runs; wall at idle ~ cpu / procs), the machine's load, and the verdict. The
 timing run's rules: a quiet machine, the same load for the runs compared (state it), reps after the first are warm."""
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import os
 import time
 
 import numpy as np
+import psutil
 
 from host.base.rate import HOST_HZ
 from host.routines import compile as routine_compile
@@ -22,6 +23,12 @@ from host.safety import admission
 from host.safety.guard import Safety
 from space.scene import home_pose
 from space.walkrun import WalkPool, procs, settle
+
+
+def cpu_s() -> float:
+    """CPU seconds (user + system) of this process and its children so far: the walk's cost whatever else the machine runs."""
+    me = psutil.Process()
+    return sum(p.cpu_times().user + p.cpu_times().system for p in [me, *me.children(recursive=True)])
 
 
 def main() -> None:
@@ -39,11 +46,12 @@ def main() -> None:
     if pool.usable:
         settle(pool)
     t2 = time.perf_counter()
-    walks, check = [], {}
+    walks, cpus, check = [], [], {}
     for _ in range(args.reps):
-        t = time.perf_counter()
+        c0, t = cpu_s(), time.perf_counter()
         check = admission.script(safety.mover, script, home, HOST_HZ, {}, lambda: False, None, pool)
         walks.append(round(time.perf_counter() - t, 2))
+        cpus.append(round(cpu_s() - c0, 2))
     pool.close()
     print(
         json.dumps(
@@ -54,6 +62,7 @@ def main() -> None:
                 "import_space_s": round(t1 - t0, 1),
                 "pool_build_s": round(t2 - t1, 1),
                 "walk_s": walks,
+                "cpu_s": cpus,
                 "bad": check["bad"] is not None,
                 "k": check["k"],
             }
