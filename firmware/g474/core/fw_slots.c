@@ -255,11 +255,19 @@ bool fw_acquiring_by_partner(const fw_t *f, int j) {
     return f->leg[j].drive == DV_ON && !isfinite(f->leg[j].slot_t) && partner;
 }
 
+/* tim_k % every, the one residue of the tick for every drive. While the count fits 32 bits (it always does in practice) the same value by a
+ * 32-bit divide: on the G474 a 64-bit one is a library call, six of them a tick. The 64-bit divide stays for any other count */
+int64_t fw_tim_residue(int64_t k, int every) {
+    if (k >= 0 && k <= (int64_t)UINT32_MAX && every > 0) return (int64_t)((uint32_t)k % (uint32_t)every);
+    return k % every;
+}
+
 /* the drives whose slot the F5 timer's tick asks for (every n-th tick, or a retry the hardened link owes) */
 static unsigned timer_due(const fw_t *f) {
     unsigned due = 0;
+    int64_t r = fw_tim_residue(f->tim_k, f->every);
     for (int i = 0; i < FW_N; i++)
-        if (f->tim_k % f->every == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
+        if (r == f->slot0[i] || (f->cfg.hardened && f->leg[i].retry)) due |= 1u << i;
     return due;
 }
 

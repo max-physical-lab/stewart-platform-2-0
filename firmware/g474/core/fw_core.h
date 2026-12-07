@@ -175,6 +175,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
 void fw_tx_done(fw_t *f, int bus, double t_end);  /* the port: a frame left the bus (TX complete) */
 void fw_bus_busy(fw_t *f, int bus, double until); /* the port: a drive's frame holds the wire until then */
 void fw_run(fw_t *f, double now);                 /* everything due at `now` (the Python's _events) */
+int64_t fw_tim_residue(int64_t k, int every); /* k % every for the F5 timer's tick (fw_slots.c): the same value, by a 32-bit divide while k fits */
 double fw_next_wake(const fw_t *f);
 void fw_status(const fw_t *f, double now, fw_status_t *s);
 void fw_bus_off(fw_t *f, double now, int bus);    /* the port: FDCAN bus-off, recovery started (fw_buserr.c) */

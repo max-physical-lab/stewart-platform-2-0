@@ -69,7 +69,7 @@ bool fw_tx(fw_t *f, int leg, const fw_frame *fr) {
         return false;
     }
     double start = fw_gt(f->now, b->free) ? f->now : b->free;
-    double dt = (double)fw_can_bits(fr->id, fr->dlc, fr->d) / FW_CAN_RATE;
+    double dt = fw_bits_secs(fw_can_bits(fr->id, fr->dlc, fr->d)); /* (the frame's wire time: the table of fw_canbits.c) */
     b->free = start + dt;
     span(b, b->free - dt, b->free);
     txq_push(b, b->span_n - 1, dt);

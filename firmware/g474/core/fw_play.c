@@ -37,6 +37,29 @@ void fw_play_put(fw_play *p, double local, double tag, const double *q) {
  * parity with the Python is unchanged */
 static double gap(double d) { return d < FW_PLAY_DT ? FW_PLAY_DT : d; }
 
+/* the three frames' segments: the slopes of the first two and the second difference (c). Each is a division (a soft-double one on the G474),
+ * and the curve through three frames and its turn both need them: computed once per evaluation, in the operations' own order, so every
+ * value is the bits the two computed separately (fw_play_at used to divide the same six times) */
+typedef struct {
+    double d01, d12, c;
+} seg3;
+
+static seg3 segments3(const fw_play *p, int i) {
+    double t0 = p->tag[0], q0 = p->q[0][i], t1 = p->tag[1], q1 = p->q[1][i], t2 = p->tag[2], q2 = p->q[2][i];
+    seg3 s;
+    s.d01 = (q1 - q0) / gap(t1 - t0);
+    s.d12 = (q2 - q1) / gap(t2 - t1);
+    s.c = (s.d12 - s.d01) / gap(t2 - t0);
+    return s;
+}
+
+/* the curve through three frames at h: its angle and rate (d12 and c from the segments) */
+static void curve3(const fw_play *p, int i, const seg3 *s, double h, double *q, double *qd) {
+    double t1 = p->tag[1], t2 = p->tag[2], q2 = p->q[2][i];
+    *q = q2 + s->d12 * (h - t2) + s->c * (h - t2) * (h - t1);
+    *qd = s->d12 + s->c * (2 * h - t1 - t2);
+}
+
 void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd) {
     int m = p->count;
     double t2 = p->tag[m - 1], q2 = p->q[m - 1][i];
@@ -52,21 +75,15 @@ void fw_play_curve(const fw_play *p, int i, double h, double *q, double *qd) {
         *qd = v;
         return;
     }
-    double t0 = p->tag[0], q0 = p->q[0][i], t1 = p->tag[1], q1 = p->q[1][i];
-    double d01 = (q1 - q0) / gap(t1 - t0), d12 = (q2 - q1) / gap(t2 - t1);
-    double c = (d12 - d01) / gap(t2 - t0);
-    *q = q2 + d12 * (h - t2) + c * (h - t2) * (h - t1);
-    *qd = d12 + c * (2 * h - t1 - t2);
+    seg3 s = segments3(p, i);
+    curve3(p, i, &s, h, q, qd);
 }
 
 /* the host time past which the curve is not followed: its velocity, linear in h, runs down to zero against the last segment
  * d12 (a decelerating curve turns and would run back past the last frame). A velocity already opposing d12 at t2 (or a
  * stopped last segment) gives t2: hold the last frame. +INFINITY when the velocity never turns */
-static double turn(const fw_play *p, int i) {
-    if (p->count < 3) return INFINITY;
-    double t0 = p->tag[0], t1 = p->tag[1], t2 = p->tag[2];
-    double q0 = p->q[0][i], q1 = p->q[1][i], q2 = p->q[2][i];
-    double d01 = (q1 - q0) / gap(t1 - t0), d12 = (q2 - q1) / gap(t2 - t1), c = (d12 - d01) / gap(t2 - t0);
+static double turn3(const fw_play *p, const seg3 *s) {
+    double t1 = p->tag[1], t2 = p->tag[2], d12 = s->d12, c = s->c;
     if ((d12 + c * (t2 - t1)) * d12 <= 0) return t2;
     if (c * d12 >= 0) return INFINITY;
     return (t1 + t2) / 2 - d12 / (2 * c);
@@ -76,11 +93,16 @@ static double turn(const fw_play *p, int i) {
  * extrapolation at the velocity at t2 + FW_QUAD up to FW_HOLD (the design's bound: FW_HOLD · FW_SLEW) */
 double fw_play_at(const fw_play *p, int i, double local) {
     double h = local - p->off, t2 = p->tag[p->count - 1];
-    double stop = fmin(h, turn(p, i)), q, qd;
+    bool three = p->count == 3;
+    seg3 s = {0.0, 0.0, 0.0};
+    if (three) s = segments3(p, i);
+    double stop = fmin(h, three ? turn3(p, &s) : INFINITY), q, qd;
     if (stop - t2 <= FW_QUAD) {
-        fw_play_curve(p, i, stop, &q, &qd);
+        if (three) curve3(p, i, &s, stop, &q, &qd);
+        else fw_play_curve(p, i, stop, &q, &qd);
         return q;
     }
-    fw_play_curve(p, i, t2 + FW_QUAD, &q, &qd);
+    if (three) curve3(p, i, &s, t2 + FW_QUAD, &q, &qd);
+    else fw_play_curve(p, i, t2 + FW_QUAD, &q, &qd);
     return q + qd * (fmin(stop, t2 + FW_HOLD) - (t2 + FW_QUAD));
 }

@@ -1,5 +1,7 @@
 #include "fw_canbits.h"
 
+#include "fw_cfg.h" /* FW_CAN_RATE */
+
 /* The bits SOF..CRC go through a stuffer (a bit of the opposite level after five alike) and the CRC-15
  * (x^15 + x^14 + x^10 + x^8 + x^7 + x^4 + x^3 + 1) over the same unstuffed bits. Every frame the silicon takes or sends is measured
  * here (about 3000 a second), and a bit at a time it was a tenth of the CPU: so a whole byte goes through two tables. The stuffer is a
@@ -9,6 +11,9 @@
  * the bit-at-a-time definition for every length and a wide spread of ids and data. */
 static uint8_t stuff_t[8][256]; /* [state][byte]: stuff bits added << 3 | state after */
 static uint16_t crc_t[256];
+/* secs_t[n] = n / FW_CAN_RATE, the same division a frame's wire time was (fw_send.c fw_tx, fw_reads.c rx_start), done once per n here: on the
+ * G474 a soft-double divide is ~650 cycles and a frame paid it twice or more. No classic frame is 256 bits long: fw_bits_secs divides for any count past the table */
+static double secs_t[256];
 static int ready;
 
 static unsigned bit_step(unsigned st, unsigned b, unsigned *added) { /* one bit through the stuffer */
@@ -39,7 +44,13 @@ void fw_can_bits_init(void) {
         }
         crc_t[i] = (uint16_t)r;
     }
+    for (unsigned n = 0; n < 256; n++) secs_t[n] = (double)n / FW_CAN_RATE;
     ready = 1;
+}
+
+double fw_bits_secs(unsigned nb) {
+    if (!ready) fw_can_bits_init();
+    return nb < 256 ? secs_t[nb] : (double)nb / FW_CAN_RATE;
 }
 
 typedef struct {

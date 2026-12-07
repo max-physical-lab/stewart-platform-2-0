@@ -231,7 +231,7 @@ static bool is_read_reply(const fw_reply *r) {
 /* the first bit of a frame from drive `leg` that ended at t_end: less its exact length (fw_can_bits, which the port's t_end is
  * the SOF timestamp plus); not a flat stuffing, which is off by up to ~20 us with the payload, the tick lock's whole tolerance */
 static double rx_start(const fw_t *f, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
-    return t_end - (double)fw_can_bits(f->addr[leg], dlc, d) / FW_CAN_RATE;
+    return t_end - fw_bits_secs(fw_can_bits(f->addr[leg], dlc, d));
 }
 
 /* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
