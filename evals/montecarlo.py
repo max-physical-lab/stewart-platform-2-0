@@ -108,6 +108,13 @@ def trial(args) -> dict:
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
+def _crank(ts: list[dict]) -> dict:
+    """The kind's commanded crank as the guard reads it (evals/scenarios.py metrics; a trial recorded before them, or refused, has none): the peak
+    (deg/s²) and the trials with a tick over A_PLAN."""
+    peaks = [t["crank_a_peak"] for t in ts if t.get("crank_a_peak") is not None]
+    return {"crank_a_peak": max(peaks) if peaks else None, "crank_a_over": sum(t.get("crank_a_over", 0) > 0 for t in ts)}
+
+
 def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str = "lagged", opts: dict | None = None) -> dict:
     """The run's report from its trials (all of them): the settling per kind, printed."""
     ok = [t for t in trials if not t["lost"] and t["settle"] is not None]
@@ -122,9 +129,7 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
             "refused": sum(t["refused"] is not None for t in ts),
             "settle_median": float(np.median(st)) if st else None,
             "settle_p90": float(np.percentile(st, 90)) if st else None,
-            # deg/s², the guard's reading (evals/scenarios.py metrics; a trial recorded before it, or refused, has none)
-            "crank_a_peak": max((t["crank_a_peak"] for t in ts if t.get("crank_a_peak") is not None), default=None),
-            "crank_a_over": sum(t.get("crank_a_over", 0) > 0 for t in ts),  # the trials with a tick over A_PLAN
+            **_crank(ts),
         }
         s = summary[kind]
         print(
