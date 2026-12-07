@@ -3,6 +3,8 @@
 slows is slowed by the same k, to the same path in k times the time. A planned path over the crank's room is refused by `move`.
 The served side is pinned by what it answers (its refusal's time, its k), not by the judge it calls."""
 
+from collections import OrderedDict
+
 import numpy as np
 import pytest
 
@@ -56,6 +58,7 @@ class _Walks:
     def __init__(self, safety):
         self.w = certjobs.Walks.__new__(certjobs.Walks)
         self.w.safety = safety
+        self.w.judged = OrderedDict()  # (the walk memory __init__ makes: #419)
 
     def call(self, name, *args, progress=None):
         return _Done(getattr(self.w, name)(_Call(), *args))
@@ -103,7 +106,7 @@ def test_a_script_slowed_on_served_is_slowed_identically_in_process(safety, home
     assert k == got["k"]  # the same k, from the same judge
     assert ran.duration == pytest.approx(script.duration * got["k"], rel=1e-12)  # the same path, in k times the time
     np.testing.assert_allclose(ran.trajectory(1.0), script.trajectory(1.0 / got["k"]))
-    assert speed(ran, home, HOST_HZ)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
+    assert speed(ran, home, HOST_HZ, None)["k"] == pytest.approx(1.0, abs=0.02)  # the slowed script is within the cap
 
 
 class _Move:

@@ -184,6 +184,12 @@ def crank_reads(q: np.ndarray) -> list | None:
     return np.round(q[near], 6).tolist()
 
 
+def _put_reads(doc: dict, run, idx, trim) -> None:
+    """The cranks' reads, rad, trim applied (a playback's `host.q`), into the document's extra when there are any."""
+    if (reads := crank_reads(run.read_q[idx] + trim)) is not None:
+        doc["extra"]["read"] = reads
+
+
 def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
@@ -227,8 +233,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     )
     if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
         doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
-    if (reads := crank_reads(run.read_q[idx] + trim)) is not None:
-        doc["extra"]["read"] = reads  # (the cranks' reads, rad, trim applied: a playback's `host.q`)
+    _put_reads(doc, run, idx, trim)
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

@@ -47,13 +47,17 @@ FINE = 8  # samples per host tick for a script's continuous peaks: the central s
 #   Excite ×0.25 (2026-11-30): 3,961.3 deg/s² at 8, 3,962.7 at 32 (0.04 %), the tick itself 3,916.9 (1.2 % low)
 
 
-def speed(script: Script, home: ArrayLike, rate: float) -> dict[str, float]:
-    """{peak: `script`'s fastest crank (deg/s), cap: the host's ceiling, k: the slow-down to the caps (≥ 1)}.
+def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> dict[str, float]:
+    """{peak: `script`'s fastest crank (deg/s), cap: min(vmax, the host's ceiling) (vmax 0 or None: the ceiling), k: the slow-down to it (≥ 1)}.
     The ceiling is the planner's (host/rules/plan.py `budget` w_max: Dynamics.rpm_max through the drive's ratio): one speed rule for moves and scripts."""
+    if vmax is not None and not 0 <= vmax < math.inf:  # 0: the ceiling; a negative or non-finite cap would certify with no limit
+        raise ValueError(f"speed: vmax must be a finite number >= 0 deg/s (0: the host's ceiling), got {vmax!r}")
+
     from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
     dyn = model_for(rig_of())
-    cap = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
+    ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
+    cap = min(ceiling, vmax or ceiling)
     if not cap > 0:  # k = peak / cap would turn negative, and the max below would hide it as k = 1
         raise ValueError(f"speed: cap {cap!r} deg/s is not positive")
     peak, acc = crank_motion(script, home, rate, dyn.crank_q)

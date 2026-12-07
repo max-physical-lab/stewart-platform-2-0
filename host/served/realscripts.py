@@ -15,9 +15,6 @@ the certified way home first, then the trajectory about home). What a run is hel
 
 from __future__ import annotations
 
-import math
-from collections.abc import Mapping
-from typing import Any
 
 import numpy as np
 
@@ -81,7 +78,7 @@ def certified(walks, loaded: routinerun.Loaded, home, rate: float, rig: dict, wa
         if watch is not None and watch.stopped:
             raise ValueError(f"{label}: not run: a Stop came while it was certified") from None
         raise ValueError(f"{label}: not certified ({type(e).__name__}: {e})") from e
-    if (refused := admission.refusal(label, got)) is not None:
+    if (refused := admission.refusal(label, loaded.params, got)) is not None:
         raise refused
     return (lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
 

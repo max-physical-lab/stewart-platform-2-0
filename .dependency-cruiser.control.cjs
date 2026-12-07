@@ -13,6 +13,7 @@ const SUPPORT = {
   chart: 'drawings: the timeline and the leg bars (chart/legbars.js), shared by Tracking and Compare',
   gate: 'the page\'s one gate and its power vocabulary (gate.js, powerstate.js, bind.js)',
   notice: 'the feedback lines (say, lock, refusal) every window draws with',
+  playback: 'a recording played in place: its frame feed, its bar and its entry (playback/frames.js, bar.js, index.js)',
   proto: 'the command path: the confirmation table, the in-flight store, the command builder',
   state: 'the page\'s shared state and its controllers (pageState, mode and target controllers)',
   window: 'the window contract: defineWindow, the registry, the owner index',

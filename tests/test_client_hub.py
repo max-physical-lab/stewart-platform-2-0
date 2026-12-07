@@ -2,10 +2,12 @@
 unless the command line says so. A fake Client: no server."""
 
 import json
+from typing import cast
 
 import pytest
 
 from host.client import cli
+from host.client.api import Client
 
 
 class Fake:
@@ -133,13 +135,13 @@ class Runner:
 
 def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):
     c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
-    cli._script(c, {"type": "script", "routine": "wobble", "amp": 0.5}, 5.0)  # (no --record: the host stamped the name)
+    cli._script(cast(Client, c), {"type": "script", "routine": "wobble", "amp": 0.5}, 5.0)  # (no --record: the host stamped the name)
     out = capsys.readouterr().out.splitlines()
     assert c.waited == ["wobble-1207120000"] and json.loads(out[-1])["recorded"]["name"] == "wobble-1207120000"
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
-    cli._script(c, {"type": "script", "routine": "wobble"}, 5.0)
+    cli._script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
     done = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert c.waited == [] and done["session_recording"] == "morning" and "recorded" not in done
     c = Runner(None)
-    cli._script(c, {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
+    cli._script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
     assert c.waited == ["mine"]

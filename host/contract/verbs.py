@@ -268,6 +268,11 @@ def message_types() -> set[str]:
     return {v.type for v in rows()}
 
 
+def _data_flag(v: Verb) -> dict:
+    """`data: true` on a data row (the page's gate reads it), nothing on the others."""
+    return {"data": True} if v.data else {}
+
+
 def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
     """hello.verbs: the rows on this kind and rig, as the pages and host.client read them. `bounds` and `defaults` (additive) are the
     numeric args' declared range and pre-fill, by name: the page builds and checks its messages from these, not from its own copy.
@@ -284,7 +289,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             "pausedOk": v.paused_ok,
             "stopNow": v.stop_now,
             "stop": v.stop,
-            **({"data": True} if v.data else {}),
+            **_data_flag(v),
             "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args},
             "summary": v.summary,

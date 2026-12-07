@@ -45,8 +45,8 @@ def _params(name="a", amp=1.0):
 
 
 def test_the_same_table_home_and_rate_is_walked_once_under_any_name(walks):
-    a = walks.w.script_check(CALL, "routine", _params("a"), HOME, 800.0, TABLE)
-    b = walks.w.script_check(CALL, "routine", _params("b"), HOME, 800.0, TABLE.copy())
+    a = walks.w.script_check(CALL, _params("a"), HOME, 800.0, TABLE)
+    b = walks.w.script_check(CALL, _params("b"), HOME, 800.0, TABLE.copy())
     assert a == b and len(walks.walked) == 1
 
 
@@ -62,16 +62,16 @@ def test_the_same_table_home_and_rate_is_walked_once_under_any_name(walks):
     ids=["table", "home", "rate", "ceiling", "dt"],
 )
 def test_anything_the_walk_depends_on_walks_it_again(walks, change):
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
     t, h, r, p = change(TABLE, HOME, 800.0, _params())
-    walks.w.script_check(CALL, "routine", p, h, r, t)
+    walks.w.script_check(CALL, p, h, r, t)
     assert len(walks.walked) == 2
 
 
 def test_a_refused_walk_is_not_remembered(walks):
     walks.verdict["bad"] = (1.0, [0] * 6)
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
     assert len(walks.walked) == 2 and not walks.w.judged
 
 
@@ -81,19 +81,19 @@ def test_the_compile_walk_is_the_first_run_at_amp_1(walks, monkeypatch):
 
     monkeypatch.setattr(routine_compile, "compile_routine", lambda gen, params: SimpleNamespace(routine=Routine(TABLE, 10000), recipe={}, roundtrip=None))
     walks.w.routine_compile(CALL, "g", {}, HOME, 800.0)
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
     assert len(walks.walked) == 1
 
 
 def test_a_rebuilt_served_rig_is_walked_again(walks, monkeypatch):
     """scriptmath.speed reads the drive's ceiling from the served rig at every walk: another rig's bytes are another key (#419 review r1)."""
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
     monkeypatch.setattr(certjobs, "rig_bytes", lambda: b'{"rebuilt": true}')
-    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    walks.w.script_check(CALL, _params(), HOME, 800.0, TABLE)
     assert len(walks.walked) == 2
 
 
 def test_the_worker_keeps_a_bounded_number(walks):
     for k in range(certjobs.JUDGED_KEEP + 3):
-        walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, _table(k + 1))
+        walks.w.script_check(CALL, _params(), HOME, 800.0, _table(k + 1))
     assert len(walks.w.judged) == certjobs.JUDGED_KEEP

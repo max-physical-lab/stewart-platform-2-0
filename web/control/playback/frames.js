@@ -3,7 +3,7 @@
 import { policy } from '../policy.js';
 import { num } from '../ui.js';
 
-export const SCHEMA = 'sp2.playframes/1';
+const SCHEMA = 'sp2.playframes/1';
 export const SPEEDS = policy.playback.speeds;
 
 /** the frames of run `name` on the hub at `origin` ('' = this page's own): the host's document; the host's own words when it refuses (another machine's run, no such run) */
