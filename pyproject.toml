@@ -134,6 +134,7 @@ strict = [
     "host/cranklevel/__init__.py",
     "host/cranklevel/stoptail.py",
     "host/emu/__init__.py",
+    "host/emu/espfan.py",
     "host/jsonlog.py",
     "host/link/__init__.py",
     "host/link/turnjump.py",

@@ -297,7 +297,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "readiness":
         doc = c.readiness(timeout)
         print(json.dumps(doc["modes"][msg["mode"]] if msg.get("mode") else doc))
-    elif kind in ("cal", "calrun", "fw", "esp", "routines", "runs"):  # (they answer: the reply's data is the command's output; fw log: the console text)
+    elif kind in ("cal", "calrun", "fw", "esp", "fan", "routines", "runs"):  # (they answer: the reply's data is the command's output; fw log: the console text)
         _ask(c, msg, timeout)
     else:
         c.command(msg)

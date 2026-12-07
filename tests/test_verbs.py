@@ -64,6 +64,7 @@ DELIBERATE = {
             ("cal", "wiring"),
             ("ladder", "status"),
             ("esp", "lines"),  # the ESP's lines a G474 already passed up: a read (host/machine/realesp.py)
+            ("fan", "get"),  # the fan's state as the ESP answers it: a read (host/machine/fan.py)
             VISION,
             VISION_LIVE,
             VISION_MEASURE,
@@ -77,7 +78,7 @@ DELIBERATE = {
     ),  # the cal reads: free; ladder.status; ranges: every kind's (11-30, host/served/realwall.py); vision (11-30)
     ("drives", "real"): ({"calrun"}, {"record"}),  # stream is every kind's; {type: record} is gone (script's record); calrun: writes drive
     ("with_action", "real"): (
-        {"claim", "readiness", "script", "calrun", "fw", "esp", "cal", "ladder", "rec", "runs", "routines"},
+        {"claim", "readiness", "script", "calrun", "fw", "esp", "fan", "cal", "ladder", "rec", "runs", "routines"},
         {"sim"},
     ),  # legs.* is gone: script.pause/resume, calrun: the crank-level rows; fw: the console; esp: the ESP32-C3; ladder
 }
@@ -127,6 +128,7 @@ def test_derived_policy_equals_previous_except_listed():
         "runs",
         "routines",
         "esp",
+        "fan",
     }  # (no legs type; no rally or return type)
 
 

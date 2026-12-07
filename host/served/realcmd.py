@@ -19,7 +19,7 @@ from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, rangeverb, scriptverb, streamverb
 from host.contract import verbs
 from . import emuadmit
-from host.machine import realmachine
+from host.machine import fan as fanmod, realmachine
 from host.machine.absent import AbsentMachine
 from host.served import realmodes, realmove, realrecord, realroutines, realruns, realscripts, realsessionrec, routinerun
 from host.session import modegate
@@ -102,6 +102,13 @@ def esp(live, page, msg: dict) -> None:
     else:
         got = {"lines": m.esp_lines(int(msg.get("n", 20)))}
     live._out({"type": "esp", "to": page, "id": msg.get("id"), "ok": True, "data": got})
+
+
+def fan(live, page, msg: dict) -> None:
+    """fan.set / fan.get: the cooling fan on the ESP32-C3 (host/machine/fan.py); answered to the asking page with the board's state; a refusal is a ValueError."""
+    m = live.session.machine
+    got = fanmod.set_level(m.esp, float(msg["level"])) if msg.get("action") == "set" else fanmod.get(m.esp)
+    live._out({"type": "fan", "action": msg.get("action"), "to": page, "id": msg.get("id"), "ok": True, "data": got})
 
 
 def ladder(live, page, msg: dict) -> None:
@@ -192,6 +199,7 @@ REAL_HANDLERS = {
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),
     "fw": fw_log,
     "esp": esp,
+    "fan": fan,
     "sim.timescale": emutime.timescale,  # (the emulated machine's: its row is on sim and emu; sim.pause is acted on at admission)
     "sim.preview": emuworld.preview,
     "sim.reset": emureset.reopen,  # a new emulator: power-cycled, or a new ball (host/emu/emureset.py)

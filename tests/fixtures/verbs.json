@@ -442,6 +442,22 @@
   }
  },
  {
+  "verb": "fan.set",
+  "widget": "fan.set",
+  "args": {
+   "level": {
+    "type": "num",
+    "lo": 0.0,
+    "hi": 1.0
+   }
+  }
+ },
+ {
+  "verb": "fan.get",
+  "widget": "fan.get",
+  "args": {}
+ },
+ {
   "verb": "cal.status",
   "widget": "cal-header",
   "args": {}

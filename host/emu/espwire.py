@@ -2,7 +2,7 @@
 same host code as the bench's (host/machine/realesp.py, host/calrun/imuturn.py), through the firmware's own AUX tunnel (fw_aux.c, fw_app.c).
 
 What it says, as the firmware does: `$ESP,<seq>,<up_ms>` at HEARTBEAT_HZ; an answer to each host line (`ping`, `imu`, `imu cfg a g d`,
-`imu N`, `status`, else `? <line>`); and, at the asked rate, `imu ax ay az gx gy gz temp stamp` samples of the plate it rides on. A sample
+`imu N`, `status`, `fan [pm]` (host/emu/espfan.py), else `? <line>`); and, at the asked rate, `imu ax ay az gx gy gz temp stamp` samples of the plate it rides on. A sample
 is the specific force at the IMU's place on the plate (the plate's linear acceleration and the lever arm, in the sensor's axes:
 host/sense/imumount.py sensor_axes, the bench's frame; the lever arm is the build's, host/sense/imumount.py lever) and its rate (the body rate
 at the sample instant, from the attitudes at the last samples), with the MPU-6500's white noise. Not modelled: the sensor's scale, bias and mounting error (the
@@ -16,6 +16,7 @@ import math
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+from host.emu.espfan import EspFan
 from host.sense import imumount as IM
 
 HEARTBEAT_HZ = 50  # the ESP's `$ESP` lines (main.cpp)
@@ -53,6 +54,7 @@ class EspWire:
         self.axes = IM.sensor_axes() if axes is None else axes
         self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
+        self.fan = EspFan()  # the cooling fan's gate (host/emu/espfan.py): a state only, nothing physical in the sim
         self.rx = bytearray()
         self.next_beat = self.next_sample = 0.0
         self.track: list[tuple[float, np.ndarray, Rotation]] = []  # the IMU's place (mm) and the plate's attitude at the last four samples (t s), oldest first
@@ -92,6 +94,8 @@ class EspWire:
         }
         if c in fixed:
             return fixed[c]()
+        if (said := self.fan.line(c, int(self.t * 1000))) is not None:
+            return said
         w = c.split()
         if w[:1] == ["imu"] and all(x.isdigit() for x in w[2 if w[1:2] == ["cfg"] else 1 :]):
             return self._cfg(*(int(x) for x in w[2:])) if w[1:2] == ["cfg"] and len(w) == 5 else self._rate(int(w[1])) if len(w) == 2 else f"? {c[:40]}"
