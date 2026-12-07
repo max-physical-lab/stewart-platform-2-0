@@ -73,24 +73,26 @@ def test_the_crank_bound_is_far_under_the_balls_own(setup):
     assert 3000 < tilt_dd < 5000 and lift > 5 * tilt_dd
 
 
-def _law_worst(setup, bound: bool) -> float:
+def _law_worst(setup, bound: bool, lose: bool = False) -> float:
     """The guard's largest reading of the Balancer's own poses (control/ctlkernel.py step) under estimates that jump every camera
     frame (8.3 ms: ±10 mm, ±150 mm/s, and now and then 120 mm out, which drives the tilt to its cap), on 1.2/1.3 ms ticks with skipped
-    (2.5 ms) and catch-up (0.25 ms) ones."""
+    (2.5 ms) and catch-up (0.25 ms) ones; `lose`: now and then no estimate for 20–300 ms (Balancer._level, then the law again: #427)."""
     p, ik, k, c, tm, _, _ = setup
     rng, worst = np.random.default_rng(1), 0.0
     for _ in range(4):
         law = Balancer(k, c, ControlSpec(tilt_max=tm))
         if bound:
             law.bound(ik, p.home, A_PLAN, 937.5)
-        t, frame, est, ts, qs = 0.0, 0.0, None, [], []
+        t, frame, est, ts, qs, gone = 0.0, 0.0, None, [], [], 0.0
         for _n in range(2400):
             t += float(rng.choice([0.0012, 0.0013, 0.0025, 0.00025], p=[0.45, 0.45, 0.05, 0.05]))
             if est is None or t >= frame:
                 frame = t + 1 / 120
                 far = rng.random() < 0.05
                 pos = rng.normal(0, 10, 2) + (rng.normal(size=2) / 0.01 * 1.2 if far else 0)
-                est = {"ok": True, "pos": pos, "vel": rng.normal(0, 150, 2), "bias": np.zeros(2)}
+                if lose and t >= gone and rng.random() < 0.03:
+                    gone = t + rng.uniform(0.02, 0.3)
+                est = {"ok": t >= gone, "pos": pos, "vel": rng.normal(0, 150, 2), "bias": np.zeros(2)}
             ts.append(t)
             qs.append(ik.reach(p.home + law(t, est))[0])
         worst = max(worst, float(guard_readings(np.array(ts), np.array(qs))[1].max()))
@@ -100,6 +102,11 @@ def _law_worst(setup, bound: bool) -> float:
 def test_the_bound_law_reads_within_the_budget_on_uneven_ticks(setup):
     *_, L = setup
     assert _law_worst(setup, bound=True) <= L.budget
+
+
+def test_the_bound_law_reads_within_the_budget_through_losses(setup):
+    *_, L = setup
+    assert _law_worst(setup, bound=True, lose=True) <= L.budget
 
 
 def test_the_unbound_law_does_not(setup):

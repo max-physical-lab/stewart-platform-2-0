@@ -130,6 +130,8 @@ def step(
 def _radial_first(ax, ay, d0, d1, lim):
     """The change (d0, d1) of w within |d| ≤ lim, its part along a (radial) kept first, the tangential part in what is left."""
     n = math.hypot(ax, ay)
+    if not n > 0:  # no radial direction (cap_brake never brakes at a = 0: kept for any other caller)
+        return _clip(d0, d1, lim)
     u0, u1 = ax / n, ay / n
     r = d0 * u0 + d1 * u1
     r = r if r <= lim else lim
@@ -140,23 +142,28 @@ def _radial_first(ax, ay, d0, d1, lim):
 
 
 @numba.njit(inline="always")
+def stop_rate(room, dwb, T):
+    """The fastest rate (mm/s³) a can close on a mark `room` mm/s² away and still stop on it, its rate falling by at most dwb·T a
+    tick of T s (a moves by w·T): from rate n·δ, δ = dwb·T, it stops within δ·T·n(n+1)/2, so dwb·T·(√(¼ + 2·room/(dwb·T²)) − ½);
+    T = 0 the continuous √(2·dwb·room). The tilt cap's brake (cap_brake) and the level return (Balancer._level) both stop by it."""
+    room = room if room > 0.0 else 0.0
+    if T > 0:
+        return dwb * T * (math.sqrt(0.25 + 2 * room / (dwb * T * T)) - 0.5)
+    return math.sqrt(2 * dwb * room)
+
+
+@numba.njit(inline="always")
 def cap_brake(ax, ay, wx, wy, vx, vy, a_cap, dwb, T):
     """The tilt cap's brake in discrete time on the target (wx, wy) and the rate now (vx, vy) -> (wx, wy, 1.0 if it brakes else 0.0):
     it brakes while either is outward past the stop's rate (a target under it with the rate still over spent the step on the tangent
     and fell behind the stop: #424). Each tick a moves by w·T and the outward rate
-    can fall by at most δ = dwb·T, so from rate n·δ a stops within δ·T·n(n+1)/2: the outward rate is held to
-    dwb·T·(√(¼ + 2·room/(dwb·T²)) − ½), the room left to a_cap (the continuous √(2·dwb·room) overshot by up to a tick's step and the
-    cap then stopped the tilt in one tick: #424). T: the longer of the last two ticks (a stop planned on longer ticks ends sooner)."""
+    can fall by at most δ = dwb·T: the outward rate is held to stop_rate of the room left to a_cap (the continuous √(2·dwb·room)
+    overshot by up to a tick's step and the cap then stopped the tilt in one tick: #424). T: the longer of the last two ticks (a stop planned on longer ticks ends sooner)."""
     n = math.hypot(ax, ay)
     if not n > 0:
         return wx, wy, 0.0
     u0, u1 = ax / n, ay / n
-    room = a_cap - n
-    room = room if room > 0.0 else 0.0
-    if T > 0:
-        top = dwb * T * (math.sqrt(0.25 + 2 * room / (dwb * T * T)) - 0.5)
-    else:
-        top = math.sqrt(2 * dwb * room)
+    top = stop_rate(a_cap - n, dwb, T)
     excess = (wx * u0 + wy * u1) - top
     if excess > 0:
         return wx - excess * u0, wy - excess * u1, 1.0
@@ -179,22 +186,3 @@ def tilt_pose(ax, ay, k, tilt_max, c, pose):
     pose[1] = c[1] - (R10 * c[0] + R11 * c[1] + R12 * c[2])
     pose[2] = c[2] - (R20 * c[0] + R21 * c[1] + R22 * c[2])
     pose[3], pose[4], pose[5] = roll, pitch, 0.0
-
-
-@numba.njit(cache=True)
-def executed(a, w, roll, pitch, k):
-    """Anti-windup (Balancer.executed): a (2,) set in place to the acceleration of the law's own command's tilt as a
-    shield downstream let it through (deg), w (2,) losing its part toward the commanded a beyond it (the integrator
-    stops pushing into the clip). Below 1e-6 mm/s² of difference (the tilt round trip's rounding) nothing changes."""
-    p = pitch * DEG
-    x0 = math.sin(p) * G_MM / (1 + k)
-    x1 = -math.sin(roll * DEG) * math.cos(p) * G_MM / (1 + k)
-    d0, d1 = a[0] - x0, a[1] - x1
-    n = math.hypot(d0, d1)
-    if n <= 1e-6:
-        return
-    a[0], a[1] = x0, x1
-    u0, u1 = d0 / n, d1 / n
-    wu = w[0] * u0 + w[1] * u1
-    if wu > 0:
-        w[0], w[1] = w[0] - wu * u0, w[1] - wu * u1

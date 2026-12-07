@@ -30,7 +30,9 @@ Limits on w, so the servos follow and the ball stays on the plate:
   with all the crank allows: the cap is never reached with the tilt still
   moving (the cap then stopped it in one tick, a 25–57k deg/s² spike).
 Without an estimate (no ball yet, or the host forgot a lost one) the tilt
-returns to level at `level` deg/s and the integral is cleared.
+returns to level at up to `level` deg/s within the same limits (`_level`: w
+ramps at the step's Δw and stops at level by ctlkernel.stop_rate; it stepped
+the tilt rate on a lost ball and on its return: #427), the integral cleared.
 
 The acceleration maps to the tilt exactly (yaw 0, R = Ry(pitch)·Rx(roll)):
     a = g/(1+k)·(sin pitch, −sin roll·cos pitch),
@@ -87,7 +89,6 @@ class ControlSpec:
     target: tuple[float, float] = (0.0, 0.0)  # mm, where the ball should rest
     guard: float = 0.8  # × a_cap: the braking guard (control/ctlkernel.py step) plans a stop with (0: off)
     allow: float = 1.0  # mm: the overshoot the guard lets a stop take
-    antiwindup: bool = False  # the tilt state follows what a shield downstream executed (Balancer.executed)
 
 
 PROFILES: dict[str, dict[str, float]] = {
@@ -155,7 +156,7 @@ class Balancer:
     def bound(self, ik, base, budget: float, v_max: float) -> None:
         """Hold the law to the crank on the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
         deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s). Every Balance the host runs is bound (host/session/automodes.py build,
-        evals/scenarios.py run); ValueError where the cone cannot be held."""
+        host/session/simtrial.py Trial, on its host's legs); ValueError where the cone cannot be held."""
         from control.feasible import crank_limits
 
         self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
@@ -170,15 +171,6 @@ class Balancer:
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
         self.t = t
         self.dt_prev = 0.0  # s, the tick before: a step's change of w is held over the guard's Δt (control/ctlkernel.py step)
-
-    def executed(self, roll: float, pitch: float) -> None:
-        """The tilt (deg) of this tick's own command as a shield downstream let it through (its clip only: what a
-        caller adds on top, a residual, is not this law's state): with spec.antiwindup the state a follows it and the
-        tilt rate stops pushing past it (control/ctlkernel.py executed); without, the law keeps integrating toward
-        what it asked (windup against the clip)."""
-        if self.spec.antiwindup:
-            self.a, self.w = np.array(self.a, float), np.array(self.w, float)
-            ctlkernel.executed(self.a, self.w, float(roll), float(pitch), float(self.k))
 
     @staticmethod
     def _bias(est: dict) -> np.ndarray:
@@ -231,13 +223,28 @@ class Balancer:
         return pose
 
     def _level(self, t: float) -> np.ndarray:
-        """No estimate (no ball yet, or a lost one forgotten): the tilt back to level at `level` deg/s, the integral cleared."""
+        """No estimate (no ball yet, or a lost one forgotten): the tilt back to level at up to `level` deg/s, the integral cleared.
+        w stays the state it is in the law (continuous on loss and on return): each tick it moves toward the return's rate within
+        the step's Δw (the crank's dw, unbound the ball's at s_min) over the guard's Δt, and the rate toward level is held to
+        ctlkernel.stop_rate of what is left, so it stops on level (#427)."""
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
-        if self.a.any() or self.ie.any():
-            step = G_MM / (1 + self.k) * self.spec.level * DEG * dt
-            n = np.hypot(*self.a)
-            self.a = self.a * max(0.0, 1 - step / n) if n > 0 else self.a
-            self.w, self.ie, self.hold = np.zeros(2), np.zeros(2), 0.0
+        self.ie, self.hold, self.capped = np.zeros(2), 0.0, 0.0
+        if dt > 0 and (self.a.any() or self.w.any()):
+            s, dtp = self.spec, self.dt_prev if self.dt_prev > 0 else dt
+            dw = self.dw_crank if np.isfinite(self.dw_crank) else G_MM / (1 + self.k) * s.lift * G_MM / s.s_min
+            n, lim = float(np.hypot(*self.a)), dw * (dt + dtp) / 2
+            rate = min(G_MM / (1 + self.k) * s.level * DEG, ctlkernel.stop_rate(n, ctlkernel.CAP_BRAKE * dw, max(dt, dtp)))
+            if n / dt <= lim and float(np.hypot(*(self.a / dt + self.w))) <= lim:
+                # on level this tick (a rate of −a/dt, then 0): each change within a step's Δw
+                self.a, self.w = np.zeros(2), np.zeros(2)
+            else:
+                want = -self.a / n * rate if n > 0 else np.zeros(2)
+                d = want - self.w
+                nd = float(np.hypot(*d))
+                self.w = self.w + (d if nd <= lim else d * lim / nd)
+                self.a = self.a + self.w * dt
+        if dt > 0:  # every tick, at rest too: the law's first step after it reads the guard's Δt from it
+            self.dt_prev = dt
         roll, pitch = tilt_for(self.a, self.k, self.spec.tilt_max)
         return about(self.c, roll, pitch)

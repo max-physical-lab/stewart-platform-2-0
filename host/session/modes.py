@@ -106,20 +106,6 @@ class Balance:
         if self.log:
             self.frames.append(f)
 
-    def take(self, t: float, host, est: dict) -> None:
-        """A ball handed over at host time t: its filter seeded with the flight
-        estimate's position and velocity on the plate (world `est`, the host's belief of the plate)."""
-        R, x = host.belief(t)
-        p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
-        kf = self.est
-        kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
-        kf.P = np.diag([1.0, 50.0**2, kf.spec.b0**2])
-        kf.t, kf.seen = t, est["seen"]
-        self.load = Load(self.kf) if self.load is not None else None
-        self.expected, self.last = host.setpoint.copy(), t
-        if hasattr(self.policy, "reset"):
-            self.policy.reset(t)
-
     def aloft(self, f, R: np.ndarray, x: np.ndarray, above: float = AIR_MM) -> bool:
         """The sighting is of a ball more than `above` mm above the plate (plate pose R, x); False
         without an apparent diameter to tell."""

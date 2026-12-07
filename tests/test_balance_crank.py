@@ -1,14 +1,14 @@
 """Balance's commanded crank, read as the runtime guard reads it (host/safety/accel.py guard_readings, evals/scenarios.py metrics),
-stays within a plan's room A_PLAN in every named case (#424); unbound, it does not."""
+stays within a plan's room A_PLAN in every named case and through a lost ball's return (#424, #427); unbound, it does not."""
 
 import pytest
 
 from control.balancer import Balancer
-from evals.scenarios import NAMED, run
+from evals.scenarios import NAMED, TRANSITIONS, run
 from host.safety.accel import A_PLAN
 from plant.ballbody import pivot
 
-CASES = NAMED
+CASES = {**NAMED, **TRANSITIONS}
 
 
 @pytest.mark.parametrize("name", sorted(CASES))

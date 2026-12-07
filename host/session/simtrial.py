@@ -68,6 +68,7 @@ class Trial:
     zero: np.ndarray | None = None  # crank rad: the encoders' zero error hidden from the host (host/session/siminproc.py assemble)
     cam_off: np.ndarray | None = None  # the sensor's hidden offset from the rig's (host/session/siminproc.py assemble)
     host_cal: np.ndarray | None = None  # the host's calibration (None: the machine's own, host/session/siminproc.py assemble)
+    host_ik: Any = None  # the legs the host drives (Host.use_ik; None: the nominal), set before the law is bound to them
 
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
@@ -92,6 +93,8 @@ class Trial:
             host_cal=self.host_cal,
         )
         self.machine, self.host = sim.machine, sim.host
+        if self.host_ik is not None:
+            self.host.use_ik(self.host_ik)
         base, approach = np.asarray(self.base, float), None
         if base.any():
             plan = plan_move(_planner(p.rig), self.rate, np.zeros(6), base, 0.5)
