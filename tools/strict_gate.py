@@ -12,7 +12,9 @@ The list only grows by convention; this gate checks the two facts that make grow
 
 from __future__ import annotations
 
+import ast
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -22,6 +24,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # repo folders that are not Python source (basedpyright excludes them too: pyproject [tool.basedpyright] exclude)
 NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
+# a type or pyright comment (an ignore, a mode line, a function's type comment) can hide a diagnostic or type a parameter
+SUPPRESSION = re.compile(r"#\s*(type|pyright)\s*:")
 
 
 def listed(cfg: dict) -> list[str]:
@@ -30,6 +34,34 @@ def listed(cfg: dict) -> list[str]:
 
 def covered(path: str, strict: list[str]) -> bool:
     return any(path == s or path.startswith(s.rstrip("/") + "/") for s in strict)
+
+
+def _judged_parameters(node: ast.FunctionDef | ast.AsyncFunctionDef, method: bool) -> list[ast.arg]:
+    """The parameters strict judges: a method's first one is inferred (self, cls), unless the method is a staticmethod."""
+    a = node.args
+    positional = [*a.posonlyargs, *a.args]
+    if method and not any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in node.decorator_list):
+        positional = positional[1:]
+    return [*positional, *a.kwonlyargs, *(p for p in (a.vararg, a.kwarg) if p is not None)]
+
+
+def certainly_not_strict(source: str) -> bool:
+    """True when the file cannot be strict-clean, so the candidate check need not run basedpyright on it (#473 lane B, 2026-12-07).
+
+    A def with a parameter that has no annotation is a strict error (reportMissingParameterType), except `_` and a method's first
+    parameter (inferred). Conservative: a file with a type or pyright comment, or that does not parse, returns False (checked).
+    Measured against basedpyright strict: unannotated parameters, default values, *args, keyword-only, methods' other parameters,
+    nested defs and base-class overrides all report; `_`, annotated methods and a fully annotated module do not.
+    """
+    if SUPPRESSION.search(source):
+        return False
+    try:
+        tree = ast.parse(source)
+    except (SyntaxError, ValueError):
+        return False
+    methods = {id(f) for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for f in c.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    defs = [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    return any(p.annotation is None and p.arg != "_" for n in defs for p in _judged_parameters(n, id(n) in methods))
 
 
 def tracked_python() -> list[str]:
@@ -96,8 +128,9 @@ def main(argv: list[str]) -> int:
     strict = listed(cfg)
     pool = tracked_python() if all_files else [f for f in changed if f.endswith(".py") and (ROOT / f).is_file()]
     candidates = sorted({f for f in pool if not covered(f, strict) and not f.startswith(NOT_SOURCE)})
-    failed = check_listed(strict, cfg) | check_candidates(candidates, cfg)
-    print(f"strict: {len(strict)} listed paths, {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
+    checked = [f for f in candidates if not certainly_not_strict((ROOT / f).read_text(encoding="utf-8"))]
+    failed = check_listed(strict, cfg) | check_candidates(checked, cfg)
+    print(f"strict: {len(strict)} listed paths, {len(checked)} of {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)
     return 1 if failed else 0
 
 

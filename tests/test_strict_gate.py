@@ -1,10 +1,15 @@
 """tools/strict_gate.py and tools/strict_gate_js.py (#473): each check writes its own temp config, so two checks running at once (two
 lint runs) never read or delete each other's file. The nested check runs inside the outer checker's call, which is the interleaving
-two lint runs produce: the outer config must still hold its own content and exist when the nested check has finished."""
+two lint runs produce: the outer config must still hold its own content and exist when the nested check has finished.
+
+certainly_not_strict (the candidate prefilter) is checked against the cases basedpyright strict was run on (2026-12-07, probes).
+"""
 
 import json
 import subprocess
 from pathlib import Path
+
+import pytest
 
 from tools import strict_gate as sg
 from tools import strict_gate_js as sgj
@@ -21,8 +26,8 @@ def _clean(argv):
 def test_a_nested_strict_check_leaves_the_outer_config_alone(monkeypatch):
     seen = []
 
-    def fake_run(argv, cwd, capture_output, text):
-        path = Path(cwd) / argv[argv.index("-p") + 1]
+    def fake_run(argv, **kwargs):
+        path = Path(kwargs["cwd"]) / argv[argv.index("-p") + 1]
         seen.append((path, json.loads(path.read_text(encoding="utf-8"))["strict"]))
         if len(seen) == 1:
             sg.check(["b.py"], ["b.py"], _cfg())  # another lint run, while this one's checker is still reading its config
@@ -33,21 +38,19 @@ def test_a_nested_strict_check_leaves_the_outer_config_alone(monkeypatch):
     sg.check(["a.py"], ["a.py"], _cfg())
     assert [strict for _, strict in seen] == [["a.py"], ["b.py"]]
     assert seen[0][0] != seen[1][0]
-    assert not [p for p in Path(sg.ROOT).glob("pyrightconfig.strict.*.tmp.json")]  # removed on every path
+    assert not list(Path(sg.ROOT).glob("pyrightconfig.strict.*.tmp.json"))  # removed on every path
 
 
 def test_a_failing_strict_check_still_removes_its_config(monkeypatch):
     names = []
 
-    def fake_run(argv, cwd, capture_output, text):
-        names.append(Path(cwd) / argv[argv.index("-p") + 1])
+    def fake_run(argv, **kwargs):
+        names.append(Path(kwargs["cwd"]) / argv[argv.index("-p") + 1])
         raise OSError("basedpyright missing")
 
     monkeypatch.setattr(sg.subprocess, "run", fake_run)
-    try:
+    with pytest.raises(OSError):
         sg.check(["a.py"], ["a.py"], _cfg())
-    except OSError:
-        pass
     assert names and not names[0].exists()
 
 
@@ -66,4 +69,35 @@ def test_a_nested_js_candidate_check_leaves_the_outer_config_alone(monkeypatch):
     sgj.check_candidates(["web/a.js"], ["web/x.js"])
     assert [files for _, files in seen] == [["web/a.js", "web/x.js"], ["web/b.js", "web/x.js"]]
     assert seen[0][0] != seen[1][0]
-    assert not [p for p in Path(sgj.ROOT).glob("tsconfig.strict.*.tmp.json")]
+    assert not list(Path(sgj.ROOT).glob("tsconfig.strict.*.tmp.json"))
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(x):\n    return x\n",  # reportMissingParameterType
+        "def f(x=1):\n    return x\n",  # a default does not annotate it
+        "def f(*args):\n    return args\n",
+        "def f(*, k):\n    return k\n",
+        "class A:\n    def m(self, x):\n        return x\n",  # a method's other parameters
+        "class A:\n    @staticmethod\n    def s(x):\n        return x\n",
+        "def outer(a: int) -> int:\n    def inner(b):\n        return b\n    return inner(a)\n",
+    ],
+)
+def test_an_unannotated_parameter_is_certainly_not_strict(source):
+    assert sg.certainly_not_strict(source)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "def f(_):\n    return 1\n",  # `_` is exempt
+        "class A:\n    def m(self) -> int:\n        return 1\n",  # the first parameter of a method is inferred
+        "def f(x: int) -> int:\n    return x\n",
+        "# type: ignore\ndef f(x):\n    return x\n",  # a comment can hide the diagnostic
+        "def f(x):  # pyright: ignore[reportMissingParameterType]\n    return x\n",
+        "def f(x:\n",  # does not parse: the checker decides
+    ],
+)
+def test_a_file_that_may_be_strict_clean_is_checked(source):
+    assert not sg.certainly_not_strict(source)
