@@ -1,7 +1,7 @@
 """GET /api/deploy (host/tools/deployinfo.py, sp2.deploy/1): which service, commit, machine and state dir answer; guarded like every route."""
 
 import asyncio
-
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -25,6 +25,19 @@ from host.server import make_app
 )
 def test_sha_parsed_from_describe(text, sha, dirty):
     assert provenance.parse_describe(text) == (sha, dirty)
+
+
+def test_the_served_sha_and_camds_are_one_parse():
+    """#465: /api/deploy (hwc) and camd's /status (source.provenance) read `git describe` through one function, and both answer the staged sha."""
+    from hwc.ops import describe
+    from hwc.serve import deployinfo as hwc_deployinfo
+
+    assert provenance.parse_describe is describe.parse_describe is hwc_deployinfo.parse_describe
+    got = describe.parse_describe(provenance.commit())[0]
+    assert (
+        got is None
+        or got == subprocess.run(["git", "-C", str(provenance.ROOT), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+    )
 
 
 def test_api_deploy_sim_has_no_power(monkeypatch, tmp_path):

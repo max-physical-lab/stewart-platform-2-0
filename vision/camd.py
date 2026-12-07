@@ -79,8 +79,8 @@ def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
 
 @functools.cache
 def _sha() -> str | None:
-    """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (endpoints.json probe). The host's
-    /api/deploy reads the same parse (source/provenance.py parse_describe)."""
+    """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (the table's probe). The host's
+    /api/deploy reads the same parse: hwc.ops.describe.parse_describe, which source/provenance.py re-exports (tests/test_deploy_info.py)."""
     from source import provenance  # lazy: importing source installs its recorder, which the daemon does not need at start
 
     return provenance.parse_describe(provenance.commit())[0]
