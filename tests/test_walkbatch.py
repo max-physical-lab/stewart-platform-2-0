@@ -20,8 +20,9 @@ from host.rules.dynamics import model_for
 from host.rules.scriptmath import Script, crank_motion, offsets
 from host.safety import admission
 from host.safety.guard import Safety
-from space import condition, errbatch, ikwalk, walkbatch
+from space import condition, errbatch, ikwalk, walkbatch, walkcover
 from space.legkin import MAX_JOINT_STEP
+from space.project import ball_measures
 from space.scene import home_pose
 from space.space import FAST
 from space.tracked_platform import Ball
@@ -38,6 +39,7 @@ def safety():
 @pytest.fixture(autouse=True)
 def small_blocks(monkeypatch):
     monkeypatch.setattr(walkbatch, "BLOCK", BLOCK)  # odd and small: many boundaries
+    monkeypatch.setattr(walkcover, "SEGMENT", 4 * BLOCK + 3)
     monkeypatch.setattr(walkbatch, "MIN_POSES", 1)
     monkeypatch.setattr(walkbatch, "CANARY", 4)
 
@@ -166,7 +168,7 @@ class _Chain:
         return [(a, min(a + BLOCK, self.n)) for a in range(0, self.n, BLOCK)]
 
     def flagged(self) -> set[int]:
-        return {int(i) for a, b in self.blocks() for i in self.batch._block(self.rows, self.Q, self.RP, self.TP, a, b)}
+        return {a + int(i) for a, b in self.blocks() for i in np.flatnonzero(self.batch.flags(self.rows[a:b], self.Q[a:b], self.RP[a:b], self.TP[a:b]))}
 
     def stops(self) -> dict[int, str]:
         Ps, out = self.sp.platform(), {}
@@ -213,10 +215,58 @@ def test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes
 def test_a_disagreement_found_on_the_way_out_falls_back_to_the_one_pose_walk(safety, monkeypatch):
     poses = _line([0, 0, -90, 0, 0, 0], 400)
     k = _serial(safety.mover, poses)
-    monkeypatch.setattr(walkbatch.Batch, "_block", lambda self, rows, Q, RP, TP, a, b: np.empty(0, np.int64))  # a batch that passes everything
+    monkeypatch.setattr(walkbatch.Batch, "flags", lambda self, pose, q, Rp, tp: np.zeros(len(pose), np.bool_))  # a batch that passes everything
     monkeypatch.setattr(walkbatch, "CANARY", 400)
     with pytest.warns(RuntimeWarning, match="disagreed"):
         assert _batched(safety.mover, poses) == k
+
+
+def _walk(safety, poses) -> tuple[walkcover.Walk, int | None]:
+    mover = safety.mover
+    mover.reset()
+    w = walkcover.Walk(mover.srv.space, mover.P, np.asarray(poses, float), lambda: False, None)
+    return w, w.run()
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_a_plan_cuts_the_ticks_into_spans_every_tick_of_which_is_in_its_centres_ball(seed):
+    rng = np.random.default_rng(seed)
+    Y = HOME + np.cumsum(rng.normal(0, rng.choice([0.01, 0.1, 1.0]), (600, 6)) * [1, 1, 1, 0.3, 0.3, 0.3], 0)
+    R = float(rng.uniform(0.5, 6.0))
+    lo, hi = int(rng.integers(0, 50)), int(rng.integers(300, 600))
+    spans = walkcover.plan(Y, 150.0, lo, hi, R)
+    assert spans[0][0] == lo and spans[-1][2] == hi
+    assert all(a[2] == b[0] for a, b in zip(spans, spans[1:], strict=False)), "the spans partition the ticks"
+    for i, c, j in spans:
+        assert i <= c < j
+        assert ball_measures(Y[i:j] - Y[c], 150.0).max() <= R
+
+
+def _smooth(n: int, amp: float) -> np.ndarray:
+    t = np.linspace(0, 1, n)
+    return HOME + amp * np.sin(2 * np.pi * np.outer(t, [3, 5, 2, 4, 3, 2]) + [0, 1, 2, 3, 4, 5]) * [1, 1, 1, 0.3, 0.3, 0.3]
+
+
+def test_every_tick_the_walk_covers_is_in_its_checkpoints_certified_ball(safety):
+    poses = _smooth(2500, 4.0)
+    w, got = _walk(safety, poses)
+    e, rho = w.e, w.rho
+    assert got is None and w.covered
+    assert sum(j - i for _, i, _, j in w.covered) > 0.9 * len(poses), "a mid-workspace trajectory is covered by the balls above e"
+    for level, i, c, j in w.covered:
+        assert walkcover.COVER * ball_measures(poses[i:j] - poses[c], rho).max() <= (2**level - 1) * e  # m(y − c) ≤ E − e
+        batch = w.batches[level]
+        assert batch is not None and not batch.stops(w.P, poses[c], w.run_.before(c)), "the checkpoint passes `check` at its own ball"
+    assert _serial(safety.mover, poses) is None  # (and the one-pose walk agrees on this trajectory)
+
+
+def test_near_the_wall_the_walk_falls_back_to_the_ticks_and_refuses_where_the_one_pose_walk_does(safety):
+    poses = _line([0, 0, -90, 0, 0, 0], 3000)
+    k = _serial(safety.mover, poses)
+    w, got = _walk(safety, poses)
+    assert k is not None and got == k
+    assert w.tally["alone"] > 0, "the ticks the balls above e do not cover are asked with e"
+    assert w.tally["covered"][2] + w.tally["covered"][1] > 0, "and the ones far from the wall are covered"
 
 
 def _routine() -> rmodel.Routine:

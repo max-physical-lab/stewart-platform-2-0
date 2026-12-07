@@ -3,7 +3,7 @@
     sh tools/run.sh -m 1 5 uv run python tools/walktime.py <params file>: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --threads: the batched walk's
 threads (0: `check` pose by pose, the definition; default SP2_WALK_THREADS, else the idle cores: space/walkbatch.py threads()). Prints one
 JSON line: the import and space build, each rep's walk in seconds, its CPU seconds (the cost whatever else runs; wall at idle ~ cpu / threads),
-the machine's load, and the verdict. The timing run's rules: a quiet machine, the same load for the runs compared (state it), reps after the
+the cover's tally (ticks, per ladder level the ticks covered and the checkpoints asked, ticks asked alone), the machine's load, and the verdict. The timing run's rules: a quiet machine, the same load for the runs compared (state it), reps after the
 first are warm (the first loads the kernels from the cache)."""
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from host.routines import compile as routine_compile
 from host.safety import admission
 from host.safety.guard import Safety
 from space.scene import home_pose
-from space import walkbatch
+from space import walkbatch, walkcover
 
 
 def cpu_s() -> float:
@@ -59,6 +59,7 @@ def main() -> None:
                 "load": [round(x, 1) for x in os.getloadavg()],
                 "import_space_s": round(t1 - t0, 1),
                 "walk_s": walks,
+                "cover": walkcover.last,
                 "cpu_s": cpus,
                 "bad": check["bad"] is not None,
                 "k": check["k"],

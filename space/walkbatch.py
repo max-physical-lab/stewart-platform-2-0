@@ -1,17 +1,16 @@
-"""A trajectory's samples asked of the FAST wall in blocks, on threads, with the verdict the one-pose walk gives.
+"""A block of poses asked of the FAST wall at once, on the threads, with the verdict `Space.check` gives each (the walk: space/walkcover.py).
 
-What it replaces: `for pose in poses: Space.check(pose, FAST)` (host/safety/admission.py script) — the first pose the wall stops is the
-trajectory's `bad`. Of ~4 ms a pose, the compiled kernels (the error ball's IK, the placements' pads, the pair certificates) are ~65 %, the
-numpy glue between them the rest, and the glue is what holds the GIL: threads over whole `check`s do not scale. Here the glue runs once per
-block of BLOCK poses with a leading pose axis (space/errbatch.py: the pose side; below: the placements) and every kernel loop is one
-nogil call over the block (space/walkkern.py), so the threads' time is in the kernels and they scale with the cores. No processes: a
-process would carry its own engine (~650 MB); the threads share this one, read-only.
+What it replaces: `Space.check(pose, FAST)` pose by pose. Of ~0.7 ms a pose, the compiled kernels (the error ball's IK, the placements' pads,
+the pair certificates) are ~65 %, the numpy glue between them the rest, and the glue is what holds the GIL: threads over whole `check`s do
+not scale. Here the glue runs once per block with a leading pose axis (space/errbatch.py: the pose side; Batch.flags: the placements) and
+every kernel loop is one nogil call over the block (space/walkkern.py), so the threads' time is in the kernels and they scale with the
+cores. No processes: a process would carry its own engine (~650 MB); the threads share this one, read-only.
 
-Why it is the one-pose walk's answer, exactly (the safety argument; tests/test_walkbatch.py holds each step):
+Why a pose passes here only if it passes `check` (the safety argument; tests/test_walkbatch.py holds each step):
   1. A pose's FAST verdict is a function of the pose and the tracked IK state (qs, last) alone: the probe reads nothing remembered
      (space/probe.py; tests/test_space_history.py), and `check` leaves a platform where `solve` left it when the pose passes. So if every
-     pose before i passes, the state `check` meets at i is the one the prepass here has: it solves the poses in order with the same kernel
-     on the same arguments (Platform.solve's ikwalk.walk), so the same bits.
+     pose before i passes, the state `check` meets at i is the one the prepass here (Run) has: it solves the poses in order with the same
+     kernel on the same arguments (Platform.solve's ikwalk.walk), so the same bits.
   2. Each pose of a block is judged on that state by the same operations `check` runs, on the same values (errbatch, walkkern): every
      numpy operation here is elementwise, a per-matrix gufunc (matmul, svd, einsum over the last axes) or a column-independent kernel, whose
      per-pose result does not depend on how many poses share the call, and every kernel is the one `check` calls. The pose side's
@@ -19,27 +18,22 @@ Why it is the one-pose walk's answer, exactly (the safety argument; tests/test_w
      path's on random poses to the workspace's edge (tests/test_walkbatch.py); the σ margin (SIGMA_GUARD) holds even where a LAPACK call
      rounds differently.
   3. A pose the batch does not pass — a stop, or anything it would not answer exactly (a state the walked solve would subdivide, a
-     non-finite pad) — is not judged by it: the poses are taken in order and each is asked of `Space.check` itself from its own start state,
-     and the first that `check` stops is the answer. A pose the batch passes passes `check` (step 2); so no pose `check` stops is passed
-     here, and the answer is never later than the one-pose walk's. A pose the batch flags and `check` passes is passed (never earlier).
-  4. A pose the prepass cannot solve is stopped by `check`'s first step (the same solve): that index is the answer if nothing before it is.
-  5. A walk's result is checked on the way out: CANARY poses spread over those it passed are asked of `check`; any disagreement means this
-     platform's numerics are not the ones step 2 holds on, and the walk is redone by `check` alone (Disagrees).
-A cancel is answered with the index the run had reached (the stop `admission.script` already reports for a cancel).
+     non-finite pad) — is flagged, not judged: the caller asks `Space.check` itself of the flags it needs decided (Batch.stops). A pose
+     the batch passes passes `check` (step 2): no pose `check` stops is passed here, at any ball (the ladder's twins' engines are Batches
+     too); a pose flagged that `check` passes is only extra work.
+  4. The walk's result is checked on the way out against `check` on a sample (space/walkcover.py: Disagrees).
 
 One walk at a time per engine: it runs under the engine's lock (Space.first_stop), the lock every query on an engine takes. No kernel here
 is `parallel=True` (numba's threading layer, which on this platform is `workqueue`, is not safe for concurrent parallel regions): the
 threads are Python's, each calling nogil serial kernels on arrays of its own, the engine's constants read-only and each block's
-Gilbert scratch its own.
+Gilbert scratch its own. The first block of a Batch runs on the calling thread: numba's first call of a kernel from several threads at
+once crashed the process.
 """
 
 from __future__ import annotations
 
 import os
 import weakref
-from collections import deque
-from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor, wait
 
 import numpy as np
 import psutil
@@ -75,7 +69,7 @@ def threads() -> int:
     return max(1, min(cap, round(cores * (1 - psutil.cpu_percent(0.1) / 100))))
 
 
-class _Run:
+class Run:
     """One walk's prepass (step 1): the poses solved in order on P's own state in blocks as the threads need them, each pose's joints and plate
     transform recorded (Q, RP, TP), so the state before any pose is known."""
 
@@ -122,7 +116,7 @@ class Batch:
 
     def __init__(self, space):
         self.sp, C = space, space.collider
-        self._loaded = False  # the kernels loaded by a block run on the calling thread (_submit)
+        self.loaded = False  # the kernels loaded by a block run on the calling thread (space/walkcover.py)
         pr, D = space.prober, space.prober.drift
         self.P0, self.err = space.platform(), space.err
         key = (True, space.partners)
@@ -143,14 +137,14 @@ class Batch:
             cls._of[space] = cls(space) if ok else None
         return cls._of[space]
 
-    def _block(self, rows, Q, RP, TP, a: int, b: int) -> NDArray[np.int64]:
-        """The poses of rows[a:b] (solved: joints Q, plate RP, TP) the batch does not pass -> their indices (global)."""
-        P, pose, q = self.P0, rows[a:b], Q[a:b]
-        n = b - a
+    def flags(self, pose: NDArray[np.float64], q: NDArray[np.float64], Rp: NDArray[np.float64], tp: NDArray[np.float64]) -> NDArray[np.bool_]:
+        """Which of `pose` (n×6, solved: joints q n×6×6, plate Rp n×3×3, tp n×3) the batch does not pass, at this engine's error ball."""
+        P = self.P0
+        n = len(pose)
         with np.errstate(all="ignore"):  # a flagged pose's junk: not judged
-            k = errbatch.kinematic(P, pose, q, RP[a:b], TP[a:b], self.err)
+            k = errbatch.kinematic(P, pose, q, Rp, tp, self.err)
             Rb, tb = self.placement.ball_states(Ball(P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None))
-            Rs, ts = self.placement.ball_states(Ball(P, q, (RP[a:b], TP[a:b]), None, None))
+            Rs, ts = self.placement.ball_states(Ball(P, q, (Rp, tp), None, None))
         flag, out = k["flag"], np.empty(n, np.int64)
         g = self.graph
         stamp = np.zeros(1, np.int64)
@@ -174,73 +168,9 @@ class Batch:
             graph,
             out,
         )
-        return a + np.flatnonzero(flag | (out != PASS))
+        return flag | (out != PASS)
 
-    def first_stop(
-        self,
-        P: Platform,
-        rows: NDArray[np.float64],
-        cancelled: Callable[[], bool] = lambda: False,
-        progress: Callable[[float], None] | None = None,
-    ) -> int | None:
-        """The index of the first of `rows` (n×6, finite) `Space.check` stops in FAST, asked in order from platform P's state; None: all pass.
-        P ends where the one-pose walk leaves it (before the stopped pose, or after the last). Under the engine's lock."""
-        n, run = len(rows), _Run(P, rows)
-        answer, stopped = None, False
-        workers = threads()
-        pend: deque[tuple[int, int, Future[NDArray[np.int64]]]] = deque()
-        with ThreadPoolExecutor(workers) as ex:
-            try:
-                while True:
-                    if cancelled():
-                        answer, stopped = (pend[0][0] if pend else run.nxt), True
-                        break
-                    while run.nxt < run.limit and len(pend) < INFLIGHT * workers:
-                        a, b = run.feed()
-                        if b > a:
-                            pend.append((a, b, self._submit(ex, rows, run, a, b)))
-                    if not pend:
-                        answer = run.limit if run.limit < n else None  # the pose the prepass could not solve, if every one before it passed
-                        break
-                    a, b, f = pend[0]
-                    if not f.done():
-                        wait([f], timeout=POLL)
-                        continue
-                    pend.popleft()
-                    if (answer := self._confirm(P, rows, f.result(), run)) is not None:
-                        break
-                    if progress is not None:
-                        progress(b / n)
-            finally:
-                for _, _, f in pend:
-                    f.cancel()
-        at = n if answer is None else answer
-        if not stopped:
-            self._canary(P, rows, at, run.before)
-        P.restore(run.before(at))
-        return answer
-
-    def _submit(self, ex: ThreadPoolExecutor, rows: NDArray[np.float64], run: _Run, a: int, b: int) -> Future[NDArray[np.int64]]:
-        """Block [a, b) to a thread: the first block of the process's first walk on this thread instead, which loads the kernels (numba's first
-        call of a cached or new kernel from several threads at once crashed the process: its loading is not safe to race)."""
-        if self._loaded:
-            return ex.submit(self._block, rows, run.Q, run.RP, run.TP, a, b)
-        done: Future[NDArray[np.int64]] = Future()
-        done.set_result(self._block(rows, run.Q, run.RP, run.TP, a, b))
-        self._loaded = True
-        return done
-
-    def _confirm(self, P: Platform, rows: NDArray[np.float64], flagged: NDArray[np.int64], run: _Run) -> int | None:
-        """The first of the flagged poses `check` itself stops, from its own start state (step 3), or None."""
-        for g in flagged:
-            P.restore(run.before(int(g)))
-            if self.sp.check(P, rows[g].tolist(), FAST)["stop"] is not None:
-                return int(g)
-        return None
-
-    def _canary(self, P: Platform, rows: NDArray[np.float64], upto: int, before: Callable[[int], tuple]) -> None:
-        """Step 5: CANARY of the poses before `upto`, spread, asked of `check`; Disagrees if it stops any."""
-        for g in np.unique(np.linspace(0, upto - 1, min(CANARY, upto)).astype(int)) if upto else []:
-            P.restore(before(int(g)))
-            if self.sp.check(P, rows[g].tolist(), FAST)["stop"] is not None:
-                raise Disagrees(f"pose {int(g)} passed the batch and `check` stops it")
+    def stops(self, P: Platform, pose: NDArray[np.float64], state: tuple) -> bool:
+        """Whether `Space.check` of this engine's space stops `pose` from the platform state `state` (P is the caller's, left as check leaves it)."""
+        P.restore(state)
+        return self.sp.check(P, pose.tolist(), FAST)["stop"] is not None

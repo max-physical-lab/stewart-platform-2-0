@@ -10,7 +10,8 @@ reached from zero on a straight line (through home where that leaves the
 IK) and checked there only (the line is no claim), then home's cone and
 the caps (their own walks from home, claimed all along; the way from zero
 to home is not). A pose neither line reaches is listed n/a
-(unchecked). Exit 1 if any claim fails.
+(unchecked). Then the ladder's rungs the walk's covers use (2e, 4e: space/climbaudit.py), sampled at --ladder-poses poses.
+Exit 1 if any claim fails.
 """
 
 from __future__ import annotations
@@ -70,6 +71,12 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=N)
     ap.add_argument("--n-path", type=int, default=N_PATH)
     ap.add_argument("--step", type=float, default=STEP)
+    ap.add_argument(
+        "--ladder-poses",
+        type=int,
+        default=6,
+        help="poses whose 2e and 4e balls (space/climbaudit.py: the covers a routine's walk relies on) are sampled too; 0: skip",
+    )
     a = ap.parse_args()
     doc = json.loads(Path(a.doc).read_text())
     tasks = (
@@ -94,6 +101,10 @@ def main() -> None:
             bad, total = bad + bool(why and reached), total + m
             print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
     print(f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)")
+    if a.ladder_poses:  # the balls above e the covers rest on (space/walkcover.py): sampled like the rest
+        from . import climbaudit
+
+        bad += climbaudit.main(a.workers, a.n, a.ladder_poses)
     sys.exit(1 if bad else 0)
 
 

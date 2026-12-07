@@ -1,6 +1,7 @@
 """ranges' coarse-to-fine walk audited (uv run python -m space.climbaudit
 [--workers N] [--n N] [--poses N]): the samples climb (space/project.py)
-certified with balls larger than e — the error ball's bounds (space/error.py,
+certified with balls larger than e (they are also the covers' of space/walkcover.py: a routine's ticks, certified with the 4e and
+2e balls) — the error ball's bounds (space/error.py,
 space/nbfall.py: FORM) were fitted at e — each sampled by the oracle
 (space/oracle.py) over its own ball, e·2^k. Poses: home, the disconnected
 slice's, and random ones the fast wall takes around home. Writes
@@ -72,7 +73,8 @@ def _audit(job):
     return pose, k, fail, worst, m
 
 
-def main(workers: int, n: int, count: int) -> None:
+def main(workers: int, n: int, count: int) -> int:
+    """The ladder's rungs (2e, 4e: space/walkcover.py's covers, space/project.py's ranges) audited -> how many sampled balls failed."""
     from space.runtime import server
 
     sp = server().space
@@ -101,6 +103,7 @@ def main(workers: int, n: int, count: int) -> None:
     out_file.write_text(json.dumps({"n": n, "poses": len(poses), "levels": levels}, indent=1))
     for k, lv in sorted(levels.items()):
         print(f"level {k} (e·{2**k}): {lv['balls']} balls, {lv['samples']} samples, least clearance {lv['least']:.3f} mm, {len(lv['failures'])} failures")
+    return sum(len(lv["failures"]) for lv in levels.values())
 
 
 if __name__ == "__main__":
@@ -108,4 +111,4 @@ if __name__ == "__main__":
     opt = lambda f, d: int(a[a.index(f) + 1]) if f in a else d
     from .cores import workers
 
-    main(opt("--workers", workers()), opt("--n", 200), opt("--poses", 6))
+    sys.exit(1 if main(opt("--workers", workers()), opt("--n", 200), opt("--poses", 6)) else 0)

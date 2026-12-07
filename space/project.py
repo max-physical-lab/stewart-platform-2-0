@@ -54,6 +54,12 @@ def ball_measure(d, rho: float) -> float:
     return float(np.linalg.norm(d[:3]) + rho * np.abs(d[3:]).sum() * math.pi / 180)
 
 
+def ball_measures(D, rho: float) -> NDArray[np.float64]:
+    """ball_measure of each row of D (n×6): the same sum, for the cover's many steps at once (space/walkcover.py)."""
+    D = np.asarray(D, float)
+    return np.linalg.norm(D[:, :3], axis=1) + rho * np.abs(D[:, 3:]).sum(1) * math.pi / 180
+
+
 def walk(sp, P, start, to, tol):
     """A generator (yields u after each sample) -> {pose, u, stop}: the last
     certified pose on the line from P's pose to `to` (space/space.py walk with

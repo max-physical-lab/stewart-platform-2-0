@@ -212,7 +212,8 @@ class Space:
         cancelled() is asked before each pose (a block of them, batched): True answers the index reached. progress(fraction) as the walk passes
         poses. A long FAST walk is asked in blocks on threads (space/walkbatch.py: its module doc proves the answer is this loop's); the loop
         below is the definition it is held to, and what answers a short walk, one the batch declines, or one it disagreed on."""
-        from space.walkbatch import MIN_POSES, Batch, Disagrees  # lazy: the batch's kernels load with the first long walk
+        from space.walkbatch import MIN_POSES, Batch, Disagrees  # lazy
+        from space.walkcover import Walk  # lazy: the batch's kernels load with the first long walk
 
         rows = np.asarray(poses, float)
         with self.srv.lock:
@@ -224,7 +225,7 @@ class Space:
                 if batch is not None:
                     s0 = P.save()
                     try:
-                        return batch.first_stop(P, rows, cancelled, progress)
+                        return Walk(self.srv.space, P, rows, cancelled, progress).run()
                     except Disagrees as e:
                         warnings.warn(f"the batched walk disagreed with check ({e}): walked pose by pose", RuntimeWarning, stacklevel=2)
                         P.restore(s0)
