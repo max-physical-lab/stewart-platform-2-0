@@ -2,7 +2,8 @@
 
 The law's state a (2-vector, mm/s²: the ball's acceleration the tilt gives, control/balancer.py) is a pose (control/ctlkernel.py
 tilt_pose about the pivot c, plus the base the mode balances about) and, through the host's own IK (Host.ik: the identified legs'
-geometry on the real machine, host/session/host.py use_ik; a backlash is the trim's, not the IK's), crank angles q(a). Per leg i, with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
+geometry on the real machine, host/session/host.py use_ik; a backlash is the trim's, not the IK's), crank angles q(a). Per leg i,
+with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
 H_i = ∂²q_i/∂a²,
     q̇_i = J_i·w,    q̈_i = J_i·ẇ + wᵀ·H_i·w.
 The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/ctlkernel.py step; ẇ as the guard reads it, its step's Δw over the guard's

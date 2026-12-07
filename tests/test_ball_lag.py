@@ -56,7 +56,10 @@ def test_the_real_path_reads_the_lag_and_fits_nothing(tmp_path, monkeypatch):
     realtwin, modectx = _served_stubs(monkeypatch)
     plant, safety = realtwin.twin_of("golf")
     assert (plant.tilt_cap, safety) == (3.0, "safety")
-    live = SimpleNamespace(session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0)), spec=SimpleNamespace(kind="real"))
+    live = SimpleNamespace(
+        session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
+        spec=SimpleNamespace(kind="real"),
+    )
     assert modectx.from_real(live, 0.5).lag == pytest.approx(0.07)
 
 
@@ -65,7 +68,10 @@ def test_a_missing_product_refuses_balance_and_moves_still_run(tmp_path, monkeyp
     realtwin, modectx = _served_stubs(monkeypatch)
     plant, _ = realtwin.twin_of("golf")  # moves: no refusal, the reason is logged
     assert plant is not None and "ball lag not fitted" in caplog.text
-    live = SimpleNamespace(session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0)), spec=SimpleNamespace(kind="real"))
+    live = SimpleNamespace(
+        session=session_stub(ready=lambda: (plant, None), ball="golf", runner=SimpleNamespace(next=1.0), host=SimpleNamespace(ik=None)),
+        spec=SimpleNamespace(kind="real"),
+    )
     with pytest.raises(ValueError, match="npm run lag"):
         modectx.from_real(live, 0.5)
 

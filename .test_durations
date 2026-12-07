@@ -281,7 +281,6 @@
     "tests/test_balance_sensing.py::test_the_host_reads_frames_with_its_belief_of_the_plate": 17.254,
     "tests/test_balance_sensing.py::test_the_kalman_matrices_are_the_ones_numpy_builds": 0.001,
     "tests/test_balance_stamp.py::test_a_stamp_ahead_of_the_frames_arrival_is_clamped_to_it": 0.001,
-    "tests/test_balancer.py::test_antiwindup_follows_the_executed_tilt_and_stops_pushing_into_the_clip": 0.108,
     "tests/test_balancer.py::test_the_integral_waits_i_dwell_after_the_gate_opens_and_starts_over_when_it_closes": 0.634,
     "tests/test_ball_state.py::test_ball_state_is_its_lookup_by_name": 3.38,
     "tests/test_ballbody.py::test_the_ball_still_builds_its_mujoco_body_when_asked": 0.001,

@@ -147,6 +147,8 @@ def stop_rate(room, dwb, T):
     tick of T s (a moves by w·T): from rate n·δ, δ = dwb·T, it stops within δ·T·n(n+1)/2, so dwb·T·(√(¼ + 2·room/(dwb·T²)) − ½);
     T = 0 the continuous √(2·dwb·room). The tilt cap's brake (cap_brake) and the level return (Balancer._level) both stop by it."""
     room = room if room > 0.0 else 0.0
+    if not dwb > 0:  # no rate change allowed: no rate can stop
+        return 0.0
     if T > 0:
         return dwb * T * (math.sqrt(0.25 + 2 * room / (dwb * T * T)) - 0.5)
     return math.sqrt(2 * dwb * room)
@@ -158,7 +160,8 @@ def cap_brake(ax, ay, wx, wy, vx, vy, a_cap, dwb, T):
     it brakes while either is outward past the stop's rate (a target under it with the rate still over spent the step on the tangent
     and fell behind the stop: #424). Each tick a moves by w·T and the outward rate
     can fall by at most δ = dwb·T: the outward rate is held to stop_rate of the room left to a_cap (the continuous √(2·dwb·room)
-    overshot by up to a tick's step and the cap then stopped the tilt in one tick: #424). T: the longer of the last two ticks (a stop planned on longer ticks ends sooner)."""
+    overshot by up to a tick's step and the cap then stopped the tilt in one tick: #424). T: the longer of the last two ticks (a stop
+    planned on longer ticks ends sooner)."""
     n = math.hypot(ax, ay)
     if not n > 0:
         return wx, wy, 0.0

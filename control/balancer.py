@@ -31,8 +31,8 @@ Limits on w, so the servos follow and the ball stays on the plate:
   moving (the cap then stopped it in one tick, a 25–57k deg/s² spike).
 Without an estimate (no ball yet, or the host forgot a lost one) the tilt
 returns to level at up to `level` deg/s within the same limits (`_level`: w
-ramps at the step's Δw and stops at level by ctlkernel.stop_rate; it stepped
-the tilt rate on a lost ball and on its return: #427), the integral cleared.
+ramps at the step's Δw and stops at level by ctlkernel.stop_rate, #427), the
+integral cleared.
 
 The acceleration maps to the tilt exactly (yaw 0, R = Ry(pitch)·Rx(roll)):
     a = g/(1+k)·(sin pitch, −sin roll·cos pitch),
@@ -155,8 +155,9 @@ class Balancer:
 
     def bound(self, ik, base, budget: float, v_max: float) -> None:
         """Hold the law to the crank on the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
-        deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s). Every Balance the host runs is bound (host/session/automodes.py build,
-        host/session/simtrial.py Trial, on its host's legs); ValueError where the cone cannot be held."""
+        deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s). Every Balance the host
+        runs is bound (host/session/automodes.py build, host/session/simtrial.py Trial, on its host's legs); ValueError where the
+        cone cannot be held."""
         from control.feasible import crank_limits
 
         self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
