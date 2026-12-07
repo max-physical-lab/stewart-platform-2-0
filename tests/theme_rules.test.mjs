@@ -25,7 +25,6 @@ const FILL_OF = { 'pill-on-ink': 'pill-on', 'accent-ink': 'accent', 'danger-ink'
 
 // rule: "sheet: selector" -> why it is right as written
 const SAFE = {
-  'gestui.css: .g-mods > .btn:not([aria-pressed="true"])': 'the soft tint under the kit button\'s --ink; a pressed one keeps the kit pill (the :not)',
   'panes.css: .rec-run[aria-current]': 'a row of plain ink text on --field-line, no ink rule of its own to split from',
   'script.css: .rrow[aria-current="true"] .rpick': 'the picked row: --well is a neutral tint, the ink stays the button\'s --ink',
   'script.css: .rrun[aria-current="true"]': 'the picked run: --well is a neutral tint, the ink stays',
