@@ -1,0 +1,95 @@
+[
+ {
+  "label": "warmed",
+  "total_mb": 890.8000000000001,
+  "procs": [
+   {
+    "pid": 19625,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 312.6
+   },
+   {
+    "pid": 19751,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 10.3
+   },
+   {
+    "pid": 19754,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 192.9
+   },
+   {
+    "pid": 19952,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 197.3
+   },
+   {
+    "pid": 20043,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 177.7
+   }
+  ]
+ },
+ {
+  "label": "after a Go plan",
+  "total_mb": 893.0,
+  "procs": [
+   {
+    "pid": 19625,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 313.3
+   },
+   {
+    "pid": 19751,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 10.2
+   },
+   {
+    "pid": 19754,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 192.9
+   },
+   {
+    "pid": 19952,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 198.9
+   },
+   {
+    "pid": 20043,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 177.7
+   }
+  ]
+ },
+ {
+  "label": "after a routine compile",
+  "total_mb": 896.0,
+  "procs": [
+   {
+    "pid": 19625,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 316.3
+   },
+   {
+    "pid": 19751,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 10.2
+   },
+   {
+    "pid": 19754,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 192.9
+   },
+   {
+    "pid": 19952,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 198.9
+   },
+   {
+    "pid": 20043,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-col",
+    "mb": 177.7
+   }
+  ]
+ }
+]

@@ -1,0 +1,125 @@
+[
+ {
+  "label": "warmed",
+  "total_mb": 2413.2,
+  "procs": [
+   {
+    "pid": 11088,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 580.5
+   },
+   {
+    "pid": 11548,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 10.6
+   },
+   {
+    "pid": 11549,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 482.7
+   },
+   {
+    "pid": 12475,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 498.5
+   },
+   {
+    "pid": 12478,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 165.7
+   },
+   {
+    "pid": 12935,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 518.9
+   },
+   {
+    "pid": 13582,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 156.3
+   }
+  ]
+ },
+ {
+  "label": "after a Go plan",
+  "total_mb": 2418.5,
+  "procs": [
+   {
+    "pid": 11088,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 581.2
+   },
+   {
+    "pid": 11548,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 10.6
+   },
+   {
+    "pid": 11549,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 482.7
+   },
+   {
+    "pid": 12475,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 498.5
+   },
+   {
+    "pid": 12478,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 167.2
+   },
+   {
+    "pid": 12935,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 522.0
+   },
+   {
+    "pid": 13582,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 156.3
+   }
+  ]
+ },
+ {
+  "label": "after a routine compile",
+  "total_mb": 2421.3,
+  "procs": [
+   {
+    "pid": 11088,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 581.6
+   },
+   {
+    "pid": 11548,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 10.6
+   },
+   {
+    "pid": 11549,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 482.7
+   },
+   {
+    "pid": 12475,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 498.5
+   },
+   {
+    "pid": 12478,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 167.2
+   },
+   {
+    "pid": 12935,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 524.4
+   },
+   {
+    "pid": 13582,
+    "cmd": "/Users/chenliangyu/project/max-physical-lab/stewart-platform-2-0/.claude/worktrees/mem-old",
+    "mb": 156.3
+   }
+  ]
+ }
+]
