@@ -461,3 +461,25 @@ def test_a_busy_checkout_refuses_the_job_when_felix_fails_to_start_it(tmp_path):
     r = b.run("-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
     assert r.returncode == 75 and "could not start it" in r.stderr and "refused (exit 75)" in r.stderr, (r.stdout, r.stderr)
     assert not (b.repo / "ran-marker").exists(), (r.stdout, r.stderr)
+
+
+def test_a_main_checkout_one_deploy_behind_is_passed_over_for_a_deployed_build_that_is_fresh(tmp_path):
+    """#451: felix's main checkout was last built for an older deploy (stale for this checkout), but its newest deployed build (~/deploy/sp2-<sha12>)
+    is fresh: that one is taken, and the older deploy is never needed. With every source stale, the pull is refused as it was."""
+    b = Box(tmp_path)
+    mark_stale(b)
+    peer = peer_checkout(b)
+    home = peer.parents[2]
+    for where, word, age in ((peer, "STALE", 0), (home / "deploy" / "sp2-aaaaaaaaaaaa", "STALE", 3), (home / "deploy" / "sp2-bbbbbbbbbbbb", "deploy-space", 2)):
+        (where / "web" / "assets").mkdir(parents=True)
+        (where / "web" / "assets" / "rig.json").write_text(f"{where.name}\n")
+        (where / "web" / "assets" / "motion_space.json").write_text(word + "\n")
+        os.utime(where, (1_700_000_000 + age, 1_700_000_000 + age))  # (`ls -dt`: the newer deploy first)
+    r = pull(b)
+    assert r.returncode == 0 and "pulled felix's web/assets" in r.stdout, (r.stdout, r.stderr)
+    assert not is_stale(b) and (b.repo / "web" / "assets" / "rig.json").read_text() == "sp2-bbbbbbbbbbbb\n"
+    assert staged(b) == []
+    (home / "deploy" / "sp2-bbbbbbbbbbbb" / "web" / "assets" / "motion_space.json").write_text("STALE\n")
+    mark_stale(b)
+    r = pull(b)
+    assert r.returncode == 1 and "not fresh for this checkout" in r.stdout and is_stale(b) and staged(b) == [], (r.stdout, r.stderr)

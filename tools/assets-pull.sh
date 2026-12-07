@@ -1,6 +1,7 @@
 #!/bin/sh
 # sh tools/assets-pull.sh [--dry] <felix|oscar>: makes this checkout's built assets (web/assets, cad/out; gitignored products) fresh by taking
-# the other Mac's main-checkout copies, when the local ones are stale or missing and the other Mac's are fresh for THIS checkout's code.
+# the other Mac's main-checkout copy or, when that is behind, one of its newest deployed builds (~/deploy/sp2-<sha12>), when the local ones are
+# stale or missing and that copy is fresh for THIS checkout's code (a fresh worktree gets fresh products this way, not by an hour's rebuild: #451).
 # Judged in two steps, cheapest first. The local state and the peer's copy are judged by the leaf judge (source.assetsfresh: the motion space,
 # the build's input hashes, the delivery; it reads four small files, so a stale copy costs seconds). Only a copy the leaf judge accepts is
 # fetched whole (cad/out too) and judged by the pair check (host.tools.assetspair: rig JSON and stewart XML close together). The whole copy
@@ -148,37 +149,52 @@ trap '[ -n "$keep" ] || rm -rf "$stage"' EXIT
 
 ssh_ "$target" true </dev/null >/dev/null 2>&1 || fail 69 "$peer not answering ssh (kept as it is)"
 
-# peer_tar <paths>: the peer's tar of <paths> (in its checkout) into the staging dir's pull.tar. Status 0; 3 when the peer has no built assets
-# or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
+# The peer's sources, in order: its main checkout, then its deployed builds (~/deploy/sp2-<sha12>, newest first, three at most). A deploy is a
+# build of its sha that deploy-felix.sh judged (the services run it), so it is fresh for any checkout whose build terms it matches, also when
+# the main checkout's own copy was last built for an older deploy (#451: a fresh worktree cannot serve from a copy one term version behind).
+# The judge below decides per source; the first fresh one is taken.
+srcs="~/$repo $(ssh_ "$target" 'ls -dt ~/deploy/sp2-* 2>/dev/null | head -3' </dev/null 2>/dev/null)"
+
+# peer_tar <src> <paths>: the peer's tar of <paths> (in its directory <src>) into the staging dir's pull.tar. Status 0; 3 when <src> has no built
+# assets or none of <paths> is there (checked on its side, so a transfer that dies midway is not mistaken for that); otherwise the ssh or tar status
 peer_tar() {
-  ssh_ "$target" "cd ~/$repo && { [ -d web/assets ] || exit 3; set -- $1; [ \$# -gt 0 ] || exit 3; tar -cf - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
+  ssh_ "$target" "cd $1 && { [ -d web/assets ] || exit 3; set -- $2; [ \$# -gt 0 ] || exit 3; tar -cf - \"\$@\"; }" </dev/null >"$stage/pull.tar" 2>/dev/null
 }
-# fetch <paths>: the peer's copy unpacked into the staging dir; exit when it cannot be had (a transfer or an unpack failure: not judged, 73; the
-# peer having no built assets is a copy that is not fresh, 1)
+# fetch <src> <paths>: the peer's copy unpacked into the staging dir. Status 0; 1 when <src> has no built assets; exit 73 when it cannot be had (a
+# transfer or an unpack failure: not judged)
 fetch() {
-  peer_tar "$1"; _rc=$?
+  peer_tar "$1" "$2"; _rc=$?
   case $_rc in
     0) ;;
-    3) fail 1 "$peer has no built assets to copy" ;;
+    3) return 1 ;;
     *) unjudged "$peer's copy did not transfer (ssh or tar status $_rc): it was not judged" ;;
   esac
   tar -C "$stage" -xf "$stage/pull.tar" && rm -f "$stage/pull.tar" || unjudged "$peer's copy did not unpack: it was not judged"
 }
-# peer_verdict <dir> <leaf|pair> <text>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (exit 1 with <text>); any other status is no
-# verdict (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
+# peer_verdict <dir> <leaf|pair>: the judge's verdict on the peer's copy: 0 fresh; 1 stale (refusals on stderr); any other status is no verdict
+# (the judge crashed, or uv is missing): the copy was not judged (exit 73), not reported as stale
 peer_verdict() {
   judge "$1" "$2"; _j=$?
-  [ "$_j" -eq 0 ] && return 0
-  [ "$_j" -eq 1 ] && fail 1 "$3"
+  if [ "$_j" -eq 0 ] || [ "$_j" -eq 1 ]; then return "$_j"; fi
   unjudged "$peer's copy was not judged (the $2 judge gave no verdict, status $_j; its message is above)"
 }
-# step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
-# motion space's signature inputs (rig, catalog, joint limits, the collision key), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
-fetch '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
-peer_verdict "$stage/web/assets" leaf "$peer's copy is not fresh for this checkout (refusals above)"
-# step 2: the whole copy (web/assets, and cad/out when felix has one), then the pair check
-fetch 'web/assets $( [ -d cad/out ] && echo cad/out )'
-peer_verdict "$stage/web/assets" pair "$peer's copy is not fresh for this checkout (pair check, refusals above)"
+# take <src>: <src>'s copy staged in $stage and judged. Status 0: fresh; 1: it is not (why: the verdict's text for the source tried last)
+take() {
+  rm -rf "$stage/web" "$stage/cad" "$stage/pull.tar"
+  # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
+  # motion space's signature inputs (rig, catalog, joint limits, the collision key), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
+  fetch "$1" '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)' ||
+    { why="$peer has no built assets to copy"; return 1; }
+  peer_verdict "$stage/web/assets" leaf || { why="$peer's copy is not fresh for this checkout (refusals above)"; return 1; }
+  # step 2: the whole copy (web/assets, and cad/out when the source has one), then the pair check
+  fetch "$1" 'web/assets $( [ -d cad/out ] && echo cad/out )' || { why="$peer has no built assets to copy"; return 1; }
+  peer_verdict "$stage/web/assets" pair || { why="$peer's copy is not fresh for this checkout (pair check, refusals above)"; return 1; }
+}
+why= found=
+for src in $srcs; do
+  take "$src" && { found=1; break; }
+done
+[ -n "$found" ] || fail 1 "$why"
 
 # judged again just before the swap: a copy that became fresh meanwhile (a build, another run's pull) is kept, whatever its state was
 if [ -d "$top/web/assets" ] && judge "$top/web/assets" leaf; then echo "assets: fresh here (another run pulled or built them first)"; exit 0; fi

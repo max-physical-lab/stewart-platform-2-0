@@ -20,12 +20,12 @@ def staged(b: Box) -> list[Path]:
 
 
 def peer_checkout(b: Box) -> Path:
-    """Felix's checkout, with the fake ssh running the transfer's command (`tar -cf` of the step's paths) as the shell there would: HOME is a
+    """Felix's checkout, with the fake ssh running the transfer's command (`tar -cf` of the step's paths, and the `ls -dt` of its deploys) as the shell there would: HOME is a
     peer home holding the checkout, so the peer's side of the step runs for real. Returns the checkout to fill."""
     home = b.t / "peer-home"
     Box.write(
         b.t / "bin" / "ssh",
-        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\nfor last; do :; done\ncase "$*" in *"tar -cf"*) env HOME={home} sh -c "$last" ;; *) exit 0 ;; esac\n',
+        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\nfor last; do :; done\ncase "$*" in *"tar -cf"*|*"ls -dt"*) env HOME={home} sh -c "$last" ;; *) exit 0 ;; esac\n',
     )
     peer = home / "project" / "max-physical-lab" / "stewart-platform-2-0"
     peer.mkdir(parents=True)
