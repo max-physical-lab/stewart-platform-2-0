@@ -211,12 +211,12 @@ class Session:
         if ready_timeout is not None:
             try:
                 if real:
-                    self.reprobe()
+                    self.reprobe(ping_wait=realreprobe.PING_WAIT)
                 await_ready(self, ready_timeout)
             except NotReady as e:
                 if not (unpowered_ok and e.link is None and e.legs):  # (a link that is down is the board's silence, not the drives')
                     raise
-                self.waiting = Waiting(list(e.legs), str(e), finish)
+                self.waiting = Waiting(list(e.legs), str(e), finish, self.machine.status().back is not None)
                 self.log.add("waiting_for_power", legs=list(e.legs), why=str(e))
         if self.keeper is not None and self.waiting is None:  # (before Enable: a G474 that lost its turns while the host was away is held here)
             self.start_keeper(*finish)
@@ -286,14 +286,17 @@ class Session:
         if action in ("release", "stop", "clear"):
             self.mode = "idle"
 
-    def reprobe(self, settle: float = 1.0, off_wait: float = 5.0) -> list[int]:
-        """At open, control taken back with no person: the legs with no valid read while the G474 is in fault or off (it gave up on them,
-        "no reply 3x 150 ms", or the drives' supply was cycled and they came up enabled at an unknown angle, or a release let them go) are released, then rebooted once
-        each, so the G474 asks them again and reads them. The G474 never retries a leg by itself, and the hub's session, which carries the
-        power verbs, opens only once every leg reads: without this the recorded recovery (release, reboot each leg) is unreachable.
+    def reprobe(self, settle: float = 1.0, off_wait: float = 5.0, ping_wait: float = 0.0) -> list[int]:
+        """Control taken back with no person (at open, and at each look of the wait for the motor power): the legs with no valid read while the G474 is in
+        fault or off (it gave up on them, "no reply 3x 150 ms", or the drives' supply was cycled and they came up enabled at an unknown angle, or a
+        release let them go) whose drive is back are released, then rebooted once each, so the G474 reads them. The G474 says which drives are back
+        (its heartbeat, Status.back: #412), so the host asks nothing; `ping_wait`: link s to wait for that report of a leg not reported yet (an open). A
+        G474 without the heartbeat (a firmware from before it) never retries a leg by itself and is probed the old way: every silent leg is rebooted
+        (realreprobe.py `_returned`). The hub's session, which carries the power verbs, opens only once every leg reads: without this the recorded
+        recovery (release, reboot each leg) is unreachable.
         Releasing 2.0 is safe at any pose (its gearbox holds: user 12-01), so neither step waits for a person. The turns are the keeper's
         to check after (a power cycle relabels them). -> the legs rebooted."""
-        return realreprobe.reprobe(self, settle, off_wait)
+        return realreprobe.reprobe(self, settle, off_wait, ping_wait)
 
     def power_step(self) -> bool:
         """One look at a session whose drives gave no read (`waiting`), by the Powerup companion: see host/served/realreprobe.py power_step."""

@@ -52,6 +52,22 @@ def test_a_status_round_trips_with_its_nans_text_and_flags():
     assert math.isnan(none.now) and math.isnan(none.off) and none.fault is None and not none.clearable
 
 
+def test_the_drive_heartbeat_report_rides_the_status_flags_and_a_status_without_it_is_the_old_bytes():
+    """#412: the legs whose drive is back are bits of STATUS.flags (the byte was already there; bit 0 is `clearable`), so a firmware without the
+    heartbeat sends the bytes it always did and decodes to back None, while one with it says `pings` and the legs, possibly none."""
+    old = wire.encode(wire.StatusMsg(1, _status(clearable=True)))
+    assert _roundtrip(wire.StatusMsg(1, _status(clearable=True))).status.back is None
+    for back in [(), (0,), (2, 5), tuple(range(6))]:
+        msg = wire.StatusMsg(1, _status(clearable=True, back=back))
+        got = _roundtrip(msg).status
+        assert (
+            got.back == back and got.clearable and len(wire.encode(msg)) == len(old) and wire.encode(msg) != old
+        )  # (same length: only the flags byte differs)
+    assert wire.ST_PINGS == 0x02 and wire.ST_BACK_SHIFT == 2  # (firmware/g474/core/fw_wire.h)
+    with pytest.raises(wire.WireError):
+        wire.encode(wire.StatusMsg(1, _status(back=(6,))))
+
+
 def test_power_config_and_reply_round_trip():
     for action in wire.ACTIONS:
         cmd = wire.PowerCmd(7, action, 2 if action in wire.LEG_ACTIONS else None)

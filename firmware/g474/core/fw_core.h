@@ -10,7 +10,7 @@
 
 typedef enum { FW_BOOTING, FW_OFF, FW_ENABLING, FW_ON, FW_STOPPED, FW_FAULT, FW_CLEARING } fw_state;
 typedef enum { DV_OFF, DV_ON, DV_TRIPPED, DV_CLEARING } fw_dv;
-typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_ERR, RQ_SPD, RQ_CFG, RQ_CFGW } fw_rq;
+typedef enum { RQ_NONE, RQ_POS, RQ_EN, RQ_TRIP, RQ_STALL_RD, RQ_STALL_WR, RQ_SILENCE, RQ_ORIGIN, RQ_ERR, RQ_SPD, RQ_CFG, RQ_CFGW, RQ_PING } fw_rq; /* RQ_PING: the drive heartbeat's version read (fw_ping.c); a kind after RQ_CFGW, so expected()'s tables (kinds below RQ_CFG) are untouched */
 typedef enum { WANT_NONE, WANT_EN, WANT_TRIP } fw_want;
 typedef enum { TS_ENABLED, TS_RELEASE, TS_RELEASED, TS_EXPECT, TS_CLEARED } fw_ts;
 
@@ -67,6 +67,8 @@ typedef struct {
     uint32_t slot_ep;
     int64_t skips, gaps, slips;
     int64_t giveups; /* C2 gave up on a read unanswered FW_NO_REPLY: lifetime (misses is the run in a row, cleared by an answer) */
+    double heard;      /* when a frame of this drive last arrived (any: a reply, a late one, an unasked one); -inf none (fw_can_rx): the drive heartbeat's evidence (fw_ping.c) */
+    double ping_next;  /* the earliest the next heartbeat ping may go; NaN: not scheduled (fw_ping.c) */
     double read_due; /* FW_FLAG_EVERY: the time of the next position read (NaN: not started) */
     int flag_pos, flag_alt; /* FW_FLAG_EVERY: position reads since the last flag read; which flag is next */
     double ask_t;    /* when the request whose reply is being taken was asked (set by the reply, read by fw_got_pos) */
@@ -146,6 +148,8 @@ typedef struct {
     int state, drive[FW_N];
     bool clearable, has_fault;
     unsigned qok;                      /* bit i: leg i's q and t are valid (STATUS qok) */
+    unsigned back;                     /* bit i: leg i has no crank angle (qok 0), no boot of its own under way, the machine is off or in fault, and its drive was heard from within FW_BACK_WINDOW: it is there to be recovered (fw_ping.c) */
+    bool pings;                        /* this core runs the drive heartbeat (STATUS flags: the host may rely on `back`); the unhardened core, the Python model's, does not */
     char fault[FW_FAULT_LEN];
 } fw_status_t;
 
@@ -233,6 +237,9 @@ void fw_admit_reset(fw_t *f);                          /* the slew limiter's bas
 double fw_motor(const fw_t *f, int i, double q);        /* drive i's F5 target for crank angle q: sign N (q - c) */
 bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only, that leg disabled) */
 void fw_slots(fw_t *f);
+void fw_ping(fw_t *f);                                /* the drive heartbeat: each silent leg asked its version at a low rate (fw_ping.c) */
+void fw_ping_given_up(fw_t *f, int leg);              /* a heartbeat ping went unanswered FW_NO_REPLY: not a miss, not a fault */
+unsigned fw_back(const fw_t *f, double now);          /* the legs that are back (fw_status_t.back) */
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);
 

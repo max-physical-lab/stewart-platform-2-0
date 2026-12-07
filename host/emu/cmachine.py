@@ -266,7 +266,15 @@ class CMachine:
         self._up()
         st = self.app.status(self.plant.t)
         return Status(
-            st["t"], st["q"], wire.STATES[st["state"]], tuple(DRIVE_NAME[d] for d in st["drives"]), st["fault"] or None, st["clearable"], st["now"], st["off"]
+            st["t"],
+            st["q"],
+            wire.STATES[st["state"]],
+            tuple(DRIVE_NAME[d] for d in st["drives"]),
+            st["fault"] or None,
+            st["clearable"],
+            st["now"],
+            st["off"],
+            st["back"],
         )
 
     @property

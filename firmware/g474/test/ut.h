@@ -40,4 +40,5 @@ void ut_playout(void);
 void ut_diag(void);
 void ut_app(void);
 void ut_ctl(void);
+void ut_ping(void);
 #endif

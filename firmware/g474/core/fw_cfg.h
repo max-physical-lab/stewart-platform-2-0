@@ -95,6 +95,10 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_CLEAR_WAIT (FW_REENABLE + 0.08)
 /* the reads */
 #define FW_NO_REPLY 0.15
+/* the drive heartbeat (fw_ping.c, #412): in off or fault, a leg with no crank angle that has not been heard from for this long is asked its version (0x40);
+ * a drive that answers is "back" (STATUS flags, fw_wire.h): the one place a drive coming back is detected. The host acts on that report and no longer asks by rebooting */
+#define FW_PING_PERIOD 0.5
+#define FW_BACK_WINDOW (FW_PING_PERIOD + FW_NO_REPLY + 0.05) /* s a heard drive stays back: a ping every FW_PING_PERIOD, its answer within FW_NO_REPLY (a drive that went away again is dropped within it) */
 /* the power commands */
 #define FW_RELEASE_AFTER 0.01
 #define FW_RECHECK 0.01

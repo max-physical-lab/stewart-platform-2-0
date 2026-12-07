@@ -60,12 +60,12 @@ int sl_fw_pop(sl_fw *s, sl_out *o) {
     return 1;
 }
 
-/* the status: t[6], q[6], now, off, state, drive[6], clearable, has_fault; the fault text apart */
+/* the status: t[6], q[6], now, off, state, drive[6], clearable, has_fault, qok, back, pings (26 doubles); the fault text apart */
 void sl_core_status(const fw_t *f, double now, double *v, char *fault, int n) {
     fw_status_t st;
     fw_status(f, now, &st);
     for (int i = 0; i < FW_N; i++) { v[i] = st.t[i]; v[6 + i] = st.q[i]; v[16 + i] = st.drive[i]; }
-    v[12] = st.now; v[13] = st.off; v[14] = st.state; v[15] = st.clearable; v[22] = st.has_fault; v[23] = st.qok;
+    v[12] = st.now; v[13] = st.off; v[14] = st.state; v[15] = st.clearable; v[22] = st.has_fault; v[23] = st.qok; v[24] = st.back; v[25] = st.pings;
     snprintf(fault, (size_t)n, "%s", st.fault);
 }
 void sl_fw_status(sl_fw *s, double now, double *v, char *fault, int n) { sl_core_status(&s->fw, now, v, fault, n); }

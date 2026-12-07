@@ -130,7 +130,7 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     p = u8(p, WT_STATUS);
     p = u16(p, seq);
     p = u8(p, (unsigned)s->state);
-    p = u8(p, s->clearable ? 1 : 0);
+    p = u8(p, (s->clearable ? FW_ST_CLEARABLE : 0) | (s->pings ? FW_ST_PINGS | (s->back & FW_ALL_LEGS) << FW_ST_BACK_SHIFT : 0));
     p = u32(p, fw_id);
     p = u32(p, cfg_crc);
     p = i64(p, us(s->now));

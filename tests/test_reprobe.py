@@ -167,3 +167,51 @@ def test_a_stop_the_g474_refuses_while_off_is_nothing_to_brake_not_a_failure():
         Session.reprobe(s)
     assert not isinstance(e.value, ValueError) and ("stop", None) in g.sent and not any(a == "reboot" for a, _ in g.sent)
     assert [k for k, _ in logged] == ["reprobe_stop"]
+
+
+def _heartbeat(back, q=(NAN, NAN, 0.1, NAN, 0.2, 0.3), state="fault", drives=("off",) * 6) -> Status:
+    return Status(np.zeros(6), np.array(q), state=state, drives=drives, fault=FAULT if state == "fault" else None, back=back)
+
+
+def test_a_g474_with_the_drive_heartbeat_has_only_the_legs_it_reports_back_rebooted():
+    """#412: the G474 pings the silent legs and reports the drives that answered (Status.back); the host recovers those and probes nothing."""
+    g = FakeG474(_heartbeat(back=(1, 3)))
+    s, logged = _session(g)
+    assert Session.reprobe(s) == [1, 3] and g.sent == [("reboot", 1), ("reboot", 3)] and logged[0][1]["legs"] == [1, 3]
+
+
+def test_a_g474_with_the_heartbeat_that_reports_no_drive_back_is_sent_nothing():
+    """The motor power is off: every leg silent, none reported. The old host rebooted all six each look (each an unanswered 0.5 s command)."""
+    g = FakeG474(_heartbeat(back=(), q=[NAN] * 6))
+    s, logged = _session(g)
+    assert Session.reprobe(s) == [] and g.sent == [] and logged == [] and g.t[0] == 0.0  # (a look does not wait: the next look finds the report)
+
+
+def test_an_open_waits_for_the_first_report_of_a_g474_whose_heartbeat_has_not_come_round_yet():
+    """A freshly booted G474's first ping is up to a period away: an open (ping_wait) waits for it and takes the drives reported while it waits."""
+
+    class Late(FakeG474):
+        def status(self) -> Status:
+            return _heartbeat(back=(0, 1, 3) if self.t[0] >= 0.3 else ())
+
+    g = Late(_heartbeat(back=()))
+    s, _ = _session(g)
+    assert Session.reprobe(s, ping_wait=1.0) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)]
+    assert 0.3 <= g.t[0] < 0.4  # (as soon as the report came: no more waiting than that)
+    g = FakeG474(_heartbeat(back=()))  # (nothing ever reported: the wait ends at ping_wait and nothing is sent)
+    s, _ = _session(g)
+    assert Session.reprobe(s, ping_wait=0.5) == [] and g.sent == [] and 0.5 <= g.t[0] < 0.6
+
+
+def test_a_g474_with_the_heartbeat_whose_drives_came_up_enabled_is_released_first_as_before():
+    g = FakeG474(_heartbeat(back=(0, 1, 3), drives=("on",) * 6))
+    s, _ = _session(g)
+    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("release", None)] * 2 + [("reboot", 0), ("reboot", 1), ("reboot", 3)]
+
+
+def test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_waited_for_it():
+    g = FakeG474(_heartbeat(back=None))
+    s, _ = _session(g)
+    assert (
+        Session.reprobe(s, ping_wait=1.0) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)] and g.t[0] == 0.0
+    )  # (no wait for a report it cannot make)

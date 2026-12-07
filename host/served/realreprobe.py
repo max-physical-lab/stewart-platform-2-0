@@ -10,11 +10,15 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import jsonlog
+from host.link.fwcfg import const
 from host.link.linkio import LinkError, Unanswered
 from host.base.refused import Refused
 from host.session.ready import NotReady, missing
 
 _log = logging.getLogger(__name__)
+PING_WAIT = (
+    const("PING_PERIOD") + const("NO_REPLY") + 0.1
+)  # link s: from the first status, the longest a heartbeat's report of a drive that is there can take (a period, the answer's wait, a margin)
 
 
 @dataclass
@@ -25,6 +29,9 @@ class Waiting:
     legs: list[int]
     why: str
     finish: tuple
+    heartbeat: bool = (
+        False  # the G474 reports the drives that come back (Status.back): a look costs nothing, so the Powerup looks often (realpowerup.FAST_PERIOD)
+    )
 
 
 def refuse_while_waiting(w: Waiting | None, action: str) -> None:
@@ -37,14 +44,38 @@ def refuse_while_waiting(w: Waiting | None, action: str) -> None:
         )
 
 
-def reprobe(s, settle: float, off_wait: float) -> list[int]:
+def _silent(st) -> list[int]:
+    return [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
+
+
+def _returned(s, st, ping_wait: float):
+    """(the status, the legs to recover now). A G474 with the drive heartbeat reports the legs whose drive is back (Status.back): those, and `ping_wait` link s
+    are waited for the report of the legs it has not made yet (an open: the first ping of a freshly booted G474 is up to a period away; a look of the
+    waiting loop does not wait, the next look finds it). A G474 without it is probed the old way: every silent leg."""
+    silent = _silent(st)
+    if st.back is None:
+        return st, silent
+    end = s.clock.now() + ping_wait
+    while not set(silent) <= set(st.back) and s.clock.now() < end:
+        s.clock.sleep(0.01)
+        st = s.machine.status()
+        silent = _silent(st)
+        if st.back is None:  # (a link that was re-made to another firmware)
+            return st, silent
+    return st, [i for i in silent if i in st.back]
+
+
+def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[int]:
     """Session.reprobe's body (its docstring says what it is for)."""
     end = s.clock.now() + settle
     while s.host.enc is None and s.clock.now() < end:  # (the first status: the state and the reads it carries)
         s.clock.sleep(0.01)
     st = s.machine.status()
-    silent = [i for i in range(len(st.q)) if not np.isfinite(st.q[i])]
+    silent = _silent(st)
     if st.state not in ("fault", "off") or not silent:  # (off: released with a leg left unread, the G474 reboots it there too)
+        return []
+    st, silent = _returned(s, st, ping_wait)
+    if st.state not in ("fault", "off") or not silent:
         return []
     if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
         _drives_off(s, off_wait)
@@ -128,13 +159,13 @@ def power_step(s) -> bool:
     try:
         s.reprobe()
     except NotReady as e:
-        s.waiting = Waiting(list(e.legs), str(e), w.finish)
+        s.waiting = Waiting(list(e.legs), str(e), w.finish, w.heartbeat)
         return False
     st = s.machine.status()
     with s.runner.lock:
         why = missing(st, s.host.enc, s.machine.lost)
     if why:
-        s.waiting = Waiting(w.legs, "; ".join(why), w.finish)
+        s.waiting = Waiting(w.legs, "; ".join(why), w.finish, st.back is not None)
         return False
     if (
         st.state == "fault"

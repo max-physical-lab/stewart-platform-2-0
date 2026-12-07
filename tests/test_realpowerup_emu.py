@@ -12,6 +12,7 @@ import time
 from types import SimpleNamespace
 from typing import Any, cast
 
+import numpy as np
 import psutil
 import pytest
 
@@ -25,7 +26,7 @@ from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 
 pytestmark = pytest.mark.timing  # (a CPU-share and latency claim: oscar's clock, alone: #411)
-LOOKS = 24  # looks the session waits through before the power comes (each: a reprobe, six reboots)
+LOOKS = 24  # looks the session waits through before the power comes (each: a status read; the G474 reports the returns, #412)
 LATENCY_BOUND = 2.0  # link s from the power to a drivable session (the brief: ~1-2 s; the emulator runs at SCALE of wall time, the Powerup's period is wall)
 
 
@@ -145,3 +146,48 @@ def test_the_looks_stop_with_the_companion_and_the_session_is_not_reopened_by_th
     time.sleep(0.3)
     p.stop()
     assert not p.is_alive() and s.waiting is not None and realpowerup.PERIOD > 0
+
+
+def test_the_emulated_g474_reports_a_returned_drive_and_the_host_recovers_it_without_probing(waiting_session):
+    """#412: the G474 (the same C core the board runs) pings its silent legs and reports the drive that answers (Status.back); the host acts on the
+    report. No power command at all goes out while no drive is back (the old host rebooted six legs a look), the one drive that comes back is the one
+    reboot sent, and the others wait for theirs."""
+    s, _ = waiting_session
+    sent: list[tuple[str, int | None]] = []
+    reported: list[tuple[int, ...] | None] = []  # (Status.back as each reboot went out: the report the host acted on)
+    real_power = s.machine.power
+
+    def power(action, leg=None):
+        sent.append((action, leg))
+        if action == "reboot":
+            reported.append(s.machine.status().back)
+        return real_power(action, leg)
+
+    s.machine.power = power
+    assert s.machine.status().back == () and s.waiting is not None and s.waiting.heartbeat  # (the G474 has the heartbeat; no drive is back)
+    live = SimpleNamespace(snapshot=lambda: (s, None))
+    looks: list[float] = []
+    real_step = s.power_step
+    s.power_step = lambda: looks.append(time.monotonic()) or real_step()
+    p = Powerup(cast(Any, live))
+    p.start()
+    try:
+        assert _wait_for(lambda: len(looks) >= 8, 60) and sent == []  # (eight looks of an unpowered machine: nothing asked of any drive)
+        _emulator(s).command("fault 2 mute off")  # (leg 2's supply comes)
+        assert _wait_for(lambda: bool(sent), 60), s.machine.status()  # (the G474 reports it within a ping period of link time, the host acts)
+        assert sent == [("reboot", 2)] and reported == [(2,)] and s.waiting is not None  # (only the returned drive was asked; the others are still dark)
+        assert _wait_for(lambda: np.isfinite(s.machine.status().q[2]), 60), s.machine.status()  # (leg 2 reads again)
+        for leg in (0, 1, 3, 4, 5):
+            _emulator(s).command(f"fault {leg} mute off")
+        assert _wait_for(lambda: s.waiting is None, 60), (s.waiting, s.machine.status())
+        assert sorted(leg for action, leg in sent if action == "reboot" and leg is not None) == [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+        ]  # (each leg rebooted once, when it was reported)
+        assert {action for action, _ in sent} <= {"reboot", "stop", "release"}
+    finally:
+        p.stop()

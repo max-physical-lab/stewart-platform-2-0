@@ -32,6 +32,7 @@ def status(rng: random.Random, **kw) -> Status:
         clearable=rng.random() < 0.5,
         now=rng.choice([NAN, rng.uniform(0, 900)]),
         off=rng.choice([NAN, rng.uniform(-9, 9)]),
+        back=rng.choice([None, (), (0,), (1, 3, 5), tuple(range(6))]),  # (the drive heartbeat's report, #412: None = a firmware without it)
     )
     return Status(**{**base, **kw})
 
@@ -48,7 +49,7 @@ def test_crc16_cobs_and_crc32_are_the_pythons():
     assert A.cobs_decode(b"\x00") is None and A.cobs_decode(b"\x05ab") is None
 
 
-def test_status_frames_are_the_pythons_for_every_state_drive_nan_and_text():
+def test_status_frames_are_the_pythons_for_every_state_drive_nan_text_and_returned_drive():
     rng = random.Random(2)
     for i in range(300):
         st = status(rng)

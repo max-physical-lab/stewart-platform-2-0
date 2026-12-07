@@ -1,10 +1,12 @@
 """A companion of RealLive: the hub's wait for the motor power (host/served/reallive.py `companions`; started and stopped with the others).
 
 A G474 that answers while its drives give no read (the 24 V motor supply is off) is a present machine, not an absent one: its session stays open and
-connected, and the frames say `no_motor_power` (host/safety/boardstate.py). The G474 never retries a silent leg by itself and does not sense the
-supply, so the one sign that the power is back is a drive answering a reboot: this thread asks every PERIOD (host/served/realreprobe.py power_step;
-an unanswered reboot costs the G474's REPLY_TIMEOUT, so a look is made about once a second). Once every leg reads, the session finishes what its open
-does after ready and is drivable, with no reopen: power-on to drivable takes about a second or two.
+connected, and the frames say `no_motor_power` (host/safety/boardstate.py). The G474 does not sense the supply, but it pings its silent legs and reports
+the drives that answer in STATUS (#412: Status.back, firmware/g474/core/fw_ping.c), so a look (host/served/realreprobe.py power_step) of such a G474 is a
+status read that costs nothing and is made every FAST_PERIOD; once a drive is reported back the look recovers it (release, reboot). A G474 without the
+heartbeat (a firmware from before it) never retries a leg by itself, so its only sign that the power is back is a drive answering a reboot: this thread
+asks every PERIOD (an unanswered reboot costs the G474's REPLY_TIMEOUT, so a look is made about once a second). Once every leg reads, the session
+finishes what its open does after ready and is drivable, with no reopen: power-on to drivable takes about a second.
 
 Waiting costs a bounded amount: one thread asleep between looks, one reboot command each, no session built or dropped (#398 was each try building
 the twin and a whole session). A failure of a look is said once per distinct reason, and the thread goes on."""
@@ -17,6 +19,7 @@ import threading
 from host import jsonlog
 
 PERIOD = 0.5  # s between looks (a look that finds the drives silent takes the G474's REPLY_TIMEOUT 0.5 s more: a cycle of ~1 s)
+FAST_PERIOD = 0.1  # s between looks when the G474 reports the returns itself (Waiting.heartbeat): a look reads a status and nothing else
 _LOG = logging.getLogger("host.served.realpowerup")
 
 
@@ -56,6 +59,10 @@ class Powerup:
         self._said = None
         return done
 
+    def _pace(self) -> float:
+        w = self.live.snapshot()[0].waiting
+        return min(self.period, FAST_PERIOD) if w is not None and w.heartbeat else self.period
+
     def _run(self) -> None:
-        while not self._halt.wait(self.period):
+        while not self._halt.wait(self._pace()):
             self.look()

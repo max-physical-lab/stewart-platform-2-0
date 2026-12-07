@@ -15,6 +15,12 @@
 #define FW_NONE_US INT64_MIN     /* "none yet" (a NaN time) */
 #define FW_AUX_TEXT 60           /* AUX, AUXLINE: a line body's bytes at most (firmware/common/nmea_line.h: NMEA_MAX less `*HH` and a margin; fw_app.c checks it) */
 
+/* STATUS flags (host/link/wire.py): bit 0 clearable; bit 1 the core runs the drive heartbeat (fw_ping.c), and then bit 2 + i = leg i's drive is back
+ * (it has no crank angle and answered the heartbeat lately: fw_status_t.back). A reader that knows only bit 0 (the layout before #412) reads the same frame. */
+#define FW_ST_CLEARABLE 0x01
+#define FW_ST_PINGS 0x02
+#define FW_ST_BACK_SHIFT 2
+
 enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);

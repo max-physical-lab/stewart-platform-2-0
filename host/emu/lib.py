@@ -243,7 +243,7 @@ class FwC:
         return out
 
     def status(self, now: float) -> dict:
-        v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
+        v, fault = (C.c_double * 26)(), C.create_string_buffer(256)
         L.sl_fw_status(self.h, now, v, fault, 256)
         return {
             "t": np.array(v[0:6]),

@@ -245,6 +245,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
         f->bad_crc++;
         return;
     }
+    l->heard = now; /* a good frame of this drive: it is there (the drive heartbeat's evidence, fw_ping.c) */
     bool mine = !isnan(l->asked) && r.code == l->req_code && (l->req_dlc == 0 || r.dlc == l->req_dlc);
     if (!mine) {
         if (is_read_reply(&r)) fw_reply_tick(f, leg, rx_start(f, leg, d, dlc, t_end), t_end, false); /* given up on: its tick, not that request's slot */
@@ -263,6 +264,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     if (kind == RQ_POS) fw_got_pos(f, leg, rad_of(r.val), t_end);
     else if (kind == RQ_EN) fw_got_en(f, leg, r.val != 0);
     else if (kind == RQ_TRIP) fw_got_trip(f, leg, r.val != 0);
+    else if (kind == RQ_PING) return; /* the heartbeat's answer: `heard` above is all it says */
     else fw_boot_done(f, leg, kind, &r, t_end);
 }
 

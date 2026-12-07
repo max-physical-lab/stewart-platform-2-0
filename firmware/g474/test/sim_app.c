@@ -10,11 +10,11 @@
 
 /* ---- the codec alone ---- */
 size_t sw_status(uint8_t *out, int seq, const double *t, const double *q, double now, double off, int state, const int *drives,
-                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack, int qok) {
+                 int clearable, int has_fault, const char *fault, uint32_t fw_id, uint32_t cfg, int tgt, int ack, int qok, int back, int pings) {
     fw_status_t s;
     memset(&s, 0, sizeof s);
     for (int i = 0; i < FW_N; i++) { s.t[i] = t[i]; s.q[i] = q[i]; s.drive[i] = drives[i]; }
-    s.qok = (unsigned)qok; s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
+    s.qok = (unsigned)qok; s.back = (unsigned)back; s.pings = pings != 0; s.now = now; s.off = off; s.state = state; s.clearable = clearable != 0; s.has_fault = has_fault != 0;
     snprintf(s.fault, sizeof s.fault, "%s", fault);
     return fw_wire_status(out, (uint16_t)seq, &s, fw_id, cfg, (uint16_t)tgt, (uint16_t)ack);
 }

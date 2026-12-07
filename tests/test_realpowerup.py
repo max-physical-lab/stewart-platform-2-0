@@ -82,6 +82,20 @@ def test_a_leg_that_still_reads_nothing_after_its_reboot_keeps_waiting_and_says_
     assert power_step(s) is False and s.waiting is not None and "legs [2]" in s.waiting.why and s.started == []
 
 
+def test_a_look_at_a_g474_that_reports_the_returns_says_so_and_the_powerup_looks_often():
+    """#412: a G474 with the drive heartbeat (Status.back not None) reports the drives that come back, so a look is a status read: the waiting
+    says it (Waiting.heartbeat) and the Powerup's pace is FAST_PERIOD; a G474 without it is looked at every PERIOD."""
+    dark = Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None, back=())
+    s = _s(Waiting(LEGS, "first", FINISH), lambda: [], dark)  # (the reprobe found no drive reported back: it sent nothing)
+    assert not s.waiting.heartbeat and power_step(s) is False and s.waiting.heartbeat and s.sent == []
+    old = Status(np.zeros(6), np.full(6, NAN), state="off", drives=("off",) * 6, fault=None)
+    s_old = _s(Waiting(LEGS, "first", FINISH), lambda: LEGS, old)
+    assert power_step(s_old) is False and not s_old.waiting.heartbeat
+    for st, pace in ((s, realpowerup.FAST_PERIOD), (s_old, realpowerup.PERIOD)):
+        assert Powerup(cast(Any, SimpleNamespace(snapshot=lambda st=st: (st, None))))._pace() == pace
+    assert realpowerup.FAST_PERIOD < realpowerup.PERIOD
+
+
 def test_a_session_that_is_not_waiting_is_ready_and_nothing_is_done():
     s = _s(None, lambda: pytest.fail("a ready session is not reprobed"))
     assert power_step(s) is True and s.started == []
@@ -102,7 +116,7 @@ def test_the_powerup_looks_at_the_session_the_hub_has_now_and_says_a_failed_look
 
 def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
     seen: list[int] = []
-    s = SimpleNamespace(waiting=object(), power_step=lambda: seen.append(1) or False)
+    s = SimpleNamespace(waiting=Waiting(LEGS, "x", FINISH), power_step=lambda: seen.append(1) or False)
     p = Powerup(cast(Any, SimpleNamespace(snapshot=lambda: (s, None))), period=0.01)
     p.start()
     try:

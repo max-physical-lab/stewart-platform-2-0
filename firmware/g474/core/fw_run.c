@@ -51,6 +51,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->reply_due = -INFINITY;
         l->q = l->t_read = NAN;
         l->q_ref = l->q_pre = NAN;
+        l->heard = -INFINITY;
+        l->ping_next = NAN; /* (fw_ping.c schedules it when the leg is first silent) */
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
@@ -79,6 +81,10 @@ void fw_run(fw_t *f, double t) {
     for (int i = 0; i < FW_N; i++) { /* given up on (C2): left alone a moment, asked again; MISSES in a row fault */
         if (!(late >> i & 1)) continue;
         fw_leg *l = &f->leg[i];
+        if (l->req_kind == RQ_PING) { /* a heartbeat ping: nothing is lost, no miss, no fault (fw_ping.c) */
+            fw_ping_given_up(f, i);
+            continue;
+        }
         l->asked = NAN;
         l->read_slot = l->rw0 = l->rw1 = INFINITY; /* (its reply, if it comes yet, samples the tick only) */
         if (t + FW_QUIET_GIVE_UP > l->quiet) l->quiet = t + FW_QUIET_GIVE_UP;
@@ -161,4 +167,6 @@ void fw_status(const fw_t *f, double now, fw_status_t *s) {
     s->now = now;
     s->off = f->play.off;
     s->qok = f->qok_mask;
+    s->pings = f->cfg.hardened;
+    s->back = fw_back(f, now);
 }

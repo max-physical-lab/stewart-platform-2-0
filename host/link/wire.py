@@ -42,13 +42,19 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
                A line for the ESP32-C3 on USART3 (firmware/g474/core/fw_aux.h): the G474 sends `$<body>*HH\r\n` without reading it, and
                answers ok once it is queued, or why not (no link, a body with `$`, `*` or a non-printable character, its buffer full).
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
-  0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable),
+  0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable; bit 1 the G474 runs the drive
+               heartbeat, and then bit 2 + i = leg i's drive is back; see below),
                fw u32 (the firmware's source hash: lessons-from-1.0 E), cfg u32, now i64 µs and off i64 µs
                (host/link/wiremsg.py Status.now, .off: the G474's clock and its least offset of the host's tags),
                t 6 x i64 µs (each drive's last read, G474 time), q 6 x f32 (crank rad), drives 6 x u8
                (DRIVES), tgt u16, ack u16, qok u8, fault: u8 length + UTF-8 (≤ 200 bytes)
                qok: bit i set = leg i's `q` (and `t`) is a valid crank angle. After an unsafe reset (watchdog, lockup) the
                G474 may not know the true positions: for the legs it does not know it sends NaN q and t (the C firmware, fw_status), and their q is not a pose.
+               Drive heartbeat (#412, firmware/g474/core/fw_ping.c): the layer next to the drives is the one that notices a drive coming back. While the
+               machine is off or in fault, a leg with no crank angle (qok 0) is asked its version at ~2 Hz (a leg that is booted is read by the read
+               slots all the time), and a drive heard from within FW_BACK_WINDOW is `back`: bit 2 + i of flags. The host acts on it (it releases what
+               came up enabled and POWER reboots the leg: host/served/realreprobe.py) and does not probe by rebooting; bit 1 is its capability: a
+               firmware without it never sets bit 1, a reader without it reads bit 0 only, so both ends are additive (Status.back: None, no heartbeat).
                tgt: how many TARGET frames the G474 has applied (a valid frame it took into its trajectory), mod 65536.
                ack: the seq of the last POWER, CONFIG or ORIGIN it processed (answered or refused). They are the host's proof
                that it is heard: TARGETs sent but `tgt` standing still, or a command whose `ack` never arrives, is a deaf
@@ -87,6 +93,8 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     QOK_ALL,
     QREF_MAX,
     RESETS,
+    ST_BACK_SHIFT,
+    ST_PINGS,
     STATES,
     T_CONFIG,
     T_HEALTH,
@@ -240,6 +248,10 @@ def _encode_origin(msg: OriginCmd) -> bytes:
 def _encode_status(msg: StatusMsg) -> bytes:
     st = msg.status
     flags = 1 if st.clearable else 0
+    if st.back is not None:  # (the drive heartbeat: bit ST_PINGS says it runs, the bits above are the legs back; None writes the layout before #412)
+        if any(not 0 <= i < N for i in st.back):
+            raise WireError(f"status: back legs {st.back!r} are not in 0-{N - 1}")
+        flags |= ST_PINGS | sum(1 << (ST_BACK_SHIFT + i) for i in set(st.back))
     if st.state not in STATES or len(st.drives) not in (0, N) or any(d not in DRIVES for d in st.drives):
         raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
     drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
@@ -330,6 +342,7 @@ def _decode_status(p: bytes) -> StatusMsg:
         bool(flags & 1),
         _s(now),
         _s(off),
+        tuple(i for i in range(N) if flags >> (ST_BACK_SHIFT + i) & 1) if flags & ST_PINGS else None,
     )
     return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
 

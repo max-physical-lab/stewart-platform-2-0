@@ -24,6 +24,10 @@ class Status:
     clearable: bool = False  # a clear would take (stall trips only, or legs left tripped while off)
     now: float = math.nan  # G474 s when it went out
     off: float = math.nan  # G474 s − host tag: its least offset of the host's frames (fw_play.c; NaN: none yet)
+    back: tuple[int, ...] | None = (
+        None  # the legs whose drive is back: no crank angle, and the G474's heartbeat heard it lately (the STATUS flags, firmware/g474/core/fw_ping.c;
+    )
+    # the host acts on this and does not probe: host/served/realreprobe.py). None: this firmware has no heartbeat (the flags did not say), the legacy probe is the only way to know
 
 
 N = 6
@@ -40,6 +44,10 @@ from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa
 RESETS = tuple(
     n for n, _ in enum("fw_app.h", "FW_RESET_POWER", "FW_RESET_")
 )  # why the chip came up; power = power-on or brown-out (one flag), watchdog = IWDG/WWDG
+ST_PINGS = int(
+    const("ST_PINGS", CORE / "fw_wire.h")
+)  # STATUS flags bit: the G474 runs the drive heartbeat, bits ST_BACK_SHIFT + leg say which drives are back (fw_wire.h)
+ST_BACK_SHIFT = int(const("ST_BACK_SHIFT", CORE / "fw_wire.h"))
 AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))
 AUX_TEXT = int(
     const("AUX_TEXT", CORE / "fw_wire.h")

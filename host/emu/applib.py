@@ -49,7 +49,26 @@ _SIG = {
     "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
     "sw_status": (
         C.c_size_t,
-        [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int, u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int],
+        [
+            u8p,
+            C.c_int,
+            dp,
+            dp,
+            C.c_double,
+            C.c_double,
+            C.c_int,
+            C.POINTER(C.c_int),
+            C.c_int,
+            C.c_int,
+            u8p,
+            C.c_uint32,
+            C.c_uint32,
+            C.c_int,
+            C.c_int,
+            C.c_int,
+            C.c_int,
+            C.c_int,
+        ],
     ),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
@@ -123,7 +142,7 @@ def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime |
 
 
 def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None) -> bytes:
-    """What the C encoder makes of host/link/wiremsg.py Status `st` (its drives and state in the firmware's own enums)."""
+    """What the C encoder makes of host/link/wiremsg.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
@@ -145,6 +164,8 @@ def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0,
         tgt,
         ack,
         qok,
+        sum(1 << i for i in st.back or ()),
+        st.back is not None,
     )
     return out.raw[:n]
 
@@ -324,7 +345,7 @@ class AppC:
     state = property(lambda s: wire.STATES[int(s.L.sa_get(s.h, 7, 0))])
 
     def status(self, now: float) -> dict:
-        v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
+        v, fault = (C.c_double * 26)(), C.create_string_buffer(256)
         self.L.sa_core_status(self.h, now, v, fault, 256)
         return {
             "t": np.array(v[0:6]),
@@ -336,5 +357,6 @@ class AppC:
             "drives": [int(x) for x in v[16:22]],
             "has_fault": bool(v[22]),
             "qok": int(v[23]),
+            "back": tuple(i for i in range(N) if int(v[24]) >> i & 1) if v[25] else None,  # the drive heartbeat (fw_ping.c); None: the core runs none
             "fault": fault.value.decode(),
         }
