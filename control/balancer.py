@@ -63,6 +63,7 @@ import numpy as np
 from scipy.linalg import solve_continuous_are
 
 from control import ctlkernel
+from control.feasible import crank_limits
 from core.units import G_MM
 from kin.tilt import about, normal_tilt
 from core.angle import DEG
@@ -158,7 +159,6 @@ class Balancer:
         deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s). Every Balance the host
         runs is bound (host/session/automodes.py build, host/session/simtrial.py Trial, on its host's legs); ValueError where the
         cone cannot be held."""
-        from control.feasible import crank_limits
 
         self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
         self.dw_crank = float(self.limits.dw)

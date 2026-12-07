@@ -27,6 +27,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from control.ctlkernel import tilt_pose
+from core.units import G_MM
 
 RINGS = 12  # radii of a, 0 … a_cap
 SPOKES = 48  # directions of a
@@ -47,7 +48,6 @@ def crank_limits(ik, base, c, k: float, tilt_max: float, w_cap: float, budget: f
     """The law's limits on the IK `ik` (its `reach`) about pose `base` (6,), pivot c (3,, mm), ball k, tilt cap tilt_max (deg),
     the law's tilt-rate cap w_cap (mm/s³), within the crank acceleration `budget` (deg/s²) and speed `v_max` (deg/s).
     ValueError where a pose of the cone does not close, the speed ceiling is passed, or the tilt rate alone spends the budget."""
-    from core.units import G_MM
 
     base, c = np.asarray(base, float), np.ascontiguousarray(c, float)
     a_cap = G_MM / (1 + k) * math.sin(math.radians(tilt_max))
