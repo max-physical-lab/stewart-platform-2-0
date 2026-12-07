@@ -157,8 +157,8 @@ def test_a_geometry_question_reaches_the_worker_through_the_module_name(monkeypa
     import host.tools.inspect as mod
 
     class FakeWorker:
-        def __init__(self, factory):
-            self.factory = factory
+        def __init__(self, factory, idle=None):
+            self.factory, self.idle = factory, idle
 
         def call(self, verb, what, body):  # (Remote.ask: the worker's "ask", then the question and its body)
             f: Future = Future()

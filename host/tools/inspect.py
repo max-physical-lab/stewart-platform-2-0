@@ -8,12 +8,14 @@ pages render), so the browser runs no collider.
   POST /api/joint   {leg, joint, qDeg}   Inspector.joint (with the swept state)
   POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
 
-One Inspector (its collider's meshes, ~1 s to build) serves every page, its
-questions one at a time in a worker process (host/base/worker.py, started at the
-first question): coal holds the GIL through every query (30–115 ms a report,
-~1 s the first), and on a thread of the server it slowed the live session's
-thread on every slider release (the Collision card checks each by default);
-the event loop never waits on a query either. It is built anew when the assets it read
+One Inspector (its collider's meshes) serves every page, its
+questions one at a time in a worker process (host/base/worker.py): coal holds
+the GIL through every query (30–115 ms a report), and on a thread of the server
+it slowed the live session's thread on every slider release (the Collision
+card checks each by default); the event loop never waits on a query either.
+The worker is lazy: no process until the first question, and it ends after
+IDLE_S with none (~475 MB held while it lives, 12-07 felix); the next question
+starts it again and pays START_S. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
 Who may ask is the server's (hwc.serve.access: every request). A malformed
 question is refused (400 {error}); anything else that fails is the host's
@@ -22,7 +24,6 @@ question is refused (400 {error}); anything else that fails is the host's
 
 from __future__ import annotations
 
-import logging
 import asyncio
 import json
 import threading
@@ -30,11 +31,13 @@ import traceback
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from host import jsonlog
 from aiohttp import web
 from host.base.poseio import body_pose, number
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
-from host.base.worker import Worker  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
+from host.base.worker import Worker, idle_after  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
+
+START_S = 5.0  # s: the first question's latency on a cold child (spawn, imports, the collider's meshes, the first report): 4.85 s measured (oscar, 12-07)
+IDLE_S = idle_after(START_S)  # s: a child is kept this long after its last question (host/base/worker.py idle_after)
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.heat import Heat
@@ -103,16 +106,12 @@ class Served:
 
 
 class Remote:
-    """The server's side: questions to the Answers' worker (started at the first one)."""
+    """The server's side: questions to the Answers' worker (a lazy one: its process starts at the first)."""
 
     def __init__(self):
-        self.worker: Worker | None = None
-        self._lock = threading.Lock()
+        self.worker = Worker("host.tools.inspect:Served", idle=IDLE_S)
 
     def ask(self, what: str, body: dict):
-        with self._lock:
-            if self.worker is None:
-                self.worker = Worker("host.tools.inspect:Served")
         out = self.worker.call("ask", what, body).result()
         if "refused" in out:
             raise Refused(out["refused"])
@@ -121,8 +120,7 @@ class Remote:
         return out["ok"]
 
     def close(self) -> None:
-        if self.worker is not None:
-            self.worker.close()
+        self.worker.close()
 
 
 INSPECTOR = web.AppKey("inspector", Remote)
@@ -157,28 +155,9 @@ async def _close(app: web.Application) -> None:
     await asyncio.get_running_loop().run_in_executor(None, app[INSPECTOR].close)
 
 
-async def _warm(app: web.Application) -> None:
-    """The worker started with the server and its collision meshes built by one question, in the background (the server serves
-    meanwhile): on a cold hub the first target check took 5.80 s, the next ones 0.015 s (felix 11-30; host/served/realwarm.py)."""
-
-    def first() -> None:
-        try:
-            app[INSPECTOR].ask("report", {"pose": [0.0] * 6})
-        except Exception as e:  # noqa: BLE001 a warm-up only: the first question builds it, and says why it cannot
-            jsonlog.event(
-                logging.getLogger(__name__),
-                logging.WARNING,
-                "warmup_not_built",
-                f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it",
-            )
-
-    asyncio.get_running_loop().run_in_executor(None, first)
-
-
 def handlers(app: web.Application) -> dict[tuple[str, str], Callable]:
     """The geometry questions' (path, method) -> handler (host/server.py registers them); the worker and its hooks are this app's."""
     app[INSPECTOR] = Remote()
-    app.on_startup.append(_warm)
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
     return {

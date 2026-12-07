@@ -117,7 +117,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 ## 頁面的幾何問題（`host/tools/inspect.py`，Python 回答）
 
-頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py`，第一個問題才啟動）依序回答，因為 coal 查詢持有 GIL，不能放在即時 session 的執行緒上。
+頁面不跑碰撞器。碰撞報告、單獨轉一個關節、熱圖都問主機（`web/shared/inspect.js` 的 `ask`），由 `space/` 的精確網格碰撞器與關節表回答，頁面只畫。全部在一個 worker 行程（`host/base/worker.py` 的 lazy worker：第一個問題才啟動，`IDLE_S` 內沒有問題就結束、省下它的記憶體，下一個問題再啟動並付一次 `START_S`）依序回答，因為 coal 查詢持有 GIL，不能放在即時 session 的執行緒上。
 
 | 路由 | 回答 | 實作 |
 |---|---|---|
