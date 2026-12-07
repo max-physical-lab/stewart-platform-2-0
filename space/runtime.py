@@ -28,8 +28,9 @@ import json
 
 from core.paths import joint_limits_json
 import threading
+import warnings
 from dataclasses import dataclass
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import NotRequired, TypedDict
 
 import numpy as np
@@ -45,7 +46,7 @@ from space.scene import ASSETS, load_scene
 from space.tracked_platform import Platform
 from space.scene import clear as clear_scenes
 from space.signature import assets_signature
-from space.space import Meshes
+from space.space import FAST, Meshes
 from space.space import Space as _Space
 from space.space import space_signature
 
@@ -198,17 +199,39 @@ class Space:
         with self.srv.lock:
             return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
 
-    def first_stop(self, poses: ArrayLike, meshes: Meshes = True, start: tuple | None = None) -> int | None:
-        """The index of the first of `poses` (n×6) `check` stops, asked in order (None: all pass); the platform walks on from pose to pose.
-        start: a platform state (space/tracked_platform.py `save`) to begin from, default where this platform is. The one-process walk that
-        space/walkrun.py's pool answers the same as (its module doc says why)."""
+    def first_stop(
+        self,
+        poses: ArrayLike,
+        meshes: Meshes = True,
+        start: tuple[NDArray[np.float64], NDArray[np.float64]] | None = None,
+        cancelled: Callable[[], bool] = lambda: False,
+        progress: Callable[[float], None] | None = None,
+    ) -> int | None:
+        """The index of the first of `poses` (n×6) `check` stops, asked in order (None: all pass); the platform walks on from pose to pose, and ends
+        where that walk leaves it. start: a platform state (space/tracked_platform.py `save`) to begin from, default where this platform is.
+        cancelled() is asked before each pose (a block of them, batched): True answers the index reached. progress(fraction) as the walk passes
+        poses. A long FAST walk is asked in blocks on threads (space/walkbatch.py: its module doc proves the answer is this loop's); the loop
+        below is the definition it is held to, and what answers a short walk, one the batch declines, or one it disagreed on."""
+        from space.walkbatch import MIN_POSES, Batch, Disagrees  # lazy: the batch's kernels load with the first long walk
+
         rows = np.asarray(poses, float)
         with self.srv.lock:
             P = self._platform()
             if start is not None:
                 P.restore(start)
+            if meshes == FAST and rows.ndim == 2 and rows.shape[1] == 6 and len(rows) >= MIN_POSES and np.isfinite(rows).all():
+                batch = Batch.of(self.srv.space)
+                if batch is not None:
+                    s0 = P.save()
+                    try:
+                        return batch.first_stop(P, rows, cancelled, progress)
+                    except Disagrees as e:
+                        warnings.warn(f"the batched walk disagreed with check ({e}): walked pose by pose", RuntimeWarning, stacklevel=2)
+                        P.restore(s0)
             for i, pose in enumerate(rows):
-                if self.srv.space.check(P, _pose(pose), meshes=meshes)["stop"] is not None:
+                if progress is not None:
+                    progress(i / len(rows))
+                if cancelled() or self.srv.space.check(P, _pose(pose), meshes=meshes)["stop"] is not None:
                     return i
         return None
 

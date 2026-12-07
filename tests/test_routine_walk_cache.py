@@ -18,7 +18,7 @@ def walks(monkeypatch):
     vars(w).update(safety=SimpleNamespace(mover=None), judged=OrderedDict())
     spy = SimpleNamespace(w=w, walked=[], verdict={"bad": None})
 
-    def script(mover, scr, home, rate, params, cancelled=lambda: False, progress=None, pool=None):
+    def script(mover, scr, home, rate, params, cancelled=lambda: False, progress=None):
         spy.walked.append(scr.label)
         return {"bad": spy.verdict["bad"], "peak": 10.0, "cap": 100.0, "k": 1.0, "accel": 5.0}
 

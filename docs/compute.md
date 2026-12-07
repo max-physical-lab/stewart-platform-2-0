@@ -116,9 +116,6 @@ oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，f
 - 算法：同指令（去掉 wrapper、`-n`、`-q`、repo 路徑）、同台、最近 30 次成功執行的 median 與 p90；同台不足 3 次時退到另一台，再退到同類（每個 pytest 檔案一類）並在行內註明；行內寫 `rough` 表示樣本少。
 - 量測與回測：`uv run python tools/estimate.py show`（各指令的 n／median／p90）、`backtest`（每筆用它之前的紀錄預測，回報實測誤差）、`backfill`（把既有的 stage 紀錄轉成 runs，可重跑）。
 
-## 認證走查的幫手行程（`space/walkrun.py`，`SP2_WALK_PROCS`）
+## 認證走查的批次執行緒（`space/walkbatch.py`，`SP2_WALK_THREADS`）
 
-routine 的認證（compile 的 walk、Script 起跑的檢查：`host/safety/admission.py` `script`）要把軌跡的每個樣本（800 Hz，20 s ≈ 14.8 k 個）問一次 FAST 牆，單行程每個 ~0.5–0.7 ms，120 s 的 sweep 在 felix 上 ~150 s。**每個樣本的判定只取決於姿態與 IK 的追蹤狀態**（兩個小陣列，`Platform.save`），所以 certify worker（`host/served/certjobs.py` `Walks`）把樣本切成 128 個一塊，先在自己的平台上依序解 IK（~9 µs 一個）取得每塊起點的狀態，再把塊丟給 `SP2_WALK_PROCS` 個 spawn 子行程（預設 `min(4, 核心數/2)`；`0` = 不開，worker 自己走），答案取最早的塊的第一個被擋的樣本：**與單行程走法的 `bad` 同一個樣本**（證明在模組 docstring，`tests/test_walkrun.py` 在每個塊邊界上比對）。短於 1500 個樣本的走查不開子行程。
-- **記憶體**：每個子行程是一份完整引擎（~650 MB RSS），4 個 = 2.6 GB；第一次長走查時才建（~4–10 s），閒置 300 s（`IDLE_S`）後結束，所以只在處理 routine 時佔著。SIM 與 REAL 兩個 hub 各有自己的 worker，也各有一組。
-- 子行程不吃 `SP2_WORKERS`（那是批次工作的上限）；機器忙時子行程與其他工作搶核心，牆鐘增益縮水但 CPU 總量不變（`tools/walktime.py` 印 `cpu_s`：牆鐘 ≈ cpu_s / 子行程數，在安靜的機器上）。
-- 量測：`sh tools/run.sh -m 1 5 uv run python tools/walktime.py <params.json> [--procs N] [--reps R]`（params 是 sweep 產生器的參數；felix 的記憶體閘滿時別硬跑）。
+routine 的認證（compile 的 walk、Script 起跑的檢查：`host/safety/admission.py` `script`）要把軌跡的每個樣本（800 Hz，去重後 20 s ≈ 14.8 k 個）問一次 FAST 牆，一個一個問每個 ~0.65 ms（felix 上更慢）。**每個樣本的判定只取決於姿態與 IK 的追蹤狀態**（兩個小陣列，`Platform.save`），所以 `Space.first_stop` 先在自己的平台上依序解 IK（~11 µs 一個）記下每個樣本的狀態，再把樣本切成 64 個一塊：每塊的 numpy 膠水用「姿態」多一軸一次算完（`space/errbatch.py`），每個核心都是一次 nogil 呼叫跑完整塊（`space/walkkern.py`，呼叫的是 `check` 用的同一批核心），由 `SP2_WALK_THREADS` 個 Python 執行緒（預設＝閒置核心數，上限＝核心數）各領一塊。**不開行程**（行程各帶一份 ~650 MB 的引擎）、**不用 numba 的 `parallel`**（macOS 只有 `workqueue` 執行緒層，不能同時進兩個平行區）；引擎的常數唯讀共用，每塊自己的 Gilbert 暫存。答案取最早的、經 `Space.check` 親自確認的被擋樣本：與逐點走的 `bad` 同一個樣本（證明在模組 docstring；`tests/test_walkbatch.py` 逐姿態比對判定與每個中間量的位元，並在每個塊邊界上比對refusal）。短於 256 個樣本的走查、批次不接手的引擎（無網格、無誤差球、設計變體）逐點走。一個引擎同時只走一趟（`Space.first_stop` 持有引擎的鎖）。`tools/walktime.py` 量一個 routine 的走查（`--threads 0` ＝ 逐點，定義）。

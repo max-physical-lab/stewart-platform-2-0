@@ -1,0 +1,263 @@
+"""space/walkbatch.py: a trajectory's samples asked of the FAST wall in blocks on threads answer what `check` pose by pose answers.
+
+(a) a trajectory that leaves the motion space is refused at the same first sample, wherever that sample falls in a block (cuts at, before
+    and after every block boundary), (b) a clean one passes, and the platform ends where the one-pose walk leaves it, (c) the batch's judgement
+    of each pose is `check`'s, pose by pose on random poses to the workspace's edge: every stop it reports is flagged, nothing else is, and the
+    quantities it computes are `check`'s to the bit, (d) a disagreement found on the way out falls back to the one-pose walk, (e) the vectorised
+    script side gives the bits of the scalar one, and the batch walks faster than the caller (timing)."""
+
+from __future__ import annotations
+
+import time
+
+import numpy as np
+import pytest
+
+from core.rig import rig_of
+from host.base.rate import HOST_HZ
+from host.routines import model as rmodel
+from host.rules.dynamics import model_for
+from host.rules.scriptmath import Script, crank_motion, offsets
+from host.safety import admission
+from host.safety.guard import Safety
+from space import condition, errbatch, ikwalk, walkbatch
+from space.legkin import MAX_JOINT_STEP
+from space.scene import home_pose
+from space.space import FAST
+from space.tracked_platform import Ball
+from space.walkkern import prepass
+
+BLOCK = 37
+
+
+@pytest.fixture(scope="module")
+def safety():
+    return Safety(walks=True)
+
+
+@pytest.fixture(autouse=True)
+def small_blocks(monkeypatch):
+    monkeypatch.setattr(walkbatch, "BLOCK", BLOCK)  # odd and small: many boundaries
+    monkeypatch.setattr(walkbatch, "MIN_POSES", 1)
+    monkeypatch.setattr(walkbatch, "CANARY", 4)
+
+
+HOME = home_pose()
+
+
+def _line(to: list[float], n: int) -> np.ndarray:
+    """From home straight by `to` (mm, deg) in n poses."""
+    return HOME + np.outer(np.linspace(0, 1, n), to)
+
+
+def _serial(mover, poses) -> int | None:
+    mover.reset()
+    for i, p in enumerate(poses):
+        if mover.check(p, FAST) is not None:
+            return i
+    return None
+
+
+def _batched(mover, poses, **kw) -> int | None:
+    mover.reset()
+    return mover.first_stop(poses, FAST, None, **kw)
+
+
+def _same_end(mover, poses) -> int | None:
+    """The one-pose walk's answer, and the batch's, which must leave the platform where the one-pose walk did."""
+    want = _serial(mover, poses)
+    state = mover.P.save()
+    got = _batched(mover, poses)
+    assert all(np.array_equal(a, b) for a, b in zip(mover.P.save(), state, strict=True))
+    return want if got == want else pytest.fail(f"{got} != {want}")
+
+
+def test_a_clean_trajectory_passes_in_both_and_leaves_the_platform_alike(safety):
+    assert _same_end(safety.mover, HOME + 3.0 * np.sin(np.linspace(0, 6.28, 300))[:, None] * [0, 0, 1, 0.1, 0, 0]) is None
+
+
+@pytest.mark.parametrize("to", [[0, 0, -90, 0, 0, 0], [0, 0, 400, 0, 0, 0], [80, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 90]])  # a joint stop and bound stops
+def test_a_trajectory_leaving_the_space_is_refused_at_the_same_first_sample(safety, to):
+    poses = _line(to, 400)
+    k = _same_end(safety.mover, poses)
+    assert k is not None and k > 0, "the line must leave the space somewhere after its start"
+    for cut in (k - 1, k, k + 1, k + BLOCK, k + BLOCK + 1):  # the stop at, before and after every boundary position the cut can put it in
+        assert _batched(safety.mover, poses[:cut]) == (k if cut > k else None), cut
+
+
+def test_the_stop_is_the_first_one_not_a_later_blocks(safety):
+    out = _line([0, 0, -90, 0, 0, 0], 400)
+    k = _serial(safety.mover, out)
+    assert k is not None
+    poses = np.vstack([out[:k], np.repeat(out[-1:], 300, 0)])  # a refusal at k, and refusals all the way after
+    assert _batched(safety.mover, poses) == _serial(safety.mover, poses) == k
+
+
+def test_a_pose_the_ik_cannot_close_ends_the_walk_there(safety):
+    clean = _line([0, 0, 3, 0, 0, 0], 300)
+    poses = np.vstack([clean, HOME + [0, 0, 3000, 0, 0, 0], clean[:100]])
+    assert _serial(safety.mover, poses) == 300
+    assert _batched(safety.mover, poses) == 300
+
+
+def test_a_cancel_answers_where_the_run_stopped(safety):
+    assert _batched(safety.mover, _line([0, 0, 2, 0, 0, 0], 300), cancelled=lambda: True) == 0
+    seen: list[float] = []
+    assert _batched(safety.mover, _line([0, 0, 2, 0, 0, 0], 300), progress=seen.append) is None
+    assert seen == sorted(seen) and seen[-1] == 1.0
+
+
+def test_a_non_finite_pose_is_walked_pose_by_pose(safety):
+    poses = _line([0, 0, 3, 0, 0, 0], 100)
+    poses[60, 2] = np.nan
+    with pytest.raises(ValueError):
+        _batched(safety.mover, poses)
+    poses[10] = HOME + [0, 0, 3000, 0, 0, 0]
+    assert _batched(safety.mover, poses) == 10  # a refusal before it: the one-pose walk never reaches the NaN
+
+
+@pytest.mark.parametrize("threads", ["1", "4"])
+def test_the_answer_does_not_depend_on_the_threads(safety, monkeypatch, threads):
+    monkeypatch.setenv("SP2_WALK_THREADS", threads)
+    poses = _line([0, 0, -90, 0, 0, 0], 400)
+    assert _batched(safety.mover, poses) == _serial(safety.mover, poses)
+
+
+def test_admission_judges_a_script_the_same_in_blocks(safety, monkeypatch):
+    home = np.asarray(HOME, float)
+    for label, dz, secs in (("clean", 3.0, 2.0), ("leaves", -90.0, 2.0)):
+        scr = Script(label, lambda t, dz=dz, secs=secs: np.array([0, 0, dz * t / secs, 0, 0, 0.0]), secs)
+        got = admission.script(safety.mover, scr, home, HOST_HZ, {})
+        monkeypatch.setattr(walkbatch, "MIN_POSES", 1 << 60)  # pose by pose
+        want = admission.script(safety.mover, scr, home, HOST_HZ, {})
+        monkeypatch.setattr(walkbatch, "MIN_POSES", 1)
+        assert got == want, label
+        assert (got["bad"] is None) == (label == "clean")
+
+
+def _edge_chain(sp, n: int, scale: float, seed: int) -> np.ndarray:
+    """n solved poses of a smooth random trajectory of `scale` times the task box about home: the workspace's inside and edge."""
+    rng = np.random.default_rng(seed)
+    t = np.arange(4 * n) / (4 * n)
+    cand = HOME + scale * np.array([25, 25, 25, 15, 15, 20.0]) * np.sin(2 * np.pi * np.outer(t, rng.uniform(1, 40, 6)) + rng.uniform(0, 6.28, 6)) * rng.uniform(
+        0.3, 1, 6
+    )
+    P = sp.platform()
+    return np.array([p for p in cand if P.solve(p).ok][:n])
+
+
+class _Chain:
+    """A random chain of poses with its recorded states (the prepass's), and the engine's pieces to judge them by."""
+
+    def __init__(self, sp, rows):
+        n, self.sp, self.rows, self.n = len(rows), sp, rows, len(rows)
+        batch = walkbatch.Batch.of(sp)
+        assert batch is not None
+        self.P, self.batch = sp.platform(), batch
+        self.s0 = self.P.save()
+        self.Q, self.RP, self.TP = np.empty((n, 6, 6)), np.empty((n, 3, 3)), np.empty((n, 3))
+        ok, jump, work = np.empty(6, np.bool_), np.empty(6, np.bool_), ikwalk.scratch(self.P._depth)
+        assert prepass(self.P._args, rows, self.s0[1].copy(), self.s0[0].copy(), MAX_JOINT_STEP, self.P._depth, self.Q, self.RP, self.TP, ok, jump, work) == n
+
+    def before(self, i):
+        return self.s0 if i == 0 else (self.Q[i - 1].copy(), self.rows[i - 1].copy())
+
+    def blocks(self):
+        return [(a, min(a + BLOCK, self.n)) for a in range(0, self.n, BLOCK)]
+
+    def flagged(self) -> set[int]:
+        return {int(i) for a, b in self.blocks() for i in self.batch._block(self.rows, self.Q, self.RP, self.TP, a, b)}
+
+    def stops(self) -> dict[int, str]:
+        Ps, out = self.sp.platform(), {}
+        for i in range(self.n):
+            Ps.restore(self.before(i))
+            if (stop := self.sp._check(Ps, self.rows[i].tolist(), FAST)["stop"]) is not None:
+                out[i] = stop["type"]
+        return out
+
+    def assert_the_quantities_are_checks(self) -> None:
+        """Every quantity the batch computes for a pose `check` gets past the pose side, to the bit."""
+        P, batch, sp, Ps = self.P, self.batch, self.sp, self.sp.platform()
+        for a, b in self.blocks():
+            Q, T = self.Q[a:b], (self.RP[a:b], self.TP[a:b])
+            k = errbatch.kinematic(P, self.rows[a:b], Q, *T, sp.err)
+            Rb, _ = batch.placement.ball_states(Ball(P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None))
+            Rs, ts = batch.placement.ball_states(Ball(P, Q, T, None, None))
+            s = condition.sigma(P, Q, T, P.legs.forward(Q))
+            for j in range(a, b, 5):
+                Ps.restore(self.before(j))
+                r = sp._check(Ps, self.rows[j].tolist(), FAST)
+                if r.get("dq") is None:
+                    continue
+                assert np.array_equal(r["dq"], k["dq"][j - a]) and np.array_equal(r["ratio"], k["ratio"][j - a])
+                assert np.array_equal(batch.placement.ball_states(r["ball"])[0], Rb.reshape(b - a, 27, *Rb.shape[1:])[j - a])
+                Ps.restore(self.before(j))
+                rep = Ps.solve(self.rows[j])
+                st = batch.placement.pose_state(rep)
+                assert np.array_equal(st.R, Rs[j - a]) and np.array_equal(st.t, ts[j - a])
+                assert float(condition.sigma(Ps, rep.q, rep.Tp, rep.bodies)) == s[j - a]
+
+
+@pytest.mark.parametrize(("scale", "seed"), [(1.0, 1), (1.6, 2), (2.2, 3)])
+def test_the_batch_judges_every_pose_as_check_does_and_computes_what_it_computes(safety, scale, seed):
+    chain = _Chain(safety.mover.srv.space, _edge_chain(safety.mover.srv.space, 700, scale, seed))
+    flagged, stops = chain.flagged(), chain.stops()
+    assert set(stops) <= flagged, "a pose check stops that the batch passes"
+    assert flagged == set(stops), "the batch flags a pose check passes (allowed, but then the exact-judgement claim is moot here)"
+    chain.assert_the_quantities_are_checks()
+    assert bool(stops) == (scale >= 1.6), "the edge scales reach stops, the inside none: else this says nothing"
+    assert scale < 2.2 or len(set(stops.values())) >= 2, set(stops.values())  # the farthest scale stops on more than one kind of wall
+
+
+def test_a_disagreement_found_on_the_way_out_falls_back_to_the_one_pose_walk(safety, monkeypatch):
+    poses = _line([0, 0, -90, 0, 0, 0], 400)
+    k = _serial(safety.mover, poses)
+    monkeypatch.setattr(walkbatch.Batch, "_block", lambda self, rows, Q, RP, TP, a, b: np.empty(0, np.int64))  # a batch that passes everything
+    monkeypatch.setattr(walkbatch, "CANARY", 400)
+    with pytest.warns(RuntimeWarning, match="disagreed"):
+        assert _batched(safety.mover, poses) == k
+
+
+def _routine() -> rmodel.Routine:
+    t = np.arange(400) * 0.01
+    off = np.column_stack(
+        [4 * np.sin(2 * np.pi * 0.7 * t), 3 * np.sin(2 * np.pi * 1.3 * t), 2 * np.sin(2 * np.pi * 0.5 * t), 1.5 * np.sin(2 * np.pi * 2 * t), 0 * t, 0.5 * t / 4]
+    )
+    off[0] = 0
+    return rmodel.from_offsets(off, 10_000)
+
+
+def test_the_vectorised_script_side_is_the_scalar_one_bit_for_bit(safety):
+    scr = _routine().script()
+    ts = np.minimum(np.arange(int(round(scr.duration * HOST_HZ * 8)) + 1) / (HOST_HZ * 8), scr.duration)
+    assert np.array_equal(offsets(scr, ts), np.array([scr.trajectory(float(t)) for t in ts]))
+    dyn = model_for(rig_of())
+    home = np.asarray(HOME, float)
+    assert crank_motion(scr, home, HOST_HZ, dyn.crank_q, dyn.crank_many) == crank_motion(scr, home, HOST_HZ, dyn.crank_q)
+    times, poses = admission.trajectory(scr, home, HOST_HZ)
+    seen, want_t, want_p = set(), [], []
+    for i in range(int(scr.duration * HOST_HZ) + 1):  # the sample-by-sample loop admission.trajectory was
+        pose = home + scr.trajectory(i / HOST_HZ)
+        if (key := tuple(np.round(pose / admission.QUANT).astype(int))) not in seen:
+            seen.add(key)
+            want_t.append(i / HOST_HZ)
+            want_p.append(pose)
+    assert times == want_t and np.array_equal(poses, want_p)
+    q, ok = dyn.ik.reach_many(home + offsets(scr, ts[:50]))
+    for pose, qi, oki in zip(home + offsets(scr, ts[:50]), q, ok, strict=True):
+        q1, ok1 = dyn.ik.reach(pose)
+        assert np.array_equal(qi, q1, equal_nan=True) and np.array_equal(oki, ok1)
+
+
+@pytest.mark.timing
+def test_the_batch_walks_faster_than_the_caller(safety, monkeypatch):
+    monkeypatch.setattr(walkbatch, "BLOCK", 64)
+    poses = HOME + np.outer(np.sin(np.linspace(0, 40, 4000)), [3, 3, 3, 1, 1, 1]) * np.linspace(0.2, 1, 4000)[:, None]
+    t = time.perf_counter()
+    assert _serial(safety.mover, poses) is None
+    serial = time.perf_counter() - t
+    _batched(safety.mover, poses[:300])  # (the kernels loaded)
+    t = time.perf_counter()
+    assert _batched(safety.mover, poses) is None
+    assert time.perf_counter() - t < 0.8 * serial  # one thread alone is ~0.65 of it; the threads the machine has idle take the rest
