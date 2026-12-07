@@ -23,7 +23,7 @@ fw_cfg.h's (host/link/fwcfg.py const).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -55,16 +55,21 @@ class BootReference(Protocol):
 
     path: str
 
-    def seed(self, calib: Calib, rev: int | None) -> None: ...
+    def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None: ...
+
+
+class EnableHeld(ValueError):
+    """Enable refused by the gate (`check_enable`): the whole-turn check or a hold says why. A ValueError as every refusal of a power command
+    is; a sweep of simulated trials tells a held boot (a trial outcome) from a bug by this type (evals/scenarios.py run)."""
 
 
 def check_enable(m: EnableGate) -> None:
     """The one Enable gate, run by each machine's power("enable") before its POWER frame (RealMachine.power, CMachine.power): the whole-turn
-    check first (it may set the hold), then the hold. Refused: ValueError `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""
+    check first (it may set the hold), then the hold. Refused: EnableHeld (a ValueError) `enable: <why>` (the verdict code is its prefix, powerrules.held_code)."""
     if m.enable_check is not None:
         m.enable_check()
     if m.hold_enable:
-        raise ValueError(f"enable: {m.hold_enable}")
+        raise EnableHeld(f"enable: {m.hold_enable}")
 
 
 class MachineView(Protocol):

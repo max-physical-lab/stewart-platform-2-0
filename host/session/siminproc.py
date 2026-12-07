@@ -6,6 +6,10 @@ machine (ident/sim.py) and the tests that drive the machine directly."""
 
 from __future__ import annotations
 
+import os
+import shutil
+import tempfile
+import weakref
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
@@ -14,6 +18,7 @@ import numpy as np
 from host.session.host import Host
 from host.machine.machine import machine_clocks
 from host.base.rate import HOST_HZ
+from host.safety.lastpose import Keeper
 from host.session.runner import Runner
 from ..emu.cmachine import CMachine, machine_around, wired
 from ..emu.record import KEEP
@@ -29,6 +34,15 @@ class Sim:
     link: object
     host: Host
     runner: Runner
+
+
+def gate_of(machine: CMachine) -> Keeper:
+    """The Enable gate of the real machine on a simulated one (#343): the hubs' Keeper (host/safety/lastpose.py), its reference in a state
+    directory of this machine's own, removed with it. The machine's boot seeds the reference from the truth (CMachine.configure), and the
+    Enable it makes is judged against it as REAL's is against its last stop."""
+    state = tempfile.mkdtemp(prefix="sim-state-")
+    weakref.finalize(machine, shutil.rmtree, state, True)
+    return Keeper(machine, os.path.join(state, "last_pose.json"))
 
 
 def make_plant(ball, fit: dict | None, **kw):
@@ -81,9 +95,9 @@ def assemble(
         _, tim = machine_clocks(rng)  # the G474's F5 timer (its drives' clocks are the plant's own)
         p = plant
     if usb:
-        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=keep)  # a hub's machine runs for days: bounded records
+        machine, link = wired(p, tim, rng, booted=booted, level=level, keep=keep, gate=gate_of)  # a hub's machine runs for days: bounded records
     else:  # the lumped machine: booted lazily at its first call, as CMachine(plant=…) has always been
-        machine, link = machine_around(p, tim, 0, booted, level, keep=keep), None  # seed 0: the lumped runs' machine as it has always been
+        machine, link = machine_around(p, tim, 0, booted, level, keep=keep, gate=gate_of), None  # seed 0: the lumped runs' machine as it has always been
     host = Host(p.rig, rate, belief)
     machine.calibrate_host(host)
     if zero is not None:  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)

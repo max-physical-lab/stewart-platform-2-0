@@ -214,14 +214,15 @@ class Keeper:
         if force:
             self._note("write", seq=seq, why="stop")
 
-    def seed(self, calib: Calib, rev: int | None) -> None:
-        """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). Never raises: the commit has
-        happened and rezero does not undo it on an error here, so a reference that cannot be written holds Enable instead."""
+    def seed(self, calib: Calib, rev: int | None, legs: Sequence[float] | None = None) -> None:
+        """A rezero commit: the reference becomes the G474's angles (its turns are `calib`'s, the commit's). `legs`: the angles a simulated
+        machine truly stood at, where the real one has only its reads (CMachine._boot: the previous session's stop, not the boot's own pick).
+        Never raises: the commit has happened and rezero does not undo it on an error here, so a reference that cannot be written holds
+        Enable instead."""
         m = self.machine
         with self._wlk:
             try:
-                st = m.status()
-                legs = _legs(st.q)
+                legs = _legs(m.status().q if legs is None else np.asarray(legs, float))
                 c.seed_last_pose(self.path, legs, self.frame(calib), self.seq + 1, time.time(), qok=m.qok)
             except Exception as e:  # noqa: BLE001 (any failure: the commit stands, the hold is what is left to do)
                 with self._lk:

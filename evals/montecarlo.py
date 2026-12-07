@@ -9,7 +9,9 @@ Each trial draws (uniform unless noted; evals/scenarios.py runs it):
 - the camera: latency 10–40 ms, noise 0.2–1.0 px (both ASSUMED today; --latency / --noise move the ranges, the
   draws stay the same, so a shifted range is a paired comparison);
 - the hidden level error: roll and pitch each within ±LEVEL deg.
-A trial succeeds when the ball stays on the plate and settles (scenarios.py).
+A trial succeeds when the ball stays on the plate and settles (scenarios.py). A trial whose machine does not boot is `refused`: the Enable
+gate (the real machine's, host/machine/machine.py check_enable) held the boot, on a whole turn between the G474's reads and where the
+machine stood; it is an outcome of the trial beside success and lost, never flown, never an exception that ends the sweep (#343).
 
     uv run python -m evals.montecarlo [-n 200] [--seed 0] [-j N] [--ctl k=v,…] [--kf k=v,…] [--belief lagged|command] [--perturb k=v,…] [--level deg] [--latency lo:hi] [--noise lo:hi] [--shard i/k] [-o DIR]  (default: core/paths.out_dir("balance"))
 """
@@ -31,6 +33,7 @@ from space.cores import count, workers
 
 from control.balancer import ControlSpec, overrides
 from control.estimator import KFSpec
+from host.machine.machine import EnableHeld
 from evals.perturb import Perturb, parse
 from evals.scenarios import drop_case, run
 from hw.camera import CameraSpec
@@ -80,9 +83,18 @@ def _init(ctl: str, kf: str, belief: str = "lagged", perturb: str = "") -> None:
     _laws["kf"] = replace(KFSpec(), **overrides(kf))
 
 
+REFUSED = {"settle": None, "max_r": None, "final_rms": None, "peak_tilt": None, "hop": None, "lost": False}  # a trial that never flew
+
+
 def trial(args) -> dict:
     i, case, ball, cam = args
-    m, _ = run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i, belief=_laws["belief"], perturb=_laws["perturb"])
+    try:
+        m = {
+            **run(case, ball, camera=cam, kf=_laws["kf"], control=_laws["control"], seed=i, belief=_laws["belief"], perturb=_laws["perturb"])[0],
+            "refused": None,
+        }
+    except EnableHeld as e:  # (the boot's Enable, held: the trial's outcome)
+        m = {**REFUSED, "refused": str(e)}
     return {"i": i, "case": case, "ball": ball, "latency": cam.latency, "noise_px": cam.noise_px, **m}
 
 
@@ -97,11 +109,14 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
             "n": len(ts),
             "ok": len(st),
             "lost": sum(t["lost"] for t in ts),
+            "refused": sum(t["refused"] is not None for t in ts),
             "settle_median": float(np.median(st)) if st else None,
             "settle_p90": float(np.percentile(st, 90)) if st else None,
         }
         s = summary[kind]
-        print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
+        print(
+            f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  refused {s['refused']}  median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s"
+        )
     return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "belief": belief, "opts": opts or {}, "summary": summary, "trials": trials}
 
 

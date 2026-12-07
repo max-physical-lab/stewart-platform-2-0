@@ -177,6 +177,11 @@ class CMachine:
         self.board.ghost = B.Ghost(self.board, w.p.cranks() + self.err)
         B._wait(self.board, "off", BOOT_LIMIT, self.board.ghost)
         self.app.up_bytes()  # (nobody was reading: the boot's frames are not a host's)
+        if self.gate is not None and not os.path.exists(self.gate.path):
+            # No reference on disk (a fresh trial): the previous session's stop is where the fixture holds the machine (pose 0, the encoders'
+            # angles with the backlash offset: `truth`), not what the firmware picked at this boot (the CONFIG's turn against the single-turn
+            # read: a flip there is what the Enable gate must hold, #343). A reference that exists is judged at the Enable, never overwritten.
+            self.gate.seed(self.calib, None, self.truth().tolist())
         return self
 
     def _up(self) -> None:
@@ -189,10 +194,6 @@ class CMachine:
         self.plant.m.opt.gravity[:] = 0
         try:
             self.configure()
-            if self.gate is not None and not os.path.exists(self.gate.path):
-                # No reference on disk (a fresh trial): the fixture holds pose 0 and nothing ran before, so the boot's reads are the truth, as
-                # the SIM hub's boot seeds (host/served/realsession.py start_keeper, #346). A reference that exists is judged at the Enable below.
-                self.gate.seed(self.calib, None)
             t_on = self.plant.t
             self.power("enable")
             B._wait(self.board, "on", BOOT_LIMIT, self.board.ghost)
@@ -205,6 +206,11 @@ class CMachine:
         finally:
             self.plant.m.opt.gravity[:] = g
         self.app.up_bytes()
+
+    def truth(self) -> np.ndarray:
+        """The angles the encoders stand at now, in the host's frame (crank rad, 6): the plant's cranks less the backlash, the host's zero error
+        on, the hidden one (set_zero) off. Not the firmware's reads: they carry its turn pick."""
+        return self.world.p.cranks() + self.err - self.zero
 
     def _seq(self) -> int:
         self.seq = (self.seq + 1) & 0xFFFF
@@ -319,21 +325,34 @@ class CMachine:
         return min(due)
 
 
-def machine_around(plant, tim, seed: int, booted: bool = True, level: tuple | None = None, keep: int | None = None) -> CMachine:
+def machine_around(
+    plant, tim, seed: int, booted: bool = True, level: tuple | None = None, keep: int | None = None, gate: Callable[[CMachine], BootReference] | None = None
+) -> CMachine:
     """The C machine around `plant` (not stepped; its boot is the first call that needs the firmware, unless the caller boots it), its
     F5 timer `tim`, and `seed` for what the machine draws (its bus clocks). `level`: (roll, pitch) deg of pose 0's hidden mis-level
-    (CMachine.level), set before the boot: the CONFIG holds the turns the mis-level implies. `keep`: CMachine's."""
+    (CMachine.level), set before the boot: the CONFIG holds the turns the mis-level implies. `keep`: CMachine's. `gate`: builds the
+    Enable gate on the machine (host/safety/lastpose.py Keeper; emu does not import it), attached before the boot's own Enable."""
     m = CMachine(plant=plant, seed=seed, booted=booted, tim=tim, keep=keep)
+    if gate is not None:
+        m.attach_gate(gate(m))
     if level is not None:
         m.level(*level)
     return m
 
 
-def wired(plant, tim, rng: np.random.Generator, booted: bool = True, level: tuple | None = None, keep: int | None = None) -> tuple[CMachine, Link]:
+def wired(
+    plant,
+    tim,
+    rng: np.random.Generator,
+    booted: bool = True,
+    level: tuple | None = None,
+    keep: int | None = None,
+    gate: Callable[[CMachine], BootReference] | None = None,
+) -> tuple[CMachine, Link]:
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
-    0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`: see machine_around. The host's
+    0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`, `gate`: see machine_around. The host's
     calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag)."""
-    m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level, keep)
+    m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level, keep, gate)
     m.boot() if booted else m.configure()
     return m, Link(np.random.default_rng(rng.integers(2**63)), (tim[0], plant.t + tim[1]), m.status())

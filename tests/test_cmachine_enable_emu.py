@@ -3,17 +3,39 @@ machine, which sets `enable_check`) and the hold (`hold_enable`). CMachine._boot
 disk the boot's reads are the truth (the fixture holds pose 0), so the boot seeds one; a reference that exists is judged, never overwritten."""
 
 import os
+from dataclasses import replace
 
+import numpy as np
 import pytest
 
+from evals import montecarlo as mc
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
+from host.machine.machine import EnableHeld
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
+from host.session.siminproc import assemble
+from hw.camera import CameraSpec
+
+LEG = 2
 
 
 def _frame(m: CMachine) -> c.Frame:
     return {"sign": list(m.calib.sign), "turns": list(m.calib.turns), "cal_rev": m.calib.rev}
+
+
+def _off_by_one_turn(monkeypatch) -> None:
+    """Every simulated machine's CONFIG counts leg LEG's homing turn one too many: where the machine stands is a whole turn from what the
+    G474 reads (the #308 count, taken before the backlash offset existed, was such a count)."""
+    good = CMachine._calib
+
+    def calib(self):
+        cal = good(self)
+        turns = list(cal.turns)
+        turns[LEG] += 1
+        return replace(cal, turns=tuple(turns))
+
+    monkeypatch.setattr(CMachine, "_calib", calib)
 
 
 def _gate(m: CMachine, path: str) -> Keeper:
@@ -73,3 +95,32 @@ def test_the_boot_judges_an_existing_reference_and_does_not_overwrite_it(tmp_pat
         m.status()  # the boot's Enable is judged against the stale reference, and refused
     kept = c.read_last_pose(path)
     assert kept is not None and kept.q[0] == pytest.approx(stale[0])  # the reference is not overwritten by the boot
+
+
+def test_a_trial_machine_holds_enable_on_a_turn_disagreement(monkeypatch):
+    """#343: the machine every trial runs (host/session/siminproc.py assemble) is behind the real machine's Enable gate, its reference the
+    truth where it stands (not the reads the boot just took, which carry the firmware's turn): a turn disagreement is held."""
+    _off_by_one_turn(monkeypatch)
+    sim = assemble(np.random.default_rng(0), usb=False)
+    with pytest.raises(EnableHeld, match=f"continuity leg {LEG} k=\\+1"):
+        sim.machine.status()  # the first call that needs the firmware: the boot's Enable
+    assert sim.machine.hold_enable is not None
+
+
+def test_a_trial_machine_with_no_disagreement_boots_on_through_the_gate():
+    sim = assemble(np.random.default_rng(1), usb=False, level=(1.5, -1.0))  # (a hidden mis-level moves the reads, not the turn)
+    m = sim.machine
+    assert m.status().state == "on"
+    assert m.gate is not None
+    ref = c.read_last_pose(m.gate.path, _frame(m))
+    assert ref is not None and np.abs(np.array(ref.q) - m.truth()).max() < TURN / 4  # the reference is where the machine stood (it has settled since)
+
+
+def test_the_sweep_scores_a_held_boot_as_refused_not_as_an_exception(monkeypatch):
+    _off_by_one_turn(monkeypatch)
+    case = {"kind": "offset", "angle": 0.0, "level": [0.0, 0.0], "xy": [10.0, 0.0]}
+    t = mc.trial((0, case, "golf", CameraSpec()))
+    assert t["refused"] is not None and t["refused"].startswith("enable: turn_doubt: continuity")
+    assert t["settle"] is None and not t["lost"]  # never flown: neither a success nor a lost ball
+    s = mc.result(1, 0, "", "", [t])["summary"]["offset"]
+    assert (s["n"], s["ok"], s["lost"], s["refused"]) == (1, 0, 0, 1)
