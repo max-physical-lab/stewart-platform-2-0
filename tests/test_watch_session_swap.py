@@ -27,7 +27,7 @@ class _Passed:
 def _session(over: bool):
     plan = SimpleNamespace(T=0.5)
     host = SimpleNamespace(mode=realmove.Go(cast(Any, plan), t0=0.0), t=1.0 if over else 0.1, lost=None)
-    return session_stub(host=host, runner=SimpleNamespace(lock=_Passed(), failed=None))
+    return session_stub(host=host, runner=SimpleNamespace(lock=_Passed(), failed=None, trips=0, trips_held=0))
 
 
 def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_started():
@@ -71,10 +71,17 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     s = session_stub(host=SimpleNamespace(mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
     held: list = []
     live = SimpleNamespace(
-        session=s, started_by=None, lease=SimpleNamespace(holder=None), trial=None, meter=None, recording=None, session_rec=None, _finishing=None
+        session=s,
+        started_by=None,
+        lease=SimpleNamespace(holder=None),
+        trial=None,
+        meter=None,
+        recording=None,
+        session_rec=None,
+        _finishing=None,
+        _out=lambda m: held.append(("out", m)),
+        hold=lambda why=None, keep_label=False, stopped=False: held.append(why),
     )
-    live.hold = lambda why=None, keep_label=False, stopped=False: held.append(why)
-    live._out = lambda m: held.append(("out", m))
     realhold.watch(live)
     realhold.watch(live)  # (the same trip: not held again)
     assert held == ["guard trip: the commanded crank accelerates 31,000 deg/s²"] and run.trips_held == 1

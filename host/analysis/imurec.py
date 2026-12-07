@@ -108,7 +108,7 @@ class Tap:
         self.t0 = time.monotonic()  # (reset at __enter__) a line read before it is the hub's backlog, not this record's (#420)
         self.th = threading.Thread(target=self._run, daemon=True)
 
-    def _read(self) -> None:
+    def read_once(self) -> None:
         got = self.c.ask({"type": "esp", "action": "lines", "n": 1024}, timeout=5.0)
         mono = time.monotonic()  # (after the reply: its ages are against the hub's now at the reply, a few ms before)
         for ln in (got or {}).get("lines", []):
@@ -125,7 +125,7 @@ class Tap:
         while not self.stop.is_set():
             t0 = time.monotonic()
             try:
-                self._read()
+                self.read_once()
             except Exception as e:  # noqa: BLE001 kept for the record's end; the campaign goes on (the lines are kept 16 s)
                 self.err = f"{type(e).__name__}: {e}"
             self.stop.wait(max(0.0, POLL - (time.monotonic() - t0)))

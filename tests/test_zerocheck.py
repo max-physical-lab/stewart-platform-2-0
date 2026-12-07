@@ -15,6 +15,7 @@ from host.link.calmodel import TURN as MODEL_TURN
 from space.scene import home_pose
 from tests.calfixtures import check_vc, seed_cal
 from tests.emufix import crude_session, wait_booted
+from tests.zerofix import rezero_once
 
 # The 2026-12-04 REAL readings (camera minus read, deg per leg). Off home, a correct zero read leg 1 at 2.97°: the deadlock (issue #310).
 OFF_HOME_CORRECT = [-0.12, 2.97, 1.7, -0.57, 0.22, 0.72]
@@ -23,17 +24,6 @@ SAME_POSE_WRONG = [-0.115, -0.0008, 1.71, -0.58, 0.22, 0.73]
 AT_HOME_WRONG = [-0.07, -3.46, 0.76, -0.56, 0.02, 0.95]
 OFF_HOME = home_pose() + np.array([0, 0, 35.0, 0, 0, 0])  # rho 0.875: outside the near-home window (0.75)
 NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: inside it
-
-
-def _rezero_once(tmp_path, monkeypatch):
-    path = tmp_path / "cal.json"
-    monkeypatch.setenv("SP2_CALIBRATION", str(path))
-    s = crude_session()
-    wait_booted(s)
-    seed_cal(s.calib, path)
-    q0 = s.machine.status().q.copy()
-    rezero.rezero(s, q0 + np.array([1, 0, 0, 0, 0, 0]) * TURN, [0])
-    return s, path
 
 
 def _still(s, e_deg, plate, later_deg=0.0):
@@ -65,7 +55,7 @@ def test_accuracy_threshold_is_the_pose_zero_residual_plus_three_noise_sd_and_cl
 
 
 def test_rezero_leaves_the_zeros_unsafe_and_unverified_in_file_and_machine(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         doc = CalStore(path).read()
         assert doc["zeros"]["checked"] is False and doc["zeros"]["rev"] == doc["rev"]
@@ -80,7 +70,7 @@ def test_rezero_leaves_the_zeros_unsafe_and_unverified_in_file_and_machine(tmp_p
 
 
 def test_gate_names_camd_when_it_is_not_running(tmp_path, monkeypatch):
-    s, _ = _rezero_once(tmp_path, monkeypatch)
+    s, _ = rezero_once(tmp_path, monkeypatch)
     try:
         live = SimpleNamespace(session=s, vision=None)
         why = zerogate.gate(live)
@@ -92,7 +82,7 @@ def test_gate_names_camd_when_it_is_not_running(tmp_path, monkeypatch):
 
 
 def test_deadlock_case_a_correct_zero_off_home_is_safe_so_enable_is_allowed_and_accuracy_stays_unverified(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         out = _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))
         assert out["ok"] and out["accurate"] is False
@@ -106,7 +96,7 @@ def test_deadlock_case_a_correct_zero_off_home_is_safe_so_enable_is_allowed_and_
 
 
 def test_self_agreeing_case_a_still_at_the_re_zeros_own_pose_never_verifies_accuracy(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         # the same pose, near home, reading the rev 97 residuals: safe, but the pose is the truth source's own
         out = _run(monkeypatch, s, _still(s, SAME_POSE_WRONG, NEAR_HOME, later_deg=0.0))
@@ -118,7 +108,7 @@ def test_self_agreeing_case_a_still_at_the_re_zeros_own_pose_never_verifies_accu
 
 
 def test_a_later_near_home_still_that_reads_3_46_off_keeps_the_zero_unverified(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         out = _run(monkeypatch, s, _still(s, AT_HOME_WRONG, NEAR_HOME, later_deg=5.0))
         assert out["ok"] and out["accurate"] is False  # safe (3.46° is within a half turn), not accurate
@@ -130,7 +120,7 @@ def test_a_later_near_home_still_that_reads_3_46_off_keeps_the_zero_unverified(t
 def test_a_whole_turn_error_is_refused_at_any_pose(tmp_path, monkeypatch):
     whole = [0.0, 0.0, 0.0, 0.0, 0.0, -(22.5 - 4.4)]  # a wrong whole turn reads 22.5° − the model's 4.4° at the least
     for k, plate in enumerate((NEAR_HOME, OFF_HOME)):
-        s, path = _rezero_once(tmp_path / str(k), monkeypatch)
+        s, path = rezero_once(tmp_path / str(k), monkeypatch)
         try:
             out = _run(monkeypatch, s, _still(s, whole, plate, later_deg=5.0))
             assert not out["ok"] and out["legs"] == [5]
@@ -140,7 +130,7 @@ def test_a_whole_turn_error_is_refused_at_any_pose(tmp_path, monkeypatch):
 
 
 def test_a_near_home_still_from_a_later_pose_verifies_the_zero(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         out = _run(monkeypatch, s, _still(s, [0.05, -0.1, 0.0, 0.02, 0.0, -0.08], NEAR_HOME, later_deg=5.0))
         assert out["ok"] and out["accurate"] is True
@@ -153,7 +143,7 @@ def test_a_near_home_still_from_a_later_pose_verifies_the_zero(tmp_path, monkeyp
 
 
 def test_a_leg_past_the_accuracy_threshold_near_home_keeps_the_zero_unverified_but_not_refused(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         out = _run(monkeypatch, s, _still(s, [0.05, zerocheck.threshold() + 0.1, 0.0, 0.0, 0.0, 0.0], NEAR_HOME, later_deg=5.0))
         assert out["ok"] and out["accurate"] is False
@@ -163,7 +153,7 @@ def test_a_leg_past_the_accuracy_threshold_near_home_keeps_the_zero_unverified_b
 
 
 def test_no_plate_is_not_near_home(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         out = _run(monkeypatch, s, _still(s, [0.0] * 6, None, later_deg=5.0))
         assert out["ok"] and out["accurate"] is False
@@ -194,7 +184,7 @@ def test_the_check_reads_the_sessions_own_store_not_the_environment_default(tmp_
 def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_path, monkeypatch):
     """#374 review B1: zerocheck.run read the marker, then took its still (seconds); the guard marked the zeros unsafe meanwhile. The check's
     write is a compare-and-set: it writes nothing and leaves the machine refused."""
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)
         why = "legs [2] slipped (test)"
@@ -219,7 +209,7 @@ def test_a_slip_marked_while_the_checks_still_is_taken_is_not_overwritten(tmp_pa
 def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_path, monkeypatch):
     """#374 review r2 B1: the guard sets the machine's refusal first and writes the file after; a check whose still spans that moment writes
     nothing and leaves the refusal (it clears only the refusal it saw before its still)."""
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         before = CalStore(path).read()["zeros"]
         row = _still(s, [0.0] * 6, NEAR_HOME, later_deg=5.0)

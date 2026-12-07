@@ -35,6 +35,7 @@ from host.link.calmodel import Calib
 from host.link.wiremsg import Status
 
 if TYPE_CHECKING:
+    from host.link.linkcore import LinkCore
     from host.link.wire import StatusMsg
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
@@ -114,6 +115,9 @@ class ServedMachine(MachineView, Protocol):
 
     @property
     def reader_failed(self) -> str | None: ...  # why the link's reader thread died; None while it runs
+
+    @property
+    def link(self) -> LinkCore | None: ...  # the USB link (its `on_aux` hook, the AUX recording's tap); None: no device
 
 
 DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)

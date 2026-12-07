@@ -29,11 +29,16 @@ def _line(seq: int, text: str):
     return SimpleNamespace(seq=seq, text=text)
 
 
+def _host() -> SimpleNamespace:
+    """A host double with its own `tick` and `frame` (instance attributes: the tap wraps them and its detach removes them, so each recording takes its own)."""
+    return SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=10.0, trim=None)
+
+
 def _recording(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     heard = Heard(_Meter())
-    host = SimpleNamespace(tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), t=10.0, trim=None)
+    host = _host()
     machine = SimpleNamespace(msg=None, link=SimpleNamespace(on_aux=heard), has_firmware=False, health=lambda: [])
     return heard, host, machine, realrecord.ServedRecording("aux1", "aux test", {"kind": "script", "machine": "real"})
 
@@ -104,17 +109,21 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     heard, host, machine, first = _recording(monkeypatch, tmp_path)
     first.attach(host, cast(Any, machine))
     second = realrecord.ServedRecording("aux2", "aux test", {"kind": "script", "machine": "real"})
-    host2 = SimpleNamespace(**{k: v for k, v in vars(host).items() if k not in ("tick", "frame")}, tick=lambda t, st: np.zeros(6), frame=lambda f: None)
+    host2 = _host()
     try:
         second.attach(host2, cast(Any, machine))
         raise AssertionError("a second recording took the AUX tap")
     except RuntimeError as e:
         assert "another recording" in str(e)
     heard(10.1, _line(2, "imu 0 0 0 0 0 0 0 1234567"), 0)
-    assert [x[1] for x in first.aux] == [2] and heard.tap == first._aux
-    second._heard = heard  # (as if it had hooked: its detach must still leave the first's tap)
-    second._host = host2
-    second.detach()
-    assert heard.tap == first._aux
+    assert [x[1] for x in first.aux] == [2]  # (the tap is still the first's: it took the line the second's refusal left it)
+    heard.tap = lambda now, m: None  # (a hook that is not this recording's: its detach leaves it)
+    other = heard.tap
     first.detach()
-    assert heard.tap is None
+    assert heard.tap is other
+    heard.tap = None
+    third = realrecord.ServedRecording("aux3", "aux test", {"kind": "script", "machine": "real"})
+    third.attach(_host(), cast(Any, machine))
+    assert heard.tap is not None
+    third.detach()
+    assert heard.tap is None  # (its own tap is cleared)

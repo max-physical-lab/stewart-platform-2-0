@@ -127,7 +127,8 @@ class ServedRecording:
             if log is not None:
                 self._log, log.observer = log, self._tee
             self._tap.attach(host, machine)
-            heard = getattr(getattr(machine, "link", None), "on_aux", None)  # (a real machine's link: realesp.Heard; the emulator's has none)
+            link = machine.link  # (None: no device)
+            heard = None if link is None else link.on_aux  # (a real machine's link: realesp.Heard; the emulator's has none)
             if heard is not None and hasattr(heard, "tap"):
                 if heard.tap is not None:  # (one recording at a time: the session's gates; a second would take the first's lines)
                     raise RuntimeError("another recording holds the ESP's AUX lines")

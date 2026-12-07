@@ -199,7 +199,7 @@ def test_the_first_samples_and_those_after_a_rate_change_degrade_order_without_b
     assert abs(got[1] - 1.0) < 1e-3 and abs(got[2] - 1.0) < 1e-3  # (one midpoint: the backward difference; two: linear: exact for a constant rate)
     assert np.isfinite(got).all() and got.max() < 3.0 and got[1:].min() > 0.0  # (the 1 → 2 step's overshoot is bounded)
     assert np.allclose(got[-5:], 2.0, atol=1e-3)  # (settled)
-    assert w._rate(100).startswith("ok imu rate=100") and w.track == []
+    assert w.answer("imu 100").startswith("ok imu rate=100") and w.track == []
     b.world.p.t = T[-1] + 0.02
     first = IM.parse(w.sample(T[-1] + 0.02))
     assert first is not None and first[1][0] == 0.0  # (the stream's first sample again has no history)

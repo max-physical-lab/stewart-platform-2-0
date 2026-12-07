@@ -173,7 +173,7 @@ def parser() -> argparse.ArgumentParser:
     return ap
 
 
-COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client._wait); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
+COMPILE_WAIT_S = 250.0  # s a `routines compile` may go without a word from the host (its walk's progress stirs the wait, Client.wait_until); the host answers one whose worker is silent COMPILE_S = CERTIFY_S = 120 s (host/served/realroutines.py), and that answer is the reason a compile fails
 ESP_FLASH_S = 120.0  # s an `esp flash` may take (espflash.flash: ~15 s to send, BOOT to answer; a resend costs STALL)
 
 
@@ -240,7 +240,7 @@ def _recording_of(f: dict) -> dict | None:
     return f["host"].get("recording")  # {name, kind: script | session, t}: what the host says it is recording now
 
 
-def _script(c: Client, msg: dict, timeout: float) -> None:
+def run_script(c: Client, msg: dict, timeout: float) -> None:
     """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
     printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
     rec = msg.get("record")
@@ -291,7 +291,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "move":  # (no --speed: the server's own default, MOVE_SPEED)
         print(json.dumps(c.move(msg["target"], msg.get("speed", MOVE_SPEED["platform"]), msg.get("dry") is True, timeout)))
     elif kind == "script":
-        _script(c, msg, timeout)
+        run_script(c, msg, timeout)
     elif kind == "stopScript":
         c.stop_script()
     elif kind == "readiness":

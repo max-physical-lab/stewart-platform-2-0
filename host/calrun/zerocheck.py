@@ -106,18 +106,45 @@ def frame_block(live) -> dict:
 
 def run(vc) -> dict:
     """The check, on the vision thread: one trusted still taken now. Safety first (a leg a half turn off refuses it); then accuracy (near home,
-    not the re-zero's pose, within threshold()). Never raises."""
+    not the re-zero's pose, within threshold()). Without a trusted still the plate IMU decides the safety bound alone (`run_imu`). Never raises.
+    The one place the zeros marker is written (`_mark`): the verdicts below only read."""
     s = vc.live.session
     store = calreads.store(s)
     before = s.machine.zeros_unverified  # (the refusal this check may clear: one set after this, the slip guard's, is not it)
     z = pending(store.read())
     if z is None:
         return {"ok": True, "msg": "no zeros to check"}
+    by, miss = "camera", None
     try:
         row = trusted_still(vc, "zero check")
-    except ValueError as e:
-        return _no_still(vc, store, z, before, e)
-    e = np.asarray(row["e_deg"], float)
+    except ValueError as err:
+        row, by, miss = None, "imu", f"no camera still ({err})"
+        if refused := _no_still(vc, z, err, miss):
+            return refused
+        e, why = np.zeros(len(s.calib.zero_error)), miss  # (the IMU's verdict is the safety bound: every leg's own whole turn; accuracy stays flagged)
+    if row is not None:
+        e = np.asarray(row["e_deg"], float)
+        if refused := _camera_refusal(e, z):
+            return refused
+        why = _accuracy_refusal(row, z, e)
+    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
+        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
+    if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
+        try:
+            _mark(store, z, e, accurate=why is None, by=by)
+        except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
+            return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
+    if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this check ran: its refusal stands
+        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
+    s.machine.zeros_accuracy = None if why is None else flags(z)[1]
+    if miss is not None:
+        return {"ok": True, "rev": z["rev"], "by": "imu", "msg": f"zeros safe by the IMU (no whole turn; {miss}), accuracy unverified", "accurate": False}
+    msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"
+    return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": msg, "accurate": why is None}
+
+
+def _camera_refusal(e, z: dict) -> dict | None:
+    """The refusal when a leg reads SAFE_DEG or more off the camera (a whole turn is wrong), else None."""
     if off := [i for i in range(len(e)) if abs(e[i]) >= SAFE_DEG]:
         return {
             "ok": False,
@@ -126,31 +153,19 @@ def run(vc) -> dict:
             "e_deg": [round(float(x), 3) for x in e],
             "msg": f"legs {off} read {SAFE_DEG:g}° or more off the camera: a whole turn is wrong, the zeros stay unverified",
         }
-    why = _accuracy_refusal(row, z, e)
-    if s.machine.zeros_unverified != before:  # the slip guard refused the zeros while the still was taken: its refusal stands, nothing written
-        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
-        try:
-            _mark(store, z, e, accurate=why is None)
-        except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
-            return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
-    if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this check ran: its refusal stands
-        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    s.machine.zeros_accuracy = None if why is None else flags(z)[1]
-    msg = "zeros verified against the camera" if why is None else f"zeros safe (no whole turn), accuracy unverified: {why}"
-    return {"ok": True, "rev": z["rev"], "e_deg": [round(float(x), 3) for x in e], "msg": msg, "accurate": why is None}
+    return None
 
 
-def _no_still(vc, store: CalStore, z: dict, before, e: ValueError) -> dict:
-    """No trusted still: the IMU decides the safety bound (not accuracy alone, and not after a stop)."""
+def _no_still(vc, z: dict, e: ValueError, why_not_camera: str) -> dict | None:
+    """No trusted still: the IMU decides the safety bound (not accuracy alone, and not after a stop). A refusal, or None: the IMU found no leg a turn off."""
     if z.get("safe") or vc.stopping():
         return {"ok": False, "rev": z["rev"], "msg": f"zero check: {e}"}
-    return run_imu(vc, store, z, before, f"no camera still ({e})")
+    return run_imu(vc, z, why_not_camera)
 
 
-def run_imu(vc, store: CalStore, z: dict, before, why_not_camera: str) -> dict:
-    """The safety half of the check by the plate IMU (see the module): never raises. The zeros stay unverified unless every leg's own whole
-    turn is the IMU's one choice."""
+def run_imu(vc, z: dict, why_not_camera: str) -> dict | None:
+    """The safety half of the check by the plate IMU (see the module): never raises. A refusal, or None when every leg's own whole turn is the
+    IMU's one choice (the caller marks the zeros safe)."""
     from host.calrun import imuturn  # lazy: scipy
 
     live = vc.live
@@ -171,16 +186,7 @@ def run_imu(vc, store: CalStore, z: dict, before, why_not_camera: str) -> dict:
             "turns": k.tolist(),
             "msg": f"the IMU puts legs {off} a whole turn off ({k.tolist()}): the zeros stay unverified (calrun.zero.apply source imu fixes them)",
         }
-    if s.machine.zeros_unverified != before:
-        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    try:
-        _mark(store, z, np.zeros(len(q)), accurate=False, by="imu")
-    except Conflict as err:
-        return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
-    if not vc.slip.clear_if(s.machine, before):
-        return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
-    s.machine.zeros_accuracy = flags(z)[1]
-    return {"ok": True, "rev": z["rev"], "by": "imu", "msg": f"zeros safe by the IMU (no whole turn; {why_not_camera}), accuracy unverified", "accurate": False}
+    return None
 
 
 def _accuracy_refusal(row: dict, z: dict, e) -> str | None:

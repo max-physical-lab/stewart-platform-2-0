@@ -30,6 +30,7 @@ from host.base.threadguard import guarded
 from host.machine.machine import ServedMachine
 from ..safety.accel import A_LIM, AccelGuard, GuardTrip
 from host.session.host import Hold, Host
+from host.session.switch import SourceSwitch
 from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
@@ -102,6 +103,13 @@ class StepSource(Protocol):
     trim: np.ndarray | None
     path: str
     power: str
+
+
+@runtime_checkable
+class SwitchSource(Protocol):
+    """A host with a source switch (host/session/host.py Host): a rig's own host (the crank Engine) has none."""
+
+    switch: SourceSwitch
 
 
 class RealRunner:
@@ -224,7 +232,7 @@ class RealRunner:
                 raise GuardTrip(
                     f"the host's angles jumped {np.degrees(gap):.1f}° (or is not finite) from {what} angles in {ticks:.1f} ticks: told to "
                     f"nothing (deg: sent {np.degrees(q).round(2).tolist()}, {what} {np.degrees(ref).round(2).tolist()}; "
-                    f"source: {getattr(self.host, 'path', None)})"
+                    f"source: {self.host.path if isinstance(self.host, StepSource) else None})"
                 )
             self._sent, self._sent_t = np.asarray(q, float).copy(), t
             if (n := self.host.rebased) != self._rebased:  # the host let go of its command (a stop, a release): it sends the
@@ -256,12 +264,15 @@ class RealRunner:
     def note_switch(self) -> None:
         """The host's source switch of this tick (host/session/switch.py), logged (`source_switch`): its difference taken out as an offset or
         passed on to the guards, each one seen. A rig's own host has no switch: nothing."""
-        sw = getattr(self.host, "switch", None)
-        n = getattr(sw, "switches", 0)
+        host: object = self.host  # (typed Host, but a rig attaches its own: see SwitchSource)
+        if not isinstance(host, SwitchSource):
+            return
+        sw = host.switch
+        n = sw.switches
         if n == self._switches:
             return
         self._switches = n
-        if self.log is not None and sw is not None and sw.seen is not None:
+        if self.log is not None and sw.seen is not None:
             self.log.add("source_switch", **sw.seen)
 
     def note_step(self, t: float, q) -> None:

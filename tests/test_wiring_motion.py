@@ -9,6 +9,7 @@ import pytest
 from host.base.refused import Refused
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome
+from host.client.api import Client
 from ident import wiring_motion as WM
 
 LEGMAP = [1, 2, 3, 4, 5, 6]
@@ -87,17 +88,23 @@ def test_link_fault_crc_and_bus_lines_refuse():
 OK_LINES = [{"name": n, "ok": True, "warn": False, "value": "", "expect": "", "wire": ""} for n in ("link up", "ID 1 (leg 0)", "ID 1 (leg 0) at landing")]
 
 
-class FakeHub:
+ROUTINE_ID = "0123456789abcdef"  # (the id the fake hub gives a compiled routine; saved as `legmap-<its first 10>`)
+
+
+class FakeHub(Client):
     """hc.Client as the hub answers it (host/safety/powerrules.py STATES, firmware/g474/core/fw_power.c): Enable only from off/stopped,
     a refused Enable turns nothing on; Stop from on/enabling ends stopped, from off/stopped it is refused, in a trip fault it never takes
     effect (power() times out); Release refused while off or moving (power_can.release "moving" on the frame after); `ended`: how the
     probe ended and the state it left ("stopped": cut by a Stop, "fault": a trip); after a release, `after_off` scripts the states the
-    next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0)."""
+    next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0). A subclass of the real Client with
+    no socket: what the fake does not override (`save_routine`: the routines verb's compile and save, answered by `ask`) is the real method, so a
+    verb the probe calls that the Client does not have fails here, and one the fake lacks is the Client's own (#441)."""
 
     def __init__(
         self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off", enable_applied: bool | str = False
     ):
         self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], state, [], braking, [], False
+        self.records: list[tuple[str, str, dict]] = []  # (name, script, params) of each `record`
         self.enable_applied = enable_applied  # (a refused Enable the board took: its reply lost, the hub says "no reply")
         self.wiring = {"lines": OK_LINES} if wiring is None else wiring
         self.enable_raises, self.release_raises, self.ended, self.after_off = enable_raises, list(release_raises), ended, [list(x) for x in after_off]
@@ -107,7 +114,11 @@ class FakeHub:
 
     def ask(self, msg, timeout=10.0):
         self.calls.append(msg["action"])
-        return self.wiring if msg["action"] == "wiring" else {"legmap": [1, 2, 3, 4, 5, 6], "rev": 7}
+        if msg["action"] == "wiring":
+            return self.wiring
+        if msg["type"] == "routines":  # (compile: the routine's id; save: an empty answer)
+            return {"id": ROUTINE_ID} if msg["action"] == "compile" else {}
+        return {"legmap": [1, 2, 3, 4, 5, 6], "rev": 7}
 
     def claim(self, timeout=5.0):
         self.calls.append("claim")
@@ -165,6 +176,7 @@ class FakeHub:
 
     def record(self, name, script, timeout=0, **p):
         self.calls.append("record")
+        self.records.append((name, script, p))
 
     def wait_recorded(self, name, timeout=60.0):
         self.state = {"stopped": "stopped", "fault": "fault", "clearing": "clearing"}.get(self.ended, self.state)
@@ -204,6 +216,7 @@ def test_a_clean_probe_passes_and_ends_released(monkeypatch, tmp_path):
     assert code == WM.PASS and _off(hub) and hub.calls.count("release") == 1
     assert hub.calls.index("stop") < hub.calls.index("release")  # (stopped first: a settling crank does not refuse the release)
     assert any(x["name"] == "released" and x["ok"] for x in lines)
+    assert [(script, p) for _, script, p in hub.records] == [("routine", {"routine": f"legmap-{ROUTINE_ID[:10]}"})]  # (the probe plays the saved routine)
 
 
 def test_the_release_waits_for_the_cranks_to_rest_after_the_stop(monkeypatch, tmp_path):

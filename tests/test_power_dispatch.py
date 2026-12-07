@@ -14,6 +14,8 @@ import pytest
 from host.cranklevel import rigverbs
 from host.served.realsession import Session
 from host.base.refused import Refused
+from host.link.calmodel import IDENTITY
+from host.link.linkio import Clock, EventLog
 from host.link.wiremsg import QOK_ALL
 
 
@@ -34,9 +36,8 @@ def host(reads=None, lost=None):
 
 
 def platform(machine, h) -> Any:
-    s: Any = Session.__new__(Session)
-    s._mode_lock = threading.Lock()  # (Session.__init__'s: the mode property reads and writes under it)
-    s.machine, s.host, s.mode, s.waiting = machine, h, "idle", None
+    s: Any = Session(machine, IDENTITY, Clock(), EventLog())  # (its own constructor: a field it adds is there; the machine and host are the test's)
+    s.host, s.waiting = h, None
     s.runner = SimpleNamespace(lock=threading.Lock(), failed=None)
     return s
 

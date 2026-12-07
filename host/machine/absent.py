@@ -38,6 +38,7 @@ class AbsentMachine:
     adoptable: frozenset = frozenset()
     expect = 0
     reader_failed: str | None = None  # (RealMachine's: a device's reader thread; none here)
+    link = None  # (RealMachine's LinkCore: none while no device is there)
 
     def __init__(self, why: str, cause: str = "no_board"):
         self.update(why, cause)

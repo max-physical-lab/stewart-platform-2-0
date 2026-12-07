@@ -60,11 +60,20 @@ def _run(host: Host, script, n: int, moved: dict[int, np.ndarray] | None = None)
     m.read = host.ik.solve(np.zeros(6), np.zeros(6))  # the drives read pose 0 before the first tick
     r = RealRunner(cast(Any, host), cast(Any, m), cast(Any, Clock()))
     orig = host.solve_fk
+    pose = np.zeros(6)  # the last pose FK found (Host starts from pose 0): what a lost pose reports
+
+    def solve_fk(q):
+        nonlocal pose
+        if lost:
+            return pose.copy(), "no platform pose (test)"
+        pose, why = orig(q)
+        return pose.copy(), why
+
+    host.solve_fk = solve_fk
     for k in range(n):
         t = k / HOST_HZ
         m.t = t
         was, m.state, lost = m.state, *script(k)
-        host.solve_fk = (lambda q: (host._fk.copy(), "no platform pose (test)")) if lost else orig
         if was == "on" and m.state == "on" and m.sent:  # driven: the drives track the command, under it by the residual; otherwise they hold
             m.read = m.sent[-1] - RESIDUAL * np.eye(6)[4]  # (a plate moved while stopped stays in the reads the Enable finds)
         if moved and k in moved:

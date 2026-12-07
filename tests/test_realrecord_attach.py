@@ -25,7 +25,7 @@ class _Runner:
 def test_a_failed_attach_leaves_nothing_tapped(monkeypatch):
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
     host = SimpleNamespace(t=0.0, tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0))
-    machine = SimpleNamespace(msg=None)
+    machine = SimpleNamespace(msg=None, link=None)
     log = SimpleNamespace(observer=None)
     runner = _Runner()
     rec = realrecord.ServedRecording("attach_rollback", "label", {"kind": "session"})

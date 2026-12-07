@@ -12,7 +12,7 @@ from host.cal.calstore import CalStore
 from host.calrun import imuturn, zerocheck
 from host.link.calmodel import TURN
 from tests.calfixtures import check_vc
-from tests.test_zerocheck import _rezero_once
+from tests.zerofix import rezero_once
 
 
 def _dark(monkeypatch):
@@ -27,7 +27,7 @@ def _reads(s):
 
 
 def test_the_imu_marks_the_zeros_safe_and_leaves_accuracy_to_the_camera(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         _dark(monkeypatch)
         seen = {}
@@ -42,7 +42,7 @@ def test_the_imu_marks_the_zeros_safe_and_leaves_accuracy_to_the_camera(tmp_path
 
 
 def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monkeypatch):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         _dark(monkeypatch)
         before = CalStore(path).read()["zeros"]
@@ -57,7 +57,7 @@ def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monk
 @pytest.mark.parametrize("err", [Refused("zero.apply imu: the probes fit no whole turns alone"), ValueError("enable: the machine refused")])
 def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch, err):
     """A refusal, or the machine's own ValueError, is the check's answer, not a raise (the vision thread's job would die with it)."""
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         _dark(monkeypatch)
 
@@ -74,7 +74,7 @@ def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch, err)
 
 @pytest.mark.parametrize("case", ["stopping", "already_safe"])
 def test_no_imu_after_a_stop_or_for_accuracy_alone(tmp_path, monkeypatch, case):
-    s, path = _rezero_once(tmp_path, monkeypatch)
+    s, path = rezero_once(tmp_path, monkeypatch)
     try:
         _dark(monkeypatch)
         monkeypatch.setattr(imuturn, "truth", lambda *a: pytest.fail("the IMU must not run"))

@@ -39,6 +39,20 @@ EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action
 class Client:
     def __init__(self, url: str | None = None, timeout: float = 30.0, who: str | None = None):
         url = url or paths.url("dev")  # (None: the dev hub, deploy/endpoints.json; a default here would read the table at import)
+        self._state(who)
+        self._loop = asyncio.new_event_loop()
+        self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)
+        self._thread.start()
+        try:
+            self._call(self._connect(url.rstrip("/") + "/ws?role=agent"), timeout)
+            if not self.wait_until(lambda: self.hello_msg is not None, timeout, "the server's hello"):
+                raise TimeoutError(f"no hello from {url} within {timeout:g} s")
+        except BaseException:
+            self.close()
+            raise
+
+    def _state(self, who: str | None) -> None:
+        """What a message and a wait read, before any socket."""
         self._cv = threading.Condition()
         self.hello_msg: dict | None = None
         self.you: int | None = None
@@ -54,23 +68,20 @@ class Client:
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
         self.stirred = (
-            0.0  # monotonic s of the server's last word of work under way (a progress message, a frame's certifying that changed): `_wait(stir=True)`
+            0.0  # monotonic s of the server's last word of work under way (a progress message, a frame's certifying that changed): `wait_until(stir=True)`
         )
         self._certifying: object = None
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
         self._renewing = None
-        self._loop = asyncio.new_event_loop()
-        self._thread = threading.Thread(target=self._loop.run_forever, name="hwc-client", daemon=True)
-        self._thread.start()
-        try:
-            self._call(self._connect(url.rstrip("/") + "/ws?role=agent"), timeout)
-            if not self._wait(lambda: self.hello_msg is not None, timeout, "the server's hello"):
-                raise TimeoutError(f"no hello from {url} within {timeout:g} s")
-        except BaseException:
-            self.close()
-            raise
+
+    @classmethod
+    def offline(cls) -> Client:
+        """A client with no socket and no thread: it takes the server's words (`hear`) and waits on them (`wait_until`), for a test of that."""
+        c = cls.__new__(cls)
+        c._state(None)
+        return c
 
     # ---- the socket ----
     def _call(self, coro, timeout: float = 5.0):
@@ -85,13 +96,13 @@ class Client:
         try:
             async for m in self._ws:
                 if m.type == aiohttp.WSMsgType.TEXT:
-                    self._take(json.loads(m.data))
+                    self.hear(json.loads(m.data))
         finally:
             with self._cv:
                 self._closed = True
                 self._cv.notify_all()
 
-    def _take(self, m: dict) -> None:
+    def hear(self, m: dict) -> None:
         with self._cv:
             kind = m.get("type")
             self._stir(kind, m)
@@ -122,7 +133,7 @@ class Client:
         elif m.get("action") == "progress":
             self.stirred = time.monotonic()
 
-    def _wait(self, pred: Callable[[], bool], timeout: float, what: str = "", stir: bool = False) -> bool:
+    def wait_until(self, pred: Callable[[], bool], timeout: float, what: str = "", stir: bool = False) -> bool:
         """Until `pred()` (under the lock), True; False after `timeout` s (`stir`: `timeout` s with no word of work under way, `stirred`:
         a long certification or compile that tells its progress is waited for, #416). A fatal server error or a closed socket raises."""
         t0 = time.monotonic()
@@ -146,14 +157,14 @@ class Client:
         """The latest frame; `fresh`: the next one to come."""
         with self._cv:
             seq = self._seq
-        if not self._wait(lambda: self._frame is not None and (not fresh or self._seq > seq), timeout, "a frame"):
+        if not self.wait_until(lambda: self._frame is not None and (not fresh or self._seq > seq), timeout, "a frame"):
             raise TimeoutError(f"no frame within {timeout:g} s")
         assert self._frame is not None
         return self._frame
 
     def wait_for(self, pred: Callable[[dict], bool], timeout: float = 20.0) -> bool:
         """Until `pred(frame)` holds on a frame (the latest one counts); False after `timeout` s."""
-        return self._wait(lambda: self._frame is not None and pred(self._frame), timeout, "a frame")
+        return self.wait_until(lambda: self._frame is not None and pred(self._frame), timeout, "a frame")
 
     def wait(self, state: str | tuple, timeout: float = 20.0) -> bool:
         """Until the machine's power state is `state` (a name or a tuple of them); False after `timeout` s."""
@@ -194,7 +205,7 @@ class Client:
 
     def command(self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False) -> None:
         """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
-        word of work under way, `_wait`); without, after SETTLE s with no refusal."""
+        word of work under way, `wait_until`); without, after SETTLE s with no refusal."""
         if self.lost is not None:
             raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
         with self._cv:
@@ -204,7 +215,7 @@ class Client:
             return next((m for m in self._refused[mark:] if m.get("re") == msg.get("type")), None)
 
         self._call(self._ws.send_str(json.dumps(msg)))
-        done = self._wait(
+        done = self.wait_until(
             lambda: refusal() is not None or (until is not None and until()), timeout if until else SETTLE, "an answer", stir and until is not None
         )
         with self._cv:
@@ -302,7 +313,7 @@ class Client:
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:
         """The server's word that recording `name` is written ({name, path, samples, ended}); TimeoutError after `timeout` s."""
-        if not self._wait(lambda: any(m["name"] == name for m in self.recorded), timeout, "the recording"):
+        if not self.wait_until(lambda: any(m["name"] == name for m in self.recorded), timeout, "the recording"):
             raise TimeoutError(f"recording {name} not written within {timeout:g} s")
         return next(m for m in self.recorded if m["name"] == name)
 

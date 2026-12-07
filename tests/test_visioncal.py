@@ -257,11 +257,11 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
 
     class _Own(_CountingJudge):
         def close(self):
-            seen.append(vc._thread.is_alive())
+            seen.append(vc.thread.is_alive())
             super().close()
 
     own = _Own()
-    vc._worker = own
+    monkeypatch.setattr(visioncal, "Worker", lambda spec, rig: own)  # (the judge the VisionCal builds for itself, and so closes)
     vc.start()
     vc.calibrate()
     assert entered.wait(5)
@@ -282,8 +282,8 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
     monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})
     own = _CountingJudge()
+    monkeypatch.setattr(visioncal, "Worker", lambda spec, rig: own)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)
-    vc._worker = own
     vc.start()
     vc.calibrate()
     assert entered.wait(5)
@@ -292,7 +292,7 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
         assert own.closed == 0 and not vc.ended()
     finally:
         hold.set()
-        vc._thread.join(5)
+        vc.thread.join(5)
     assert vc.stop() is True and own.closed == 1
 
 
@@ -312,7 +312,7 @@ def test_a_stop_during_the_stills_writes_no_re_zero(store, tmp_path, monkeypatch
     live = SimpleNamespace(session=SimpleNamespace(calib=SimpleNamespace(rev=1)), stops=None)  # (no Stop admission)
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     assert vc.stop() is True  # (the thread never ran: the stop flag is set)
-    out = visionzero._run(vc, (None, None))
+    out = visionzero.calibrate(vc)
     assert out["ok"] is False and "nothing was written" in out["msg"] and zeros == []
 
 
@@ -375,12 +375,12 @@ def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatc
 
     monkeypatch.setattr(zerocheck, "run", check)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
-    vc._thread.start()  # (the thread alone: no stream, no warm-up)
+    vc.thread.start()  # (the thread alone: no stream, no warm-up)
     try:
         vc.check_zeros()
         until(lambda: len(ran) == 1 and not vc.busy)
         vc.check_zeros()
         until(lambda: len(ran) == 2 and vc.check is not None)
-        assert vc._thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
+        assert vc.thread.is_alive() and vc.snapshot()["check"]["ok"] is True  # (the outcome is kept: #432)
     finally:
         vc.stop()

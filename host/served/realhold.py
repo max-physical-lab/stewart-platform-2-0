@@ -73,8 +73,8 @@ def _seen(live, h) -> tuple:
 
 def _new_trip(run) -> str | None:
     """A guard trip the watchdog has not held on yet (under the runner's lock): its why, once per trip; None: none new."""
-    n = getattr(run, "trips", 0)  # (a rig's own runner double may have none)
-    if n == getattr(run, "trips_held", 0):
+    n = run.trips
+    if n == run.trips_held:
         return None
     run.trips_held = n
     return run.tripped or "a runtime guard stopped the drives"

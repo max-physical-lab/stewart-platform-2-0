@@ -1,7 +1,6 @@
 """host/served/realmodes.py install_trial: a step that fails after the recording is attached (before live.recording holds it) detaches it,
 so no tick wrapper or AUX tap is left on the host with no one to save or undo it (review of 070341f0)."""
 
-import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -9,6 +8,7 @@ import pytest
 
 from host.served import realmodes
 from host.session import holdtap
+from tests.livestub import session_stub
 
 
 class _Rec:
@@ -31,8 +31,7 @@ def test_a_failed_step_after_the_attach_detaches_the_recording(monkeypatch):
     monkeypatch.setattr(realmodes, "Meter", lambda *a: object())
     monkeypatch.setattr(realmodes, "plate_radius_mm", lambda plant: 100.0)
     monkeypatch.setattr(realmodes, "refuse_second_tap", lambda live, rec: None)
-    runner = SimpleNamespace(lock=threading.RLock(), mark=lambda: 0)
-    s = SimpleNamespace(runner=runner, host=SimpleNamespace(t=1.0), machine=object(), ready=lambda: [SimpleNamespace(home=[0.0] * 6)])
+    s = session_stub(host=SimpleNamespace(t=1.0), machine=object(), ready=lambda: [SimpleNamespace(home=[0.0] * 6)])
     live = SimpleNamespace(session=s, stops=SimpleNamespace(check=lambda e: None, epoch=0, thaw_if_no_stop=lambda seen: None), recording=None)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record="hold_x", secs=20.0), stage="S1", tier="t", scale=1.0)
     rec = _Rec()
