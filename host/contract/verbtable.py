@@ -141,10 +141,10 @@ _ROWS: tuple[Verb, ...] = (
         power="on",
         crank_power="on-or-stopped",
         rigs=BOTH,
-        args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug amp?:num"),
+        args=args("name?:str@ traj?:traj dt?:num to?:num peak?:num gate?:num cmd_sha1?:str replay_of?:str record?:slug routine?:slug"),
         widget="script.run",
-        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME [--amp A]]",
-        summary="run a script: the platform runs a saved routine (`run routine --routine NAME`, amp 0<amp≤1 its dry-run multiplier; planned on /script.html, picked on the Playground's Script card; always recorded, under `--record ID` or a stamped name; never slowed: refused past the crank's limits), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
+        cli="run [NAME] [--traj FILE --dt S] [--to T] [--peak P] [--gate G] [--record ID] [--routine NAME]",
+        summary="run a script: the platform runs a saved routine as it was compiled (`run routine --routine NAME`; no parameters: a different amplitude is a different routine, planned and compiled on /script.html, picked on the Playground's Script card; the plate must be home, and the routine compiled for this machine, else refused: Move home, or recompile; nothing is walked or planned at the press; always recorded, under `--record ID` or a stamped name; never slowed), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)",
     ),
     Verb(
         "script",

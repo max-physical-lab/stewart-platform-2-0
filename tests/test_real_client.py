@@ -38,6 +38,20 @@ async def enable_when_allowed(cl, timeout: float = 120.0) -> None:
             await asyncio.sleep(0.2)
 
 
+async def move_home(cl, live, timeout: float = 240.0) -> None:
+    """A booted emulator rests at pose 0; a routine starts from the motion space's home: take the Move there (certified, its own command) and wait for it to land
+    (the plate at home, nothing driving)."""
+    from host.served import realscripts
+
+    p = live.session.ready()[0]
+    await off_loop(cl.move, list(p.home), 1.0)
+    end = asyncio.get_running_loop().time() + timeout
+    while realscripts.at_home(live.session) is not None or live.started_by is not None:
+        if asyncio.get_running_loop().time() > end:
+            raise TimeoutError(f"the plate did not reach home: {realscripts.at_home(live.session)}")
+        await asyncio.sleep(0.2)
+
+
 def test_a_client_watches_claims_commands_and_is_refused_like_a_page():
     async def go():
         async with emu_server() as (c, hub, live):

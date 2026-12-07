@@ -1,10 +1,13 @@
 """Light test helpers (no plant, no host): bit-for-bit array equality, a tilt about x or y, and a subprocess's stderr."""
 
+import functools
 import math
 import subprocess
 from pathlib import Path
 
 import numpy as np
+
+from core import paths
 
 
 def bits(a, b) -> bool:
@@ -32,10 +35,50 @@ def tracked(*suffixes: str) -> list[str]:
     return [f for f in out.splitlines() if f.endswith(suffixes) and not f.startswith(VENDORED) and (ROOT / f).is_file()]
 
 
-def routine_cmd(gen: str = "excite", params: dict | None = None, amp: float = 0.25, label: str = "t", **extra) -> dict:
-    """The `script` command that runs a saved routine: the routine of generator `gen` (default: the excite multisine, 6 s) is compiled and saved into the test's
-    routines folder (conftest sets the state folder per test: core.paths.routines_dir), then named at dry-run multiplier `amp` (host/served/routinerun.py)."""
-    from host.calrun import calroutine
+@functools.lru_cache(maxsize=1)
+def _judge_here():
+    """(the assets' motion space as a certify worker walks it, its signature, the plant's home): built once per process, the judge a hub's compile asks."""
+    from host.safety.guard import Safety
+    from plant.fresh import admit
 
-    p = {"secs": 6.0, "taper": 1.0} if params is None and gen == "excite" else (params or {})
-    return {"type": "script", "name": "routine", "routine": calroutine.saved(label, gen, p), "amp": amp, **extra}
+    signature, home, _ = admit(paths.ASSETS / "stewart.xml")
+    return Safety(signature, walks=True), signature, home
+
+
+def compile_here(gen: str, params: dict):
+    """The compile a hub makes (host/served/realroutines.py build), made in this process on this checkout's assets: (the Routine, its recipe, its stamp)."""
+    from host.base.rate import HOST_HZ
+    from host.routines import compile as routine_compile
+    from host.routines import compiled
+    from host.safety import admission
+
+    safety, signature, home = _judge_here()
+    c = routine_compile.compile_routine(gen, params)
+    check = admission.script(safety.mover, c.routine.script(), home, HOST_HZ, {})
+    return c.routine, c.recipe, compiled.stamp_of(compiled.conditions(signature, HOST_HZ, home), dict(check))
+
+
+def routine_cmd(gen: str = "excite", params: dict | None = None, label: str = "t", **extra) -> dict:
+    """The `script` command that runs a saved routine: the compiled routine of generator `gen` (default: the excite multisine, 6 s, at its dry-run scale 0.25) is
+    compiled here as a hub compiles it and saved into the test's routines folder (conftest sets the state folder per test: core.paths.routines_dir), then named."""
+    from host.routines import compiled, store
+
+    p = {"secs": 6.0, "taper": 1.0} if params is None and gen == "excite" else dict(params or {})
+    if gen == "excite":
+        p.setdefault("scale", 0.25)
+    r, recipe, stamp = compile_here(gen, p)
+    name = f"{label}-{compiled.id_of(r.id, stamp)[:10]}"
+    try:
+        store.save(paths.routines_dir(), name, r, recipe, stamp)
+    except store.NameTaken as e:
+        name = e.existing
+    return {"type": "script", "name": "routine", "routine": name, **extra}
+
+
+def stamp(space: str = "s" * 16, rate: float = 800.0, home=(0.0, 0.0, 30.0, 0.0, 0.0, 0.0), **check):
+    """A stamp (host/routines/compiled.py) made by hand, for the layers below a hub (the store, the catalogue, the run's checks): the conditions are what is
+    given (the others are fixed), the check passes unless `check` says otherwise."""
+    from host.routines import compiled
+
+    cond = {"space": space, "rig": "r" * 64, "rate": rate, "home": list(home), "accel_cap": 4943.0, "judge": "j" * 64}
+    return compiled.stamp_of(cond, {"bad": None, "peak": 50.0, "cap": 200.0, "k": 1.0, "accel": 100.0, **check})

@@ -16,7 +16,7 @@ from host.served import realrecord, realsessionrec, runbundle
 from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
-from tests.test_real_client import client_url, enable_when_allowed, off_loop
+from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 from tests.helpers import routine_cmd
 from tests.test_real_scripts import realrecord_rig
 
@@ -65,6 +65,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
             try:
                 await off_loop(cl.claim)
                 await enable_when_allowed(cl)
+                await move_home(cl, live)  # (a routine starts from home)
                 with pytest.raises(hc.Refused, match="no session recording is on"):
                     await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
                 await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
@@ -72,7 +73,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
                     await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s2"}))
                 cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
                 with pytest.raises(hc.Refused, match="stop it first"):
-                    await off_loop(lambda: cl.record("e2", "routine", routine=cmd["routine"], amp=0.25))
+                    await off_loop(lambda: cl.record("e2", "routine", routine=cmd["routine"]))
                 await off_loop(lambda: cl.command(cmd))
                 await until(lambda: live.started_by is None and live.session.mode == "script", 120)
                 await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))

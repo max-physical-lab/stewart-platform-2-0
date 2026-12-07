@@ -9,6 +9,7 @@ import pytest
 from host.routines import model, store
 from host.routines.model import RoutineError
 from host.routines.store import NameTaken
+from tests.helpers import stamp
 
 
 def routine(a=5.0, n=51):
@@ -19,7 +20,7 @@ def routine(a=5.0, n=51):
 
 def test_save_then_load_round_trips_the_table_and_the_document(tmp_path):
     r = routine()
-    doc = store.save(tmp_path / "r", "sine", r, {"gen": "sweep"}, now=100.0)
+    doc = store.save(tmp_path / "r", "sine", r, {"gen": "sweep"}, stamp(), now=100.0)
     assert sorted(f.name for f in (tmp_path / "r").iterdir() if f.name != ".lock") == ["sine.routine.json", "sine.samples.bin"]
     assert (tmp_path / "r" / "sine.samples.bin").stat().st_size == 51 * 6 * 4
     got_doc, got = store.load(tmp_path / "r", "sine")
@@ -29,17 +30,17 @@ def test_save_then_load_round_trips_the_table_and_the_document(tmp_path):
 
 def test_a_taken_name_and_a_saved_routine_are_refused_and_nothing_is_written_over(tmp_path):
     r = routine()
-    store.save(tmp_path, "a", r, None)
+    store.save(tmp_path, "a", r, None, stamp())
     before = (tmp_path / "a.samples.bin").read_bytes()
     with pytest.raises(NameTaken, match="taken") as e:
-        store.save(tmp_path, "a", routine(2.0), None)
+        store.save(tmp_path, "a", routine(2.0), None, stamp())
     assert e.value.existing == "a" and (tmp_path / "a.samples.bin").read_bytes() == before
     with pytest.raises(NameTaken, match="already saved as 'a'") as e:
-        store.save(tmp_path, "b", r, None)  # the same numbers under another name
+        store.save(tmp_path, "b", r, None, stamp())  # the same numbers under another name
     assert e.value.existing == "a" and not (tmp_path / "b.samples.bin").exists()
     (tmp_path / "left.samples.bin").write_bytes(b"x")  # a table left by a crash before its document
     with pytest.raises(NameTaken, match="left.samples.bin"):
-        store.save(tmp_path, "left", routine(3.0), None)
+        store.save(tmp_path, "left", routine(3.0), None, stamp())
 
 
 def test_a_failed_document_write_takes_its_table_back(tmp_path, monkeypatch):
@@ -54,21 +55,21 @@ def test_a_failed_document_write_takes_its_table_back(tmp_path, monkeypatch):
 
     monkeypatch.setattr(durable, "write_file", flaky)
     with pytest.raises(OSError, match="disk full"):
-        store.save(tmp_path, "a", routine(), None)
+        store.save(tmp_path, "a", routine(), None, stamp())
     assert [f.name for f in tmp_path.iterdir() if f.name != ".lock"] == []
 
 
 @pytest.mark.parametrize("bad", ["", "../x", "a/b", ".hidden", "x" * 41, 3, None])
 def test_a_name_is_a_record_name_of_at_most_forty(tmp_path, bad):
     with pytest.raises(RoutineError, match="routine name"):
-        store.save(tmp_path, bad, routine(), None)
+        store.save(tmp_path, bad, routine(), None, stamp())
     with pytest.raises(RoutineError, match="routine name"):
         store.load(tmp_path, bad)
 
 
 def test_what_is_read_back_is_checked(tmp_path):
-    store.save(tmp_path, "a", routine(), None)
-    store.save(tmp_path, "b", routine(2.0), None)
+    store.save(tmp_path, "a", routine(), None, stamp())
+    store.save(tmp_path, "b", routine(2.0), None, stamp())
     with pytest.raises(FileNotFoundError, match="no such"):
         store.load(tmp_path, "nope")
     data = bytearray((tmp_path / "a.samples.bin").read_bytes())
@@ -99,8 +100,8 @@ def test_what_is_read_back_is_checked(tmp_path):
 
 def test_the_listing_is_newest_first_and_shows_a_broken_routine_instead_of_hiding_it(tmp_path):
     assert store.listing(tmp_path / "none") == []
-    store.save(tmp_path, "old", routine(1.0), None, now=10.0)
-    store.save(tmp_path, "new", routine(2.0), None, now=20.0)
+    store.save(tmp_path, "old", routine(1.0), None, stamp(), now=10.0)
+    store.save(tmp_path, "new", routine(2.0), None, stamp(), now=20.0)
     (tmp_path / "bad.routine.json").write_text("{")
     (tmp_path / ".x.routine.json.123.tmp").write_text("partial")
     got = store.listing(tmp_path)
@@ -111,13 +112,13 @@ def test_the_listing_is_newest_first_and_shows_a_broken_routine_instead_of_hidin
 
 def test_delete_moves_both_files_to_the_trash_and_frees_the_name(tmp_path):
     r = routine()
-    store.save(tmp_path, "a", r, None)
+    store.save(tmp_path, "a", r, None, stamp())
     store.delete(tmp_path, "a")
     assert not (tmp_path / "a.routine.json").exists() and not (tmp_path / "a.samples.bin").exists()
     (trashed,) = list((tmp_path / ".trash").iterdir())
     assert sorted(f.name for f in trashed.iterdir()) == ["a.routine.json", "a.samples.bin"] and trashed.name.endswith("-a")
     assert store.listing(tmp_path) == []
-    store.save(tmp_path, "a", r, None)  # the name and the numbers are free again
+    store.save(tmp_path, "a", r, None, stamp())  # the name and the numbers are free again
     store.delete(tmp_path, "a")
     assert len(list((tmp_path / ".trash").iterdir())) == 2  # a second trash folder, the first untouched
     with pytest.raises(FileNotFoundError, match="no such"):
@@ -127,7 +128,7 @@ def test_delete_moves_both_files_to_the_trash_and_frees_the_name(tmp_path):
 def test_a_delete_that_cannot_finish_puts_the_routine_back(tmp_path, monkeypatch):
     import os
 
-    store.save(tmp_path, "a", routine(), None)
+    store.save(tmp_path, "a", routine(), None, stamp())
     real, calls = os.replace, []
 
     def flaky(a, b):
@@ -145,8 +146,8 @@ def test_a_delete_that_cannot_finish_puts_the_routine_back(tmp_path, monkeypatch
 
 def test_a_listing_survives_a_document_it_cannot_read_and_one_without_a_created_time(tmp_path, monkeypatch):
     root = tmp_path / "r"
-    store.save(root, "a", routine(), None, now=1.0)
-    (root / "b.routine.json").write_text(json.dumps({**model.meta_of("b", routine(2.0), None), "created": "x"}))
+    store.save(root, "a", routine(), None, stamp(), now=1.0)
+    (root / "b.routine.json").write_text(json.dumps({**model.meta_of("b", routine(2.0), None, stamp()), "created": "x"}))
     (root / "c.routine.json").write_text("{}")
     names = [d["name"] for d in store.listing(root)]
     assert sorted(names) == ["a", "b", "c"]
@@ -170,7 +171,7 @@ def _race(tmp_path, jobs):
     def go(i, name, r):
         gate.wait()
         try:
-            out[i] = store.save(tmp_path, name, r, None)
+            out[i] = store.save(tmp_path, name, r, None, stamp())
         except NameTaken as e:
             out[i] = e
 
@@ -201,7 +202,7 @@ def test_two_hubs_saving_one_routine_under_two_names_store_it_once(tmp_path, rou
 
 def test_a_routine_one_hub_saved_is_listed_and_deleted_by_another(tmp_path):
     """The folder is the catalogue: nothing is kept per process (a second process reads the same files, a delete there is a delete here)."""
-    store.save(tmp_path, "a", routine(), None)
+    store.save(tmp_path, "a", routine(), None, stamp())
     assert [d["name"] for d in store.listing(tmp_path)] == ["a"]
     store.delete(tmp_path, "a")
     assert store.listing(tmp_path) == [] and any((tmp_path / store.TRASH).iterdir())

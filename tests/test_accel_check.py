@@ -23,7 +23,7 @@ AMP = 0.25  # the dry-run multiplier the bring-up recorders run the excite multi
 
 
 def _excite(amp: float) -> Script:
-    s = excite.build({"secs": 6.0, "taper": 1.0})
+    s = excite.build({"secs": 6.0, "taper": 1.0, "scale": 1.0})
     return Script(s.label, lambda t: amp * s.trajectory(t), s.duration)
 
 

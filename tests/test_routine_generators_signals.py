@@ -68,8 +68,8 @@ def test_the_chirp_is_a_sweep_one_component_per_axis():
     assert np.abs(r.at(t) - want[:, None]).max() < 5e-3
 
 
-def test_excite_is_the_streams_multisine_about_home_faded_out_over_its_taper(monkeypatch):
-    s = E.build({"secs": 6.0, "taper": 1.0})
+def test_excite_is_the_streams_multisine_about_home_faded_out_over_its_taper():
+    s = E.build({"secs": 6.0, "taper": 1.0, "scale": 1.0})
     assert s.duration == 6.0 and np.abs(s.trajectory(0.0)).max() == 0.0 and np.abs(s.trajectory(6.0)).max() < 1e-12
     t = 3.3  # inside the multisine, before the taper: exactly the stream's offset about home
     assert np.array_equal(s.trajectory(t), stream.offset(t))
@@ -86,3 +86,13 @@ def test_excite_compiles_and_the_squares_after_the_multisine_are_not_a_routine()
         C.compile_routine("excite", {"secs": stream.T_END})
     with pytest.raises(RoutineError, match="taper"):
         C.compile_routine("excite", {"secs": 2.0, "taper": 3.0})
+
+
+def test_excite_scale_is_a_routine_of_its_own_not_a_multiplier_on_a_run():
+    """A dry run (0.25) is the same multisine times its scale, compiled to its own table and so its own id (the run has no amp: routines are immutable)."""
+    full, quarter = E.build({"secs": 6.0, "taper": 1.0, "scale": 1.0}), E.build({"secs": 6.0, "taper": 1.0, "scale": 0.25})
+    t = np.linspace(0.0, 6.0, 601)
+    assert np.allclose(quarter.many(t) if quarter.many else np.array([quarter.trajectory(x) for x in t]), 0.25 * np.array([full.trajectory(x) for x in t]))
+    assert C.compile_routine("excite", {"scale": 0.25}).routine.id != C.compile_routine("excite", {}).routine.id
+    with pytest.raises(ValueError, match="scale"):
+        C.compile_routine("excite", {"scale": 1.5})

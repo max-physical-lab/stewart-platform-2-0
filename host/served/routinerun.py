@@ -1,11 +1,11 @@
-"""A saved routine as a run on the served machine: `{type: script, name: "routine", routine: <saved name>, amp?}` (host/served/realscripts.py start).
+"""A saved routine as a run on the served machine: `{type: script, name: "routine", routine: <saved name>}` (host/served/realscripts.py start).
 
-One routine run is `f(saved routine, amp)`: the table is read once (host/routines/store.py `load`: its size and its id are checked), scaled by `amp`
-once (`amp` is the operator's dry-run multiplier, 0 < amp ≤ 1; a routine is not a rung of the ladder), and that one object is what the record's label,
-the certify worker (the table itself, not a path to it: the worker's folders are its first session's) and the host's run are given: nothing is read
-twice, so what was certified is what runs. The run's `params` carry only `{routine, id, n, dt_us, amp}` (they go into the event log, a refusal's words
-and the tape's meta; the table does not). The run is never slowed: a routine whose crank would have to turn faster than the cap, or past the
-acceleration limit, is refused (`refuse`), so what a routine plays is what it was designed to play.
+A saved routine is a compiled executable, immutable like machine code (host/routines/compiled.py): its table, the conditions it was compiled under and the
+verdict of the walk that judged it, all in its id. A different amplitude is a different routine (planned, compiled and saved on /script.html). A run is
+`f(saved routine)` and nothing else: the routine is read once (host/routines/store.py `load`: its size and its id are checked) and that one object is
+what the record's label and the host's run are given, so what was judged is what runs. The run's `params` carry only `{routine, id, n, dt_us}` (they go
+into the event log, a refusal's words and the tape's meta; the table does not). The run is never slowed: a routine whose crank would have to turn faster
+than the cap, or past the acceleration limit, was judged so at compile and is refused (`refuse`), so what a routine plays is what it was designed to play.
 
 Every routine run is recorded, under `<routine>-<MMDDHHMMSS>` (the machine is in the manifest: `stamp_name`'s machine-stamped name can pass 64
 characters on a real machine's serial)."""
@@ -18,63 +18,64 @@ from dataclasses import dataclass
 from core import paths
 from host.base.rate import HOST_HZ
 from host.routines import store
-from host.routines.model import Routine, scale_samples
+from host.routines.model import Routine
+from host.safety import admission
 from host.rules.scriptmath import Script
 
 from . import realrecord
 
 NAME = "routine"  # the script name a command gives
 MAX_S = realrecord.tap_limit_s(realrecord.TAP_BUDGET - realrecord.EVENTS_MAX * realrecord.EVENT_BYTES, HOST_HZ, realrecord.TICK_BYTES)
-ROUTINE_MAX_S = float(int(MAX_S))  # s of way home plus routine one recorded run holds in memory (docs: realrecord.tap_limit_s)
+ROUTINE_MAX_S = float(int(MAX_S))  # s of routine one recorded run holds in memory (docs: realrecord.tap_limit_s)
 
 
 @dataclass(frozen=True)
 class Loaded:
-    """The routine a run is given: `routine` is the table already scaled by `amp`; `id` is the SAVED routine's (the identity a run is filed under)."""
+    """The routine a run is given: `id` is the SAVED routine's (the identity a run is filed under, and what its certificate is of)."""
 
     name: str
     id: str
-    amp: float
     routine: Routine
+    stamp: dict | None  # its conditions and verdict (host/routines/compiled.py); None: saved before routines carried them
 
     @property
     def params(self) -> dict:
-        return {"routine": self.name, "id": self.id, "n": self.routine.n, "dt_us": self.routine.dt_us, "amp": self.amp}
+        return {"routine": self.name, "id": self.id, "n": self.routine.n, "dt_us": self.routine.dt_us}
 
     @property
     def meta(self) -> dict:
-        """What the recording's meta adds (the manifest and the tape header read these two keys)."""
-        return {"routine": {"name": self.name, "id": self.id}, "amp": self.amp}
+        """What the recording's meta adds (the manifest and the tape header read this key)."""
+        return {"routine": {"name": self.name, "id": self.id}}
 
     def script(self) -> Script:
-        return self.routine.script(f"Routine {self.name}" + ("" if self.amp == 1.0 else f" ×{self.amp:g}"))
+        return self.routine.script(f"Routine {self.name}")
 
 
 def resolve(msg: dict) -> Loaded:
-    """The routine a script command names, loaded and scaled once. ValueError (the command's refusal): no name, none such, damaged, a bad amp."""
+    """The routine a script command names, loaded once. ValueError (the command's refusal): no name, none such, damaged."""
     name = store.check_name(msg.get("routine"))
-    amp = msg.get("amp", 1.0)
     try:
         doc, r = store.load(paths.routines_dir(), name)
     except FileNotFoundError as e:
         raise ValueError(str(e)) from e
-    scaled = scale_samples(r.samples, amp)  # ValueError: amp not a number in (0, 1]
-    return Loaded(name, doc["id"], float(amp), Routine(scaled, r.dt_us))
+    return Loaded(name, doc["id"], r, doc["compiled"])
 
 
-def refuse(loaded: Loaded, got: dict, way_s: float) -> None:
-    """ValueError unless the run plays as designed: the crank within its speed and acceleration limits (k = 1.0 exactly: a run is never stretched),
-    and the way home plus the routine within what a recording holds."""
+def refuse(loaded: Loaded) -> None:
+    """ValueError unless the run plays as it was compiled to: the compile's walk found every pose in the motion space, the crank within its speed and
+    acceleration limits (k = 1.0 exactly: a run is never stretched), and the routine within what a recording holds. The verdict is the stamp's (host/routines/compiled.py):
+    nothing is walked here."""
+    assert loaded.stamp is not None
+    got = loaded.stamp["check"]
+    if (refused := admission.refusal(loaded.script().label, loaded.params, got)) is not None:
+        raise refused
     if got["k"] > 1.0:
         raise ValueError(
             f"{loaded.script().label}: the crank would have to turn {got['k']:.2f}x past its limit (peak {got['peak']:.0f} deg/s of {got['cap']:.0f}, "
-            f"acceleration {got['accel']:.0f} deg/s²): lower amp or the frequency (a routine is never run slower than it was made): not run"
+            f"acceleration {got['accel']:.0f} deg/s²): plan a gentler routine (a smaller amplitude or a lower frequency; a routine is never run slower than it was made): not run"
         )
-    total = way_s + loaded.routine.duration
-    if total > ROUTINE_MAX_S:
-        raise ValueError(
-            f"{loaded.script().label}: {way_s:.1f} s home and {loaded.routine.duration:.1f} s of routine is {total:.0f} s: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run"
-        )
+    if loaded.routine.duration > ROUTINE_MAX_S:
+        raise ValueError(f"{loaded.script().label}: {loaded.routine.duration:.1f} s of routine: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run")
 
 
 def run_name(routine: str, now: float | None = None) -> str:

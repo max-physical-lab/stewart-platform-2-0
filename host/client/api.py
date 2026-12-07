@@ -285,7 +285,7 @@ class Client:
         return self._frame is not None and self._frame["host"]["script"] is not None
 
     def script(self, name: str, timeout: float = START, **params) -> None:
-        """Start a script: a saved routine (`script("routine", routine=NAME, amp=A)`, host/served/realscripts.py; recorded under a stamped name) or the
+        """Start a script: a saved routine (`script("routine", routine=NAME)`, host/served/realscripts.py; recorded under a stamped name) or the
         crank-level rig's arrive, roundtrip, traj. It runs until its end, `stop_script()`, a Stop, or this client leaving."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout, stir=True)
 
@@ -308,7 +308,7 @@ class Client:
         self.command({"type": "stopScript"})
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
-        """Run `script` (a routine: `record(name, "routine", routine=NAME, amp=A)`) and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
+        """Run `script` (a routine: `record(name, "routine", routine=NAME)`) and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
         self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout, stir=True)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:

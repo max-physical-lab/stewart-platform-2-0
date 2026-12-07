@@ -27,12 +27,12 @@ test('Run: the loop runs this page\'s run again once it has ended (past T + LOOP
   c.routines([{ name: 'sway', duration_us: 5e6 }, { name: 'fast', duration_us: 2e6 }]);
   c.root.querySelectorAll('input').find((i) => i.getAttribute('type') === 'checkbox').checked = true; // loop
   button(c.root, 'Run').dispatchEvent(new Event('click'));
-  assert.deepEqual(sent.map(noAsk), [{ type: 'script', name: 'routine', routine: 'sway', amp: 1 }]);
+  assert.deepEqual(sent.map(noAsk), [{ type: 'script', name: 'routine', routine: 'sway' }]);
   c.frame(frame(running('routine', 0.2))); // this one is running
   c.frame(frame(running('routine', 5.2))); // ended, the rest elapsed: looped
   assert.equal(sent.length, 1);
   c.frame(frame(running('routine', 5.6)));
-  assert.deepEqual(noAsk(sent.at(-1)), { type: 'script', name: 'routine', routine: 'sway', amp: 1 });
+  assert.deepEqual(noAsk(sent.at(-1)), { type: 'script', name: 'routine', routine: 'sway' });
   assert.equal(sent.length, 2);
 });
 

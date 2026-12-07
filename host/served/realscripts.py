@@ -1,16 +1,17 @@
 """The run of a saved routine on the served machine (host/served/reallive.py, `--machine emu|real:<dev>`), and its Stop: the one scripted trajectory the host
 plays (a routine: host/routines, host/served/routinerun.py; the generators make them, host/routines/generators).
 
-A routine is a `Script` (host/rules/scriptmath.py): a trajectory as offsets about home, a duration. The machine runs it as `ScriptRun` (host/session/scriptrun.py:
-the certified way home first, then the trajectory about home). What a run is held to, at its start (`start`):
+A saved routine is a compiled executable (host/routines/compiled.py): its table, the conditions it was compiled under and the verdict of the walk that
+judged it. The machine runs it as `ScriptRun` (host/session/scriptrun.py) from the first tick, as it is: a Run walks nothing and plans nothing. What a run
+is held to, at its start (`start`):
 
 - the machine is on and its pose known (Session.require_on); the zeros are checked (host/calrun/zerocheck.py); no script is already running;
-- the whole trajectory, sampled at the host's tick, is asked of the motion space (the stream's FAST wall; a pose it refuses is a refusal naming the
-  time) and its way home (Session.way_home) is certified too, both in the certify worker's process (host/safety/certify.py: on this process's GIL they
-  made the tick 1-5 ms late for seconds);
-- it is never slowed: a crank past its speed or acceleration limit refuses it (routinerun.refuse); there is no rung of a ladder for a run (it is
-  certified and refused, or it runs as designed; `amp` is the operator's own multiplier);
-- it is the lease holder's (host/served/realcmd.py), is always recorded, and ends in a Hold at home the moment it is over (`RealLive.watchdog`), or
+- the plate is at home (`at_home`): a routine starts from home, and bringing it there is a Move, certified on its own, not part of a run;
+- the routine was compiled for this machine (`compiled.refusal`: the space signature, rig, tick rate, home and judge it was stamped with are this machine's),
+  else "compiled for another machine: recompile" (never a walk, never a rewrite: the compile is the only walker, host/served/realroutines.py);
+- its stored verdict passed and is never slowed: a pose outside the motion space, or a crank past its speed or acceleration limit, refuses it
+  (routinerun.refuse); there is no rung of a ladder for a run;
+- it is the lease holder's (host/served/realcmd.py), is always recorded, and ends in a Hold where it ends the moment it is over (`RealLive.watchdog`), or
   when its page is gone, a Stop comes, or the machine leaves `on`."""
 
 from __future__ import annotations
@@ -18,20 +19,18 @@ from __future__ import annotations
 
 import numpy as np
 
+from host.base.rigdata import HOME_TOL
 from host.cal import zerogate
+from host.routines import compiled
 from host.session.host import Hold
 from host.session.policy import CERTIFY_S
 from host.session.scriptrun import ScriptRun
 
-from ..safety import admission, certify
+from ..safety import certify
 from . import routinerun
 
 LIMIT = CERTIFY_S  # s a certification call's worker may say nothing (worker.CallFuture.answer): its walk tells its progress, so only a stuck one is cut, however long the walk (#416)
 ROUTINE = routinerun.NAME  # the name a `script` command gives for it
-
-
-CHECK_SHARE = (0.0, 0.9)  # a script start's percent (the whole certification, `certify.Watch`): its check is most of the run (docs/process/449-run-latency.md)
-WAY_SHARE = (0.9, 1.0)  # ... and its way home the rest
 
 
 class CertifyTimeout(ValueError):
@@ -64,59 +63,49 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     return got
 
 
-def certified(walks, loaded: routinerun.Loaded, home, rate: float, rig: dict, watch: certify.Watch | None = None):
-    """The routine's whole trajectory in the motion space and its fastest crank, settled in the certify worker (host/safety/certify.py: its own process,
-    so the host's tick keeps its time) or ValueError. -> (what `Session.way_home` plans the way home with (also in the worker, about `rig`: the
-    session's twin's rig, the one the planner and the judge use), the check: {peak, cap} deg/s, k the slow-down the caps need (1: none; a run
-    with k > 1 is refused, routinerun.refuse)). The routine's table goes to the worker whole (not a path to read)."""
-    label = loaded.script().label
-    try:
-        got = ask(walks, "script_check", loaded.params, np.asarray(home, float).tolist(), rate, loaded.routine.samples, watch=watch, share=CHECK_SHARE)
-    except CertifyTimeout:
-        raise
-    except Exception as e:  # a worker that failed or is not there is a refusal, not a run
-        if watch is not None and watch.stopped:
-            raise ValueError(f"{label}: not run: a Stop came while it was certified") from None
-        raise ValueError(f"{label}: not certified ({type(e).__name__}: {e})") from e
-    if (refused := admission.refusal(label, loaded.params, got)) is not None:
-        raise refused
-    return (lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch, share=WAY_SHARE)), got
+def at_home(session) -> str | None:
+    """Why the plate is not at home (None: it is): a routine starts from home. The setpoint's cranks against home's, within HOME_TOL (host/base/rigdata.py: the
+    rig's own at-home tolerance, deg of a crank), through the host's IK."""
+    p = session.ready()[0]
+    with session.runner.lock:
+        setpoint = session.host.setpoint.copy()
+    q, ok = session.host.ik.reach(setpoint)
+    q0, ok0 = session.host.ik.reach(np.asarray(p.home, float))
+    if not (np.all(ok) and np.all(ok0)):
+        return "not at home: Move home first"
+    off = float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
+    return None if off <= HOME_TOL else f"not at home: Move home first (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
 
 
 def start(live, page, loaded: routinerun.Loaded, recording) -> None:
-    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the whole trajectory and
-    the way home in the motion space, the crank within its speed and acceleration limits (never slowed: routinerun.refuse). Then it is the host's, under
-    `page`'s lease, and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only while a session recording is on, whose
-    tape holds the run) taps the host.
-    `loaded` is read once by the command (routinerun.resolve). Both certifications are said in the frames (`certifying`: kind record and the routine's
-    name); a Stop during them refuses it."""
+    """A routine's start, refused (ValueError) before anything changes: the machine on, its zeros checked, nothing running, the plate at home, the routine
+    compiled for this machine and its stored verdict a pass (never slowed: routinerun.refuse). Then it is the host's from the next tick, under `page`'s lease,
+    and `recording` (a routine is always recorded: host/served/realcmd.py record makes it; None only while a session recording is on, whose tape holds the
+    run) taps the host. Nothing here waits for a worker: the start is the host's own few milliseconds.
+    `loaded` is read once by the command (routinerun.resolve)."""
     s = live.session
     if isinstance(s.host.mode, ScriptRun):
         raise ValueError("a script is running: Stop it first")
     s.require_on()
     if (why := zerogate.gate(live)) is not None:  # a routine drives: its zeros are checked first (host/calrun/zerocheck.py)
         raise ValueError(f"script: {why}")
+    if (why := at_home(s)) is not None:
+        raise ValueError(f"script: {why}")
     p = s.ready()[0]
+    if (why := compiled.refusal(loaded.stamp, compiled.conditions(p.signature, s.runner.rate, p.home))) is not None:
+        raise ValueError(f"{loaded.script().label}: {why}")
+    routinerun.refuse(loaded)
     epoch = live.admitted_epoch()  # (a Stop after this command was admitted voids this run, even after an Enable: `drive`)
     with s.runner.lock:
-        since = s.host.setpoint.copy()  # (what the certification starts from: `drive` looks at it again)
-    watch = certify.Watch({"kind": "script" if recording is None else "record", "name": loaded.name})
-    live.planning = watch  # the frames' `certifying` while the two certifications run (host/served/realframe.py); a Stop cancels them, from here on
-    try:
-        walks = watch.worker = certify.worker(p.signature)  # (made under the Watch: a Stop while it is made is seen)
-        if watch.stopped:
-            raise ValueError(f"{loaded.name}: not run: a Stop came while it was certified")
-        plan, got = certified(walks, loaded, p.home, s.runner.rate, p.rig, watch)
-        way = s.way_home(plan)
-        routinerun.refuse(loaded, got, way.T)  # (a routine is never slowed: it is refused past its caps)
-        t0 = s.runner.next
-        if recording is not None:
-            recording.meta["script_t0"] = t0 + way.T  # the routine's own time 0, host s (after the way home): the recording's windows are cut from it
-            recording.meta["script_T"] = loaded.script().duration  # its length, s (a playback's frames say how far into it they are)
-        live.drive(page, ScriptRun(ROUTINE, way, t0, script=loaded.script()), recording, since, epoch, label="script")
-        s.log.add("script", name=ROUTINE, **loaded.params, peak=round(got["peak"], 1), cap=round(got["cap"], 1), accel=round(got["accel"]))
-    finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the start, see stop)
-        live.planning = None
+        since = s.host.setpoint.copy()  # (`drive` looks at it again: a setpoint that moved since voids the start)
+    t0 = s.runner.next
+    if recording is not None:
+        recording.meta["script_t0"] = t0  # the routine's own time 0, host s: the recording's windows are cut from it
+        recording.meta["script_T"] = loaded.script().duration  # its length, s (a playback's frames say how far into it they are)
+    live.drive(page, ScriptRun.at(ROUTINE, p.home, t0, script=loaded.script()), recording, since, epoch, label="script")
+    assert loaded.stamp is not None  # (compiled.refusal refused a routine without one)
+    check = loaded.stamp["check"]
+    s.log.add("script", name=ROUTINE, **loaded.params, peak=round(check["peak"], 1), cap=round(check["cap"], 1), accel=round(check["accel"]))
 
 
 def stop(live) -> None:

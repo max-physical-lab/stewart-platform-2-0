@@ -6,7 +6,7 @@ The join key is the routine's id (its table's hash), not its name: a name can be
 from __future__ import annotations
 
 from core import paths
-from host.routines import store
+from host.routines import compiled, store
 
 from . import runbundle
 
@@ -21,6 +21,12 @@ def runs_of(runs: list[dict]) -> dict[str, list[dict]]:
     return by_id
 
 
+def described(doc: dict) -> dict:
+    """`conditions`: the routine's stamped conditions in a line (host/routines/compiled.py brief), so a page and the CLI say why a Run of it is refused on a
+    machine that is not the one it was compiled for. None for a document that could not be read."""
+    return {} if "error" in doc else {"conditions": compiled.brief(doc.get("compiled"))}
+
+
 def catalogue(runs: list[dict] | None = None) -> list[dict]:
     """Every routine of this hub's folder, newest first, each with `state`, `runs` (a count) and `last` ({name, at, ended} of its newest run, else null).
     A document that could not be read is listed with its `error` (store.listing)."""
@@ -30,7 +36,7 @@ def catalogue(runs: list[dict] | None = None) -> list[dict]:
         rid = d.get("id")
         mine = by_id.get(rid, []) if "error" not in d and isinstance(rid, str) else []
         last = {"name": mine[0]["name"], "at": mine[0].get("at"), "ended": mine[0].get("ended")} if mine else None
-        out.append({**d, "state": "ran" if mine else "unrun", "runs": len(mine), "last": last})
+        out.append({**d, **described(d), "state": "ran" if mine else "unrun", "runs": len(mine), "last": last})
     return out
 
 

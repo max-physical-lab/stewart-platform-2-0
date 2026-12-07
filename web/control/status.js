@@ -61,7 +61,7 @@ function modeLine(h, d, { mode, goal, target, settle, f }) {
 
 function scriptLine(h, d) {
   const s = h.script;
-  if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a script, Run: the host goes home first' };
+  if (!s) return { text: 'ready', tone: 'cool', detail: d, say: 'pick a saved routine, Move home, Run: it runs as compiled, from home' };
   if (s.elapsed < 0) return { text: 'going home', tone: 'hot', detail: d, say: `then ${s.name}` };
   if (s.elapsed < s.T) return { text: `running ${s.name}`, tone: 'hot', detail: d,
     say: `streamed as written: ${show(words.f5Hz)} Hz crank angles to the drives` };

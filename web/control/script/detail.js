@@ -4,6 +4,7 @@
 import { bindLock } from '../gate/bind.js';
 import { arming, button, el, lockNode, num, put } from '../ui.js';
 import { cmd } from '../proto/cmd.js';
+import { conditionsWord } from '../routinefacts.js';
 
 const two = (n) => String(n).padStart(2, '0');
 const when = (s) => { const d = new Date(s * 1000); return `${d.getMonth() + 1}/${d.getDate()} ${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -33,7 +34,7 @@ export function makeDetail({ send, gate, load, say }) {
       root.hidden = routine === null || !!routine.error;
       if (root.hidden) return;
       put(title, routine.name);
-      info.replaceChildren(el('span', {}, facts(routine)));
+      info.replaceChildren(el('div', {}, facts(routine)), el('div', {}, `compiled for ${conditionsWord(routine)}`));
       lockNode(editBtn, routine.recipe ? null : 'this routine has no recipe to load');
     },
   };

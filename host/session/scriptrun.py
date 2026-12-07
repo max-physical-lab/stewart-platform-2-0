@@ -1,8 +1,10 @@
 """The one script run: a path followed on the one script clock (Progress below), paused and resumed through it, on every
 machine and rig. Three uses, one class:
 
-  the sim's and the real platform's script   ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the
+  the sim's script                           ScriptRun(name, home_plan, t0, script=…): the planned way home first (home_plan), then the
                                              script about the home's end; `pose(t, host)` is the host mode's; the script time is the clock's.
+  the real platform's routine                ScriptRun.at(name, home, t0, script=…): the script about home from the first tick (the plate is home:
+                                             host/served/realscripts.py; the way home was a Move of its own).
   the crank-level rig's run                  ScriptRun.for_start(start, dur, n): a path from where the legs are (arrive | roundtrip | traj),
                                              its phase (arming | running | pausing | paused | done | aborted), its tape file (begin/tick/end).
 
@@ -53,6 +55,19 @@ SHAPE = {
 }
 
 
+class AtHome:
+    """The way home of a plate that is home already: no time (T 0), ending where it stands. A routine is run as it is compiled: it starts from home, and
+    bringing the plate there is a Move of its own (host/served/realscripts.py)."""
+
+    T = 0.0
+
+    def __init__(self, home):
+        self.end = np.asarray(home, float)
+
+    def __call__(self, t: float) -> np.ndarray:
+        return self.end
+
+
 class ScriptRun:
     frame = None  # (takes no camera frames)
 
@@ -62,6 +77,11 @@ class ScriptRun:
         self.progress = Progress(self.script.duration)
         self.progress.last = t0 + home_plan.T  # the script clock starts where the way home ends, not at the first tick that asks for it
         self._init_crank(None, 0.0, 0)
+
+    @classmethod
+    def at(cls, name: str, home, t0: float, *, script: Script) -> "ScriptRun":
+        """A routine's run from the plate's home: `script`'s trajectory about `home` from the first tick (nothing precedes it)."""
+        return cls(name, AtHome(home), t0, script=script)
 
     @classmethod
     def for_start(cls, start: Start, dur: float, n: int = 0) -> "ScriptRun":
@@ -85,7 +105,7 @@ class ScriptRun:
 
     # ---- the platform's: the way home, then the script about it (host/served/realscripts.py, host/session/scriptverb.py)
     def elapsed(self, t: float) -> float:
-        """s into the script itself (0 while going home)."""
+        """s into the script itself (0 while going home, a sim script's)."""
         return self.progress.prog
 
     def pose(self, t: float, host) -> np.ndarray:

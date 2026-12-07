@@ -74,7 +74,7 @@ def collect_holds(tape: str, dest) -> str:
     dwell, move = pts[0]["dwell"], pts[0]["move"]
     if any(r["dwell"] != dwell or r["move"] != move for r in pts):
         raise ValueError(f"collect {tape}: the poses are not each reached in one move and held one dwell (the windows say where a dwell is)")
-    offsets = np.array([[r[a] for a in AXES] for r in pts], float) * float(m.get("amp", 1.0))
+    offsets = np.array([[r[a] for a in AXES] for r in pts], float)
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), offsets, float(dwell), float(move))
     poses = offsets + HOME

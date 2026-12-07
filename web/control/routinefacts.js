@@ -8,5 +8,8 @@ export const unrunWord = 'not run yet';
 /** what a routine is: its length and generator (or why it cannot be read) @param {any} r */
 export const routineSub = (r) => (r.error ? r.error : `${num(r.duration_us / 1e6, 1)} s · ${r.recipe?.gen ?? '?'}`);
 
-/** the routine a run played, `routine NAME · amp A` ('' for a run of none) @param {any} run a catalogue run */
-export const playedWord = (run) => (run.routine ? `routine ${run.routine.name} · amp ${num(run.amp ?? 1, 2)}` : '');
+/** the conditions a routine was compiled under, in a line (the host's: host/routines/compiled.py brief), so an operator sees why a Run is refused on another machine @param {any} r */
+export const conditionsWord = (r) => (r.error ? '' : r.conditions ?? 'not compiled (no conditions): recompile');
+
+/** the routine a run played, `routine NAME` ('' for a run of none); a run recorded before routines were immutable also says its dry-run `amp` @param {any} run a catalogue run */
+export const playedWord = (run) => (run.routine ? `routine ${run.routine.name}${typeof run.amp === 'number' && run.amp !== 1 ? ` · amp ${num(run.amp, 2)}` : ''}` : '');

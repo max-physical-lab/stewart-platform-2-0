@@ -1,5 +1,5 @@
-"""The certifications a command waits for are said in the frames (`certifying`, host/safety/certify.py Watch): a script start (kind script),
-a recorded start (record) and Balance's way home (balance) as well as a Go, each one worker call at a time. Percent never goes back within
+"""The certifications a command waits for are said in the frames (`certifying`, host/safety/certify.py Watch): Balance's way home (balance) and a Go, each
+one worker call at a time (a routine's Run certifies nothing: it was compiled, host/routines/compiled.py). Percent never goes back within
 one call; the way home of a Balance is planned in the certify worker, not on the command thread. The worker is a fake here (its process
 is tests/test_real_move.py's business): its calls run on a thread, after the Watch is attached, and report what the real walk reports."""
 
@@ -112,29 +112,6 @@ def _live(monkeypatch, frames, worker):
     monkeypatch.setattr(realscripts, "ScriptRun", type("ScriptRun", (), {"__init__": lambda self, *a, **k: None}))
     worker.work = _work(frames, ref)
     return live, ref
-
-
-def test_a_script_start_is_certified_as_a_script_in_two_calls_with_percent_that_never_goes_back(monkeypatch):
-    frames: list = []
-    worker = FakeWorker({})
-    live, ref = _live(monkeypatch, frames, worker)
-    realscripts.start(live, "page", _loaded(), _rec())
-    assert [c[0] for c in worker.calls] == ["script_check", "plan_home"]
-    assert live.planning is None and ref.get("driven"), "cleared once it is driven"
-    assert {f["kind"] for f in frames} == {"record"} and {f["name"] for f in frames} == {_loaded().name}
-    checks = [f for f in frames if f["stage"].startswith("checking")]
-    ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
-    assert [f["percent"] for f in checks] == sorted(f["percent"] for f in checks) and checks[-1]["percent"] == 90  # its share
-    # plan_home's own stages fill its share (90..100 %, a word at most 99): "certifying the way" at 0, 50, 100 %, then "timing the move" is unmeasured: its name, and the percent so far
-    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, 99] and ways[-1]["stage"] == "timing the move"
-
-
-def test_a_recorded_script_is_certified_as_a_record(monkeypatch):
-    frames: list = []
-    live, ref = _live(monkeypatch, frames, FakeWorker({}))
-    rec = SimpleNamespace(meta={}, attach=lambda *a: None, detach=lambda: None)
-    realscripts.start(live, "page", _loaded(), rec)
-    assert {f["kind"] for f in frames} == {"record"}
 
 
 def test_a_balance_way_home_is_planned_in_the_worker_and_said_as_balance(monkeypatch):
@@ -260,39 +237,6 @@ class SlowWorker(FakeWorker):
         self.release[f.id].set()
 
 
-def test_a_stop_during_the_check_cancels_the_call_and_leaves_nothing_behind(monkeypatch):
-    worker = SlowWorker()
-    frames: list = []
-    live, ref = _live(monkeypatch, frames, worker)
-    worker.work = _work(frames, ref)
-    box: dict = {}
-
-    def start():
-        try:
-            realscripts.start(live, "page", _loaded(), _rec())
-        except ValueError as e:
-            box["refused"] = str(e)
-
-    t = threading.Thread(target=start)
-    t.start()
-    for _ in range(500):  # (the start is certifying, its call attached: the Stop cancels it in flight)
-        if live.planning is not None and live.planning.future is not None:
-            break
-        threading.Event().wait(0.01)
-    realscripts.stop(live)  # the Stop comes while the check waits: it does not queue behind the start
-    t.join(10)
-    assert not t.is_alive() and "a Stop came" in box.get("refused", ""), box
-    assert worker.cancelled == [1], "the worker's call was cancelled in flight"
-    assert live.planning is None and not ref.get("driven") and live.session.host.mode is None, "no half state"
-    worker.calls.clear()
-    worker.cancelled.clear()
-    worker.release.clear()
-    live2, ref2 = _live(monkeypatch, [], FakeWorker({}))  # a fresh session: a Run after the Stop works
-    live2.planning = None
-    realscripts.start(live2, "page", _loaded(), _rec())
-    assert ref2.get("driven") and live2.planning is None
-
-
 def test_a_stop_with_nothing_running_or_certifying_is_refused_as_before(monkeypatch):
     live, _ = _live(monkeypatch, [], FakeWorker({}))
     with pytest.raises(ValueError, match="no script is running"):
@@ -361,21 +305,6 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     with pytest.raises(ValueError, match="not certified: .* not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.planning is None and s.host.mode is None and not ref.get("driven")
-
-
-def test_a_two_call_start_has_one_percent_that_never_goes_back_and_reaches_100_only_at_the_finish(monkeypatch):
-    """One percent per start (per Watch), not per worker call: script_check fills 0–90 %, plan_home 90–100 % (its share); across the two
-    calls the percent is non-decreasing, a word never shows 100 %, and 100 is shown only when the last call has finished."""
-    frames: list = []
-    live, _ = _live(monkeypatch, frames, FakeWorker({}))
-    realscripts.start(live, "page", _loaded(), _rec())
-    pcts = [f["percent"] for f in frames if "percent" in f]
-    assert pcts == sorted(pcts), pcts
-    assert pcts[-1] == 99 and all(p < 100 for p in pcts), pcts  # (100 is the finish: `Watch.finish`, after the last word, not a frame)
-    assert max(f["percent"] for f in frames if f["stage"].startswith("checking")) == 90, "script_check ends at its share"
-    ways = [f for f in frames if f["stage"] in ("certifying the way", "timing the move")]
-    assert [f.get("percent") for f in ways] == [90, 95, 99, 99, 99], "plan_home's words are 90..100 % of the start, never 100"
-    assert ways[-1]["stage"] == "timing the move"
 
 
 def test_a_new_call_does_not_take_the_percent_back(monkeypatch):

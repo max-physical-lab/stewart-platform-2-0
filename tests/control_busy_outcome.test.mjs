@@ -99,14 +99,14 @@ for (const outcome of OUTCOMES) {
     assert.equal(WHO, 'playground');
   });
 
-  test(`Run (script): start "planning…", end "${outcome}"`, async () => {
+  test(`Run (script): start "starting…", end "${outcome}"`, async () => {
     const c = scriptCard(() => {}, undefined, laneFor());
     document.body.append(c.root);
     c.routines([{ name: 'sway', duration_us: 5e6 }]);
     const run = byVerb(c.root, 'script');
     click(run);
     assert.equal(busy(run), true);
-    said('Run: planning…');
+    said('Run: starting…');
     if (outcome === 'shown') { confirmed({ host: { script: { name: 'routine', elapsed: 0, T: 5 } } }); confirmed({ host: { script: null } }); }
     if (outcome === 'refused') inflight.refuse('script', null, {}, inflight.get('script').ask);
     if (outcome === 'timeout') inflight.resolve('script', 'timeout');

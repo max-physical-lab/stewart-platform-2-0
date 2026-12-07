@@ -170,7 +170,7 @@ def h5(live, page, msg: dict) -> dict:
 
 def servo(live, page, msg: dict, hub: Hub | None) -> dict:
     """The excite multisine (host/routines/generators/excite.py: the stream's first T_MULTI s; its squares are steps no routine's crank limit admits)
-    through the one script path as a routine, at amp `scale` (the dry-run ladder), recorded as the tape `servo_dry_<s>` (scale < 1) or `servo`
+    through the one script path as a routine of that `scale` (the dry-run ladder: each scale its own routine), recorded as the tape `servo_dry_<s>` (scale < 1) or `servo`
     (scale 1: refused by the acceleration check, 16,980 deg/s² against 4,943). With `collect`, the finished tape is written as the Run file the analyser reads (collect below)."""
 
     hub = _hub(hub)
@@ -178,7 +178,7 @@ def servo(live, page, msg: dict, hub: Hub | None) -> dict:
     name = "servo" if scale == 1.0 else f"servo_dry_{scale:g}"
     if msg.get("collect") is True:
         return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
-    calroutine.play(hub, live, page, "servo", "excite", {"secs": excite.T_MULTI, "taper": 1.0}, name, scale)
+    calroutine.play(hub, live, page, "servo", "excite", {"secs": excite.T_MULTI, "taper": 1.0, "scale": scale}, name)
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 
@@ -212,7 +212,7 @@ def level(live, page, msg: dict, hub: Hub | None) -> dict:
 CAM_DWELL, CAM_MOVE = 2.0, 1.5  # s: the camera stage's dwell at each pose (~240 frames at 120 fps) and the min-jerk move to it
 STILL_DWELL = 3.0  # s: the plate held at home for the camera's pixel noise
 LAT_SECS = 6.0  # s: a latency excite (ident/latency.py: the multisine's first seconds are the track's own)
-LAT_SCALE = 0.5  # its amp when a step does not say: the multisine's crank acceleration at 1 is 16,980 deg/s² (cap 4,943), at 0.5 4,245
+LAT_SCALE = 0.5  # its scale when a step does not say: the multisine's crank acceleration at 1 is 16,980 deg/s² (cap 4,943), at 0.5 4,245
 
 
 def camera(live, page, msg: dict, hub: Hub | None) -> dict:
@@ -252,7 +252,7 @@ def latency(live, page, msg: dict, hub: Hub | None) -> dict:
     if msg.get("collect") is True:
         return {"file": str(collect(hub, name, runs_dir() / f"{name}.npz"))}
     need_camera(live)
-    calroutine.play(hub, live, page, "latency", "excite", {"secs": LAT_SECS, "taper": 1.0}, name, float(msg.get("scale", LAT_SCALE)))
+    calroutine.play(hub, live, page, "latency", "excite", {"secs": LAT_SECS, "taper": 1.0, "scale": float(msg.get("scale", LAT_SCALE))}, name)
     return {"record": name, "tape": str(hub.tape_path(name))}
 
 

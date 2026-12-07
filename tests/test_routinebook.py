@@ -1,11 +1,12 @@
-"""The routines' catalogue (host/served/routinebook.py): state derived from the run folder by the routine's id, and the `runs` message that carries it."""
+"""The routines' catalogue (host/served/routinebook.py): state derived from the run folder by the compiled routine's id, and the `runs` message that carries it."""
 
 import numpy as np
 import pytest
 
-from host.routines import store
+from host.routines import compiled, store
 from host.routines.model import Routine, plot
 from host.served import routinebook
+from tests.helpers import stamp
 
 
 def routine(k: float) -> Routine:
@@ -28,27 +29,38 @@ def run(name, rid, at, ended="done"):
 def test_state_is_ran_for_a_routine_a_run_names_by_id_and_unrun_otherwise(folders):
     a, b = routine(3.0), routine(4.0)
     root = folders / "routines"
-    store.save(root, "a", a, None)
-    store.save(root, "b", b, None)
-    runs = [run("later", a.id, 30), run("plain", None, 20), run("first", a.id, 10, "stopped")]  # (newest first)
+    store.save(root, "a", a, None, stamp())
+    store.save(root, "b", b, None, stamp())
+    aid = compiled.id_of(a.id, stamp())
+    runs = [run("later", aid, 30), run("plain", None, 20), run("first", aid, 10, "stopped")]  # (newest first)
     got = {d["name"]: d for d in routinebook.catalogue(runs)}
     assert (got["a"]["state"], got["a"]["runs"], got["a"]["last"]) == ("ran", 2, {"name": "later", "at": 30, "ended": "done"})
     assert (got["b"]["state"], got["b"]["runs"], got["b"]["last"]) == ("unrun", 0, None)
+    assert got["a"]["conditions"] == compiled.brief(stamp()) and got["a"]["conditions"].startswith("space ssssssss")  # (what it was compiled for, in a line)
+
+
+def test_the_same_table_compiled_for_another_machine_is_another_routine_with_its_own_runs(folders):
+    r = routine(3.0)
+    root = folders / "routines"
+    store.save(root, "here", r, None, stamp(space="a" * 16))
+    store.save(root, "there", r, None, stamp(space="b" * 16))  # (the same table: saved, not refused as the same routine)
+    by = {d["name"]: d for d in routinebook.catalogue([run("r", compiled.id_of(r.id, stamp(space="b" * 16)), 1)])}
+    assert (by["here"]["state"], by["there"]["state"]) == ("unrun", "ran") and by["here"]["id"] != by["there"]["id"]
 
 
 def test_the_join_is_the_id_so_a_run_of_a_deleted_name_does_not_count_for_a_new_routine_of_that_name(folders):
     old, new = routine(3.0), routine(5.0)
     root = folders / "routines"
-    store.save(root, "w", old, None)
+    store.save(root, "w", old, None, stamp())
     store.delete(root, "w")
-    store.save(root, "w", new, None)
-    (got,) = routinebook.catalogue([run("r", old.id, 1)])
+    store.save(root, "w", new, None, stamp())
+    (got,) = routinebook.catalogue([run("r", compiled.id_of(old.id, stamp()), 1)])
     assert got["state"] == "unrun"
 
 
 def test_a_document_that_cannot_be_read_is_listed_with_its_error_and_no_state_claim(folders):
     root = folders / "routines"
-    store.save(root, "ok", routine(3.0), None)
+    store.save(root, "ok", routine(3.0), None, stamp())
     (root / "bad.routine.json").write_text("{")
     got = {d["name"]: d for d in routinebook.catalogue([])}
     assert "error" in got["bad"] and got["bad"]["state"] == "unrun"
@@ -56,7 +68,7 @@ def test_a_document_that_cannot_be_read_is_listed_with_its_error_and_no_state_cl
 
 
 def test_the_message_is_one_listing_of_the_runs_folder_for_both_lists(folders):
-    store.save(folders / "routines", "a", routine(3.0), None)
+    store.save(folders / "routines", "a", routine(3.0), None, stamp())
     m = routinebook.message(7)
     assert (m["type"], m["to"], m["runs"], [d["name"] for d in m["routines"]]) == ("runs", 7, [], ["a"])
     assert "to" not in routinebook.message()

@@ -5,7 +5,7 @@
 pure, one list per mode. A machine whose kind is unknown (missing, or not emu or real) is refused every mode (`kind`). The real
 machine and its emulator run the rules: idle, move and script (the S0 modes) at once, the rest through the ladder
 (host/safety/ladder.py: a stage opens after the one before has passed on this machine, under this calibration's signature, and
-within `--stage-max`). Every `missing[].code` is a key of CODES.
+within the deploy's `stage_max`). Every `missing[].code` is a key of CODES.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ CODES = {
     "tilt_cap": "motion_space.json has no Balance cone for this ball (npm run space)",
     "ladder": "the stage before has not passed",
     "planner": "the planner process is not alive or not warm",
-    "stage_max": "past this deploy's --stage-max",
+    "stage_max": "past the stage this deploy opens",
     "lag": "the ball's lag fit failed",
     "unreadable": "a file or the session could not be read (the read error is the reason): the rule cannot be judged",
 }
@@ -131,7 +131,7 @@ class Snapshot:
     steps: dict[str, str] = field(default_factory=dict)  # step -> todo | done | failed | stale
     camera: str = "none"  # none | live | stale | dead | slow
     ball: str = "golf"
-    stage_max: str | None = None  # --stage-max, when the deploy sets it
+    stage_max: str | None = None  # the furthest stage the deploy opens, when something sets it (nothing does yet: #453)
     tilt_cap: float | None = None  # deg, the Balance cone of this ball (the twin's), None: not known
     tilt_why: str | None = None  # why the cap cannot be read (modectx.tilt_cap's reason), when it cannot
     planner: bool = False  # the twin (plan and lag fit) is built
@@ -186,9 +186,9 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     if stage is None:
         return out
     if snap.stage_max is None:
-        out.append(_missing("stage_max", "pass --stage-max to open this deploy's stages"))
+        out.append(_missing("stage_max", "no stage is open on this deploy"))
     elif _rank(stage) > _rank(snap.stage_max):
-        out.append(_missing("stage_max", f"{stage} is past this deploy's --stage-max {snap.stage_max}"))
+        out.append(_missing("stage_max", f"{stage} is past the stage this deploy opens ({snap.stage_max})"))
     prev = f"S{_rank(stage) - 1}"
     if _rank(stage) > 1 and not (snap.ladder is not None and snap.ladder.passed(prev, snap.sig)):
         best = snap.ladder.done(prev, snap.sig) if snap.ladder is not None else 0.0

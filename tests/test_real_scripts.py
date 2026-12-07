@@ -19,12 +19,12 @@ from host.session.host import Follow, Hold
 from ident.sim import World, stream
 
 from tests.helpers import routine_cmd
-from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
-from tests.test_real_client import client_url, enable_when_allowed, off_loop
+from tests.realws import emu_server, enable_on, frame_where, home_on, next_msg, run, until
+from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
 
 def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
-    s = excite.build({"secs": 3.0, "taper": 1.0})
+    s = excite.build({"secs": 3.0, "taper": 1.0, "scale": 1.0})
     assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
     assert np.abs(s.trajectory(1.2)).max() > 0.2
     w = World()
@@ -53,8 +53,9 @@ def test_a_routine_is_refused_cold_and_out_of_range_then_runs_to_a_hold_at_home(
             await a.send_str(json.dumps(cmd))
             assert "Enable it first" in (await next_msg(a, "refused", re="script"))["message"]
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps({**cmd, "amp": 2}))
-            assert "amp" in (await next_msg(a, "refused", re="script"))["message"]
+            await a.send_str(json.dumps(cmd))
+            assert "not at home: Move home first" in (await next_msg(a, "refused", re="script"))["message"]  # (a booted machine rests at pose 0)
+            await home_on(a, live)
             await a.send_str(json.dumps({"type": "script", "name": "nope"}))
             assert "saved routine" in (await next_msg(a, "refused", re="script"))["message"]
             await a.send_str(json.dumps({**cmd, "routine": "nothing-saved"}))
@@ -79,6 +80,7 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
             await enable_on(a, live, 30)
+            await home_on(a, live)
             await a.send_str(json.dumps(routine_cmd()))
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
@@ -102,14 +104,15 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
             try:
                 await off_loop(cl.claim)
                 await enable_when_allowed(cl)
+                await move_home(cl, live)
                 cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
                 with pytest.raises(hc.Refused, match="record name"):
-                    await off_loop(lambda: cl.record("bad/name", "routine", routine=cmd["routine"], amp=0.25))
-                await off_loop(lambda: cl.record("e1", "routine", routine=cmd["routine"], amp=0.25))
+                    await off_loop(lambda: cl.record("bad/name", "routine", routine=cmd["routine"]))
+                await off_loop(lambda: cl.record("e1", "routine", routine=cmd["routine"]))
                 got = await off_loop(cl.wait_recorded, "e1", 180.0)
                 assert got["ended"] == "done" and got["samples"] > 100
                 doc = hwcrun.read(tmp_path / "runs" / "e1.json", robotjson.robot_of(realrecord_rig()))  # hwc's own check: a playable run
-                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["routine"] == cmd["routine"] and doc["meta"]["amp"] == 0.25
+                assert doc["meta"]["kind"] == "script" and doc["meta"]["params"]["routine"] == cmd["routine"] and "amp" not in doc["meta"]
                 assert np.allclose(doc["extra"]["setpoint"][-1], HOME, atol=0.3)  # it ends at home
                 assert [e["name"] for e in json.loads((tmp_path / "runs" / "index.json").read_text())] == ["e1"]
                 tp = tmp_path / "tapes" / "e1.tape.jsonl.gz"  # the record: the tape, the document is derived from it
@@ -149,7 +152,8 @@ def test_a_wave_routine_runs_on_the_served_machine_to_a_hold_at_home():
         async with emu_server(booted=True) as (c, hub, live):
             a, _ = await _enabled(c, hub)
             await enable_on(a, live, 30)
-            await a.send_str(json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1}, amp=1.0)))
+            await home_on(a, live)
+            await a.send_str(json.dumps(routine_cmd("wave", {"amp": [2, 2, 4, 1, 1, 1], "hz": 0.5, "secs": 3, "ramp": 1})))
             f = await next_msg(a, "frame", timeout=60, mode="script")
             assert f["host"]["script"]["name"] == "routine"
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 120)

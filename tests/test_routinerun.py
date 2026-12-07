@@ -1,9 +1,12 @@
-"""host/served/routinerun.py: a saved routine as a run: loaded and scaled once, params without its table, refused (never slowed) past its limits."""
+"""host/served/routinerun.py: a saved routine as a run: loaded once as it was compiled, params without its table, refused (never slowed) past its stored limits."""
+
+import json
 
 import numpy as np
 import pytest
 
-from host.routines import model, store
+from host.routines import compiled, model, store
+from tests.helpers import stamp
 from host.served import realrecord, routinerun
 from host.served import realscripts as RS
 
@@ -14,34 +17,38 @@ def folders(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
 
 
-def saved(name="wobble", a=4.0, n=101):
+def saved(name="wobble", a=4.0, n=101, **check):
     rows = np.zeros((n, 6))
     rows[1:, 2] = a * np.sin(np.arange(1, n) * 0.05)
     r = model.from_offsets(rows, 10_000)
     from core import paths
 
-    store.save(paths.routines_dir(), name, r, {"gen": "sweep"})
-    return r
+    st = stamp(**check)
+    store.save(paths.routines_dir(), name, r, {"gen": "sweep"}, st)
+    return r, st
 
 
-def test_a_run_is_f_of_the_saved_routine_and_amp_and_its_params_carry_no_table():
-    r = saved()
-    got = routinerun.resolve({"routine": "wobble", "amp": 0.5})
-    assert got.id == r.id and got.amp == 0.5 and got.routine.n == r.n
-    assert (
-        np.array_equal(got.routine.samples, model.scale_samples(r.samples, 0.5)) and got.routine.id != r.id
-    )  # (the run's table is the scaled one; the identity it is filed under, the saved one)
-    assert got.params == {"routine": "wobble", "id": r.id, "n": 101, "dt_us": 10_000, "amp": 0.5}
+def test_a_run_is_f_of_the_saved_routine_alone_and_its_params_carry_no_table():
+    r, st = saved()
+    got = routinerun.resolve({"routine": "wobble"})
+    rid = compiled.id_of(r.id, st)
+    assert got.id == rid != r.id and got.routine.n == r.n and got.stamp == st
+    assert np.array_equal(got.routine.samples, r.samples)  # (the table as it was saved: nothing scales it)
+    assert got.params == {"routine": "wobble", "id": rid, "n": 101, "dt_us": 10_000}
     assert "name" not in got.params  # (s.log.add("script", name=name, **params): a `name` key is a TypeError after the drive)
-    assert got.meta == {"routine": {"name": "wobble", "id": r.id}, "amp": 0.5}
-    assert routinerun.resolve({"routine": "wobble"}).amp == 1.0
+    assert got.meta == {"routine": {"name": "wobble", "id": rid}}
 
 
-@pytest.mark.parametrize("amp", [0, -0.5, 1.5, "1", True, float("nan"), None])
-def test_an_amp_that_is_not_a_fraction_is_refused_before_anything_is_certified(amp):
-    saved()
-    with pytest.raises(ValueError, match="amp"):
-        routinerun.resolve({"routine": "wobble", "amp": amp})
+def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_a_stamp_and_is_never_run():
+    from core import paths
+
+    r, _ = saved()
+    doc = json.loads((paths.routines_dir() / "wobble.routine.json").read_text())
+    v1 = {k: v for k, v in doc.items() if k not in ("table", "compiled")} | {"schema": model.SCHEMA_V1, "id": r.id}
+    (paths.routines_dir() / "wobble.routine.json").write_text(json.dumps(v1))
+    got = routinerun.resolve({"routine": "wobble"})
+    assert got.stamp is None and got.id == r.id
+    assert "recompile" in (compiled.refusal(got.stamp, compiled.conditions("s" * 16, 800.0, [0, 0, 30, 0, 0, 0])) or "")
 
 
 def test_a_routine_that_is_not_there_or_is_damaged_or_unnamed_is_refused_with_the_reason(tmp_path):
@@ -61,16 +68,27 @@ def test_the_script_command_names_the_routine_and_nothing_else_is_a_platform_scr
     assert RS.ROUTINE == routinerun.NAME == "routine"
 
 
-def test_a_routine_is_refused_not_slowed_past_its_limits_and_past_what_a_recording_holds():
+def test_a_routine_is_refused_not_slowed_past_its_limits_by_its_stored_verdict():
     saved()
-    loaded = routinerun.resolve({"routine": "wobble"})
-    ok = {"k": 1.0, "peak": 50.0, "cap": 200.0, "accel": 100.0}
-    routinerun.refuse(loaded, ok, 2.0)
+    routinerun.refuse(routinerun.resolve({"routine": "wobble"}))
     for k in (1.0000001, 1.5):
-        with pytest.raises(ValueError, match="never run slower|lower amp"):
-            routinerun.refuse(loaded, {**ok, "k": k}, 2.0)
+        saved(f"fast{k}", k=k)
+        with pytest.raises(ValueError, match="never run slower|gentler"):
+            routinerun.refuse(routinerun.resolve({"routine": f"fast{k}"}))
+    saved("outside", bad=[1.19, [0, 0, 0, 60, 0, 0]])
+    with pytest.raises(ValueError, match="leaves the motion space at 1.19"):
+        routinerun.refuse(routinerun.resolve({"routine": "outside"}))
+
+
+def test_a_routine_longer_than_a_recording_holds_is_refused():
+    from core import paths
+
+    rows = np.zeros((int(routinerun.ROUTINE_MAX_S * 100) + 200, 6))
+    rows[1:, 2] = 1.0
+    r = model.from_offsets(rows, 10_000)
+    store.save(paths.routines_dir(), "long", r, None, stamp())
     with pytest.raises(ValueError, match="at most"):
-        routinerun.refuse(loaded, ok, routinerun.ROUTINE_MAX_S)
+        routinerun.refuse(routinerun.resolve({"routine": "long"}))
 
 
 def test_the_longest_run_is_what_the_recording_holds():

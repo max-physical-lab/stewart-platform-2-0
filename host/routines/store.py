@@ -4,6 +4,9 @@
                         opening a table
   <name>.samples.bin    the table: the int32 little-endian bytes of `Routine.samples`, nothing else (n·6·4 bytes)
 
+A saved routine is a compiled one (host/routines/compiled.py): its document carries the stamp it was compiled under and its id covers the table and the stamp.
+Nothing here edits a routine: a recompile is another routine, saved under its own name and id; the files of a saved one are never written over.
+
 The samples are written first and the document second, each exclusively (a name that is there is never written over: FileExistsError becomes
 NameTaken), so the document's presence is what makes a routine exist. Nothing is deleted: `delete` moves both into `.trash/` of the folder (one volume
 by construction). Everything read back is checked before it is trusted (a file is untrusted input): its size, its schema, its id against its own
@@ -26,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 from core import durable, paths
-from host.routines import model
+from host.routines import compiled, model
 from host.routines.model import Routine, RoutineError
 
 MAX_NAME = 40
@@ -110,8 +113,10 @@ def load(root: Path, name: str) -> tuple[dict, Routine]:
     if len(data) != want:
         raise RoutineError(f"routine {name!r}: its table changed while it was read ({len(data)} bytes, want {want})")
     r = Routine(np.frombuffer(data, dtype="<i4").reshape(-1, 6), doc["dt_us"])
-    if r.id != doc["id"]:
-        raise RoutineError(f"routine {name!r}: its table does not hash to its id (damaged)")
+    if r.id != doc["table"]:
+        raise RoutineError(f"routine {name!r}: its table does not hash to its table id (damaged)")
+    if doc["id"] != (r.id if doc["compiled"] is None else compiled.id_of(r.id, doc["compiled"])):
+        raise RoutineError(f"routine {name!r}: its table and conditions do not hash to its id (damaged)")
     return doc, r
 
 
@@ -135,22 +140,23 @@ def listing(root: Path) -> list[dict]:
     return sorted(out, key=lambda d: (d["created"], d["name"]), reverse=True)
 
 
-def save(root: Path, name: str, r: Routine, recipe: dict | None, now: float | None = None) -> dict:
-    """Save `r` as `name`; the document written is returned. NameTaken: the name is taken (or a file of it is left over), or `r` is already saved
-    under another name (`existing`); the routine is the same whatever it is called, so it is not stored twice."""
+def save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None = None) -> dict:
+    """Save `r` compiled under `stamp` (host/routines/compiled.py stamp_of) as `name`; the document written is returned. NameTaken: the name is taken (or a
+    file of it is left over), or this compiled routine (the same table under the same stamp) is already saved under another name (`existing`): it is the same
+    routine whatever it is called, so it is not stored twice. The same table under another stamp is another routine and is saved."""
     check_name(name)
     with _exclusive(root):
-        return _save(root, name, r, recipe, now)
+        return _save(root, name, r, recipe, stamp, now)
 
 
-def _save(root: Path, name: str, r: Routine, recipe: dict | None, now: float | None) -> dict:
+def _save(root: Path, name: str, r: Routine, recipe: dict | None, stamp: compiled.Stamp, now: float | None) -> dict:
     for f in (doc_file(root, name), samples_file(root, name)):
         if f.exists():
             raise NameTaken(f"routine name {name!r} is taken ({f.name} is there)", name)
+    doc = model.meta_of(name, r, recipe, stamp, now)
     for d in listing(root):
-        if d.get("id") == r.id:
-            raise NameTaken(f"this routine is already saved as {d['name']!r}", d["name"])
-    doc = model.meta_of(name, r, recipe, now)
+        if d.get("id") == doc["id"]:
+            raise NameTaken(f"this compiled routine is already saved as {d['name']!r}", d["name"])
     samples = samples_file(root, name)
     try:
         durable.write_file(samples, lambda out: out.write(r.samples.tobytes()), exclusive=True)

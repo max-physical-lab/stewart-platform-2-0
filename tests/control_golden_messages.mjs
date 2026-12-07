@@ -15,7 +15,7 @@
 import { DISTURB_ROWS } from './control_golden_disturb.mjs';
 const LEASE = { type: 'claim', who: 'playground' };
 export const POSE = [1, 2, 3, 0, 0, 0];
-const SWAY = 'routine', ROUTINE = 'sway'; // a Script run: the saved routine named, at amp 1
+const SWAY = 'routine', ROUTINE = 'sway'; // a Script run: the saved routine named, by name
 
 export const GOLDEN = [
   // ---- lease (lease.js) ----
@@ -33,9 +33,9 @@ export const GOLDEN = [
   { id: 'power.landing', control: 'Confirm landing', trigger: 'two presses within ARM_MS', messages: [{ type: 'calrun', action: 'zero.apply', source: 'landing', legs: 'all' }], viaVerbMsg: true, site: "power/landing.js > cmd.run(send, 'calrun', 'zero.apply'", driven: 'page' },
 
   // ---- script card (scriptcard.js) ----
-  { id: 'script.run', control: 'Script Run', trigger: 'Run with the picked script', messages: [{ type: 'script', name: SWAY, routine: ROUTINE, amp: 1 }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine, amp: a }", driven: 'page' },
+  { id: 'script.run', control: 'Script Run', trigger: 'Run with the picked script', messages: [{ type: 'script', name: SWAY, routine: ROUTINE }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
   { id: 'script.stop', control: 'Script Stop (stopScript)', trigger: 'Stop', messages: [{ type: 'stopScript' }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'stopScript'", driven: 'page' },
-  { id: 'script.loop', control: 'Script Run with loop', trigger: 'Run, then the frame says the script ended (past T + LOOP_REST): the re-run', messages: [{ type: 'script', name: SWAY, routine: ROUTINE, amp: 1 }, { type: 'script', name: SWAY, routine: ROUTINE, amp: 1 }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine, amp: a }", driven: 'page' },
+  { id: 'script.loop', control: 'Script Run with loop', trigger: 'Run, then the frame says the script ended (past T + LOOP_REST): the re-run', messages: [{ type: 'script', name: SWAY, routine: ROUTINE }, { type: 'script', name: SWAY, routine: ROUTINE }], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
 
   // ---- Move Go (move.js; web/control/main.js wiring) ----
   { id: 'move.go', control: 'Go (Move)', trigger: 'Go with a clear verdict, speed 60 %', messages: [{ type: 'move', target: POSE, speed: 0.6 }], viaVerbMsg: true, site: ["move.js > send(getTarget(), speed.get() / 100);", "page.js > cmd.run(link.send, 'move', null, { target: at, speed }"], driven: 'main',
@@ -107,8 +107,8 @@ export const GOLDEN = [
   { id: 'legs.move-list', control: "legs: move a list of legs (bench builder)", trigger: "move legs 1 and 3 to 40 deg at 0.35", messages: [{"type":"move","target":40,"legs":[1,3],"speed":0.35}], viaVerbMsg: true, site: "bench/legs.js > export function moveMsg(", driven: 'page' },
   { id: 'lease.renew-cadence', control: "lease renewal (default 1 s)", trigger: "a frame each 999, 1000, 1999, 2000 ms: a claim at 0, 1000, 2000 (the boundary, both sides)", messages: [{"type":"claim","who":"playground"},{"type":"claim","who":"playground"},{"type":"claim","who":"playground"}], viaVerbMsg: true, site: "lease.js > cmd.run(send, 'claim', null, { who: WHO }, refused)", driven: 'page' },
   { id: 'lease.renew-set', control: "lease renewal (leaseRenewS 2)", trigger: "hello leaseRenewS 2: a claim at 0, 2000, 4000 only", messages: [{"type":"claim","who":"playground"},{"type":"claim","who":"playground"},{"type":"claim","who":"playground"}], viaVerbMsg: true, site: "lease.js > cmd.run(send, 'claim', null, { who: WHO }, refused)", driven: 'page' },
-  { id: 'script.loop-boundary', control: "script loop at T + LOOP_REST exactly", trigger: "a run ends at elapsed 10.5 (T 10 + LOOP_REST 0.5): the re-run goes", messages: [{"type":"script","name":"routine","routine":"sway","amp":1},{"type":"script","name":"routine","routine":"sway","amp":1}], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine, amp: a }", driven: 'page' },
-  { id: 'script.loop-early', control: "script loop before T + LOOP_REST", trigger: "elapsed 10.45: not yet, no re-run", messages: [{"type":"script","name":"routine","routine":"sway","amp":1}], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine, amp: a }", driven: 'page' },
+  { id: 'script.loop-boundary', control: "script loop at T + LOOP_REST exactly", trigger: "a run ends at elapsed 10.5 (T 10 + LOOP_REST 0.5): the re-run goes", messages: [{"type":"script","name":"routine","routine":"sway"},{"type":"script","name":"routine","routine":"sway"}], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
+  { id: 'script.loop-early', control: "script loop before T + LOOP_REST", trigger: "elapsed 10.45: not yet, no re-run", messages: [{"type":"script","name":"routine","routine":"sway"}], viaVerbMsg: true, site: "scriptcard.js > cmd.run(send, 'script', null, { name: 'routine', routine }", driven: 'page' },
   { id: 'pitcher.throw-speed-high', control: "throw by speed, arc high", trigger: "by speed with value 9 on a high arc: speed is value × 1000 (9000), arc high", messages: [{"type":"sim","action":"throw","aim":[0,0],"height":1000,"azimuth":0,"distance":3000,"speed":9000,"arc":"high"}], viaVerbMsg: true, site: "catch/throwspec.js > export function command(s)", driven: 'page' },
   { id: 'pitcher.throw-spin', control: "throw with spin", trigger: "spin 1 rev/s at azimuth 0: the spin vector is (0, 2π, 0)", messages: [{"type":"sim","action":"throw","aim":[0,0],"height":1000,"azimuth":0,"distance":0,"spin":[0,6.283185307179586,0]}], viaVerbMsg: true, site: "catch/throwspec.js > export function command(s)", driven: 'page' },
   ...DISTURB_ROWS,

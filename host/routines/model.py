@@ -4,8 +4,9 @@ way home that precedes a script ends there, and nothing checks a step at its sta
 (scipy CubicSpline, zero velocity at both ends): the host's own samples are C² there, where a straight line would hand the acceleration check a
 velocity step at every row.
 
-Whole numbers and a hash of them make the identity exact: `id` = sha256(n ‖ dt_us ‖ the int32 bytes), the same on every platform, and a different
-spacing of the same rows is a different routine. The recipe (generator and parameters) that made a routine is not part of it and is never read
+Whole numbers and a hash of them make the table's identity exact: `Routine.id` = sha256(n ‖ dt_us ‖ the int32 bytes), the same on every platform, and a
+different spacing of the same rows is a different table. A SAVED routine is a compiled one (host/routines/compiled.py): its own id covers this table and the
+conditions it was compiled under, so the same table compiled for another setup is another routine. The recipe (generator and parameters) that made a routine is not part of it and is never read
 to run it: the samples are the routine, so a generator that changes later does not change a routine that was saved."""
 
 from __future__ import annotations
@@ -19,9 +20,11 @@ from functools import cached_property
 import numpy as np
 from scipy.interpolate import CubicSpline
 
+from host.routines import compiled
 from host.rules.scriptmath import Script
 
-SCHEMA = "sp2.routine/1"
+SCHEMA = "sp2.routine/2"
+SCHEMA_V1 = "sp2.routine/1"  # a routine saved before routines carried their conditions: listed, never run (recompile)
 UNIT = 1_000_000  # micro-units per mm or deg
 AXES = ("x", "y", "z", "roll", "pitch", "yaw")
 DT_MIN_US, DT_MAX_US = 1_000, 100_000  # the spacing a routine may have
@@ -111,14 +114,6 @@ def from_offsets(offsets, dt_us: int) -> Routine:
     return Routine(np.rint(a * UNIT).astype("<i4"), dt_us)
 
 
-def scale_samples(samples: np.ndarray, amp) -> np.ndarray:
-    """`samples` times `amp` (0 < amp ≤ 1), rounded to whole micro-units: the operator's dry-run multiplier. Applied once, before anything
-    certifies or runs the result. ValueError: amp is not a finite number in (0, 1]."""
-    if isinstance(amp, bool) or not isinstance(amp, (int, float)) or not 0 < amp <= 1:
-        raise ValueError(f"amp {amp!r}: want a number with 0 < amp ≤ 1")
-    return np.rint(samples * float(amp)).astype("<i4")
-
-
 def preview(r: Routine) -> dict:
     """About PREVIEW_POINTS rows spread over the routine ({t: s, v: mm and deg per axis}), for a list's small plot; not the routine."""
     idx = np.unique(np.linspace(0, r.n - 1, PREVIEW_POINTS).round().astype(int))
@@ -138,12 +133,15 @@ def plot(r: Routine, bins: int = PLOT_BINS) -> dict:
     return {"t": np.round(edges[:-1] * step, 6).tolist(), "end": round(float(r.duration), 6), "lo": np.round(lo, 4).tolist(), "hi": np.round(hi, 4).tolist()}
 
 
-def meta_of(name: str, r: Routine, recipe: dict | None, now: float | None = None) -> dict:
-    """The routine's document (everything but the samples): what the store writes beside them and a catalogue lists."""
+def meta_of(name: str, r: Routine, recipe: dict | None, stamp: dict, now: float | None = None) -> dict:
+    """The compiled routine's document (everything but the samples): what the store writes beside them and a catalogue lists. `id` is the compiled
+    routine's (host/routines/compiled.py id_of: the table's hash and `stamp`), `table` the table's alone."""
     return {
         "schema": SCHEMA,
         "name": name,
-        "id": r.id,
+        "id": compiled.id_of(r.id, stamp),
+        "table": r.id,
+        "compiled": stamp,
         "n": r.n,
         "dt_us": r.dt_us,
         "duration_us": r.duration_us,
@@ -154,14 +152,8 @@ def meta_of(name: str, r: Routine, recipe: dict | None, now: float | None = None
     }
 
 
-def check_meta(doc) -> dict:
-    """A routine document read from a file, checked before anything trusts it: the schema's major (an unknown one is refused, a key added
-    later is ignored) and the fields the loader needs, each of the kind it is read as. RoutineError with the reason."""
-    if not isinstance(doc, dict):
-        raise RoutineError("the routine document is not an object")
-    schema = doc.get("schema")
-    if schema != SCHEMA:
-        raise RoutineError(f"schema {schema!r}: this host reads {SCHEMA!r}")
+def _check_fields(doc: dict) -> None:
+    """The fields every schema's document has, each of the kind it is read as (RoutineError with the reason)."""
     for key in ("n", "dt_us", "duration_us"):
         if not _is_int(doc.get(key)):
             raise RoutineError(f"{key} {doc.get(key)!r}: want an integer")
@@ -173,4 +165,21 @@ def check_meta(doc) -> dict:
         raise RoutineError("the routine document has no name or no 64-character id")
     if doc["n"] < 2 or doc["n"] > MAX_N or doc["duration_us"] != (doc["n"] - 1) * doc["dt_us"]:
         raise RoutineError(f"n {doc['n']}, dt_us {doc['dt_us']}, duration_us {doc['duration_us']} do not agree")
+
+
+def check_meta(doc) -> dict:
+    """A routine document read from a file, checked before anything trusts it: the schema's major (an unknown one is refused, a key added
+    later is ignored) and the fields the loader needs, each of the kind it is read as. RoutineError with the reason."""
+    if not isinstance(doc, dict):
+        raise RoutineError("the routine document is not an object")
+    schema = doc.get("schema")
+    if schema not in (SCHEMA, SCHEMA_V1):
+        raise RoutineError(f"schema {schema!r}: this host reads {SCHEMA!r}")
+    _check_fields(doc)
+    if schema == SCHEMA_V1:  # (its id is its table's; it has no conditions: `compiled` None)
+        return {**doc, "table": doc["id"], "compiled": None}
+    if not (isinstance(doc.get("table"), str) and len(doc["table"]) == 64):
+        raise RoutineError("the routine document has no 64-character table id")
+    if (problem := compiled.problem_of(doc.get("compiled"))) is not None:
+        raise RoutineError(f"compiled: {problem}")
     return doc

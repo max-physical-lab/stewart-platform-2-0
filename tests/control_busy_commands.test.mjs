@@ -2,8 +2,7 @@ import { laneFor } from './control_lane.mjs';
 // The busy state of the commands a press starts and the host answers later (Phase 3 item 4 of the modularization plan): power.enable,
 // power.release, power.reboot, claim.take (Take control), script (Run) and move (Go). Each one: the press shows busy on the very frame it
 // is pressed (before any host reply), a second press while it asks is not sent, a frame that shows it or a host refusal ends the busy,
-// and a lapse with no answer ends it too. Run also shows its certification (certifying: percent, stage) and Stop stays pressable while
-// it certifies. The clock is the in-flight store's: a fake one, moved by hand.
+// and a lapse with no answer ends it too. Run is busy until the host answers (nothing is certified at a press) and Stop stays pressable. The clock is the in-flight store's: a fake one, moved by hand.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -212,42 +211,23 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
   assert.equal(busy(take), false, 'refused: idle');
 });
 
-test('Run: press is busy on the same frame with planning…; a second press is not sent; Stop stays pressable while it certifies', () => {
+test('Run: press is busy on the same frame with starting…; a second press is not sent; Stop stays pressable', () => {
   const sent = [];
   const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   c.routines([{ name: 'sway', duration_us: 5e6 }, { name: 'fast', duration_us: 2e6 }]);
   const run = byVerb(c.root, 'script'), stop = byVerb(c.root, 'stopScript');
   click(run);
-  assert.deepEqual(sent, [{ type: 'script', name: 'routine', routine: 'sway', amp: 1 }]);
+  assert.deepEqual(sent, [{ type: 'script', name: 'routine', routine: 'sway' }]);
   assert.equal(busy(run), true);
-  assert.equal(run.textContent, 'planning…');
+  assert.equal(run.textContent, 'starting…');
   click(run);
   assert.equal(sent.length, 1, 'locked against double press');
-  assert.notEqual(stop.getAttribute('aria-disabled'), 'true', 'Stop is pressable during certification');
+  assert.notEqual(stop.getAttribute('aria-disabled'), 'true', 'Stop is pressable while Run asks');
   click(stop);
   assert.deepEqual(sent.at(-1), { type: 'stopScript' }, 'Stop is sent');
 });
 
-test('Run: the certification the frames say shows its percent, monotonic 0 → 100; a stage-only frame shows the stage', () => {
-  const c = scriptCard(() => {}, undefined, laneFor());
-  c.routines([{ name: 'sway', duration_us: 5e6 }]);
-  const run = byVerb(c.root, 'script');
-  click(run);
-  const cert = (x) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', ...x } } });
-  const seen = [];
-  for (const p of [0, 35, 35, 80, 100]) {
-    confirmed(cert({ stage: 'certify', percent: p }));
-    c.frame(cert({ stage: 'certify', percent: p }));
-    seen.push(run.textContent);
-  }
-  assert.deepEqual(seen, ['planning… 0 %', 'planning… 35 %', 'planning… 35 %', 'planning… 80 %', 'planning… 100 %']);
-  confirmed(cert({ stage: 'the way is certified' }));
-  c.frame(cert({ stage: 'the way is certified' }));
-  assert.equal(run.textContent, 'planning… the way is certified', 'unmeasured: the stage name, no percent');
-  assert.equal(busy(run), true);
-});
-
-test('Run: the running script ends the busy (certified and started); a refusal ends it and shows on the card', () => {
+test('Run: the running script ends the busy (started); a refusal ends it and shows on the card', () => {
   const c = scriptCard(() => {}, undefined, laneFor());
   c.routines([{ name: 'sway', duration_us: 5e6 }]);
   const run = byVerb(c.root, 'script');
@@ -259,9 +239,9 @@ test('Run: the running script ends the busy (certified and started); a refusal e
   assert.equal(run.textContent, 'Run');
   click(run);
   inflight.refuse('script', null, {}, inflight.get('script').ask);
-  c.failed('script refused: the way is not certified');
+  c.failed('script: not at home: Move home first');
   assert.equal(busy(run), false);
-  assert.match(c.root.textContent, /the way is not certified/, 'refused: the words on the script card');
+  assert.match(c.root.textContent, /Move home first/, 'refused: the words on the script card');
 });
 
 test('Go: the planning shows on the press frame; the certifying percent shows its progress; a refusal ends it', () => {
@@ -279,14 +259,12 @@ test('Go: the planning shows on the press frame; the certifying percent shows it
   assert.equal(job.hidden, true, 'refused: the row is gone');
 });
 
-test('Run: the way home shows as going home (the host holds elapsed at 0 until the script starts), then running, then done', () => {
+test('Run: a run shows as running from its first tick (no way home), then done', () => {
   const c = scriptCard(() => {}, undefined, laneFor());
   c.routines([{ name: 'sway', duration_us: 5e6 }]);
   const mini = c.mini;
   const f = (elapsed) => ({ host: { script: { name: 'routine', elapsed, T: 5 } } });
   c.frame(f(0));
-  assert.equal(mini.textContent, 'routine going home');
-  c.frame(f(0.5));
   assert.equal(mini.textContent, 'routine running');
   c.frame(f(5));
   assert.equal(mini.textContent, 'routine done');
@@ -319,38 +297,4 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
   click(stop);
   assert.equal(stops(), 4, 'a refused Stop does not collapse the next press');
   assert.equal(busy(run), true, 'Run still asks: Stop did not end it');
-});
-
-test('Run: a second press the store holds back keeps the certification the frames showed (cleared only by a Run that is sent)', () => {
-  const sent = [];
-  const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
-  c.routines([{ name: 'sway', duration_us: 5e6 }]);
-  const run = byVerb(c.root, 'script');
-  click(run);
-  const cert = (p) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'certify', percent: p } } });
-  confirmed(cert(35));
-  c.frame(cert(35));
-  assert.equal(run.textContent, 'planning… 35 %');
-  click(run); // held back: not sent again
-  assert.equal(sent.length, 1);
-  assert.equal(run.textContent, 'planning… 35 %', 'the press changed nothing on the card');
-  c.frame(cert(60)); // the next frame's percent is what it shows
-  assert.equal(run.textContent, 'planning… 60 %');
-});
-
-test('Run: a new Run\x27s press shows planning, not the last Run\x27s certification percent (a certification belongs to the Run that asked)', () => {
-  const sent = [];
-  const c = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
-  c.routines([{ name: 'sway', duration_us: 5e6 }]);
-  const run = byVerb(c.root, 'script');
-  click(run);
-  const cert = (p) => ({ host: { script: null, certifying: { kind: 'script', name: 'sway', stage: 'certify', percent: p } } });
-  confirmed(cert(35));
-  c.frame(cert(35));
-  assert.equal(run.textContent, 'planning… 35 %');
-  confirmed({ host: { script: { name: 'routine', elapsed: 1, T: 10 } } }); // the host shows the first Run: it no longer asks
-  assert.equal(busy(run), false);
-  click(run); // a second Run is sent: its press shows planning before any frame has certified it
-  assert.equal(sent.length, 2);
-  assert.equal(run.textContent, 'planning…', 'the press shows planning, not the first Run\x27s 35 %');
 });

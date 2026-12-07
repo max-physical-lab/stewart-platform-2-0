@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from host.contract import verbs
-from host.served import reallive, realmodes, realmove, realscripts, routinerun
+from host.served import reallive, realmodes, realmove, realscripts
 from host.rules import streambudget
 from host.session import streamverb
 from tests.helpers import routine_cmd
@@ -74,13 +74,11 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "refused", lambda msg, why, page: {"to": page, "why": why})
     monkeypatch.setattr(realscripts.zerogate, "gate", lambda live_: None)
-    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None}))
+    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls())}))
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
-    monkeypatch.setattr(
-        realscripts,
-        "certified",
-        lambda walks, loaded, home, rate, rig, watch=None: (build_hook(live), ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0, "accel": 1.0}))[1],
-    )
+    monkeypatch.setattr(realscripts, "at_home", lambda s: None)  # (a Run's own checks, all before its install: the hook stands where a start is built)
+    monkeypatch.setattr(realscripts.compiled, "refusal", lambda stamp, now: None)
+    monkeypatch.setattr(realscripts.routinerun, "refuse", lambda loaded: build_hook(live))
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
@@ -173,25 +171,6 @@ def test_a_direct_drive_after_a_stop_is_refused_even_after_an_enable(monkeypatch
     assert live.session.host.mode is None
 
 
-def test_a_stop_while_the_worker_is_made_cancels_the_start_before_it_certifies(monkeypatch):
-    """The Watch is the planning before the worker is made: a Stop then is a cancel (answered as one, not 'no script is running') and the
-    start never runs its certification."""
-    from host.safety import certify
-
-    live, _ = make_live(monkeypatch, lambda live_: None)
-    certified_calls, answers = [], []
-    monkeypatch.setattr(realscripts, "certified", lambda *a, **k: certified_calls.append(a))
-
-    def worker_made(sig):
-        answers.append(realscripts.stop(live))  # what the hub's Stop does while the worker is made
-        return SimpleNamespace(cancel=lambda f: None)
-
-    monkeypatch.setattr(certify, "worker", worker_made)
-    with pytest.raises(ValueError, match="a Stop came while it was certified"):
-        realscripts.start(live, 1, routinerun.resolve(routine_cmd()), None)
-    assert answers == [None] and certified_calls == [] and live.planning is None
-
-
 def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_balance(monkeypatch):
     """Round 9 (nit 5), rewritten for round 10: a Stop's admission takes the admission lock alone, so a Stop that comes while the Balance's
     install holds the runner's lock is admitted at once (its epoch and freeze written then), without waiting for the install. The install's
@@ -251,23 +230,15 @@ def stop_and_wait(live):
         time.sleep(0.005)
 
 
-def test_a_stop_in_the_gap_between_the_certification_and_the_install_is_a_cancel_not_a_refusal(monkeypatch):
-    """The gap after a start's certification (its Watch is still the frames' `certifying` until the drive returns): a stopScript there
-    cancels the start, and the start is refused with the Stop's words, not 'no script is running' followed by a silent void."""
-    live, said = make_live(monkeypatch, lambda live_: None)
-    monkeypatch.setattr(routinerun, "refuse", lambda loaded, got, way_s: stop_and_wait(live))
-    admit_and_serve(live, routine_cmd(), 1)
-    refusals = [m for m in said if m.get("to") == 1]
-    assert refusals and "a Stop came" in refusals[0]["why"], refusals
-    assert not any("no script is running" in str(m) for m in said), "the Stop is not refused: it cancelled the start"
-    assert live.session.host.mode is None and live.planning is None
-
-
 def test_a_stop_just_after_a_script_is_installed_holds_it(monkeypatch):
-    """A Stop that lands after the drive installed the script (the Watch is still set until the drive returns) holds the script: a cancel
-    of a finished certification alone would leave it running."""
+    """A Stop that lands right after the drive installed the script holds the script (the install and the Stop's hold meet under the runner's lock):
+    a Stop is never answered by a run left going."""
     live, said = make_live(monkeypatch, lambda live_: None)
-    monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "over": lambda self, t: False}))
+    monkeypatch.setattr(
+        realscripts,
+        "ScriptRun",
+        type("FakeRun", (), {"__init__": lambda self, *a, **k: None, "at": classmethod(lambda cls, *a, **k: cls()), "over": lambda self, t: False}),
+    )
     real_drive = live.drive
 
     def drive_then_stop(page, mode, recording=None, since=None, epoch=None, label=None):

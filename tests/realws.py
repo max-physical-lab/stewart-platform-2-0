@@ -111,6 +111,19 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
         await asyncio.sleep(0.05)
 
 
+async def home_on(ws, live, timeout: float = 240.0) -> None:
+    """A booted emulator rests at pose 0 and a routine starts from home (a Run plans no way there): Move to home over the hub, certified as its own command, and wait
+    for the plate to land (at home, nothing driving)."""
+    from host.served import realscripts
+
+    await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while realscripts.at_home(live.session) is not None or live.started_by is not None:
+        assert loop.time() < end, f"the plate did not reach home within {timeout:g} s: {realscripts.at_home(live.session)}"
+        await asyncio.sleep(0.1)
+
+
 @contextlib.asynccontextmanager
 async def emu_server(booted: bool = False, camera: str | None = None, addr: list[int] | None = None):
     """(client, hub, the RealLive once built) of the server on `--machine emu`, through its own app. `booted`: the emulated machine starts

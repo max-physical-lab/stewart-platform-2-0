@@ -1,9 +1,7 @@
 """host/safety/admission.py: the one judgement of a motion request, served and in-process alike. A script the served path refuses
-(host/served/realscripts.py certified, through the certify worker's Walks) is refused in-process (`in_process`, host/session/simulate.py), and one it
+(a compile, host/served/certjobs.py routine_compile through the certify worker's Walks, finds it) is refused in-process (`in_process`, host/session/simulate.py), and one it
 slows is slowed by the same k, to the same path in k times the time. A planned path over the crank's room is refused by `move`.
 The served side is pinned by what it answers (its refusal's time, its k), not by the judge it calls."""
-
-from collections import OrderedDict
 
 import numpy as np
 import pytest
@@ -14,11 +12,10 @@ from host.base.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
-from host.served import certjobs, realscripts, routinerun
+from host.routines.model import Routine
+from host.served import certjobs
 from host.rules.scriptmath import speed
 from core.rig import rig_of
-
-from tests.helpers import routine_cmd
 
 
 @pytest.fixture(scope="module")
@@ -55,26 +52,21 @@ class _Done:
 
 
 class _Walks:
-    """The served path's worker handle (host/served/realscripts.py `_ask` calls `call`): the certify worker's `script_check` run here,
+    """The served path's worker handle (`call`): the certify worker's `routine_compile` run here,
     in this process, on this motion space."""
 
     def __init__(self, safety):
         self.w = certjobs.Walks.__new__(certjobs.Walks)
         self.w.safety = safety
-        self.w.judged = OrderedDict()  # (the walk memory __init__ makes: #419)
 
     def call(self, name, *args, progress=None):
         return _Done(getattr(self.w, name)(_Call(), *args))
 
 
-def _loaded(params: dict) -> routinerun.Loaded:
-    """The saved wave routine of `params` (compiled and saved into this test's routines folder), as the command that runs it loads it."""
-    return routinerun.resolve(routine_cmd("wave", params, amp=1.0))
-
-
-def _served(safety, loaded: routinerun.Loaded, home):
-    """What the served path answers for a routine: realscripts.certified -> (the planner, the check) or its Refused."""
-    return realscripts.certified(_Walks(safety), loaded, home, HOST_HZ, rig_of())
+def _served(safety, params: dict, home):
+    """What the served compile answers for the wave routine of `params` (the certify worker's routine_compile, run here): (the Routine, its check)."""
+    got = _Walks(safety).call("routine_compile", "wave", params, np.asarray(home, float).tolist(), HOST_HZ).value
+    return Routine(got["samples"], got["dt_us"]), got["check"]
 
 
 def _refused_time(err: str) -> str:
@@ -87,24 +79,21 @@ REFUSED = {"amp": [0, 0, 0, 60, 0, 0], "hz": 0.5, "secs": 3, "mix": 1, "ramp": 1
 SLOWED = {"amp": [0, 0, 15, 8, 0, 0], "hz": 4, "secs": 3, "mix": 1, "ramp": 1}
 
 
-def test_a_script_refused_on_served_is_refused_in_process_at_the_same_time(safety, home):
-    loaded = _loaded(REFUSED)
-    with pytest.raises(Refused, match="leaves the motion space") as served:
-        _served(safety, loaded, home)
-    assert _refused_time(str(served.value)) == "1.19"
+def test_a_script_the_compile_finds_outside_the_space_is_refused_in_process_at_the_same_time(safety, home):
+    r, check = _served(safety, REFUSED, home)
+    assert check["bad"] is not None and f"{check['bad'][0]:.2f}" == "1.19"  # (the compile says where, and the stamp keeps it: a Run refuses it from that)
     with pytest.raises(Refused, match="leaves the motion space") as local:
-        in_process(safety.mover, loaded.script(), home, HOST_HZ)
+        in_process(safety.mover, r.script(), home, HOST_HZ)
     assert _refused_time(str(local.value)) == "1.19"
 
 
-def test_a_script_slowed_on_served_is_slowed_identically_in_process(safety, home):
-    loaded = _loaded(SLOWED)
-    _, got = _served(safety, loaded, home)
+def test_a_script_the_compile_finds_too_fast_is_slowed_identically_in_process(safety, home):
+    r, got = _served(safety, SLOWED, home)
     assert got["bad"] is None and got["k"] == pytest.approx(
         1.2535, abs=3e-3
     )  # (the routine is the analytic path sampled at its table spacing: 1.2520 measured 2026-12-07)
     assert got["accel"] > accel.A_PLAN and got["peak"] < got["cap"]  # acceleration binds, not the speed cap
-    script = loaded.script()
+    script = r.script()
     ran, k = in_process(safety.mover, script, home, HOST_HZ)
     assert k == got["k"]  # the same k, from the same judge
     assert ran.duration == pytest.approx(script.duration * got["k"], rel=1e-12)  # the same path, in k times the time

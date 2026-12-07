@@ -3,11 +3,12 @@
 import numpy as np
 import pytest
 
-from host.routines import model
+from host.routines import compiled, model
 from host.routines.model import Routine, RoutineError
 from host.safety.accel import peak_accel
 
 from core.profile import smoothstep
+from tests.helpers import stamp
 
 
 def ideal(t):
@@ -78,23 +79,16 @@ def test_the_spline_hands_the_acceleration_check_the_paths_own_acceleration_wher
     assert a_spline < 1.15 * own and a_line > 10 * own
 
 
-def test_amp_scales_to_whole_micro_units_once_and_refuses_what_is_not_a_fraction():
-    r = model.from_offsets(SINE, 10_000)
-    half = model.scale_samples(r.samples, 0.5)
-    assert half.dtype == np.dtype("<i4") and np.abs(half - r.samples * 0.5).max() <= 0.5 and half[0].tolist() == [0] * 6
-    assert np.array_equal(model.scale_samples(r.samples, 1), r.samples)
-    for bad in (0, -0.1, 1.01, float("nan"), float("inf"), True, "1", None):
-        with pytest.raises(ValueError, match="amp"):
-            model.scale_samples(r.samples, bad)
-
-
 def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
     r = model.from_offsets(SINE, 10_000)
-    d = model.meta_of("sine", r, {"gen": "x"}, now=1234.9)
-    assert (d["schema"], d["name"], d["id"], d["n"], d["dt_us"], d["duration_us"], d["created"]) == (
-        "sp2.routine/1",
+    st = stamp()
+    d = model.meta_of("sine", r, {"gen": "x"}, st, now=1234.9)
+    assert (d["schema"], d["name"], d["id"], d["table"], d["compiled"], d["n"], d["dt_us"], d["duration_us"], d["created"]) == (
+        "sp2.routine/2",
         "sine",
+        compiled.id_of(r.id, st),
         r.id,
+        st,
         101,
         10_000,
         1_000_000,
@@ -106,10 +100,10 @@ def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
 
 
 def test_a_document_is_checked_before_it_is_trusted():
-    good = model.meta_of("a", model.from_offsets(SINE, 10_000), None)
+    good = model.meta_of("a", model.from_offsets(SINE, 10_000), None, stamp())
     model.check_meta({**good, "future_key": [1, 2]})  # a key added later is ignored
     for patch, why in (
-        ({"schema": "sp2.routine/2"}, "schema"),
+        ({"schema": "sp2.routine/3"}, "schema"),
         ({"schema": None}, "schema"),
         ({"n": True}, "integer"),
         ({"n": 1}, "agree"),
@@ -118,6 +112,9 @@ def test_a_document_is_checked_before_it_is_trusted():
         ({"created": None}, "created"),
         ({"id": "x"}, "id"),
         ({"name": 3}, "id"),
+        ({"table": "x"}, "table"),
+        ({"compiled": None}, "compiled"),
+        ({"compiled": {"conditions": {}, "check": {}}}, "compiled"),
         ({"n": model.MAX_N + 1, "duration_us": model.MAX_N * good["dt_us"]}, "agree"),
     ):
         with pytest.raises(RoutineError, match=why):

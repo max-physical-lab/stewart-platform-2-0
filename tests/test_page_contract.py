@@ -25,7 +25,7 @@ from host.rules import robotjson
 from host.contract.modereg import MODES
 from host.rules.opening import Opening
 from host.session.policy import REAL_POLICY
-from host.served import reallive
+from host.served import reallive, realscripts
 from tests.helpers import routine_cmd
 
 # every web/ script (fnmatch: * crosses folders): the hello and frame reads are scanned over all of web/, the host reads over web/control
@@ -105,6 +105,15 @@ def test_frame_extension_matches_the_schema(session):
     assert frame["type"] == "frame"
 
 
+def _move_home(live, out) -> None:
+    """A routine starts from home: take the Move there (its own certified command) and wait for the plate to land."""
+    assert live.command({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}, 7) is True
+    stall = Stall()
+    while realscripts.at_home(live.session) is not None or live.started_by is not None:
+        stall.tick(len(out), "the plate did not reach home")
+        time.sleep(0.05)
+
+
 def test_a_running_script_frame_matches_the_schema(session):
     """A script run through the emulated session (its frames say frame.host.script while it runs): every frame that comes meanwhile
     validates, one of them with script non-null, then the run is stopped. The Go's move and the certifying keys have no run here; their
@@ -119,6 +128,7 @@ def test_a_running_script_frame_matches_the_schema(session):
             state, f"the drives did not come on (stuck at {state!r}; hold: {live.session.machine.hold_enable!r})"
         )  # keyed on the state: frames keep arriving whether or not the drives come on
         time.sleep(0.05)
+    _move_home(live, out)
     assert live.command(routine_cmd(), 7) is True
     checked, running, idx = 0, False, since
     stall = Stall()

@@ -102,8 +102,8 @@ def test_the_rig_is_read_where_hello_carries_it():
 
 
 def test_a_routine_run_needs_no_name_and_the_listings_wait_for_their_answer(fake, capsys):
-    msg = cli.message(cli.parser().parse_args(["run", "--routine", "wobble", "--amp", "0.5"]))
-    assert msg == {"type": "script", "routine": "wobble", "amp": 0.5}  # (the host takes `routine` alone: host/served/realcmd.py record)
+    msg = cli.message(cli.parser().parse_args(["run", "--routine", "wobble"]))
+    assert msg == {"type": "script", "routine": "wobble"}  # (the host takes `routine` alone: host/served/realcmd.py record)
     cli.main(["runs", "list"])
     cli.main(["routines", "list"])
     assert [f.sent for f in fake.made] == [[{"type": "runs", "action": "list"}], [{"type": "routines", "action": "list"}]]
@@ -135,7 +135,7 @@ class Runner:
 
 def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):
     c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
-    cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "amp": 0.5}, 5.0)  # (no --record: the host stamped the name)
+    cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
     out = capsys.readouterr().out.splitlines()
     assert c.waited == ["wobble-1207120000"] and json.loads(out[-1])["recorded"]["name"] == "wobble-1207120000"
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for

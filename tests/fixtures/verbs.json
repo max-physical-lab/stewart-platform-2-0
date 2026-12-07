@@ -167,9 +167,6 @@
    },
    "routine": {
     "type": "slug"
-   },
-   "amp": {
-    "type": "num"
    }
   }
  },
