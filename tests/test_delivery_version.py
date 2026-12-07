@@ -31,7 +31,9 @@ from source.closure import code_fingerprint, imports
 # angles; the way home is not planned there: VERSION kept
 # 12-07: the power-off wait (an emulator --unpowered flag off by default, an Unanswered reboot, accessors, core/owner.py's lsof): a delivery run
 # has the drives powered and its link up, so none of it runs: VERSION kept
-PIN = (1, "021d52b5d97beecf")
+# 12-07: host/emu/board.py homing_turns takes the frame's zero error (#442): a CMachine without a hidden zero passes the same err the magnets give,
+# so the CONFIG, the boot and the measurement are the same: VERSION kept
+PIN = (1, "03d9b08b71117329")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

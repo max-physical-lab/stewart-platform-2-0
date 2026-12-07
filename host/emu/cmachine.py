@@ -105,14 +105,15 @@ class CMachine:
         self._health: deque = deque(maxlen=4096)  # (host s, HealthMsg) the C firmware wrote, handed over by _messages (health())
 
     def config_calib(self) -> Calib:
-        """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
+        """The CONFIG: the zero error the host knows and the homing turns in that same frame (q = crank + err - hidden zero: a hidden zero error moved the
+        magnets, and the single-turn read follows it; the whole turns do not, as a calibration made at the mis-levelled pose has them, #442)."""
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
         self.plant.sync_backlash()  # the boot reads what the encoders read: the backlash at this pose (#308: `off` is 0 until the plant first runs)
         land = self.plant.cranks()[0] - self.plant.q0 - self.plant.off  # (the encoders' angles: the cranks less the backlash)
         return Calib(
             IDENTITY.legmap,
             IDENTITY.sign,
-            tuple(int(k) for k in B.homing_turns(abs0, land)),
+            tuple(int(k) for k in B.homing_turns(abs0, land, self.err - self.zero)),  # (in the host's frame: its zero less the hidden one the magnets moved by)
             tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)),
         )
 

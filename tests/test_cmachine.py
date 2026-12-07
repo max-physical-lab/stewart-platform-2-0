@@ -8,6 +8,9 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
+from host.link.wiremsg import RATIO
+from hw.ball import BALLS
+from plant.plant import Plant
 from host.session.host import Follow, Host
 from host.rules.plan import plan_move
 from host.session.runner import Runner
@@ -72,3 +75,22 @@ def test_a_hidden_zero_error_reads_as_the_encoders_do():
     np.testing.assert_allclose(seen - crank, -z, atol=np.radians(0.02))  # (the encoders' counts, and the hold's sag)
     with pytest.raises(ValueError):
         m.set_zero(np.zeros(6))  # booted: refused
+
+
+def test_a_hidden_zero_that_carries_a_residue_across_the_single_turn_wrap_costs_no_whole_turn():
+    """#442: the CONFIG's turns are in the host's frame (its zero error, less the hidden one), not the magnets' own half-turn window. A leg whose
+    zero error sits near the window's edge and whose hidden zero moves it across (-10.8° less +1°, +10.8° less -1°) was a whole turn (22.5°) off
+    the truth at the boot, held by the Enable gate: with the backlash on or off alike, it was the magnet draw and the level error, not the lash."""
+    abs0 = np.zeros(6)
+    abs0[:2] = RATIO * np.radians([-10.8, 10.8])  # the magnets' angles at pose 0: the zero error is these over the ratio, within half a turn
+    abs0[2:] = RATIO * np.radians([0.0, 3.0, -5.0, 8.0])
+    zero = np.radians([1.0, -1.0, 0.5, -0.5, 1.5, -1.5])
+    for lash in (None, np.full(6, np.radians(1.2))):  # the backlash off and on
+        plant = Plant(BALLS["golf"], lash=lash)
+        for dv, a in zip(plant.drives, abs0, strict=True):
+            dv.abs0 = float(a % (2 * np.pi))
+        m = CMachine(plant=plant, booted=False)
+        m.set_zero(zero)
+        m.configure()
+        d = np.asarray(m.status().q) - m.truth()  # the firmware's boot angles against where the encoders stand, in the host's frame
+        assert np.abs(d).max() < np.radians(1.0), (lash is not None, np.degrees(d).round(2))  # (the backlash's offset is up to 0.6°; a turn is 22.5°)

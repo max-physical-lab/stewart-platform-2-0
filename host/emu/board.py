@@ -38,10 +38,13 @@ def zero_error(abs0: np.ndarray) -> np.ndarray:
     return (abs0 / RATIO + TURN / 2) % TURN - TURN / 2
 
 
-def homing_turns(abs0: np.ndarray, land: np.ndarray) -> np.ndarray:
-    """The homing turn counts that put each leg's q at its encoder angle `land` (crank rad): the single-turn encoder's fraction, as the firmware has it."""
+def homing_turns(abs0: np.ndarray, land: np.ndarray, err: np.ndarray | None = None) -> np.ndarray:
+    """The homing turn counts that put each leg's q at its encoder angle `land` plus `err` (crank rad): the single-turn encoder's fraction, as the
+    firmware has it. `err`: the zero error of the frame the host's calibration is in (q = crank + err); None: the magnets' own, within half a turn.
+    A calibration's turns and zero are one measurement, so they share a frame: a machine whose magnets moved since (a hidden zero) gives `err` of the
+    frame the host knows, never the magnets' own window, or a leg whose residue crossed the single-turn wrap would carry a whole turn the zero does not (#442)."""
     frac = ((RATIO * land + abs0) % (2 * math.pi)) / RATIO
-    return np.round((land + zero_error(abs0) - frac) / TURN).astype(int)
+    return np.round((land + (zero_error(abs0) if err is None else err) - frac) / TURN).astype(int)
 
 
 @dataclass
