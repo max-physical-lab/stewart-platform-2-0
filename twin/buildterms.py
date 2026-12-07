@@ -11,7 +11,7 @@ Imports nothing heavy: the real hub's judge reads it (source/assetsfresh.py).
 
 from __future__ import annotations
 
-VERSION = 1
+VERSION = 2  # 2: the rig JSON's `imu` section (twin/imu.py), read by the emulated IMU (host/emu/espwire.py): older builds lack it
 
 
 def build_terms() -> dict[str, int]:

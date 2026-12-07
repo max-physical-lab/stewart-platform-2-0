@@ -1,12 +1,8 @@
 """The plate's IMU as built (cad/imu.step, the user's 12-04 Shapr3D export) and its lines in physical units.
 
-Where it is. cad/imu.step holds three solids: the plate ("主體 193", Ø280 × 6 mm, centred on the STEP's z axis), the printed support,
-and the "IMU module" (a 21.2 × 16.4 × 1.6 mm board standing on edge below the plate's rim, its face normal radial). The STEP's own
-frame is the plate's turned about z: the user mounted it on the side of legs 4 and 5 (CAN ids 5 and 6, 12-04), so the STEP's azimuth
-of the module is taken to the azimuth of those legs' plate joints (the rig), and its height to the plate frame through the plate's top
-face (the camera model's acrylic slab, the rig's camera.acrylic: the plate frame's origin is 43 mm below it). The lever arm `r` is the
-module's centroid: the chip's place on the board is not in the CAD (±10 mm), which is what the dynamic fit refines
-(host/cal/imudyn.py: the centripetal and tangential accelerations see the lever arm).
+Where it is: twin/imu.py (the CAD measurement, cad/imu.step; the build stores it in the rig JSON's `imu` section, read here by `lever`).
+The lever arm `r` is the module's centroid: the chip's place on the board is not in the CAD (±10 mm), which is what the dynamic fit
+refines (host/cal/imudyn.py: the centripetal and tangential accelerations see the lever arm).
 
 How it is turned. The MPU-6500 family's z is the chip's normal (here ± radial) and its x, y lie in the board (here up and tangential,
 in some order and sign): eight right-handed frames (`candidates`). The CAD cannot say which (the chip's side and its turn on the module
@@ -19,17 +15,15 @@ A line. `imu ax ay az gx gy gz t ts` (firmware/esp32c3-link/src/imu.cpp): counts
 from __future__ import annotations
 
 from dataclasses import dataclass
-from functools import cache
 from itertools import product
 from pathlib import Path
 
 import numpy as np
 
 from core.rig import rig_of
+from twin import imu as IMU  # the mount's measurement and the rig's `imu` section (twin/imu.py)
 
-STEP = Path(__file__).resolve().parents[2] / "cad" / "imu.step"
-MODULE, PLATE = "IMU module", "主體"  # the STEP's body names (Shapr3D's)
-LEGS = (4, 5)  # the legs the IMU sits beside (the user, 12-04)
+STEP = IMU.STEP
 TEMP_LSB, TEMP_0 = 333.87, 21.0  # MPU-6500 datasheet §4.17: counts per °C, °C at count 0
 G0 = 9.80665  # m/s² per g
 
@@ -43,47 +37,19 @@ class Mount:
 
 
 def plate_frame(step: Path = STEP, rig: dict | None = None) -> Mount:
-    """The module's place and normal in the plate's frame (see the module's docstring)."""
+    """The module's place and normal in the plate's frame (twin/imu.py measure: the CAD, loaded once per process)."""
     rig = rig_of() if rig is None else rig
-    return _measure(str(step), _azimuth(rig), _plate_top(rig))
-
-
-def _azimuth(rig: dict) -> float:
-    """rad: the azimuth of legs LEGS's plate joints (their mean direction)."""
-    u = np.array([rig["legs"][i]["upper"][:2] for i in LEGS], float)
-    u /= np.linalg.norm(u, axis=1, keepdims=True)
-    m = u.sum(axis=0)
-    return float(np.arctan2(m[1], m[0]))
-
-
-def _plate_top(rig: dict) -> float:
-    """mm: the plate's top face above the plate frame's origin (hw/camera.py Camera.plate_top)."""
-    return float(rig["camera"]["acrylic"]["slabs_home_z"][1][1] - rig["platform"]["center"][2])
-
-
-@cache
-def _measure(step: str, azimuth: float, top: float) -> Mount:
-    from twin.step_parts import load_parts  # lazy: OCP
-
-    parts = load_parts(Path(step))
-    mod = [p for p in parts if p.body == MODULE]
-    plate = [p for p in parts if p.body.startswith(PLATE)]
-    if len(mod) != 1 or len(plate) != 1:
-        raise ValueError(f"{step}: want one {MODULE!r} and one {PLATE!r}…, found {[p.body for p in parts]}")
-    c = np.array(tuple(mod[0].solid.center()), float)
-    pb = plate[0].solid.bounding_box()
-    centre = np.array([(pb.min.X + pb.max.X) / 2, (pb.min.Y + pb.max.Y) / 2, pb.max.Z])
-    d = c - centre  # the module from the plate's top centre, the STEP's axes
-    turn = azimuth - float(np.arctan2(d[1], d[0]))
-    cz, sz = np.cos(turn), np.sin(turn)
-    Rz = np.array([[cz, -sz, 0.0], [sz, cz, 0.0], [0.0, 0.0, 1.0]])
-    r = Rz @ d + np.array([0.0, 0.0, top])
-    radial = np.array([np.cos(azimuth), np.sin(azimuth), 0.0])
-    note = (
-        f"{Path(step).name}: module {np.hypot(d[0], d[1]):.1f} mm out, {d[2]:+.1f} mm from the plate's top, "
-        f"STEP azimuth {np.degrees(np.arctan2(d[1], d[0])):.1f}° taken to legs {LEGS}' {np.degrees(azimuth):.1f}°"
-    )
+    r, radial, note = IMU.measure(rig, step)
     return Mount(r, radial, np.array([0.0, 0.0, 1.0]), note)
+
+
+def lever(rig: dict | None = None) -> np.ndarray:
+    """mm: the IMU's centroid in the plate's frame, from the rig JSON's `imu` section (written by the build, twin/build.py): the runtime's
+    value, no STEP loaded."""
+    rig = rig_of() if rig is None else rig
+    if "imu" not in rig:
+        raise RuntimeError("the rig JSON has no imu section: run `npm run build`")
+    return np.asarray(rig["imu"]["r_mm"], float)
 
 
 FRAME = 0  # the bench's: x up, z radial out (12-04 c1204d and c1204e holds: 0.8-1.1° rms against the encoders, every other frame ≥ 9°)
@@ -92,7 +58,7 @@ FRAME = 0  # the bench's: x up, z radial out (12-04 c1204d and c1204e holds: 0.8
 def sensor_axes(rig: dict | None = None) -> np.ndarray:
     """The sensor's axes in the plate's frame (FRAME of `candidates`): from the rig alone (its direction needs no CAD, only the azimuth)."""
     rig = rig_of() if rig is None else rig
-    a = _azimuth(rig)
+    a = IMU.azimuth(rig)
     return candidates(Mount(np.zeros(3), np.array([np.cos(a), np.sin(a), 0.0]), np.array([0.0, 0.0, 1.0]), "rig"))[FRAME]
 
 

@@ -17,7 +17,9 @@ from twin.buildterms import VERSION, build_terms
 # names is the 12-04 felix build (twin/fat.py's winding-number inside test: the model and its collision meshes byte-identical to the build
 # before it). 12-06: core/paths.py routines_dir and core/durable.py free_name and move_all (the routines store), read by no build code:
 # VERSION kept.
-PIN = (1, "a5a445a166e1d269")
+# 12-07: VERSION 2, the rig JSON's `imu` section (twin/imu.py measure: the plate IMU's lever arm, read by host/emu/espwire.py). The change
+# only adds that section after build_rig (the MJCF, meshes and collision are not touched: unverified byte-for-byte), and the old builds lack it.
+PIN = (2, "992bd987351c69f6")
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

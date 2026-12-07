@@ -34,7 +34,7 @@ from build123d import export_step
 
 from source import provenance
 
-from . import arm, bearings, crank, gearbox, housing
+from . import arm, bearings, crank, gearbox, housing, imu
 from .buildterms import build_terms
 from .catalog import build_catalog
 from .deflection import colliding, write_collision
@@ -147,6 +147,7 @@ def main(argv: list[str]) -> None:
     t0 = time.time()
     parts, catalog, design, pairs, gear, e, hub = assemble(step)
     rig = build_rig(parts, catalog)
+    rig["imu"] = imu.section(rig)  # the plate IMU's place from cad/imu.step: the runtime's lever arm (host/sense/imumount.py lever)
     plate = next(p for p in parts if catalog["parts"][p.id]["name"] == "platform/moving_plate")
     plate_profile = profile(plate.solid)  # also refuses a plate a cutting drawing cannot describe
     rig["platform"]["pairs"] = pairs
@@ -193,7 +194,7 @@ def main(argv: list[str]) -> None:
     print(
         f"collision meshes: {coll['triangles']} triangles, {coll['zero']:.0%} slack-free, slack ≤ {coll['max']:.4f} mm, certificates within {coll['eps']:.4f} mm"
     )
-    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS]
+    inputs = [step, *ACCESSORIES.values(), PLATE_DESIGN, GEARBOX_STEP, ARM_STEP, HARDWARE, bearings.STEP, MATERIALS, imu.STEP]
     provenance.record("build", "twin.build", "npm run build", ["twin/build.py"], inputs, build_terms())  # plant/plant.py checks it
     print(f"{len(parts)} solids -> {ASSETS}, {time.time() - t0:.1f}s")
 
