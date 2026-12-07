@@ -40,6 +40,12 @@ class NotSent(ValueError):
 
 
 FULL = "transmit buffer is full"  # (the G474's refusal: firmware/g474/core/fw_app.c aux_send)
+BEAT = "ESP,"  # the ESP's heartbeat body (firmware/esp32c3-link/src/main.cpp: `ESP,<seq>,<up_ms>` every 20 ms): liveness, no sample
+
+
+def is_beat(text: str) -> bool:
+    """True for a heartbeat line (`BEAT`): the link files them, a recording does not keep them (host/served/realrecord.py `_aux`)."""
+    return text.startswith(BEAT)
 
 
 def put(link: LinkCore, text: str) -> None:

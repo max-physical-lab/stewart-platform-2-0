@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
+from host.machine.realesp import is_beat
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
@@ -121,7 +122,10 @@ class ServedRecording:
                 self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target, "omega": omega})
 
     def _aux(self, now: float, m) -> None:
-        """One AUX line as the link's reader filed it (Heard's tap: the reader's thread), kept under AUX_MAX."""
+        """One AUX line as the link's reader filed it (Heard's tap: the reader's thread), kept under AUX_MAX. The ESP's heartbeat is not kept:
+        50 lines a second with no sample (realesp.is_beat); with it the IMU's 200 Hz would fill AUX_MAX after 120 s, not 150 s."""
+        if is_beat(m.text):
+            return
         with self._tee_lock:
             if len(self.aux) >= AUX_MAX:
                 self.meta["aux_dropped"] = self.meta.get("aux_dropped", 0) + 1
@@ -163,7 +167,7 @@ class ServedRecording:
                 self._log, log.observer = log, self._tee
             self._tap.attach(host, machine)
             link = machine.link  # (None: no device)
-            heard = None if link is None else link.on_aux  # (a real machine's link: realesp.Heard; the emulator's has none)
+            heard = None if link is None else link.on_aux  # (the link's realesp.Heard: the real and the emulated machine alike, realsession.py hear)
             if heard is not None and hasattr(heard, "tap"):
                 if heard.tap is not None:  # (one recording at a time: the session's gates; a second would take the first's lines)
                     raise RuntimeError("another recording holds the ESP's AUX lines")

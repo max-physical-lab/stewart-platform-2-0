@@ -127,3 +127,21 @@ def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(mon
     assert heard.tap is not None
     third.detach()
     assert heard.tap is None  # (its own tap is cleared)
+
+
+def test_the_heartbeat_is_not_kept_and_130_s_of_imu_fits_aux_max(monkeypatch, tmp_path):
+    """The ESP beats every 20 ms (50 lines a second) beside the IMU's 200 Hz: a recording keeps the samples only. 130 s (the longest recording)
+    is 26,000 IMU lines, AUX_MAX's budget; with the beats kept it was 32,500 and the last 10 s were dropped (#423)."""
+    heard, host, machine, rec = _recording(monkeypatch, tmp_path)
+    rec.attach(host, cast(Any, machine))
+    n = 0
+    for k in range(130 * 200):
+        t = 10.0 + k / 200
+        if k % 4 == 0:  # the beat, 50 a second
+            n += 1
+            heard(t, _line(n, f"ESP,{n},{int(t * 1000)}"), 0)
+        n += 1
+        heard(t, _line(n, f"imu 1 2 3 4 5 6 2345 {(1234567 + k) % 10_000_000:07d}"), 0)
+    rec.detach()
+    assert len(rec.aux) == 26_000 and rec.meta.get("aux_dropped", 0) == 0
+    assert all(text.startswith("imu ") for _, _, text in rec.aux)
