@@ -231,7 +231,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "48558eb418bdb4b756c62b7cfd58c898a16b5646" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "29e554e0bbbb955ec4919f7bd0d94e01a49b8461" }
 
 [tool.importlinter]
 include_external_packages = true
