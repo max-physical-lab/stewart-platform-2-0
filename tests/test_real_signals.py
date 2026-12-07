@@ -68,15 +68,15 @@ def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
     assert records and records[0]["fields"]["signal"] == sig.name and records[0]["fields"]["first"] is True, records
 
 
-def test_a_second_stop_signal_during_shutdown_is_logged_not_raised(monkeypatch, tmp_path):
+def test_a_second_stop_signal_during_shutdown_is_logged_not_raised():
     """The first stop signal raises GracefulExit (run_app's close); one that arrives during that close is only logged, since raised
-    there it would escape run_app and exit 1 silently. The exit status is set by the first one (serve())."""
+    there it would escape run_app and exit 1 silently. The exit status is set by the first one (hwc.serve.lifecycle.serve_with_signals)."""
     from aiohttp.web_runner import GracefulExit
 
-    from host import server
+    from hwc.serve import lifecycle
 
-    monkeypatch.setattr(server, "received", [])
+    received: list[signal.Signals] = []
     with pytest.raises(GracefulExit):
-        server.on_signal(signal.SIGTERM)
-    server.on_signal(signal.SIGINT)  # no raise
-    assert server.received == [signal.SIGTERM, signal.SIGINT]
+        lifecycle.on_signal(signal.SIGTERM, received)
+    lifecycle.on_signal(signal.SIGINT, received)  # no raise
+    assert received == [signal.SIGTERM, signal.SIGINT]

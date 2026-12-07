@@ -6,8 +6,7 @@ from unittest import mock
 
 from aiohttp.test_utils import make_mocked_request
 
-from hwc.serve.access import Allow
-from hwc.serve.app import ALLOW
+from hwc.serve.access import ALLOW, Allow
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 

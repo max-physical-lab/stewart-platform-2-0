@@ -175,10 +175,17 @@ def test_a_log_that_cannot_be_written_does_not_block_the_job_and_fails_the_stage
 def test_under_a_runner_exec_is_a_plain_exec_one_watcher_not_two(tmp_path):
     root = Path(__file__).resolve().parent.parent
     r = subprocess.run(
-        ["uv", "run", "--no-project", "python", str(root / "tools" / "stages.py"), "exec", "--", "echo", "hi there"],
+        [
+            sys.executable,
+            str(root / "tools" / "stages.py"),
+            "exec",
+            "--",
+            "echo",
+            "hi there",
+        ],  # (the project's python: stages.py imports hwc.ops, as lane.sh runs it)
         capture_output=True,
         text=True,
-        cwd=root,  # (uv warns on stderr that --frozen/--no-sync mean nothing with --no-project)
+        cwd=root,
         env={**{k: v for k, v in os.environ.items() if k not in ("UV_FROZEN", "UV_NO_SYNC")}, "SP2_STAGED": "1"},
     )
     assert r.returncode == 0 and r.stdout == "hi there\n" and r.stderr == ""

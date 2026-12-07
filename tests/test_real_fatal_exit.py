@@ -12,7 +12,7 @@ import time
 import pytest
 from aiohttp import ClientSession, WSMsgType
 
-from host.server import FATAL_CODE
+from hwc.serve.lifecycle import FATAL_CODE
 from tests.test_real_signals import ROOT, _port
 
 pytestmark = pytest.mark.slow  # 997 s in CI run 46650451303 (the file's one test): the push gate's -m 'not slow' leaves it out

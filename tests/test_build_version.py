@@ -19,7 +19,9 @@ from twin.buildterms import VERSION, build_terms
 # VERSION kept.
 # 12-07: VERSION 2, the rig JSON's `imu` section (twin/imu.py measure: the plate IMU's lever arm, read by host/emu/espwire.py). The change
 # only adds that section after build_rig (the MJCF, meshes and collision are not touched: unverified byte-for-byte), and the old builds lack it.
-PIN = (2, "992bd987351c69f6")
+# 12-07: core/durable.py, core/proc.py, core/owner.py and core/paths.py became thin imports of hw-console's hwc.ops (the same atomic writer, process
+# group, owner note and endpoint table: no build code reads a changed value): VERSION kept.
+PIN = (2, "13237257f2fe3723")
 
 
 def test_the_build_is_versioned_with_the_code_it_runs():

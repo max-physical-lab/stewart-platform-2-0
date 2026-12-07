@@ -24,12 +24,9 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 from __future__ import annotations
 
 import logging
-import asyncio
 import json
 import os
-import signal
 import sys
-import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,10 +34,10 @@ from pathlib import Path
 from host import jsonlog
 from host.base import heap
 from aiohttp import web
-from aiohttp.web_runner import GracefulExit
 from hwc.serve import gzipped, qos
 from hwc.serve.access import LOCAL, Allow
-from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
+from hwc.serve import lifecycle
+from hwc.serve.app import HUB, Config, make_app as hwc_app
 
 
 from .camera import camproxy
@@ -76,46 +73,6 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     cfg = Config(build=build, policy=verbs.policy_for(spec.kind), allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
     cfg.on_page = leasing.on_page(cfg.lease)
     return cfg
-
-
-FATAL_CODE = 75  # EX_TEMPFAIL: launchd's KeepAlive {SuccessfulExit = false} restarts the server
-
-
-def fatal_exit(flush_s: float = 0.5) -> None:
-    """A fatal real session closed (its drives told stop): the pages are told (flush_s for the loop to send it), then the process
-    ends with FATAL_CODE and launchd starts it anew; a new server begins braked (host/link/linksup.py). No restart verb: one mechanism."""
-    time.sleep(flush_s)
-    os._exit(FATAL_CODE)
-
-
-log = logging.getLogger(__name__)
-SIGNAL_EXIT = 128  # a process ended by signal N exits 128 + N (the shell's convention; the exit-status contract: docs/entrypoints.md)
-STOP_SIGNALS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)  # SIGHUP ends the server as SIGTERM does
-received: list[signal.Signals] = []  # the stop signals this process got, in order
-
-
-def on_signal(sig: signal.Signals) -> None:
-    """The first stop signal ends the server (GracefulExit: run_app closes the session, the drives are told stop). A later one, during
-    that close, is only logged: raised again there it would escape run_app and exit 1 silently (the old ambiguous status)."""
-    first = not received
-    received.append(sig)
-    jsonlog.event(
-        log, logging.WARNING, "signal_received", f"{sig.name} received{'' if first else ' during shutdown'}", signal=sig.name, number=int(sig), first=first
-    )
-    if first:
-        raise GracefulExit
-
-
-def serve(app: web.Application, host: str, port: int) -> None:
-    """run_app on a loop this process owns, so the stop signals are handled from startup through the close: aiohttp removes its own
-    handlers at cleanup (a signal then would end the process unlogged). Exits SIGNAL_EXIT + N when the first stop signal was N."""
-    loop = asyncio.new_event_loop()
-    for sig in STOP_SIGNALS:
-        loop.add_signal_handler(sig, on_signal, sig)
-    # no access log: its INFO lines are not failures, and the crash reporter would take them for the signature (#246)
-    run_app(app, host=host, port=port, print=None, loop=loop, handle_signals=False, access_log=None)
-    if received:
-        sys.exit(SIGNAL_EXIT + received[0])
 
 
 async def index(_request: web.Request) -> web.FileResponse:
@@ -249,7 +206,7 @@ def main() -> None:
         result = preflight.check(spec, camera=opening.camera)  # (the camera spec the hub opens with)
         print(json.dumps(result, indent=1))
         sys.exit(0 if result["ok"] else 1)
-    reallive.FATAL_EXIT = fatal_exit
+    reallive.FATAL_EXIT = lifecycle.fatal_exit
     heap.enable()  # the heap is frozen at the first session's open (host/base/heap.py), never per session (#398)
     qos.interactive()  # the loop that sends the frames, ahead of batch work too
     jsonlog.event(
@@ -258,7 +215,7 @@ def main() -> None:
         "serving",
         f"serving {WEB} at http://{host}:{port}/ (control: /control.html, replay: /replay.html, routines: /script.html)",
     )
-    serve(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening, port=port), host, port)
+    lifecycle.serve_with_signals(make_app(prewarm=True, bind=None if host in LOCAL else host, machine=spec, opening=opening, port=port), host, port)
 
 
 if __name__ == "__main__":

@@ -166,7 +166,13 @@ memok() {  # the real-memory gate: available less what the running jobs have yet
 # The job as lockf runs it: its own exit status 75 (lockf's "held") becomes 1.
 # Under tools/stages.py (a log, a status file, a heartbeat, a stall watchdog and the machine's job registry: `uv run python tools/stages.py ps`); SP2_NO_STAGES=1 runs it bare.
 # A lane.sh with no stages.py beside it (a copy: the lane tests' temp tools) runs bare too, not exit 2.
-[ -n "${SP2_NO_STAGES:-}" ] || [ ! -f "$(dirname "$0")/stages.py" ] || set -- uv run --no-project python "$(cd "$(dirname "$0")" && pwd)/stages.py" exec -- "$@"
+# stages.py imports hw-console (hwc.ops via core/), so it runs in the project's own python (UV_PROJECT_ENVIRONMENT, else the checkout's .venv: no uv
+# start, 0 ms), never a bare `uv run --no-project` one; with none of those the job runs bare (one line says so) rather than fail.
+stages=$(cd "$(dirname "$0")" && pwd)/stages.py
+venvpy="${UV_PROJECT_ENVIRONMENT:-$(dirname "$stages")/../.venv}/bin/python"
+if [ -z "${SP2_NO_STAGES:-}" ] && [ -f "$stages" ]; then
+  if [ -x "$venvpy" ]; then set -- "$venvpy" "$stages" exec -- "$@"; else echo "lane: no project python at $venvpy: the job runs without its stages record" >&2; fi
+fi
 # The request as the waiter's ticket holds it (cwd, GB, processes as asked, then the command's words one per line): tools/labctl.py move resubmits it.
 req_text=$(printf '%s\n' "$PWD" "$gb" "$req_p" "$@")
 set -- nice -n "$([ "$(plat_machine)" = oscar ] && echo 19 || echo 10)" env SP2_WORKERS="$p" SP2_LANE_GRANT=1 SP2_LANE_HELD="$n" SP2_LANE_REQUEST="$gb $req_p" sh -c '"$@"; r=$?; [ $r -ne 75 ] || r=1; exit $r' lane "$@"

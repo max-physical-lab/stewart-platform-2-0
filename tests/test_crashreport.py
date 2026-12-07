@@ -244,11 +244,16 @@ def test_the_server_keeps_aiohttp_access_log_off(monkeypatch):
     """aiohttp's access log is one INFO line per request: not a failure, and the reporter must not take it for the signature (#246)."""
     from aiohttp import web
 
-    from host import server
+    from hwc.serve import lifecycle
 
     seen: dict = {}
-    monkeypatch.setattr(server, "run_app", lambda app, **kw: seen.update(kw))
-    server.serve(web.Application(), "127.0.0.1", 0)
+
+    def run_app(_app, **kw):
+        seen.update(kw)
+        kw["loop"].close()
+
+    monkeypatch.setattr("hwc.serve.app.run_app", run_app)
+    lifecycle.serve_with_signals(web.Application(), "127.0.0.1", 0)  # (what host.server.main serves with)
     assert seen.get("access_log", "unset") is None, seen
 
 
