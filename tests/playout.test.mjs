@@ -83,3 +83,27 @@ test('after(fn): at once when nothing is held, else behind the frames pushed bef
   p.flush();
   assert.deepEqual(got.slice(-3), ['flushed', 101, 'late']);
 });
+
+test('drop discards what is held, frames and queued messages alike, and forgets the clock; reset hands it on first (#408)', () => {
+  const fill = () => {
+    const got = [];
+    let t = 0;
+    const p = makeHandOn((f) => got.push(f.i), () => t);
+    for (let i = 0; i < 10; i++) p.push({ w: 100 + i * FRAME, i });
+    p.after(() => got.push('msg'));
+    return { p, got, at: (v) => { t = v; } };
+  };
+  const a = fill();
+  a.p.drop();
+  a.at(1e3);
+  assert.equal(a.p.tick(), false);
+  assert.deepEqual(a.got, [], 'nothing held is handed on');
+  assert.equal(a.p.held(), 0);
+  a.p.push({ w: 5, i: 99 }); // a new host's clock: its own base
+  a.at(1e3 + 1);
+  a.p.tick();
+  assert.deepEqual(a.got, [99]);
+  const b = fill();
+  b.p.reset();
+  assert.deepEqual(b.got, [...Array(10).keys(), 'msg'], 'reset (a new connection) hands on what the same line had sent');
+});

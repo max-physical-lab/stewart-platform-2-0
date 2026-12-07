@@ -32,9 +32,10 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   // the one type only the routines page reads (its own function: onMessage's chain stays under the complexity limit)
   const routinesOnly = (m) => { if (m.type === 'routines') onRoutines(m); }; // a routines verb's answer, to this page only (web/control/script/main.js; the Playground gives no hook)
   // the page's clock is in seconds for makeHandOn (its delay and base are in s)
+  let pacer = null; // the line's playout (hwc makes it through `playout` below): retarget drops what it holds
   const line = makeHwcLink({
     url: hubTarget.wsUrl(query), now,
-    playout: (deliver) => arrivalStamped(makeHandOn(deliver, () => performance.now() / 1000)),
+    playout: (deliver) => (pacer = arrivalStamped(makeHandOn(deliver, () => performance.now() / 1000))),
     onHello, onFrame,
     onMessage: (m) => { // what is not a frame is handled in its place among them (hwc orders it after the frames sent before it)
       routinesOnly(m);
@@ -75,7 +76,8 @@ export function makeLink({ onHello = (..._a) => {}, onFrame = (..._a) => {}, onP
   return {
     send,
     up: line.up,
-    /** this tab's line to the hub at `port` (a sibling: hubtarget.js); its hello rebuilds what the page shows, as a reconnect's does */
-    retarget(port) { hubTarget.set(port); line.retarget(hubTarget.wsUrl(query)); },
+    /** this tab's line to the hub at `port` (a sibling: hubtarget.js); its hello rebuilds what the page shows, as a reconnect's does.
+     * The frames and ordered messages the old hub's line still held are dropped, not handed on (hwc's retarget only resets the pacer, which flushes) */
+    retarget(port) { hubTarget.set(port); pacer.drop(); line.retarget(hubTarget.wsUrl(query)); },
   };
 }

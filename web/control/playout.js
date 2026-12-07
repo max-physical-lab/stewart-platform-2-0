@@ -41,11 +41,14 @@ export function makeHandOn(deliver, now) {
     return q.length > 0;
   }
   function flush() { const was = q; q = []; for (const x of was) hand(x); }
+  // discards what is held (never handed on) and forgets the host's clock
+  function drop() { q = []; lags = []; base = last = null; delay = 0; }
   // fn once the frames pushed so far are handed on: now, if none is held
   function after(fn) { if (q.length) q.push({ run: fn }); else fn(); }
   return {
     push, tick, flush, after,
-    reset() { flush(); lags = []; base = last = null; delay = 0; }, // a new connection: a new host clock, maybe
+    reset() { flush(); drop(); }, // a new connection: a new host clock, maybe
+    drop, // the line moved to another machine: what the old one sent is not shown on the new
     held: () => q.length,
     delay: () => delay,
   };
