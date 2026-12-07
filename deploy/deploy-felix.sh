@@ -148,7 +148,7 @@ else
   fi
 fi
 rc=0
-fresh=$(cd "$staging" || { echo "no staged checkout: $staging"; exit 2; }; uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # a failed cd is a crash (2), not a stale verdict  # the one freshness judgement (harvest-assets.sh asks the same)
+fresh=$(cd "$staging" || { echo "no staged checkout: $staging"; exit 2; }; uv run --frozen python -m source.assetsfresh 2>&1) || rc=$?  # a failed cd is a crash (2), not a stale verdict  # the one freshness judgement (harvest-assets.sh asks the same); --repair: a collision.npz whose stamp alone moved is stamped again here (twin.restamp) instead of served to a session that refuses to open (#467)
 case $rc in
   0) stale= ;;
   1) stale=${fresh:-"source.assetsfresh exited 1 without output"} ;;  # a stale verdict with no words still refuses

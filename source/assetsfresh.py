@@ -17,7 +17,7 @@ space's signature (space/signature.py) is imported when its check runs: numba an
 belong to another module are asked through source/provenance.py's TERMS table (resolved where they are read), so the real hub's
 deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
-    uv run python -m source.assetsfresh   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
+    uv run python -m source.assetsfresh [--repair]   # 0 fresh | 1 stale: a line on stderr per refusal, naming the check and the fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
 the pair check (rig JSON with stewart XML, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
@@ -35,6 +35,9 @@ import numpy as np
 
 from core import paths
 from source import provenance
+
+
+STAMP_CHECK = "check: collision stamp, twin/tessellation.py stamp_problem; `uv run python -m twin.restamp` when the meshes are unchanged"
 
 
 def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
@@ -64,6 +67,18 @@ def built_on(assets: Path) -> str:
         return f"built on {build['platform']} at {build['commit']}"
     except (OSError, ValueError, KeyError):
         return "built on an unknown platform (no provenance.json)"
+
+
+def collision_check(assets: Path) -> None:
+    """RuntimeError when collision.npz beside `assets` carries another stamp than the one a session open expects (twin/tessellation.py
+    stamp_problem, the function space/scene.py refuses with): a hub that answers /api/deploy would refuse every session (#467)."""
+    from twin.tessellation import stamp_problem  # lazy: source.closure installs its recorder at import
+
+    npz = Path(assets) / "collision.npz"
+    if not npz.is_file():
+        raise RuntimeError(f"no {npz.parent.name}/{npz.name}: run `npm run assets`")
+    if problem := stamp_problem(npz):
+        raise RuntimeError(problem)
 
 
 def signature_check(xml: Path, signature: str) -> None:
@@ -120,6 +135,13 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
         build_check(xml)
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
+    if (
+        xml.parent == paths.ASSETS or (xml.parent / "collision.npz").exists()
+    ):  # (a peer's copy before its big files are fetched, assets-pull's step 1: not judged yet)
+        try:
+            collision_check(xml.parent)
+        except RuntimeError as e:
+            return f"stale assets ({STAMP_CHECK}): {e}"
     try:
         signature_check(xml, signature)
     except RuntimeError as e:
@@ -156,6 +178,21 @@ def refusals(assets: Path | None = None) -> list[str]:
     return [*out, *extra]
 
 
+def repair() -> list[str]:
+    """refusals(), after the one cheap remedy: when the collision stamp is the only refusal, twin.restamp stamps collision.npz again with the
+    current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`)."""
+    lines = refusals()
+    if len(lines) != 1 or STAMP_CHECK not in lines[0]:
+        return lines
+    from twin import restamp  # lazy: twin.restamp assembles the whole model (cadquery, MuJoCo, coal); only the stamp-only remedy needs it
+
+    try:
+        restamp.main([])
+    except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
+        return [*lines, str(e)]
+    return refusals()
+
+
 def run(check, ok: str) -> int:
     """The command's exit status and output for the refusals `check()` returns: one stderr line each and 1; none, `ok` on stdout and 0.
     A crash in `check` is a traceback and 2: not a stale product, so the callers must not tell a user to rebuild the assets for a bug."""
@@ -173,8 +210,11 @@ def run(check, ok: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (tools/assets-pull.sh judges a peer's copy this way)."""
+    """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (tools/assets-pull.sh judges a peer's copy this way);
+    `--repair`: judge this checkout's, stamping collision.npz again first when that is the only refusal (the deploy's staged checkout: repair())."""
     args = sys.argv[1:] if argv is None else argv
+    if args == ["--repair"]:
+        return run(repair, "fresh")
     if not args:
         return run(refusals, "fresh")
     assets = Path(args[0])

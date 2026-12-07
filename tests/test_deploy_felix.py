@@ -36,6 +36,15 @@ def test_a_live_deploy_tags_the_switch_and_pushes_the_tag(tmp_path):
     assert f"tagged {tags[0]}" in r.stdout
 
 
+def test_the_deploy_judges_assets_with_the_judge_session_open_uses_and_lets_it_restamp(tmp_path):
+    """#467: freshness has one owner, source.assetsfresh. The deploy asks it in the staged checkout with --repair, so a collision.npz whose
+    stamp alone is stale (the code it was stamped against moved) is restamped there, not served to a session that refuses to open."""
+    r, _, _ = felix_deploy(tmp_path, answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    asks = [ln for ln in (tmp_path / "calls").read_text().splitlines() if "source.assetsfresh" in ln]
+    assert asks and all("--repair" in ln for ln in asks), asks
+
+
 def test_a_deploy_that_rolls_back_makes_no_tag(tmp_path):
     r, _, _ = felix_deploy(tmp_path, prev_answers=True)
     assert r.returncode == 6, r.stdout + r.stderr

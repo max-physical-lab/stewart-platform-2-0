@@ -33,6 +33,23 @@ def collision_stamp(glb) -> str:
     return f"{digest}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
+STALE_STAMP = "{name} is stale (another build of model.glb, or its generator changed): npm run build, or (meshes unchanged) uv run python -m twin.restamp"
+
+
+def stamp_problem(npz) -> str | None:
+    """The one judgement of a collision.npz's stamp, asked by the session open (space/scene.py, which refuses with this text) and by the
+    deploy's asset check (source/assetsfresh.py): None when it carries the stamp of the GLB beside it and of this code, else the refusal.
+    Reads only the stamp member of the file (an npz loads lazily)."""
+    from pathlib import Path
+
+    import numpy as np
+
+    path = Path(npz)
+    with np.load(path) as z:
+        got = str(z["stamp"]) if "stamp" in z.files else None
+    return None if got == collision_stamp(path.parent / "model.glb") else STALE_STAMP.format(name=path.name)
+
+
 KEYED = ("ids", "voff", "foff", "V", "F", "S", "cvoff", "cfoff", "cV", "cF", "eps")
 
 

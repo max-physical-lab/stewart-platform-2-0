@@ -2,6 +2,7 @@
 never looks at mtimes. The three checks are replaced by stubs here: the real files are not touched."""
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -19,6 +20,7 @@ def ok(monkeypatch):
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
     monkeypatch.setattr(assetsfresh, "lag_check", lambda path=None: {})
+    monkeypatch.setattr(assetsfresh, "collision_check", lambda assets: None)
 
 
 def test_fresh_passes(ok):
@@ -63,6 +65,75 @@ def test_ball_lag_refusal_names_the_check_and_the_command(ok, monkeypatch):
     monkeypatch.setattr(assetsfresh, "lag_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: ball lag") and "npm run lag" in line and "\n" not in line
+
+
+def _npz(tmp_path, stamp):
+    """A collision.npz beside a model glb, carrying `stamp` (None: no stamp member)."""
+    import numpy as np
+
+    (tmp_path / "model.glb").write_bytes(b"glb bytes")
+    members: dict[str, Any] = {"x": np.zeros(1)} | ({} if stamp is None else {"stamp": np.array(stamp)})
+    np.savez_compressed(tmp_path / "collision.npz", **members)
+    return tmp_path
+
+
+def test_the_collision_stamp_is_judged_by_the_function_a_session_open_refuses_with(tmp_path):
+    """#467: a stamp-only change (the generator's code) used to deploy 'live' while every session was refused: the deploy's check is now the
+    session open's own judgement (twin/tessellation.py stamp_problem, whose text space/scene.py raises)."""
+    from twin.tessellation import collision_stamp
+
+    good = _npz(tmp_path, collision_stamp(tmp_path / "model.glb") if (tmp_path / "model.glb").exists() else "x")
+    good = _npz(tmp_path, collision_stamp(good / "model.glb"))
+    assetsfresh.collision_check(good)  # current: no refusal
+    for stamp in ("0000-old-stamp", None):
+        _npz(tmp_path, stamp)
+        with pytest.raises(RuntimeError, match=r"collision\.npz is stale.*twin\.restamp"):
+            assetsfresh.collision_check(tmp_path)
+    (tmp_path / "collision.npz").unlink()
+    with pytest.raises(RuntimeError, match="no .*collision.npz"):
+        assetsfresh.collision_check(tmp_path)
+
+
+def test_a_stale_collision_stamp_refuses_the_assets_naming_its_check(ok, monkeypatch):
+    def refuse(assets):
+        raise RuntimeError("collision.npz is stale (another build of model.glb, or its generator changed): npm run build, or uv run python -m twin.restamp")
+
+    monkeypatch.setattr(assetsfresh, "collision_check", refuse)
+    line = assetsfresh.stale() or ""
+    assert line.startswith("stale assets (check: collision stamp") and "twin.restamp" in line and "\n" not in line
+
+
+def test_repair_stamps_again_only_when_the_stamp_is_the_one_refusal(ok, monkeypatch):
+    """--repair (the deploy's fresh_cmd): twin.restamp runs when the collision stamp is the only refusal, and the answer is the one after it;
+    other refusals (or meshes that changed: restamp refuses them) stay refusals and nothing is stamped."""
+    from twin import restamp
+
+    state = {"stale": True, "restamps": 0}
+
+    def check(assets):
+        if state["stale"]:
+            raise RuntimeError("collision.npz is stale: twin.restamp")
+
+    def fake_restamp(argv):
+        state["restamps"] += 1
+        state["stale"] = False
+
+    monkeypatch.setattr(assetsfresh, "collision_check", check)
+    monkeypatch.setattr(restamp, "main", fake_restamp)
+    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: [])
+    assert assetsfresh.repair() == [] and state["restamps"] == 1
+    assert assetsfresh.repair() == [] and state["restamps"] == 1  # fresh: nothing to do
+
+    state.update(stale=True, restamps=0)  # another refusal beside it: not a stamp-only change
+    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: ["rig.json stale (twin.build)"])
+    assert len(assetsfresh.repair()) == 2 and state["restamps"] == 0
+
+    monkeypatch.setattr(assetsfresh, "_report", lambda path=None: [])  # the meshes changed: restamp refuses, the refusal is the answer
+    monkeypatch.setattr(
+        restamp, "main", lambda argv: (_ for _ in ()).throw(ValueError("restamp: V differs from collision.npz's: the meshes changed, npm run build"))
+    )
+    out = assetsfresh.repair()
+    assert len(out) == 2 and "npm run build" in out[1]
 
 
 def test_the_runtime_order_is_kept(ok, monkeypatch):
@@ -258,7 +329,7 @@ def test_the_files_assets_pull_judges_first_are_all_the_judge_reads(tmp_path):
     if not (paths.ASSETS / "stewart.xml").is_file():
         pytest.fail(f"{paths.ASSETS / 'stewart.xml'} missing: run `npm run assets` first")
     script = (paths.ROOT / "tools" / "assets-pull.sh").read_text()
-    m = re.search(r"# step 1:.*?\nfetch '\$\(for f in ([^;]+); do", script, re.S)
+    m = re.search(r"# step 1:.*?\n\s*fetch (?:\"\$1\" )?'\$\(for f in ([^;]+); do", script, re.S)
     assert m, "assets-pull.sh step 1's file list not found"
     leaf = tmp_path / "web" / "assets"
     leaf.mkdir(parents=True)
