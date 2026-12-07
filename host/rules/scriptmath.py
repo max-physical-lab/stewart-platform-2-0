@@ -14,7 +14,6 @@ from numpy.typing import ArrayLike, NDArray
 
 from host.safety.accel import A_PLAN, peak_accel
 from core.rig import rig_of
-from hw.servo import RPM
 
 
 @dataclass(frozen=True)
@@ -72,7 +71,7 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
     dyn = model_for(rig_of())
-    ceiling = float(np.degrees(dyn.rpm_max * RPM / dyn.drive["ratio"]))
+    ceiling = dyn.crank_speed_max
     cap = min(ceiling, vmax or ceiling)
     if not cap > 0:  # k = peak / cap would turn negative, and the max below would hide it as k = 1
         raise ValueError(f"speed: cap {cap!r} deg/s is not positive")

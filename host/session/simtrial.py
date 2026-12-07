@@ -31,6 +31,7 @@ import numpy as np
 
 from host.machine.timing import check_rate
 from host.safety import admission
+from host.safety.accel import A_PLAN
 from host.rules.dynamics import Dynamics, model_for
 from host.session.host import Follow
 from host.session.siminproc import assemble
@@ -98,6 +99,8 @@ class Trial:
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
+        if hasattr(self.policy, "bound"):  # a Balancer: held to the crank on this host's IK about where it balances (control/feasible.py)
+            self.policy.bound(self.host.ik, base, A_PLAN, _planner(p.rig).crank_speed_max)
         self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner

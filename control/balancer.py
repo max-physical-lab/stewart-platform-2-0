@@ -20,9 +20,15 @@ Limits on w, so the servos follow and the ball stays on the plate:
   ~2 % loose at 12°);
 - θ̈ ≤ lift·g/max(s, s_min): the plate under a ball s mm from the center
   falls at s·θ̈; past g the ball leaves it (0.7–1.2 mm hops at reversals and
-  at the cap, before this limit). Near the center it is loose, so the
-  limit never acts on the loop's own small, fast corrections;
-- braking before `tilt_max`: the outward rate ≤ √(2·θ̈_max·room left).
+  at the cap, before this limit). Near the center it is loose (28,100 deg/s²
+  at s_min), so alone it let every camera frame's correction through as a
+  crank spike of ~24,000 deg/s² (#424);
+- θ̈ ≤ the crank's bound (`bound`, control/feasible.py: about 4,200 deg/s² for
+  golf), so the commanded crank stays within a plan's room A_PLAN as the
+  runtime guard reads it: each step's change of w over the guard's own Δt;
+- braking before `tilt_max` in discrete time (control/ctlkernel.py cap_brake),
+  with all the crank allows: the cap is never reached with the tilt still
+  moving (the cap then stopped it in one tick, a 25–57k deg/s² spike).
 Without an estimate (no ball yet, or the host forgot a lost one) the tilt
 returns to level at `level` deg/s and the integral is cleared.
 
@@ -142,15 +148,28 @@ class Balancer:
         self.c = np.asarray(pivot_mm, float)
         self.a_cap = G_MM / (1 + k) * np.sin(spec.tilt_max * DEG)
         self.w_cap = G_MM / (1 + k) * spec.slew * DEG  # at small tilts
+        self.dw_crank = np.inf  # mm/s⁴: the crank's bound on ẇ (`bound`; inf: none, the ball's limit alone)
+        self.limits = None  # control/feasible.py CrankLimits, once bound
         self.reset()
+
+    def bound(self, ik, base, budget: float, v_max: float) -> None:
+        """Hold the law to the crank on the host's IK `ik` about pose `base` (control/feasible.py crank_limits: within `budget`
+        deg/s², the host's plan room host/safety/accel.py A_PLAN, and the crank's speed ceiling v_max deg/s). Every Balance the host runs is bound (host/session/automodes.py build,
+        evals/scenarios.py run); ValueError where the cone cannot be held."""
+        from control.feasible import crank_limits
+
+        self.limits = crank_limits(ik, base, self.c, self.k, self.spec.tilt_max, self.w_cap, budget, v_max)
+        self.dw_crank = float(self.limits.dw)
 
     def reset(self, t: float | None = None) -> None:
         """Level, at rest, nothing integrated, its clock at t (None: from its next call)."""
         self.a = np.zeros(2)  # mm/s², the acceleration the streamed tilt gives
         self.ie = np.zeros(2)  # mm·s, ∫(p − r)
         self.hold = 0.0  # s the integral's gate (band, speed, not capped) has been open
+        self.capped = 0.0  # 1.0: the tilt cap's brake held w last tick (the integral waits)
         self.w = np.zeros(2)  # mm/s³, the rate a changes at (∝ θ̇)
         self.t = t
+        self.dt_prev = 0.0  # s, the tick before: a step's change of w is held over the guard's Δt (control/ctlkernel.py step)
 
     def executed(self, roll: float, pitch: float) -> None:
         """The tilt (deg) of this tick's own command as a shield downstream let it through (its clip only: what a
@@ -172,7 +191,7 @@ class Balancer:
             return self._level(t)
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
-        s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
+        s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(2), np.empty(6)
         bias = self._bias(est)
         ctlkernel.step(
             self.K,
@@ -184,7 +203,9 @@ class Balancer:
             self.ie,
             self.w,
             self.hold,
+            self.capped,
             float(dt),
+            float(self.dt_prev if self.dt_prev > 0 else dt),
             float(self.k),
             float(self.a_cap),
             float(self.w_cap),
@@ -195,6 +216,7 @@ class Balancer:
             float(s.allow),
             float(s.lift),
             float(s.s_min),
+            self.dw_crank,
             float(s.tilt_max),
             self.c,
             a,
@@ -203,7 +225,9 @@ class Balancer:
             hold,
             pose,
         )
-        self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
+        self.a, self.ie, self.w, self.hold, self.capped = a, ie, w, float(hold[0]), float(hold[1])
+        if dt > 0:
+            self.dt_prev = dt
         return pose
 
     def _level(self, t: float) -> np.ndarray:

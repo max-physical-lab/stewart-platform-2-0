@@ -18,6 +18,10 @@ from core.units import G_MM
 fresh(__file__)
 
 
+CAP_BRAKE = 0.8  # the share of the brake's ẇ bound its stop is planned on: the rest absorbs a step's Δw over the guard's Δt being
+# shorter than the planned tick (sim 1.25 vs 1.3 ms; real catch-up ticks) and the cap's direction turning under a tangential w
+
+
 @numba.njit(inline="always")
 def _clip(v0, v1, cap):
     n = math.hypot(v0, v1)
@@ -56,7 +60,9 @@ def step(
     ie,
     w0,
     hold,
+    capped,
     dt,
+    dt_prev,
     k,
     a_cap,
     w_cap,
@@ -67,6 +73,7 @@ def step(
     allow,
     lift,
     s_min,
+    dw_crank,
     tilt_max,
     c,
     a_out,
@@ -75,12 +82,14 @@ def step(
     hold_out,
     pose,
 ):
-    """Balancer.__call__ with an estimate: the state (a, ie, w, hold) on by dt into the *_out, the pose into pose (6,)."""
+    """Balancer.__call__ with an estimate: the state (a, ie, w, hold, capped) on by dt into the *_out (hold_out: [hold, capped]), the
+    pose into pose (6,). `capped`: the tilt cap's brake held w last tick (the integral waits). dt_prev: the tick before (s), so a step's
+    change of w is held over the runtime guard's own Δt, (dt + dt_prev)/2 (host/safety/accel.py guard_reading). dw_crank (mm/s⁴): the
+    crank's bound on ẇ (control/feasible.py; inf: none)."""
     e0, e1 = pos[0] - r[0], pos[1] - r[1]
     i0, i1 = ie[0], ie[1]
-    capped = math.hypot(a[0], a[1]) >= a_cap * 0.999
     open_s = 0.0
-    if math.hypot(e0, e1) < i_band and math.hypot(vel[0], vel[1]) < i_speed and not capped:
+    if math.hypot(e0, e1) < i_band and math.hypot(vel[0], vel[1]) < i_speed and not capped > 0:
         open_s = hold + dt
         if open_s >= i_dwell:
             i0, i1 = i0 + e0 * dt, i1 + e1 * dt
@@ -92,21 +101,66 @@ def step(
         wx, wy = brake(e0, e1, vel[0], vel[1], z0, z1, wx, wy, guard * a_cap, w_cap, allow)
     h = math.hypot(pos[0], pos[1])
     theta_dd = lift * G_MM / (h if h > s_min else s_min)
-    dw = G_MM / (1 + k) * theta_dd
+    dw_ball = G_MM / (1 + k) * theta_dd
+    dw = dw_ball if dw_ball < dw_crank else dw_crank
+    dwb = dw_crank if dw_crank < math.inf else dw  # the cap's brake may use all the crank allows (the cap before a hop)
     wx, wy = _clip(wx, wy, w_cap)
-    n = math.hypot(a[0], a[1])
-    if n > 0:  # brake before the tilt cap
-        u0, u1 = a[0] / n, a[1] / n
-        room = a_cap - n
-        excess = (wx * u0 + wy * u1) - math.sqrt(2 * dw * (room if room > 0.0 else 0.0))
-        if excess > 0:
-            wx, wy = wx - excess * u0, wy - excess * u1
-    d0, d1 = _clip(wx - w0[0], wy - w0[1], dw * dt)
+    braking = cap_brake(a[0], a[1], wx, wy, w0[0], w0[1], a_cap, CAP_BRAKE * dwb, dt if dt > dt_prev else dt_prev)
+    if braking[2] > 0:  # the stop takes the step's whole Δw first, the tangential change what is left (it ate the stop's share: #424)
+        d0, d1 = _radial_first(a[0], a[1], braking[0] - w0[0], braking[1] - w0[1], dwb * (dt + dt_prev) / 2)
+    else:
+        d0, d1 = _clip(wx - w0[0], wy - w0[1], dw * (dt + dt_prev) / 2)
     w_out[0], w_out[1] = w0[0] + d0, w0[1] + d1
-    a_out[0], a_out[1] = _clip(a[0] + w_out[0] * dt, a[1] + w_out[1] * dt, a_cap)
+    a0, a1 = a[0] + w_out[0] * dt, a[1] + w_out[1] * dt
+    n1 = math.hypot(a0, a1)
+    if n1 > a_cap:  # the last resort (the brake plans not to): stopped on the cap, the outward rate dropped with it
+        u0, u1 = a0 / n1, a1 / n1
+        a0, a1 = a0 * a_cap / n1, a1 * a_cap / n1
+        out = w_out[0] * u0 + w_out[1] * u1
+        if out > 0:
+            w_out[0], w_out[1] = w_out[0] - out * u0, w_out[1] - out * u1
+        braking = (0.0, 0.0, 1.0)
+    a_out[0], a_out[1] = a0, a1
     ie_out[0], ie_out[1] = i0, i1
-    hold_out[0] = open_s
+    hold_out[0], hold_out[1] = open_s, braking[2]
     tilt_pose(a_out[0], a_out[1], k, tilt_max, c, pose)
+
+
+@numba.njit(inline="always")
+def _radial_first(ax, ay, d0, d1, lim):
+    """The change (d0, d1) of w within |d| ≤ lim, its part along a (radial) kept first, the tangential part in what is left."""
+    n = math.hypot(ax, ay)
+    u0, u1 = ax / n, ay / n
+    r = d0 * u0 + d1 * u1
+    r = r if r <= lim else lim
+    r = r if r >= -lim else -lim
+    t0, t1 = d0 - (d0 * u0 + d1 * u1) * u0, d1 - (d0 * u0 + d1 * u1) * u1
+    t0, t1 = _clip(t0, t1, math.sqrt(lim * lim - r * r))
+    return r * u0 + t0, r * u1 + t1
+
+
+@numba.njit(inline="always")
+def cap_brake(ax, ay, wx, wy, vx, vy, a_cap, dwb, T):
+    """The tilt cap's brake in discrete time on the target (wx, wy) and the rate now (vx, vy) -> (wx, wy, 1.0 if it brakes else 0.0):
+    it brakes while either is outward past the stop's rate (a target under it with the rate still over spent the step on the tangent
+    and fell behind the stop: #424). Each tick a moves by w·T and the outward rate
+    can fall by at most δ = dwb·T, so from rate n·δ a stops within δ·T·n(n+1)/2: the outward rate is held to
+    dwb·T·(√(¼ + 2·room/(dwb·T²)) − ½), the room left to a_cap (the continuous √(2·dwb·room) overshot by up to a tick's step and the
+    cap then stopped the tilt in one tick: #424). T: the longer of the last two ticks (a stop planned on longer ticks ends sooner)."""
+    n = math.hypot(ax, ay)
+    if not n > 0:
+        return wx, wy, 0.0
+    u0, u1 = ax / n, ay / n
+    room = a_cap - n
+    room = room if room > 0.0 else 0.0
+    if T > 0:
+        top = dwb * T * (math.sqrt(0.25 + 2 * room / (dwb * T * T)) - 0.5)
+    else:
+        top = math.sqrt(2 * dwb * room)
+    excess = (wx * u0 + wy * u1) - top
+    if excess > 0:
+        return wx - excess * u0, wy - excess * u1, 1.0
+    return wx, wy, 1.0 if vx * u0 + vy * u1 > top else 0.0
 
 
 @numba.njit(cache=True)

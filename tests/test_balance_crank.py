@@ -1,0 +1,29 @@
+"""Balance's commanded crank, read as the runtime guard reads it (host/safety/accel.py guard_readings, evals/scenarios.py metrics),
+stays within a plan's room A_PLAN in every named case (#424); unbound, it does not."""
+
+import pytest
+
+from control.balancer import Balancer
+from evals.scenarios import NAMED, run
+from host.safety.accel import A_PLAN
+from plant.ballbody import pivot
+
+CASES = NAMED
+
+
+@pytest.mark.parametrize("name", sorted(CASES))
+def test_the_crank_stays_within_a_plans_room(name):
+    m, _ = run(CASES[name], "golf", seed=1)
+    assert m["crank_a_over"] == 0 and m["crank_a_peak"] <= A_PLAN, m
+    assert not m["lost"]
+
+
+class _Unbound(Balancer):
+    def bound(self, ik, base, budget: float, v_max: float) -> None:  # the mutant: the law held to the ball alone (as before #424)
+        pass
+
+
+def test_unbound_the_law_breaks_the_cap():
+    """The test above can fail: the same law without the crank's bound reads far over the cap with the ball at rest."""
+    m, _ = run(NAMED["level"], "golf", seed=1, duration=1.0, policy=lambda ball, p, ctl: _Unbound(ball.k, pivot(p), ctl))
+    assert m["crank_a_peak"] > 3 * A_PLAN

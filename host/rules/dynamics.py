@@ -46,7 +46,7 @@ from kin.crank import CrankIK, euler_rates, pose_rotation
 from host.rules.planning import ReachBoundary  # (the one definition: host/rules/planning.py, the planner's and the platform model's)
 from hw.params import drive
 from plant.plant import ASSETS
-from hw.servo import F5_RPM_MAX, MACHINE_VDC, load, rpm_cap, with_vdc
+from hw.servo import F5_RPM_MAX, MACHINE_VDC, RPM, load, rpm_cap, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig JSON)
 ITERS = 20  # Gauss–Newton steps from one start
@@ -234,6 +234,12 @@ class Dynamics:
             out["h"] = T.T @ (d.qfrc_bias - g_tree + Mt @ acc)
             d.qvel[:] = 0
         return out
+
+    @property
+    def crank_speed_max(self) -> float:
+        """deg/s: the crank's speed ceiling, the motor's cap (rpm_max) through the gear: what scripts are slowed to (host/rules/scriptmath.py
+        speed) and what Balance's tilt rate must stay under (control/feasible.py)."""
+        return float(np.degrees(self.rpm_max * RPM / self.drive["ratio"]))
 
     def stiffness(self) -> float:
         """Crank N·m/rad of a holding drive: at rest the fitted cascade

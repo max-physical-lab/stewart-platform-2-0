@@ -1,8 +1,8 @@
 """The Balance law's crank-feasible limits (#424): how fast its tilt may change so the commanded crank stays within the guard's cap.
 
-The law's state a (2,, mm/s²: the ball's acceleration the tilt gives, control/balancer.py) is a pose (control/ctlkernel.py
-tilt_pose about the pivot c, plus the base the mode balances about) and, through the host's own IK (its legs: the identified ones
-on the real machine, host/session/host.py use_ik), crank angles q(a). Per leg i, with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
+The law's state a (2-vector, mm/s²: the ball's acceleration the tilt gives, control/balancer.py) is a pose (control/ctlkernel.py
+tilt_pose about the pivot c, plus the base the mode balances about) and, through the host's own IK (Host.ik: the identified legs'
+geometry on the real machine, host/session/host.py use_ik; a backlash is the trim's, not the IK's), crank angles q(a). Per leg i, with w = ȧ (the law's input) and J_i = ∂q_i/∂a,
 H_i = ∂²q_i/∂a²,
     q̇_i = J_i·w,    q̈_i = J_i·ẇ + wᵀ·H_i·w.
 The law holds |w| ≤ w_cap and |ẇ| ≤ dw (2-norms, control/ctlkernel.py step; ẇ as the guard reads it, its step's Δw over the guard's
@@ -11,7 +11,8 @@ Over the law's whole cone (|a| ≤ a_cap) that is
     dw_crank = (A − H·w_cap²) / J,    J = max_i,a ‖J_i‖,  H = max_i,a ‖H_i‖₂,
 A the room a plan has (host/safety/accel.py A_PLAN: the cap less the trim's share).
 
-Sampled, not certified: J_i and H_i on a polar grid of a (RINGS × SPOKES, by central differences of the IK), each maximum raised by
+Sampled, not certified: J_i and H_i on a polar grid of a (RINGS × SPOKES, by central differences of the IK; the outer ring 2h inside
+the cap, where tilt_pose's clamp leaves the stencil whole), each maximum raised by
 the largest relative change of that quantity between neighbouring grid points (`margin`): how much a maximum between samples can
 exceed the sampled one when nothing varies faster than within a cell (the IK is smooth away from a singularity, and Balance's cone
 is certified inside the motion space, control/envelope.py). The runtime guard (AccelGuard) still reads every tick.
@@ -51,13 +52,10 @@ def crank_limits(ik, base, c, k: float, tilt_max: float, w_cap: float, budget: f
     a_cap = G_MM / (1 + k) * math.sin(math.radians(tilt_max))
     h = H_REL * a_cap
     pose = np.empty(6)
-    home, ok = ik.reach(base)
-    if not ok.all():
-        raise ValueError("crank_limits: the base pose does not close")
 
     def q(ax: float, ay: float) -> np.ndarray:
         tilt_pose(ax, ay, k, tilt_max, c, pose)
-        out, ok = ik.reach(base + pose, home)
+        out, ok = ik.reach(base + pose)  # (each leg on its pose-0 branch, as the host's IK)
         if not ok.all():
             raise ValueError(f"crank_limits: the law's pose at a = ({ax:.1f}, {ay:.1f}) mm/s² does not close")
         return np.degrees(out)
