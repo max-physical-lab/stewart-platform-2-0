@@ -23,6 +23,21 @@ def _env(tmp, uv, curl):
     return {**shims(tmp, ifconfig=UP, uv=uv, curl=curl, gh="exit 1"), "SP2_STATE_DIR": str(state), "CRASH_REPO": "none/none"}
 
 
+def _wait_hub_running(tmp, p, deadline_s=60.0):
+    """Block until the wrapper's child is running: <state>/crashes/sim.run holds `pid=` for the child and, once it runs, `pid=` for its own child (the
+    shim's `sleep`, which the wedged shim starts after `trap '' TERM`). A TERM sent earlier (a fixed sleep, #447) lands before the wrapper's trap or the
+    shim's, on a loaded machine, and the stop is then 143 or -15, not the KILL (137) these tests assert."""
+    run = tmp / "state" / "crashes" / "sim.run"
+    end = time.monotonic() + deadline_s
+    while time.monotonic() < end:
+        if p.poll() is not None:
+            raise AssertionError(f"the wrapper ended before its hub ran (status {p.returncode}): {p.stderr.read()}")
+        if run.exists() and run.read_text().count("pid=") >= 2:
+            return
+        time.sleep(0.05)
+    raise AssertionError(f"the wrapper's hub was not running after {deadline_s} s: {run.read_text() if run.exists() else 'no run file'}")
+
+
 def test_a_hub_that_stops_answering_is_killed_and_filed_as_a_crash(tmp_path):
     t0 = time.monotonic()
     r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, ANSWERS_ONCE), capture_output=True, text=True, timeout=40)
@@ -46,7 +61,7 @@ def test_launchds_stop_ends_a_hub_that_cannot_take_term(tmp_path):
     p = subprocess.Popen(
         ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
-    time.sleep(2)
+    _wait_hub_running(tmp_path, p)
     t0 = time.monotonic()
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137 and time.monotonic() - t0 < 10  # (KILLed after the grace: 128 + 9)
@@ -57,7 +72,7 @@ def test_a_kill_after_the_grace_is_filed_and_a_bad_knob_is_refused(tmp_path):
     p = subprocess.Popen(
         ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
     )
-    time.sleep(2)
+    _wait_hub_running(tmp_path, p)
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137
     assert (tmp_path / "state" / "crashes" / "sim.crashes").exists()  # (a hub that needed KILL is a wedge: counted, filed)
