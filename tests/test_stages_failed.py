@@ -86,7 +86,7 @@ def test_the_chain_count_survives_the_relaunch_so_max_resumes_stops_a_resume_loo
     )
     relaunched, booting = [], []
 
-    def child(argv, _cwd, _name):  # the relaunched `stages.py run` writes its record after its python starts: after the parent's own write
+    def child(argv, _cwd, _name, _keep=None):  # the relaunched `stages.py run` writes its record after its python starts: after the parent's own write
         rid, resume_of = argv[argv.index("--record-id") + 1], argv[argv.index("--resume-of") + 1]
         relaunched.append(rid)
         booting.append(

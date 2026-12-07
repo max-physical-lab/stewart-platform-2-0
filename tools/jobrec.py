@@ -25,6 +25,7 @@ ROOT = TOOLS.parent
 LIVE = ("running", "queued")  # a record whose run has not ended
 STALE_RC = 65  # EX_DATAERR: a record whose checkout or pipeline moved on; nothing is run
 MAX_RESUMES = 3  # a chain of resumes that keeps dying (an OOM or a power cut at every login) stops here: the record says failed
+KEEP_ENV = ("UV_PROJECT_ENVIRONMENT", "UV_FROZEN", "UV_NO_SYNC")  # the project's python the run had (felix-run.sh keys a venv for a worktree that has none): a relaunch gets it back (#464)
 SHED_ENV = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS")  # not inherited by a relaunch
 
 
@@ -120,15 +121,18 @@ def start(
     state: str = "running",
     note: str | None = None,
     pid: int | None = None,
+    env: dict | None = None,
 ) -> dict:
     """The record of a run beginning (`pid`: the runner, by default this process; a resume's queued record names the process it
-    relaunched). Written at once, so a run that dies before its first stage still leaves a record. `argv` reruns it from the start."""
+    relaunched). Written at once, so a run that dies before its first stage still leaves a record. `argv` reruns it from the start. `env`: the
+    project-python variables (KEEP_ENV) of the run, by default this process's: `resume` relaunches with them."""
     pid = pid or os.getpid()
     rec = {
         "id": rid or make_id(name, sha),
         "name": name,
         "sha": sha,
         "cwd": str(cwd),
+        "env": env if env is not None else {k: os.environ[k] for k in KEEP_ENV if k in os.environ},
         "status": str(status),
         "argv": argv + tail(name),
         "lane": lane,
@@ -247,23 +251,24 @@ def resume(pipelines: dict, dry: bool) -> int:
         if dry:
             _say(rec, f"would resume {how} as {rid}")
             continue
-        proc = spawn(argv, cwd, name)
+        proc = spawn(argv, cwd, name, rec.get("env") or {})
         stages = [dict(s) for s in rec["stages"][: k - 1]] + [
             {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k
         ]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
-        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"], state="queued", pid=proc.pid)
+        start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"], state="queued", pid=proc.pid, env=rec.get("env") or {})
         rec.update(state="resumed", resumed_by=rid)
         save(rec)
         _say(rec, f"resumed {how} as {rid} (pid {proc.pid})")
     return 0
 
 
-def spawn(argv: list[str], cwd: Path, name: str) -> subprocess.Popen:
-    """Relaunch detached (its own session): its own output goes to logs/resume-NAME-<time>.log; the stages write their own logs."""
+def spawn(argv: list[str], cwd: Path, name: str, keep: dict | None = None) -> subprocess.Popen:
+    """Relaunch detached (its own session): its own output goes to logs/resume-NAME-<time>.log; the stages write their own logs. `keep`: the
+    record's project-python variables (KEEP_ENV): the launchd job that resumes has none, and a worktree without a .venv has no python without them."""
     logs = paths.logs_dir()
     logs.mkdir(parents=True, exist_ok=True)
-    env = {k: v for k, v in os.environ.items() if k not in SHED_ENV}
+    env = {k: v for k, v in os.environ.items() if k not in SHED_ENV} | {k: v for k, v in (keep or {}).items() if k in KEEP_ENV}
     with open(logs / f"resume-{name}-{time.strftime('%Y%m%d-%H%M%S')}.log", "ab") as fh:
         return subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT, start_new_session=True)
 

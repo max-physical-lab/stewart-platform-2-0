@@ -23,6 +23,8 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決：現在放不放得進�
 
 **永遠放不進的請求不排隊**：可用記憶體 + 所有在跑 lane 工作的**計費** GB（`charged`，不是 RSS）仍 < n/2 GB + 下限，就連 lane 清空也放不進（只有 lane 外的記憶體釋放才可能）；這個狀態**連續** `SP2_LANE_NEVER_S`（預設 60）秒就 **exit 76**（刻意不用 75：它在 lockf 下是「槽被佔」），訊息給數字與可放得下的最大請求；等的期間先印一次 `WARNING`，外部壓力在界限內解除就照常放行（`tools/lane-mem.sh` `never_gate`）。`SP2_LANE_NEVER_S=0` 立即失敗。`lane.sh --room` 的 `fit` 多一值 **2**（= 此機永遠放不進，score = 還差的 GB）；`tools/run.sh` 把 fit 2 當「去對面」。
 
+**lane 的退出碼 76／77／78**：76 ＝ 永遠放不進（上）；77 ＝ 磁碟低於 `SP2_LANE_DISK_FLOOR_GB`；**78 ＝ 專案 python 不能 `import hwc.ops`**（`UV_PROJECT_ENVIRONMENT` 或 checkout 的 `.venv` 缺／壞：lane 在排隊前拒絕並說「先 `uv sync`」，不會裸跑丟掉 stages 紀錄；`SP2_NO_STAGES=1` 是明說的出口）。續跑（`stages.py resume`）把原 run 的 `UV_PROJECT_ENVIRONMENT`／`UV_FROZEN`／`UV_NO_SYNC` 存在 `state/jobs` 紀錄的 `env`，relaunch 時還給它（felix-run 的 worktree 沒有 `.venv`，#464）。
+
 **讀不到行程表**（`ps` 失敗）：有登記的工作時，lane 無法計數它們，所以**不放行**任何新工作（不盲目放行）。等待者等 `SP2_LANE_PS_WAIT_S`（預設 60）s，逾時 **exit 75**（忙碌，同 `run.sh` 的忙碌拒絕），訊息列出登記的 pid；等待期間每分鐘重印一次通知。`lane.sh --room` 對應 **fit 3**（score 99，行程表讀不到＝無法判斷），`tools/run.sh` 把它說成「process list unreadable」並排在最後。沒有登記工作時 ps 失敗不影響放行判斷。
 
 **讀數與 `--room`**：`lane.sh --room [-m GB] <n>`（`lane-mem.sh` 的 `room_report`）用准入同一組讀數——`scan`（空槽 − 舊 lane − 超出宣告的槽）、隊首的需求（`ahead`）、`memok`（可用 − unreal − n/2 ≥ 下限、沒在換頁）——只出一行 `room <fit> <score> <p> <GB> <n> <N> <spare> <queued> <unreal> <avail> <swapping>`，不啟動任何東西、不拿鎖。`score`＝放不下時還差的 GB（槽數缺與記憶體缺取大，至少 0.1；放得下為 0；fit 3 為 99）。`fit` 0 還沒放得下、1 放得下、2 此機永遠放不進、3 行程表讀不到；這一行永遠是 12 個欄位（`nv_gap` 在每條路徑都有值）。`scan` 兩次取大（別的等待者探測鎖的瞬間會讀成被佔）。

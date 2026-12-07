@@ -55,9 +55,9 @@ def _checkout(tmp: Path, cmds: list[str]) -> Path:
     return ck
 
 
-def _env(state: Path) -> dict:
-    drop = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS", "SP2_ALLOW_DUP")
-    return {**{k: v for k, v in os.environ.items() if k not in drop}, "SP2_STATE_DIR": str(state)}
+def _env(state: Path, **extra: str) -> dict:
+    drop = ("SP2_STAGED", "SP2_LANE_REQUEST", "SP2_LANE_GRANT", "SP2_LANE_HELD", "SP2_WORKERS", "SP2_ALLOW_DUP", "UV_PROJECT_ENVIRONMENT")
+    return {**{k: v for k, v in os.environ.items() if k not in drop}, "SP2_STATE_DIR": str(state), **extra}
 
 
 def _records(state: Path, name: str = "fake") -> list[dict]:
@@ -73,15 +73,15 @@ def _wait(pred, what: str, timeout: float = 60.0):
         time.sleep(0.1)
 
 
-def _killed_in_stage_2(tmp: Path):
+def _killed_in_stage_2(tmp: Path, **env: str):
     """A runner SIGKILLed while its stage 2 waits for GO: the stage's group outlives it (as after a power cut, nothing else runs).
     Returns (checkout, state dir, the record of the killed run's id)."""
     ran, go = tmp / "ran", tmp / "GO"
     ran.mkdir()
     wait = f"i=0; until [ -e {go} ]; do i=$((i+1)); [ $i -lt {WAIT_TICKS} ] || exit 3; sleep 0.1; done"
-    cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f"echo x >> {ran}/3"]
+    cmds = [f"echo x >> {ran}/1", f"{wait}; echo x >> {ran}/2", f'echo x >> {ran}/3; printf %s "${{UV_PROJECT_ENVIRONMENT:-none}}" > {ran}/venv']
     ck, state = _checkout(tmp, cmds), tmp / "state"
-    runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    runner = subprocess.Popen([sys.executable, "tools/stages.py", "run", "fake"], cwd=ck, env=_env(state, **env), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     status = ck / "design" / "out" / "stages" / "fake" / "status.json"
 
     def in_stage_2():
@@ -128,6 +128,19 @@ def test_a_killed_run_is_resumed_from_its_stage_and_its_finished_stages_are_kept
     out = subprocess.run([sys.executable, "tools/stages.py", "jobs", "--json"], cwd=ck, env=_env(state), capture_output=True, text=True)
     rows = json.loads(out.stdout)
     assert [r["state"] for r in rows if r["name"] == "fake"] == ["resumed", "done"]
+
+
+def test_a_resumed_run_keeps_the_project_python_the_run_had(tmp_path):
+    """#464: a felix-run worktree has no .venv; its job got the keyed venv through UV_PROJECT_ENVIRONMENT, which the launchd job that resumes
+    after a reboot does not have. The record carries it and the relaunch (and a run resumed from that one) gets it back."""
+    venv = str(tmp_path / "keyed-venv")
+    ck, state, old, go, ran = _killed_in_stage_2(tmp_path, UV_PROJECT_ENVIRONMENT=venv)
+    assert old["env"] == {"UV_PROJECT_ENVIRONMENT": venv} and not (ck / ".venv").exists()
+    go.touch()
+    assert _resume(ck, state).returncode == 0  # (_env drops UV_PROJECT_ENVIRONMENT: the resuming job has none)
+    new = _finished_resume(state, old["id"])
+    assert new["state"] == "done" and new["env"] == {"UV_PROJECT_ENVIRONMENT": venv}
+    assert (ran / "venv").read_text() == venv
 
 
 def test_a_runner_whose_pid_is_alive_but_whose_boot_changed_is_resumed(tmp_path):
