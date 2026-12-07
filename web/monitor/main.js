@@ -19,15 +19,20 @@ const status = document.getElementById('status');
 // link: this page's socket (opening, open, lost); state, why, source: the relay's last `monitor` message
 let feed = { on: readOn(), link: 'opening', state: 'connecting', why: null, source: null };
 let hello = null, words = null, frame = null, at = 0, ws = null, rate = 0, count = 0, countAt = performance.now();
-let drawn = null, dirty = true, retry = null, painted = 0;
+let drawn = null, dirty = true, retry = null, painted = 0, raf = 0, slow = 0;
 const SLOW_MS = 250; // a stalled feed's age is repainted this often, not every animation frame
+
+// Nothing is drawn, and no animation frame is asked for, until something changed: a message, the toggle, a socket's state (changed),
+// or a frame held whose age moves on (the slow timer). Off, or on with no frame, the page is idle.
+const wake = () => { raf ||= requestAnimationFrame(tick); };
+const changed = () => { dirty = true; wake(); };
 
 function connect() {
   clearTimeout(retry);
   if (!feed.on || ws) return;
   const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/monitor`);
   ws = sock;
-  sock.onopen = () => { feed = { ...feed, link: 'open' }; dirty = true; };
+  sock.onopen = () => { feed = { ...feed, link: 'open' }; changed(); };
   sock.onmessage = (e) => {
     if (ws !== sock) return;
     let m;
@@ -37,14 +42,14 @@ function connect() {
       if (m.state !== 'up') { hello = null; frame = null; } // the real hub lost: nothing of it is shown as if current
     } else if (m.type === 'hello') { hello = m; words = m.boardStates ?? words; }
     else if (m.type === 'frame') { frame = m; at = performance.now(); count++; }
-    dirty = true;
+    changed();
   };
   sock.onclose = () => {
     if (ws !== sock) return; // a socket this page already let go (the toggle)
     ws = null;
     feed = { ...feed, link: 'lost', state: 'connecting', why: null };
     hello = null; frame = null;
-    dirty = true;
+    changed();
     retry = setTimeout(connect, 2000);
   };
 }
@@ -54,7 +59,7 @@ function setOn(on) {
   writeOn(on);
   if (on) connect();
   else { clearTimeout(retry); const s = ws; ws = null; s?.close(); hello = null; frame = null; }
-  dirty = true;
+  changed();
 }
 toggle.addEventListener('click', () => setOn(!feed.on));
 
@@ -68,25 +73,30 @@ function paintFeedLine(v) {
     : `Live from ${where} · ${rate.toFixed(0)} frames/s`;
 }
 
-function tick(now) {
-  if (now - countAt >= 1000) { rate = (count * 1000) / (now - countAt); count = 0; countAt = now; dirty = true; }
-  const age = frame ? (now - at) / 1000 : Infinity;
-  if (dirty || (frame && age > 1 && now - painted > SLOW_MS)) {
-    dirty = false;
-    painted = now;
-    const v = monitorView({ feed, hello, frame, age, words });
-    page.paint(v, words);
-    paintFeedLine(v);
-    document.body.dataset.feed = v.feed?.state ?? 'live'; // (web/look/monitor.css dims what is not now by it)
-    if (drawn && frame?.q?.length === 36 && feed.on) {
-      const joints = [0, 1, 2, 3, 4, 5].map((i) => frame.q.slice(i * 6, i * 6 + 6));
-      drawn.place(frame.base.pose, joints);
-    }
+function paint(now, age) {
+  dirty = false;
+  painted = now;
+  const v = monitorView({ feed, hello, frame, age, words });
+  page.paint(v, words);
+  paintFeedLine(v);
+  document.body.dataset.feed = v.feed?.state ?? 'live'; // (web/look/monitor.css dims what is not now by it)
+  if (drawn && frame?.q?.length === 36 && feed.on) {
+    const joints = [0, 1, 2, 3, 4, 5].map((i) => frame.q.slice(i * 6, i * 6 + 6));
+    drawn.place(frame.base.pose, joints);
   }
-  requestAnimationFrame(tick);
 }
 
-boot(document.getElementById('view'), status, { coalesce: true }).then((ctx) => { drawn = ctx.kin; dirty = true; status.textContent = ''; })
+function tick(now) {
+  raf = 0;
+  if (now - countAt >= 1000) { rate = (count * 1000) / (now - countAt); count = 0; countAt = now; dirty = true; }
+  const age = frame ? (now - at) / 1000 : Infinity;
+  if (dirty || (frame && age > 1 && now - painted > SLOW_MS)) paint(now, age);
+  // a held frame's age keeps moving (stale after STALE_S): look again at the slow cadence, not every animation frame
+  if (frame) slow ||= setTimeout(() => { slow = 0; wake(); }, SLOW_MS);
+}
+
+boot(document.getElementById('view'), status, { coalesce: true })
+  .then((ctx) => { drawn = ctx.kin; status.textContent = ''; changed(); })
   .catch((e) => { status.textContent = `3D view: ${e.message}`; });
 if (feed.on) connect();
-requestAnimationFrame(tick);
+wake();
