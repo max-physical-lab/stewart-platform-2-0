@@ -19,7 +19,7 @@ test('a hub says whether it runs, whose tab it is, and an emulator behind the re
 });
 
 test('only a running hub other than this tab is a link', () => {
-  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0 });
+  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, here: { port: () => 8730, served: (h) => h.port === 8730, origin: () => '' } });
   s.paint(DOC);
   const [sim, real] = s.root.children;
   assert.equal(sim.getAttribute('href'), null);
@@ -37,7 +37,7 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   assert.equal(inPage(real, null), false, 'a page no hub served (the dev server) loads the hub\'s page');
   let port = 8730;
   const moved = [];
-  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, here: { port: () => port },
+  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, here: { port: () => port, served: (h) => h.port === 8730, origin: () => '' },
     onSwitch: (h) => { moved.push(h.name); port = h.port; } });
   s.paint({ hubs: [sim, real] });
   const [a, b] = s.root.children;
@@ -55,4 +55,37 @@ test('a press on a machine of the page\'s build moves the line, not the page; an
   assert.equal(press(a), true, 'back to the page\'s own hub: its build');
   assert.deepEqual(moved, ['real', 'sim']);
   assert.match(b.title, /^open REAL/, 'a hub of another build loads its page, and says so');
+});
+
+// #409: the page's hub served the page; the line (and so the switcher's poll) may be on its sibling
+test('once the line is on the sibling, the page\'s own hub is the row it was served from (its build as first seen), not the answering hub\'s `self`', () => {
+  let origin = '';
+  const doc = (self, sim = {}, real = {}) => ({ hubs: [{ name: 'sim', port: 8730, url: 'http://h:8730/control.html', up: true, kind: 'sim', sha: 'a', ...sim, self: self === 'sim' },
+    { name: 'real', port: 8731, url: 'http://h:8731/control.html', up: true, kind: 'real', sha: 'a', ...real, self: self === 'real' }] });
+  let port = 8730;
+  const moved = [];
+  const s = hubSwitch({ get: () => new Promise(() => {}), every: () => 0, here: { port: () => port, served: (h) => h.port === 8730, origin: () => origin },
+    onSwitch: (h) => { port = h.port; origin = `http://h:${h.port}`; moved.push(h.name); } });
+  s.paint(doc('sim'));
+  const [a, b] = s.root.children;
+  b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })); // the line moves to REAL
+  assert.deepEqual(moved, ['real']);
+  s.paint(doc('real', { up: false, sha: undefined })); // the page's hub (a SIM deploy) is down; REAL answers, and its `self` is REAL's
+  assert.equal(b.getAttribute('aria-current'), 'page');
+  assert.equal(a.dataset.tone, 'down');
+  s.paint(doc('real')); // back up, same build
+  assert.match(a.title, /^switch this tab to SIM/, 'its link moves the line: the page\'s build was kept while it was away');
+  s.paint(doc('real', {}, { sha: 'b' })); // REAL redeployed: the doc's own row is not the page's build
+  assert.match(a.title, /^switch this tab to SIM/, 'the page is still the build it was served by');
+  assert.match(b.title, /^REAL: this tab/);
+  s.paint(doc('real', { sha: 'b' })); // the page's hub redeployed: the tab still runs the old build
+  assert.match(a.title, /^open SIM/, 'a hub of another build loads its page');
+});
+
+test('by default the switcher fetches /api/hubs from the hub the line is on', async () => {
+  const asked = [];
+  globalThis.fetch = (u) => { asked.push(u); return Promise.resolve({ json: () => Promise.resolve({ hubs: [] }) }); };
+  hubSwitch({ every: () => 0, here: { port: () => 8731, served: () => false, origin: () => 'http://h:8731' } });
+  hubSwitch({ every: () => 0, here: { port: () => 8730, served: () => false, origin: () => '' } });
+  assert.deepEqual(asked, ['http://h:8731/api/hubs', '/api/hubs']);
 });

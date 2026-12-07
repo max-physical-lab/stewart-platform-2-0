@@ -14,6 +14,8 @@ const at = () => (away() ? `${location.hostname}:${state.port}` : location.host)
 
 export const hubTarget = {
   port: () => (away() ? state.port : own()),
+  /** whether /api/hubs row `h` is the hub that served this page (its host:port is the page's own) */
+  served: (h) => new URL(h.url).host === location.host,
   /** the origin to prefix a per-machine path with: '' on the page's own hub (a relative URL) */
   origin: () => (away() ? `${location.protocol}//${at()}` : ''),
   wsUrl: (query = '') => `${location.protocol === 'https:' ? 'wss' : 'ws'}://${at()}/ws${query}`,
