@@ -353,7 +353,22 @@ class Plant:
         k, dg = 1, self._drag  # plant/hit.py, as the kernel: the contact spring, sub-steps, the air
         if dg:
             B, HB, fb = *self.world.consts, self._fb
-            k = hit.before(hits, d.qpos, d.qvel, d.xpos, d.xmat, self.m.geom_solref, self.m.geom_contype, self.m.body_contype, B, HB, *self.world.px, self._dt, self.push, fb)
+            k = hit.before(
+                hits,
+                d.qpos,
+                d.qvel,
+                d.xpos,
+                d.xmat,
+                self.m.geom_solref,
+                self.m.geom_contype,
+                self.m.body_contype,
+                B,
+                HB,
+                *self.world.px,
+                self._dt,
+                self.push,
+                fb,
+            )
             d.xfrc_applied[dg.body, :3] = fb[:3]
         d.qfrc_applied[:], d.xfrc_applied[self._plate], x = 0, 0.0, self.ext
         if total(self.s, x.X, x.T, d.xmat[self._plate], self.wrench, self.m.opt.gravity, x.E, self._dt):  # the world's loads

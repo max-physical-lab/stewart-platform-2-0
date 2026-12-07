@@ -34,5 +34,3 @@ def lash(doc: dict) -> np.ndarray | None:
 
 def accepted(doc: dict) -> bool:
     return bool(doc.get(FIT, {}).get("accepted"))
-
-

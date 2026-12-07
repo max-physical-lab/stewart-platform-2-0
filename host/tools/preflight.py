@@ -21,6 +21,7 @@ from host.served.realsensor import check_spec as check_camera
 def check(spec, camera: str = "none") -> dict:
     """{"ok", "problems": [str], "facts": {...}}: ok when there is no problem."""
     from host.session import machsel  # (imports the served machine: only the real check needs it)
+
     problems: list[str] = []
     facts: dict = {"machine": str(spec), "state_dir": str(paths.state_dir())}
     module = "host.served.reallive"
@@ -45,6 +46,7 @@ def check(spec, camera: str = "none") -> dict:
         problems.append(f"{paths.rig_json()} does not read ({e}): run `npm run assets`")
     try:
         from source import assetsfresh  # lazy: importing source installs its recorder
+
         stale = assetsfresh.refusals()
     except Exception as e:  # noqa: BLE001 a check that crashes is a problem line, not a pass
         stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]

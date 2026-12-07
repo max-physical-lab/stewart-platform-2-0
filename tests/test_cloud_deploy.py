@@ -132,7 +132,10 @@ def test_spend_guard_is_a_budget_action_on_the_existing_budget():
     """Two budget actions on the stack's own credit budget: ACTUAL at the guard threshold, FORECASTED at 100 %. Both attach the spend-guard policy."""
     t = _template()
     assert "BudgetName: mpl-credit-guard" in _resource(t, "CreditBudget")
-    for name, notification, threshold in (("SpendGuardActionActual", "ACTUAL", "!Ref GuardThresholdPercent"), ("SpendGuardActionForecast", "FORECASTED", "100")):
+    for name, notification, threshold in (
+        ("SpendGuardActionActual", "ACTUAL", "!Ref GuardThresholdPercent"),
+        ("SpendGuardActionForecast", "FORECASTED", "100"),
+    ):
         action = _resource(t, name)
         assert "Type: AWS::Budgets::BudgetsAction" in action, name
         assert "BudgetName: !Ref CreditBudget" in action, name

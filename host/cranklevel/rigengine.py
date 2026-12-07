@@ -41,9 +41,11 @@ from host.cranklevel.stopstate import Tail  # a Stop's or a release's I/O, run a
 
 class Engine:
     stream_rad: StreamFilter | None = None  # the stream: the one stream filter (host/rules/setpoint.py) on the crank rig's budget (host/rules/streamparts.py)
-    settle_error: str | None = None  # why the last Stop's trim zero was not saved (calwrites.settle_trim); None: it was, or there was no trim
+    settle_error: str | None = None  # why the last Stop's trim zero was not saved (trimsettle.settle_trim); None: it was, or there was no trim
     tails: TailRunner | None = None  # the stop worker of a tick's Stop I/O (set by __init__; None: such an engine built outside __init__ runs it inline) (#269)
-    release_pending = False  # a release's G474 call and its log are not out yet (stopstate.release_state): the tick sends reads, no command; Enable waits (#274)
+    release_pending = (
+        False  # a release's G474 call and its log are not out yet (stopstate.release_state): the tick sends reads, no command; Enable waits (#274)
+    )
 
     def __init__(self, session, runs_dir: str, machine: str = "", link_log: str = "", persist_zero=None, make_run=None, settle=None):
         """`machine`: the spec's text (`emu`, `real:<dev>`), written in every run's header so a table of runs says where each was made.
@@ -247,11 +249,11 @@ class Engine:
         if self.on_install is not None:
             self.on_install(epoch)
 
-    settle = None  # the trim's Stop writer, injected by the hub (realbuild: calwrites.settle_trim)
+    settle = None  # the trim's Stop writer, injected by the hub (realbuild: trimsettle.settle_trim)
 
     def settle_trim(self):
         """A Stop (the caller holds the lock): the zero the machine applied, before the drop. Returns the settle to save once the lock is
-        released (`Settle.save`, calwrites.settle_trim), or None when no trim ramp was under way. Never raises: a zero that could not be saved
+        released (`Settle.save`, trimsettle.settle_trim), or None when no trim ramp was under way. Never raises: a zero that could not be saved
         is in `settle_error`, and `settle_refusal` says so once the Stop is done."""
         return self.settle(self) if self.settle is not None else None
 
@@ -368,7 +370,17 @@ class Engine:
     def _record_tick(self, t: float, st, r, c, run, th_cmd) -> None:
         """A tick that stayed within its limits: the run's file takes it, and a run ends `done` at its last tick."""
         if run and run.recording:
-            run.tick(t, th_cmd, self.theta(r), c_deg=c.tolist(), r_deg=r.tolist(), state=st.state, drives=list(st.drives), fault=st.fault, g474_t=[None if x != x else x for x in st.t.tolist()])
+            run.tick(
+                t,
+                th_cmd,
+                self.theta(r),
+                c_deg=c.tolist(),
+                r_deg=r.tolist(),
+                state=st.state,
+                drives=list(st.drives),
+                fault=st.fault,
+                g474_t=[None if x != x else x for x in st.t.tolist()],
+            )
         if run and run.active and run.prog >= run.dur:
             self.run_end("done")
 

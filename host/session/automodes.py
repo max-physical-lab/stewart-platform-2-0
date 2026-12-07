@@ -17,8 +17,9 @@ def build(ctx: ModeContext, mode: str, plan):
     if ctx.warm is not None:  # the camera's sightline model (plant/visual.py), compiled now, not on the first sighting
         ctx.warm()
     b = ctx.ball
-    return Balance(Balancer(b.k, ctx.pivot, ctx.spec), b.k, b.radius_mm, ctx.camera, kf=ctx.kf, lag=ctx.lag,
-                   log=False, base=ctx.home, approach=(plan, ctx.next_tick()))
+    return Balance(
+        Balancer(b.k, ctx.pivot, ctx.spec), b.k, b.radius_mm, ctx.camera, kf=ctx.kf, lag=ctx.lag, log=False, base=ctx.home, approach=(plan, ctx.next_tick())
+    )
 
 
 def rebase(mode: Balance, t0: float) -> None:

@@ -32,9 +32,11 @@ world ─A→ crank ─Rc→ crank_yoke ─R1→ rod ─Rr→ rod_yoke ─R2→ 
 | 相機 | `eye` = rig.json 的 `camera`（位置、xyaxes、fovy = `fov_v_deg`），offscreen buffer 1280×960。跟 `twin.eye()` 一樣是針孔模型，不畫壓克力折射 |
 
 ```python
-m = mujoco.MjModel.from_xml_path("web/assets/stewart.xml"); d = mujoco.MjData(m)
-d.ctrl[:] = np.radians(crank_deg)            # Platform(rig).solve(pose).crank_deg（space/tracked_platform.py）
-for _ in range(6000): mujoco.mj_step(m, d)   # 3 s
+m = mujoco.MjModel.from_xml_path("web/assets/stewart.xml")
+d = mujoco.MjData(m)
+d.ctrl[:] = np.radians(crank_deg)  # Platform(rig).solve(pose).crank_deg（space/tracked_platform.py）
+for _ in range(6000):
+    mujoco.mj_step(m, d)  # 3 s
 ```
 
 ## 驗證（2026-10-17 CAD）

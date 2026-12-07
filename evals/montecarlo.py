@@ -93,12 +93,15 @@ def result(n: int, seed: int, ctl: str, kf: str, trials: list[dict], belief: str
     for kind in KINDS:
         ts = [t for t in trials if t["case"]["kind"] == kind]
         st = [t["settle"] for t in ok if t["case"]["kind"] == kind]
-        summary[kind] = {"n": len(ts), "ok": len(st), "lost": sum(t["lost"] for t in ts),
-                         "settle_median": float(np.median(st)) if st else None,
-                         "settle_p90": float(np.percentile(st, 90)) if st else None}
+        summary[kind] = {
+            "n": len(ts),
+            "ok": len(st),
+            "lost": sum(t["lost"] for t in ts),
+            "settle_median": float(np.median(st)) if st else None,
+            "settle_p90": float(np.percentile(st, 90)) if st else None,
+        }
         s = summary[kind]
-        print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  "
-              f"median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
+        print(f"{kind:7} {s['ok']:3}/{s['n']:3} settle  lost {s['lost']}  median {_f(s['settle_median'])} s  p90 {_f(s['settle_p90'])} s")
     return {"n": n, "seed": seed, "ctl": ctl, "kf": kf, "belief": belief, "opts": opts or {}, "summary": summary, "trials": trials}
 
 
@@ -122,13 +125,16 @@ def main() -> None:
     jobs = shard.take([(i, *draw(rng, args.latency, args.noise, args.level)) for i in range(args.n)], args.shard)  # all drawn first: k shards = the whole run
     with procpool.pool(args.j or workers(), initializer=_init, initargs=(args.ctl, args.kf, args.belief, args.perturb)) as ex:  # space/cores.py
         trials = list(ex.map(trial, jobs))
-    res = result(args.n, args.seed, args.ctl, args.kf, trials, args.belief, {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise})
+    res = result(
+        args.n, args.seed, args.ctl, args.kf, trials, args.belief, {"perturb": args.perturb, "level": args.level, "latency": args.latency, "noise": args.noise}
+    )
     if args.shard:  # shard: trials only
         (args.out / shard.name("montecarlo", args.shard)).write_text(json.dumps({**res, "shard": list(args.shard)}))
         print(f"shard {args.shard[0]}/{args.shard[1]}: {len(trials)} trials -> {args.out}")
         return
     (args.out / "montecarlo.json").write_text(json.dumps(res))
     from evals.plots import montecarlo_figure  # lazy: defers matplotlib
+
     montecarlo_figure(res, args.out)
     print(f"{sum(s['ok'] for s in res['summary'].values())}/{args.n} succeed -> {args.out}")
 

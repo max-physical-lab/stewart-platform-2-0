@@ -48,14 +48,12 @@ def cylinder_axes(solid: Solid, min_area: float = 1.0) -> list[dict]:
         a = _canon(_vec(ax.direction))
         foot = _foot(_vec(ax.position), a)
         for g in groups:
-            if np.linalg.norm(np.cross(g["dir"], a)) < PARALLEL_TOL and \
-               np.linalg.norm(g["foot"] - foot) < COAXIAL_TOL:
+            if np.linalg.norm(np.cross(g["dir"], a)) < PARALLEL_TOL and np.linalg.norm(g["foot"] - foot) < COAXIAL_TOL:
                 g["area"] += f.area
                 g["radii"].add(round(r, 3))
                 break
         else:
-            groups.append({"dir": a, "foot": foot, "area": f.area,
-                           "radii": {round(r, 3)}})
+            groups.append({"dir": a, "foot": foot, "area": f.area, "radii": {round(r, 3)}})
     groups.sort(key=lambda g: -g["area"])
     for g in groups:
         g["radii"] = sorted(g["radii"])

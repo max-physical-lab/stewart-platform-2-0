@@ -23,12 +23,13 @@ class ModeSpec:
     trial: bool = False  # a real trial: bounded, with its own evidence (host/served/realmodes.py start)
 
 
-MODES = {"idle": ModeSpec("Idle", summary="the host holds where it is", runs=True),
-         "stream": ModeSpec("Stream", "Streaming", "sliders streamed live", runs=True),
-         "move": ModeSpec("Move", "Position", "set a target, then Go", runs=True),
-         "script": ModeSpec("Script", "Position", "a scripted trajectory", runs=True),
-         "balance": ModeSpec("Balance", "Auto", "the host keeps a ball on the plate", True, ("camera", "ball", "tilt_cap"), "S1",
-                             tilt=True, trial=True)}
+MODES = {
+    "idle": ModeSpec("Idle", summary="the host holds where it is", runs=True),
+    "stream": ModeSpec("Stream", "Streaming", "sliders streamed live", runs=True),
+    "move": ModeSpec("Move", "Position", "set a target, then Go", runs=True),
+    "script": ModeSpec("Script", "Position", "a scripted trajectory", runs=True),
+    "balance": ModeSpec("Balance", "Auto", "the host keeps a ball on the plate", True, ("camera", "ball", "tilt_cap"), "S1", tilt=True, trial=True),
+}
 RUNS = tuple(n for n, m in MODES.items() if m.runs)  # what the real host runs today (Stream, the wall's: host/session/streamverb.py)
 TILT_MODES = tuple(n for n, m in MODES.items() if m.tilt)  # the modes with a tilt cap
 TRIAL_MODES = tuple(n for n, m in MODES.items() if m.trial)  # the real trials (balance waits for its stages)

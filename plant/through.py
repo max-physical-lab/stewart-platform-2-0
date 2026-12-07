@@ -75,12 +75,13 @@ def apart(m, rig: dict, table: list) -> dict:
     the model limits it exactly there (space/constrain.py), so within the model's range their parts are apart
     but in the bearing (to the sweep's TOL). RuntimeError naming any pair with neither: no pair is left out
     because no run met it."""
-    bodies = sorted({int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom(g).name.startswith("px_")
-                     or m.geom(g).name == "plate"})
-    geom = {b: [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]] for b in bodies}  # all: the plate has two (the ball's disk, the legs' DYN disk)
+    bodies = sorted({int(m.geom_bodyid[g]) for g in range(m.ngeom) if m.geom(g).name.startswith("px_") or m.geom(g).name == "plate"})
+    geom = {
+        b: [g for g in range(m.ngeom) if m.geom_bodyid[g] == b and m.geom_contype[g]] for b in bodies
+    }  # all: the plate has two (the ball's disk, the legs' DYN disk)
     out, bad = {}, []
     for i, ba in enumerate(bodies):
-        for bb in bodies[i + 1:]:
+        for bb in bodies[i + 1 :]:
             if any(collidable(m, x, y) for x in geom[ba] for y in geom[bb]):
                 continue
             na, nb = m.body(ba).name, m.body(bb).name
@@ -120,8 +121,12 @@ def held(m, d, qpos, pa: str, pb: str) -> float | None:
     d.qpos[:] = qpos
     mujoco.mj_kinematics(m, d)
     far, fr = FAR_MM * MM, np.zeros(6)
-    gaps = [mujoco.mj_geomDistance(m, d, ga, gb, far, fr) / MM for a in pieces(pa, names) for b in pieces(pb, names)
-            if collidable(m, ga := m.geom(a).id, gb := m.geom(b).id)]
+    gaps = [
+        mujoco.mj_geomDistance(m, d, ga, gb, far, fr) / MM
+        for a in pieces(pa, names)
+        for b in pieces(pb, names)
+        if collidable(m, ga := m.geom(a).id, gb := m.geom(b).id)
+    ]
     return min(gaps) if gaps else None
 
 
@@ -142,11 +147,11 @@ def judge(name, f, run, m, d, body, limited, bad: list, missing: dict) -> float:
                 continue
             gap = held(m, d, qpos, pa, pb)
             if gap is None or gap > 0:
-                bad.append(f"{name}, t {t:.2f} s: {h['a']} × {h['b']} through each other, their proxies "
-                           + ("never collide" if gap is None else f"{gap:.2f} mm apart"))
+                bad.append(
+                    f"{name}, t {t:.2f} s: {h['a']} × {h['b']} through each other, their proxies " + ("never collide" if gap is None else f"{gap:.2f} mm apart")
+                )
                 continue
             give = min(give, gap)
             if -gap > SINK_MM or (-gap > REST_MM and k == len(f["t"]) - 1 and f["rest"]):
-                bad.append(f"{name}, t {t:.2f} s: {h['a']} × {h['b']} pressed {-gap:.2f} mm into each other"
-                           + (" at rest" if -gap <= SINK_MM else ""))
+                bad.append(f"{name}, t {t:.2f} s: {h['a']} × {h['b']} pressed {-gap:.2f} mm into each other" + (" at rest" if -gap <= SINK_MM else ""))
     return -give

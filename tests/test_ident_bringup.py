@@ -58,6 +58,7 @@ def test_the_registry_is_the_order_of_the_file_and_every_step_has_its_functions(
 
 def test_can_and_h5_gates_read_the_recordings(tmp_path):
     from ident.step_can import analyse_can, analyse_h5
+
     c = ctx_of(tmp_path)
     with pytest.raises(NeedsData, match="poll_can"):
         analyse_can(c)  # the recording is missing: it says how to make it
@@ -85,6 +86,7 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_dec
     from hw.camera import Camera
     from host.sense.marker import pixels
     from ident.step_homing import STEP_DEG, analyse_legmap
+
     c = ctx_of(tmp_path)
     ik, cam = c.ik, Camera(rig_json)
     rng = np.random.default_rng(3)
@@ -111,10 +113,22 @@ def test_the_leg_table_comes_back_from_a_wired_machine_and_the_camera_checks_dec
 @pytest.mark.parametrize("tau, expect", [(0.025, True), (0.045, False)])
 def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, expect, tmp_path, monkeypatch, rig_json):
     from ident.step_drive import analyse_latency
+
     c = ctx_of(tmp_path)
     n = 5
-    run = RunLog(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3, [None] * 3,
-              Health.absent(), frame_truth_t=np.zeros(3), meta={})
+    run = RunLog(
+        np.arange(n) * 1e-3,
+        np.zeros((n, 6)),
+        np.zeros((n, 6)),
+        np.ones((n, 6)),
+        np.zeros(n),
+        np.ones((n, 6)),
+        np.arange(3) * 8e-3,
+        [None] * 3,
+        Health.absent(),
+        frame_truth_t=np.zeros(3),
+        meta={},
+    )
     for name in ("latency.npz", "latency_2.npz", "latency_3.npz"):
         run.save(c.path(name))
     k = iter(range(10))
@@ -129,10 +143,12 @@ def test_h7_stops_a_camera_slower_than_30_ms_and_does_not_tune_around_it(tau, ex
 def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
     """A file whose steps up to `upto` passed in the run's order, with the sections of the ones that fit something."""
     f = CalFile(tmp_path / "a.json", "sim")
-    sec = {"level": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
-           "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
-           "servo": {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}},
-           "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}}}
+    sec = {
+        "level": {"zero": [0.01] * 6, "zero_cov": np.eye(6).tolist()},
+        "camera": {"camera": {"delta": [1.0, 0, 0, 0, 0.5, 0, 0.001, 2.0, -1.0], "noise_px": 0.4}},
+        "servo": {"servo": {"kp": 100.0, "kv": 2.0, "td": 0.004, "j0": 3e-5}},
+        "latency": {"latency": {"tau": 0.024, "tau_use": 0.023}},
+    }
     for s in STEPS[: STEPS.index(upto) + 1] if upto else ():
         f.record(s, ok(sections=sec.get(s, {})), "sim")
     return Applied.load(f)
@@ -140,11 +156,13 @@ def make_applied(tmp_path, upto: str | None = "level-final") -> Applied:
 
 def test_applied_gives_the_host_and_the_sim_only_what_was_fitted(tmp_path, rig_json):
     from hw.camera import Camera
+
     ap = make_applied(tmp_path)
     assert set(ap.done) == set(STEPS[:9])  # up to level-final
 
     class H:
         cal = trim = None
+
     h = H()
     ap.trim(h)
     assert h.cal == pytest.approx(0.01) and h.trim == pytest.approx(0.01) and h.trim is not h.cal
@@ -189,19 +207,32 @@ def test_level_reads_holds_and_gates_on_what_they_leave(tmp_path, rig_json):
     """Synthetic holds on the kinematics (no plant): a ball at rest at the setpoint where the hidden zero error leaves the plate level."""
     from host.cal.homing import Homing
     from ident.step_level import analyse_level
+
     c = ctx_of(tmp_path)
     h, rng = Homing(c.ik), np.random.default_rng(1)
     z = rng.normal(0, 0.02, 6)
     t = np.arange(0.0, 3.4, 0.005)
     for k, base in enumerate(C.BASES):
         sp = h.level_setpoint(base, z) + np.r_[0, 0, 0, rng.normal(0, 0.01, 2), 0]
-        np.savez_compressed(c.path(f"hold_coarse_{k}.npz"), t=t, cmd=np.tile(sp, (len(t), 1)) + rng.normal(0, 0.005, (len(t), 6)),
-                            est_pos=np.zeros((len(t), 2)), est_vel=np.zeros((len(t), 2)), trim=np.zeros(6))
+        np.savez_compressed(
+            c.path(f"hold_coarse_{k}.npz"),
+            t=t,
+            cmd=np.tile(sp, (len(t), 1)) + rng.normal(0, 0.005, (len(t), 6)),
+            est_pos=np.zeros((len(t), 2)),
+            est_vel=np.zeros((len(t), 2)),
+            trim=np.zeros(6),
+        )
     o = analyse_level(c, "level")
     assert o.ok, [x for x in o.checks if not x.ok]
     assert np.degrees(np.abs(np.array(o.sections["zero"]) - z)).max() < 0.5
-    np.savez_compressed(c.path("hold_coarse_3.npz"), t=t, cmd=np.zeros((len(t), 6)), est_pos=np.tile([40.0, 0], (len(t), 1)) * (t[:, None] / 3),
-                        est_vel=np.full((len(t), 2), 80.0), trim=np.zeros(6))  # a ball that was not held
+    np.savez_compressed(
+        c.path("hold_coarse_3.npz"),
+        t=t,
+        cmd=np.zeros((len(t), 6)),
+        est_pos=np.tile([40.0, 0], (len(t), 1)) * (t[:, None] / 3),
+        est_vel=np.full((len(t), 2), 80.0),
+        trim=np.zeros(6),
+    )  # a ball that was not held
     bad = analyse_level(c, "level")
     assert not bad.ok and "redo the holds at bases [3]" in bad.checks[0].note
 
@@ -210,6 +241,7 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     from host.cal import extrinsics as X
     from host.sense.marker import pixels
     from ident.step_camera import analyse_camera
+
     c = ctx_of(tmp_path)
     rng = np.random.default_rng(2)
     cam0 = c.camera
@@ -220,8 +252,19 @@ def test_camera_is_resected_from_the_poses_and_the_noise_read_off_a_still_plate(
     px = np.array([pixels(p + np.r_[rng.normal(0, 0.05, 3), rng.normal(0, 0.005, 3)], truth) + rng.normal(0, 0.03, (k, 2)) for p in poses])
     np.savez_compressed(c.path("camera_holds.npz"), poses=poses, px=px, frames=np.full(len(poses), 78))
     ft = np.arange(0.1, 3.0, 1 / 120)
-    still = RunLog(np.arange(0, 3.0, 1e-3), np.zeros((3000, 6)), np.zeros((3000, 6)), np.ones((3000, 6)), np.zeros(3000), np.ones((3000, 6)), ft,
-                [pixels(C.HOME, truth) + rng.normal(0, 0.45, (k, 2)) for _ in ft], Health.absent(), frame_truth_t=np.zeros(len(ft)), meta={})
+    still = RunLog(
+        np.arange(0, 3.0, 1e-3),
+        np.zeros((3000, 6)),
+        np.zeros((3000, 6)),
+        np.ones((3000, 6)),
+        np.zeros(3000),
+        np.ones((3000, 6)),
+        ft,
+        [pixels(C.HOME, truth) + rng.normal(0, 0.45, (k, 2)) for _ in ft],
+        Health.absent(),
+        frame_truth_t=np.zeros(len(ft)),
+        meta={},
+    )
     still.save(c.path("camera_still.npz"))
     o = analyse_camera(c)
     assert o.ok, [x for x in o.checks if not x.ok]

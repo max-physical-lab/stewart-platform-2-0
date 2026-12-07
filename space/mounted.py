@@ -12,8 +12,10 @@ def carried(C, n, R, t, state, tf, margin):
     i, k = C.pairs[n][:2]
     rel = (R[i].T @ R[k], R[i].T @ (t[k] - t[i]))
     hit = C._rigid.get((n, margin))
-    if hit is None or not (np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
-                           and np.abs(hit[1][1] - rel[1]).max() <= 1e-9):
+    if hit is None or not (
+        np.abs(hit[1][0] - rel[0]).max() <= 1e-9  # allclose(atol 1e-9), 10× cheaper
+        and np.abs(hit[1][1] - rel[1]).max() <= 1e-9
+    ):
         hit = (C.pair(n, R, t, state, tf, margin), rel, (R[i], t[i]))
         C._rigid[(n, margin)] = hit
     res, _, (R0, t0) = hit

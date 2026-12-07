@@ -108,9 +108,13 @@ def main(pert: str, index: int, leg: int) -> None:
         host_mod.Host.tick = orig_tick
     rows = np.array(STATE["rows"])
     print(f"{pert} trial {index} leg {leg} case {case['kind']} ball {ball}: samples {len(rows)}, lost {m['lost']}, settle {m['settle']}")
-    print("t_s          cmd_deg      ref_deg      shaft_deg    plant_deg  off_deg  d_cmd   d_ref   d_shaft  (crank deg; zero_at, delta, frozen: drive's motor deg / RATIO)")
+    print(
+        "t_s          cmd_deg      ref_deg      shaft_deg    plant_deg  off_deg  d_cmd   d_ref   d_shaft  (crank deg; zero_at, delta, frozen: drive's motor deg / RATIO)"
+    )
     for t, c, r, s, q, o, za, de, fz, tr in rows:
-        print(f"{t:9.4f} {c:12.3f} {r:12.3f} {s:12.3f} {q:12.3f} {o:8.3f} {c - q:8.3f} {r - q:8.3f} {s - q:8.3f} zero_at {za:10.3f} delta {de:10.3f} frozen {fz:10.3f} tripped {tr:.0f}")
+        print(
+            f"{t:9.4f} {c:12.3f} {r:12.3f} {s:12.3f} {q:12.3f} {o:8.3f} {c - q:8.3f} {r - q:8.3f} {s - q:8.3f} zero_at {za:10.3f} delta {de:10.3f} frozen {fz:10.3f} tripped {tr:.0f}"
+        )
     for name, col in (("cmd", 1), ("ref", 2), ("shaft", 3)):  # (crank deg: the drive's motor deg / RATIO)
         bad = np.flatnonzero(np.abs(rows[:, col] - rows[:, 4]) > HALF)
         if bad.size:

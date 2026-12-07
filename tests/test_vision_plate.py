@@ -41,7 +41,9 @@ def test_the_outline_and_holes_are_the_step(rig_json):
     step_holes = np.array([[x, y] for r, x, y in circles if r == P.HOLE_D / 2])
     assert len(step_holes) == 6
     c = np.asarray(rig_json["platform"]["center"], float)[:2]
-    h = np.array([np.asarray(p, float)[:2] - c for leg in rig_json["legs"] for p in leg["plate_holes"]]).reshape(-1, 3, 2)  # the seats' screw holes, three a leg
+    h = np.array([np.asarray(p, float)[:2] - c for leg in rig_json["legs"] for p in leg["plate_holes"]]).reshape(
+        -1, 3, 2
+    )  # the seats' screw holes, three a leg
     mine = h[np.arange(6), np.hypot(h[..., 0], h[..., 1]).argmin(1)]  # each leg's innermost seat hole
     assert np.abs(np.sort(P.HOLES, 0) - np.sort(step_holes, 0)).max() < 0.002  # the constants are the STEP's
     d = np.linalg.norm(mine[:, None] - step_holes[None], axis=2)

@@ -26,6 +26,7 @@ MAX_AGE_S, MIN_PERIOD_S, MIN_STEP = 0.25, 2.0, math.radians(0.05)  # a write nee
 
 class Frame(TypedDict):
     """What the whole turns of q were counted in: the calibration's sign and turns, and its rev (None: built in code)."""
+
     sign: list[int]
     turns: list[int]
     cal_rev: int | None

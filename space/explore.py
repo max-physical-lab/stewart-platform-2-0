@@ -25,6 +25,7 @@ def _rng(seed: int):
         nonlocal s
         s = (s * 1664525 + 1013904223) & 0xFFFFFFFF
         return s / 2**32
+
     return rnd
 
 

@@ -20,7 +20,15 @@ from host.session.runner import Runner
 from space.scene import ASSETS
 from tests.calfixtures import write_cal_file
 
-GOOD = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 0, 0, 0, 0, 0], "zero": [0.0] * 6, "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [1, 2, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 0, 0, 0, 0, 0],
+    "zero": [0.0] * 6,
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 
 
 @pytest.fixture
@@ -82,7 +90,9 @@ def test_beyond_max_zero_the_file_keeps_its_zero_and_the_trims_wait_in_trim_pend
 def test_a_pending_trim_from_before_a_restart_is_not_stacked_on(cal_file):
     """The real machine 11-30: a −18° trim went to trim_pending, the hub restarted (it runs the file's zero, only reporting the pending
     one), Follow trimmed −18° again: the file must hold the running −18°, not −36°."""
-    CalStore(cal_file, fullsync=False).update("host:trim", "an earlier session's", lambda d: d.update(trim_pending={"zero": [np.radians(18.0)] + [0.0] * 5, "legs": [0], "at": "x", "base_rev": 1}))
+    CalStore(cal_file, fullsync=False).update(
+        "host:trim", "an earlier session's", lambda d: d.update(trim_pending={"zero": [np.radians(18.0)] + [0.0] * 5, "legs": [0], "at": "x", "base_rev": 1})
+    )
     s = session(calib.load(cal_file))  # (a restart: the file's zero, 0)
     caltrim.trim(live_of(s), 0, -18.0)
     caltrim.flush()

@@ -57,7 +57,13 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
         name = f"leg {i} (ID {ident})"
         if j != i:
             lines.append(
-                line(name, False, f"its command moved leg {j}", f"moves leg {i}", f"IDs {ident} and {legmap[j]} are swapped (their CAN pigtails or ID settings), or the calibration's legmap is wrong")
+                line(
+                    name,
+                    False,
+                    f"its command moved leg {j}",
+                    f"moves leg {i}",
+                    f"IDs {ident} and {legmap[j]} are swapped (their CAN pigtails or ID settings), or the calibration's legmap is wrong",
+                )
             )
         elif s != 1:
             lines.append(line(name, False, "sign -1", "sign +1", f"ID {ident} turns leg {i} the wrong way: the motor's phase wiring or the calibration's sign"))
@@ -66,7 +72,15 @@ def compare(values: dict, legmap, checks=()) -> list[dict]:
     if any("(margin)" in c.name for c in checks):  # (the analysis' own margin line stands)
         return lines
     margin = float(values.get("margin", 0.0))
-    lines.append(line("probe margin", margin >= legmap_pose.MARGIN_MIN, f"{margin:.2f}", f">= {legmap_pose.MARGIN_MIN}", "the probe did not separate the legs: board in view? re-run"))
+    lines.append(
+        line(
+            "probe margin",
+            margin >= legmap_pose.MARGIN_MIN,
+            f"{margin:.2f}",
+            f">= {legmap_pose.MARGIN_MIN}",
+            "the probe did not separate the legs: board in view? re-run",
+        )
+    )
     return lines
 
 
@@ -226,7 +240,9 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
             return [line("no-motion check", False, "no lines", "the cal wiring lines", "the hub's cal wiring answered no lines")], REFUSED
         blocking, carried = gate(no_motion["lines"])
         if blocking:
-            return blocking + [line("refused", False, "not moved", "no line that makes a move unsafe fails", "fix the failing lines above, then run again")], REFUSED
+            return blocking + [
+                line("refused", False, "not moved", "no line that makes a move unsafe fails", "fix the failing lines above, then run again")
+            ], REFUSED
         status = _doc(cl.ask({"type": "cal", "action": "status"}))
         legmap, rev = status.get("legmap"), status.get("rev")
         if legmap is None:

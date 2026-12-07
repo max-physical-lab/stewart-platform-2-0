@@ -72,7 +72,9 @@ def refuse(loaded: Loaded, got: dict, way_s: float) -> None:
         )
     total = way_s + loaded.routine.duration
     if total > ROUTINE_MAX_S:
-        raise ValueError(f"{loaded.script().label}: {way_s:.1f} s home and {loaded.routine.duration:.1f} s of routine is {total:.0f} s: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run")
+        raise ValueError(
+            f"{loaded.script().label}: {way_s:.1f} s home and {loaded.routine.duration:.1f} s of routine is {total:.0f} s: a recorded run holds at most {ROUTINE_MAX_S:.0f} s: not run"
+        )
 
 
 def run_name(routine: str, now: float | None = None) -> str:

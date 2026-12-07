@@ -94,7 +94,9 @@ class FakeHub:
     probe ended and the state it left ("stopped": cut by a Stop, "fault": a trip); after a release, `after_off` scripts the states the
     next frames read (the firmware says off at once and may turn back on in fault when a drive refuses F3 0)."""
 
-    def __init__(self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off", enable_applied: bool | str = False):
+    def __init__(
+        self, wiring=None, enable_raises=None, release_raises=(), ended="done", after_off=(), braking=(), state="off", enable_applied: bool | str = False
+    ):
         self.calls, self.state, self.pending, self.braking, self.moving, self.now = [], state, [], braking, [], False
         self.enable_applied = enable_applied  # (a refused Enable the board took: its reply lost, the hub says "no reply")
         self.wiring = {"lines": OK_LINES} if wiring is None else wiring

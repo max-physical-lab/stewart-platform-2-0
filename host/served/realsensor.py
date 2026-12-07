@@ -92,7 +92,9 @@ def _emu_sensor(spec: str, rig: dict, fd: int, theta: Callable[[], float], clock
     return RealSensor(EmuCam(fd, cam, theta, clock), cam, clock)
 
 
-def open_sensor(spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None, theta: Callable[[], float] | None = None, options: dict | None = None) -> RealSensor | None:
+def open_sensor(
+    spec: str, rig: dict, clock: Callable[[], float], *, fd: int | None = None, theta: Callable[[], float] | None = None, options: dict | None = None
+) -> RealSensor | None:
     """`none` → None; `emu` → EmuCam on the pipe `fd` (theta: the host's G474 ClockModel theta); `usb:<i>` | `video:<file>` → the
     VisionSensor (vision/cli.py, `options` its keys) on the host's clock. `rig`: the rig's dict (the camera's model). Else refused there."""
     if spec == "none":

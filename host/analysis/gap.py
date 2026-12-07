@@ -22,8 +22,7 @@ def root_warning(recs: list[tape.TapeFile]) -> str | None:
     differ = [tapestat.name(r.path) for r, root in zip(recs, roots, strict=True) if root != roots[0]]
     if not differ:
         return None
-    return (f"WARNING: not the same command as {tapestat.name(recs[0].path)}: {', '.join(differ)} "
-            "(cmd_root differs; the gap is not a like-for-like one)")
+    return f"WARNING: not the same command as {tapestat.name(recs[0].path)}: {', '.join(differ)} (cmd_root differs; the gap is not a like-for-like one)"
 
 
 def drop_notes(recs: list[tape.TapeFile]) -> list[str]:

@@ -131,8 +131,10 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
     import os
 
     from host.link.linkio import FdTransport
+
     master, slave = os.openpty()
     import tty
+
     tty.setraw(slave)
     path = os.ttyname(slave)
     stop = False
@@ -144,7 +146,9 @@ def test_a_quiet_stream_of_garbage_is_not_a_machine(fake):
             except OSError:
                 return
             time.sleep(0.001)
+
     import threading
+
     th = threading.Thread(target=noise, daemon=True)
     th.start()
     m = RealMachine(lambda: FdTransport(os.open(path, os.O_RDWR | os.O_NOCTTY)), IDENTITY, Clock(), link_timeout=TIMEOUT)

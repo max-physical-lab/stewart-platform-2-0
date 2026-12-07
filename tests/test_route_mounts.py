@@ -50,8 +50,11 @@ def test_every_mount_name_has_a_factory_and_every_factory_is_named():
 def test_the_api_serves_each_table_method_and_no_other(kind):
     """The server registers each row's methods (host/server.py _register), so the methods served on /api/ are the table's."""
     app = server.make_app() if kind == "emu" else server.make_app(machine=machsel.parse("real:/dev/null"))
-    served = {(r.method, r.resource.canonical) for r in app.router.routes()
-              if r.resource is not None and r.method != "HEAD" and r.resource.canonical.startswith("/api/")}
+    served = {
+        (r.method, r.resource.canonical)
+        for r in app.router.routes()
+        if r.resource is not None and r.method != "HEAD" and r.resource.canonical.startswith("/api/")
+    }
     want = {(m, r.path) for r in routetable.ROUTES if kind in r.kinds and r.path.startswith("/api/") for m in r.methods}
     assert served == want, f"{kind}: served {sorted(served ^ want)} differ from the table"
 

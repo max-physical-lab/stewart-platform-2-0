@@ -34,4 +34,3 @@ class EmuMarkCam(EmuCam):
         marks = px[ids] if len(ids) else None
         first = None if marks is None else marks[0]
         return MarkFrame(t_h, min(ready_h, now), first, NO_TRUTH, ids=ids if marks is not None else None, marks=marks)
-

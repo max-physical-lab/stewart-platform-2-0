@@ -25,6 +25,7 @@ def _slow(monkeypatch):
         entered.set()
         go.wait(60)
         return way
+
     monkeypatch.setattr(realscripts, "certified", slow)
     return entered, go
 
@@ -48,6 +49,7 @@ def test_a_stop_while_the_script_is_certified_starts_nothing(monkeypatch):
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]  # the Stop epoch, before the power check
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
+
     try:
         run(body(), 300)
     finally:
@@ -65,6 +67,7 @@ def _watch_drive(live) -> list:
             seen.append(e)
             raise
         seen.append(None)
+
     live.drive = drive
     return seen
 
@@ -86,6 +89,7 @@ def test_a_leader_that_leaves_while_the_script_is_certified_starts_nothing(monke
             assert "lease moved" in str(seen[0]), (seen[0], live.session.status().fault)
             assert not isinstance(live.session.host.mode, ScriptRun) and live.started_by is None
             assert live.session.mode == "idle" and live.recording is None
+
     try:
         run(body(), 300)
     finally:
@@ -137,9 +141,12 @@ def test_a_stop_during_certification_voids_the_start_even_after_reenable(monkeyp
             await a.send_str(json.dumps({"type": "power", "action": "enable"}))  # queued behind the certification (one command at a time)
             go.set()
             assert "a Stop came while it was certified" in (await next_msg(a, "refused", re="script"))["message"]
-            await enable_on(a, live, 60)  # the Enable after it (asked again if the G474 refused it while the Stop still settled): on, and still nothing of the voided run
+            await enable_on(
+                a, live, 60
+            )  # the Enable after it (asked again if the G474 refused it while the Stop still settled): on, and still nothing of the voided run
             assert "a Stop came" in str(seen[0]) and not isinstance(live.session.host.mode, ScriptRun)
             await a.close()
+
     try:
         run(body(), 300)
     finally:

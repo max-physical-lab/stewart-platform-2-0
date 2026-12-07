@@ -118,8 +118,7 @@ class Exit:
         if why:
             return why
         if held and self.k >= SEPARATE:
-            slow = sorted(k for k in held
-                          if self.k >= LEAVE or self.deepest[k] < -SHALLOW or d[k] - self.last[k] < FALL)
+            slow = sorted(k for k in held if self.k >= LEAVE or self.deepest[k] < -SHALLOW or d[k] - self.last[k] < FALL)
             if slow:
                 a, b = slow[0]
                 return f"{part(a)} × {part(b)} does not come off in {SEPARATE} samples (nor {FALL} mm less deep each)"
@@ -130,8 +129,7 @@ class Exit:
             self.best = now
         else:  # a new one's tolerance is spent: it may not grow from here
             best = self.best
-            self.best = {k: min(best[k], v) if k in best else v - CLOSING[k[0] == "joint"]
-                         for k, v in now.items()}
+            self.best = {k: min(best[k], v) if k in best else v - CLOSING[k[0] == "joint"] for k, v in now.items()}
         return None
 
     @property

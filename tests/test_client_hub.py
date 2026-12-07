@@ -8,6 +8,7 @@ from host.client import cli
 
 class Fake:
     """host.client.api.Client's surface the CLI uses; records what is sent."""
+
     made: list = []
     machine = "emu"
 

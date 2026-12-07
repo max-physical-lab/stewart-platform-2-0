@@ -109,7 +109,16 @@ def test_real_camera_from_board_model_and_lens_matches_skipwatch(tmp_path, rig_j
 def test_stale_or_twin_model_falls_back_to_nominal_with_placeholder(tmp_path, rig_json):
     cam0 = Camera(rig_json)
     intr = Intrinsics(np.eye(3) * 650.0, np.zeros(5), (1280, 960), 0.2, 40, True)
-    base = {"cam": [0.6, -0.4, 0.3, 0.05, -0.02, 0.01], "board": [0.4, -0.3, 0.6, 0.002], "rod_mm": [0.1] * 6, "rms_px": 0.5, "stills": 38, "basis": {"rev": 1}, "twin_suspect": False, "stale": None}
+    base = {
+        "cam": [0.6, -0.4, 0.3, 0.05, -0.02, 0.01],
+        "board": [0.4, -0.3, 0.6, 0.002],
+        "rod_mm": [0.1] * 6,
+        "rms_px": 0.5,
+        "stills": 38,
+        "basis": {"rev": 1},
+        "twin_suspect": False,
+        "stale": None,
+    }
     for i, change in enumerate(({"stale": "selfcal@rev 3"}, {"twin_suspect": True})):
         path = make(tmp_path, "servo", f"case{i}")
         with_board(path, {**base, **change}, intr.to_json())

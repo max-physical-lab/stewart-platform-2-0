@@ -30,12 +30,11 @@ def parse(v: str) -> Shard:
 
 
 def add(ap: argparse.ArgumentParser) -> None:
-    ap.add_argument("--shard", type=parse, default=None, metavar="i/k",
-                    help="run every k-th job from the i-th (0 <= i < k); writes <name>.i-of-k.json")
+    ap.add_argument("--shard", type=parse, default=None, metavar="i/k", help="run every k-th job from the i-th (0 <= i < k); writes <name>.i-of-k.json")
 
 
 def take(items: list[T], shard: Shard | None) -> list[T]:
-    return items if shard is None else items[shard[0]::shard[1]]
+    return items if shard is None else items[shard[0] :: shard[1]]
 
 
 def name(stem: str, shard: Shard | None) -> str:

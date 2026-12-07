@@ -17,8 +17,18 @@ AT = datetime(2026, 11, 29, 10, 0, tzinfo=timezone.utc)
 
 
 def ev(stage="S2", scale=0.25, ok=True, machine="real", sig="abc", mode="balance"):
-    return Evidence(stage=stage, mode=mode, machine=machine, scale=scale, secs=20.0, ended="done", ok=ok,
-                    checks=[{"name": "x", "value": 1, "limit": "x", "ok": ok}], sig=sig, at=AT.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    return Evidence(
+        stage=stage,
+        mode=mode,
+        machine=machine,
+        scale=scale,
+        secs=20.0,
+        ended="done",
+        ok=ok,
+        checks=[{"name": "x", "value": 1, "limit": "x", "ok": ok}],
+        sig=sig,
+        at=AT.strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
 
 
 def test_the_ladder_is_the_one_realscripts_had():
@@ -110,8 +120,9 @@ def test_stages_are_the_two_of_the_table():
 
 def test_evidence_dict_carries_every_field():
     """to_dict is hand-listed: a new Evidence field must reach the evidence file, or it is dropped without a sound."""
-    ev = Evidence(stage="S1", mode="real", machine="real:dev", scale=0.25, secs=1.0, ended="2026-12-01T00:00:00Z", ok=True,
-                  checks=[], sig="s", at="2026-12-01T00:00:00Z")
+    ev = Evidence(
+        stage="S1", mode="real", machine="real:dev", scale=0.25, secs=1.0, ended="2026-12-01T00:00:00Z", ok=True, checks=[], sig="s", at="2026-12-01T00:00:00Z"
+    )
     assert set(ev.to_dict()) == {f.name for f in dataclasses.fields(Evidence)}
 
 
@@ -146,11 +157,23 @@ def test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five(t
     assert ladder.S1_MIN_SECS == 10.0
 
     def summary(secs: float) -> ladder.Summary:
-        return {"ended": "done", "tier": "bring-up", "secs": secs, "dev_mm": 0.5, "roll_deg": 0.1, "pitch_deg": 0.1, "overrun": 0.0,
-                "lost": False, "seen_frac": 1.0, "lost_resets": 0, "est_margin_mm": 5.0}
+        return {
+            "ended": "done",
+            "tier": "bring-up",
+            "secs": secs,
+            "dev_mm": 0.5,
+            "roll_deg": 0.1,
+            "pitch_deg": 0.1,
+            "overrun": 0.0,
+            "lost": False,
+            "seen_frac": 1.0,
+            "lost_resets": 0,
+            "est_margin_mm": 5.0,
+        }
 
-    snap = modegate.Snapshot(kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc", camera="none",
-                             ladder=Ladder(tmp_path / "l.json", "real"))
+    snap = modegate.Snapshot(
+        kind="real", power="on", tilt_cap=2.4, planner=True, stage_max="S1", sig="abc", camera="none", ladder=Ladder(tmp_path / "l.json", "real")
+    )
     assert realmodes.plan(snap, {"mode": "balance", "secs": 9.5}).request.secs == 9.5  # planned and run: the evidence is what counts
     short = judge(Trial(mode="balance", stage="S1", tier="bring-up", scale=0.25, t0=0.0, secs=9.5), summary(9.5), machine="real", sig="abc")
     assert short.ok is False and any(c["name"] == "secs" and not c["ok"] for c in short.checks)

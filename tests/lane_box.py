@@ -28,27 +28,45 @@ class Box:
         for f in FILES:
             shutil.copy(ROOT / "tools" / f, tmp / "tools" / f)
         shutil.copytree(ROOT / "deploy", tmp / "deploy")  # felix-lib.sh and where.sh read the hosts from the endpoint table
-        self.write(tmp / "tools" / "felix-run.sh", f"""
+        self.write(
+            tmp / "tools" / "felix-run.sh",
+            f"""
 {{ echo "REMOTE=$SP2_REMOTE"; for a in "$@"; do echo "ARG:$a"; done; }} > {tmp}/stub-args
 [ -e {tmp}/stub-nostart ] || : > "$SP2_RUN_STARTED"
 [ ! -e {tmp}/stub-heal ] || echo {FITS} > {tmp}/avail
 exit $(cat {tmp}/stub-rc 2>/dev/null || echo 0)
-""")
-        self.write(tmp / "bin" / "ssh", f"""
+""",
+        )
+        self.write(
+            tmp / "bin" / "ssh",
+            f"""
 echo "$*" >> {tmp}/ssh-calls
 cat > {tmp}/ssh-stdin.tar
 [ ! -e {tmp}/ssh-down ] || exit 255
 case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; esac  # 3: the peer has no built assets (tools/assets-pull.sh's remote check)
-""")
+""",
+        )
         # the judge of a built-assets directory (both steps of tools/assets-pull.sh): stale when its motion_space JSON reads STALE
         self.write(tmp / "judge.sh", 'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0' + "\n")
         self.set_avail(FITS)
         self.set_remote(1, 0)  # the other Mac has room unless a test says otherwise
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
-            "PATH": f"{tmp}/bin:{os.environ['PATH']}", "SP2_PLAT_MACHINE": me, "SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"),
-            "SP2_LANE_SLOTS": "8", "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"), "SP2_ASSETS_JUDGE": f"sh {tmp}/judge.sh",
-            "SP2_PLAT_SWAPPING": "0", "SP2_PLAT_SWAPUSED_MB": "0", "SP2_PLAT_RSS_FILE": str(tmp / "rss"), "SP2_LANE_RAMP_S": "0", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-            "GIT_COMMITTER_EMAIL": "t@t"}
+            "PATH": f"{tmp}/bin:{os.environ['PATH']}",
+            "SP2_PLAT_MACHINE": me,
+            "SP2_LANE_MAIN": "1",
+            "SP2_LANE_DIR": str(tmp / "lane"),
+            "SP2_LANE_SLOTS": "8",
+            "SP2_PLAT_AVAIL_FILE": str(tmp / "avail"),
+            "SP2_ASSETS_JUDGE": f"sh {tmp}/judge.sh",
+            "SP2_PLAT_SWAPPING": "0",
+            "SP2_PLAT_SWAPUSED_MB": "0",
+            "SP2_PLAT_RSS_FILE": str(tmp / "rss"),
+            "SP2_LANE_RAMP_S": "0",
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+        }
         self.repo = tmp / "repo"
         for cmd in (["init", "-q", "--bare", "origin.git"], ["clone", "-q", "origin.git", "repo"]):
             subprocess.run(["git", *cmd], cwd=tmp, env=self.env, check=True, capture_output=True)
@@ -89,28 +107,43 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
         if self.holder is None:
             self.set_avail(FITS)
             hold = f"touch {self.t}/held; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
-            self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "6", "sh", "-c", hold], env=self.env,
-                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            self.holder = subprocess.Popen(
+                ["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "6", "sh", "-c", hold],
+                env=self.env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
             path_appears(self.t / "held", 20)
             (pid,) = (f.name for f in (self.t / "lane" / "jobs").iterdir())
             (self.t / "rss").write_text(f"{pid} {3 * 1048576}\n")
         self.set_avail(avail)
 
-
     def hold_lane(self, cwd: Path) -> None:
         """A lane job of this Mac running with working directory `cwd`, until close(): full()'s holder, placed where a test needs its cwd."""
         assert self.holder is None, "one holder per Box"
         hold = f"touch {self.t}/held; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
-        self.holder = subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold], env=self.env, cwd=cwd,
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.holder = subprocess.Popen(
+            ["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold],
+            env=self.env,
+            cwd=cwd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         path_appears(self.t / "held", 20)
 
     def hold_more(self, cwd: Path) -> None:
         """Another lane job of this Mac in `cwd` (two jobs at once in one checkout), until close(): waits for its marker, so it is registered."""
         marker = self.t / f"held-{len(self.more) + 2}"
         hold = f"touch {marker}; while [ ! -e {self.t}/release ]; do sleep 0.05; done"
-        self.more.append(subprocess.Popen(["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold], env=self.env, cwd=cwd,
-                                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        self.more.append(
+            subprocess.Popen(
+                ["sh", str(self.t / "tools" / "lane.sh"), "-m", "0.5", "1", "sh", "-c", hold],
+                env=self.env,
+                cwd=cwd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        )
         path_appears(marker, 20)
 
     def set_remote(self, fit: int, score: float) -> None:
@@ -126,7 +159,6 @@ case "$*" in *--room*) cat {tmp}/remote-room ;; *"tar -cf"*) cat {tmp}/remote-as
     def stub_args(self) -> list[str]:
         p = self.t / "stub-args"
         return p.read_text().splitlines() if p.exists() else []
-
 
 
 def mark_stale(b: Box) -> None:

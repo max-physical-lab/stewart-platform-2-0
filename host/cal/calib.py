@@ -31,7 +31,7 @@ from pathlib import Path
 from core import paths
 from ..link.calmodel import FIELDS, MAX_ZERO, Calib, CalibrationError, validate
 from .calstore import CalStore
-from .calstore import HOST_KEYS
+from .calrules import HOST_KEYS
 
 
 def default_path() -> Path:
@@ -44,8 +44,9 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
     path = Path(path) if path else default_path()
     if not path.is_file():
         steps = "\n".join(f"  - {k}: {v}" for k, v in FIELDS.items())
-        raise CalibrationError(f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow "
-                               f"that writes it (its steps, in order):\n{steps}")
+        raise CalibrationError(
+            f"no calibration at {path}. The real machine is not driven without one: run the bring-up flow that writes it (its steps, in order):\n{steps}"
+        )
     try:
         blob = path.read_bytes() if data is None else data
         raw = json.loads(blob.decode("utf-8"))
@@ -61,8 +62,15 @@ def load(path: str | Path | None = None, *, data: bytes | None = None) -> Calib:
 def adopt(base: Calib, doc: dict, zero) -> Calib:
     """Memory after a write: the file's host keys and rev (a writer the guard did not name may have moved turns). `zero` is given, not read:
     a trim beyond MAX_ZERO runs the trimmed zero while the file keeps its last one in range."""
-    return replace(base, legmap=tuple(doc["legmap"]), sign=tuple(doc["sign"]), turns=tuple(doc["turns"]), zero=tuple(zero),
-                   current_ma=tuple(doc.get("current_ma", base.current_ma)), rev=doc["rev"])
+    return replace(
+        base,
+        legmap=tuple(doc["legmap"]),
+        sign=tuple(doc["sign"]),
+        turns=tuple(doc["turns"]),
+        zero=tuple(zero),
+        current_ma=tuple(doc.get("current_ma", base.current_ma)),
+        rev=doc["rev"],
+    )
 
 
 def trim_put(zero, at: str):
@@ -81,8 +89,18 @@ def trim_put(zero, at: str):
     return put
 
 
-def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...], path: str | Path | None = None, *,
-                lock_timeout: float = 10.0, geom: dict | None = None, origin: dict | None = None) -> dict:
+def store_write(
+    base: Calib,
+    actor: str,
+    reason: str,
+    put,
+    guard: tuple[str, ...],
+    path: str | Path | None = None,
+    *,
+    lock_timeout: float = 10.0,
+    geom: dict | None = None,
+    origin: dict | None = None,
+) -> dict:
     """`put(doc)` changes the keys `actor` owns, under the store's lock. `base.rev` guards `guard` against a writer that came since
     (Conflict); a file that is not there yet is created whole from `base`. `geom`: the rig's geometry (host/link/calgeom.py geom_of) the
     numbers are made for; the store stamps it on a host write. -> the file as written."""
@@ -93,16 +111,24 @@ def store_write(base: Calib, actor: str, reason: str, put, guard: tuple[str, ...
             doc.update(base.to_json())
         put(doc)
 
-    return CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=base.rev, guard=guard,
-                                                                 create=not path.exists(), origin=origin)
+    return CalStore(path, geom, lock_timeout=lock_timeout).update(actor, reason, fn, expect_rev=base.rev, guard=guard, create=not path.exists(), origin=origin)
 
 
-def write_host(calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0,
-               geom: dict | None = None) -> Calib:
+def write_host(
+    calib: Calib, keys: tuple[str, ...], actor: str, reason: str, path: str | Path | None = None, *, lock_timeout: float = 10.0, geom: dict | None = None
+) -> Calib:
     """Write `keys` of `calib` (validated first) through the store (store_write): every other section of the file stays as it is.
     -> calib at its new rev."""
     validate(calib.to_json())
     mine = calib.to_json()
-    doc = store_write(calib, actor, reason, lambda d: d.update({k: mine[k] for k in keys}), tuple(k for k in keys if k in HOST_KEYS),
-                      path, lock_timeout=lock_timeout, geom=geom)
+    doc = store_write(
+        calib,
+        actor,
+        reason,
+        lambda d: d.update({k: mine[k] for k in keys}),
+        tuple(k for k in keys if k in HOST_KEYS),
+        path,
+        lock_timeout=lock_timeout,
+        geom=geom,
+    )
     return replace(calib, rev=doc["rev"])

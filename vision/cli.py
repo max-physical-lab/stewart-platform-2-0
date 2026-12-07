@@ -24,8 +24,7 @@ from .sensor import VisionSensor
 from .source import Source, UsbSource, VideoSource
 from core import paths
 
-DEFAULTS = dict(width=1280, height=960, fps=120.0, fourcc="MJPG", exposure_ms=None, stamp_lag=0.0, polarity="bright",
-                edge_bias=0.0, min_conf=0.5)
+DEFAULTS = dict(width=1280, height=960, fps=120.0, fourcc="MJPG", exposure_ms=None, stamp_lag=0.0, polarity="bright", edge_bias=0.0, min_conf=0.5)
 
 
 def parse(spec: str) -> tuple[str, str]:
@@ -54,8 +53,17 @@ def add_arguments(ap: argparse.ArgumentParser) -> None:
 
 def options(ns: argparse.Namespace) -> dict:
     w, _, h = ns.cam_size.partition("x")
-    return dict(width=int(w), height=int(h), fps=ns.cam_fps, fourcc=ns.cam_fourcc, exposure_ms=ns.cam_exposure_ms,
-                stamp_lag=ns.stamp_lag, polarity=ns.polarity, edge_bias=ns.edge_bias, min_conf=ns.min_conf)
+    return dict(
+        width=int(w),
+        height=int(h),
+        fps=ns.cam_fps,
+        fourcc=ns.cam_fourcc,
+        exposure_ms=ns.cam_exposure_ms,
+        stamp_lag=ns.stamp_lag,
+        polarity=ns.polarity,
+        edge_bias=ns.edge_bias,
+        min_conf=ns.min_conf,
+    )
 
 
 def open_source(spec: str, clock: Callable[[], float] | None = None, **o) -> Source:
@@ -81,6 +89,5 @@ def sensor(spec: str, cam: Camera, clock: Callable[[], float] | None = None, dec
         return RemoteSensor(arg or str(paths.run_dir() / "camd.sock"), dspec, cam.f, cam.w, cam.h, stamp_lag=o["stamp_lag"], clock=clock)
     src = open_source(spec, clock, **o)
     o = {**DEFAULTS, **o}
-    det = Detector(DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"]), cam.f,
-                   (cam.cx, cam.cy))
+    det = Detector(DetectorSpec(polarity=o["polarity"], edge_bias=o["edge_bias"], min_conf=o["min_conf"]), cam.f, (cam.cx, cam.cy))
     return VisionSensor(src, cam, det, clock=clock, stamp_lag=o["stamp_lag"], decoys=decoys)

@@ -95,8 +95,8 @@ def test_the_emulators_hand_refuses_sets_down_and_flicks():
         while not stop.is_set() and (b := os.read(r, 4096)):
             buf += b
             n = len(buf) // TRUTH.size
-            rows.extend(TRUTH.unpack(buf[i * TRUTH.size:(i + 1) * TRUTH.size]) for i in range(n))
-            buf = buf[n * TRUTH.size:]
+            rows.extend(TRUTH.unpack(buf[i * TRUTH.size : (i + 1) * TRUTH.size]) for i in range(n))
+            buf = buf[n * TRUTH.size :]
 
     threading.Thread(target=drain, daemon=True).start()
     try:

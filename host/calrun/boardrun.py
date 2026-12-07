@@ -91,10 +91,9 @@ def main() -> None:
     P = design(a.scale)
     for k, (p, t) in enumerate(zip(P, th, strict=True)):
         print(f"{k:2d} pose {np.round(p, 1).tolist()}  theta {np.round(t, 2).tolist()}")
-    segs = [segment(th[0], th[i:i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
+    segs = [segment(th[0], th[i : i + PER_RUN]) for i in range(0, len(th), PER_RUN)]
     v = max(np.abs(np.diff(s, axis=0)).max() / BOARD_DT for s in segs)
-    print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range "
-          f"{np.abs(th - 16).max():.1f} deg from pose 0")
+    print(f"{len(segs)} runs, {sum(map(len, segs)) * BOARD_DT:.0f} s of motion, peak {v:.1f} deg/s, crank range {np.abs(th - 16).max():.1f} deg from pose 0")
 
 
 if __name__ == "__main__":

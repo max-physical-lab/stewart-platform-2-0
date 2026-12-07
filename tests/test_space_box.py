@@ -18,7 +18,7 @@ def test_a_base_cell_reaches_its_ball():
     for axes in (box.AXES[:5], box.AXES, ("z",), ("roll", "yaw")):
         for own in (False, True):
             h = box.base(axes, 1.5, 150, own)
-            r = 1.5 * 2 ** LADDER - (1.5 if own else 0)
+            r = 1.5 * 2**LADDER - (1.5 if own else 0)
             assert box.need(h, axes, 150) * box.COVER <= r and box.need(h, axes, 150) > r * (1 - 1e-6)
 
 
@@ -66,7 +66,7 @@ class _Stub:
     """Nodes for close(): every node at level `top`, but those `bad` says."""
 
     def __init__(self, axes, own, top, bad=lambda key: False):
-        self.step, self.least = 2 * box.base(axes, 1.5, 150, own) / 2 ** box.DEPTH, 1 if own else 0
+        self.step, self.least = 2 * box.base(axes, 1.5, 150, own) / 2**box.DEPTH, 1 if own else 0
         self.top, self.bad, self.seen = top, bad, set()
 
     def level(self, key):
@@ -79,7 +79,7 @@ def _close(stub, *a):
 
 
 def test_a_cell_closes_splits_or_fails_as_its_corners_allow():
-    axes, one = ("x", "pitch"), 2 ** box.DEPTH
+    axes, one = ("x", "pitch"), 2**box.DEPTH
     for own in (False, True):
         assert _close(_Stub(axes, own, LADDER), (0, 0), axes, 1.5, 150, own)[:2] == (True, 1)
         ok, cells, _ = _close(_Stub(axes, own, LADDER - 1), (0, 0), axes, 1.5, 150, own)  # half the ball: splits

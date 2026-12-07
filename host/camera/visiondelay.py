@@ -45,8 +45,7 @@ class Lag:
         return {k: (None if isinstance(v, float) and math.isnan(v) else v) for k, v in self.__dict__.items()}
 
 
-def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]], lo: float = LO, hi: float = HI,
-             step: float = STEP) -> Lag:
+def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]], lo: float = LO, hi: float = HI, step: float = STEP) -> Lag:
     """τ from the rows: t_recv (N,) host s, theta (N, legs) rad the camera's crank angles, read_at(ts) -> (q, v) the encoders' history
     (host/link/readhist.py ReadHistory.at): NaN where it has no trusted pair. Rows the encoders cannot cover at every grid τ are dropped."""
     t_recv, theta = np.asarray(t_recv, float).reshape(-1), np.asarray(theta, float)
@@ -64,17 +63,23 @@ def estimate(t_recv, theta, read_at: Callable[[np.ndarray], tuple[np.ndarray, np
     Q, V, th = Q[:, ok_rows], V[:, ok_rows], theta[ok_rows]
     dv = V.mean(axis=0)  # (N, legs): the encoders' velocity over the rows (τ barely moves it)
     dv = dv - dv.mean(axis=0, keepdims=True)
-    excitation = float(np.sqrt(np.mean(dv ** 2)))
+    excitation = float(np.sqrt(np.mean(dv**2)))
     if excitation < MIN_EXCITE:  # first: a constant velocity leaves the sum of squares flat, with no minimum to find
-        return Lag(False, f"encoder velocity barely changes ({excitation:.3f} rad/s rms): τ is not observable at constant velocity; "
-                   "move the cranks with an accelerating motion", excitation=excitation, n=n)
+        return Lag(
+            False,
+            f"encoder velocity barely changes ({excitation:.3f} rad/s rms): τ is not observable at constant velocity; "
+            "move the cranks with an accelerating motion",
+            excitation=excitation,
+            n=n,
+        )
     R = th[None] - Q
     R = R - R.mean(axis=1, keepdims=True)  # each leg's constant, at each τ
-    sse = (R ** 2).sum(axis=(1, 2))
+    sse = (R**2).sum(axis=(1, 2))
     k = int(np.argmin(sse))
     if k == 0 or k == len(grid) - 1:
-        return Lag(False, f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks", n=n,
-                   grid_min=float(grid[k]), excitation=excitation)
+        return Lag(
+            False, f"the best τ is at the edge of [{lo:g}, {hi:g}] s: widen the grid or check the clocks", n=n, grid_min=float(grid[k]), excitation=excitation
+        )
     f0, f1, f2 = sse[k - 1], sse[k], sse[k + 1]
     den = f0 - 2 * f1 + f2
     if den <= 0:

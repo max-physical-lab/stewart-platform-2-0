@@ -38,8 +38,7 @@ def annotate(gray: np.ndarray, det: Detection | None) -> np.ndarray:
     c = (float(det.center[0] - 0.5), float(det.center[1] - 0.5))  # model pixels -> OpenCV's
     cv2.ellipse(img, (c, (float(det.axes[0]), float(det.axes[1])), det.angle), (0, 255, 0), 1)
     cv2.drawMarker(img, (int(round(det.px[0] - 0.5)), int(round(det.px[1] - 0.5))), (0, 255, 0), cv2.MARKER_CROSS, 12, 1)
-    cv2.putText(img, f"d={det.d_px:.1f}px conf={det.conf:.2f} {det.mode} {det.polarity}", (8, 24),
-                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
+    cv2.putText(img, f"d={det.d_px:.1f}px conf={det.conf:.2f} {det.mode} {det.polarity}", (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2)
     return img
 
 

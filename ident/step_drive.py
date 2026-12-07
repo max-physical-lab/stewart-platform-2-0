@@ -171,7 +171,13 @@ def analyse_latency(ctx: Ctx) -> Outcome:
     )
     o.under("repeat spread, sd (ms)", 1e3 * spread, 1e3 * SPREAD_PASS, warn_at=1e3 * SPREAD_EARLY, note="above 3 ms the early end is used")
     o.under("residual (px rms)", max(e["rms_px"] for e in est), 1.0)
-    o.values = {"tau_ms": 1e3 * tau, "spread_ms": 1e3 * spread, "tau_use_ms": 1e3 * use, "repeats_ms": (1e3 * taus).tolist(), "rms_px": [e["rms_px"] for e in est]}
+    o.values = {
+        "tau_ms": 1e3 * tau,
+        "spread_ms": 1e3 * spread,
+        "tau_use_ms": 1e3 * use,
+        "repeats_ms": (1e3 * taus).tolist(),
+        "rms_px": [e["rms_px"] for e in est],
+    }
     o.sections = {"latency": {"tau": tau, "tau_use": use, "spread": spread, "repeats": taus.tolist(), "sd": [e["sd"] for e in est]}}
     o.next = ["Next: camera (intrinsics + extrinsics from the marker pattern at the 24 poses; noise from a still plate)."]
     return o

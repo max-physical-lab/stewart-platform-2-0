@@ -49,8 +49,17 @@ class RigFlasher:
 
 
 class LedSource(Source):
-    def __init__(self, rig: FlashRig, fps: float = 120.0, tau: float = 0.024, jitter: float = 0.001, exposure: float = 0.002,
-                 driver_stamps: bool = True, size: tuple[int, int] = (320, 240), seed: int = 0):
+    def __init__(
+        self,
+        rig: FlashRig,
+        fps: float = 120.0,
+        tau: float = 0.024,
+        jitter: float = 0.001,
+        exposure: float = 0.002,
+        driver_stamps: bool = True,
+        size: tuple[int, int] = (320, 240),
+        seed: int = 0,
+    ):
         self.rig, self.fps, self.tau, self.jitter, self.exposure = rig, fps, tau, jitter, exposure
         self.driver_stamps, self.size = driver_stamps, size
         self.rng = np.random.default_rng(seed)

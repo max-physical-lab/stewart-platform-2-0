@@ -54,7 +54,9 @@ SCRATCH = 30
 
 def pack(J, A, VA, V, room) -> np.ndarray:
     """A Local's arrays as the kernels read them."""
-    return np.concatenate([np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(), np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room])
+    return np.concatenate(
+        [np.ascontiguousarray(J).ravel(), np.ascontiguousarray(A).ravel(), np.ascontiguousarray(VA).ravel(), np.ascontiguousarray(V.T).ravel(), room]
+    )
 
 
 @intrinsic

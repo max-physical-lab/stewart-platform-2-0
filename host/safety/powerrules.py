@@ -18,7 +18,12 @@ from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
-STATES: dict[str, tuple[str, ...]] = {"enable": ("off", "stopped"), "release": ("on", "stopped", "fault"), "clear": ("fault", "off"), "reboot": ("off", "fault")}  # stop: never refused by the host
+STATES: dict[str, tuple[str, ...]] = {
+    "enable": ("off", "stopped"),
+    "release": ("on", "stopped", "fault"),
+    "clear": ("fault", "off"),
+    "reboot": ("off", "fault"),
+}  # stop: never refused by the host
 PLATFORM, CRANK = "platform", "crank-level"
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The

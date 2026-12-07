@@ -33,7 +33,9 @@ def test_a_hub_that_stops_answering_is_killed_and_filed_as_a_crash(tmp_path):
 
 def test_a_hub_that_never_answered_is_not_probed_to_death(tmp_path):
     """(a hub still warming has not answered yet: only a hub that has answered and then stops is stopped)"""
-    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, POLITE, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, POLITE, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     time.sleep(5)
     assert p.poll() is None
     p.send_signal(signal.SIGTERM)
@@ -41,7 +43,9 @@ def test_a_hub_that_never_answered_is_not_probed_to_death(tmp_path):
 
 
 def test_launchds_stop_ends_a_hub_that_cannot_take_term(tmp_path):
-    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     time.sleep(2)
     t0 = time.monotonic()
     p.send_signal(signal.SIGTERM)
@@ -50,7 +54,9 @@ def test_launchds_stop_ends_a_hub_that_cannot_take_term(tmp_path):
 
 
 def test_a_kill_after_the_grace_is_filed_and_a_bad_knob_is_refused(tmp_path):
-    p = subprocess.Popen(["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        ["sh", str(DEPLOY / "sp2-host.sh"), "sim"], env=_env(tmp_path, WEDGED, "exit 7"), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+    )
     time.sleep(2)
     p.send_signal(signal.SIGTERM)
     assert p.wait(timeout=15) == 137

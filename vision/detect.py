@@ -75,8 +75,7 @@ class Detector:
         """f, principal (px): the lens (hw/camera.py): without them `px` is the ellipse's center."""
         self.spec, self.f, self.c0 = spec, f, principal
 
-    def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None,
-               decoys: np.ndarray | None = None) -> Detection | None:
+    def detect(self, gray: np.ndarray, prior: tuple[float, float, float] | None = None, decoys: np.ndarray | None = None) -> Detection | None:
         """The ball in gray (uint8, h × w); `prior` (u, v, d px: the ball where it should be now) tracks instead of searching.
         `decoys` (k × 3: u, v, d px): things known not to be the ball (the plate's printed markers where the host believes
         the plate is): a candidate centered on one (within half its diameter) and of its size (within 30 %) is dropped,
@@ -91,8 +90,7 @@ class Detector:
         for pol in pols:
             for cx, cy, d in self._seeds(gray, pol, decoys):
                 det = self._refine(gray, cx, cy, d, pol, "acquire", 0.5)
-                if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys) \
-                        and (best is None or det.conf > best.conf):
+                if det is not None and det.conf >= self.spec.min_conf and not _decoy(det, decoys) and (best is None or det.conf > best.conf):
                     best = det
         return best
 
@@ -105,7 +103,7 @@ class Detector:
         med = float(np.median(th))
         sig = 1.4826 * float(np.median(np.abs(th - med)))
         mask = (th > max(med + sp.k_sigma * max(sig, 0.5), 0.5 * sp.min_contrast)).astype(np.uint8)
-        for u, v, dd in (decoys if decoys is not None else ()):  # known non-balls cut out first: a marker touching a ball must not join it
+        for u, v, dd in decoys if decoys is not None else ():  # known non-balls cut out first: a marker touching a ball must not join it
             cv2.circle(mask, (int((u - 0.5) / s), int((v - 0.5) / s)), int(0.55 * dd / s) + 1, 0, -1)
         mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         n, _, st, cen = cv2.connectedComponentsWithStats(mask, connectivity=8)
@@ -118,10 +116,9 @@ class Detector:
                 continue
             out.append((fill * area, (cen[i, 0] + 0.5) * s - 0.5, (cen[i, 1] + 0.5) * s - 0.5, max(d, sp.d_min)))
         out.sort(reverse=True)
-        return [(x, y, d) for _, x, y, d in out[:sp.max_seeds]]
+        return [(x, y, d) for _, x, y, d in out[: sp.max_seeds]]
 
-    def _refine(self, gray: np.ndarray, cx: float, cy: float, d0: float, pol: str, mode: str,
-                tol: float) -> Detection | None:
+    def _refine(self, gray: np.ndarray, cx: float, cy: float, d0: float, pol: str, mode: str, tol: float) -> Detection | None:
         sp = self.spec
         H, W = gray.shape
         r0 = d0 / 2
@@ -138,7 +135,7 @@ class Detector:
         polar = cv2.GaussianBlur(polar, (_odd(6 * sx), 1), sx)
         e = np.gradient(polar, axis=1) / dr
         e = -e if pol == "bright" else e
-        out = e[:, min(int(1.3 * r0 / dr) + 2, nb - 6):]  # past the limb: background, so its derivative is the noise's
+        out = e[:, min(int(1.3 * r0 / dr) + 2, nb - 6) :]  # past the limb: background, so its derivative is the noise's
         sig = max(1.4826 * float(np.median(np.abs(out - np.median(out)))), 0.3)
         lo, hi = max(int(0.6 * r0 / dr), 2), min(int(1.45 * r0 / dr) + 1, nb - 2)
         if hi - lo < 4:

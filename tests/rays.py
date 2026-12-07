@@ -16,5 +16,3 @@ def rays(n: int, seed: int) -> np.ndarray:
     g /= np.linalg.norm(g, axis=1, keepdims=True)
     g[:, 3:] /= RHO
     return g
-
-

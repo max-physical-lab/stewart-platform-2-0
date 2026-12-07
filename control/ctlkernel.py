@@ -46,8 +46,35 @@ def brake(e0, e1, v0, v1, z0, z1, wx, wy, b, w_cap, allow):
 
 
 @numba.njit(cache=True)
-def step(K, r, pos, vel, bias, a, ie, w0, hold, dt, k, a_cap, w_cap, i_band, i_speed, i_dwell, guard, allow, lift, s_min, tilt_max,
-         c, a_out, ie_out, w_out, hold_out, pose):
+def step(
+    K,
+    r,
+    pos,
+    vel,
+    bias,
+    a,
+    ie,
+    w0,
+    hold,
+    dt,
+    k,
+    a_cap,
+    w_cap,
+    i_band,
+    i_speed,
+    i_dwell,
+    guard,
+    allow,
+    lift,
+    s_min,
+    tilt_max,
+    c,
+    a_out,
+    ie_out,
+    w_out,
+    hold_out,
+    pose,
+):
     """Balancer.__call__ with an estimate: the state (a, ie, w, hold) on by dt into the *_out, the pose into pose (6,)."""
     e0, e1 = pos[0] - r[0], pos[1] - r[1]
     i0, i1 = ie[0], ie[1]

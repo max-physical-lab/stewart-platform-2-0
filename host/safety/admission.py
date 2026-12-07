@@ -37,6 +37,7 @@ QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer 
 class Judged(TypedDict):
     """A script's judgement: `bad` (s, pose) of the first sample outside the motion space, or None; `k` the slow-down (1: as asked);
     `peak`, `cap` (deg/s) and `accel` (deg/s²) the script's fastest crank, the cap it is held to, and its largest crank acceleration."""
+
     bad: tuple[float, list[float]] | None
     peak: float
     cap: float
@@ -71,11 +72,20 @@ def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float
 CHECK_STAGE = "checking the trajectory in the motion space"  # the stage a script's check reports (the frames say it)
 
 
-def script(mover: Space, scr: Script, home: ArrayLike, rate: float, params: dict[str, object],
-           cancelled: Callable[[], bool] = lambda: False, progress: Callable[[str, float], None] | None = None) -> Judged:
+def script(
+    mover: Space,
+    scr: Script,
+    home: ArrayLike,
+    rate: float,
+    params: dict[str, object],
+    cancelled: Callable[[], bool] = lambda: False,
+    progress: Callable[[str, float], None] | None = None,
+) -> Judged:
     """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
     script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
-    from space.space import FAST  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
+    from space.space import (
+        FAST,
+    )  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
 
     times, poses = trajectory(scr, home, rate)
     mover.reset()

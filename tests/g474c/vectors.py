@@ -13,7 +13,7 @@ FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "wire_frames.json"
 
 
 def array(name: str, data: bytes) -> str:
-    rows = [", ".join(f"0x{b:02X}" for b in data[i:i + 32]) for i in range(0, len(data), 32)]
+    rows = [", ".join(f"0x{b:02X}" for b in data[i : i + 32]) for i in range(0, len(data), 32)]
     return f"static const uint8_t {name}[{len(data)}] __attribute__((unused)) = {{\n    " + ",\n    ".join(rows) + ",\n};\n"
 
 

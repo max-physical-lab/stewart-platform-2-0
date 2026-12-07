@@ -84,7 +84,9 @@ def test_a_platform_trim_admitted_before_a_stop_is_refused_through_the_verb_path
     cmd = _t.local()
     live: Any = double_live(lambda msg: None, cmd=cmd)
     live.vision, live.crank = None, None
-    live.session = SimpleNamespace(runner=SimpleNamespace(lock=_t.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None)
+    live.session = SimpleNamespace(
+        runner=SimpleNamespace(lock=_t.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None), geom=None
+    )
     live.stops.epoch, live.stops.lock = 0, _t.Lock()
     msg = {"type": "calrun", "action": "trim", "leg": 0, "deg": 2.0}
     handler = verbs.handler_for(calhandlers.REAL, msg)

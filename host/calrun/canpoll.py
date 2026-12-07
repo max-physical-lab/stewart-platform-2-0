@@ -17,7 +17,6 @@ def poll_can(machine, wait, seconds: float = 0.5, polls: int = 6, **extra) -> di
     out = []
     for _ in range(polls):
         st = machine.status()
-        out.append({"t": np.asarray(st.t).tolist(), "q": np.asarray(st.q).tolist(), "state": st.state, "drives": list(st.drives),
-                    "fault": st.fault})
+        out.append({"t": np.asarray(st.t).tolist(), "q": np.asarray(st.q).tolist(), "state": st.state, "drives": list(st.drives), "fault": st.fault})
         wait(seconds / polls)
     return {"polls": out, **extra}

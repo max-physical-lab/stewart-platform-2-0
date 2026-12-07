@@ -13,16 +13,19 @@ def test_a_mode_request_has_its_limits():
     assert parse({"mode": "balance", "secs": 20.0, "scale": 0.4}, done=0.25).scale == pytest.approx(0.4)
 
 
-@pytest.mark.parametrize("msg, match", [
-    ({"mode": "nope", "secs": 5}, "mode"),
-    ({"mode": "balance"}, "secs"),
-    ({"mode": "balance", "secs": TRIAL_MAX_S + 1}, "secs"),
-    ({"mode": "balance", "secs": 5, "scale": 0.5}, "ladder allows"),
-    ({"mode": "balance", "secs": 5, "record": "a/b"}, "record"),
-    ({"mode": "script", "secs": 5, "base": "home"}, None),
-    ({"mode": "move", "secs": 5, "base": "plan"}, "base"),
-    ({"mode": "balance", "secs": 5, "base": "plan"}, "base"),
-])
+@pytest.mark.parametrize(
+    "msg, match",
+    [
+        ({"mode": "nope", "secs": 5}, "mode"),
+        ({"mode": "balance"}, "secs"),
+        ({"mode": "balance", "secs": TRIAL_MAX_S + 1}, "secs"),
+        ({"mode": "balance", "secs": 5, "scale": 0.5}, "ladder allows"),
+        ({"mode": "balance", "secs": 5, "record": "a/b"}, "record"),
+        ({"mode": "script", "secs": 5, "base": "home"}, None),
+        ({"mode": "move", "secs": 5, "base": "plan"}, "base"),
+        ({"mode": "balance", "secs": 5, "base": "plan"}, "base"),
+    ],
+)
 def test_a_bad_request_is_refused_before_anything_moves(msg, match):
     if match is None:  # (base home is every mode's own: accepted)
         assert parse(msg).base == "home"

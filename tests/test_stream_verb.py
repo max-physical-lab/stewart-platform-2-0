@@ -14,7 +14,11 @@ def platform_live():
 
 def crank_live():
     return SimpleNamespace(
-        rig_kind="crank-level", crank=SimpleNamespace(lock=threading.Lock(), note=None), stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0, check_stop=lambda epoch: None
+        rig_kind="crank-level",
+        crank=SimpleNamespace(lock=threading.Lock(), note=None),
+        stops=SimpleNamespace(check=lambda epoch: None),
+        admitted_epoch=lambda: 0,
+        check_stop=lambda epoch: None,
     )
 
 
@@ -48,7 +52,9 @@ def test_a_retarget_of_a_running_stream_walks_under_the_runner_lock(monkeypatch)
     lock = threading.Lock()
     wall = SimpleNamespace(mode=mode, stream=lambda target: seen.append(lock.locked()))
     s = SimpleNamespace(runner=SimpleNamespace(lock=lock), host=SimpleNamespace(mode=mode))
-    live = SimpleNamespace(wall=wall, session=s, session_rec=None, crank=None, stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0, check_stop=lambda e: None)
+    live = SimpleNamespace(
+        wall=wall, session=s, session_rec=None, crank=None, stops=SimpleNamespace(check=lambda epoch: None), admitted_epoch=lambda: 0, check_stop=lambda e: None
+    )
     monkeypatch.setattr(streamverb, "as_pose", lambda t: t)
     streamverb.stream(live, "page", {"target": [0.0]})
     assert seen == [True], "the retarget walked without the runner's lock"

@@ -100,7 +100,12 @@ def resolve(spec: MachineSpec, ports=None) -> MachineSpec:
 
 
 def add_argument(ap) -> None:
-    ap.add_argument("--machine", default="emu", metavar="emu|real:<device>", help="the machine to drive (default emu: the simulated one); real needs a valid calibration (host/link/calmodel.py)")
+    ap.add_argument(
+        "--machine",
+        default="emu",
+        metavar="emu|real:<device>",
+        help="the machine to drive (default emu: the simulated one); real needs a valid calibration (host/link/calmodel.py)",
+    )
 
 
 def add_real_arguments(ap) -> None:
@@ -150,9 +155,17 @@ def gate(spec: MachineSpec, path=None, rig: dict | None = None) -> Calib | None:
     return replace(calib, warnings=(*calib.warnings, *warns)) if warns else calib
 
 
-def open_machine(spec: MachineSpec, calib: Calib, clock: Clock, log: EventLog | None = None, emu: dict | None = None, link_timeout: float | None = None, adoptable: frozenset[int] = frozenset()):
+def open_machine(
+    spec: MachineSpec,
+    calib: Calib,
+    clock: Clock,
+    log: EventLog | None = None,
+    emu: dict | None = None,
+    link_timeout: float | None = None,
+    adoptable: frozenset[int] = frozenset(),
+):
     """(a RealMachine, opened, and what to close after it: the emulator process if any). `emu`: its launch arguments. `adoptable`: the
-    CRCs an unsettled journal operation may have left the G474 holding (rezero.journal_crcs), accepted at the handshake."""
+    CRCs an unsettled journal operation may have left the G474 holding (host/calrun/reconcile.py journal_crcs), accepted at the handshake."""
     emulator = None
     device = spec.device
     if spec.kind == "emu":

@@ -30,13 +30,12 @@ SETTLE = 0.4  # s before errors count (the filter's first frames)
 
 def wobble(amp_deg: float = 1.5):
     def policy(t: float, _est: dict) -> np.ndarray:
-        return np.array([0, 0, 0, amp_deg * np.sin(2 * np.pi * 1.0 * t),
-                         amp_deg * np.sin(2 * np.pi * 0.8 * t + 1), 0])
+        return np.array([0, 0, 0, amp_deg * np.sin(2 * np.pi * 1.0 * t), amp_deg * np.sin(2 * np.pi * 0.8 * t + 1), 0])
+
     return policy
 
 
-def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1,
-          camera: CameraSpec | None = None) -> dict:
+def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
     p.place_ball((20, -10))
     camera = CameraSpec() if camera is None else camera
@@ -55,13 +54,27 @@ def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, see
         if i >= 0:
             latest.append(seen[i].xy - truth)
     rms = lambda a: np.sqrt(np.mean(np.asarray(a) ** 2, axis=0)).tolist()
-    return {"ball": ball, "belief": belief, "latency": camera.latency, "fps": camera.fps, "noise_px": camera.noise_px,
-            "seen": len(seen) / max(1, len(frames)), "frame_rms": rms(meas), "frame_max": np.abs(meas).max(0).tolist(),
-            "est_rms": rms(est), "est_max": np.abs(est).max(0).tolist(), "vel_rms": rms(vel),
-            "latest_rms": rms(latest), "speed_max": float(np.abs(log["vel"][keep]).max()),
-            "trace": {"t": log["t"].tolist(), "pos": log["pos"][:, 0].tolist(),
-                      "est": log["est_pos"][:, 0].tolist(),
-                      "frames": [[f.t, f.ready, f.xy[0]] for f in seen]}}
+    return {
+        "ball": ball,
+        "belief": belief,
+        "latency": camera.latency,
+        "fps": camera.fps,
+        "noise_px": camera.noise_px,
+        "seen": len(seen) / max(1, len(frames)),
+        "frame_rms": rms(meas),
+        "frame_max": np.abs(meas).max(0).tolist(),
+        "est_rms": rms(est),
+        "est_max": np.abs(est).max(0).tolist(),
+        "vel_rms": rms(vel),
+        "latest_rms": rms(latest),
+        "speed_max": float(np.abs(log["vel"][keep]).max()),
+        "trace": {
+            "t": log["t"].tolist(),
+            "pos": log["pos"][:, 0].tolist(),
+            "est": log["est_pos"][:, 0].tolist(),
+            "frames": [[f.t, f.ready, f.xy[0]] for f in seen],
+        },
+    }
 
 
 def main() -> None:
@@ -72,10 +85,13 @@ def main() -> None:
     res = {f"{b}/{belief}": check(b, belief) for b in ("golf", "pingpong") for belief in ("lagged", "command")}
     (args.out / "sensing.json").write_text(json.dumps(res))
     for k, r in res.items():
-        print(f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
-              f"now: estimate {np.round(r['est_rms'], 3)} mm, {np.round(r['vel_rms'], 1)} mm/s; "
-              f"latest frame {np.round(r['latest_rms'], 2)} mm  (speed ≤ {r['speed_max']:.0f} mm/s)")
+        print(
+            f"{k:18} seen {r['seen']:.0%}  frame rms {np.round(r['frame_rms'], 3)} mm  "
+            f"now: estimate {np.round(r['est_rms'], 3)} mm, {np.round(r['vel_rms'], 1)} mm/s; "
+            f"latest frame {np.round(r['latest_rms'], 2)} mm  (speed ≤ {r['speed_max']:.0f} mm/s)"
+        )
     from evals.plots import sensing_figure  # lazy: defers matplotlib
+
     sensing_figure(res["golf/command"], args.out)
     print(f"-> {args.out}")
 

@@ -11,9 +11,14 @@ def rot(w, q):
     x, y, z = np.moveaxis(np.broadcast_to(w, q.shape + (3,)), -1, 0)
     c, s = np.cos(q), np.sin(q)
     v = 1 - c
-    return np.stack([np.stack([c + x * x * v, x * y * v - z * s, x * z * v + y * s], -1),
-                     np.stack([y * x * v + z * s, c + y * y * v, y * z * v - x * s], -1),
-                     np.stack([z * x * v - y * s, z * y * v + x * s, c + z * z * v], -1)], -2)
+    return np.stack(
+        [
+            np.stack([c + x * x * v, x * y * v - z * s, x * z * v + y * s], -1),
+            np.stack([y * x * v + z * s, c + y * y * v, y * z * v - x * s], -1),
+            np.stack([z * x * v - y * s, z * y * v + x * s, c + z * z * v], -1),
+        ],
+        -2,
+    )
 
 
 def rotvec(v) -> np.ndarray:

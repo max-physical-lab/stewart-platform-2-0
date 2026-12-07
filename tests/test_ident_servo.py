@@ -19,7 +19,15 @@ from space.cores import workers
 pytestmark = pytest.mark.slow  # the fits fixture: 566 s on oscar at 2 workers (12-01), at the 600 s timeout on a loaded felix
 
 WORKERS = workers()  # the one owner (space/cores.py): SP2_WORKERS under a lane, else the idle cores up to 2
-CASES = {"nominal": {}, "heavy": {"j0": 1.6}, "j0_up": {"j0": 1.3}, "light": {"j0": 0.7}, "kv_low": {"kv": 0.8}, "slow": {"kp": 0.7, "kv": 0.7, "td": 2.0e-3, "j0": 1.5}, "kp_high": {"kp": 1.25}}
+CASES = {
+    "nominal": {},
+    "heavy": {"j0": 1.6},
+    "j0_up": {"j0": 1.3},
+    "light": {"j0": 0.7},
+    "kv_low": {"kv": 0.8},
+    "slow": {"kp": 0.7, "kv": 0.7, "td": 2.0e-3, "j0": 1.5},
+    "kp_high": {"kp": 1.25},
+}
 J0_TOL = 0.01  # of nominal: the acceptance line; measured 12-04 misses −0.11…+0.03 % (the largest j0_up)
 TD_TOL = 0.1e-3  # s, the leg mean; measured 12-04 misses −0.043…+0.013 ms (the largest kp_high)
 GAIN_TOL = 0.01  # relative, kp and kv each: measured 12-04 |miss| ≤ 0.06 %; the stiffness kp·kv and damping kv set the hammer response

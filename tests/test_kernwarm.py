@@ -29,6 +29,7 @@ def test_fresh_assets_are_warmed(cold, monkeypatch):
 def test_stale_assets_are_not_warmed_and_nothing_is_raised(cold, monkeypatch):
     def refuse(xml):
         raise RuntimeError("stewart.xml is not constrained by motion_space.json: run `npm run space`")
+
     monkeypatch.setattr(fresh, "admit", refuse)
     kernwarm.ensure()
     assert cold == []

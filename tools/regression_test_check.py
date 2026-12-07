@@ -57,7 +57,9 @@ def commits(base: str, head: str) -> list[Commit]:
     for sha in rev.stdout.split():
         msg = subprocess.run(["git", "log", "-1", "--format=%B", sha], capture_output=True, text=True, check=True).stdout
         subject = msg.splitlines()[0] if msg else ""
-        files = subprocess.run(["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha], capture_output=True, text=True, check=True).stdout.split()
+        files = subprocess.run(
+            ["git", "diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--root", sha], capture_output=True, text=True, check=True
+        ).stdout.split()
         out.append(Commit(sha, subject, msg, tuple(files)))
     return out
 

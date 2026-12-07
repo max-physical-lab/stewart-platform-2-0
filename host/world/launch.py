@@ -63,7 +63,7 @@ def _read(t, p, v, H, T, head, side, mode, t_aim):
 def _guess(mode, value, d, dz, high):
     """The drag-free unknowns (and None if there is no such throw without drag)."""
     if mode == "time":
-        return np.array([d / value, (dz + G * value ** 2 / 2) / value])
+        return np.array([d / value, (dz + G * value**2 / 2) / value])
     if mode == "apex":
         up, down = value - 0.0, value - dz  # apex above the hand, above the aim
         if up < 0 or down < 0:
@@ -74,10 +74,10 @@ def _guess(mode, value, d, dz, high):
         s = value
         if d < 1e-9:
             return np.array([math.pi / 2 if high else -math.pi / 2])
-        disc = s ** 4 - G * (G * d ** 2 + 2 * dz * s ** 2)
+        disc = s**4 - G * (G * d**2 + 2 * dz * s**2)
         if disc < 0:
             return None
-        return np.array([math.atan((s ** 2 + (1 if high else -1) * math.sqrt(disc)) / (G * d))])
+        return np.array([math.atan((s**2 + (1 if high else -1) * math.sqrt(disc)) / (G * d))])
     th = math.radians(value)  # elevation
     lift = d * math.tan(th) - dz  # g t²/2 at the aim
     if d < 1e-9 or lift <= 0:
@@ -85,8 +85,7 @@ def _guess(mode, value, d, dz, high):
     return np.array([d / (math.cos(th) * math.sqrt(2 * lift / G))])
 
 
-def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float = 0.0,
-          high: bool = False, v_max: float = 80.0) -> tuple[np.ndarray, float]:
+def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float = 0.0, high: bool = False, v_max: float = 80.0) -> tuple[np.ndarray, float]:
     """(v0 (3,) m/s, miss m) of the launch from the hand H (3,) to the aim T (3,), both m;
     `azimuth` (rad) sets the plane when H is above T; no faster than v_max. Raises ValueError where
     no launch does. The launch returned is the best one flown (its miss measured, not predicted)."""
@@ -105,8 +104,9 @@ def solve(H, T, mode: str, value: float, ball: Ball, spin=None, azimuth: float =
         dz_apex = value
     u0 = _guess(mode, value, d, dz, high)
     if u0 is None:
-        what = {"apex": "the apex must be above the hand and the aim", "speed": "out of reach at this speed",
-                "elevation": "out of reach at this elevation"}[mode]
+        what = {"apex": "the apex must be above the hand and the aim", "speed": "out of reach at this speed", "elevation": "out of reach at this elevation"}[
+            mode
+        ]
         raise ValueError(f"throw: {what}")
 
     def unpack(u):

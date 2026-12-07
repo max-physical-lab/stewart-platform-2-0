@@ -36,9 +36,19 @@ MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not 
 
 
 class VisionSensor:
-    def __init__(self, source: Source, cam: Camera, detector: Detector | None = None, clock: Callable[[], float] | None = None,
-                 stamp_lag: float = 0.0, queue_max: int = 16, decoys: Callable[[float], np.ndarray | None] | None = None,
-                 keep: int = 0, autostart: bool = True, probe: Callable[[np.ndarray, Frame, Grab], None] | None = None):
+    def __init__(
+        self,
+        source: Source,
+        cam: Camera,
+        detector: Detector | None = None,
+        clock: Callable[[], float] | None = None,
+        stamp_lag: float = 0.0,
+        queue_max: int = 16,
+        decoys: Callable[[float], np.ndarray | None] | None = None,
+        keep: int = 0,
+        autostart: bool = True,
+        probe: Callable[[np.ndarray, Frame, Grab], None] | None = None,
+    ):
         """clock: the host's (s); None: the source's own. decoys(t) -> (k × 3) markers' (u, v, d px) where the host believes
         the plate was at t (vision/markers.py). keep: how many (Frame, Detection) pairs `log` holds, for tools."""
         self.source, self.cam, self.clock, self.stamp_lag, self.decoys = source, cam, clock, stamp_lag, decoys
@@ -188,13 +198,20 @@ class VisionSensor:
 
     def report(self) -> dict:
         """Counts and the timing of what has run: frames, found, dropped (driver stamps / full queue), detection ms, ready − t."""
+
         def q(x, p):
             return float(np.percentile(x, p)) if x else float("nan")
+
         with self.lock:
             n, ms, lat, conf, period = dict(self.n), list(self.ms), list(self.lat), list(self.conf), list(self.period)
         per = float(np.median(period)) if period else float("nan")
-        return {**n, "stamp": self.stamp, "fps": 1 / per if per == per and per > 0 else float("nan"),
-                "detect_ms": {"mean": float(np.mean(ms)) if ms else float("nan"), "p95": q(ms, 95), "max": q(ms, 100)},
-                "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(lat)) if lat else float("nan"), "p95": 1e3 * q(lat, 95)},
-                "conf_mean": float(np.mean(conf)) if conf else float("nan"), "stamp_lag_s": self.stamp_lag,
-                "source": self.source.info}
+        return {
+            **n,
+            "stamp": self.stamp,
+            "fps": 1 / per if per == per and per > 0 else float("nan"),
+            "detect_ms": {"mean": float(np.mean(ms)) if ms else float("nan"), "p95": q(ms, 95), "max": q(ms, 100)},
+            "ready_minus_t_ms": {"mean": 1e3 * float(np.mean(lat)) if lat else float("nan"), "p95": 1e3 * q(lat, 95)},
+            "conf_mean": float(np.mean(conf)) if conf else float("nan"),
+            "stamp_lag_s": self.stamp_lag,
+            "source": self.source.info,
+        }

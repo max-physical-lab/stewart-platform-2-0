@@ -70,4 +70,3 @@ def stills(rows: list[dict]) -> list[Still]:
         run.append(r)
     close(run)
     return out
-

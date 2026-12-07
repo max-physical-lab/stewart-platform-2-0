@@ -32,11 +32,15 @@ def robot_of(rig: dict[str, Any]) -> dict[str, Any]:
     for i, leg in enumerate(rig["legs"]):
         for k, j in enumerate(leg["joints"]):
             index = i * n + k
-            joints.append({"name": f"{(j.get('name') or f'j{k}').lower()}{i}", "index": index, "type": "hinge", "range": None,
-                           "qpos0": 0, "home": 0, "actuator": None})
-            body: dict[str, Any] = {"name": f"{rig['bodies'][k]}_{i}", "parent": -1 if k == 0 else len(bodies) - 1,
-                                    "joint": {"index": index, "point": j["point"], "dir": j["dir"]},
-                                    "ids": list(leg["bodies"][rig["bodies"][k]])}
+            joints.append(
+                {"name": f"{(j.get('name') or f'j{k}').lower()}{i}", "index": index, "type": "hinge", "range": None, "qpos0": 0, "home": 0, "actuator": None}
+            )
+            body: dict[str, Any] = {
+                "name": f"{rig['bodies'][k]}_{i}",
+                "parent": -1 if k == 0 else len(bodies) - 1,
+                "joint": {"index": index, "point": j["point"], "dir": j["dir"]},
+                "ids": list(leg["bodies"][rig["bodies"][k]]),
+            }
             if k == 0:
                 body["attach"] = "world"
             bodies.append(body)
@@ -44,11 +48,25 @@ def robot_of(rig: dict[str, Any]) -> dict[str, Any]:
             mimics.append({"ids": list(g["ids"]), "point": g["point"], "dir": g["dir"], "gain": g["gain"], "of": i * n})
     home = rig["platform"]["home"]
     flat = [x for row in home["R"] for x in row]
-    return {"schema": "hwc.robot/1", "id": ID, "source_hash": hashlib.sha256(canonical(rig).encode()).hexdigest(), "joints": joints,
-            "kin": {"base": {"kind": "euler6", "body": "base", "qpos0": {"R": [1, 0, 0, 0, 1, 0, 0, 0, 1], "t": [0, 0, 0]},
-                             "home": {"R": flat, "t": home["t"]}, "center": rig["platform"]["center"]},
-                    "bodies": bodies, "mimics": mimics},
-            "scenes": {SCENE: {"static": list(rig["frame"])}}, "views": {"home": HOME_VIEW}}
+    return {
+        "schema": "hwc.robot/1",
+        "id": ID,
+        "source_hash": hashlib.sha256(canonical(rig).encode()).hexdigest(),
+        "joints": joints,
+        "kin": {
+            "base": {
+                "kind": "euler6",
+                "body": "base",
+                "qpos0": {"R": [1, 0, 0, 0, 1, 0, 0, 0, 1], "t": [0, 0, 0]},
+                "home": {"R": flat, "t": home["t"]},
+                "center": rig["platform"]["center"],
+            },
+            "bodies": bodies,
+            "mimics": mimics,
+        },
+        "scenes": {SCENE: {"static": list(rig["frame"])}},
+        "views": {"home": HOME_VIEW},
+    }
 
 
 def robot_hash(rig: dict[str, Any]) -> str:

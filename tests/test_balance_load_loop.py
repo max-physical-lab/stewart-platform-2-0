@@ -34,7 +34,7 @@ def _loop(wind, seconds, gain=1.0, p0=(0.0, 0.0), seed=0):
             est["load"] = L
         pose = bal(t, est)
         acc = gain * ball_accel(pose, K) + wind(t)
-        p, v, t = p + v * DT + acc * DT ** 2 / 2, v + acc * DT, t + DT
+        p, v, t = p + v * DT + acc * DT**2 / 2, v + acc * DT, t + DT
         if t >= nf / FPS:
             hist.append((t, p.copy()))
             nf += 1

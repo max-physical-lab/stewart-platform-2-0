@@ -41,8 +41,15 @@ def test_the_spheres_center_and_minor_axis_come_from_the_outline_exactly(cam, xy
         assert np.hypot(*(np.array(e[:2]) - px)) > 4
 
 
-CASES = [Case((20.0, -10.0), 25.0), Case((-40.0, 30.0), 300.0), Case((60.0, 20.0), 1200.0), Case((100.0, 0.0), 20.0),
-         Case((-90.0, 70.0), 40.0), Case((-60.0, -60.0), 150.0), Case((70.0, 60.0), 600.0, (0, 0, 7, 6.0, -5.0, 10.0))]
+CASES = [
+    Case((20.0, -10.0), 25.0),
+    Case((-40.0, 30.0), 300.0),
+    Case((60.0, 20.0), 1200.0),
+    Case((100.0, 0.0), 20.0),
+    Case((-90.0, 70.0), 40.0),
+    Case((-60.0, -60.0), 150.0),
+    Case((70.0, 60.0), 600.0, (0, 0, 7, 6.0, -5.0, 10.0)),
+]
 
 
 def detect_all(cam, im, spec=DetectorSpec(), decoys=False, cases=CASES, track=False, radius=20.0):
@@ -65,7 +72,7 @@ def test_pixel_and_diameter_errors_are_a_fraction_of_the_filters_assumed_noise(c
     err = np.array([r.px - px for r, px, _ in res])
     derr = np.array([r.d_px - d for r, _, d in res])
     assert np.abs(err).max() < 0.4  # px: the filters assume 0.6 rms (FlightSpec.px of the removed flight module, 3417ee79)
-    assert np.sqrt((err ** 2).mean()) < 0.2
+    assert np.sqrt((err**2).mean()) < 0.2
     assert -2.0 < derr.min() and derr.max() < 0.5  # the edge-fit bias: ≈ −1 px (docs/hardware/camera.md), no scatter beyond 0.4
     assert all(r.conf > 0.7 for r, _, _ in res)
 

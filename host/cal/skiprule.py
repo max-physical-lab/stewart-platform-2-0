@@ -101,8 +101,11 @@ def decide(j1: Judgement | None, j2: Judgement | None) -> Decision:
     if not j1.bad and not j2.bad:
         return Decision("ok", "every crank within LIMIT")
     if all(abs(x) > TOL for x in j1.e_deg) and all(abs(x) > TOL for x in j2.e_deg):
-        return Decision("global_error", f"all six cranks off by more than {TOL:.2f}°: a common mode (camera, board or frame pose), not a belt; "
-                        "logged, never proposed", tuple(range(6)))
+        return Decision(
+            "global_error",
+            f"all six cranks off by more than {TOL:.2f}°: a common mode (camera, board or frame pose), not a belt; logged, never proposed",
+            tuple(range(6)),
+        )
     moved = float(np.abs(np.asarray(j2.q_rad) - np.asarray(j1.q_rad)).max())
     if not same_skip(j1, j2):
         return Decision("flagged", "the stills do not agree on whole teeth on the same legs", tuple(j1.bad or j2.bad))

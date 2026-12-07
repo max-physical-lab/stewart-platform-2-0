@@ -248,7 +248,11 @@ def cam_run(n: int = 2000, chunk: int = 500, seed: int = 21, twin=None) -> dict:
             ).copy()
             if twin is not None:
                 for k, (got, ref) in enumerate(zip((px, np.array([d]), pt, bp), twin(c, R), strict=True)):
-                    _same_bits(got, np.atleast_1d(np.asarray(ref, dtype=float)), f"{('pixel', 'diameter', 'point', 'backprojection')[k]}, case {i}, {'F' if R.flags.f_contiguous else 'C'}-ordered")
+                    _same_bits(
+                        got,
+                        np.atleast_1d(np.asarray(ref, dtype=float)),
+                        f"{('pixel', 'diameter', 'point', 'backprojection')[k]}, case {i}, {'F' if R.flags.f_contiguous else 'C'}-ordered",
+                    )
             out += [px, np.array([d]), pt, bp]
             cases += 1
         if (i + 1) % chunk == 0 or i + 1 == n:
@@ -271,7 +275,12 @@ def sp_pack(m: Mix, J=None):
         J = np.array([[J[i][j] * (1.0 + m.span(-0.02, 0.02)) for j in range(N)] for i in range(N)])
     A = np.array([[m.span(0.5, 8.0) for _ in range(N)] for _ in range(N)])
     V = np.array([[m.span(-1.0, 1.0) for _ in range(N)] for _ in range(N)])
-    VA = np.array([[((V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j])) + (V[4][i] * A[4][j] + V[5][i] * A[5][j]) for j in range(N)] for i in range(N)])
+    VA = np.array(
+        [
+            [((V[0][i] * A[0][j] + V[1][i] * A[1][j]) + (V[2][i] * A[2][j] + V[3][i] * A[3][j])) + (V[4][i] * A[4][j] + V[5][i] * A[5][j]) for j in range(N)]
+            for i in range(N)
+        ]
+    )
     room = np.array(m.vec(N, 800.0, 3000.0))
     return J, kern.pack(J, A, VA, V, room), (A, V, VA, room)
 
@@ -282,7 +291,11 @@ def sp_catch_up(m: Mix, k: int = 600):
     return np.array([[1.0 - ((1.0 - s) * (1.0 - s)) * (1.0 + 3.0 * s) + sh[j] * (s * (1.0 - s)) for j in range(6)] for s in (t / (k - 1) for t in range(k))])
 
 
-SP_W, SP_C, SP_AC = 40.0, 1.0, 80.0  # the budget's speed ceiling, chatter and crank acceleration: setpoint_run's, and the numpy twin's (tests/test_setpoint_kernel.py)
+SP_W, SP_C, SP_AC = (
+    40.0,
+    1.0,
+    80.0,
+)  # the budget's speed ceiling, chatter and crank acceleration: setpoint_run's, and the numpy twin's (tests/test_setpoint_kernel.py)
 
 
 def _sp_moving(v) -> bool:

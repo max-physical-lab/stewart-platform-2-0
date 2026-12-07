@@ -35,7 +35,9 @@ class WorldWire:
         self.rng = np.random.default_rng([seed, 11])  # (the disturbances' draws: their own stream)
         self.told, self.next_frame = ZERO.copy(), plant.t
         self.pace = lambda: {}  # the emulator's (host/emu/emulator.py Emulator.pace: rt, rtMax), set when it serves
-        self.out: Callable[[dict], None] = lambda report: print("EMU_WORLD " + json.dumps(report), flush=True)  # the host reads the line (a test keeps the dict)
+        self.out: Callable[[dict], None] = lambda report: print(
+            "EMU_WORLD " + json.dumps(report), flush=True
+        )  # the host reads the line (a test keeps the dict)
 
     def setpoint(self) -> np.ndarray | None:
         """The pose the drives are told now (None: a leg has no target yet, or the targets are no pose: the firmware admits whatever a
@@ -90,4 +92,3 @@ class WorldWire:
         d.carry = max(d.carry, float(np.max(load))) if d.open() else 0.0
         report = {"t": p.t, "ball": ball_block(p), "radius": p.ball.radius_mm, "load": load.tolist(), "disturb": d.frame(), **self.pace()}
         self.out(report)
-

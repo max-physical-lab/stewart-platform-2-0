@@ -121,8 +121,7 @@ def wire_of(msg: Reply) -> dict[str, object]:
 
 
 class Safety:
-    def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False,
-                 background: bool = False) -> None:
+    def __init__(self, signature: str | None = None, srv: SpaceState | None = None, walks: bool = False, background: bool = False) -> None:
         """`srv`: the engine (space/runtime.py; default this process's); `walks`: this one walks ways out
         (the certify worker's: host/safety/certify.py), warmed for them; `background`: the stream's walks and
         slider ranges in their own process (the server's). The stream's platform is the wall's
@@ -241,8 +240,14 @@ class Safety:
         self.mover.reset()
         return self.mover.check(start, FAST) is not None
 
-    def move(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool] = lambda: False,
-             progress: Callable[[str, float], None] | None = None, enter: bool = False) -> list[NDArray[np.float64]]:
+    def move(
+        self,
+        start: ArrayLike,
+        target: ArrayLike,
+        cancelled: Callable[[], bool] = lambda: False,
+        progress: Callable[[str, float], None] | None = None,
+        enter: bool = False,
+    ) -> list[NDArray[np.float64]]:
         """The certified waypoints [start, …, target] of a move (ValueError: refused): in the
         space, the straight line; from a rest outside it, its way out (`cancelled()` stops it
         between samples; `progress(stage, fraction)` hears how far each stage is; `enter`: only
@@ -256,13 +261,13 @@ class Safety:
         w = m.segment(target, meshes=FAST)
         if w.stop is not None:
             end = ", ".join(f"{x:.1f}" for x in w.pose)
-            raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); "
-                             f"it gets as far as [{end}]")
+            raise ValueError(f"the move leaves the motion space at {100 * w.u:.0f} % ({w.stop['text']}); it gets as far as [{end}]")
         self.limit = None
         return [np.asarray(start, float), np.asarray(target, float)]
 
-    def _way_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
-                 progress: Callable[[str, float], None], enter: bool = False) -> list[NDArray[np.float64]]:
+    def _way_out(
+        self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None], enter: bool = False
+    ) -> list[NDArray[np.float64]]:
         """A move from outside the space that only leaves what it rests on (ValueError if none):
         the straight line, else down the deficits first (host/safety/escape.py); from where it is in
         the space, routed to the target (`enter`: it ends there). When none of those leaves, the
@@ -277,8 +282,10 @@ class Safety:
         except ValueError as pose_way:
             if cancelled():
                 raise
+
             def rest(c: NDArray[np.float64]) -> list[NDArray[np.float64]]:
                 return [] if enter else route(m, c, target, progress, via=self.refuge, cancelled=cancelled)
+
             try:
                 if self.ik is None:
                     self.ik = CrankIK(rig_of())
@@ -286,8 +293,9 @@ class Safety:
             except ValueError as cranks:
                 raise ValueError(f"{pose_way}; by the cranks: {cranks}") from None
 
-    def _pose_way_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
-                      progress: Callable[[str, float], None], enter: bool) -> list[NDArray[np.float64]]:
+    def _pose_way_out(
+        self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None], enter: bool
+    ) -> list[NDArray[np.float64]]:
         """The pose-space ways out: the straight line or down the deficits, then the in-space route."""
         m = self.mover
         tried: list[str] = []
@@ -323,8 +331,9 @@ class Safety:
         self.mover.reset()
         return [untwist, *aims] if stop is not None and stop.get("type") == "condition" else [*aims, untwist]
 
-    def _out(self, start: ArrayLike, aim: ArrayLike, cancelled: Callable[[], bool],
-             progress: Callable[[str, float], None]) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
+    def _out(
+        self, start: ArrayLike, aim: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None]
+    ) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
         """(waypoints from start, c in the space): the straight line toward `aim`, else down first."""
         try:
             return self._straight_out(start, aim, cancelled, progress)
@@ -336,8 +345,9 @@ class Safety:
             except ValueError as down:
                 raise ValueError(f"the straight line: {straight}; down what it rests on: {down}") from None
 
-    def _straight_out(self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool],
-                      progress: Callable[[str, float], None]) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
+    def _straight_out(
+        self, start: ArrayLike, target: ArrayLike, cancelled: Callable[[], bool], progress: Callable[[str, float], None]
+    ) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
         """([start], c): the straight line's samples fed to the rule until c is in the space."""
         m = self.mover
         a = np.asarray(start, float)

@@ -186,6 +186,7 @@ def cmd_bench(st: CalStore, n: int) -> int:
 
         def mark(d: dict, i: int) -> None:
             d["trim_pending"] = {"bench": i}
+
         for i in range(n):
             t0 = time.perf_counter()
             scratch.update("cal:trim-discard", "bench", lambda d, i=i: mark(d, i))

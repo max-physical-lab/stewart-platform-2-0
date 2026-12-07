@@ -108,6 +108,6 @@ def series(shape: str, p: dict, dt: float) -> tuple[np.ndarray, int, float]:
         spec = np.zeros(len(f), complex)
         spec[band] = np.exp(2j * np.pi * rng.random(band.sum()))
         noise = np.fft.irfft(spec, n)
-        noise /= np.sqrt(np.mean(noise ** 2))
+        noise /= np.sqrt(np.mean(noise**2))
         return (mean + noise) * _fade(t, T, min(0.3, T / 10)), k, n * k * dt
     raise ValueError(f"shape {shape!r}: one of {SHAPES}")

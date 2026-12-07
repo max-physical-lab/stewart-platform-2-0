@@ -35,7 +35,7 @@ def test_collidable_is_mujocos_filter(filterparent):
         m.opt.disableflags |= mujoco.mjtDisableBit.mjDSBL_FILTERPARENT
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
-    got = {frozenset((int(c.geom1), int(c.geom2))) for c in d.contact[:d.ncon]}
+    got = {frozenset((int(c.geom1), int(c.geom2))) for c in d.contact[: d.ncon]}
     want = {frozenset((a, b)) for a, b in itertools.combinations(range(m.ngeom), 2) if collidable(m, a, b)}
     assert got == want and len(want) > 5, sorted(tuple(m.geom(g).name for g in p) for p in got ^ want)
 
@@ -87,5 +87,5 @@ def test_commanded_motion_meets_no_proxy(motion_space_json):
         p.f5(p.ratio * q, 3000.0, 0)
         for _ in range(12):
             p.step()
-            touched |= {(names[c.geom1], names[c.geom2]) for c in p.d.contact[:p.d.ncon] if part[c.geom1] and part[c.geom2]}
+            touched |= {(names[c.geom1], names[c.geom2]) for c in p.d.contact[: p.d.ncon] if part[c.geom1] and part[c.geom2]}
     assert not touched, sorted(touched)[:8]

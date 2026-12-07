@@ -22,6 +22,7 @@ def collision_stamp(glb) -> str:
     from importlib.metadata import version
 
     from source.closure import code_fingerprint  # lazy: importing source installs its recorder
+
     return f"{hashlib.sha256(glb.read_bytes()).hexdigest()[:16]}-{code_fingerprint(GENERATOR)}-{version('cadquery-ocp-novtk')}"
 
 
@@ -34,6 +35,7 @@ def content_key(a: dict) -> str:
     twin/deflection.py collision_arrays), not the winding (no clearance depends
     on it) nor the stamp."""
     import hashlib
+
     h = hashlib.sha256()
     for k in KEYED:
         h.update(k.encode() + str(a[k].dtype).encode() + a[k].tobytes())

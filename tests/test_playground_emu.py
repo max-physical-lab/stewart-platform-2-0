@@ -64,6 +64,7 @@ def test_the_playgrounds_messages_on_the_emulated_hub():
                 await ws.send_str(json.dumps(msg))
                 await _then(ws, live, hub, hello["you"], step, can)
             await ws.close()
+
     run(go(), 400)
 
 
@@ -88,4 +89,5 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             assert "has control" in (await next_msg(agent, "refused", re="claim"))["message"]
             await agent.close()
             await gui.close()
+
     run(go(), 200)

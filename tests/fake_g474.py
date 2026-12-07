@@ -15,8 +15,17 @@ from host.link.wiremsg import Status
 
 
 class FakeG474:
-    def __init__(self, hz: float = 400.0, state: str = "off", fw: int = 0xF00D, mute: bool = False, cfg: int = 0,
-                 usb_fault: float | None = None, qok: int = 0x3F, adopted: bool = False):
+    def __init__(
+        self,
+        hz: float = 400.0,
+        state: str = "off",
+        fw: int = 0xF00D,
+        mute: bool = False,
+        cfg: int = 0,
+        usb_fault: float | None = None,
+        qok: int = 0x3F,
+        adopted: bool = False,
+    ):
         self.master, self.slave = os.openpty()
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
@@ -53,8 +62,16 @@ class FakeG474:
 
     def _status(self) -> wire.StatusMsg:
         now = time.monotonic()
-        st = Status(np.full(6, now), self.q.copy(), self.state, ("on" if self.state in ("on", "stopped", "fault") or self.adopted and self.state == "booting" else "off",) * 6, self.fault, False,
-                    now, math.nan)
+        st = Status(
+            np.full(6, now),
+            self.q.copy(),
+            self.state,
+            ("on" if self.state in ("on", "stopped", "fault") or self.adopted and self.state == "booting" else "off",) * 6,
+            self.fault,
+            False,
+            now,
+            math.nan,
+        )
         self.seq = (self.seq + 1) & 0xFFFF
         return wire.StatusMsg(self.seq, st, self.fw, self.cfg, self.tgt, self.ack, self.qok)
 

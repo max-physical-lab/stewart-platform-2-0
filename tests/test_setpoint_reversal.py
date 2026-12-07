@@ -24,6 +24,7 @@ SERVO = {"kv": 2.0, "kp": 2.0}  # underdamped (σ² < b0): the catch-up overshoo
 
 class Budget:
     """StreamBudget's interface on a synthetic pose: no ceiling but the room (W, C: never binding)."""
+
     W, C, a_crank = 1e9, 0.0, float("inf")
 
     def __init__(self, room: float = ROOM):
@@ -141,7 +142,6 @@ def test_the_brake_stops_in_v_over_the_room_then_the_stream_settles_on_the_new_t
     assert overshoot <= overshoot_max
     assert settle <= settle_max_s
     assert final_err < 0.5
-
 
 
 @pytest.mark.parametrize("omega", [25.0, 50.0, 75.0])

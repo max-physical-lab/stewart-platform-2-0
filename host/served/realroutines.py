@@ -134,7 +134,9 @@ class Registry:
                 return (
                     "compiled",
                     False,
-                    {"error": f"not compiled within {COMPILE_S:g} s ({'the certify worker was stuck: restarted' if restarted else 'it waited behind another call of the certify worker'})"},
+                    {
+                        "error": f"not compiled within {COMPILE_S:g} s ({'the certify worker was stuck: restarted' if restarted else 'it waited behind another call of the certify worker'})"
+                    },
                 )
             except ValueError as e:
                 if str(e) == worker.NOT_STARTED:
@@ -181,8 +183,12 @@ def _data(r: Routine, got: dict) -> dict:
     check = got["check"]
     peak, accel, cap = check["peak"], check["accel"], check["cap"]
     amp_max = None
-    if check["bad"] is None and peak > 0:  # (the crank's peak and acceleration scale with amp, the first about linearly: an estimate the run's own check settles)
-        floor = math.floor(1000 * min(1.0, cap / peak, A_PLAN / accel if accel > 0 else 1.0)) / 1000  # (rounded down: the amp shown is one a run is not refused at)
+    if (
+        check["bad"] is None and peak > 0
+    ):  # (the crank's peak and acceleration scale with amp, the first about linearly: an estimate the run's own check settles)
+        floor = (
+            math.floor(1000 * min(1.0, cap / peak, A_PLAN / accel if accel > 0 else 1.0)) / 1000
+        )  # (rounded down: the amp shown is one a run is not refused at)
         amp_max = floor if floor > 0 else None  # (none: not even 0.001 is within the crank's limits)
     return {
         "id": r.id,

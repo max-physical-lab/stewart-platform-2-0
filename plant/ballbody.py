@@ -29,11 +29,19 @@ def add_ball(spec: mujoco.MjSpec, ball: Ball) -> None:
     body.inertia = np.full(3, ball.inertia)
     body.gravcomp = 1  # parked until Plant.place_ball: weightless, and no contact below
     body.add_freejoint(name="ball")
-    body.add_geom(name="ball", type=mujoco.mjtGeom.mjGEOM_SPHERE, size=[ball.radius, 0, 0],
-                  contype=0, conaffinity=0, condim=CONDIM, priority=1,  # its friction, condim and solref win
-                  friction=[ball.mu_s, ball.spin, ball.roll],
-                  solref=[-ball.contact_w ** 2, -2 * damping_ratio(ball.restitution) * ball.contact_w], solimp=SOLIMP,
-                  rgba=[1.0, 0.55, 0.1, 1])
+    body.add_geom(
+        name="ball",
+        type=mujoco.mjtGeom.mjGEOM_SPHERE,
+        size=[ball.radius, 0, 0],
+        contype=0,
+        conaffinity=0,
+        condim=CONDIM,
+        priority=1,  # its friction, condim and solref win
+        friction=[ball.mu_s, ball.spin, ball.roll],
+        solref=[-(ball.contact_w**2), -2 * damping_ratio(ball.restitution) * ball.contact_w],
+        solimp=SOLIMP,
+        rgba=[1.0, 0.55, 0.1, 1],
+    )
 
 
 def unpark(m: mujoco.MjModel, ball: Ball | None) -> None:
@@ -56,8 +64,8 @@ def park(m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None) -> None:
     m.geom_condim[g] = CONDIM  # (an impact's frictionless contact ends: plant/impact.py)
     m.body_contype[b] = m.body_conaffinity[b] = 0
     m.body_gravcomp[b] = 1
-    d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [0, 0, 1, 1, 0, 0, 0]
-    d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = 0
+    d.qpos[j.qposadr[0] : j.qposadr[0] + 7] = [0, 0, 1, 1, 0, 0, 0]
+    d.qvel[j.dofadr[0] : j.dofadr[0] + 6] = 0
 
 
 class Drag:
@@ -68,8 +76,8 @@ class Drag:
     def __init__(self, m: mujoco.MjModel, ball: Ball):
         j = m.joint("ball")
         self.dof, self.adr, self.body = int(j.dofadr[0]), int(j.qposadr[0]), int(m.body("ball").id)
-        self.k = 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2
-        self.km = 0.5 * AIR * math.pi * ball.radius ** 3
+        self.k = 0.5 * AIR * ball.cd * math.pi * ball.radius**2
+        self.km = 0.5 * AIR * math.pi * ball.radius**3
         self.f, self.zero = np.zeros(3), np.zeros(3)
 
     def __call__(self, d: mujoco.MjData, push=None) -> np.ndarray:

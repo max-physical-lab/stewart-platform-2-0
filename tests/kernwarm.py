@@ -56,6 +56,7 @@ def warm() -> None:
     from host.session.modectx import KF
     from control.load import Load
     from plant.plant import Plant  # numba and the plant only when warming
+
     p = Plant("golf")
     p.f5(np.zeros(p.n), 3000, 0)  # a lumped command: the bank's queue
     p.step()  # plant/stepper.py steps, with the gate's update and the drives
@@ -102,4 +103,3 @@ def ensure() -> None:
         fcntl.flock(lock, fcntl.LOCK_EX)
         if not compiled() and admitted():
             warm()
-

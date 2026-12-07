@@ -56,8 +56,7 @@ def segments(A, B):
     # a point of the common line: where it meets the plane through A's centroid ⟂ L
     c = A.mean(1)
     M = np.stack([nA, nB, L], 1)
-    rhs = np.stack([np.einsum("ni,ni->n", nA, A[:, 0]), np.einsum("ni,ni->n", nB, B[:, 0]),
-                    np.einsum("ni,ni->n", L, c)], 1)
+    rhs = np.stack([np.einsum("ni,ni->n", nA, A[:, 0]), np.einsum("ni,ni->n", nB, B[:, 0]), np.einsum("ni,ni->n", L, c)], 1)
     x0 = np.zeros_like(c)
     x0[ok] = np.linalg.solve(M[ok], rhs[ok][..., None])[..., 0]
     s0 = np.einsum("ni,ni->n", x0, L)

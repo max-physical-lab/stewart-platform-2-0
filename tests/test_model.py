@@ -13,9 +13,7 @@ MAIN = [part(Box(10, 10, 10).solid(), "ring", ns="")]
 
 
 def test_register_drops_reference_and_specks():
-    acc = [part(Box(10, 10, 10).solid(), "ring", idx=(0,)),
-           part(Box(4, 4, 4).solid(), "NONE", idx=(1,)),
-           part(Box(0.1, 0.1, 0.0001).solid(), "NONE", idx=(2,))]
+    acc = [part(Box(10, 10, 10).solid(), "ring", idx=(0,)), part(Box(4, 4, 4).solid(), "NONE", idx=(1,)), part(Box(0.1, 0.1, 0.0001).solid(), "NONE", idx=(2,))]
     assert [p.id for p in register(acc, MAIN, "acc")] == ["acc-1#0"]
 
 

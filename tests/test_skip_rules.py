@@ -33,6 +33,14 @@ def test_no_test_skips_on_a_missing_tool() -> None:
             if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 continue
             for n in ast.walk(fn):
-                if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "skip" and isinstance(n.func.value, ast.Name) and n.func.value.id == "pytest":
+                if (
+                    isinstance(n, ast.Call)
+                    and isinstance(n.func, ast.Attribute)
+                    and n.func.attr == "skip"
+                    and isinstance(n.func.value, ast.Name)
+                    and n.func.value.id == "pytest"
+                ):
                     found.add((f, fn.name))
-    assert found == set(ALLOWED_SKIPS), f"pytest.skip outside ALLOWED_SKIPS (fail with an install hint instead): {sorted(found - set(ALLOWED_SKIPS))}; stale: {sorted(set(ALLOWED_SKIPS) - found)}"
+    assert found == set(ALLOWED_SKIPS), (
+        f"pytest.skip outside ALLOWED_SKIPS (fail with an install hint instead): {sorted(found - set(ALLOWED_SKIPS))}; stale: {sorted(set(ALLOWED_SKIPS) - found)}"
+    )

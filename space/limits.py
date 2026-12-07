@@ -69,7 +69,11 @@ def partner_signature(rig: dict, catalog: dict, assets: Path | None = None) -> s
     """The partner sweep also depends on the plate, the mounts' bolted placement,
     every collidable part (id, name, volume, centroid, bounding box) and the
     meshes' clearance slack (space/terms.py SLACK; the meshes of `assets`, default the built assets)."""
-    shapes = [[e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))] for e in catalog["parts"] if e.get("collide") is not False]
+    shapes = [
+        [e["id"], e["name"], fixed(e["volume"], 3), _fixed(e["centroid"]), _fixed(np.ravel(e["bbox"]))]
+        for e in catalog["parts"]
+        if e.get("collide") is not False
+    ]
     p = rig["platform"]
     return fnv(
         stringify(
@@ -191,7 +195,9 @@ def sweep_partners(C, platform, margin: float, log=lambda leg, r: None, which=la
                 raise RuntimeError(f"leg {leg} {name} partners are closer than {margin} mm at zero (+ each pair's slack on the meshes, ≤ {terms.SLACK:g})")
             ids = set(rig["legs"][leg]["bodies"][rig["bodies"][partner_body(rig, j)]])
             J = rig["legs"][leg]["joints"][j]
-            radius = farthest(np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]), J["point"], J["dir"])  # the partners' farthest vertex from the joint's axis (CAD)
+            radius = farthest(
+                np.concatenate([np.zeros((0, 3))] + [C.cad(p) for p in C.parts if p["id"] in ids]), J["point"], J["dir"]
+            )  # the partners' farthest vertex from the joint's axis (CAD)
             step = 180 / math.ceil(180 / min(STEP, (margin / radius) / DEG))
             res = {"joint": name, "center": q0, "min": march(hit, q0, -1, step), "max": march(hit, q0, +1, step)}
             log(leg, res)
@@ -258,10 +264,24 @@ class Limits:
                 row = self.table[leg][j]
                 lim = self._past(row, d, s)
                 if lim:
-                    out.append({"kind": "joint", "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": lim["q"], "slackDeg": s, "a": lim["a"], "b": lim["b"]})
+                    out.append(
+                        {"kind": "joint", "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": lim["q"], "slackDeg": s, "a": lim["a"], "b": lim["b"]}
+                    )
                 far = partners and self.extra and self._past(self.extra[leg][j], d, s)
                 if far:
-                    out.append({"kind": "joint", "partner": True, "leg": leg, "joint": row["joint"], "qDeg": d, "limitDeg": far["q"], "slackDeg": s, "a": far["a"], "b": far["b"]})
+                    out.append(
+                        {
+                            "kind": "joint",
+                            "partner": True,
+                            "leg": leg,
+                            "joint": row["joint"],
+                            "qDeg": d,
+                            "limitDeg": far["q"],
+                            "slackDeg": s,
+                            "a": far["a"],
+                            "b": far["b"],
+                        }
+                    )
         return out
 
 

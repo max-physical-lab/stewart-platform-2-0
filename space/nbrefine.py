@@ -91,8 +91,7 @@ def keep(G, j, T, edge, fade, coarse, m, w, stack, out):
         if edge > coarse:
             if _near(G, q, m, fade + rad, w, stack, out):
                 return True
-        elif (_near(G, q, T[0], fade + edge, w, stack, out) and _near(G, q, T[1], fade + edge, w, stack, out)
-              and _near(G, q, T[2], fade + edge, w, stack, out)):
+        elif _near(G, q, T[0], fade + edge, w, stack, out) and _near(G, q, T[1], fade + edge, w, stack, out) and _near(G, q, T[2], fade + edge, w, stack, out):
             return True
     return False
 
@@ -171,14 +170,14 @@ def _split(S, nv, edge, PC, NV, at):
 @njit()
 def _grow3(A, n):
     B = np.empty((max(2 * len(A), n), A.shape[1], A.shape[2]))
-    B[:len(A)] = A
+    B[: len(A)] = A
     return B
 
 
 @njit()
 def _grow1(A, n):
     B = np.empty(max(2 * len(A), n), np.int64)
-    B[:len(A)] = A
+    B[: len(A)] = A
     return B
 
 

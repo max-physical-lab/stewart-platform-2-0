@@ -31,7 +31,6 @@ def test_a_spec_is_frozen_and_homing_is_off_by_default():
         MODES["idle"].label = "Other"  # type: ignore[misc] — the point of the test
 
 
-
 def test_every_code_a_mode_needs_is_a_code_of_the_readiness_table():
     from host.session.modegate import CODES
 
@@ -49,5 +48,8 @@ def test_every_stage_a_mode_names_is_a_ladder_stage_and_matches_stage_of():
 def test_the_readiness_codes_have_no_ext():
     from host.session.modegate import CODES
 
-    assert {"rig", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "ladder", "planner",
-            "stage_max", "lag"} <= set(CODES) and "ext" not in CODES and "signoff" not in CODES
+    assert (
+        {"rig", "power", "pose", "lease", "busy", "step", "camera", "ball", "tilt_cap", "ladder", "planner", "stage_max", "lag"} <= set(CODES)
+        and "ext" not in CODES
+        and "signoff" not in CODES
+    )

@@ -69,8 +69,9 @@ def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5
         return home * min_jerk(u)[0]
 
     s, servo = load_scene(meshes="render"), load()[0]  # the rigid model's masses: the render meshes
-    res = simulate(Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration,
-                   settle=settle, log_every=log_every, rate=rate)
+    res = simulate(
+        Platform(s.rig), mech_model(s.meshes, s.catalog, s.rig), servo, zero, run, start + sc.duration, settle=settle, log_every=log_every, rate=rate
+    )
     targets, step, nxt = [], 0, 0.0
     while step * servo["dt"] <= settle + start + sc.duration + 1e-12:
         t = step * servo["dt"]
@@ -78,8 +79,14 @@ def rigid_trace(scenario: str, home, rate: float = HOST_HZ, log_every: float = 5
             nxt += 1 / rate
             targets.append([t, (zero if t - settle < 0 else run(t - settle)).tolist()])
         step += 1
-    return {"targets": targets, "log": [{"t": r["t"], "pose": r["pose"]} for r in res["log"]], "dt": servo["dt"],
-            "home": home.tolist(), "settle": settle, "start": start}
+    return {
+        "targets": targets,
+        "log": [{"t": r["t"], "pose": r["pose"]} for r in res["log"]],
+        "dt": servo["dt"],
+        "home": home.tolist(),
+        "settle": settle,
+        "start": start,
+    }
 
 
 def _streamed(ball=None, rate: float = HOST_HZ) -> tuple[Plant, Host, Runner]:
@@ -117,7 +124,7 @@ def replay(trace: dict, p: Plant) -> tuple[np.ndarray, int]:
             p.f5(p.ratio * (q - p.q0), RIGID_SPEED, 0)
             k += 1
         p.step()
-        limited += bool(np.any(d.efc_type[:d.nefc] == mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT))
+        limited += bool(np.any(d.efc_type[: d.nefc] == mujoco.mjtConstraint.mjCNSTR_LIMIT_JOINT))
         if s in want:
             poses.append(p.pose())
     return np.array(poses), limited
@@ -136,9 +143,16 @@ def cross_check(scenario: str, rate: float = HOST_HZ) -> dict:
     keep = t >= -1e-9
     err = np.abs(mj - np.array([r["pose"] for r in trace["log"]]))
     rigid, mj = np.array([r["pose"] for r in trace["log"]])[keep] - p.home, mj[keep] - p.home
-    return {"t": t[keep].tolist(), "rigid": rigid.tolist(), "mj": mj.tolist(), "home": p.home.tolist(),
-            "err_max": err[keep].max(0).tolist(), "amp": np.abs(rigid).max(0).tolist(), "limited": limited,
-            "approach": {"err_max": err[~keep].max(0).tolist(), "amp": np.abs(p.home).tolist()}}
+    return {
+        "t": t[keep].tolist(),
+        "rigid": rigid.tolist(),
+        "mj": mj.tolist(),
+        "home": p.home.tolist(),
+        "err_max": err[keep].max(0).tolist(),
+        "amp": np.abs(rigid).max(0).tolist(),
+        "limited": limited,
+        "approach": {"err_max": err[~keep].max(0).tolist(), "amp": np.abs(p.home).tolist()},
+    }
 
 
 def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
@@ -174,8 +188,7 @@ def bounce(ball: str, drop_mm: float = 30.0, duration: float = 0.5) -> dict:
     g = np.array(gaps)
     first = int(np.argmax(g < 0.01))  # first touch
     apex = float(g[first:].max())
-    return {"t": ts, "gap": gaps, "apex": apex, "e": math.sqrt(apex / drop_mm),
-            "target": BALLS[ball].restitution}
+    return {"t": ts, "gap": gaps, "apex": apex, "e": math.sqrt(apex / drop_mm), "target": BALLS[ball].restitution}
 
 
 def rest(ball: str, duration: float = 1.0) -> dict:
@@ -193,18 +206,26 @@ def main() -> None:
     ap.add_argument("-o", "--out", type=Path, default=paths.out_dir("balance"))
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
-    res = {"cross": {s: cross_check(s) for s in SCENARIOS},
-           "roll": {b: roll(b) for b in BALLS}, "bounce": {b: bounce(b) for b in BALLS},
-           "rest": {b: rest(b) for b in BALLS}}
+    res = {
+        "cross": {s: cross_check(s) for s in SCENARIOS},
+        "roll": {b: roll(b) for b in BALLS},
+        "bounce": {b: bounce(b) for b in BALLS},
+        "rest": {b: rest(b) for b in BALLS},
+    }
     (args.out / "validation.json").write_text(json.dumps(res))
     for s, r in res["cross"].items():
-        print(f"{s:6} max |MuJoCo − rigid| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
-              f"joint range active on {r['limited']} steps); zero → home {np.round(r['approach']['err_max'], 4)}")
+        print(
+            f"{s:6} max |MuJoCo − rigid| {np.round(r['err_max'], 4)}  (amplitude {np.round(r['amp'], 2)}; "
+            f"joint range active on {r['limited']} steps); zero → home {np.round(r['approach']['err_max'], 4)}"
+        )
     for b in BALLS:
         r, q, z = res["roll"][b], res["bounce"][b], res["rest"][b]
-        print(f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "
-              f"bounce e {q['e']:.3f} (target {q['target']}); rest drift {z['drift']:.4f} mm")
+        print(
+            f"{b:8} roll a {r['a']:.4f} vs {r['want']:.4f} m/s² ({r['a'] / r['want'] - 1:+.2%}); "
+            f"bounce e {q['e']:.3f} (target {q['target']}); rest drift {z['drift']:.4f} mm"
+        )
     from evals.plots import figures  # matplotlib only for the figures  # lazy: defers matplotlib
+
     figures(res, args.out)
     print(f"-> {args.out}")
 

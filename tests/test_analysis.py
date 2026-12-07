@@ -102,17 +102,27 @@ def test_run_files_are_never_overwritten(tmp_path):
 
 # ---- the start checks ----
 
+
 def traj(n=50, d=4.0, dt=0.005, th0=16.0):
     return {"mode": "traj", "traj": (th0 + d * np.linspace(0, 1, n)[:, None] * np.ones(6)).tolist(), "dt": dt, "peak": 600}
 
 
-@pytest.mark.parametrize("change, why", [
-    ({"dt": 0.0005}, "dt 0.002"), ({"dt": 0.5}, "dt 0.002"), ({"traj": [[16.0] * 6] * 2}, "N >= 3"), ({"traj": [[16.0] * 5] * 5}, "N x 6"),
-    ({"traj": [[16.0] * 6] * 4 + [[101.0] * 6]}, "outside 0..100"), ({"traj": [[float("nan")] * 6] * 5}, "N x 6"),
-    ({"traj": [[20.0] * 6] * 5}, "starts 4.00 deg from where the legs are"),  # (arrive at its start first)
-    ({"peak": 5}, "traj peak speed"),
-    ({"mode": "spin"}, "arrive, roundtrip or traj"), ({"peak": -1}, "traj peak speed"), ({"cmd_sha1": "xyz"}, "40 hex"),
-])
+@pytest.mark.parametrize(
+    "change, why",
+    [
+        ({"dt": 0.0005}, "dt 0.002"),
+        ({"dt": 0.5}, "dt 0.002"),
+        ({"traj": [[16.0] * 6] * 2}, "N >= 3"),
+        ({"traj": [[16.0] * 5] * 5}, "N x 6"),
+        ({"traj": [[16.0] * 6] * 4 + [[101.0] * 6]}, "outside 0..100"),
+        ({"traj": [[float("nan")] * 6] * 5}, "N x 6"),
+        ({"traj": [[20.0] * 6] * 5}, "starts 4.00 deg from where the legs are"),  # (arrive at its start first)
+        ({"peak": 5}, "traj peak speed"),
+        ({"mode": "spin"}, "arrive, roundtrip or traj"),
+        ({"peak": -1}, "traj peak speed"),
+        ({"cmd_sha1": "xyz"}, "40 hex"),
+    ],
+)
 def test_traj_validation_refuses(change, why):
     with pytest.raises(Refused, match=why):
         parse_start({**traj(), **change}, TH0)
@@ -136,7 +146,14 @@ def test_cosine_runs_are_sized_and_refused():
         size_run(parse_start({"mode": "arrive", "to": 16.02, "peak": 60}, TH0), TH0)
     with pytest.raises(Refused, match=f"> {RUN_PEAK:g}"):
         size_run(parse_start({"mode": "arrive", "to": 46.0, "peak": 601}, TH0), TH0)
-    for bad in ({"to": "x", "peak": 5}, {"to": [1, 2], "peak": 5}, {"peak": 5}, {"to": 5, "peak": 0}, {"to": 5, "peak": 5, "gate": 0}, {"to": float("inf"), "peak": 5}):
+    for bad in (
+        {"to": "x", "peak": 5},
+        {"to": [1, 2], "peak": 5},
+        {"peak": 5},
+        {"to": 5, "peak": 0},
+        {"to": 5, "peak": 5, "gate": 0},
+        {"to": float("inf"), "peak": 5},
+    ):
         with pytest.raises(Refused, match="numbers"):
             parse_start({"mode": "arrive", **bad}, TH0)
 
@@ -156,6 +173,7 @@ def test_theta_and_crank_are_inverse():
 
 
 # ---- one run's progress ----
+
 
 def test_run_eases_in_pauses_and_resumes(tmp_path):
     st = parse_start({"mode": "arrive", "to": 46.0, "peak": 20}, TH0)  # 4.7 s long
@@ -189,6 +207,7 @@ def test_run_eases_in_pauses_and_resumes(tmp_path):
 
 
 # ---- the gap table ----
+
 
 def variant(tmp_path, name, scale=1.0, shift=0.0, machine=None):
     """The fixture with its reads stretched (a different tracking error) and/or its command shifted (another command)."""

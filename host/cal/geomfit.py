@@ -129,7 +129,13 @@ def views(prob: ID.Problem, values: dict, stills: list) -> dict:
         q, pose = ID.camera_view(prob, values, "board", s.obs["board"])
         e = q - ID.q_of(values, s)
         dx = np.linalg.solve(ik.jacobian(pose), e)
-        for k, v in (("pose", pose), ("crank_deg", np.degrees(e)), ("tip_mm", np.abs(e) * crank_ik(ik).c), ("plate_mm", np.linalg.norm(dx[:3])), ("plate_deg", np.linalg.norm(dx[3:]))):
+        for k, v in (
+            ("pose", pose),
+            ("crank_deg", np.degrees(e)),
+            ("tip_mm", np.abs(e) * crank_ik(ik).c),
+            ("plate_mm", np.linalg.norm(dx[:3])),
+            ("plate_deg", np.linalg.norm(dx[3:])),
+        ):
             out[k].append(np.atleast_1d(v))
     return {k: np.array(v, float) if v else np.zeros((0, 1)) for k, v in out.items()}
 
@@ -145,7 +151,11 @@ def budget(v: dict, keep=None) -> dict:
         a = np.abs(a[keep])
         return [round(float(np.median(a)), 4), round(float(np.percentile(a, 95)), 4), round(float(a.max()), 4)]
 
-    return {"n": int(keep.sum()), **{k: pct(v[k]) for k in ("crank_deg", "tip_mm", "plate_mm", "plate_deg")}, "leg_rms_deg": np.sqrt(np.mean(v["crank_deg"][keep] ** 2, 0)).round(4).tolist()}
+    return {
+        "n": int(keep.sum()),
+        **{k: pct(v[k]) for k in ("crank_deg", "tip_mm", "plate_mm", "plate_deg")},
+        "leg_rms_deg": np.sqrt(np.mean(v["crank_deg"][keep] ** 2, 0)).round(4).tolist(),
+    }
 
 
 def spread(poses) -> np.ndarray:
@@ -260,8 +270,16 @@ def verdict(card: dict, lash_deg, reg: dict, gaps: list | None = None) -> tuple[
         ]
     )
     why += [f"leg {i} backlash {b:.2f} deg not within [0, {LASH_MAX}]" for i, b in enumerate(lash_deg) if not (within(b, LASH_MAX) and b >= 0)]
-    why += [f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured" for i, n in enumerate(card["lash_seen"]) if n < LASH_SEEN_MIN]
-    why += [f"the fitted plate gap {g['fit']} mm is {g['fit'] - g['ruler']:+.2f} from the ruler's {g['ruler']} (> {GAP_TOL})" for g in gaps or [] if not abs(g["fit"] - g["ruler"]) <= GAP_TOL]
+    why += [
+        f"leg {i} backlash seen in {n} train stills with its load reversed (< {LASH_SEEN_MIN}): not measured"
+        for i, n in enumerate(card["lash_seen"])
+        if n < LASH_SEEN_MIN
+    ]
+    why += [
+        f"the fitted plate gap {g['fit']} mm is {g['fit'] - g['ruler']:+.2f} from the ruler's {g['ruler']} (> {GAP_TOL})"
+        for g in gaps or []
+        if not abs(g["fit"] - g["ruler"]) <= GAP_TOL
+    ]
     return not why, why
 
 
@@ -280,12 +298,23 @@ def seed_new_board(doc: dict, rig: dict, vb, p0: dict, rows: list[dict], fr: dic
     poses = [ik_cad.forward(np.asarray(r["q"], float)) for r in home]
     p0["place"], rms = GS.seed_place(vb, p0, poses, [(np.asarray(r["ids"], int), np.asarray(r["px"], float).reshape(-1, 2)) for r in home])
     seeded = {"place": p0["place"].round(3).tolist(), "rms_px": round(rms, 2), "stills": len(home)}
-    log(f"geomfit: a new board (the records' target, not the store's): placed from {len(home)} stills at {seeded['place']} (x, y mm, yaw deg), rms {rms:.2f} px")
+    log(
+        f"geomfit: a new board (the records' target, not the store's): placed from {len(home)} stills at {seeded['place']} (x, y mm, yaw deg), rms {rms:.2f} px"
+    )
     return seeded
 
 
 def fit(
-    doc: dict, rig: dict, rows: list[dict], max_nfev: int = 300, log=print, free: list | None = None, widen: dict | None = None, anchor: bool = True, refs: list[dict] | None = None, target=None
+    doc: dict,
+    rig: dict,
+    rows: list[dict],
+    max_nfev: int = 300,
+    log=print,
+    free: list | None = None,
+    widen: dict | None = None,
+    anchor: bool = True,
+    refs: list[dict] | None = None,
+    target=None,
 ) -> dict:
     """The fit of `rows` on the store `doc`'s start: {prob, fit, train, test, held, region, before, anchor, dev, accepted, why}. free: the
     blocks fitted (FREE, model B; a study's other models: ident/geomstudy); widen: (owner, block) -> factor on that prior's sd; anchor:
@@ -328,7 +357,10 @@ def fit(
         log(f"geomfit: the camera anchored to the store's mechanism: moved {moved['camera']} (eye mm, turn deg), rms {rms}")
     log(f"geomfit: {len(tr)} train, {len(te)} test stills; held-out before: {before}")
     f = ID.solve(prob, tr + rulers, max_nfev=max_nfev, ftol=1e-5, log=log)
-    gaps = [{"ruler": st.obs["ruler"].gap_mm, "fit": round(prob.sources["ruler"].predict(p), 2), "frame": st.frame} for st, p in zip(rulers, f.poses[len(tr) :], strict=True)]
+    gaps = [
+        {"ruler": st.obs["ruler"].gap_mm, "fit": round(prob.sources["ruler"].predict(p), 2), "frame": st.frame}
+        for st, p in zip(rulers, f.poses[len(tr) :], strict=True)
+    ]
     v, legs = views(prob, f.values, te), folded_legs(f.values)
     card, reg = budget(v), region(prob.ik0, v)
     dev, lash_deg = deviations(legs), np.degrees(f.values[ID.MECH]["lash"])
@@ -420,7 +452,9 @@ def main() -> None:
     wrote = None
     if ended and rep["accepted"] and not a.no_write:  # (a fit not accepted never replaces the sections a consumer reads)
         wrote = GS.write(
-            store, secs, f"geometric identification {','.join(d.name for d in a.dirs)}: region rho {rep['region']['rho']}, held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm"
+            store,
+            secs,
+            f"geometric identification {','.join(d.name for d in a.dirs)}: region rho {rep['region']['rho']}, held-out crank tip p95 {(rep['held_out'].get('tip_mm') or [None] * 2)[1]} mm",
         ).get("rev")
     print(
         json.dumps(

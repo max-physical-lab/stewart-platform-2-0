@@ -17,9 +17,29 @@ from hw.drive import Drive
 from tests import test_drive
 from tests.built import servo
 
-STATE = ("enabled", "tripped", "stopped", "braking", "theta", "omega", "zero_at", "delta", "heard", "frozen",
-         "over_since", "reenable_at", "deaf", "dropped", "refused", "n", "served", "busy", "stall_err",
-         "stall_time", "silence")
+STATE = (
+    "enabled",
+    "tripped",
+    "stopped",
+    "braking",
+    "theta",
+    "omega",
+    "zero_at",
+    "delta",
+    "heard",
+    "frozen",
+    "over_since",
+    "reenable_at",
+    "deaf",
+    "dropped",
+    "refused",
+    "n",
+    "served",
+    "busy",
+    "stall_err",
+    "stall_time",
+    "silence",
+)
 SERVO = ("target", "v", "slew", "r", "rd")
 
 
@@ -50,13 +70,11 @@ def _frame(rng, dv, t, log, tag):
         dv.zero(t) if rng.integers(2) else dv.clear(t)
     elif k == 7:
         if rng.integers(2):
-            dv.set_stall(t, float(rng.choice([0.0, 0.05, 0.4])), float(rng.choice([0.0, 0.01])),
-                         lambda tr: log.append((tag, "stall", tr)))
+            dv.set_stall(t, float(rng.choice([0.0, 0.05, 0.4])), float(rng.choice([0.0, 0.01])), lambda tr: log.append((tag, "stall", tr)))
         else:
             dv.set_silence(t, float(rng.choice([0.0, 3e-3, 0.02])), lambda tr: log.append((tag, "silence", tr)))
     elif k == 8:
-        dv.request(t, lambda ts: log.append((tag, "req", ts, dv.read_pos(), dv.read_err(), dv.read_abs(),
-                                             dv.enabled, dv.tripped, dv.stall_config())))
+        dv.request(t, lambda ts: log.append((tag, "req", ts, dv.read_pos(), dv.read_err(), dv.read_abs(), dv.enabled, dv.tripped, dv.stall_config())))
     else:
         dv.poll(t)
 
@@ -158,4 +176,3 @@ def test_the_ceiling_mirror_is_the_reference_bit_for_bit(table):
     for omega in list(omegas) + [-w for w in omegas] + [0.0]:
         for a in (-p["amax"], -1e-3, 0.0, 1e-3, p["amax"]):
             assert K.ceiling(packed, a, omega) == servo_ref.ceiling(p, a, omega), (a, omega)
-

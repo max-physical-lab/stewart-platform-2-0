@@ -39,8 +39,20 @@ from host.safety.powerrules import held_code  # (the hold's code: its prefix, on
 
 # state -> {layer, title, tone, means, next}: tone is the page's color (alarm, warn, down, cool, hot, fine, live)
 STATES: dict[str, dict[str, str]] = {
-    "host_dead": {"layer": "host", "title": "host died", "tone": "alarm", "means": "the host's control tick (or its legs loop) died: nothing is commanded", "next": "restart the server"},
-    "no_board": {"layer": "connection", "title": "no board", "tone": "down", "means": "no USB device with the G474's serial is plugged in", "next": "plug the G474 in (the hub finds it by itself)"},
+    "host_dead": {
+        "layer": "host",
+        "title": "host died",
+        "tone": "alarm",
+        "means": "the host's control tick (or its legs loop) died: nothing is commanded",
+        "next": "restart the server",
+    },
+    "no_board": {
+        "layer": "connection",
+        "title": "no board",
+        "tone": "down",
+        "means": "no USB device with the G474's serial is plugged in",
+        "next": "plug the G474 in (the hub finds it by itself)",
+    },
     "port_held": {
         "layer": "connection",
         "title": "port held",
@@ -56,7 +68,13 @@ STATES: dict[str, dict[str, str]] = {
         "next": "read why; fix it, the hub retries",
     },
     "restarting": {"layer": "connection", "title": "restarting", "tone": "cool", "means": "the hub opens its machine again on purpose", "next": "wait"},
-    "no_answer": {"layer": "connection", "title": "no answer", "tone": "alarm", "means": "the port opened but the G474 sends no status", "next": "check the firmware runs (reset or reflash the G474)"},
+    "no_answer": {
+        "layer": "connection",
+        "title": "no answer",
+        "tone": "alarm",
+        "means": "the port opened but the G474 sends no status",
+        "next": "check the firmware runs (reset or reflash the G474)",
+    },
     "link_down": {
         "layer": "connection",
         "title": "link down",
@@ -71,8 +89,20 @@ STATES: dict[str, dict[str, str]] = {
         "means": "the G474 answers but no leg gives an encoder read",
         "next": "turn the motor supply on (the hub opens by itself)",
     },
-    "legs_unread": {"layer": "drives", "title": "legs unread", "tone": "warn", "means": "the G474 answers but some legs give no encoder read", "next": "check those drives' CAN wiring and supply"},
-    "booting": {"layer": "board", "title": "booting", "tone": "cool", "means": "the firmware configures the drives and finds where each crank lies", "next": "wait"},
+    "legs_unread": {
+        "layer": "drives",
+        "title": "legs unread",
+        "tone": "warn",
+        "means": "the G474 answers but some legs give no encoder read",
+        "next": "check those drives' CAN wiring and supply",
+    },
+    "booting": {
+        "layer": "board",
+        "title": "booting",
+        "tone": "cool",
+        "means": "the firmware configures the drives and finds where each crank lies",
+        "next": "wait",
+    },
     "fault": {
         "layer": "board",
         "title": "fault",

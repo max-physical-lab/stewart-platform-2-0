@@ -27,6 +27,7 @@ TAU_TOL = 1e-6  # the refined peak's τ, as a share of the move (0.2 µs on a 0.
 @dataclass(frozen=True)
 class Budget:
     """The motor-side budget of one drive (identical for every leg): the platform's drives, or the crank rig's crank (host/rules/rigmap.py)."""
+
     per_torque: float  # motor rad/s² per crank N·m
     chatter: float  # motor rad/s² per crank rad/s
     a_max: float  # rad/s², the acceleration share
@@ -118,7 +119,7 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
         qm, q0, qp = (rig.crank_q(a + uu * d) for uu in (u - DU, u, u + DU))
         if qm is None or q0 is None or qp is None:
             raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}")
-        qu, quu = (qp - qm) / (2 * DU), (qp - 2 * q0 + qm) / DU ** 2
+        qu, quu = (qp - qm) / (2 * DU), (qp - 2 * q0 + qm) / DU**2
         qd1 = qu * s1  # at T = 1: q̇₁ = q_u·s1, q̈₁ = q_uu·s1² + q_u·s2; h is quadratic in q̇
         try:
             m = rig.model(a + u * d, qd1)
@@ -139,8 +140,10 @@ def plan_move(rig: PlanRig, rate: float, start, end, speed: float = 1.0) -> Plan
                 raise ValueError(f"gravity alone exceeds the torque share on leg {i}")
             # |c|·x² + chatter·|q̇₁|·x ≤ room, and (that + gravity)·N·|q̇₁|·x ≤ p_max; x = 1/T
             c, bb = B.per_torque * abs(Mq[i] + m["h"][i]), B.chatter * abs(qd1[i])
-            x = min(_root2(c, bb, room),  # (a rig with no power ceiling: p_max inf, the cube root is not bound)
-                    _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max) if np.isfinite(B.p_max) else np.inf)
+            x = min(
+                _root2(c, bb, room),  # (a rig with no power ceiling: p_max inf, the cube root is not bound)
+                _root3(c, bb, B.per_torque * abs(m["g"][i]), B.ratio * abs(qd1[i]), B.p_max) if np.isfinite(B.p_max) else np.inf,
+            )
             if 1 / x > Tmin:
                 Tmin, binding = 1 / x, {"kind": "torque", "leg": i, "tau": tau}
     if np.isfinite(B.a_crank):
@@ -158,7 +161,7 @@ def _qdd1(rig: PlanRig, a, d, i: int, tau: float) -> float:
     qm, q0, qp = (rig.crank_q(a + uu * d) for uu in (u - DU, u, u + DU))
     if qm is None or q0 is None or qp is None:
         raise ValueError(f"the straight path leaves the workspace near u = {u:.3f}")
-    return float(abs((qp[i] - 2 * q0[i] + qm[i]) / DU ** 2 * s1 * s1 + (qp[i] - qm[i]) / (2 * DU) * s2))
+    return float(abs((qp[i] - 2 * q0[i] + qm[i]) / DU**2 * s1 * s1 + (qp[i] - qm[i]) / (2 * DU) * s2))
 
 
 def _peak_qdd1(rig: PlanRig, a, d, i: int, j: int) -> tuple[float, float]:
@@ -179,5 +182,3 @@ def _peak_qdd1(rig: PlanRig, a, d, i: int, j: int) -> tuple[float, float]:
             f2 = _qdd1(rig, a, d, i, x2)
     best = max((f1, x1), (f2, x2), (_qdd1(rig, a, d, i, j / (SAMPLES - 1)), j / (SAMPLES - 1)))
     return best[1], best[0]
-
-

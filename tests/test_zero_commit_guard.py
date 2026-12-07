@@ -77,5 +77,13 @@ def test_a_zero_without_an_admission_commits_unguarded(monkeypatch):
         return {"legs": list(legs), "turns": {}, "zero": {}, "read": [], "rev": 2}
 
     monkeypatch.setattr(rezero, "rezero", fake)
-    calwrites.zero_from_truth(SimpleNamespace(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), calib=SimpleNamespace(rev=1)), [0], [0.0] * 6, 1, False, "manual", 10.0)
+    calwrites.zero_from_truth(
+        SimpleNamespace(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), calib=SimpleNamespace(rev=1)),
+        [0],
+        [0.0] * 6,
+        1,
+        False,
+        "manual",
+        10.0,
+    )
     assert seen == [True]

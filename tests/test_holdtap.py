@@ -32,9 +32,9 @@ class Host:
         return np.zeros(6)
 
 
-
 def _unused(*_a):
     raise AssertionError("the served hub is not used by this recording")
+
 
 def test_the_hold_file_has_what_ident_reads_and_counts_from_the_release(tmp_path):
     h = Host(est_x=np.array([[1.0, 2.0, 0.0], [3.0, 4.0, 0.0]]))  # (2 axes, pos vel bias)
@@ -71,6 +71,7 @@ def test_the_level_recorder_asks_a_balance_trial_of_the_recipes_length(tmp_path,
 
     def start(live, page, msg):
         asked.update(msg)
+
     hub = calrecord.Hub(script=_unused, mode=start, tape_path=_unused)
     out = calrecord.start(SimpleNamespace(session=SimpleNamespace(runner=None)), "page-1", {"step": "level"}, hub)
     assert asked == {"mode": "balance", "secs": START + WINDOW + 0.2, "record": "hold_level_0"}
@@ -83,7 +84,6 @@ def test_a_plan_base_other_than_home_is_refused_with_the_reason(tmp_path, monkey
     monkeypatch.setattr(paths, "calibration_path", lambda: tmp_path / "calibration.json")
     with pytest.raises(ValueError, match="only home"):
         calrecord.start(SimpleNamespace(session=SimpleNamespace(runner=None)), "p", {"step": "level", "k": 3})
-
 
 
 def test_the_release_is_proposed_at_the_first_settled_tick_and_the_file_counts_from_it(tmp_path):

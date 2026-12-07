@@ -58,7 +58,12 @@ def _session(g: FakeG474):
         t[0] += s
 
     logged: list = []
-    s = SimpleNamespace(clock=SimpleNamespace(now=lambda: t[0], sleep=sleep), host=SimpleNamespace(enc=object()), machine=g, log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))))
+    s = SimpleNamespace(
+        clock=SimpleNamespace(now=lambda: t[0], sleep=sleep),
+        host=SimpleNamespace(enc=object()),
+        machine=g,
+        log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))),
+    )
     return cast(Session, s), logged  # (a stand-in with the attributes reprobe reads)
 
 

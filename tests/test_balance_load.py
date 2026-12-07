@@ -16,7 +16,7 @@ from host.session.modes import Balance
 
 FPS, TICK, SIGMA = 120.0, 1 / 800, 0.5  # frames/s, host tick s, frame noise mm
 HOURS6 = 6 * 3600.0
-OFFSETS = {"fresh": None, "c2 1e12": (0.0, 1e12), "6 h of 1000 mm/s2": (1000.0 * HOURS6, 0.5 * 1000.0 * HOURS6 ** 2)}  # (C1, C2) each axis
+OFFSETS = {"fresh": None, "c2 1e12": (0.0, 1e12), "6 h of 1000 mm/s2": (1000.0 * HOURS6, 0.5 * 1000.0 * HOURS6**2)}  # (C1, C2) each axis
 
 
 ZERO = np.zeros(2)
@@ -35,7 +35,7 @@ def _run(load, seconds=2.5, a_cmd=lambda t: ZERO, bias=ZERO, seed=0, latency=0.0
         if c0 is not None and ld.n == 1:
             ld.T[0, 1:5] = c0[0], c0[0], c0[1], c0[1]
         acc = a + load(t)
-        p, v, t = p + v * TICK + acc * TICK ** 2 / 2, v + acc * TICK, t + TICK
+        p, v, t = p + v * TICK + acc * TICK**2 / 2, v + acc * TICK, t + TICK
         if t >= nf / FPS:
             hist.append((t, p.copy()))
             nf += 1
@@ -44,7 +44,7 @@ def _run(load, seconds=2.5, a_cmd=lambda t: ZERO, bias=ZERO, seed=0, latency=0.0
             xy = pe + rng.normal(0, SIGMA, 2)
             xy = fault(te, xy) if fault else xy
             if xy is not None:
-                ld.frame(te, xy, bias, SIGMA ** 2)
+                ld.frame(te, xy, bias, SIGMA**2)
                 out.append((te, ld.on, ld.L.copy()))
     ld.tick(t, a_cmd(t))
     return out
@@ -97,11 +97,14 @@ def test_it_lets_go_when_the_load_ends():
     assert on_at and min(on_at) < 1.3 and 2.0 < max(on_at) < 2.25, (min(on_at), max(on_at))
 
 
-@pytest.mark.parametrize("name,fault", [
-    ("a stray frame 40 mm out", lambda t, xy: xy + [40.0, 0] if abs(t - 3.0) < 0.5 / FPS else xy),
-    ("a 50 ms dropout", lambda t, xy: None if 3.0 <= t < 3.05 else xy),
-    ("a 50 ms dropout at the window's far edge", lambda t, xy: None if 2.15 <= t < 2.2 else xy),
-])
+@pytest.mark.parametrize(
+    "name,fault",
+    [
+        ("a stray frame 40 mm out", lambda t, xy: xy + [40.0, 0] if abs(t - 3.0) < 0.5 / FPS else xy),
+        ("a 50 ms dropout", lambda t, xy: None if 3.0 <= t < 3.05 else xy),
+        ("a 50 ms dropout at the window's far edge", lambda t, xy: None if 2.15 <= t < 2.2 else xy),
+    ],
+)
 def test_a_taken_load_is_held_through_a_stray_frame_and_a_dropout(name, fault):
     for seed in range(3):
         out = _run(lambda t: np.array([900.0, 0]) * (t >= 0.2), seconds=5.0, seed=seed, fault=fault)
@@ -149,7 +152,7 @@ def _window(a_of_x, off=0.0, c1=0.0, seed=0):
 def _fit(a_of_x, taken=0.0, **kw):
     F, n = _window(a_of_x, **kw)
     out = np.zeros(4)
-    fit(F, n, 1.0, SIGMA ** 2, 0.3, np.array([0.0, 0.0, 300.0, taken]), out)
+    fit(F, n, 1.0, SIGMA**2, 0.3, np.array([0.0, 0.0, 300.0, taken]), out)
     return out
 
 
@@ -159,6 +162,6 @@ def test_fit_sees_the_quadratic_not_the_offset_of_y(off, c1):
     assert held[3] == 1.0 and abs(held[0] - 900) < 15, held
     push = lambda x: 800.0 * (0.1 <= x < 0.9)  # a push of 0.8 s that began 0.1 s into the window
     start = _fit(push, off=off, c1=c1)
-    assert start[2] <= LOAD_CHI * SIGMA ** 2 + 0.3 ** 2 and start[3] == 0.0, start  # the residual passes it: the hinge finds it
+    assert start[2] <= LOAD_CHI * SIGMA**2 + 0.3**2 and start[3] == 0.0, start  # the residual passes it: the hinge finds it
     assert _fit(push, taken=1.0, off=off, c1=c1)[3] == 1.0  # taken, a load stays while the residual and newest frames hold
     assert _fit(lambda x: 400.0 + 900.0 * (x >= 0.5), off=off, c1=c1)[3] == 0.0  # a step in the window

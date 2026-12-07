@@ -40,8 +40,7 @@ def limited(m, d) -> set[str]:
 
 def test_the_model_is_constrained_by_the_current_motion_space(mjcf_path, motion_space_json):
     texts = {t.get("name"): t.get("data") for t in ET.parse(mjcf_path).iter("text")}
-    assert texts.get("motion_space") == motion_space_json["signature"], \
-        "stewart.xml is not constrained by motion_space.json: run `npm run space`"
+    assert texts.get("motion_space") == motion_space_json["signature"], "stewart.xml is not constrained by motion_space.json: run `npm run space`"
 
 
 def test_joint_ranges_are_the_swept_table(model, joint_limits_json):
@@ -80,10 +79,11 @@ PAST_DEG = 1.0  # how far past its R1 stop the IK must take a leg for the test's
 
 def _past(sol, table, by: float = 0.0) -> set[str]:
     """The R1 joints the IK solution takes more than `by` degrees past their stop (joint_limits JSON)."""
-    return {f"R1{leg}" for leg, q in enumerate(sol["q"])
-            if (row := table[leg][2])
-            and ((row["max"] and math.degrees(q[2]) > row["max"]["q"] + by)
-                 or (row["min"] and math.degrees(q[2]) < row["min"]["q"] - by))}
+    return {
+        f"R1{leg}"
+        for leg, q in enumerate(sol["q"])
+        if (row := table[leg][2]) and ((row["max"] and math.degrees(q[2]) > row["max"]["q"] + by) or (row["min"] and math.degrees(q[2]) < row["min"]["q"] - by))
+    }
 
 
 def test_r1_stop_holds_past_the_limit(model, platform_ik, joint_limits_json):

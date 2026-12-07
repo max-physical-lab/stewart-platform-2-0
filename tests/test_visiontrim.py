@@ -2,7 +2,6 @@
 loop on the C machine: a leg knocked off its zero during a move is brought back by the camera's rows alone; the estimate's deadband
 keeps the noise out; a row exposed before an increment is not counted against it; a slip of any size the rows agree on is applied."""
 
-
 import numpy as np
 import pytest
 
@@ -66,7 +65,9 @@ def test_noise_alone_trims_nothing():
 
 def _vt(monkeypatch):
     calls = []
-    monkeypatch.setattr(caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: calls.append((leg, deg)))  # (the real signature: the origin and the admission epoch)
+    monkeypatch.setattr(
+        caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: calls.append((leg, deg))
+    )  # (the real signature: the origin and the admission epoch)
     clock = [0.0]
     vt = VT.VisionTrim(live_stub(), clock=lambda: clock[0])
     vt.set_on(True)

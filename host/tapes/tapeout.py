@@ -74,7 +74,13 @@ def _frames(run) -> Iterator[dict]:
     for i, t in enumerate(run.frame_t):
         px = run.frame_px[i]
         exp = json_safe(truth[i]) if i < len(truth) else None
-        yield {"kind": "event", "type": "frame", "t_ready": json_safe(t), "t_exp": exp, "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)]}
+        yield {
+            "kind": "event",
+            "type": "frame",
+            "t_ready": json_safe(t),
+            "t_exp": exp,
+            "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)],
+        }
 
 
 def _health(run) -> Iterator[dict]:
@@ -82,7 +88,13 @@ def _health(run) -> Iterator[dict]:
     if not h.present:
         return
     for k in range(len(h.t)):
-        yield {"kind": "event", "type": "health", "t": json_safe(h.t[k]), "core": {f: int(v[k]) for f, v in h.core.items()}, "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()}}
+        yield {
+            "kind": "event",
+            "type": "health",
+            "t": json_safe(h.t[k]),
+            "core": {f: int(v[k]) for f, v in h.core.items()},
+            "leg": {f: [int(x) for x in v[k]] for f, v in h.leg.items()},
+        }
 
 
 def _sent(sent) -> Iterator[dict]:

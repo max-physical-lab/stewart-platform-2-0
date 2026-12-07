@@ -23,8 +23,9 @@ def test_a_second_pull_of_the_checkout_waits_for_the_first(tmp_path):
     holder = subprocess.Popen(["sh", str(LOCKF), "-k", str(lock), "sh", "-c", f"touch {held}; while [ ! -e {release} ]; do sleep 0.05; done"])
     try:
         path_appears(held, 20)
-        p = subprocess.Popen(["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"], cwd=b.repo, env=b.env, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, text=True)
+        p = subprocess.Popen(
+            ["sh", str(b.t / "tools" / "assets-pull.sh"), "felix"], cwd=b.repo, env=b.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+        )
         with pytest.raises(subprocess.TimeoutExpired):
             p.wait(timeout=1.5)  # blocked on the lock
         release.touch()
@@ -49,7 +50,10 @@ def test_a_lock_error_other_than_busy_stops_at_once(tmp_path):
     lock.touch()
     os.chmod(lock, 0o000)
     r = pull(b)
-    assert r.returncode == 73 and "cannot open" in r.stderr and "cannot take the lock" in r.stderr, (r.stdout, r.stderr)  # (lockf's own text on Darwin, the shim's on Linux)
+    assert r.returncode == 73 and "cannot open" in r.stderr and "cannot take the lock" in r.stderr, (
+        r.stdout,
+        r.stderr,
+    )  # (lockf's own text on Darwin, the shim's on Linux)
     assert "not judged" in r.stderr and "waiting" not in r.stderr and "after" not in r.stderr and "still holds" not in r.stderr, r.stderr
     assert is_stale(b) and staged(b) == [] and b.ssh_calls() == []
 

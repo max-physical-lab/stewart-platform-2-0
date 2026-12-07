@@ -43,7 +43,9 @@ def _session(cal_path):
     c = calib.load(cal_path)
     m = _Machine(c)
     host = SimpleNamespace(cal=None, trim_frozen=False)
-    session = session_stub(machine=m, calib_path=cal_path, geom=None, keeper=None, calib=c, host=host, clock=SimpleNamespace(sleep=lambda s: None))  # (runner and log: the served session's surface)
+    session = session_stub(
+        machine=m, calib_path=cal_path, geom=None, keeper=None, calib=c, host=host, clock=SimpleNamespace(sleep=lambda s: None)
+    )  # (runner and log: the served session's surface)
     live = SimpleNamespace(session=session, vision=None)
     live.stops = StopAdmission(TrimFreeze(live), run=lambda msg: None, answer=lambda p, mm, why: None, start=lambda fn: None)
     return session, live

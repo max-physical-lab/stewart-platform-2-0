@@ -245,7 +245,10 @@ def _dep_impact(base: str, touched: set[str], tests: list[str], why: bool) -> tu
     """-> (every test runs, the files the dependency change adds to `touched`, the smoke tests it adds)."""
     change = impact(*versions(base))
     if why:
-        print(f"{sorted(touched & set(DEPFILES))}: {'every test' if change.everything else sorted(change.packages)}{' + smoke' if change.smoke else ''}", file=sys.stderr)
+        print(
+            f"{sorted(touched & set(DEPFILES))}: {'every test' if change.everything else sorted(change.packages)}{' + smoke' if change.smoke else ''}",
+            file=sys.stderr,
+        )
     if change.everything:
         return True, set(), []
     return False, change.touched(files()), [t for t in SMOKE if change.smoke and t in tests]
@@ -333,7 +336,9 @@ def record(path: Path, junit: Path | None, c_units_failed: bool) -> bool:
             return False
         failed = found
     path.parent.mkdir(parents=True, exist_ok=True)
-    durable.replace_file(path, (json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed), "c_units": c_units_failed}, indent=1) + "\n").encode())
+    durable.replace_file(
+        path, (json.dumps({"sha": git("rev-parse", "HEAD").strip(), "failed": sorted(failed), "c_units": c_units_failed}, indent=1) + "\n").encode()
+    )
     return True
 
 

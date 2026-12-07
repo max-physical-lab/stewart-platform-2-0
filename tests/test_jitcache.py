@@ -40,8 +40,7 @@ def _run(tree, cache=None, mode="plain"):
     # never the machine's shared cache; no .pyc: pkg.deep is rewritten with a same-size body within the same
     # second, and a .pyc is validated by whole-second mtime and size, so a fast box loaded the stale v1 bytecode
     env = {**os.environ, "SP2_NUMBA_CACHE": str(cache or tree / "numba"), "PYTHONDONTWRITEBYTECODE": "1"}
-    out = subprocess.run([sys.executable, "-c", RUN, str(tree), mode], cwd=ROOT, capture_output=True, text=True,
-                         env=env)
+    out = subprocess.run([sys.executable, "-c", RUN, str(tree), mode], cwd=ROOT, capture_output=True, text=True, env=env)
     assert out.returncode == 0, out.stderr
     value, hits = out.stdout.split()
     return int(value), int(hits)
@@ -54,7 +53,8 @@ def _tree(root, k: int) -> None:
     (pkg / "__init__.py").write_text("")
     (pkg / "deep.py").write_text(f"K = {k}\n")
     (pkg / "dep.py").write_text("from .deep import K\nJ = K * 10\n")
-    (pkg / "own.py").write_text(textwrap.dedent("""
+    (pkg / "own.py").write_text(
+        textwrap.dedent("""
         from numba import njit
         from source.jitcache import fresh
         from .dep import J
@@ -63,7 +63,8 @@ def _tree(root, k: int) -> None:
         @njit(cache=True)
         def f():
             return J
-    """))
+    """)
+    )
 
 
 def test_an_inlined_dependency_two_deep_is_compiled_anew(tmp_path):
@@ -94,6 +95,7 @@ def test_a_shared_index_is_saved_under_its_lock():
     from numba.core import caching
 
     from source import jitcache
+
     assert caching.CacheImpl._locator_classes[0] is jitcache.ClosureLocator
     assert caching.IndexDataCacheFile.save is jitcache._locked_save
     assert caching.IndexDataCacheFile._load_index is jitcache._touching_load
@@ -114,6 +116,7 @@ def test_a_kernel_is_keyed_by_the_sources_the_process_runs(tmp_path, mode):
 def test_a_just_loaded_kernel_survives_gc(tmp_path, monkeypatch):
     """A load touches its index (APFS moves atime only when older than mtime; numba replaces files)."""
     from source import jitdir
+
     cache = tmp_path / "numba"
     _tree(tmp_path / "t", 1)
     _run(tmp_path / "t", cache)
@@ -131,11 +134,10 @@ def test_a_just_loaded_kernel_survives_gc(tmp_path, monkeypatch):
 def test_the_toolchain_settings_separate_the_kernels(monkeypatch):
     """A bounds-checked build must not load an unchecked kernel."""
     from source import jitdir
+
     plain = jitdir.toolchain()
     monkeypatch.setenv("NUMBA_BOUNDSCHECK", "1")
     assert jitdir.toolchain() != plain
     monkeypatch.delenv("NUMBA_BOUNDSCHECK")
     monkeypatch.setenv("NUMBA_NUM_THREADS", "3")  # not the code's: the same directory
     assert jitdir.toolchain() == plain
-
-

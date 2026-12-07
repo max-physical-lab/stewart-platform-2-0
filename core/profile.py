@@ -8,13 +8,13 @@ import numpy as np
 def min_jerk(tau: float) -> tuple[float, float, float]:
     """The min-jerk profile u(τ) = 10τ³ − 15τ⁴ + 6τ⁵ and its first and second derivatives: (u, du/dτ, d²u/dτ²)."""
     t = min(max(tau, 0.0), 1.0)
-    return t ** 3 * (10 - 15 * t + 6 * t * t), 30 * t * t * (1 - t) ** 2, 60 * t * (1 - t) * (1 - 2 * t)
+    return t**3 * (10 - 15 * t + 6 * t * t), 30 * t * t * (1 - t) ** 2, 60 * t * (1 - t) * (1 - 2 * t)
 
 
 def min_jerk_u(tau):
     """u(τ) alone, for an array of τ (clipped)."""
     t = np.clip(np.asarray(tau, float), 0.0, 1.0)
-    return t ** 3 * (10 - 15 * t + 6 * t * t)
+    return t**3 * (10 - 15 * t + 6 * t * t)
 
 
 def along(q0, q1, s: float) -> np.ndarray:

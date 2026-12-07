@@ -102,7 +102,12 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
 def _calcli_trim_discard(path) -> subprocess.CompletedProcess:
     """calcli as an operator's shell runs it: a process of its own (not this one, whose note would be allowed)."""
     return subprocess.run(
-        [sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"], cwd=paths.ROOT, capture_output=True, text=True, timeout=120, env={**os.environ}
+        [sys.executable, "-m", "host.tools.calcli", "--path", str(path), "trim-discard", "--by", "agent"],
+        cwd=paths.ROOT,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        env={**os.environ},
     )
 
 
@@ -144,7 +149,9 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     closed: list = []
     live = connected_live(FakeMachine(), closed)
     relink = relink_mod.Relink(live, live.spec, first=0.0)
-    fresh = SimpleNamespace(log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
+    fresh = SimpleNamespace(
+        log=SimpleNamespace(add=lambda *a, **k: None), host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop))
+    )
 
     def open_then_stop(cls, spec, *a, **kw):
         relink.halt.set()  # stop() arrives during the open

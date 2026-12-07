@@ -62,7 +62,9 @@ def test_the_legs_off_are_re_zeroed_to_the_mean_truth_and_checked(monkeypatch, t
     off = (0.1, -0.2, 0.0, 0.3, -21.7, -1.2)
     calls = []
     monkeypatch.setattr(
-        visionzero.calwrites, "zero_from_truth", lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}}
+        visionzero.calwrites,
+        "zero_from_truth",
+        lambda s, legs, truth, rev, kf, src, _lt, origin=None, stops=None, epoch=None: calls.append((legs, truth, rev, kf)) or {"rev": 8, "turns": {4: 1}},
     )
     vc = Fake([_row(off), _row(off), _row((0.1, -0.2, 0.0, 0.3, 0.2, -0.1))], tmp_path / "calib.json")
     r = visionzero.calibrate(vc)

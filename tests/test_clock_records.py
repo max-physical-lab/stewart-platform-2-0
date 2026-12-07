@@ -48,7 +48,11 @@ def test_a_reader_never_sees_a_writers_record_torn(tmp_path):
     for t in threads:
         t.start()
     try:
-        wait_until(lambda: counts["written"] >= 2000 and counts["checked"] >= 2000 and not failures, 120, "2000 writes and 2000 checked reads (a hang guard: the loop ends on the counts)")
+        wait_until(
+            lambda: counts["written"] >= 2000 and counts["checked"] >= 2000 and not failures,
+            120,
+            "2000 writes and 2000 checked reads (a hang guard: the loop ends on the counts)",
+        )
     finally:
         stop.set()
         for t in threads:

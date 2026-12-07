@@ -22,8 +22,15 @@ from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 
 
 @pytest.fixture(autouse=True)
@@ -57,6 +64,7 @@ def _write_serial_note(note: dict) -> None:
 
 
 # ---- the claim and its release ----
+
 
 def test_each_claim_has_its_own_token_and_a_release_removes_only_its_own(tmp_path):
     path = _cal(tmp_path)
@@ -98,6 +106,7 @@ def test_a_failed_marker_write_leaves_no_claim_and_no_temporary_file(tmp_path, m
 
 
 # ---- liveness (owner.alive): the start time, never the wall clock; malformed means dead ----
+
 
 def test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past(tmp_path):
     """A wall-clock step backwards (or a since the clock disagrees with) must not make a live hub look dead: only the start time decides."""
@@ -148,12 +157,22 @@ def test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse(tmp
 
 def test_owner_alive_judges_a_malformed_note_as_no_live_owner():
     assert owner.alive({"pid": os.getpid()}) is True
-    for bad in ({"pid": -1}, {"pid": 0}, {"pid": "7"}, {"pid": True}, {"pid": os.getpid(), "started": "x"},
-                {"pid": os.getpid(), "started": True}, {"pid": os.getpid(), "started": math.nan}, {"pid": 10**30}, {}):
+    for bad in (
+        {"pid": -1},
+        {"pid": 0},
+        {"pid": "7"},
+        {"pid": True},
+        {"pid": os.getpid(), "started": "x"},
+        {"pid": os.getpid(), "started": True},
+        {"pid": os.getpid(), "started": math.nan},
+        {"pid": 10**30},
+        {},
+    ):
         assert owner.alive(bad) is False, bad
 
 
 # ---- a corrupt marker: cleared when no serial note names a live holder, refuses otherwise ----
+
 
 def _corrupt_markers(pid: int):
     base = _note(pid, psutil.Process().create_time())

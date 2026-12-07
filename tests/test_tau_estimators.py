@@ -84,7 +84,9 @@ def estimates(rig, seed: int):
 
 def test_both_tau_estimators_recover_the_injected_offset_and_agree(rig_json):
     ident, prod = estimates(rig_json, seed=3)
-    print(f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, {prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms")
+    print(
+        f"tau: ident {ident['tau'] - LAT:+.6f} s (sd {ident['sd']:.2e}); visiondelay {prod.tau - LAT:+.6f} s (sd {prod.sd:.2e}, {prod.n} rows); agree {abs(prod.tau - ident['tau']) * 1e3:.3f} ms"
+    )
     assert prod.ok, prod.why
     for tau in (ident["tau"], prod.tau):  # the injected offset, on the reads' clock (the stamp lag of tests/test_ident_sim.py)
         assert -STAMP_LAG < tau - LAT < -2.8e-4, tau - LAT

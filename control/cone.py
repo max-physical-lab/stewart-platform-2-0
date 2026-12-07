@@ -46,8 +46,7 @@ BUDGET = 40_000  # corner checks one grid pass (`_cells`) may spend. A cap whose
 # boundary: its cells can never close) splits them down to DEPTH, hours of checks (golf 23.7° at e = −3: 14 h, 12 h CPU for one ball); the
 # pass that runs out is NOT certified at that θ (never the unsafe side): the cap search lowers it, where a pass is seconds (22° in 16 s).
 
-ASSUMED = ("balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e (space/climbaudit.py), "
-           "not proven: the same as the sliders' ranges")
+ASSUMED = "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e (space/climbaudit.py), not proven: the same as the sliders' ranges"
 
 
 def _rate(c, rho, t1):
@@ -60,6 +59,7 @@ def _rate(c, rho, t1):
 
 class Corners(Protocol):
     """What the cap search asks of the grid: the pivot, whether a node passes at a level, what each node is known to do."""
+
     c: np.ndarray
     checks: int
     got: dict
@@ -100,8 +100,7 @@ def _cells(corners: Corners, e, rho, cap, own):
     """Every cell of [0, cap] × [0, 2π) closed or failed ->
     (failed [(θ0, φ0, θ1, φ1)], cells closed); own: each pose's own error ball inside a corner's (the corner's ball
     holds the cover's reach plus e)."""
-    todo = [(cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0)
-            for i in range(TH0) for j in range(PH0)]
+    todo = [(cap * i / TH0, 2 * math.pi * j / PH0, cap * (i + 1) / TH0, 2 * math.pi * (j + 1) / PH0, 0) for i in range(TH0) for j in range(PH0)]
     failed, closed, least = [], 0, 1 if own else 0  # least: the level every cell asks at least (own: > e)
     spent0 = corners.checks
     while todo:
@@ -163,8 +162,13 @@ def certify_sector(corners: Corners, err: Err, cap: float, own: bool = False) ->
             if top == cap or hi - lo <= res + tol:
                 return {"ok": top == cap, "cap_certified": top, "worst": worst, "cells": n}
         else:
-            bad = sorted((t, p) for f in failed for t in (f[0], f[2]) for p in (f[1], f[3])  # failing at the
-                         if corners.got.get((t, p), (0, LADDER + 1))[1] <= int(own))  # least ball: the wall
+            bad = sorted(
+                (t, p)
+                for f in failed
+                for t in (f[0], f[2])
+                for p in (f[1], f[3])  # failing at the
+                if corners.got.get((t, p), (0, LADDER + 1))[1] <= int(own)
+            )  # least ball: the wall
             if bad and (worst is None or math.degrees(bad[0][0]) < worst["theta"]):
                 worst = {"theta": math.degrees(bad[0][0]), "push": math.degrees(bad[0][1]) % 360}
             hi = min(top, math.degrees(bad[0][0])) if bad else top

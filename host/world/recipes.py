@@ -34,17 +34,12 @@ MASS_MAX = 10.0  # kg (4 kg at 60 mm: a third of the drives' torque)
 AXES = {"roll": [1, 0, 0], "pitch": [0, 1, 0], "yaw": [0, 0, 1]}
 KINDS = {
     "tap": {"label": "Hammer tap", "shape": "tap", "on": "force", "size": 0.05, "ms": 2.0, "at": [80, 0], "dir": [0, 0, -1]},
-    "push": {"label": "Push", "shape": "push", "on": "force", "size": 4.0, "rise": 0.15, "hold": 1.5, "at": [0, 0],
-             "dir": [1, 0, 0]},
-    "step": {"label": "Step load", "shape": "push", "on": "force", "size": 3.0, "rise": 0.0, "hold": 3.0, "at": [80, 0],
-             "dir": [0, 0, -1]},
+    "push": {"label": "Push", "shape": "push", "on": "force", "size": 4.0, "rise": 0.15, "hold": 1.5, "at": [0, 0], "dir": [1, 0, 0]},
+    "step": {"label": "Step load", "shape": "push", "on": "force", "size": 3.0, "rise": 0.0, "hold": 3.0, "at": [80, 0], "dir": [0, 0, -1]},
     "weight": {"label": "Weight", "mass": 0.1, "at": [80, 0]},
-    "sine": {"label": "Sinusoid", "shape": "sine", "on": "force", "size": 1.0, "f": 4.0, "T": 4.0, "at": [0, 0],
-             "dir": [0, 0, -1]},
-    "chirp": {"label": "Chirp 0.5–100 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 100.0, "T": 20.0,
-              "at": [0, 0], "dir": [0, 0, -1]},
-    "wind": {"label": "Wind", "shape": "wind", "on": "force", "size": 0.5, "mean": 2.0, "lo": 0.2, "hi": 6.0, "T": 10.0,
-             "at": [0, 0], "dir": [1, 0, 0]},
+    "sine": {"label": "Sinusoid", "shape": "sine", "on": "force", "size": 1.0, "f": 4.0, "T": 4.0, "at": [0, 0], "dir": [0, 0, -1]},
+    "chirp": {"label": "Chirp 0.5–100 Hz", "shape": "chirp", "on": "force", "size": 1.0, "f0": 0.5, "f1": 100.0, "T": 20.0, "at": [0, 0], "dir": [0, 0, -1]},
+    "wind": {"label": "Wind", "shape": "wind", "on": "force", "size": 0.5, "mean": 2.0, "lo": 0.2, "hi": 6.0, "T": 10.0, "at": [0, 0], "dir": [1, 0, 0]},
     "twist": {"label": "Twist", "shape": "tap", "on": "torque", "size": 0.01, "ms": 5.0, "axis": "yaw"},
     "shake": {"label": "Table shake", "shape": "sine", "on": "base", "size": 2.0, "f": 3.0, "T": 4.0, "dir": [1, 0, 0]},
 }
@@ -57,10 +52,7 @@ ALL = {**KINDS, **GESTURES}
 STAYS = ("hold", "sine", "chirp")
 # the dock's kinds and the preset each one opens (KINDS or GESTURES above)
 DOCK = {"hit": "tap", "hold": "press", "sine": "sine", "wind": "wind"}
-FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir", "axis",
-          "mass", "seed"}
-
-
+FIELDS = {"shape", "on", "size", "ms", "rise", "hold", "f", "T", "f0", "f1", "mean", "lo", "hi", "at", "dir", "axis", "mass", "seed"}
 
 
 def _unit(v, what: str) -> np.ndarray:
@@ -80,7 +72,7 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
     if bad := set(extra) - FIELDS:
         raise ValueError(f"disturb: unknown fields {sorted(bad)}")
     ev = {**ALL[kind], **extra, "kind": kind}
-    if "seed" in ev and not (isinstance(ev["seed"], int) and not isinstance(ev["seed"], bool) and 0 <= ev["seed"] < 2 ** 63):
+    if "seed" in ev and not (isinstance(ev["seed"], int) and not isinstance(ev["seed"], bool) and 0 <= ev["seed"] < 2**63):
         raise ValueError(f"seed {ev['seed']!r}: want an integer ≥ 0")
     if "at" in ev:
         at = ev["at"]
@@ -112,7 +104,7 @@ def resolve(msg: dict, rng: np.random.Generator, radius_mm: float) -> dict:
         if on == "base":
             ev.pop("at", None)
     if shape == "wind" and "seed" not in ev:
-        ev["seed"] = int(rng.integers(2 ** 31))
+        ev["seed"] = int(rng.integers(2**31))
     ev["unit"] = ON[on] + ("·s" if shape == "tap" else "")
     if shape in OPEN:
         ev["open"] = True

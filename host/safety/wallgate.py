@@ -74,6 +74,7 @@ class Work:
 
     def __init__(self, signature: str | None = None) -> None:
         from space.runtime import Space  # lazy: defers coal/numba/scipy
+
         self.stream_space: Space = Space()
         self.range_space: Platform | None = None
         self.gen: object = None  # the stream under way
@@ -101,6 +102,7 @@ class Work:
         def segment(aim: ArrayLike) -> tuple[NDArray[np.float64], str | None]:
             w = self.stream_space.segment(aim, meshes=FAST)
             return w.pose, None if w.stop is None else str(w.stop["text"])
+
         try:
             corners = slide(segment, np.asarray(target, float), ERR["rho"])
         except Exception as e:  # noqa: BLE001 its platform may have moved part way: the stream ends (safety.poll)
@@ -111,6 +113,7 @@ class Work:
     def ranges(self, key: object, pose: object, box: object = None) -> Walk:
         """A generator (yields between samples) -> ("ranges", key, reply)."""
         from space.project import ranges
+
         sp = self.stream_space.srv.space  # this process's engine, its own platform: no other thread here
         if self.range_space is None:
             self.range_space = sp.platform()
@@ -203,8 +206,7 @@ class WallGate:
     def _spawn(self) -> None:
         self.outbox, self.credit, self.proven = [], True, False
         self.conn, child = mp.get_context("spawn").Pipe()
-        self.proc = mp.get_context("spawn").Process(target=_serve, args=(child, self.signature), name="wall",
-                                                    daemon=True)
+        self.proc = mp.get_context("spawn").Process(target=_serve, args=(child, self.signature), name="wall", daemon=True)
         self.proc.start()
 
     def _dead(self, why: str, kill: bool = False) -> None:
@@ -239,8 +241,14 @@ class WallGate:
         elif not self.proven and not self.warned and now - self.quiet > self.silent_max:
             # still inside the first-answer bound: a slow compile is waited for, but a silence past the warm bound is said, not left silent
             self.warned = True  # said to the session: an error reply, which ends no stream (Safety.poll: only "gate" and a failed walk do)
-            self.inline.append(("error", "wall", f"the wall's process has not answered for {now - self.quiet:.1f} s before its first walk "
-                                f"(warm bound {self.silent_max:.1f} s; killed at {bound:.1f} s if it stays silent)"))
+            self.inline.append(
+                (
+                    "error",
+                    "wall",
+                    f"the wall's process has not answered for {now - self.quiet:.1f} s before its first walk "
+                    f"(warm bound {self.silent_max:.1f} s; killed at {bound:.1f} s if it stays silent)",
+                )
+            )
 
     def _send(self, msg: Reply) -> None:
         if not self.background:
@@ -249,6 +257,7 @@ class WallGate:
             work = self.work
             if msg[0] == "ranges":
                 from space.space import run  # lazy: defers coal/numba/scipy
+
                 out = _safely(lambda: run(work.ranges(*msg[1:])), f"ranges {msg[1]}")
             elif msg[0] == "start":
                 out = _safely(lambda: work.start(*msg[1:]), "start")
@@ -331,7 +340,7 @@ class WallGate:
             if m[0] == "ranges":
                 self.ranges_out.pop(str(m[1]), None)
             elif m[0] == "error" and str(m[1]).startswith("ranges "):  # the wall's error for a page's walk: "ranges <page>"
-                self.ranges_out.pop(str(m[1])[len("ranges "):], None)
+                self.ranges_out.pop(str(m[1])[len("ranges ") :], None)
             walk = _is_walk(m)
             if walk and m[1 if m[0] == "streamed" else 3] != self.gen:
                 continue  # an earlier stream's

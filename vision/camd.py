@@ -197,7 +197,15 @@ class Camd:
                 cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
                 r["last_img"] = t
             wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
-            row = {"k": k, "mono": round(t, 6), "t": round(t - self.t0, 4), "wall": round(wall, 4), "ids": ids.tolist(), "px": np.round(px, 3).tolist(), "img": name}
+            row = {
+                "k": k,
+                "mono": round(t, 6),
+                "t": round(t - self.t0, 4),
+                "wall": round(wall, 4),
+                "ids": ids.tolist(),
+                "px": np.round(px, 3).tolist(),
+                "img": name,
+            }
             r["fh"].write(json.dumps(row) + "\n")
             r["count"] = k + 1
 
@@ -217,9 +225,24 @@ class Camd:
             if d.exists():
                 raise Busy(f"{d} exists: choose another name (recordings are never overwritten)")
             d.mkdir(parents=True)
-            info = {"name": name, "mode": mode, "seconds": seconds, "started": time.strftime("%Y-%m-%d %H:%M:%S"), "camera": self.src.info, "target": asdict(self.target)}
+            info = {
+                "name": name,
+                "mode": mode,
+                "seconds": seconds,
+                "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+                "camera": self.src.info,
+                "target": asdict(self.target),
+            }
             durable.replace_file(d / "info.json", json.dumps(info, indent=1).encode())
-            self.rec = {"name": name, "mode": mode, "dir": d, "fh": open(d / "rows.jsonl", "w"), "count": 0, "last_img": -1e9, "until": time.monotonic() + seconds}
+            self.rec = {
+                "name": name,
+                "mode": mode,
+                "dir": d,
+                "fh": open(d / "rows.jsonl", "w"),
+                "count": 0,
+                "last_img": -1e9,
+                "until": time.monotonic() + seconds,
+            }
         return {"ok": True, "msg": f"recording {d} for {seconds:g} s ({mode})"}
 
     def stop(self) -> dict:
@@ -295,7 +318,10 @@ class Camd:
         return {
             "head": head,
             "gap": gap,
-            "dets": [{"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4), "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()} for d in kept],
+            "dets": [
+                {"seq": d["seq"], "mono": round(d["mono"], 6), "wall": round(d["wall"], 4), "ids": d["ids"].tolist(), "px": np.round(d["px"], 3).tolist()}
+                for d in kept
+            ],
         }
 
     def snap(self) -> bytes:

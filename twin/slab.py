@@ -36,8 +36,8 @@ def _convex(loop: list, p: np.ndarray) -> bool:
 
 def _merge(a: list, b: list, i: int, j: int) -> list:
     """a has the edge i→j, b has j→i: their union's loop."""
-    ra = a[a.index(j):] + a[:a.index(j)]  # j … i
-    rb = b[b.index(i):] + b[:b.index(i)]  # i … j
+    ra = a[a.index(j) :] + a[: a.index(j)]  # j … i
+    rb = b[b.index(i) :] + b[: b.index(i)]  # i … j
     return ra + rb[1:-1]
 
 
@@ -57,7 +57,7 @@ def _bulge(hull: list, outline, p: np.ndarray) -> float:
     x = x[(left > 1e-9).all(1)][:, None, :]  # strictly inside
     if not len(x):
         return 0.0
-    t = np.clip(((x - a) * e).sum(-1) / (e ** 2).sum(-1), 0, 1)
+    t = np.clip(((x - a) * e).sum(-1) / (e**2).sum(-1), 0, 1)
     return float(np.linalg.norm(x - (a + t[..., None] * e), axis=-1).min(1).max())
 
 
@@ -75,8 +75,7 @@ def polygons(p: np.ndarray, tris, sag: float = 0.0) -> list[list]:
             owner[(i, j)] = k
     edges = {(min(i, j), max(i, j)) for i, j in owner}
     border = {v for i, j in owner if (j, i) not in owner for v in (i, j)}  # the outline's vertices
-    for u, v in sorted((e for e in edges if (e[1], e[0]) in owner and e in owner),
-                       key=lambda e: -float(np.linalg.norm(p[e[0]] - p[e[1]]))):
+    for u, v in sorted((e for e in edges if (e[1], e[0]) in owner and e in owner), key=lambda e: -float(np.linalg.norm(p[e[0]] - p[e[1]]))):
         for i, j in ((u, v), (v, u)):
             ka, kb = owner.get((i, j)), owner.get((j, i))
             if ka is None or kb is None or ka == kb:

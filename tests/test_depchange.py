@@ -73,14 +73,17 @@ def test_a_source_pin_that_moves_is_a_change_though_the_version_did_not():
     got = impact(one, two)
     assert got.packages == {"hwc"} and not got.everything
     assert got.touched({"web/main.js", "web/viewer.html", "web/assets/rig.json", "host/x.js"}) == {
-        "pkg:hwc", "hwc-dependency", "web/main.js", "web/viewer.html"}  # what hwc shapes with no import of it; build products are not code
+        "pkg:hwc",
+        "hwc-dependency",
+        "web/main.js",
+        "web/viewer.html",
+    }  # what hwc shapes with no import of it; build products are not code
 
 
 def test_a_lock_header_change_is_every_test_a_format_revision_is_not():
     assert after(uv_lock=lock(BASE_PKGS, head='requires-python = ">=3.14"')).everything
     assert after(uv_lock=lock(BASE_PKGS, revision=4)).packages == frozenset()
     assert not after(uv_lock=lock(BASE_PKGS, revision=4)).everything
-
 
 
 def test_lint_settings_are_the_smoke_set_only():
@@ -90,13 +93,16 @@ def test_lint_settings_are_the_smoke_set_only():
     assert got.smoke and not got.everything
 
 
-@pytest.mark.parametrize("old, new", [
-    ("addopts = \"-m 'not slow'\"", 'addopts = "-m slow"'),
-    ('markers = ["slow: a slow one"]', 'markers = ["slow: a slow one", "gpu: another"]'),
-    ('requires-python = ">=3.13"', 'requires-python = ">=3.14"'),
-    ("[dependency-groups]", "[tool.uv]\ndefault-groups = ['dev']\n\n[dependency-groups]"),
-    ("[tool.ruff.lint]", "[tool.something.new]\nx = 1\n\n[tool.ruff.lint]"),  # a section nothing here knows
-])
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ("addopts = \"-m 'not slow'\"", 'addopts = "-m slow"'),
+        ('markers = ["slow: a slow one"]', 'markers = ["slow: a slow one", "gpu: another"]'),
+        ('requires-python = ">=3.13"', 'requires-python = ">=3.14"'),
+        ("[dependency-groups]", "[tool.uv]\ndefault-groups = ['dev']\n\n[dependency-groups]"),
+        ("[tool.ruff.lint]", "[tool.something.new]\nx = 1\n\n[tool.ruff.lint]"),  # a section nothing here knows
+    ],
+)
 def test_pytests_own_settings_requires_python_and_the_unknown_are_every_test(old, new):
     assert after(pyproject=PYPROJECT.replace(old, new)).everything
 

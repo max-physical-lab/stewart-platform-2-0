@@ -47,8 +47,7 @@ def subscribe(path: str):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     s.settimeout(5)
     s.connect(path)
-    s.sendall(json.dumps({"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480],
-                          "stamp_lag": 0.0, "queue": 16}).encode() + b"\n")
+    s.sendall(json.dumps({"op": "subscribe", "head": "ball", "spec": {}, "f": 650.0, "center": [640, 480], "stamp_lag": 0.0, "queue": 16}).encode() + b"\n")
     return s, s.makefile("rb")
 
 

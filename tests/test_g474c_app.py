@@ -27,7 +27,9 @@ def app_world(abs0, cal, theta0, clocks):
 
 
 def test_the_app_over_bytes_boots_enables_and_streams(golden):
-    cw, _, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5, c_world=app_world, wire=True)
+    cw, _, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (2.0, "stream", 0), (2.05, "power", "release")], 2.5, c_world=app_world, wire=True
+    )
     assert {"booting", "off", "enabling", "on"} <= seen and cw.snap()["state"] == "off"
     assert cast(AppAdapter, cw.fw).statuses > 1900 and len([e for e in cw.log if e[2] == "f5"]) > 3000
     golden("app_stream", digest)
@@ -35,7 +37,11 @@ def test_the_app_over_bytes_boots_enables_and_streams(golden):
 
 def test_estop_and_a_mute_drive_over_bytes(golden):
     _, answers, seen, digest = run(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")], 2.4, seed=5, c_world=app_world, wire=True
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.8, "power", "release")],
+        2.4,
+        seed=5,
+        c_world=app_world,
+        wire=True,
     )
     assert {"on", "stopped", "off"} <= seen and answers[:3] == [""] * 3  # (the Release at 1.8 s: refused while the legs still move)
     golden("app_estop", digest)

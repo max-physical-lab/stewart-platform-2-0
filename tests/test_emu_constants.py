@@ -31,6 +31,7 @@ def test_the_crude_plants_start_cranks_scale_with_the_ratio(monkeypatch):
 
 def test_bittime_defaults_to_the_cans_bit_rate(monkeypatch):
     monkeypatch.setattr(can, "CAN_BIT_RATE", 250e3)
+
     def fields(bt):
         return None if bt is None else (bt.presc, bt.seg1, bt.seg2, bt.sjw, bt.tq, bt.sample)
 

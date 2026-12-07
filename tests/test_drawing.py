@@ -36,7 +36,7 @@ def read(path: Path) -> tuple[float, list[dict]]:
     out, nums, segs, closed = [], [], [], False
     for tok in ops.split():
         if tok in ("m", "c"):
-            v = np.array(nums[-2 if tok == "m" else -6:]).reshape(-1, 2) * MM_PER_PT
+            v = np.array(nums[-2 if tok == "m" else -6 :]).reshape(-1, 2) * MM_PER_PT
             segs.append(v if tok == "m" else np.vstack([segs[-1][-1:], v]))
             nums = []
         elif tok == "S":
@@ -44,10 +44,8 @@ def read(path: Path) -> tuple[float, list[dict]]:
             c = on.mean(0) if not np.allclose(on[0], on[-1]) else on[1:].mean(0)
             r = np.linalg.norm(on - c, axis=1).mean()
             t = np.linspace(0, 1, 64)[:, None]
-            curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t ** 2 * p[2] + t ** 3 * p[3]
-                               for p in segs[1:]])
-            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(),
-                        "closed": closed})
+            curve = np.vstack([(1 - t) ** 3 * p[0] + 3 * (1 - t) ** 2 * t * p[1] + 3 * (1 - t) * t**2 * p[2] + t**3 * p[3] for p in segs[1:]])
+            out.append({"c": c - w / 2, "r": r, "err": np.abs(np.linalg.norm(curve - c, axis=1) - r).max(), "closed": closed})
             segs, nums, closed = [], [], False
         elif tok == "h":
             closed = True
@@ -77,11 +75,14 @@ def test_profile_of_a_flat_plate():
     assert got == pytest.approx(sorted(map(tuple, HOLES)))
 
 
-@pytest.mark.parametrize("cut, gate", [
-    (Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # blind hole
-    (Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # pocket
-    (Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)), "through-cut"),  # rim notch
-])
+@pytest.mark.parametrize(
+    "cut, gate",
+    [
+        (Pos(10, 20, 13) * Cylinder(1.8, 3, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # blind hole
+        (Pos(0, 0, 14) * Box(20, 20, 2, align=(Align.CENTER, Align.CENTER, Align.MIN)), "planar faces"),  # pocket
+        (Pos(50, 0, 10) * Cylinder(4, 6, align=(Align.CENTER, Align.CENTER, Align.MIN)), "through-cut"),  # rim notch
+    ],
+)
 def test_what_a_profile_cannot_describe_is_refused(cut, gate):
     solid = (plate([]) - cut).solids()[0]
     with pytest.raises(ValueError, match=gate):
@@ -112,10 +113,13 @@ def test_concentric_and_odd_radii_are_kept():
 W = MIN_WEB
 
 
-@pytest.mark.parametrize("holes, gate", [
-    ([[50 - 1.8 - W + 0.1, 0.0, 1.8]], "to the rim"),
-    ([[0.0, 0.0, 1.8], [3.6 + W - 0.1, 0.0, 1.8]], "apart"),
-])
+@pytest.mark.parametrize(
+    "holes, gate",
+    [
+        ([[50 - 1.8 - W + 0.1, 0.0, 1.8]], "to the rim"),
+        ([[0.0, 0.0, 1.8], [3.6 + W - 0.1, 0.0, 1.8]], "apart"),
+    ],
+)
 def test_thin_webs_are_refused(holes, gate):
     with pytest.raises(ValueError, match=gate):
         profile(plate(holes))

@@ -147,7 +147,9 @@ class Spec:
 
     def T(self, qa, qb) -> Frame:
         R, t = np.empty((3, 3)), np.empty(3)
-        nbclear.place(*self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb), float(qb), *self.C2, *self._scratch, R, t)
+        nbclear.place(
+            *self.C0, self.pa, self.wa, float(self.sa), float(qa), *self.C1, self.pb, self.wb, float(self.sb), float(qb), *self.C2, *self._scratch, R, t
+        )
         return R, t
 
     def La(self, qb):

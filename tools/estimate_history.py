@@ -251,7 +251,12 @@ def pull_in_background() -> None:
         return
     try:
         subprocess.Popen(
-            ["uv", "run", "python", str(TOOLS / "estimate.py"), "pull"], cwd=str(root()), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+            ["uv", "run", "python", str(TOOLS / "estimate.py"), "pull"],
+            cwd=str(root()),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
         )
     except OSError:
         pass  # no uv on this Mac: the estimate runs on the history it has

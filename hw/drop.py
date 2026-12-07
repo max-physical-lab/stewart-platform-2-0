@@ -19,8 +19,7 @@ BOUNCE_MM = 15.0  # mm: a fall turning to a rise below this is a bounce (≥ one
 def judge_table() -> dict:
     """What the catch page and evals/scenarios.py judge a caught ball by: hello.judge on every machine (host/session/hostframe.py
     machine_hello), which the catch page reads, and the run meta's settle_mm (host/served/tape_export.py run_doc)."""
-    return {"settle": SETTLE_MM, "landed_mm": LANDED_MM, "dwell": DWELL,
-            "arm_mm": ARM_MM, "wait_s": WAIT_S, "bounce_mm": BOUNCE_MM}
+    return {"settle": SETTLE_MM, "landed_mm": LANDED_MM, "dwell": DWELL, "arm_mm": ARM_MM, "wait_s": WAIT_S, "bounce_mm": BOUNCE_MM}
 
 
 # The drops the Monte Carlo draws (evals/montecarlo.py, drop_case), and so
@@ -34,5 +33,4 @@ DROP_V = DROP["v"] / math.sqrt(2)  # mm/s, per component
 def drop_case(rng: np.random.Generator, u: np.ndarray) -> dict:
     """One of the drops the Monte Carlo verifies, toward unit u (2,) from the center: {xy, height, v} (plate mm,
     mm, mm/s; unrounded: evals/montecarlo.py rounds its cases, the live session's dice (host/world/world.py) not)."""
-    return {"xy": u * DROP["r"] * np.sqrt(rng.uniform()), "height": float(rng.uniform(*DROP["height"])),
-            "v": rng.uniform(-1, 1, 2) * DROP["v"] / np.sqrt(2)}
+    return {"xy": u * DROP["r"] * np.sqrt(rng.uniform()), "height": float(rng.uniform(*DROP["height"])), "v": rng.uniform(-1, 1, 2) * DROP["v"] / np.sqrt(2)}

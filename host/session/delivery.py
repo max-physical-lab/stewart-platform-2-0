@@ -104,6 +104,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
         step()
         alphas.append(list(p.alpha))
         shafts.append(p.drive["ratio"] * p.cranks()[1])  # the shafts now (in a macro: its prediction)
+
     p.step = recorded
     p.take_load()  # (the boot's are not the sweep's)
     run.advance(t0 + SECONDS)
@@ -132,8 +133,15 @@ def measure(n: int = 1) -> dict:
     with procpool.pool(n) as ex:
         per = list(ex.map(_run, [(s, k) for s in SEEDS for k in range(PHASES)]))
     peak = max(x["max"] for x in per)
-    return {"spread": 2 * peak / kvkp - 1 / RATE_INT, "peak": peak, "kvkp": kvkp, "even": kvkp / (2 * RATE_INT),
-            "runs": per, "timing": timing(), "source": "host/session/delivery.py"}
+    return {
+        "spread": 2 * peak / kvkp - 1 / RATE_INT,
+        "peak": peak,
+        "kvkp": kvkp,
+        "even": kvkp / (2 * RATE_INT),
+        "runs": per,
+        "timing": timing(),
+        "source": "host/session/delivery.py",
+    }
 
 
 def main() -> None:
@@ -146,8 +154,7 @@ def main() -> None:
     js = measure(a.workers or workers())
     durable.replace_file(a.out, json.dumps(js, indent=1).encode(), fullsync=False)  # a product: `npm run delivery` regenerates it
     if a.out == OUT:  # the asset: who measured it
-        provenance.record("delivery.json", "host.session.delivery", "npm run delivery", ["host/session/delivery.py"], FILES,
-                          js["timing"])
+        provenance.record("delivery.json", "host.session.delivery", "npm run delivery", ["host/session/delivery.py"], FILES, js["timing"])
     print(json.dumps(js, indent=1))
 
 

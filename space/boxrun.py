@@ -83,8 +83,8 @@ class Pool:
         self.c = frame(home, pivot)  # the workers' Closer has the same (main's initargs)
         self.arm = arm_of(self.c)
         self.half = base(axes, e, rho, own, self.arm)
-        self.one, self.least = 2 ** DEPTH, 1 if own else 0
-        self.idx, self.step = [AXES.index(a) for a in axes], 2 * self.half / 2 ** DEPTH
+        self.one, self.least = 2**DEPTH, 1 if own else 0
+        self.idx, self.step = [AXES.index(a) for a in axes], 2 * self.half / 2**DEPTH
         self.home = np.asarray(home, float)
         self.reach = np.array([math.floor(limit[i] / (2 * self.half[i])) for i in range(len(axes))])
         if (self.reach < 1).any():
@@ -100,7 +100,7 @@ class Pool:
         at = tuple(np.moveaxis(c + self.reach, -1, 0))
         new = np.unique(c[self.level[at] == -2], axis=0)
         k = max(1, -(-len(new) // (self.n * CHUNKS)))
-        parts = [new[i:i + k] for i in range(0, len(new), k)]
+        parts = [new[i : i + k] for i in range(0, len(new), k)]
         for part, (got, checks) in zip(parts, self.ex.map(_probe, [[tuple(int(v) * self.one for v in q) for q in p] for p in parts]), strict=True):
             for q, (v, stop) in zip(part, got, strict=True):
                 self.level[tuple(q + self.reach)] = v
@@ -129,7 +129,7 @@ class Pool:
         # holds the sub-nodes they share
         order = sorted(range(len(jobs)), key=lambda j: (tuple(v // BLOCK for v in jobs[j][0]), jobs[j][0]))
         k = max(1, -(-len(order) // (self.n * CHUNKS)))
-        groups = [order[i:i + k] for i in range(0, len(order), k)]
+        groups = [order[i : i + k] for i in range(0, len(order), k)]
         refined: list = [None] * len(jobs)
         for g, (got, checks) in zip(groups, self.ex.map(_refine, [[jobs[j] for j in g] for g in groups]), strict=True):
             for j, r in zip(g, got, strict=True):
@@ -137,7 +137,7 @@ class Pool:
             self.total += checks
         self.log(f"box: {len(cells)} cells, {len(new)} nodes, {len(jobs)} refined, {time.time() - t0:.0f} s")
         res = [refined[x] if isinstance(x, int) else x for x in out]
-        return res[:next((i + 1 for i, r in enumerate(res) if not r[0]), len(res))]
+        return res[: next((i + 1 for i, r in enumerate(res) if not r[0]), len(res))]
 
     def checks(self) -> int:
         return self.total
@@ -149,8 +149,7 @@ def load(path: Path = ASSET) -> dict:
 
     data = json.loads(path.read_text())
     if data["signature"] != current_signature():
-        raise RuntimeError(f"{path.name} is of another motion space ({data['signature']} vs {current_signature()}): "
-                           "run `uv run python -m space.boxrun`")
+        raise RuntimeError(f"{path.name} is of another motion space ({data['signature']} vs {current_signature()}): run `uv run python -m space.boxrun`")
     return data
 
 
@@ -184,20 +183,27 @@ def main(argv=None) -> dict:
     srv, t0 = server(), time.time()
     ms = json.loads((ASSETS / "motion_space.json").read_text())
     if ms["signature"] != srv.signature:
-        raise SystemExit(f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): "
-                         "run `npm run space`")
+        raise SystemExit(f"motion_space.json is of another motion space ({ms['signature']} vs {srv.signature}): run `npm run space`")
     home, own, err = ms["home"]["pose"], not a.cover, srv.space.err
     if err is None:
         raise SystemExit("box: the motion space has no error ball (the cover needs it): run `npm run space`")
     pivot = None if a.pivot is None else [0.0, 0.0, pivot_height(a.pivot, ms)]
-    with procpool.pool(n, initializer=_start,
-                       initargs=(srv.signature, home, axes, own, pivot)) as ex:
-        box = certify_box(srv.space, home, axes, limit, own,
-                          Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot), pivot)
-    out = {"signature": srv.signature, "home": home, "err": dict(err), "wall": "fast", "ladder": LADDER,
-           "depth": DEPTH, "limit": limit, **box, "seconds": round(time.time() - t0), "workers": n,
-           "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
-                      "(space/climbaudit.py), not proven: the same as the sliders' ranges"}
+    with procpool.pool(n, initializer=_start, initargs=(srv.signature, home, axes, own, pivot)) as ex:
+        box = certify_box(srv.space, home, axes, limit, own, Pool(ex, n, axes, home, limit, err["e"], err["rho"], own, pivot=pivot), pivot)
+    out = {
+        "signature": srv.signature,
+        "home": home,
+        "err": dict(err),
+        "wall": "fast",
+        "ladder": LADDER,
+        "depth": DEPTH,
+        "limit": limit,
+        **box,
+        "seconds": round(time.time() - t0),
+        "workers": n,
+        "assumed": "balls above e (ladder 2e, 4e) rest on FORM fitted at e and audited at 2e, 4e "
+        "(space/climbaudit.py), not proven: the same as the sliders' ranges",
+    }
     durable.replace_file(a.out, json.dumps(out, indent=1, ensure_ascii=False).encode("utf-8"), fullsync=False)  # a build product
     for i, ax in enumerate(axes):
         print(f"{ax:6} {box['lo'][i]:+8.3f} … {box['hi'][i]:+8.3f}   -: {box['faces'][ax + '-']}   +: {box['faces'][ax + '+']}")

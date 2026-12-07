@@ -30,7 +30,9 @@ HOME = np.asarray(stream_home(), float)
 
 
 def _session():
-    host = SimpleNamespace(ticks=(), mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False)  # (a Host's)
+    host = SimpleNamespace(
+        ticks=(), mode=None, setpoint=HOME.copy(), t=0.0, trim=None, lost=None, measured=lambda: HOME.copy(), trim_frozen=False
+    )  # (a Host's)
     runner = SimpleNamespace(lock=threading.RLock(), rate=100.0, next=0.0, mark=lambda: 0, since=lambda m: {"overruns": 0, "ticks": 1}, sensor_fault=None)
     plant = SimpleNamespace(home=HOME, signature="sig", rig={}, ball=None)
     log = SimpleNamespace(add=lambda *a, **k: None)
@@ -70,7 +72,11 @@ def make_live(monkeypatch, build_hook, cmd=None):
     monkeypatch.setattr(realscripts.scriptmath, "stretched", lambda s, k: s)
     monkeypatch.setattr(realscripts, "ScriptRun", type("FakeRun", (), {"__init__": lambda self, *a, **k: None}))
     monkeypatch.setattr(realscripts.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
-    monkeypatch.setattr(realscripts, "certified", lambda walks, name, pr, home, rate, rig, watch=None, samples=None: ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0}))
+    monkeypatch.setattr(
+        realscripts,
+        "certified",
+        lambda walks, name, pr, home, rate, rig, watch=None, samples=None: ((lambda s, t, r: None), {"k": 1.0, "peak": 1.0, "cap": 1.0}),
+    )
     monkeypatch.setattr(realmove, "ask", lambda walks, name, *a, watch=None: SimpleNamespace(T=1.0, Tmin=1.0, binding="x"))
     monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace(cancel=lambda f: None))
     return live, said
@@ -280,7 +286,11 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
 
     from host.served import reallive
 
-    stub = SimpleNamespace(session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))), trial=None, meter=None)
+    stub = SimpleNamespace(
+        session=SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), ready=lambda: (_ for _ in ()).throw(AssertionError("reached"))),
+        trial=None,
+        meter=None,
+    )
     stub.check_stop = lambda epoch: stub.stops.check(epoch)
     from tests.livestub import stops_for  # lazy: the Stop admission of the stub (RealLive.stops)
 
@@ -290,5 +300,12 @@ def test_a_stop_between_the_two_checks_refuses_start_trial_and_installs_no_trial
     import pytest as _pt
 
     with _pt.raises(ValueError, match="Stop came"):
-        reallive.RealLive.start_trial(cast(Any, stub), "page", SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="s", tier="t", scale=1.0), None, "sig", epoch)
+        reallive.RealLive.start_trial(
+            cast(Any, stub),
+            "page",
+            SimpleNamespace(request=SimpleNamespace(mode="balance", secs=1.0, record=None), stage="s", tier="t", scale=1.0),
+            None,
+            "sig",
+            epoch,
+        )
     assert stub.trial is None and stub.meter is None, "a refused trial installed bookkeeping"

@@ -62,7 +62,8 @@ def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
         last["phase"] == "rolled_back"
         and last["to"] == "sp2-live"
         and last["live"] is True
-        and last["prev"] == subprocess.run(["git", "-C", str(deploys / "sp2-live"), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
+        and last["prev"]
+        == subprocess.run(["git", "-C", str(deploys / "sp2-live"), "rev-parse", "--short=12", "HEAD"], capture_output=True, text=True).stdout.strip()
     )
 
 

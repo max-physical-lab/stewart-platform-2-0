@@ -27,7 +27,6 @@ from hw.camera import Camera
 from . import markers
 
 
-
 @dataclass(frozen=True)
 class Imaging:
     exposure: float = 0.002  # s (ASSUMED); brightness is relative to 2 ms
@@ -50,8 +49,7 @@ def _ceiling(w: int, h: int, seed: int, level: float) -> np.ndarray:
     return level * (1 + 0.25 * (u / w - 0.5) - 0.15 * (v / h - 0.5) + 0.12 * low)
 
 
-def _sphere(cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray, dark: bool, im: Imaging,
-            ss: int = 3) -> None:
+def _sphere(cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray, dark: bool, im: Imaging, ss: int = 3) -> None:
     """Composite one sphere (center c, radius r, mm) into img (float 0..1) by `ss`² rays a pixel."""
     px = cam.project(c, R)
     half = float(cam.diameter(c, R, r, px)) / 2 * 1.3 + 4
@@ -68,14 +66,14 @@ def _sphere(cam: Camera, R: np.ndarray, c: np.ndarray, r: float, img: np.ndarray
     o3 = cam.eye + cam._shift(cam.ray_of(px), R)  # where the ray past the slabs starts (the ball's own: a constant)
     q = o3 - c
     bq = d @ q
-    disc = bq ** 2 - (q @ q - r * r)
+    disc = bq**2 - (q @ q - r * r)
     hit = disc >= 0
     t = -bq - np.sqrt(np.where(hit, disc, 0))
     n = (q + t[..., None] * d) / r
     cos = np.clip(-(n * d).sum(-1), 0, 1)
     shade = (0.12 + 0.3 * cos) if dark else im.ball_albedo * (im.ambient + (1 - im.ambient) * cos)
     cov = hit.mean((2, 3))
-    col = (np.where(hit, shade, 0).sum((2, 3)) / np.maximum(hit.sum((2, 3)), 1))
+    col = np.where(hit, shade, 0).sum((2, 3)) / np.maximum(hit.sum((2, 3)), 1)
     box = img[y0:y1, x0:x1]
     img[y0:y1, x0:x1] = box * (1 - cov) + col * cov
 
@@ -97,16 +95,24 @@ def _markers(cam: Camera, R: np.ndarray, x_mm: np.ndarray, img: np.ndarray, leve
         img[y0:y1, x0:x1] = box * (1 - cov) + level * cov
 
 
-def render(cam: Camera, R: np.ndarray, x_mm: np.ndarray, centers, radius: float, im: Imaging = Imaging(),
-           rng: np.random.Generator | None = None, velocity: np.ndarray | None = None) -> np.ndarray:
+def render(
+    cam: Camera,
+    R: np.ndarray,
+    x_mm: np.ndarray,
+    centers,
+    radius: float,
+    im: Imaging = Imaging(),
+    rng: np.random.Generator | None = None,
+    velocity: np.ndarray | None = None,
+) -> np.ndarray:
     """An 8-bit gray frame (h, w) of a ball of `radius` mm at `centers` (world mm, a point or a list of points) with
     the plate at rotation R and origin x_mm (world mm; the plate frame of hw/camera.py). `velocity` (mm/s, world):
     the ball moves over the exposure (its centre at mid-exposure is `centers`). rng None: noiseless."""
     dark = im.polarity == "dark"
     img = _ceiling(cam.w, cam.h, im.seed, 0.8 if dark else 0.2).copy() * min(im.exposure / 0.002, 1.6)
     if im.glare and not dark:
-        v, u = np.mgrid[0:cam.h, 0:cam.w].astype(np.float32)
-        img += 0.18 * np.exp(-((u - 880) ** 2 + (v - 250) ** 2) / (2 * 38.0 ** 2)) * min(im.exposure / 0.002, 1.6)
+        v, u = np.mgrid[0 : cam.h, 0 : cam.w].astype(np.float32)
+        img += 0.18 * np.exp(-((u - 880) ** 2 + (v - 250) ** 2) / (2 * 38.0**2)) * min(im.exposure / 0.002, 1.6)
     cs = np.atleast_2d(np.asarray(centers, float))
     for c in cs:
         if velocity is None or not np.any(velocity):
@@ -126,7 +132,7 @@ def render(cam: Camera, R: np.ndarray, x_mm: np.ndarray, centers, radius: float,
         img = cv2.GaussianBlur(img, (0, 0), im.blur_px)
     g = np.clip(img, 0, 1.0) * 255
     if rng is not None:
-        g = g + rng.normal(0, 1, g.shape) * np.sqrt(im.read_noise ** 2 + im.shot_gain * g)
+        g = g + rng.normal(0, 1, g.shape) * np.sqrt(im.read_noise**2 + im.shot_gain * g)
     return np.clip(np.rint(g), 0, 255).astype(np.uint8)
 
 

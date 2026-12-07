@@ -108,6 +108,7 @@ def test_a_weight_is_carried_and_taken_off(world):
 
 def test_the_motion_space_a_response_is_judged_in_has_the_meshes():
     from space.runtime import Space
+
     s = Space()
     assert disturb.nominal(s, [0] * 6)
     assert not disturb.nominal(s, [0, 0, -32, 0, 0, 0])  # a joint past its range (R1 −25.7° at z −30.25: the 108.6 mm crank)
@@ -123,11 +124,20 @@ def test_the_first_event_has_its_baseline_window():
 
 def test_refused_disturbances_change_nothing(world):
     n = len(world.wire.d.events)
-    for bad in ({"kind": "hammer"}, {"kind": "tap", "size": 25.0}, {"kind": "tap", "at": [200, 0]},
-                {"kind": "push", "dir": [0, 0, 0]}, {"kind": "weight", "mass": 11}, {"kind": "tap", "bogus": 1},
-                {"kind": "sine", "f": 1e4}, {"kind": "wind", "size": 80.0, "mean": 2.0},  # its peak past 300 N
-                {"kind": "tap", "size": True}, {"kind": "weight", "mass": True}, {"kind": "tap", "label": "x" * 999},
-                {"kind": "chirp", "T": 60, "f1": 60}):
+    for bad in (
+        {"kind": "hammer"},
+        {"kind": "tap", "size": 25.0},
+        {"kind": "tap", "at": [200, 0]},
+        {"kind": "push", "dir": [0, 0, 0]},
+        {"kind": "weight", "mass": 11},
+        {"kind": "tap", "bogus": 1},
+        {"kind": "sine", "f": 1e4},
+        {"kind": "wind", "size": 80.0, "mean": 2.0},  # its peak past 300 N
+        {"kind": "tap", "size": True},
+        {"kind": "weight", "mass": True},
+        {"kind": "tap", "label": "x" * 999},
+        {"kind": "chirp", "T": 60, "f1": 60},
+    ):
         assert "refused" in world.disturb(**bad), bad
     assert len(world.wire.d.events) == n
 
@@ -167,6 +177,7 @@ def test_the_sampler_reads_the_plant_without_touching_it(world):
     """host/world/readout.py: the same numbers as a synced plant, bit for bit, and no write into d.xmat/xpos (a read at
     another step would change what the next step's plate-frame load rotates by: the trajectory)."""
     from host.world.readout import Readout
+
     p = world.plant
     world.sim.runner.advance(p.t + 0.05)
     assert not p.reads.synced  # a step leaves the body poses one step old
@@ -212,7 +223,6 @@ def test_the_dock_presets_and_the_shapes_that_stay_are_in_hello():
     assert set(dock["presets"].values()) <= set(KINDS) | set(GESTURES)
     assert dock["stays"] == ["hold", "sine", "chirp"]
     assert dock["windS"] == KINDS["wind"]["T"]
-
 
 
 def last_frame(report) -> dict:

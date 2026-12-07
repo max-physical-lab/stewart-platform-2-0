@@ -14,8 +14,7 @@ DIGITS = 5  # rad, 1e-5 (1.1 µm at the 108.6 mm built crank): what a page needs
 
 def addresses(m, rig: dict) -> np.ndarray:
     """6×6 qpos addresses of the legs' joints in model m."""
-    return np.array([[m.jnt_qposadr[m.joint(f"{j['name']}{g['index']}").id] for j in g["joints"]]
-                     for g in rig["legs"]], int)
+    return np.array([[m.jnt_qposadr[m.joint(f"{j['name']}{g['index']}").id] for j in g["joints"]] for g in rig["legs"]], int)
 
 
 def rounded(q) -> list:

@@ -29,8 +29,11 @@ def test_the_pages_forward_chain_is_the_hosts(rig_json):
         assert r.ok
         q = r.q + rng.normal(0, 0.01, r.q.shape)  # off the IK too: a simulated machine's own joints
         cases.append((pose, q))
-    out = subprocess.run(["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")),
-                         json.dumps([[p, q.tolist()] for p, q in cases])], capture_output=True, text=True)
+    out = subprocess.run(
+        ["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")), json.dumps([[p, q.tolist()] for p, q in cases])],
+        capture_output=True,
+        text=True,
+    )
     assert out.returncode == 0, out.stderr
     pages = json.loads(out.stdout)
     home = np.array(rig_json["platform"]["home"]["R"], float), np.array(rig_json["platform"]["home"]["t"], float)
@@ -47,8 +50,11 @@ def test_the_ghosts_plate_and_mounts_from_the_pose_are_where_the_hosts_ik_puts_t
     (placement.js bolted), the legs when the host answers: at the host's IK
     solution the mounts on their chains are where the bolted ones are."""
     P = Platform(rig_json)
-    out = subprocess.run(["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")),
-                         json.dumps(CASES), "bolted"], capture_output=True, text=True)
+    out = subprocess.run(
+        ["node", "--import", RESOLVER, str(ROOT / "tests" / "fk_place.mjs"), str(_built("rig.json")), json.dumps(CASES), "bolted"],
+        capture_output=True,
+        text=True,
+    )
     assert out.returncode == 0, out.stderr
     for pose, page in zip(CASES, json.loads(out.stdout), strict=True):
         P.reset()

@@ -77,14 +77,14 @@ def attach(live, rig_kind: str, runs_dir: str) -> None:
             live.companions.append(live.wall)
         else:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
-            from host.calrun import calwrites  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
+            from host.calrun import calwrites, trimsettle  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba
 
             live.crank = Engine(
                 live.session,
                 runs_dir,
                 machine=str(live.spec),
                 persist_zero=calwrites.fold_zero_apply,
-                settle=calwrites.settle_trim,
+                settle=trimsettle.settle_trim,
                 make_run=ScriptRun.for_start,
             )
             live.crank.on_install = live.stops.thaw_if_no_stop  # the crank drives' install choke (Engine.installed): the Stop's freeze thaws through it

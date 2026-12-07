@@ -30,7 +30,9 @@ NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", "
 
 
 def tracked_python() -> list[str]:
-    out = subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    out = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True
+    ).stdout
     return [f for f in out.splitlines() if not f.startswith(NOT_SOURCE)]
 
 
@@ -92,7 +94,9 @@ def write_baseline(current: dict[str, dict[str, int]]) -> int:
             for k in grown:
                 print(f"  {k} {current[k]}", file=sys.stderr)
             return 1
-        kept = {k: {m: min(base[m], current[k][m]) if base[m] and current[k][m] else 0 for m in ("cc", "stmts")} for k, base in baseline.items() if k in current}
+        kept = {
+            k: {m: min(base[m], current[k][m]) if base[m] and current[k][m] else 0 for m in ("cc", "stmts")} for k, base in baseline.items() if k in current
+        }
     BASELINE.write_text(json.dumps(dict(sorted(kept.items())), indent=1) + "\n", encoding="utf-8")
     print(f"complexity: baseline -> {len(kept)} entries", file=sys.stderr)
     return 0

@@ -47,7 +47,12 @@ def test_a_signal_closes_the_link_and_the_server_exits(sig, tmp_path):
     """The exit is the signal's status (128 + its number, docs/entrypoints.md) and the log names the signal (event signal_received)."""
     log, port, err = tmp_path / "link.jsonl", _port(), tmp_path / "server.err"
     with err.open("w") as errf:
-        proc = subprocess.Popen([sys.executable, "-m", "host.server", str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=errf)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "host.server", str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
+            cwd=ROOT,
+            stdout=subprocess.DEVNULL,
+            stderr=errf,
+        )
         try:
             asyncio.run(_built(port, proc))
             proc.send_signal(sig)

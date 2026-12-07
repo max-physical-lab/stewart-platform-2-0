@@ -80,6 +80,6 @@ def test_every_host_builds_its_stop_admission_with_the_same_collaborators():
     sites = [str(p.relative_to(root.parent)) for p in root.rglob("*.py") if re.search(r"\bStopAdmission\(", p.read_text(encoding="utf-8"))]
     assert sites == ["host/served/reallive.py"], f"StopAdmission is constructed at {sites}: each host must wire the same Stop collaborators"
     src = (root / "served/reallive.py").read_text(encoding="utf-8")
-    call = src[src.index("self.stops = StopAdmission("):]
+    call = src[src.index("self.stops = StopAdmission(") :]
     call = call[: call.index("\n        )")]
     assert "cancel=self.end.cancel_jobs" in call, "the RealLive constructor's StopAdmission does not wire the job cancel"

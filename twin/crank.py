@@ -80,9 +80,14 @@ def lengthen(parts: list[Part], catalog: dict, target: float) -> list[Part]:
         keep = {f"{root}/crank/hub", f"{root}/crank/extension"}
         chain = tuple(f"{root}/{b}/" for b in BODIES)
         shaft_name = f"{root}/crank/shaft"
-        out = [replace(p, solid=_longer_shaft(p, axis, d)) if names[p.id] == shaft_name
-               else replace(p, solid=_translated(p.solid, axis * d))
-               if names[p.id].startswith(chain) and names[p.id] not in keep else p for p in out]
+        out = [
+            replace(p, solid=_longer_shaft(p, axis, d))
+            if names[p.id] == shaft_name
+            else replace(p, solid=_translated(p.solid, axis * d))
+            if names[p.id].startswith(chain) and names[p.id] not in keep
+            else p
+            for p in out
+        ]
     return out
 
 
@@ -106,6 +111,5 @@ def raise_rest(parts: list[Part], catalog: dict, deg: float) -> list[Part]:
         if up == 0:
             raise ValueError(f"leg {i}: the crank is vertical at the CAD angle; no up to raise it towards")
         chain = tuple(f"{root}/{b}/" for b in BODIES)  # the hub too: its clamp holds the shaft, they turn as one (lengthen leaves it: it sits on A)
-        out = [replace(p, solid=_rotated(p.solid, a_pt, a_dir, up * deg))
-               if names[p.id].startswith(chain) else p for p in out]
+        out = [replace(p, solid=_rotated(p.solid, a_pt, a_dir, up * deg)) if names[p.id].startswith(chain) else p for p in out]
     return out

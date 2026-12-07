@@ -48,4 +48,3 @@ def moved(cam: Camera, d) -> Camera:
     c.dir, c.up, c.right = R @ cam.dir, R @ cam.up, R @ cam.right
     c.f = cam.f * (1 + d[6])
     return c if len(d) == 7 else c.shifted(d[7:9])
-

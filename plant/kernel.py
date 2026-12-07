@@ -37,9 +37,37 @@ from hw.drive import AT_REST, AT_TARGET, RX_DEPTH
 fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
 # F columns
-(TD, PERIOD, NEXT_TICK, DEAD, SERVED, BUSY, ABS0, ZERO_AT, DELTA, STALL_ERR, STALL_TIME, SILENCE, OVER_SINCE,
- REENABLE_AT, FROZEN, DEAF0, DEAF1, HEARD, THETA, OMEGA, S_TARGET, S_V, S_SLEW, S_R, S_RD, S_PT, S_PV, S_PS,
- STALL_LAG) = range(29)
+(
+    TD,
+    PERIOD,
+    NEXT_TICK,
+    DEAD,
+    SERVED,
+    BUSY,
+    ABS0,
+    ZERO_AT,
+    DELTA,
+    STALL_ERR,
+    STALL_TIME,
+    SILENCE,
+    OVER_SINCE,
+    REENABLE_AT,
+    FROZEN,
+    DEAF0,
+    DEAF1,
+    HEARD,
+    THETA,
+    OMEGA,
+    S_TARGET,
+    S_V,
+    S_SLEW,
+    S_R,
+    S_RD,
+    S_PT,
+    S_PV,
+    S_PS,
+    STALL_LAG,
+) = range(29)
 NF = 29
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)

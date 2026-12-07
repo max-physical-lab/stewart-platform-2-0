@@ -104,7 +104,17 @@ def run_stream(w: World, pose_of_t, seconds: float, marks, cal=None, taps=(), ke
     p = plant_of(w)
     t0 = p.t
     sensor = None if marks is None else MarkerSensor(p, marks, w.camera, w.seed)
-    sim = assemble(np.random.default_rng(0), plant=p, usb=False, sensor=sensor, events=[(t0 + t, fn) for t, fn in taps], zero=w.zero, cam_off=w.cam, host_cal=cal, keep=keep)
+    sim = assemble(
+        np.random.default_rng(0),
+        plant=p,
+        usb=False,
+        sensor=sensor,
+        events=[(t0 + t, fn) for t, fn in taps],
+        zero=w.zero,
+        cam_off=w.cam,
+        host_cal=cal,
+        keep=keep,
+    )
     machine, host = sim.machine, sim.host
     host.mode = Follow(pose_of_t)
     rec = Recorder().attach(host, machine)
@@ -190,7 +200,9 @@ def tap(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, seconds:
     return stream(w, lambda t: HOME * smoothstep(t / LEAD), seconds, cal, [(TAP_AT, hit), (TAP_AT + width, off)])
 
 
-def tap_trace(w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5, post: float = 0.4, dt: float = 5e-4):
+def tap_trace(
+    w: World, cal=None, impulse: float = 0.2, width: float = 0.002, at=(0.0, 0.0), lead: float = 0.8, pre: float = 0.5, post: float = 0.4, dt: float = 5e-4
+):
     """The model of a tap: the same hammer as `tap`, the plant's own crank angles every `dt` s instead of the encoders' reads
     (ident/tapfit.py compares a real tap's reads with it at the reads' times). -> (t s from the tap, crank deviation (n, 6)
     rad from the mean before it). A shorter run than `tap`: `lead` s to home, `pre` s still, the tap, `post` s of ring."""

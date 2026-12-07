@@ -72,8 +72,7 @@ def legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, Rt, tt, prev, branch, ou
     S, G, R, t = np.empty((3, 3)), np.empty((3, 3)), np.empty((6, 3, 3)), np.empty((6, 3))
     for n in range(Rt.shape[0]):
         for i in range(6):
-            leg(P[i], W[i], lower[i], upper[i], d0[i], rod[i], pivot[i], c[i], e1[i], e2[i], Rt[n, i], tt[n, i],
-                prev[i], branch[i], out[n, i], S, G, R, t)
+            leg(P[i], W[i], lower[i], upper[i], d0[i], rod[i], pivot[i], c[i], e1[i], e2[i], Rt[n, i], tt[n, i], prev[i], branch[i], out[n, i], S, G, R, t)
 
 
 def residuals(P: Platform, poses) -> np.ndarray:
@@ -84,6 +83,5 @@ def residuals(P: Platform, poses) -> np.ndarray:
     Rp, tp, Rt, tt = np.empty((B, 3, 3)), np.empty((B, 3)), np.empty((B, 6, 3, 3)), np.empty((B, 6, 3))
     ikpose.targets(flat, P.center, *P.mounts, Rp, tp, Rt, tt)
     out = np.empty((B, 6, 3))
-    legs(L.P, L.W, L.lower, L.upper, L.d0, L.rod, L.pivot, L.c, L.e1, L.e2, Rt, tt,
-         np.ascontiguousarray(P.qs, float), np.asarray(P.branches, np.int64), out)
+    legs(L.P, L.W, L.lower, L.upper, L.d0, L.rod, L.pivot, L.c, L.e1, L.e2, Rt, tt, np.ascontiguousarray(P.qs, float), np.asarray(P.branches, np.int64), out)
     return out

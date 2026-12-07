@@ -157,14 +157,30 @@ def last_digest(hdir: Path) -> str | None:
 def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
     file = hdir / name
     if row is not None:
-        return Entry(row["rev"], row.get("at", ""), row.get("actor", ""), row.get("reason", ""), tuple(row.get("keys", ())),
-                     row.get("sha256", ""), file, row.get("import_seq"))
+        return Entry(
+            row["rev"],
+            row.get("at", ""),
+            row.get("actor", ""),
+            row.get("reason", ""),
+            tuple(row.get("keys", ())),
+            row.get("sha256", ""),
+            file,
+            row.get("import_seq"),
+        )
     data = gzip.decompress(file.read_bytes())  # (no index row: rebuilt from the snapshot itself, an import's seq from its name)
     rev = int(name[:6]) if _SNAP.match(name) else 0
     w = (json.loads(data).get("write") or {}) if rev else {}
     m = _IMPORT.match(name)
-    return Entry(rev, w.get("at", ""), w.get("actor", "adopt" if _SNAP.match(name) else ""), w.get("reason", ""),
-                 tuple(w.get("keys", ())), digest(data), file, int(m[1]) if m else None)
+    return Entry(
+        rev,
+        w.get("at", ""),
+        w.get("actor", "adopt" if _SNAP.match(name) else ""),
+        w.get("reason", ""),
+        tuple(w.get("keys", ())),
+        digest(data),
+        file,
+        int(m[1]) if m else None,
+    )
 
 
 def history(hdir: Path, live_rev: int) -> list[Entry]:
@@ -198,5 +214,3 @@ def snapshot(hdir: Path, live_rev: int, rev: int) -> dict:
 def diff(a: dict, b: dict) -> dict[str, tuple]:
     """Top-level key -> (a's value, b's value), for the keys that differ."""
     return {k: (a.get(k), b.get(k)) for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)}
-
-

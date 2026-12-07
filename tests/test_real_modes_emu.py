@@ -38,6 +38,7 @@ def test_balance_without_secs_is_refused_and_nothing_starts(tmp_path, monkeypatc
             assert "secs" in (await next_msg(a, "refused", re="mode"))["message"]
             assert live.trial is None
             await a.close()
+
     run(go(), 300)
 
 
@@ -51,6 +52,7 @@ def test_scale_above_the_allowance_is_refused_with_the_allowance(tmp_path, monke
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10, "scale": 0.64}))
             assert "ladder allows at most 0.25" in (await next_msg(a, "refused", re="mode"))["message"]
             await a.close()
+
     run(go(), 300)
 
 
@@ -73,6 +75,7 @@ def test_a_10_s_s1_trial_ends_done_and_its_evidence_is_in_the_emulators_ladder(t
             assert Ladder(realmodes.store_path("emu"), "emu").passed("S1", live.trial_sig) is entry["ok"]
             assert not realmodes.store_path("real").exists()  # the emulator never writes the real machine's ladder
             await a.close()
+
     run(go(), 400)
 
 
@@ -88,6 +91,7 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
         entered.set()
         go.wait(60)
         return mode
+
     monkeypatch.setattr(automodes, "build", slow)
 
     async def body():
@@ -103,6 +107,7 @@ def test_a_stop_while_the_balance_trial_is_built_installs_no_trial(tmp_path, mon
             assert live.trial is None and live.meter is None and live.recording is None
             assert isinstance(live.session.host.mode, Hold) and live.session.mode == "idle"
             await a.close()
+
     try:
         run(body(), 400)
     finally:

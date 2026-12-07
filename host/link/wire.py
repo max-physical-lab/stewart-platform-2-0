@@ -180,7 +180,21 @@ def _encode(msg) -> bytes:
 
 
 def _encode_health(msg: HealthMsg) -> bytes:
-    body = _HEALTH.pack(msg.seq, msg.f5_deferred, msg.f5_clipped, msg.stray, msg.bad_crc, msg.tx_refused, *msg.asks, *msg.misses, *msg.skips, *msg.slips, *msg.giveups, *msg.tec, *msg.rec)
+    body = _HEALTH.pack(
+        msg.seq,
+        msg.f5_deferred,
+        msg.f5_clipped,
+        msg.stray,
+        msg.bad_crc,
+        msg.tx_refused,
+        *msg.asks,
+        *msg.misses,
+        *msg.skips,
+        *msg.slips,
+        *msg.giveups,
+        *msg.tec,
+        *msg.rec,
+    )
     if msg.reset is not None and msg.up_ms is not None:
         body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
         if msg.turns is not None and msg.turns_crc is not None:
@@ -307,7 +321,16 @@ def _decode_status(p: bytes) -> StatusMsg:
     if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
         raise WireError("status fields out of range")
 
-    st = Status(np.array([_s(t) for t in vals[:6]]), np.array(vals[6:12], float), STATES[state], tuple(DRIVES[d] for d in vals[12:18]), text or None, bool(flags & 1), _s(now), _s(off))
+    st = Status(
+        np.array([_s(t) for t in vals[:6]]),
+        np.array(vals[6:12], float),
+        STATES[state],
+        tuple(DRIVES[d] for d in vals[12:18]),
+        text or None,
+        bool(flags & 1),
+        _s(now),
+        _s(off),
+    )
     return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
 
 

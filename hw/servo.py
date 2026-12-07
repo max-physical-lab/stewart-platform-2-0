@@ -50,8 +50,9 @@ def load(path: Path = SERVO_JSON) -> tuple[dict, dict]:
     if dq.get("kt") != kt_bench(fixed):
         raise RuntimeError(f"{path.name}: its dq fit is not on the bench's Kt (stale): run `npm run servo`")
     if dq.get("datasheet") != datasheet():  # R, L, poles, i_max set the ceilings (and bench_vdc, the rpm cap)
-        raise RuntimeError(f"{path.name}: its dq fit is on other motor constants than hw/motor_dq.py "
-                           f"({dq.get('datasheet')} vs {datasheet()}): run `npm run servo`")
+        raise RuntimeError(
+            f"{path.name}: its dq fit is on other motor constants than hw/motor_dq.py ({dq.get('datasheet')} vs {datasheet()}): run `npm run servo`"
+        )
     return js["params"], {**fixed, "bench_vdc": dq["vdc"]}
 
 

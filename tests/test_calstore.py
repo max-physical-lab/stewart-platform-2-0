@@ -13,12 +13,20 @@ import pytest
 
 from host.cal import calhist, calib, calstore
 from host.link import calmodel
-from host.cal.calstore import HOST_KEYS, STORE_KEYS, CalStore, Conflict, ForeignWrite
+from host.cal.calrules import HOST_KEYS, STORE_KEYS
+from host.cal.calstore import CalStore, Conflict, ForeignWrite
 from host.cal.calfile import CalFile, Outcome
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "current_ma": [1000] * 6, "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "current_ma": [1000] * 6,
+    "meta": {"by": "test"},
+}
 FELIX = {k: GOOD[k] for k in ("version", "legmap", "sign", "turns", "zero", "current_ma", "meta")}  # (the flat shape felix has today)
 
 
@@ -35,12 +43,19 @@ def written(tmp_path, name="c.json"):
 
 def bringup_file(path):
     f = CalFile(path, "real")
-    steps = {"can": {"can": {"addresses": [1, 2, 3, 4, 5, 6]}}, "h5": {"h5": {"ok": True}},
-             "legmap": {"leg_map": {"leg_of_address": [1, 0, 2, 3, 4, 5], "sign_of_address": [1, -1, 1, -1, 1, -1], "confirmed": True}},
-             "homing": {"homing": {"turns": [0, 1, -2, 0, 0, 3]}},
-             "level": {"level": {"deg": 0.1}, "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "zero_cov": [[0.0] * 6] * 6},
-             "servo": {"servo": {"kp": 1}}, "latency": {"latency": {"ms": 3}}, "camera": {"camera": {"fx": 1}}, "ball": {"ball": {"golf": {}}},
-             "rally": {"rally": {"n": 1}}, "validate": {"validation": {"pass": True}}}
+    steps = {
+        "can": {"can": {"addresses": [1, 2, 3, 4, 5, 6]}},
+        "h5": {"h5": {"ok": True}},
+        "legmap": {"leg_map": {"leg_of_address": [1, 0, 2, 3, 4, 5], "sign_of_address": [1, -1, 1, -1, 1, -1], "confirmed": True}},
+        "homing": {"homing": {"turns": [0, 1, -2, 0, 0, 3]}},
+        "level": {"level": {"deg": 0.1}, "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "zero_cov": [[0.0] * 6] * 6},
+        "servo": {"servo": {"kp": 1}},
+        "latency": {"latency": {"ms": 3}},
+        "camera": {"camera": {"fx": 1}},
+        "ball": {"ball": {"golf": {}}},
+        "rally": {"rally": {"n": 1}},
+        "validate": {"validation": {"pass": True}},
+    }
     for step, sections in steps.items():
         f.record(step, Outcome(sections=sections), "test")
     return f
@@ -131,8 +146,13 @@ def _bump(path, n):
     for _ in range(n):
         while True:
             try:
-                s.update("host:current", "bump", lambda d: d.__setitem__("current_ma", [d["current_ma"][0] + 1, *d["current_ma"][1:]]),
-                         expect_rev=s.rev(), guard=("current_ma",))
+                s.update(
+                    "host:current",
+                    "bump",
+                    lambda d: d.__setitem__("current_ma", [d["current_ma"][0] + 1, *d["current_ma"][1:]]),
+                    expect_rev=s.rev(),
+                    guard=("current_ma",),
+                )
                 break
             except Conflict as e:
                 if e.kind != "rev":
@@ -167,6 +187,7 @@ def test_crash_between_snapshot_and_replace_leaves_old_live_file(tmp_path, monke
         if os.fspath(dst) == str(path):
             raise OSError("power")
         return real_replace(src, dst, *a, **k)
+
     monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
         s.update("host:trim", "t", lambda d: d.__setitem__("zero", [0.03] * 6))
@@ -214,8 +235,17 @@ def test_lock_timeout_raises_locked_fast(tmp_path):
     path, _ = written(tmp_path)
     lock_timeout = 0.05
     s = store(path, lock_timeout=lock_timeout)
-    holder = subprocess.Popen([sys.executable, "-c", "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR)\nfcntl.flock(fd,fcntl.LOCK_EX)\n"
-                               "print('held',flush=True)\nsys.stdin.read()", str(s.lock_path)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    holder = subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import fcntl,os,sys\nfd=os.open(sys.argv[1],os.O_RDWR)\nfcntl.flock(fd,fcntl.LOCK_EX)\nprint('held',flush=True)\nsys.stdin.read()",
+            str(s.lock_path),
+        ],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     try:
         assert holder.stdout is not None and holder.stdout.readline().strip() == "held"  # (another process holds it)
         t = time.monotonic()
@@ -270,6 +300,7 @@ def test_read_and_construct_create_nothing(tmp_path):
 
 def test_sha_matches_both_legacy_implementations(tmp_path):
     import hashlib
+
     path, _ = written(tmp_path)
     assert calstore.sha(path) == hashlib.sha256(path.read_bytes()).hexdigest()
     assert calstore.sha(tmp_path / "none.json") is None

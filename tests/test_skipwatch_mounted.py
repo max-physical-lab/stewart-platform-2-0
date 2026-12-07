@@ -15,7 +15,14 @@ from vision.target import PAPER_BOARD
 
 def _doc(rig_json):
     cam = Camera(rig_json)
-    lens = {"K": [[cam.f, 0, cam.cx - 0.5], [0, cam.f, cam.cy - 0.5], [0, 0, 1.0]], "dist": [0.0] * 5, "size": [cam.w, cam.h], "rms": 0.6, "views": 40, "through_cover": True}
+    lens = {
+        "K": [[cam.f, 0, cam.cx - 0.5], [0, cam.f, cam.cy - 0.5], [0, 0, 1.0]],
+        "dist": [0.0] * 5,
+        "size": [cam.w, cam.h],
+        "rms": 0.6,
+        "views": 40,
+        "through_cover": True,
+    }
     model = {"cam": [0.0] * 6, "board": [0.0, 0.0, -120.0, 0.0], "rod_mm": [0.0] * 6, "rms_px": 0.6, "stills": 38, "target": asdict(PAPER_BOARD)}
     return {"lens": lens, "board": {"model": model}}
 

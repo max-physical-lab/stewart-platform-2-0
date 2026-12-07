@@ -21,8 +21,9 @@ def _plist() -> dict:
 
 def test_the_watchdog_demotes_only_lane_job_trees():
     text = WATCH.read_text()
-    assert re.search(r"\. \"\$\(dirname \"\$0\"\)/lane-lib\.sh\"", text) and "match=${SP2_LANEWATCH_MATCH:-$run_marker|" in text, \
+    assert re.search(r"\. \"\$\(dirname \"\$0\"\)/lane-lib\.sh\"", text) and "match=${SP2_LANEWATCH_MATCH:-$run_marker|" in text, (
         "the watchdog's tree is no longer the run worktrees' processes (tools/lane-lib.sh run_marker)"
+    )
 
 
 def test_the_real_hub_command_line_is_not_a_lane_job():

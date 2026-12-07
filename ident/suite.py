@@ -18,10 +18,19 @@ from host.rules.excite import square
 from core.profile import smoothstep
 
 # metric -> (relative tolerance, absolute floor): sim and real agree when |a − b| ≤ max(rel·|b|, floor)
-TOL = {"crank_rms_deg": (0.25, 0.02), "crank_max_deg": (0.30, 0.05), "speed_peak": (0.15, 0.2), "plate_rms_mm": (0.30, 0.15),
-       "plate_rms_deg": (0.30, 0.03), "settle": (0.30, 0.15), "final_rms": (0.30, 0.3), "peak_tilt": (0.20, 0.3),
-       "max_r": (0.25, 3.0), "hop": (0.30, 0.3),
-       "misfit": (0.0, 0.03)}  # the hold-out tap's waveform against the refit sim's (ident/tapfit.py `mismatch`)
+TOL = {
+    "crank_rms_deg": (0.25, 0.02),
+    "crank_max_deg": (0.30, 0.05),
+    "speed_peak": (0.15, 0.2),
+    "plate_rms_mm": (0.30, 0.15),
+    "plate_rms_deg": (0.30, 0.03),
+    "settle": (0.30, 0.15),
+    "final_rms": (0.30, 0.3),
+    "peak_tilt": (0.20, 0.3),
+    "max_r": (0.25, 3.0),
+    "hop": (0.30, 0.3),
+    "misfit": (0.0, 0.03),
+}  # the hold-out tap's waveform against the refit sim's (ident/tapfit.py `mismatch`)
 
 
 LEAD = 1.5  # s: the min-jerk move from pose 0 to home before a script
@@ -41,6 +50,7 @@ EXTRA = {"ring": (_ring, 2.0)}  # name -> (trajectory about home, seconds): suit
 def scripted(name: str):
     """(pose_of_t, seconds): host/session/scripts.py's `name` streamed about home after a LEAD s move there from pose 0."""
     from host.session.scripts import SCRIPTS
+
     trajectory, duration = EXTRA[name] if name in EXTRA else (SCRIPTS[name].trajectory, SCRIPTS[name].duration)
 
     def pose_of_t(t: float) -> np.ndarray:
@@ -58,7 +68,7 @@ def crank_error(run, ratio: float, td: float) -> tuple[float, float]:
         k = np.searchsorted(run.tick_t, t[keep] - td, side="right") - 1
         err.append(np.degrees(q[keep] - run.sent[np.clip(k, 0, None), i]))
     e = np.concatenate(err)
-    return float(np.sqrt(np.mean(e ** 2))), float(np.abs(e).max())
+    return float(np.sqrt(np.mean(e**2))), float(np.abs(e).max())
 
 
 def _speed_peak(t, q, start: float) -> float:
@@ -82,8 +92,13 @@ def script_metrics(run, marks, cam, setpoint_of_t, ratio: float, td: float, late
         pose, _ = pose_from_pixels(px, cam, marks, sp, sd_px)
         err.append(pose - sp)
     e = np.array(err)
-    return {"crank_rms_deg": rms, "crank_max_deg": mx, "speed_peak": speed,
-            "plate_rms_mm": float(np.sqrt((e[:, :3] ** 2).mean())), "plate_rms_deg": float(np.sqrt((e[:, 3:] ** 2).mean()))}
+    return {
+        "crank_rms_deg": rms,
+        "crank_max_deg": mx,
+        "speed_peak": speed,
+        "plate_rms_mm": float(np.sqrt((e[:, :3] ** 2).mean())),
+        "plate_rms_deg": float(np.sqrt((e[:, 3:] ** 2).mean())),
+    }
 
 
 def balance_metrics(log: dict, start: float = 0.0) -> dict:
@@ -95,8 +110,12 @@ def balance_metrics(log: dict, start: float = 0.0) -> dict:
     tilt = np.hypot(log["cmd"][:, 3], log["cmd"][:, 4])
     out = np.where(after & (r > 5.0))[0]
     settle = 0.0 if not len(out) else float(t[min(out[-1] + 1, len(t) - 1)] - start)
-    out = {"settle": settle, "max_r": float(np.nanmax(r[after])), "final_rms": float(np.sqrt(np.nanmean(r[last] ** 2))),
-           "peak_tilt": float(tilt[after].max())}  # (the estimate has no value before the first frame: NaN)
+    out = {
+        "settle": settle,
+        "max_r": float(np.nanmax(r[after])),
+        "final_rms": float(np.sqrt(np.nanmean(r[last] ** 2))),
+        "peak_tilt": float(tilt[after].max()),
+    }  # (the estimate has no value before the first frame: NaN)
     if "gap" in log:  # only the simulated world sees the gap under the ball
         out["hop"] = float(log["gap"][after].max())
     return out

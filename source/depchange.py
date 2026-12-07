@@ -28,16 +28,42 @@ from .repoindex import PKG
 
 FILES = ("pyproject.toml", "uv.lock")
 SMOKE = ("tests/test_repo_rules.py",)  # what a change to a lint or type-check setting runs, besides the tests that name the file
-IMPORT_NAMES = {"opencv-python": ("cv2",), "opencv-python-headless": ("cv2",), "opencv-contrib-python": ("cv2",),
-                "opencv-contrib-python-headless": ("cv2",), "pillow": ("PIL",), "pyyaml": ("yaml",), "scikit-learn": ("sklearn",),
-                "cadquery-ocp": ("OCP",), "cadquery-ocp-novtk": ("OCP",), "pyserial": ("serial",), "pytest-xdist": ("xdist",),
-                "python-dateutil": ("dateutil",), "protobuf": ("google",), "msgpack-python": ("msgpack",)}
+IMPORT_NAMES = {
+    "opencv-python": ("cv2",),
+    "opencv-python-headless": ("cv2",),
+    "opencv-contrib-python": ("cv2",),
+    "opencv-contrib-python-headless": ("cv2",),
+    "pillow": ("PIL",),
+    "pyyaml": ("yaml",),
+    "scikit-learn": ("sklearn",),
+    "cadquery-ocp": ("OCP",),
+    "cadquery-ocp-novtk": ("OCP",),
+    "pyserial": ("serial",),
+    "pytest-xdist": ("xdist",),
+    "python-dateutil": ("dateutil",),
+    "protobuf": ("google",),
+    "msgpack-python": ("msgpack",),
+}
 PATHS = {"hwc": ("web/*.js", "web/*.mjs", "web/*.html")}  # fnmatch ('*' crosses '/'): files a package shapes with no import of it
 DECLARED = {"hwc": "hwc-dependency"}  # a pseudo path a test file names in SELECTED_BY = (…) to be selected by that package's change
-DEPENDENCY = (("project", "dependencies"), ("project", "optional-dependencies"), ("dependency-groups",), ("tool", "uv", "sources"),
-              ("tool", "uv", "dev-dependencies"), ("tool", "uv", "override-dependencies"), ("tool", "uv", "constraint-dependencies"))
-LINT = (("tool", "ruff"), ("tool", "basedpyright"), ("tool", "pyright"), ("tool", "vulture"), ("project", "name"),
-        ("project", "version"), ("project", "description"))
+DEPENDENCY = (
+    ("project", "dependencies"),
+    ("project", "optional-dependencies"),
+    ("dependency-groups",),
+    ("tool", "uv", "sources"),
+    ("tool", "uv", "dev-dependencies"),
+    ("tool", "uv", "override-dependencies"),
+    ("tool", "uv", "constraint-dependencies"),
+)
+LINT = (
+    ("tool", "ruff"),
+    ("tool", "basedpyright"),
+    ("tool", "pyright"),
+    ("tool", "vulture"),
+    ("project", "name"),
+    ("project", "version"),
+    ("project", "description"),
+)
 LOCK_FORMAT = ("package", "version", "revision")  # the other top-level keys of uv.lock are the resolution's own
 MISSING = object()
 
@@ -76,8 +102,11 @@ def import_names(dist: str) -> frozenset[str]:
 def lock_packages(text: str) -> tuple[dict[str, tuple[str, str]], dict]:
     """({normalized name: (version, source)} without the project itself, the lock's other top-level keys)."""
     doc = tomllib.loads(text)
-    pkgs = {norm(p["name"]): (p.get("version", ""), json.dumps(p.get("source"), sort_keys=True))
-            for p in doc.get("package", []) if "virtual" not in p.get("source", {})}
+    pkgs = {
+        norm(p["name"]): (p.get("version", ""), json.dumps(p.get("source"), sort_keys=True))
+        for p in doc.get("package", [])
+        if "virtual" not in p.get("source", {})
+    }
     return pkgs, {k: v for k, v in doc.items() if k not in LOCK_FORMAT}
 
 
@@ -85,11 +114,15 @@ def _requirements(doc: dict) -> set[tuple[str, str, str]]:
     """(where, distribution name, requirement string) of every dependency pyproject.toml declares; a uv source as
     ("source", name, its table)."""
     proj, uv = doc.get("project", {}), doc.get("tool", {}).get("uv", {})
-    lists = {"dependencies": proj.get("dependencies", []), **{f"extra:{k}": v for k, v in proj.get("optional-dependencies", {}).items()},
-             **{f"group:{k}": v for k, v in doc.get("dependency-groups", {}).items()},
-             **{k: uv.get(k, []) for k in ("dev-dependencies", "override-dependencies", "constraint-dependencies")}}
-    out = {(where, norm(m.group()), r) for where, reqs in lists.items() for r in reqs
-           if isinstance(r, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", r))}
+    lists = {
+        "dependencies": proj.get("dependencies", []),
+        **{f"extra:{k}": v for k, v in proj.get("optional-dependencies", {}).items()},
+        **{f"group:{k}": v for k, v in doc.get("dependency-groups", {}).items()},
+        **{k: uv.get(k, []) for k in ("dev-dependencies", "override-dependencies", "constraint-dependencies")},
+    }
+    out = {
+        (where, norm(m.group()), r) for where, reqs in lists.items() for r in reqs if isinstance(r, str) and (m := re.match(r"[A-Za-z0-9][A-Za-z0-9._-]*", r))
+    }
     return out | {("source", norm(k), json.dumps(v, sort_keys=True)) for k, v in uv.get("sources", {}).items()}
 
 
@@ -103,7 +136,7 @@ def _delta(a, b, path=()):
 
 
 def _under(path: tuple, sections) -> bool:
-    return any(path[:len(s)] == s for s in sections)
+    return any(path[: len(s)] == s for s in sections)
 
 
 def _pyproject(old: str, new: str) -> tuple[bool, bool, set[str]]:

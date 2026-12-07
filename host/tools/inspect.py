@@ -165,7 +165,12 @@ async def _warm(app: web.Application) -> None:
         try:
             app[INSPECTOR].ask("report", {"pose": [0.0] * 6})
         except Exception as e:  # noqa: BLE001 a warm-up only: the first question builds it, and says why it cannot
-            jsonlog.event(logging.getLogger(__name__), logging.WARNING, "warmup_not_built", f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it")
+            jsonlog.event(
+                logging.getLogger(__name__),
+                logging.WARNING,
+                "warmup_not_built",
+                f"warm-up: the inspect worker not built ({type(e).__name__}: {e}); the first question builds it",
+            )
 
     asyncio.get_running_loop().run_in_executor(None, first)
 
@@ -176,4 +181,7 @@ def handlers(app: web.Application) -> dict[tuple[str, str], Callable]:
     app.on_startup.append(_warm)
     app.on_cleanup.append(_close)
     ask = lambda what: lambda a, body: a[INSPECTOR].ask(what, body)
-    return {("/api/inspect", "GET"): handler("inspect", ask("inspect")), **{(f"/api/{what}", "POST"): handler(what, ask(what)) for what in ("report", "joint", "heat")}}
+    return {
+        ("/api/inspect", "GET"): handler("inspect", ask("inspect")),
+        **{(f"/api/{what}", "POST"): handler(what, ask(what)) for what in ("report", "joint", "heat")},
+    }

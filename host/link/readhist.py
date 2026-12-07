@@ -95,7 +95,12 @@ class ReadFeed:
     feed carries on."""
 
     def __init__(
-        self, status: Callable[[], object], zero: Callable[[], np.ndarray], period: float = PERIOD, machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts, note: Callable[[], str] = lambda: ""
+        self,
+        status: Callable[[], object],
+        zero: Callable[[], np.ndarray],
+        period: float = PERIOD,
+        machine_t: Callable[[np.ndarray], np.ndarray] = lambda ts: ts,
+        note: Callable[[], str] = lambda: "",
     ):
         self.status, self.zero, self.period, self.machine_t, self.note = status, zero, period, machine_t, note
         self.hist = ReadHistory()

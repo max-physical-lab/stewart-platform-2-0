@@ -169,7 +169,9 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
         out.append(_missing("pose", snap.lost))
     if snap.busy:
         out.append(_missing("busy"))
-    out += [_missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st) for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"]
+    out += [
+        _missing("step", f"calibration step {st} is {snap.steps.get(st, 'todo')}", step=st) for st in STEP_NEEDS.get(mode, ()) if snap.steps.get(st) != "done"
+    ]
     camera_on = snap.camera != "none"
     spec = MODES.get(mode)  # (an unknown mode needs nothing here: its refusal is the caller's)
     if spec is not None and "camera" in spec.needs and camera_on and snap.camera != "live":  # only a mode that uses it (modereg needs)
@@ -199,7 +201,10 @@ def _stage_view(snap: Snapshot, mode: str, miss: list[Missing]) -> StageView:
     view: StageView = {"ok": not miss, "stage": stage, "tier": None, "scale": None, "tiltCapDeg": None, "missing": miss}
     if stage is not None and not miss:
         view["tier"] = "calibrated" if snap.steps.get("level-final") == "done" else "bring-up"
-        view["scale"] = {"done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0, "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE}
+        view["scale"] = {
+            "done": snap.ladder.done(stage, snap.sig) if snap.ladder else 0.0,
+            "allowed": snap.ladder.allowed(stage, snap.sig) if snap.ladder else FIRST_SCALE,
+        }
         view["tiltCapDeg"] = snap.tilt_cap
     return view
 
@@ -334,7 +339,14 @@ def _mode_view(snap: Snapshot, mode: str) -> StageView:
     try:
         return _stage_view(snap, mode, missing(snap, mode))
     except Exception as e:  # noqa: BLE001 the read error is the mode's refusal, its words (code unreadable), not a dead document
-        return {"ok": False, "stage": stage_of(mode, snap.camera != "none"), "tier": None, "scale": None, "tiltCapDeg": None, "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")]}
+        return {
+            "ok": False,
+            "stage": stage_of(mode, snap.camera != "none"),
+            "tier": None,
+            "scale": None,
+            "tiltCapDeg": None,
+            "missing": [_missing("unreadable", f"{type(e).__name__}: {e}")],
+        }
 
 
 def report(live: LiveLike, revs: Revisions) -> Readiness:

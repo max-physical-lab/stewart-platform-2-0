@@ -30,8 +30,7 @@ FINE = 1 / 400  # s: the encoder track's grid
 def excite(t: float) -> np.ndarray:
     """A pose (mm, deg) about home at s after the start: three incommensurate sines, faded in over 1 s (no jump)."""
     f = smoothstep(t)
-    return f * (HOME + np.array([0.0, 0.0, 0.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7),
-                                 4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]))
+    return f * (HOME + np.array([0.0, 0.0, 0.0, 6 * np.sin(2 * np.pi * 2.3 * t), 5 * np.sin(2 * np.pi * 1.7 * t + 0.7), 4 * np.sin(2 * np.pi * 1.1 * t + 1.9)]))
 
 
 def track(run, ik: CrankIK, trim=None) -> tuple[np.ndarray, np.ndarray]:
@@ -86,7 +85,6 @@ def estimate(run, ik: CrankIK, cam, local: np.ndarray, span=(0.0, 0.1), skip: fl
     a, b, d = cf[j - 1], cf[j], cf[j + 1]
     h = fine[1] - fine[0]
     tau = fine[j] + h * 0.5 * (a - d) / (a - 2 * b + d)
-    curv = (a - 2 * b + d) / h ** 2  # d²cost/dτ²
+    curv = (a - 2 * b + d) / h**2  # d²cost/dτ²
     sigma2 = b / max(n_seen - m_seen * 2 - 1, 1)  # residual variance, px² (per coordinate seen, less the offsets taken out)
-    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)) if curv > 0 else float("nan"), "rms_px": float(np.sqrt(sigma2)),
-            "frames": len(ts)}
+    return {"tau": float(tau), "sd": float(np.sqrt(2 * sigma2 / curv)) if curv > 0 else float("nan"), "rms_px": float(np.sqrt(sigma2)), "frames": len(ts)}

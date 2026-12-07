@@ -71,10 +71,7 @@ def test_a_reader_that_dies_ends_the_job_failed_kills_its_child_and_frees_the_sl
 
 def test_stop_kills_the_job_s_session_grandchildren_included(tmp_path):
     jobs = caljobs.Jobs()
-    code = ("import subprocess, sys, time\n"
-            "g = subprocess.Popen(['sleep', '60'])\n"
-            "print('grandchild', g.pid, flush=True)\n"
-            "time.sleep(60)\n")
+    code = "import subprocess, sys, time\ng = subprocess.Popen(['sleep', '60'])\nprint('grandchild', g.pid, flush=True)\ntime.sleep(60)\n"
     job = jobs.start([sys.executable, "-c", code], tmp_path)
     assert holds_within(lambda: "grandchild" in (tmp_path / "cal-1.log").read_text())
     grandchild = int((tmp_path / "cal-1.log").read_text().split()[1])
@@ -129,6 +126,7 @@ def camd(monkeypatch):
         if state["fail"]:
             raise OSError("connection refused")
         return {"ok": True, "msg": "recording"}
+
     monkeypatch.setattr(caljobs.boardrec, "camd_post", post)
     monkeypatch.setattr(caljobs, "LENS", caljobs.LensRecord())
     return SimpleNamespace(calls=calls, state=state)

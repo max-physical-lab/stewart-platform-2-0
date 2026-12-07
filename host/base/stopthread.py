@@ -19,6 +19,8 @@ def join(thread: threading.Thread, name: str) -> bool:
         return True
     thread.join(STOP_S)
     if thread.is_alive():
-        jsonlog.event(logging.getLogger(__name__), logging.WARNING, "thread_not_stopped", f"{name}: the thread did not stop within {STOP_S:g} s; what it uses stays open")
+        jsonlog.event(
+            logging.getLogger(__name__), logging.WARNING, "thread_not_stopped", f"{name}: the thread did not stop within {STOP_S:g} s; what it uses stays open"
+        )
         return False
     return True

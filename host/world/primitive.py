@@ -31,13 +31,28 @@ HIT = {"force": 2.5, "torque": 0.5, "base": 0.5}
 TTL = 1.0  # s of simulated time: a stream the page stopped feeding ends
 RECIPE = {"impulse": "tap", "hold": "press", "stream": "drag", "noise": "wind"}
 NAME = {  # (shape, on): the word for it
-    ("tap", "force"): "Tap", ("tap", "torque"): "Twist", ("tap", "base"): "Tap", ("tap", "ball"): "Tap",
-    ("push", "force"): "Push", ("push", "torque"): "Twist", ("push", "base"): "Shake",
-    ("hold", "force"): "Push", ("hold", "torque"): "Twist", ("hold", "ball"): "Wind",
-    ("stream", "force"): "Push", ("stream", "torque"): "Twist", ("stream", "base"): "Shake", ("stream", "ball"): "Wind",
-    ("sine", "force"): "Sine", ("sine", "torque"): "Torque sine", ("sine", "base"): "Shake",
-    ("chirp", "force"): "Chirp", ("chirp", "torque"): "Torque chirp", ("chirp", "base"): "Shake chirp",
-    ("wind", "force"): "Wind", ("wind", "torque"): "Torque noise",
+    ("tap", "force"): "Tap",
+    ("tap", "torque"): "Twist",
+    ("tap", "base"): "Tap",
+    ("tap", "ball"): "Tap",
+    ("push", "force"): "Push",
+    ("push", "torque"): "Twist",
+    ("push", "base"): "Shake",
+    ("hold", "force"): "Push",
+    ("hold", "torque"): "Twist",
+    ("hold", "ball"): "Wind",
+    ("stream", "force"): "Push",
+    ("stream", "torque"): "Twist",
+    ("stream", "base"): "Shake",
+    ("stream", "ball"): "Wind",
+    ("sine", "force"): "Sine",
+    ("sine", "torque"): "Torque sine",
+    ("sine", "base"): "Shake",
+    ("chirp", "force"): "Chirp",
+    ("chirp", "torque"): "Torque chirp",
+    ("chirp", "base"): "Shake chirp",
+    ("wind", "force"): "Wind",
+    ("wind", "torque"): "Torque noise",
 }
 PASS = ("ms", "rise", "T", "f", "f0", "f1", "mean", "lo", "hi", "seed")
 
@@ -96,10 +111,13 @@ def expand(ev: dict) -> dict:
     if ev["kind"] == "weight":
         return {"target": "plate", "kind": "mass", "size": ev["mass"], "point": ev["at"]}
     on, shape = ev["on"], ev["shape"]
-    prof = {"tap": "impulse", "push": "hold", "hold": "hold", "stream": "stream", "sine": "periodic",
-            "chirp": "periodic", "wind": "noise"}[shape]
-    p = {"target": "base" if on == "base" else "ball" if on == "ball" else "plate",
-         "kind": "accel" if on == "base" else "torque" if on == "torque" else "force", "profile": prof, "size": ev["size"]}
+    prof = {"tap": "impulse", "push": "hold", "hold": "hold", "stream": "stream", "sine": "periodic", "chirp": "periodic", "wind": "noise"}[shape]
+    p = {
+        "target": "base" if on == "base" else "ball" if on == "ball" else "plate",
+        "kind": "accel" if on == "base" else "torque" if on == "torque" else "force",
+        "profile": prof,
+        "size": ev["size"],
+    }
     if on == "force":
         p["point"] = ev["at"]
     if on == "torque":

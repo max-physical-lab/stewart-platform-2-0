@@ -40,6 +40,7 @@ def _run_until_dead(runner: RealRunner) -> None:
 def test_a_tick_thread_that_dies_in_its_setup_sets_failed_and_tells_the_drives_stop(monkeypatch):
     def setup_breaks() -> None:
         raise RuntimeError("setup broke")
+
     monkeypatch.setattr(realrun, "tick_thread_qos", setup_breaks)
     m = StubMachine()
     r = RealRunner(cast(Any, None), cast(Any, m), Clock())
@@ -51,6 +52,7 @@ def test_a_tick_thread_that_dies_in_its_setup_sets_failed_and_tells_the_drives_s
 def test_a_tick_thread_that_dies_of_a_base_exception_sets_failed_and_tells_the_drives_stop(monkeypatch):
     def setup_breaks() -> None:
         raise Boom("not an Exception")
+
     monkeypatch.setattr(realrun, "tick_thread_qos", setup_breaks)
     m = StubMachine()
     r = RealRunner(cast(Any, None), cast(Any, m), Clock())

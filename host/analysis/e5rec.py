@@ -52,7 +52,9 @@ def _log(c, fh, k: int, phase: str, secs: float) -> None:
     end = time.monotonic() + secs
     while time.monotonic() < end:
         h = c.frame(fresh=True, timeout=5.0).get("host", {})
-        fh.write(json.dumps({"k": k, "phase": phase, "t": h.get("t"), "q": h.get("q"), "pose": h.get("pose"), "power": (h.get("power") or {}).get("state")}) + "\n")
+        fh.write(
+            json.dumps({"k": k, "phase": phase, "t": h.get("t"), "q": h.get("q"), "pose": h.get("pose"), "power": (h.get("power") or {}).get("state")}) + "\n"
+        )
         time.sleep(FRAME_DT)
     fh.flush()
 

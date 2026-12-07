@@ -53,7 +53,14 @@ class StopAdmission:
     """`epoch`: the Stops admitted so far. `tokens`: the Stops admitted and not yet applied (a token per Stop call, given back when its state is
     applied); a driving command is refused while any is pending. `admitted`: id(msg) -> the epoch a queued command was admitted under."""
 
-    def __init__(self, trim: Trim, run: Callable[[dict], str | None], answer: Callable[[Any, dict, str], None], start: Callable[[Callable[[], None]], None], cancel: Callable[[], None] | None = None):
+    def __init__(
+        self,
+        trim: Trim,
+        run: Callable[[dict], str | None],
+        answer: Callable[[Any, dict, str], None],
+        start: Callable[[Callable[[], None]], None],
+        cancel: Callable[[], None] | None = None,
+    ):
         self.lock = threading.Lock()  # the admission lock: every field below is read and written under it
         self._cancel = cancel  # a Stop's cancel of the calibration jobs under way (after its run; under no lock: see run_stop)
         self.freeze = FreezeCell()  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)

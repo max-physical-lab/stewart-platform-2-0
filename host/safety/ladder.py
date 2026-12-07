@@ -42,6 +42,7 @@ def scale_ok(scale: object, allowed: float, what: str, why: str = "") -> float:
 
 class Summary(TypedDict):
     """What a stage's checks read: a trial's summary (host/safety/trialmeter.py Meter.summary)."""
+
     ended: str
     tier: str
     secs: float
@@ -57,6 +58,7 @@ class Summary(TypedDict):
 
 class CheckEntry(TypedDict):
     """One check as the evidence keeps it (Check's fields)."""
+
     name: str
     value: float | str | bool | None
     limit: str
@@ -139,13 +141,26 @@ class Evidence:
     git: str | None = None
 
     def to_dict(self) -> Entry:
-        return {"stage": self.stage, "mode": self.mode, "machine": self.machine, "scale": self.scale, "secs": self.secs,
-                "ended": self.ended, "ok": self.ok, "checks": self.checks, "sig": self.sig, "at": self.at, "run": self.run,
-                "rig_sha": self.rig_sha, "git": self.git}
+        return {
+            "stage": self.stage,
+            "mode": self.mode,
+            "machine": self.machine,
+            "scale": self.scale,
+            "secs": self.secs,
+            "ended": self.ended,
+            "ok": self.ok,
+            "checks": self.checks,
+            "sig": self.sig,
+            "at": self.at,
+            "run": self.run,
+            "rig_sha": self.rig_sha,
+            "git": self.git,
+        }
 
 
 class Entry(TypedDict):
     """One line of the evidence file: an Evidence as its dict (Evidence.to_dict)."""
+
     stage: str
     mode: str
     machine: str
@@ -163,9 +178,13 @@ class Entry(TypedDict):
 
 def status(lad: Ladder, sig: str) -> dict[str, object]:
     """What `ladder.status` answers: each stage's done scale, its allowance, whether it has passed, and the signature."""
-    return {"sig": sig, "machine": lad.machine,
-            "stages": {n: {"graded": st.graded, "done": lad.done(n, sig), "allowed": lad.allowed(n, sig), "passed": lad.passed(n, sig)}
-                       for n, st in STAGES.items()}}
+    return {
+        "sig": sig,
+        "machine": lad.machine,
+        "stages": {
+            n: {"graded": st.graded, "done": lad.done(n, sig), "allowed": lad.allowed(n, sig), "passed": lad.passed(n, sig)} for n, st in STAGES.items()
+        },
+    }
 
 
 _loaded: dict[Path, tuple[tuple[int, int, int], list[Entry]]] = {}  # store -> (its file's identity, its entries), the parse _load reuses

@@ -27,8 +27,11 @@ RETIRED_DAEMON = re.compile(r"legsd|legs daemon", re.IGNORECASE)
 
 def test_no_code_names_the_retired_daemon():
     """Non-test code never names the retired daemon: a comment that names it reads as a live dependency (its history is in git)."""
-    hits = [str(f.relative_to(ROOT)) for f in _code_files({".py", ".js", ".mjs", ".sh"})
-            if f.relative_to(ROOT).parts[0] != "tests" and RETIRED_DAEMON.search(f.read_text(errors="ignore"))]
+    hits = [
+        str(f.relative_to(ROOT))
+        for f in _code_files({".py", ".js", ".mjs", ".sh"})
+        if f.relative_to(ROOT).parts[0] != "tests" and RETIRED_DAEMON.search(f.read_text(errors="ignore"))
+    ]
     assert not hits, hits
 
 

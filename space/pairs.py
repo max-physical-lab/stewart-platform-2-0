@@ -48,6 +48,7 @@ def classifier(rig: dict):
         if name.startswith("legs/"):
             raise ValueError(f"leg part outside the rig: {name}")
         return Member(-1, -1, "platform" if name.startswith("platform/") else "static")
+
     return classify
 
 

@@ -76,7 +76,13 @@ def floor(t: np.ndarray, w: np.ndarray, f: np.ndarray, spans: list, tau: float =
     if not gd:
         return {"holds": 0}
     g, a = np.median(gd, axis=0), np.median(ad, axis=0)
-    return {"holds": len(gd), "rate_hz": 1 / dt, "gyro_dps_rthz": np.degrees(g).tolist(), "accel_ug_rthz": (a * 1e6).tolist(), "tilt_1s_deg": float(np.degrees(np.sqrt(np.mean(a**2)) / np.sqrt(2.0)))}
+    return {
+        "holds": len(gd),
+        "rate_hz": 1 / dt,
+        "gyro_dps_rthz": np.degrees(g).tolist(),
+        "accel_ug_rthz": (a * 1e6).tolist(),
+        "tilt_1s_deg": float(np.degrees(np.sqrt(np.mean(a**2)) / np.sqrt(2.0))),
+    }
 
 
 def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
@@ -95,7 +101,9 @@ def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
     }
 
 
-def summary(motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad: np.ndarray, spans: list | None = None, gyro_bw: float | None = None) -> dict:
+def summary(
+    motions: list[D.Motion], t, w, f, R_h: np.ndarray, f_h: np.ndarray, r_cad, A_cad: np.ndarray, spans: list | None = None, gyro_bw: float | None = None
+) -> dict:
     """One campaign's identification: the IMU's mapped times `t`, its rate `w` (rad/s) and specific force `f` (g); the encoders'
     `motions` (each a record of its own); the holds' attitudes `R_h` and the IMU's means there `f_h`; the CAD's lever arm `r_cad` (mm,
     the start) and frame `A_cad` (the gyro fit's prior); `spans` the holds' (start, end) host s for the noise floor, `gyro_bw` its gyro filter's Hz. Each motion is fitted on its

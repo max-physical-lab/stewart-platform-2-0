@@ -73,7 +73,9 @@ def params_of(p) -> dict:
     return {k: float(v) for k, v in zip(PARAMS, p, strict=True)}
 
 
-def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str, basis: dict, noise_px: float, at: str) -> tuple[dict, dict]:
+def selfcal_sections(
+    p, sd, rms: float, per: list[float], stills: int, recs: list[str], z_rad, z_sd_rad, lens_sha_: str, rig_sha: str, basis: dict, noise_px: float, at: str
+) -> tuple[dict, dict]:
     """(board.selfcal, board.zero_proposal): the camera, the board and the zeros, from one fit over every given recording."""
     params = params_of(p[:10])
     twin = twin_suspect(params["place_yaw"])
@@ -94,7 +96,14 @@ def selfcal_sections(p, sd, rms: float, per: list[float], stills: int, recs: lis
         "noise_label": "corner noise (per still, px), not ball noise",
         "at": at,
     }
-    proposal = {"z_rad": [float(x) for x in z_rad], "sd_rad": [float(x) for x in z_sd_rad], "from_rev": basis["rev"], "basis": basis, "applied_rev": None, "twin_suspect": twin}
+    proposal = {
+        "z_rad": [float(x) for x in z_rad],
+        "sd_rad": [float(x) for x in z_sd_rad],
+        "from_rev": basis["rev"],
+        "basis": basis,
+        "applied_rev": None,
+        "twin_suspect": twin,
+    }
     return selfcal, proposal
 
 

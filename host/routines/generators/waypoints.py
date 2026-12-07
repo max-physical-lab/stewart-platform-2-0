@@ -10,7 +10,9 @@ from host.session.posehold import MIN_MOVE, waypoints
 
 NAME, VERSION = "waypoints", 1
 DOC = "Poses in order from home: a smooth move to each, then a dwell"
-_POSE = tuple(Param(a, "num", 0.0, "mm" if i < 3 else "deg", -1000.0 if i < 3 else -180.0, 1000.0 if i < 3 else 180.0, f"{a} of the pose") for i, a in enumerate(AXES))
+_POSE = tuple(
+    Param(a, "num", 0.0, "mm" if i < 3 else "deg", -1000.0 if i < 3 else -180.0, 1000.0 if i < 3 else 180.0, f"{a} of the pose") for i, a in enumerate(AXES)
+)
 COLUMNS = (
     *_POSE,
     Param("move", "num", 1.0, "s", MIN_MOVE, 600.0, "time to reach this pose from the one before (home for the first)"),

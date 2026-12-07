@@ -47,14 +47,14 @@ def test_move_is_refused_cold_and_out_of_range_then_a_dry_plan_drives_nothing_an
             await frame_where(a, lambda m: m.get("mode") == "move" and m["host"]["move"] is None)
             assert abs(live.session.host.setpoint[2] - (z0 + 4)) < 0.05
             await a.close()
+
     run(go(), 300)
-
-
 
 
 def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
     """On the real machine (11-30): the CLI sends a move and leaves with its reply. Held mid-way, the setpoint's speed dropped to 0 in one
     tick (30,394 deg/s² commanded: the acceleration guard stopped the machine and the host died). A certified move ends at rest: it runs to its end."""
+
     async def go():
         async with emu_server(booted=True) as (c, hub, live):
             a, me = await _enabled(c, hub)
@@ -69,4 +69,5 @@ def test_a_move_whose_page_leaves_runs_to_its_end_and_holds_there():
             await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 60)
             assert abs(live.session.host.setpoint[2] - (z0 + 6)) < 0.05 and not live.fatal
             assert live.session.status().state == "on"  # no Stop: the guard saw nothing
+
     run(go(), 300)

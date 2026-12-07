@@ -16,6 +16,7 @@ from space.scene import load_scene
 
 def _reference(P, pose, max_step, max_depth):
     """The Python walk Platform.solve ran before (space/tracked_platform.py at 4c619b8)."""
+
     def walk(pose, depth):
         _, r = P._attempt(pose, P.qs, P.branches)
         if not r["ok"].all():
@@ -28,6 +29,7 @@ def _reference(P, pose, max_step, max_depth):
             return fail if fail is not None else walk(pose, depth + 1)
         P.qs, P._last = r["q"], np.array(pose, float)
         return None
+
     pose = np.asarray(pose, float)
     kept = P.save()
     fail = walk(pose, 0)

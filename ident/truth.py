@@ -36,18 +36,38 @@ class Truth:
 
     def to_json(self) -> dict:
         w = self.world
-        return {"seed": self.seed, "case": self.case, "perm": list(self.perm), "sign": list(self.sign), "ball": self.ball,
-                "wall": self.wall, "tape": self.tape,
-                "world": {"zero": w.zero.tolist(), "servo": w.servo, "j0": w.j0, "latency": w.camera.latency,
-                          "noise_px": w.camera.noise_px, "noise_d_px": w.camera.noise_d_px,
-                          "cam": None if w.cam is None else np.asarray(w.cam).tolist(), "ball": w.ball}}
+        return {
+            "seed": self.seed,
+            "case": self.case,
+            "perm": list(self.perm),
+            "sign": list(self.sign),
+            "ball": self.ball,
+            "wall": self.wall,
+            "tape": self.tape,
+            "world": {
+                "zero": w.zero.tolist(),
+                "servo": w.servo,
+                "j0": w.j0,
+                "latency": w.camera.latency,
+                "noise_px": w.camera.noise_px,
+                "noise_d_px": w.camera.noise_d_px,
+                "cam": None if w.cam is None else np.asarray(w.cam).tolist(),
+                "ball": w.ball,
+            },
+        }
 
     @classmethod
     def from_json(cls, d: dict) -> Truth:
         w = d["world"]
-        world = World(ball=w["ball"], zero=np.array(w["zero"]), seed=d["seed"], servo=w["servo"], j0=w["j0"],
-                      camera=CameraSpec(latency=w["latency"], noise_px=w["noise_px"], noise_d_px=w["noise_d_px"]),
-                      cam=None if w["cam"] is None else np.array(w["cam"]))
+        world = World(
+            ball=w["ball"],
+            zero=np.array(w["zero"]),
+            seed=d["seed"],
+            servo=w["servo"],
+            j0=w["j0"],
+            camera=CameraSpec(latency=w["latency"], noise_px=w["noise_px"], noise_d_px=w["noise_d_px"]),
+            cam=None if w["cam"] is None else np.array(w["cam"]),
+        )
         return cls(d["seed"], d["case"], world, tuple(d["perm"]), tuple(d["sign"]), d["ball"], d["wall"], d["tape"])
 
     def save(self, path) -> None:
@@ -63,13 +83,18 @@ def draw(seed: int = 0, case: str = "mix", latency: float = 0.025) -> Truth:
     camera's offset (eye σ 1.7 mm, turn σ 0.6°, f σ 0.3 %, principal point 0–10 px: docs/bringup.md §4.1's hidden offsets),
     the wiring (a random permutation and signs), balls and a wall off the nominal ones."""
     from .validate import hidden  # lazy: defers cv2/numba/scipy
+
     w = hidden(case, seed)
     rng = np.random.default_rng([seed, 41])
     cam = np.r_[rng.normal(0, 1.7, 3), rng.normal(0, 0.6, 3), rng.normal(0, 0.003), rng.uniform(-10, 10, 2)]
     w.camera = CameraSpec(latency=latency, noise_px=float(rng.uniform(0.3, 0.6)), noise_d_px=0.8)
     w.cam = cam
     balls = {n: {"e": float(rng.uniform(0.95, 1.05)), "mu": float(rng.uniform(0.5, 1.5))} for n in BALL_NAMES}
-    wall = {"distance": WALL["distance"] + float(rng.uniform(-5, 5)) * 1e-3, "azimuth": WALL["azimuth"] + float(rng.uniform(-1, 1)),
-            "e": float(rng.uniform(0.95, 1.05)) * 0.75, "mu": float(rng.uniform(0.7, 1.3)) * 0.6}
+    wall = {
+        "distance": WALL["distance"] + float(rng.uniform(-5, 5)) * 1e-3,
+        "azimuth": WALL["azimuth"] + float(rng.uniform(-1, 1)),
+        "e": float(rng.uniform(0.95, 1.05)) * 0.75,
+        "mu": float(rng.uniform(0.7, 1.3)) * 0.6,
+    }
     tape = {"distance": wall["distance"] + float(rng.normal(0, 2)) * 1e-3, "azimuth": wall["azimuth"] + float(rng.normal(0, 0.5))}
     return Truth(seed, case, w, tuple(int(i) for i in rng.permutation(6)), tuple(int(s) for s in rng.choice([-1, 1], 6)), balls, wall, tape)

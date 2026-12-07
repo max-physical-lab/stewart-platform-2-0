@@ -51,5 +51,3 @@ def test_the_stream_stops_short_and_says_why(parts):
     assert not f.blocked
     x, _ = _run(f, t, 2.0)
     assert np.abs(x - HOME).max() < 1e-3 and f.take_refusal() is None
-
-

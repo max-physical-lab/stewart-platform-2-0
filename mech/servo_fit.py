@@ -140,8 +140,7 @@ def segments(d: dict) -> list[dict]:
         m = (d["t"] >= t1 - 0.003) & (d["t"] < min(nxt[0], t1 + WINDOW))
         tt, pp = d["t"][m], d["p"][m]
         if prev is not None and len(tt) > 20 and abs(tgt - prev) > 1:
-            out.append({"t0": t1, "t": tt - t1, "p": (pp - pp[0]) * RAD,
-                        "cmd": (0.0, v, slew, (tgt - prev) * RAD), "size": abs(tgt - prev) * RAD})
+            out.append({"t0": t1, "t": tt - t1, "p": (pp - pp[0]) * RAD, "cmd": (0.0, v, slew, (tgt - prev) * RAD), "size": abs(tgt - prev) * RAD})
         prev = tgt
     return out
 
@@ -151,8 +150,13 @@ def stream(d: dict, jr: float = 1.0) -> dict:
     from 0.3 s in, each sample's sine amplitude (rad) and J/J0."""
     f = [(t, *f5(h), float(lbl.split(":")[2])) for t, h, lbl in d["cmds"] if h.lower().startswith("f5")]
     t0, m = f[0][0], d["t"] >= f[0][0] + 0.3
-    return {"cmds": [(t - t0, v, sl, g * RAD) for t, v, sl, g, _ in f], "t": d["t"][m] - t0, "p": d["p"][m] * RAD,
-            "amp": np.radians(np.interp(d["t"][m], [x[0] for x in f], [x[4] for x in f])), "jr": jr}
+    return {
+        "cmds": [(t - t0, v, sl, g * RAD) for t, v, sl, g, _ in f],
+        "t": d["t"][m] - t0,
+        "p": d["p"][m] * RAD,
+        "amp": np.radians(np.interp(d["t"][m], [x[0] for x in f], [x[4] for x in f])),
+        "jr": jr,
+    }
 
 
 def residuals(x, segs, ff=0.0, acc=1.0, streams=()):
@@ -183,13 +187,20 @@ def track(p: dict, name: str = "track") -> list[dict]:
     d = M.load(RESULTS / "raw" / f"{BLOCK}__{name}.json.gz")
     cmds = [(t, *f5(h)[:2], f5(h)[2] * RAD) for t, h, lbl in d["cmds"] if h.lower().startswith("f5")]
     t0 = cmds[0][0]
-    t, th, _ = simulate(p, [(c[0] - t0, c[1], c[2], c[3]) for c in cmds],
-                        d["t"][-1] - t0, cmds[0][3])
+    t, th, _ = simulate(p, [(c[0] - t0, c[1], c[2], c[3]) for c in cmds], d["t"][-1] - t0, cmds[0][3])
     sim = dict(d, p=np.interp(d["t"], t + t0, th) / RAD)
     meas, mod = M.m_track(d), M.m_track(sim)
-    return [{"freq_hz": a["freq_hz"], "amp_deg": a["amp_deg"], "gain_meas": a["gain"],
-             "gain_model": b["gain"], "phase_meas": a["phase_deg"], "phase_model": b["phase_deg"]}
-            for a, b in zip(meas, mod, strict=True)]
+    return [
+        {
+            "freq_hz": a["freq_hz"],
+            "amp_deg": a["amp_deg"],
+            "gain_meas": a["gain"],
+            "gain_model": b["gain"],
+            "phase_meas": a["phase_deg"],
+            "phase_model": b["phase_deg"],
+        }
+        for a, b in zip(meas, mod, strict=True)
+    ]
 
 
 def main(argv: list[str]) -> None:
@@ -201,10 +212,11 @@ def main(argv: list[str]) -> None:
     loaded = [dict(s, jr=jr) for n in LOAD_FIT for s in segments(M.load(SB.RES / "raw" / f"{n}__steps.json.gz"))]
     fit_segs, val_segs = load_segs(FIT) + loaded, load_segs(ACC_FIT)
     streams = [stream(M.load(RESULTS / "raw" / f"{BLOCK}__{STREAM}.json.gz"))] + [
-        stream(M.load(SB.RES / "raw" / f"{n}__{STREAM}.json.gz"), jr) for n in LOAD_FIT]
+        stream(M.load(SB.RES / "raw" / f"{n}__{STREAM}.json.gz"), jr) for n in LOAD_FIT
+    ]
     x0 = np.log([0.002, 150.0, 800.0])
     sol = least_squares(residuals, x0, args=(fit_segs, 0.0, 1.0, streams), x_scale=1.0, diff_step=1e-3)  # pyright: ignore[reportArgumentType]  # scipy documents diff_step as array_like: a scalar is the same step on every parameter (the stub is 1-D only)
-    rms = lambda r: float(np.sqrt(np.mean(r ** 2)))  # steps: of the step; streams: of the sine amplitude
+    rms = lambda r: float(np.sqrt(np.mean(r**2)))  # steps: of the step; streams: of the sine amplitude
     # FF and ACC only act with acc > 0 (ṙ = 0 otherwise): the acc = 240 steps decide them
     grid = [(ff, a) for ff in (0.0, 1.0) for a in np.arange(1.0, 2.51, 0.05)]
     val = {g: rms(residuals(sol.x, val_segs, *g)) for g in grid}
@@ -214,28 +226,39 @@ def main(argv: list[str]) -> None:
     t, th, om = simulate(p, [s["cmd"]], 0.05, 0.0)
     kt = DQ.kt_bench(bench)
     out = {
-        "source": f"{RESULTS.name}/{BLOCK}", "model": (__doc__ or "").split("\n\n")[1],
+        "source": f"{RESULTS.name}/{BLOCK}",
+        "model": (__doc__ or "").split("\n\n")[1],
         "params": {**p, "dt": MODEL_DT},
-        "fixed": {"j0": bench["j0"] * 1e-7, "j_b": bench["j_b"], "j_part": bench["j_part"],
-                  "j_coin": bench["j_coin"], "tau_max": bench["tau_max"], "p_acc_W": bench["p_acc_W"],
-                  "p_brk_W": bench["p_brk_W"], "source": "mech/servo_bench.py <- " + SB.RES.name,
-                  "evidence": bench["evidence"]},
-        "fit": {"segments": len(fit_segs), "loaded_segments": len(loaded), "streams": len(streams),
-                "rms_rel": rms(sol.fun),
-                "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)],
-                                      "fitted": val[(ff, acc)]}},
-        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt), "kt": kt,
-               "source": "hw/motor_dq.py",
-               "datasheet": DQ.datasheet()},
-        "track": track(p), "track_acc_limited": track(p, "track_acc_limited"),
-        "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05,
-                   "theta": th[::10].tolist(), "omega": om[::10].tolist(), "every": 10},
+        "fixed": {
+            "j0": bench["j0"] * 1e-7,
+            "j_b": bench["j_b"],
+            "j_part": bench["j_part"],
+            "j_coin": bench["j_coin"],
+            "tau_max": bench["tau_max"],
+            "p_acc_W": bench["p_acc_W"],
+            "p_brk_W": bench["p_brk_W"],
+            "source": "mech/servo_bench.py <- " + SB.RES.name,
+            "evidence": bench["evidence"],
+        },
+        "fit": {
+            "segments": len(fit_segs),
+            "loaded_segments": len(loaded),
+            "streams": len(streams),
+            "rms_rel": rms(sol.fun),
+            "acc_steps_rms_rel": {"nominal (ff=1, acc=1)": val[(1.0, 1.0)], "fitted": val[(ff, acc)]},
+        },
+        "dq": {**DQ.implied_vdc(bench["evidence"]["tw_n4"], bench["tau_max"], kt), "kt": kt, "source": "hw/motor_dq.py", "datasheet": DQ.datasheet()},
+        "track": track(p),
+        "track_acc_limited": track(p, "track_acc_limited"),
+        "parity": {"cmd": list(map(float, s["cmd"])), "t_end": 0.05, "theta": th[::10].tolist(), "omega": om[::10].tolist(), "every": 10},
     }
     OUT.write_text(json.dumps(out, indent=1))
     print(json.dumps({k: out[k] for k in ("params", "fit", "dq")}, indent=1))
     for r in out["track"] + out["track_acc_limited"]:
-        print(f"  {r['freq_hz']:5.1f} Hz {r['amp_deg']:4.0f}°  gain {r['gain_meas']:.3f}/{r['gain_model']:.3f}"
-              f"  phase {r['phase_meas']:6.1f}/{r['phase_model']:6.1f}")
+        print(
+            f"  {r['freq_hz']:5.1f} Hz {r['amp_deg']:4.0f}°  gain {r['gain_meas']:.3f}/{r['gain_model']:.3f}"
+            f"  phase {r['phase_meas']:6.1f}/{r['phase_model']:6.1f}"
+        )
 
 
 if __name__ == "__main__":

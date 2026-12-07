@@ -22,15 +22,25 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 def scratch(max_depth: int) -> tuple:
     """walk's work arrays: the attempt's pose, plate and mount targets, prev,
     the legs' answers; the stack of poses and depths; the legs' residuals."""
-    return (np.empty((1, 6)), np.empty((1, 3, 3)), np.empty((1, 3)), np.empty((1, 6, 3, 3)), np.empty((1, 6, 3)),
-            np.empty((1, 6, 6)), np.empty((1, 6, 6)), np.empty((1, 6), np.bool_), np.empty((1, 6), np.int64),
-            np.empty((1, 6), np.bool_), np.empty((max_depth + 1, 6)), np.empty(max_depth + 1, np.int64),
-            np.empty((1, 6, 3)))
+    return (
+        np.empty((1, 6)),
+        np.empty((1, 3, 3)),
+        np.empty((1, 3)),
+        np.empty((1, 6, 3, 3)),
+        np.empty((1, 6, 3)),
+        np.empty((1, 6, 6)),
+        np.empty((1, 6, 6)),
+        np.empty((1, 6), np.bool_),
+        np.empty((1, 6), np.int64),
+        np.empty((1, 6), np.bool_),
+        np.empty((max_depth + 1, 6)),
+        np.empty(max_depth + 1, np.int64),
+        np.empty((1, 6, 3)),
+    )
 
 
 @njit()
-def walk(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, center, MR, Mt, branch,
-         pose, last, qs, max_step, max_depth, ok, jump, Tp_R, Tp_t, work):
+def walk(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, center, MR, Mt, branch, pose, last, qs, max_step, max_depth, ok, jump, Tp_R, Tp_t, work):
     """From (qs, last) to pose. True: qs, last at pose and (Tp_R, Tp_t) its
     plate transform (filled); False: ok, jump (6 bool) filled, qs and last
     partway (the caller keeps its own). The recursion this is:

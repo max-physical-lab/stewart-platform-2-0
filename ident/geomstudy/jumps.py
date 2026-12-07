@@ -35,7 +35,13 @@ def step(L: np.ndarray, e: np.ndarray) -> dict:
     A = np.column_stack([np.ones(m.sum()), L[m], np.sign(L[m]) / 2])
     x, *_ = np.linalg.lstsq(A, e[m], rcond=None)
     res = e[m] - A @ x
-    return {"c": round(float(x[0]), 3), "beta": round(float(x[2]), 3), "k": round(float(x[1]), 4), "rms": round(float(np.sqrt(np.mean(res ** 2))), 3), "n": int(m.sum())}
+    return {
+        "c": round(float(x[0]), 3),
+        "beta": round(float(x[2]), 3),
+        "k": round(float(x[1]), 4),
+        "rms": round(float(np.sqrt(np.mean(res**2))), 3),
+        "n": int(m.sum()),
+    }
 
 
 def _side(e: np.ndarray) -> dict:
@@ -67,8 +73,18 @@ def jumps(data: Path = DATA) -> dict:
             continue
         e = np.degrees(q - s.q)
         leg = int(r["leg"])
-        rows.append({"rec": r["rec"], "scan": r.get("scan") or r["rec"], "leg": leg, "s": r["s"], "load": round(float(L[leg]), 2),
-                     "e": round(float(e[leg]), 3), "e_deg": np.round(e, 3).tolist(), "pose": np.round(pose, 3).tolist()})
+        rows.append(
+            {
+                "rec": r["rec"],
+                "scan": r.get("scan") or r["rec"],
+                "leg": leg,
+                "s": r["s"],
+                "load": round(float(L[leg]), 2),
+                "e": round(float(e[leg]), 3),
+                "e_deg": np.round(e, 3).tolist(),
+                "pose": np.round(pose, 3).tolist(),
+            }
+        )
     out = []
     for sc, leg in sorted({(r["scan"], r["leg"]) for r in rows}):
         sel = [r for r in rows if r["scan"] == sc and r["leg"] == leg]
@@ -81,6 +97,7 @@ def jumps(data: Path = DATA) -> dict:
 
 def summary(j: dict) -> str:
     """The doc's table: one line per scan and leg."""
+
     def txt(s: dict) -> str:
         return f"{s['mean']:+.2f}（{s['n']}、{s['sd']:.2f}）" if s["n"] else "—"
 

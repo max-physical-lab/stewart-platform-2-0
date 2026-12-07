@@ -19,8 +19,15 @@ from core.rig import rig_of
 PERM, SIGN = [2, 0, 1, 5, 3, 4], [1, -1, 1, 1, -1, -1]  # address a drives leg PERM[a], +q turns it by SIGN[a]
 ZERO = [0.01, -0.02, 0.0, 0.03, 0.0, -0.01]
 REAL = machsel.parse("real:/dev/null")
-FELIX = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1], "zero": [0.01, -0.02, 0.0, 0.0, 0.0, 0.0],
-         "current_ma": [3000] * 6, "meta": {"measured": False, "note": "sign NOT measured (+1 assumed)"}}
+FELIX = {
+    "version": 1,
+    "legmap": [1, 2, 3, 4, 5, 6],
+    "sign": [1] * 6,
+    "turns": [0, -1, -1, -1, 0, -1],
+    "zero": [0.01, -0.02, 0.0, 0.0, 0.0, 0.0],
+    "current_ma": [3000] * 6,
+    "meta": {"measured": False, "note": "sign NOT measured (+1 assumed)"},
+}
 
 
 def ok(**kw) -> Outcome:

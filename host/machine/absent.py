@@ -42,7 +42,19 @@ class AbsentMachine:
     def __init__(self, why: str, cause: str = "no_board", legs: list[int] | None = None):
         self.update(why, cause, legs)
         self.lost = f"no device: {why}"
-        self.stats: dict = {"sent": 0, "dropped": 0, "status": 0, "missed": 0, "bad": 0, "bad_q": 0, "losses": 0, "reconnects": 0, "max_gap": 0.0, "log_errors": 0, "raw_dropped": 0}
+        self.stats: dict = {
+            "sent": 0,
+            "dropped": 0,
+            "status": 0,
+            "missed": 0,
+            "bad": 0,
+            "bad_q": 0,
+            "losses": 0,
+            "reconnects": 0,
+            "max_gap": 0.0,
+            "log_errors": 0,
+            "raw_dropped": 0,
+        }
 
     def update(self, why: str, cause: str = "no_board", legs: list[int] | None = None) -> None:
         """The reason the device is still not here (a retry's last word: host/served/relink.py), its cause (CAUSES) and unread legs."""

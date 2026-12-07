@@ -34,8 +34,8 @@ def rows():
         while time.monotonic() < end:
             buf += os.read(r, 4096)
             n = len(buf) // TRUTH.size
-            out += [TRUTH.unpack(buf[i * TRUTH.size:(i + 1) * TRUTH.size]) for i in range(n)]
-            buf = buf[n * TRUTH.size:]
+            out += [TRUTH.unpack(buf[i * TRUTH.size : (i + 1) * TRUTH.size]) for i in range(n)]
+            buf = buf[n * TRUTH.size :]
             seen = [x for x in out if not math.isnan(x[2])]
             if seen and seen[-1][0] - seen[0][0] >= SETTLE + SPAN:
                 break

@@ -47,8 +47,15 @@ def _what(k: Key) -> str:
     return f"{part(k[1])} × {part(k[2])}" if k[0] == "pair" else f"L{k[1]} {k[2]}"
 
 
-def direction(mover: Space, x: NDArray[np.float64], now: Deficits, margin: float, target: ArrayLike,
-              held: Collection[tuple[str, str]] = (), seen: dict[Key, NDArray[np.float64]] | None = None) -> tuple[NDArray[np.float64], float]:
+def direction(
+    mover: Space,
+    x: NDArray[np.float64],
+    now: Deficits,
+    margin: float,
+    target: ArrayLike,
+    held: Collection[tuple[str, str]] = (),
+    seen: dict[Key, NDArray[np.float64]] | None = None,
+) -> tuple[NDArray[np.float64], float]:
     """(u, rate): the step (a sample's: |u_k| <= WAY_STEP) along which the worst of what it
     rests on falls fastest (the `held` pairs and the joints past their range, those whose
     gradient reads: a deep pair's depth is a flat lower bound, space/depth.py, but the joint
@@ -108,8 +115,14 @@ def _gradient(sides: Sides, keys: Sequence[Key], h: float) -> NDArray[np.float64
     return grad
 
 
-def descend(mover: Space, start: ArrayLike, target: ArrayLike, margin: float, cancelled: Callable[[], bool],
-            progress: Callable[[str, float], None] = lambda stage, f: None) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
+def descend(
+    mover: Space,
+    start: ArrayLike,
+    target: ArrayLike,
+    margin: float,
+    cancelled: Callable[[], bool],
+    progress: Callable[[str, float], None] = lambda stage, f: None,
+) -> tuple[list[NDArray[np.float64]], NDArray[np.float64]]:
     """(waypoints [start, …, w], c): down the deficits while it
     rests on something (a pair held, a joint past its range), then straight toward the target,
     every sample fed to one rule, until a sample c (on the line from w) is in the space with
@@ -148,8 +161,7 @@ def descend(mover: Space, start: ArrayLike, target: ArrayLike, margin: float, ca
         u, rate = direction(m, x, now, margin, target, rule.held or set(), seen)
         if rate >= 0:
             worst = sorted(now, key=lambda k: now[k], reverse=True)[:3]
-            raise ValueError("no direction leaves what it rests on (" + ", ".join(
-                f"{_what(k)} {now[k]:.3f}" for k in worst) + f") after {n} samples")
+            raise ValueError("no direction leaves what it rests on (" + ", ".join(f"{_what(k)} {now[k]:.3f}" for k in worst) + f") after {n} samples")
         for _ in range(CHUNK):
             x = x + u
             if sample(x):
@@ -170,8 +182,14 @@ GROUPS = ((2,), (0, 1), (3, 4, 5))  # z, then the plane, then the angles: one gr
 PIECES = 4  # each segment walked in as many (its progress heard; the same walk: 1.28 vs 1.30 s on felix)
 
 
-def route(mover: Space, a: ArrayLike, b: ArrayLike, progress: Callable[[str, float], None] = lambda stage, f: None,
-          via: ArrayLike | None = None, cancelled: Callable[[], bool] = lambda: False) -> list[NDArray[np.float64]]:
+def route(
+    mover: Space,
+    a: ArrayLike,
+    b: ArrayLike,
+    progress: Callable[[str, float], None] = lambda stage, f: None,
+    via: ArrayLike | None = None,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> list[NDArray[np.float64]]:
     """Certified waypoints after `a` (in the space) to `b`: the straight line, else one coordinate
     group at a time (GROUPS, every order: the space is not convex, a collapse's way out came in
     beside L5's motor block and the line home from there grazed it), else through `via` (home:
@@ -187,8 +205,9 @@ def route(mover: Space, a: ArrayLike, b: ArrayLike, progress: Callable[[str, flo
         return [*_route(mover, start, mid, progress, cancelled), *_route(mover, mid, end, progress, cancelled)]
 
 
-def _route(mover: Space, a: NDArray[np.float64], b: NDArray[np.float64], progress: Callable[[str, float], None],
-           cancelled: Callable[[], bool]) -> list[NDArray[np.float64]]:
+def _route(
+    mover: Space, a: NDArray[np.float64], b: NDArray[np.float64], progress: Callable[[str, float], None], cancelled: Callable[[], bool]
+) -> list[NDArray[np.float64]]:
     first: str | None = None
     orders: list[tuple[tuple[int, ...], ...] | None] = [None, *itertools.permutations(GROUPS)]
     for i, order in enumerate(orders):
@@ -212,8 +231,7 @@ def _route(mover: Space, a: NDArray[np.float64], b: NDArray[np.float64], progres
     raise ValueError(f"the way out leaves the motion space again ({first}), by any order of its axes")
 
 
-def _walk(mover: Space, a: NDArray[np.float64], seq: list[NDArray[np.float64]], progress: Callable[[float], None],
-          cancelled: Callable[[], bool]) -> str | None:
+def _walk(mover: Space, a: NDArray[np.float64], seq: list[NDArray[np.float64]], progress: Callable[[float], None], cancelled: Callable[[], bool]) -> str | None:
     """The polyline a → seq on the meshes, PIECES a segment; its first stop's text, or None."""
     n, x = len(seq) * PIECES, a
     for j, w in enumerate(seq):

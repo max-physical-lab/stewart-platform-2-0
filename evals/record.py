@@ -52,15 +52,31 @@ def plate_top() -> float:
 
 def record(ball: str, name: str) -> dict:
     m, log = run(NAMED[name], ball, seed=1)
-    frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()]
-              for f in log["frames"] if f.xy is not None]
+    frames = [[round(f.t - (log["t0"]), 5), round(f.ready - log["t0"], 5), *np.round(f.xy, 4).tolist()] for f in log["frames"] if f.xy is not None]
     rig = rig_of()
-    return run_doc(rig, name=f"{ball}-{name}", label=f"{ball} ball, {LABELS[name]}", t=np.round(log["t"], 5).tolist(),
-                   pose=rows(log["pose"]), setpoint=rows(log["cmd"]), q=joints.rounded(log["joints"]),
-                   setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])), ball_pos=rows(log["ball"]),
-                   ball_quat=rows(log["quat"], 6), truth=rows(log["pos"]), est=rows(log["est_pos"]),
-                   meta={"kind": "sim-ball", "case": NAMED[name], "metrics": m, "target": list(ControlSpec().target),
-                         "ball": {"kind": ball, "radius": BALLS[ball].radius_mm}, "plate_top": plate_top(), "frames": frames})
+    return run_doc(
+        rig,
+        name=f"{ball}-{name}",
+        label=f"{ball} ball, {LABELS[name]}",
+        t=np.round(log["t"], 5).tolist(),
+        pose=rows(log["pose"]),
+        setpoint=rows(log["cmd"]),
+        q=joints.rounded(log["joints"]),
+        setpoint_joints=joints.rounded(setpoint_joints(rig, log["cmd"])),
+        ball_pos=rows(log["ball"]),
+        ball_quat=rows(log["quat"], 6),
+        truth=rows(log["pos"]),
+        est=rows(log["est_pos"]),
+        meta={
+            "kind": "sim-ball",
+            "case": NAMED[name],
+            "metrics": m,
+            "target": list(ControlSpec().target),
+            "ball": {"kind": ball, "radius": BALLS[ball].radius_mm},
+            "plate_top": plate_top(),
+            "frames": frames,
+        },
+    )
 
 
 def record_all(todo: list[list[str]], out: Path) -> list[str]:

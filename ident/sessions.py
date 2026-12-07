@@ -16,6 +16,7 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
     (its trim, its camera, the latency it stamps frames with)."""
     from host.cal.calibrate import HOME  # lazy: defers numba
     from host.sense.geometry import moved  # lazy: defers cv2/numba
+
     known = TAU_NOMINAL if ap is None or ap.tau is None else ap.tau
     w = replace(world, camera=replace(world.camera, stamp=world.camera.latency - known))
     base = HOME if base is None else base
@@ -28,5 +29,5 @@ def balance_run(world: World, ap: Applied | None, xy=(60.0, -40.0), seconds: flo
 def _rig_camera():
 
     from hw.camera import Camera  # lazy: defers numba
-    return Camera(rig_of())
 
+    return Camera(rig_of())

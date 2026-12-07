@@ -85,7 +85,11 @@ def test_jobs_merges_lane_run_and_stage_records(tmp_path):
     try:
         assert first_value(lambda: lab.running(lane_p.pid), 30, "the lane job to run") is not None
         start = subprocess.run(
-            ["sh", str(FELIX_JOB), "start", run_id, "/tmp/labctl-test-run", "abc123", "abc1", "1", "", "sleep 30", "sleep 30", "", ""], env=lab.env, cwd=ROOT, capture_output=True, text=True
+            ["sh", str(FELIX_JOB), "start", run_id, "/tmp/labctl-test-run", "abc123", "abc1", "1", "", "sleep 30", "sleep 30", "", ""],
+            env=lab.env,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
         )
         assert start.returncode == 0, start.stderr
         stage_dir = tmp_path / "state" / "jobs"
@@ -114,7 +118,9 @@ def test_jobs_merges_lane_run_and_stage_records(tmp_path):
                 }
             )
         )
-        jobs = first_value(lambda: (lambda js: js if {"lane", "run", "stage"} <= {j["kind"] for j in js} else None)(lab.jobs()), 30, "lane, run and stage jobs listed")
+        jobs = first_value(
+            lambda: (lambda js: js if {"lane", "run", "stage"} <= {j["kind"] for j in js} else None)(lab.jobs()), 30, "lane, run and stage jobs listed"
+        )
         by_kind = {j["kind"]: j for j in jobs}
         assert by_kind["lane"]["id"] == f"lane:oscar:{lane_p.pid}" and by_kind["lane"]["machine"] == "oscar"
         assert by_kind["run"]["id"] == run_id and by_kind["run"]["state"] == "running"
@@ -229,7 +235,9 @@ def test_rerun_runs_felix_run_in_this_checkout_not_in_the_callers_directory(tmp_
     import labctl  # pyright: ignore[reportMissingImports]  # tools/ is on sys.path above (not a package)
 
     seen = {}
-    monkeypatch.setattr(labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None), {"kind": "run", "state": "lost", "rerunnable": True, "id": ident}))
+    monkeypatch.setattr(
+        labctl, "find_job", lambda ident: (types.SimpleNamespace(name="felix", target=None), {"kind": "run", "state": "lost", "rerunnable": True, "id": ident})
+    )
     monkeypatch.setattr(labctl.subprocess, "call", lambda argv, cwd=None, env=None: seen.update(cwd=cwd, argv=argv) or 0)
     monkeypatch.chdir(tmp_path)  # not a git checkout
     assert labctl.cmd_rerun(types.SimpleNamespace(id="job-1")) == 0

@@ -31,7 +31,9 @@ def assets_signature(assets: Path = ASSETS) -> str:
     if SLACK:
         try:
             mesh_key(Path(assets))
-        except Exception as e:  # any failure reading the key (empty, cut short, not a zip, a corrupt member: zlib, zipfile, numpy's header parse): a refusal, not a crash
+        except (
+            Exception
+        ) as e:  # any failure reading the key (empty, cut short, not a zip, a corrupt member: zlib, zipfile, numpy's header parse): a refusal, not a crash
             if isinstance(e, ValueError) and "has no key" in str(e):  # built before keys were stored: mesh_key's own advice
                 raise RuntimeError(str(e)) from e
             raise RuntimeError(f"{Path(assets).name}/collision.npz is unreadable ({e.__class__.__name__}): run `npm run assets`") from e

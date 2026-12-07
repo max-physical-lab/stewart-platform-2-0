@@ -291,7 +291,10 @@ def test_this_instances_fatal_line_is_quoted(world):
 def jetsam(world, name: str, pid: int, age_s: float = 0.0) -> Path:
     diag = world["tmp"] / "diag"
     diag.mkdir(exist_ok=True)
-    body = {"largestProcess": "python3.13", "processes": [{"pid": 1, "name": "launchd"}, {"pid": pid, "name": "python3.13", "reason": "vm-compressor-space-shortage"}]}
+    body = {
+        "largestProcess": "python3.13",
+        "processes": [{"pid": 1, "name": "launchd"}, {"pid": pid, "name": "python3.13", "reason": "vm-compressor-space-shortage"}],
+    }
     f = diag / name
     f.write_text('{"bug_type":"298"}\n' + __import__("json").dumps(body, indent=2) + "\n")
     if age_s:

@@ -30,7 +30,9 @@ def test_a_restore_admitted_before_a_stop_writes_nothing(monkeypatch):
             return {"rev": 8}
 
     monkeypatch.setattr(calwrites, "store", lambda: FakeStore())
-    live = SimpleNamespace(session=session_stub(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), host=SimpleNamespace(trim_frozen=False)), vision=None)
+    live = SimpleNamespace(
+        session=session_stub(machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off")), host=SimpleNamespace(trim_frozen=False)), vision=None
+    )
     live.stops = stops_for(live)
     live.admitted_epoch = lambda: 0  # the restore's command, admitted under Stop count 0
     _admit_stop(live)
@@ -58,7 +60,11 @@ def test_a_current_admitted_before_a_stop_writes_nothing(monkeypatch):
 def test_a_vision_job_stopped_during_its_stills_writes_no_zero(monkeypatch):
     """The operator's Stop lands during the second still: the job ends before its re-zero (nothing written), as #195 requires."""
     live = SimpleNamespace(
-        session=session_stub(host=SimpleNamespace(trim_frozen=False), calib=SimpleNamespace(rev=7), machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off"))), crank=None, vision=None
+        session=session_stub(
+            host=SimpleNamespace(trim_frozen=False), calib=SimpleNamespace(rev=7), machine=SimpleNamespace(status=lambda: SimpleNamespace(state="off"))
+        ),
+        crank=None,
+        vision=None,
     )
     live.stops = stops_for(live)
     epoch = live.stops.admitted_epoch(None)  # the job's command: admitted before the Stop

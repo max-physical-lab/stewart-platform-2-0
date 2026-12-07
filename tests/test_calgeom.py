@@ -47,7 +47,9 @@ def test_a_writer_with_no_rig_drops_the_stamp(tmp_path):
     calib.write_host(replace(calib.load(path), zero=(0.0,) * 6), ("zero",), "host:trim", "no rig", path)  # (the stamp would now lie)
     doc = CalStore(path).read()
     assert "geom" not in doc and doc["zero"] == [0.0] * 6
-    assert calgeom.check_geom(doc, rig_of()) == ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"]
+    assert calgeom.check_geom(doc, rig_of()) == [
+        "no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"
+    ]
 
 
 def test_restore_brings_back_the_geometry_of_its_rev(tmp_path):

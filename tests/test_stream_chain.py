@@ -108,5 +108,3 @@ def test_one_wall_past_the_fast_wall_go_stream_and_ranges_all_refuse(safety):
     safety.start(there)
     r = _ranges(safety, there)
     assert "refused" not in r and np.allclose(r["pose"], there)
-
-

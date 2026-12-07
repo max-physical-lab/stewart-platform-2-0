@@ -9,8 +9,7 @@ from tests.livestub import stops_for
 
 
 def _live():
-    live = SimpleNamespace(vision=SimpleNamespace(set_follow=lambda on, *a: None),
-                           session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False)))
+    live = SimpleNamespace(vision=SimpleNamespace(set_follow=lambda on, *a: None), session=SimpleNamespace(host=SimpleNamespace(trim_frozen=False)))
     live.stops = stops_for(live)
     return live
 

@@ -51,7 +51,9 @@ def split(meshes: list[trimesh.Trimesh], planes) -> list[trimesh.Trimesh]:
     """Every mesh cut by every plane, both sides (each a closed solid, or empty when the plane misses the part). The sides stay
     trimesh objects between planes: a round trip through arrays re-merges the vertices and can open a closed side."""
     for o, n in planes:
-        o = o + CUT_SHIFT * n  # off the wall face: a boolean against a half-space lying exactly on a face leaves open sides (257 cuts: 16 open at 0, 0 at 0.02 mm)
+        o = (
+            o + CUT_SHIFT * n
+        )  # off the wall face: a boolean against a half-space lying exactly on a face leaves open sides (257 cuts: 16 open at 0, 0 at 0.02 mm)
         out = []
         for m in meshes:
             if not (m.is_watertight and m.volume > 0):  # the boolean needs an outward, closed part: never guessed here
@@ -71,8 +73,7 @@ MAX_PIECES_PART = 48  # the most convex pieces a part may have, cuts included (r
 CUTS = 2  # one round: the two faces nearest the worst outside point (the slot's side faces); more rounds are not used
 
 
-def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]],
-                  pad: float) -> dict[K, list[np.ndarray]]:
+def cut_planes[K](parts: dict[K, tuple[np.ndarray, np.ndarray, float]], uncut: dict[K, list[np.ndarray]], pad: float) -> dict[K, list[np.ndarray]]:
     """The convex pieces of each part (name -> (V, F, tol)) after at most one round of two plane cuts from its worst outside
     point (the uncut pieces `uncut[name]` stand when no point lies past the bound, or the cuts leave no closed side). Two
     batched passes: the spikes and the halves' planes are found per part (cheap slicing), then every half is decomposed in

@@ -22,8 +22,18 @@ def test_the_scene_is_matrix_for_matrix_what_it_was():
     assets = _built("rig.json").parent
     for f in ("catalog.json", "model.glb"):
         _built(f)
-    out = subprocess.run(["node", "--import", str(serve.WEB / "node-resolve.mjs"), str(ROOT / "tests" / "scene_hash.mjs"), str(assets),
-                          str(ROOT / "tests" / "fixtures" / "scene_cases.json")], capture_output=True, text=True)
+    out = subprocess.run(
+        [
+            "node",
+            "--import",
+            str(serve.WEB / "node-resolve.mjs"),
+            str(ROOT / "tests" / "scene_hash.mjs"),
+            str(assets),
+            str(ROOT / "tests" / "fixtures" / "scene_cases.json"),
+        ],
+        capture_output=True,
+        text=True,
+    )
     assert out.returncode == 0, out.stderr
     digests = json.loads(out.stdout)
     assert len(digests) == 6 and len(set(digests)) == 6, "the model as loaded, then five different poses"
@@ -31,4 +41,6 @@ def test_the_scene_is_matrix_for_matrix_what_it_was():
         DIGESTS.write_text(json.dumps(digests) + "\n")
     want = json.loads(DIGESTS.read_text())
     moved = [i for i, (a, b) in enumerate(zip(digests, want, strict=True)) if a != b]
-    assert not moved, f"the scene differs at case {moved} (0: as loaded, 1..5: the poses of tests/fixtures/scene_cases.json); rebuilt assets? see this file's docstring"
+    assert not moved, (
+        f"the scene differs at case {moved} (0: as loaded, 1..5: the poses of tests/fixtures/scene_cases.json); rebuilt assets? see this file's docstring"
+    )

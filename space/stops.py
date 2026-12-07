@@ -39,8 +39,7 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
         j = limits.first(r.q, partners=partners, slack=s["dq"])
     c = condition.first(P, r, err) if "stop" not in s and not j and err else None  # the machine's margin
     if "stop" not in s and not j and not c:
-        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"),
-                "rigid": s.get("rigid")}
+        return {"r": r, "stop": None, "dq": s["dq"], "ball": s.get("ball"), "ratio": s.get("ratio"), "rigid": s.get("rigid")}
     P.restore(saved)
     return {"r": r, "stop": s.get("stop") or c or {**(j or {}), "type": "joint"}}
 
@@ -48,7 +47,7 @@ def kinematic(P, pose, limits, partners: bool = True, err=None) -> dict:
 def _part(name: str) -> str:
     """'legs/leg_1/rod/end_plate_a' -> 'L1 rod/end_plate_a'"""
     if name.startswith("legs/leg_"):
-        leg, _, rest = name[len("legs/leg_"):].partition("/")
+        leg, _, rest = name[len("legs/leg_") :].partition("/")
         return f"L{leg} {rest}"
     return name
 

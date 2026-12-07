@@ -22,9 +22,14 @@ def geom_of(rig: dict) -> dict:
 
     def mm(v) -> float:
         return round(float(v), 3)
-    return {"ratio": float(rig["gearbox"]["ratio"]), "crank_len_mm": [mm(leg["crank_len"]) for leg in legs],
-            "pivot": [[mm(x) for x in leg["pivot"]] for leg in legs], "lower": [[mm(x) for x in leg["lower"]] for leg in legs],
-            "rig_sha": hashlib.sha256(json.dumps(rig, sort_keys=True).encode()).hexdigest()[:16]}
+
+    return {
+        "ratio": float(rig["gearbox"]["ratio"]),
+        "crank_len_mm": [mm(leg["crank_len"]) for leg in legs],
+        "pivot": [[mm(x) for x in leg["pivot"]] for leg in legs],
+        "lower": [[mm(x) for x in leg["lower"]] for leg in legs],
+        "rig_sha": hashlib.sha256(json.dumps(rig, sort_keys=True).encode()).hexdigest()[:16],
+    }
 
 
 def geom_diff(stamp: dict, now: dict, tol_mm: float = 0.1) -> list[str]:
@@ -56,6 +61,8 @@ def check_geom(doc: dict, rig: dict | None, tol_mm: float = 0.1) -> list[str]:
         return ["no geometry stamp: the file was not made against a rig (check `host.tools.calcli status` for crank_len; the first real write stamps it)"]
     diff = geom_diff(stamp, geom_of(rig), tol_mm)
     if diff:
-        _refuse("[geom_mismatch] the calibration was made for another geometry: " + "; ".join(diff) + ". Use the rig this machine was built "
-                "with, or, once the numbers are checked against it, `host.tools.calcli restamp --by NAME`")
+        _refuse(
+            "[geom_mismatch] the calibration was made for another geometry: " + "; ".join(diff) + ". Use the rig this machine was built "
+            "with, or, once the numbers are checked against it, `host.tools.calcli restamp --by NAME`"
+        )
     return []

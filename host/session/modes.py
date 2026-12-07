@@ -38,8 +38,9 @@ AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's di
 
 
 class Balance:
-    def __init__(self, policy: Policy, k: float, radius_mm: float, camera: Camera,
-                 kf: KFSpec = KF, lag: float = 0.0, log: bool = True, base=None, approach=None):
+    def __init__(
+        self, policy: Policy, k: float, radius_mm: float, camera: Camera, kf: KFSpec = KF, lag: float = 0.0, log: bool = True, base=None, approach=None
+    ):
         """`base`: the pose it balances about (the live machine: home); `approach`
         (plan, t0): a planned move there first (host/rules/plan.py), from host time t0."""
         self.policy, self.k, self.radius, self.cam, self.lag, self.log = policy, k, radius_mm, camera, lag, log
@@ -112,7 +113,7 @@ class Balance:
         p, v = R.T @ (est["pos"] - x), R.T @ est["vel"]
         kf = self.est
         kf.x = np.column_stack([p[:2], v[:2], np.zeros(2)])
-        kf.P = np.diag([1.0, 50.0 ** 2, kf.spec.b0 ** 2])
+        kf.P = np.diag([1.0, 50.0**2, kf.spec.b0**2])
         kf.t, kf.seen = t, est["seen"]
         self.load = Load(self.kf) if self.load is not None else None
         self.expected, self.last = host.setpoint.copy(), t

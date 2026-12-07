@@ -53,4 +53,4 @@ def combine(items) -> dict:
     ev = np.linalg.eigvalsh(total)
     if ev[0] <= 0 or ev[2] > (ev[0] + ev[1]) * (1 + 1e-9):  # MuJoCo rejects these
         raise ValueError(f"invalid inertia, principal moments {ev}")
-    return {"mass": m, "pos": com * MM, "inertia": total * MM ** 2}
+    return {"mass": m, "pos": com * MM, "inertia": total * MM**2}

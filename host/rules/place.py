@@ -48,6 +48,7 @@ class Placer:
 
     def _get(self):
         from space.tracked_platform import Platform  # lazy: defers numba
+
         st = paths.rig_json().stat()  # the cache key only; the content is read by rig_of
         now = st.st_mtime_ns, st.st_size, st.st_ino  # the only build product it reads
         if self._platform is None or now != self._built:
@@ -65,9 +66,19 @@ class Placer:
             r = P.solve(pose)
         failed = [i for i in range(6) if not r.legs_ok[i]]
         jumped = [i for i in failed if r.jump[i]]
-        why = None if r.ok else "; ".join(filter(None, (
-            _legs(sorted(set(failed) - set(jumped)), "out of reach on the way"),
-            _legs(jumped, "would jump to another branch on the way (a singularity between)"))))
+        why = (
+            None
+            if r.ok
+            else "; ".join(
+                filter(
+                    None,
+                    (
+                        _legs(sorted(set(failed) - set(jumped)), "out of reach on the way"),
+                        _legs(jumped, "would jump to another branch on the way (a singularity between)"),
+                    ),
+                )
+            )
+        )
         return {"ok": bool(r.ok), "joints": r.q.tolist(), "failed": failed, "why": why}
 
 

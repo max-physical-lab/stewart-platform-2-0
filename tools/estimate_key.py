@@ -16,7 +16,9 @@ except ImportError:  # run as a script (tools/ is sys.path[0]); imported as tool
 
 ROOT = Path(__file__).resolve().parent.parent
 WRAPPERS = frozenset({"uv", "run", "--frozen", "--no-sync", "--no-project", "nice", "env", "exec"})
-UV_VALUE_OPTS = frozenset({"--python", "--with", "--project", "--directory", "--group", "--extra", "--index"})  # uv's environment: what it runs in, not what runs
+UV_VALUE_OPTS = frozenset(
+    {"--python", "--with", "--project", "--directory", "--group", "--extra", "--index"}
+)  # uv's environment: what it runs in, not what runs
 NOISE = frozenset({"-q", "-v", "-vv", "-s", "-x", "--no-header", "-rs", "-rfE", "-rfEs", "--no-warnings"})
 PYTEST_NOISE_WITH_VALUE = frozenset({"-n", "--numprocesses", "--dist", "-p", "-W", "--maxfail", "--durations"})  # workers, dist mode, plugins: not the work
 PYTEST_ATTACHED = re.compile(r"-n(\d+|auto)|--(numprocesses|dist|maxfail|durations)=\S+")  # the attached forms of those: -n2, -nauto, --dist=load

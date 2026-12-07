@@ -62,7 +62,11 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     """RealLive._frames: the readiness of a change goes out before the frame of the same slot (the page never sees the frame first), and
     nothing is sent between two changes."""
     state = {"power": "off"}
-    monkeypatch.setattr(modegate, "snapshot", lambda readiness_live: modegate.Snapshot(kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"))
+    monkeypatch.setattr(
+        modegate,
+        "snapshot",
+        lambda readiness_live: modegate.Snapshot(kind="real", rig="platform", power=state["power"], tilt_cap=2.4, planner=True, stage_max="S1", sig="abc"),
+    )
     monkeypatch.setattr(realframe, "frame", lambda readiness_live: {"type": "frame"})
     out: list[dict] = []
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})

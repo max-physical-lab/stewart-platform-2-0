@@ -68,7 +68,16 @@ def _run(vc, issuer: tuple, epoch: int | None = None) -> dict:
     # the file since the stills refuses), the machine's checks, the journal and the store write are staged; the publish takes the lock, and
     # the Stop admission (epoch) is checked under it (rezero, through StopAdmission.commit). A Stop during the stage discards the job.
     out = calwrites.zero_from_truth(
-        s, legs, truth.tolist(), rev, False, "vision", 10.0, origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)), stops=vc.live.stops, epoch=epoch
+        s,
+        legs,
+        truth.tolist(),
+        rev,
+        False,
+        "vision",
+        10.0,
+        origin_of("vision", verb="calrun.vision.apply", who=issuer[0], client=issuer[1], model=camera_model(s)),
+        stops=vc.live.stops,
+        epoch=epoch,
     )
     after = trusted_still(vc, "verify")
     off = [i for i in range(6) if abs(after["e_deg"][i]) >= LIMIT]

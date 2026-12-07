@@ -19,7 +19,6 @@ def _rep(live):
     return modegate.report(live, modegate.Revisions())
 
 
-
 @pytest.fixture(autouse=True)
 def _state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
@@ -29,8 +28,7 @@ def _state(tmp_path, monkeypatch):
 
 def _session(power: str = "on") -> Any:
     host = SimpleNamespace(lost=None, lost_camera=None, mode=None)
-    return SimpleNamespace(host=host, runner=SimpleNamespace(sensor=None), ball="golf", _twin=None,
-                           status=lambda: SimpleNamespace(state=power))
+    return SimpleNamespace(host=host, runner=SimpleNamespace(sensor=None), ball="golf", _twin=None, status=lambda: SimpleNamespace(state=power))
 
 
 def _live(session: Any = None, stage_max: str = "S1") -> Any:
@@ -122,8 +120,7 @@ def test_the_ladder_evidence_is_read_again_when_its_file_changes(tmp_path):
     path = tmp_path / "ladder.json"
     lad = Ladder(path, "real")
     assert lad.done("S2", "abc") == 0.0
-    lad.add(Evidence(stage="S2", mode="balance", machine="real", scale=1.0, secs=20.0, ended="done", ok=True,
-                     checks=[], sig="abc", at="2026-12-02T00:00:00Z"))
+    lad.add(Evidence(stage="S2", mode="balance", machine="real", scale=1.0, secs=20.0, ended="done", ok=True, checks=[], sig="abc", at="2026-12-02T00:00:00Z"))
     assert lad.done("S2", "abc") == 1.0  # written by this process: the cache is refreshed by the write
     path.write_text(json.dumps({"schema": ladder.SCHEMA, "entries": []}))
     st = os.stat(path)

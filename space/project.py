@@ -59,6 +59,7 @@ def walk(sp, P, start, to, tol):
     certified pose on the line from P's pose to `to` (space/space.py walk with
     meshes=FAST; tol: the boundary's resolution per axis)."""
     from .space import FAST
+
     if sp.err is None:
         raise ValueError("the fast wall walks the error ball's cover: a Space with err")
     to = np.asarray(to, float)
@@ -92,6 +93,7 @@ def walk(sp, P, start, to, tol):
 def _bisect(sp, P, at, a, b, s0, stop, tol_u):
     """The last sample that passes between a (passed, P's state s0) and b (failed: stop), to tol_u."""
     from .space import FAST
+
     while b - a > tol_u:
         mid = (a + b) / 2
         P.restore(s0)
@@ -109,9 +111,9 @@ def ladder(sp) -> list:
     """sp and its twins at error balls e·2^j (j = 1 … LADDER): one collider, its tables and probe."""
     if sp._ladder is None:
         from .space import Space
+
         e, rho = sp.err["e"], sp.err["rho"]
-        sp._ladder = [sp] + [Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2 ** j, "rho": rho})
-                             for j in range(1, LADDER + 1)]
+        sp._ladder = [sp] + [Space(sp.rig, sp.collider, sp.limits, sp.margin, sp.step, {"e": e * 2**j, "rho": rho}) for j in range(1, LADDER + 1)]
     return sp._ladder
 
 
@@ -121,6 +123,7 @@ def climb(sp, P, to, tol):
     (a level that failed is not tried again on this walk), then walk's
     bisection with e (a generator, as walk)."""
     from .space import FAST
+
     L, e, to, frm = ladder(sp), sp.err["e"], np.asarray(to, float), P.last()
     d = to - frm
     at = lambda u: frm + u * d
@@ -132,7 +135,7 @@ def climb(sp, P, to, tol):
     while u < 1:
         k = min(j + 1, top)
         while True:
-            u1 = min(1.0, u + e * (2 ** j + 2 ** k) * (1 - 1e-9) / unit)
+            u1 = min(1.0, u + e * (2**j + 2**k) * (1 - 1e-9) / unit)
             c = L[k].check(P, at(u1), FAST)
             yield u1
             if not c["stop"] or k == 0:
@@ -148,6 +151,7 @@ def project(sp, P, to) -> dict:
     """The farthest certified pose on the line from P's pose to `to` -> {pose,
     u, stop} (P ends there): for the stream, scripts and an RL action's clamp."""
     from .space import FAST, run
+
     return run(sp.walk(P, np.asarray(to, float), meshes=FAST))
 
 
@@ -164,12 +168,17 @@ def project_many(sp, platforms, targets) -> dict:
     if not np.isfinite(targets).all() or sp.err is None or len({id(P) for P in platforms}) != len(platforms):
         raise ValueError("project_many: want finite targets, a Space with the error ball, distinct platforms")
     out = [project(sp, P, to) for P, to in zip(platforms, targets, strict=True)]
-    return {"pose": np.array([r["pose"] for r in out]).reshape(-1, 6), "u": np.array([r["u"] for r in out]),
-            "reached": np.array([r["stop"] is None for r in out], bool), "stop": [r["stop"] for r in out]}
+    return {
+        "pose": np.array([r["pose"] for r in out]).reshape(-1, 6),
+        "u": np.array([r["u"] for r in out]),
+        "reached": np.array([r["stop"] is None for r in out], bool),
+        "stop": [r["stop"] for r in out],
+    }
 
 
-def ranges(sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
-           ) -> Generator[object, None, dict[str, Any]]:
+def ranges(
+    sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[ArrayLike] | NDArray[np.float64] | None = None
+) -> Generator[object, None, dict[str, Any]]:
     """A generator (yields between samples) -> per axis the connected interval
     around `pose` the fast wall certifies (climb) with the other five fixed, within
     box ([lo, hi], 6 each: no walk past them; None: SPAN): {pose, lo, hi (6
@@ -177,6 +186,7 @@ def ranges(sp: Engine, P: Platform, pose: NDArray[np.float64], box: Sequence[Arr
     or {refused} where `pose` itself is not on it. P is reset and ends at `pose`."""
     from .stops import stop_text
     from .space import FAST, TOL
+
     P.reset()
     c = sp.check(P, np.asarray(pose, float), FAST)
     if c["stop"]:
@@ -207,8 +217,7 @@ SLIDE = 2  # rounds over the axes after the line stops (a corner, then the next 
 MOVED = 1e-6  # mm, deg: a walk that got no farther than this did not move
 
 
-def slide(segment: Callable[[ArrayLike], tuple[NDArray[np.float64], str | None]], to: ArrayLike,
-          rho: float) -> list[tuple[NDArray[np.float64], str | None]]:
+def slide(segment: Callable[[ArrayLike], tuple[NDArray[np.float64], str | None]], to: ArrayLike, rho: float) -> list[tuple[NDArray[np.float64], str | None]]:
     """segment(aim) -> (pose, stop text | None): a walk from the platform's pose, leaving it at
     the walk's end. The straight line to `to`; where it stops short, the rest one axis at a time,
     the largest first in the error ball's measure (mm, deg·rho·π/180), each from where the last

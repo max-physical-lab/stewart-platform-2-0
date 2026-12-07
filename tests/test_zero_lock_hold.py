@@ -120,7 +120,9 @@ def emu(tmp_path, monkeypatch):
         s.clock.sleep(2.0)
         # the emulator takes its calibration from the emulator (no rev): the store file this session writes is the one the test seeded, and it
         # is made to hold the session's calibration (the two must agree, as in the field: a rollback writes the session's legs back)
-        doc = CalStore(Path(os.environ["SP2_CALIBRATION"])).update("host:save", "the emulator's calibration", lambda d: d.update(turns=list(s.calib.turns), zero=list(s.calib.zero)))
+        doc = CalStore(Path(os.environ["SP2_CALIBRATION"])).update(
+            "host:save", "the emulator's calibration", lambda d: d.update(turns=list(s.calib.turns), zero=list(s.calib.zero))
+        )
         s.calib = replace(s.calib, rev=doc["rev"])
         yield s
     finally:
@@ -259,7 +261,9 @@ def test_rezero_seed_of_the_reference_holds_r_for_o1_only(emu):
     longest = max(lock.holds or [0.0])
     print(f"\nrezero seed: longest R hold {longest * 1000:.1f} ms, seeds={len(seeded)}")
     assert seeded, "the re-zero did not seed the reference"
-    assert longest < HOLD_MAX_S, f"the re-zero holds R for {longest * 1000:.0f} ms while the reference is written (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    assert longest < HOLD_MAX_S, (
+        f"the re-zero holds R for {longest * 1000:.0f} ms while the reference is written (the tick stalls over {HOLD_MAX_S * 1000:.0f} ms)"
+    )
 
 
 TRIM_DEG = 0.5  # a trim on leg 0, the leg the re-zero makes read its truth

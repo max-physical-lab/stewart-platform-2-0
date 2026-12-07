@@ -31,6 +31,7 @@ def test_leaves_alone_what_stops_in_time_or_leaves():
 
 def test_the_guard_speeds_up_a_large_offset_stop():
     """60 mm at rest: the unguarded law overshoots by several mm, the guarded one by under 3."""
+
     def worst_overshoot(spec):
         b = Balancer(K, PIV, spec)
         pos, vel, t, dt, low = np.array([60.0, 0.0]), np.zeros(2), 0.0, 0.002, 0.0
@@ -40,4 +41,5 @@ def test_the_guard_speeds_up_a_large_offset_stop():
             pos = pos + vel * dt
             low, t = min(low, pos[0]), t + dt
         return -low
+
     assert worst_overshoot(ControlSpec()) < worst_overshoot(ControlSpec(guard=0.0)) - 1.0

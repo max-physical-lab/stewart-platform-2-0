@@ -26,7 +26,9 @@ def test_a_zero_allowance_raised_is_named():
 def test_an_eslint_suppression_count_is_a_nested_leaf():
     base = ag.parse("json", '{"web/a.js": {"complexity": {"count": 1}}}')
     assert ag.compare(base, ag.parse("json", '{"web/a.js": {"complexity": {"count": 2}}}')) == ["web/a.js / complexity / count raised: 1 -> 2"]
-    assert ag.compare(base, ag.parse("json", '{"web/a.js": {"max-lines-per-function": {"count": 1}}}')) == ["new allowance web/a.js / max-lines-per-function / count = 1"]
+    assert ag.compare(base, ag.parse("json", '{"web/a.js": {"max-lines-per-function": {"count": 1}}}')) == [
+        "new allowance web/a.js / max-lines-per-function / count = 1"
+    ]
     assert ag.compare(base, ag.parse("json", "{}")) == []
 
 

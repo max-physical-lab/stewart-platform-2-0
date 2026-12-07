@@ -10,6 +10,7 @@ from host.server import make_app
 def test_every_request_is_guarded_the_pages_files_and_runs_too():
     """hwc.serve.access guards the whole app (the static files and /runs/ skipped the check once):
     no session is built for it."""
+
     async def go():
         async with TestClient(TestServer(make_app())) as c:
             for path in ("/control.html", "/runs/index.json", "/api/inspect", "/ws"):
@@ -18,4 +19,5 @@ def test_every_request_is_guarded_the_pages_files_and_runs_too():
                 r = await c.get(path, headers={"Origin": "http://evil.example"})
                 assert r.status == 403 and "origin" in await r.text()
             assert (await c.get("/control.html")).status == 200
+
     asyncio.run(go())

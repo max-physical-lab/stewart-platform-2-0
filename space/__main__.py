@@ -81,10 +81,19 @@ def limits(args: list) -> None:
     table = sweep_limits(C, lambda leg, r: print(f"leg {leg} {r['joint']:<2}  min {fmt(r['min'])}  max {fmt(r['max'])}"))
     print(f"joints swept in {time.perf_counter() - t:.1f} s")
     t = time.perf_counter()
-    partners = sweep_partners(C, Platform(scene.rig), CLEAR, lambda leg, r: print(f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}"))
+    partners = sweep_partners(
+        C, Platform(scene.rig), CLEAR, lambda leg, r: print(f"leg {leg} {r['joint']:<2} partners  min {fmt(r['min'])}  max {fmt(r['max'])}")
+    )
     print(f"partners swept in {time.perf_counter() - t:.1f} s")
     out.write_text(
-        pretty({"signature": leg_signature(scene.rig), "table": table, "partners": {"signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners}}), encoding="utf-8"
+        pretty(
+            {
+                "signature": leg_signature(scene.rig),
+                "table": table,
+                "partners": {"signature": partner_signature(scene.rig, scene.catalog), "margin": CLEAR, "table": partners},
+            }
+        ),
+        encoding="utf-8",
     )
     if out == DEFAULT_LIMITS:  # the asset: who swept it, under which terms (source/provenance.py)
         provenance.record(out.name, "space limits", "npm run limits", ["space/limits.py"], [], limits_terms())

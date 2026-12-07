@@ -56,6 +56,7 @@ def built(monkeypatch):
     """The collider joint_limits JSON was swept with: the collision meshes at their slack
     (for this test only: the module's others are the JS's)."""
     from twin.tessellation import SLACK_MAX
+
     monkeypatch.setattr(terms, "SLACK", 2 * SLACK_MAX)
     return Collider(load_scene(meshes="collision"))
 
@@ -103,12 +104,20 @@ def test_json_is_written_as_the_js_writes_it(setup):
     vals = [0.0, -0.0, 1e-7, 1e-6, 1e21, 1e16, 1e-5, 5e-324, 180.0, 0.1 + 0.2]
     vals += (rng.uniform(-1e3, 1e3, 500) * 10.0 ** rng.integers(-12, 25, 500)).tolist()
     doc = [vals, {"a": [1, None, True, "x/é"], "b": 2.5}]
-    js = subprocess.run(["node", "-e", "const v = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
-                         "process.stdout.write(JSON.stringify(v) + '\\n' + JSON.stringify(v, null, 1))"],
-                        input=json.dumps(doc), capture_output=True, text=True, check=True).stdout
+    js = subprocess.run(
+        [
+            "node",
+            "-e",
+            "const v = JSON.parse(require('fs').readFileSync(0, 'utf8'));process.stdout.write(JSON.stringify(v) + '\\n' + JSON.stringify(v, null, 1))",
+        ],
+        input=json.dumps(doc),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
     assert js == stringify(doc) + "\n" + pretty(doc)
     assert stringify(np.float64(2.5)) == pretty(np.float64(2.5)) == "2.5" and stringify(np.int64(3)) == "3"
-    assert stringify(10 ** 21) == "1e+21" and fixed(0.0078125, 6) == "0.007813" and fixed(-2.5625, 3) == "-2.563"
+    assert stringify(10**21) == "1e+21" and fixed(0.0078125, 6) == "0.007813" and fixed(-2.5625, 3) == "-2.563"
     assert fixed(-1e-9, 6) == "-0.000000" and fixed(-0.0, 6) == "0.000000"
     text = (ASSETS / "joint_limits.json").read_text()
     assert pretty(json.loads(text)) == text

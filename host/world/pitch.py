@@ -44,7 +44,9 @@ SPEED_UI = 60  # m/s: the speed slider's top (a UI range under SPEED_MAX: the pa
 HEIGHT_MAX = 30e3  # mm above the plate top
 REACH = 30e3  # mm: the hand's horizontal distance from the machine's axis
 SPIN_MAX = 1000.0  # rad/s: a ping-pong loop's spin is ~150 rev/s
-SPIN_UI = math.floor(SPIN_MAX / (2 * math.pi))  # rev/s: SPIN_MAX in rev/s (159), rounded down so its end stays inside; a ping-pong loop (~150 rev/s) is in reach
+SPIN_UI = math.floor(
+    SPIN_MAX / (2 * math.pi)
+)  # rev/s: SPIN_MAX in rev/s (159), rounded down so its end stays inside; a ping-pong loop (~150 rev/s) is in reach
 TIME_MAX = 10.0  # s to the aim
 TIME_UI = 5  # s: the time slider's top (a UI range under TIME_MAX: a shot slower than this is set by speed or apex)
 ELEV_UI = 89  # deg: the elevation slider's ±end (a UI range under the host's ±90: a vertical throw has no reach to aim with)
@@ -182,8 +184,7 @@ def _aimed(plant, msg) -> tuple[Release, dict]:
     arc = msg.get("arc", "low")
     if arc not in ("low", "high"):
         raise ValueError(f"throw: arc {arc!r}: low or high")
-    v, miss = launch.solve(H * MM, T * MM, mode, value, plant.ball, spin=spin if spin.any() else None,
-                           azimuth=az, high=arc == "high", v_max=SPEED_MAX * MM)
+    v, miss = launch.solve(H * MM, T * MM, mode, value, plant.ball, spin=spin if spin.any() else None, azimuth=az, high=arc == "high", v_max=SPEED_MAX * MM)
     return _bounded(plant, Release(H, v / MM, spin)), {"xy": xy.tolist(), "miss": miss / MM}
 
 
@@ -193,8 +194,7 @@ def verified(plant, rel: Release) -> bool:
     local = R.T @ (rel.p - o)  # where, in the plate's frame; how it moves, in the world's (as place_ball's)
     h = local[2] - top - r
     lo, hi = DROP["height"]
-    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.abs(rel.v[:2]).max() <= DROP_V
-                and abs(rel.v[2]) < 1e-6 and not rel.spin.any())
+    return bool(np.hypot(*local[:2]) <= DROP["r"] and lo <= h <= hi and np.abs(rel.v[:2]).max() <= DROP_V and abs(rel.v[2]) < 1e-6 and not rel.spin.any())
 
 
 def describe(plant, rel: Release, aim: dict | None) -> dict:
@@ -203,16 +203,27 @@ def describe(plant, rel: Release, aim: dict | None) -> dict:
     top (`landing` {t, xy plate mm, v world mm/s, onPlate} | null)."""
     R, o, top, radius, r = plate(plant)
     z_land = touching(plant, aim["xy"] if aim else (0, 0))[2] * MM
-    t, p, v = fly(rel.p * MM, rel.v * MM, plant.ball, dt=ARC_DT, t_max=ARC_T,
-                  z_stop=plant.table + plant.ball.radius, spin=rel.spin if rel.spin.any() else None)
+    t, p, v = fly(rel.p * MM, rel.v * MM, plant.ball, dt=ARC_DT, t_max=ARC_T, z_stop=plant.table + plant.ball.radius, spin=rel.spin if rel.spin.any() else None)
     rows = list(range(0, len(t), ARC_EVERY)) + ([len(t) - 1] if (len(t) - 1) % ARC_EVERY else [])
     arc = [[round(float(t[k]), 4), *np.round(p[k, 0] / MM, 1).tolist()] for k in rows]
     c = crossing(t, p, v, z_land)
     landing = None
     if math.isfinite(c["t"][0]):
         xy = (R.T @ (c["p"][0] / MM - o))[:2]
-        landing = {"t": round(float(c["t"][0]), 4), "xy": np.round(xy, 1).tolist(), "p": np.round(c["p"][0] / MM, 1).tolist(),
-                   "v": np.round(c["v"][0] / MM, 1).tolist(), "onPlate": bool(np.hypot(*xy) <= radius)}
-    return {"p": np.round(rel.p, 2).tolist(), "v": np.round(rel.v, 2).tolist(), "spin": np.round(rel.spin, 3).tolist(),
-            "speed": round(float(np.linalg.norm(rel.v)), 1), "verified": verified(plant, rel), "aim": aim,
-            "arc": arc, "landing": landing}
+        landing = {
+            "t": round(float(c["t"][0]), 4),
+            "xy": np.round(xy, 1).tolist(),
+            "p": np.round(c["p"][0] / MM, 1).tolist(),
+            "v": np.round(c["v"][0] / MM, 1).tolist(),
+            "onPlate": bool(np.hypot(*xy) <= radius),
+        }
+    return {
+        "p": np.round(rel.p, 2).tolist(),
+        "v": np.round(rel.v, 2).tolist(),
+        "spin": np.round(rel.spin, 3).tolist(),
+        "speed": round(float(np.linalg.norm(rel.v)), 1),
+        "verified": verified(plant, rel),
+        "aim": aim,
+        "arc": arc,
+        "landing": landing,
+    }

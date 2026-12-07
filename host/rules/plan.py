@@ -62,9 +62,15 @@ def budget(dyn: Dynamics, rate: float) -> Budget:
         raise ValueError(f"the budget needs the host rate, got {rate}")
     N, eta, j0, servo = dyn.drive["ratio"], dyn.drive["efficiency"], dyn.j0, dyn.servo
     chatter = servo["kv"] * servo["kp"] * N * (1 / rate + delivery_spread(rate)) / 2
-    return Budget(per_torque=1 / (eta * N * j0), chatter=chatter,
-                  a_max=TORQUE_SHARE * servo["amax"], p_max=TORQUE_SHARE * _power(servo, dyn.rpm_max * RPM),
-                  ratio=N, w_max=dyn.rpm_max * RPM / N, a_crank=float(np.radians(A_PLAN)))
+    return Budget(
+        per_torque=1 / (eta * N * j0),
+        chatter=chatter,
+        a_max=TORQUE_SHARE * servo["amax"],
+        p_max=TORQUE_SHARE * _power(servo, dyn.rpm_max * RPM),
+        ratio=N,
+        w_max=dyn.rpm_max * RPM / N,
+        a_crank=float(np.radians(A_PLAN)),
+    )
 
 
 def _power(servo: dict, w_max: float) -> float:

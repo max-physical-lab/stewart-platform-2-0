@@ -15,8 +15,14 @@ from host.rules.opening import Opening
 from core.rig import rig_of
 from tests.calfixtures import seed_cal
 
-GOOD = {"version": 1, "legmap": [2, 1, 3, 4, 5, 6], "sign": [1, -1, 1, -1, 1, -1], "turns": [0, 1, -2, 0, 0, 3],
-        "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1], "meta": {"by": "test"}}
+GOOD = {
+    "version": 1,
+    "legmap": [2, 1, 3, 4, 5, 6],
+    "sign": [1, -1, 1, -1, 1, -1],
+    "turns": [0, 1, -2, 0, 0, 3],
+    "zero": [0.01, -0.02, 0.0, 0.003, 0.0, -0.1],
+    "meta": {"by": "test"},
+}
 
 
 def test_a_good_calibration_validates_and_round_trips_through_a_file(tmp_path):
@@ -41,12 +47,21 @@ def test_a_working_current_outside_100_to_3000_mA_or_not_one_per_leg_is_refused(
         calmodel.validate({**GOOD, "current_ma": bad})
 
 
-@pytest.mark.parametrize("field, bad, names", [
-    ("legmap", [1, 1, 3, 4, 5, 6], "§1"), ("legmap", [0, 1, 2, 3, 4, 5], "permutation"), ("legmap", [1, 2, 3], "list of 6"),
-    ("sign", [1, 1, 1, 1, 1, 2], r"\+1 or -1"), ("sign", [1.0] * 6, r"\+1 or -1"),
-    ("turns", [0, 0, 0, 0, 0, 99], "§1.1"), ("turns", [0.5] * 6, "whole numbers"),
-    ("zero", [0, 0, 0, 0, 0, 0.5], "wrong turn"), ("zero", [0, 0, 0, 0, 0, float("nan")], "finite"), ("zero", None, "§2"),
-])
+@pytest.mark.parametrize(
+    "field, bad, names",
+    [
+        ("legmap", [1, 1, 3, 4, 5, 6], "§1"),
+        ("legmap", [0, 1, 2, 3, 4, 5], "permutation"),
+        ("legmap", [1, 2, 3], "list of 6"),
+        ("sign", [1, 1, 1, 1, 1, 2], r"\+1 or -1"),
+        ("sign", [1.0] * 6, r"\+1 or -1"),
+        ("turns", [0, 0, 0, 0, 0, 99], "§1.1"),
+        ("turns", [0.5] * 6, "whole numbers"),
+        ("zero", [0, 0, 0, 0, 0, 0.5], "wrong turn"),
+        ("zero", [0, 0, 0, 0, 0, float("nan")], "finite"),
+        ("zero", None, "§2"),
+    ],
+)
 def test_a_wrong_field_is_refused_naming_the_field_and_the_bring_up_step(field, bad, names):
     with pytest.raises(calmodel.CalibrationError, match=names):
         calmodel.validate({**GOOD, field: bad})
@@ -106,6 +121,7 @@ def test_save_is_atomic_a_failed_write_leaves_the_old_file_and_no_temporary(tmp_
 
     def boom(*a, **k):
         raise OSError("disk full")
+
     monkeypatch.setattr(calstore.os, "replace", boom)
     with pytest.raises(OSError):
         seed_cal(new, path)
@@ -129,14 +145,18 @@ def test_replace_keeps_rev_until_store_write(tmp_path):
 def test_the_expected_firmware_hash_in_meta_is_an_int_or_a_hex_string():
     assert calmodel.validate({**GOOD, "meta": {"fw": "0xDEADBEEF"}}).expected_fw == 0xDEADBEEF
     assert calmodel.validate({**GOOD, "meta": {"fw": 5}}).expected_fw == 5 and calmodel.validate(GOOD).expected_fw is None
-    for bad in ("zzz", -1, 2 ** 32, True, 1.5):
+    for bad in ("zzz", -1, 2**32, True, 1.5):
         with pytest.raises(calmodel.CalibrationError, match="meta.fw"):
             calmodel.validate({**GOOD, "meta": {"fw": bad}})
 
 
 def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     assert machsel.server_cli(["--machine", "emu", "--scale", "0.5", "--log", "x.jsonl", "--ball", "tennis", "--booted", "--camera", "emu"]) == (
-        8710, "127.0.0.1", machsel.MachineSpec("emu"), Opening(0.5, "x.jsonl", "tennis", True, "emu"))
+        8710,
+        "127.0.0.1",
+        machsel.MachineSpec("emu"),
+        Opening(0.5, "x.jsonl", "tennis", True, "emu"),
+    )
     assert machsel.server_cli([])[3] == Opening() == machsel.server_cli(["--machine", "emu"])[3]
     with pytest.raises(SystemExit):
         machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])  # (a real ball is what lies on the plate)

@@ -26,7 +26,6 @@ from core.rot import rotvec
 STEP = np.array([0.01, 0.01, 0.01, 1e-3, 1e-3, 1e-3, 1e-5, 0.01, 0.01])  # mm, deg, relative, px: the finite-difference steps
 
 
-
 def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 8, principal_point: bool = True) -> tuple[np.ndarray, np.ndarray, float]:
     """(δ (9: eye, turn, f, principal point; 7 without it), its covariance, rms px) that makes `cam0` moved by δ show the markers `local` (plate frame; default the
     pattern, host/sense/marker.py) at the pixels of `obs`: [(plate pose mm/deg the target stood at, pixels (k, 2))]."""
@@ -47,11 +46,11 @@ def solve(cam0: Camera, obs: list, local=None, sd_px: float = 0.3, iters: int = 
         if np.abs(step / STEP[:n]).max() < 1e-2:
             break
     r = y[ok] - f(d)
-    return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean(r ** 2)))
+    return d, np.linalg.inv(J.T @ J) * sd_px**2, float(np.sqrt(np.mean(r**2)))
 
 
 def _stats(err: np.ndarray) -> dict:
-    return {"rms": float(np.sqrt(np.mean(err ** 2))), "max": float(err.max())}
+    return {"rms": float(np.sqrt(np.mean(err**2))), "max": float(err.max())}
 
 
 def plate_error(cam_true: Camera, cam_est: Camera, half: float = 100.0, n: int = 9, height: float = 0.0) -> dict:
@@ -91,7 +90,7 @@ def solve_ext(cam0: ExtCam, pts, px, sd_px: float = 0.4, iters: int = 8) -> tupl
         d = d + step
         if np.abs(step / h).max() < 1e-2:
             break
-    return d, np.linalg.inv(J.T @ J) * sd_px ** 2, float(np.sqrt(np.mean((y - f(d)) ** 2)))
+    return d, np.linalg.inv(J.T @ J) * sd_px**2, float(np.sqrt(np.mean((y - f(d)) ** 2)))
 
 
 def ray_error(true: ExtCam, est: ExtCam, pts) -> dict:

@@ -75,7 +75,9 @@ def test_the_raw_log_keeps_every_frame_both_ways_rotates_and_replays(tmp_path):
     got = [(t, d, m) for t, d, m in replay(tmp_path / "link.jsonl.raw")]
     assert got[-1][1] == UP and isinstance(got[-1][2], wire.Reply)
     downs = [m for _, d, m in got if d == DOWN]
-    assert 0 < len(downs) < 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(msgs[-1].tag, abs=1e-9)  # the newest frames are all there, oldest rotated away
+    assert 0 < len(downs) < 120 and cast(wire.Target, downs[-1]).tag == pytest.approx(
+        msgs[-1].tag, abs=1e-9
+    )  # the newest frames are all there, oldest rotated away
     raw = list(read_raw(tmp_path / "link.jsonl.raw"))
     assert [t for t, _, _ in raw] == sorted(t for t, _, _ in raw)
 

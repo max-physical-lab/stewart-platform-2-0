@@ -59,8 +59,7 @@ COLD = [0, 0, -30.25, 0, 0, 0]  # a cold machine on its R1 stops (R1 −25.7° a
 
 
 def test_closing_is_a_new_deficit_or_a_grown_one():
-    rep: Report = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}],
-           "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
+    rep: Report = {"pairs": [{"a": "x", "b": "y", "d": 0.2}, {"a": "x", "b": "z", "d": 2.0}], "joints": [{"leg": 1, "joint": "R1", "past": 0.004}]}
     before = deficits(rep, 1.5)
     assert before == {("pair", "x", "y"): pytest.approx(on_meshes(1.5) - 0.2), ("joint", 1, "R1"): 0.004}  # 2 mm is clear
     assert closing(before, {("pair", "x", "y"): 1.0}) is None  # opening up, the joint off its stop
@@ -71,8 +70,10 @@ def test_closing_is_a_new_deficit_or_a_grown_one():
 
 
 def _rep(d=None, past=None) -> Report:
-    return {"pairs": [] if d is None else [{"a": "legs/leg_0/p", "b": "legs/leg_1/q", "d": d}],
-            "joints": [] if past is None else [{"leg": 1, "joint": "R1", "past": past}]}
+    return {
+        "pairs": [] if d is None else [{"a": "legs/leg_0/p", "b": "legs/leg_1/q", "d": d}],
+        "joints": [] if past is None else [{"leg": 1, "joint": "R1", "past": past}],
+    }
 
 
 def test_the_way_out_ratchets_and_lets_go_of_what_it_rests_on():
@@ -134,6 +135,7 @@ def test_a_shallow_rest_comes_off_measured_a_deep_or_stalling_one_does_not():
 
 def test_a_route_reports_its_pieces_and_stops_when_cancelled(safety):
     from host.safety.escape import PIECES, route
+
     heard = []
     home, there = [0, 0, 30, 0, 0, 0], [5, 0, 30, 0, 0, 5]
     assert np.allclose(route(safety.mover, home, there, lambda s, f: heard.append(f))[-1], there)

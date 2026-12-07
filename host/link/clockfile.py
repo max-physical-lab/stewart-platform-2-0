@@ -63,19 +63,21 @@ class Records:
         """(version, a, b, c) of the record at `at`, read under the lock. Lock held: the last value this object read; none yet: raises."""
         with self._mu:
             if self._fd is None:
-                return tuple(float(x) for x in self.arr[at:at + RECORD])
+                return tuple(float(x) for x in self.arr[at : at + RECORD])
             wait = 0.0 if at in self._last else RECORD_FIRST_WAIT  # (one try once a value is known: the module docstring)
             if self._lock(wait):
                 try:
-                    vals = tuple(float(x) for x in self.arr[at:at + RECORD])
+                    vals = tuple(float(x) for x in self.arr[at : at + RECORD])
                 finally:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
                 self._last[at] = vals
                 return vals
             if at in self._last:
                 return self._last[at]
-            raise OSError(f"clock record at {at} in {self.path}: locked for {RECORD_FIRST_WAIT:g} s and never read: its writer is stopped "
-                          "while holding it, or the file is not a clock")
+            raise OSError(
+                f"clock record at {at} in {self.path}: locked for {RECORD_FIRST_WAIT:g} s and never read: its writer is stopped "
+                "while holding it, or the file is not a clock"
+            )
 
     def write(self, at: int, vals: tuple, wait: float = RECORD_LOCK_WAIT) -> bool:
         """The record at `at` set to `vals` (the version counts up), under the lock. False if the lock stayed held past `wait`."""
@@ -84,11 +86,11 @@ class Records:
                 return False
             try:
                 self.arr[at] = max(float(self.arr[at]) + 1.0, 1.0)
-                self.arr[at + 1:at + 1 + len(vals)] = vals
+                self.arr[at + 1 : at + 1 + len(vals)] = vals
             finally:
                 if self._fd is not None:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
-            self._last[at] = tuple(float(x) for x in self.arr[at:at + RECORD])  # (this object's own writes are its last values too)
+            self._last[at] = tuple(float(x) for x in self.arr[at : at + RECORD])  # (this object's own writes are its last values too)
             return True
 
     def detach(self) -> None:

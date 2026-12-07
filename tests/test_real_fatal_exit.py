@@ -54,8 +54,12 @@ async def _watch(port: int, proc) -> list[dict]:
 
 def test_a_fatal_session_tells_the_pages_and_exits_75(tmp_path):
     log, port = tmp_path / "link.jsonl", _port()
-    proc = subprocess.Popen([sys.executable, "-c", CHILD, str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
-                            cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(
+        [sys.executable, "-c", CHILD, str(port), "--machine", "emu", "--scale", "0.25", "--log", str(log)],
+        cwd=ROOT,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     try:
         got = asyncio.run(_watch(port, proc))
         code = proc.wait(timeout=60)

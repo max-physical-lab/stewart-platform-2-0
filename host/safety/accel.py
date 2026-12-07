@@ -157,7 +157,9 @@ class AccelGuard:
                 self.dq, self.dt, self.dt_prev = q - self.prev_q, dt, self.prev_dt
                 leg = int(np.argmax(a))
                 if not within(float(a[leg])):
-                    raise RuntimeError(f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > {A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped")
+                    raise RuntimeError(
+                        f"the commanded crank accelerates {a[leg]:,.0f} deg/s² (leg {leg}, t = {t:.4f} s) > {A_LIM:,.0f} deg/s² ({A_LIM_NOTE}): stopped"
+                    )
             self.prev_v, self.prev_dt = (q - self.prev_q) / dt, dt
         self.n += 1
         self.prev_t, self.prev_q = t, q
@@ -191,7 +193,9 @@ class CrankCap:
         assert self.q is not None
         return 0.0 if self.dt <= 0 else float(guard_reading(q1 - self.q, dt, self.qv, self.dt).max())
 
-    def fit(self, x0: NDArray[np.float64], v0: NDArray[np.float64], x1: NDArray[np.float64], v1: NDArray[np.float64], dt: float) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
+    def fit(
+        self, x0: NDArray[np.float64], v0: NDArray[np.float64], x1: NDArray[np.float64], v1: NDArray[np.float64], dt: float
+    ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
         """The kernel's step x0, v0 -> x1, v1 over dt, within the cap as the guard reads it (x, v)."""
         if dt <= 0 or self.q is None:
             return x1, v1

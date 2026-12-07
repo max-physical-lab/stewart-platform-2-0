@@ -47,8 +47,9 @@ def test_the_fast_walk_stops_at_or_before_the_mesh_wall_never_in_contact(space, 
         assert space.check(f.pose, meshes=True) is None  # the mesh test takes it, the error ball too
         rep = space.report(f.pose)
         assert "reach" not in rep and not rep["joints"]
-        assert all(p["d"] >= space.margin or (p["d"] > 0 and "legs/leg_" in p["a"] and p["a"][:11] == p["b"][:11])
-                   for p in rep["pairs"]), rep["pairs"]  # clear by the margin (a leg's own parts: not touching)
+        assert all(p["d"] >= space.margin or (p["d"] > 0 and "legs/leg_" in p["a"] and p["a"][:11] == p["b"][:11]) for p in rep["pairs"]), rep[
+            "pairs"
+        ]  # clear by the margin (a leg's own parts: not touching)
 
 
 def test_poses_around_the_fast_wall_it_passes_the_meshes_pass(space, stops):
@@ -102,8 +103,10 @@ def test_from_home_the_stream_stops_at_or_inside_the_mesh_wall(space, k, end):
 
 # rays whose fast stop the mesh test refused: the fast slab's Gilbert axis (REFINE)
 # clears what the mesh test's own axis did not
-REFUSED = [[0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
-           [-0.611887, 0.368768, 0.338164, -0.177074, 0.01917, 0.151747]]  # L4 × L5 rod_yoke clamps
+REFUSED = [
+    [0.057032, -0.157697, -0.124609, -0.281329, 0.207379, 0.131841],  # L0 motor_block × end_plate
+    [-0.611887, 0.368768, 0.338164, -0.177074, 0.01917, 0.151747],
+]  # L4 × L5 rod_yoke clamps
 
 
 @pytest.mark.parametrize("d", REFUSED)

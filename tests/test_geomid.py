@@ -112,7 +112,12 @@ def test_a_record_of_a_hidden_rig_is_fitted_and_judged_held_out(rig_json, tmp_pa
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(5)
     truth = {
-        "board": {"lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]), "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]), "map": np.zeros(3 * vb.n), "place": rng.normal(0, [1, 1, 0.5])},
+        "board": {
+            "lens": np.array([0.004, 0.004, 4, -3, 0.02, -0.01, 0, 0, 0.0]),
+            "camera": rng.normal(0, [1, 1, 1, 0.3, 0.3, 0.3]),
+            "map": np.zeros(3 * vb.n),
+            "place": rng.normal(0, [1, 1, 0.5]),
+        },
         "legs": np.zeros(66),
         "lash": np.radians(rng.uniform(0.5, 2.5, 6)),
     }  # CAD's legs, zeros off, each drive's backlash
@@ -411,7 +416,11 @@ def test_a_tight_ruler_is_not_outvoted_as_an_outlier(rig_json):
 
     vb, ik0 = _board(rig_json), CrankIK(rig_json)
     rng = np.random.default_rng(3)
-    truth = {"board": {**vb.zeros(), "camera": rng.normal(0, [0.5, 0.5, 0.5, 0.2, 0.2, 0.2])}, "legs": np.zeros(66), "lash": np.radians(rng.uniform(0.5, 2.0, 6))}
+    truth = {
+        "board": {**vb.zeros(), "camera": rng.normal(0, [0.5, 0.5, 0.5, 0.2, 0.2, 0.2])},
+        "legs": np.zeros(66),
+        "lash": np.radians(rng.uniform(0.5, 2.0, 6)),
+    }
     doc = json.loads(json.dumps({"rev": 1, **GS.sections(vb, vb.zeros(), np.zeros(66), {})}))
     rows = [{**r, "rev": 1} for r in _record(vb, ik0, truth, 36, 6, seed=5, reversed_min=6)]
     rows[0] = {**rows[0], "tag": "home"}

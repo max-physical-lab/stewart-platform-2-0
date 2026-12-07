@@ -85,7 +85,9 @@ def test_the_leaf_judge_does_not_load_the_pair(monkeypatch):
 def test_the_judge_stays_a_leaf_in_a_fresh_process():
     """source/assetsfresh.py imports no simulator and not the pair module (host/tools/assetspair.py is its own command)."""
     code = "import sys\nfrom source import assetsfresh\nprint(int('mujoco' in sys.modules), int('host.tools.assetspair' in sys.modules), int('coal' in sys.modules))"
-    out = subprocess.run([sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"], capture_output=True, text=True, check=True, cwd=ROOT).stdout.split()
+    out = subprocess.run(
+        [sys.executable, "-I", "-c", f"import sys; sys.path.insert(0, {str(ROOT)!r})\n{code}"], capture_output=True, text=True, check=True, cwd=ROOT
+    ).stdout.split()
     assert out == ["0", "0", "0"]
 
 

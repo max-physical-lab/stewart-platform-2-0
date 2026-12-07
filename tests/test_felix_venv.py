@@ -245,7 +245,9 @@ def test_a_build_killed_with_its_callers_group_takes_the_install_along(tmp_path)
     import time
 
     co, cache, hang, env = _hung(tmp_path)
-    p = subprocess.Popen(["sh", SCRIPT, "ensure-node", str(cache)], cwd=co, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    p = subprocess.Popen(
+        ["sh", SCRIPT, "ensure-node", str(cache)], cwd=co, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+    )
     end = time.time() + 20
     while not Path(f"{hang}.child").exists():
         assert time.time() < end, "the fake install never started"

@@ -80,7 +80,12 @@ class EspWire:
         app.aux_rx(t, nmea(body))
 
     def answer(self, c: str) -> str:
-        fixed = {"ping": lambda: f"pong {int(self.t * 1e6)}", "status": lambda: f"tx={self.seq} good=0 bad=0 g474=0", "imu": lambda: self.sample(self.t), "imu id": lambda: "imu id 0x70 mpu6500"}
+        fixed = {
+            "ping": lambda: f"pong {int(self.t * 1e6)}",
+            "status": lambda: f"tx={self.seq} good=0 bad=0 g474=0",
+            "imu": lambda: self.sample(self.t),
+            "imu id": lambda: "imu id 0x70 mpu6500",
+        }
         if c in fixed:
             return fixed[c]()
         w = c.split()

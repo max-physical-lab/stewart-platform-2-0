@@ -111,8 +111,8 @@ def gains(spec: ControlSpec) -> np.ndarray:
     """K (4,) of w = −K·[∫(p − r), p − r, v, a + b] for the integrator chain."""
     A = np.diag([1.0, 1.0, 1.0], 1)
     B = np.array([[0], [0], [0], [1.0]])
-    Q = np.diag([1 / spec.i ** 2, 1 / spec.e ** 2, 1 / spec.v ** 2, 1 / spec.a ** 2])
-    R = np.array([[1 / spec.j ** 2]])
+    Q = np.diag([1 / spec.i**2, 1 / spec.e**2, 1 / spec.v**2, 1 / spec.a**2])
+    R = np.array([[1 / spec.j**2]])
     P = solve_continuous_are(A, B, Q, R)
     return (np.linalg.solve(R, B.T @ P))[0]
 
@@ -174,9 +174,35 @@ class Balancer:
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(1), np.empty(6)
         bias = self._bias(est)
-        ctlkernel.step(self.K, self.r, est["pos"], est["vel"], bias, self.a, self.ie, self.w, self.hold, float(dt), float(self.k),
-                       float(self.a_cap), float(self.w_cap), float(s.i_band), float(s.i_speed), float(s.i_dwell), float(s.guard),
-                       float(s.allow), float(s.lift), float(s.s_min), float(s.tilt_max), self.c, a, ie, w, hold, pose)
+        ctlkernel.step(
+            self.K,
+            self.r,
+            est["pos"],
+            est["vel"],
+            bias,
+            self.a,
+            self.ie,
+            self.w,
+            self.hold,
+            float(dt),
+            float(self.k),
+            float(self.a_cap),
+            float(self.w_cap),
+            float(s.i_band),
+            float(s.i_speed),
+            float(s.i_dwell),
+            float(s.guard),
+            float(s.allow),
+            float(s.lift),
+            float(s.s_min),
+            float(s.tilt_max),
+            self.c,
+            a,
+            ie,
+            w,
+            hold,
+            pose,
+        )
         self.a, self.ie, self.w, self.hold = a, ie, w, float(hold[0])
         return pose
 

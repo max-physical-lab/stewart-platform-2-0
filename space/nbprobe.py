@@ -103,9 +103,46 @@ def _slab(H, off, i, k, v, steps, Rr, tr, rr, moves, b, w, y, m, ax, jj, G):
 
 
 @njit()
-def first(order, I, K, base, R, t, rrp, pad, cw, rw, H, off, pc, pr, pn,
-          TP, Tlo, Thi, Tl, Tr, Tc, Trad, roots, nodes, eps, steps,
-          tab, tj, tbase, troot, tchild, sn, sa, sb, ss, q, dq, G):
+def first(
+    order,
+    I,
+    K,
+    base,
+    R,
+    t,
+    rrp,
+    pad,
+    cw,
+    rw,
+    H,
+    off,
+    pc,
+    pr,
+    pn,
+    TP,
+    Tlo,
+    Thi,
+    Tl,
+    Tr,
+    Tc,
+    Trad,
+    roots,
+    nodes,
+    eps,
+    steps,
+    tab,
+    tj,
+    tbase,
+    troot,
+    tchild,
+    sn,
+    sa,
+    sb,
+    ss,
+    q,
+    dq,
+    G,
+):
     """Index into `order` (pair indices) of the first pair no certificate
     clears at its base (base[pair]), or -1. R, t: states×parts placements;
     rrp, pad: each part's ratio and carried whole sphere (space/drift.py at);

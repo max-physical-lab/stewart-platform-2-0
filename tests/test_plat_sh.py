@@ -32,8 +32,10 @@ def test_the_core_counts_are_the_platforms_own():
     if plat("plat_os") == "darwin":
         assert perf == sysctl("hw.perflevel0.logicalcpu") and phys == sysctl("hw.perflevel0.physicalcpu")
     else:
-        pairs = {(p.parent.joinpath("physical_package_id").read_text(), p.parent.joinpath("core_id").read_text())
-                 for p in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology/core_id")}
+        pairs = {
+            (p.parent.joinpath("physical_package_id").read_text(), p.parent.joinpath("core_id").read_text())
+            for p in Path("/sys/devices/system/cpu").glob("cpu[0-9]*/topology/core_id")
+        }
         assert phys == (len(pairs) or ncpu)  # the distinct cores, or nproc --all where /sys has no topology
 
 
@@ -58,7 +60,7 @@ def test_available_memory_is_the_platforms_own_and_overridable(tmp_path):
     """plat_availgb: macOS free + inactive + speculative + purgeable pages, Linux MemAvailable (GB); the test overrides win, the file re-read at each call."""
     total = int(plat("plat_membytes")) / 2**30
     assert 0 < float(plat("plat_availgb")) <= total
-    assert plat('SP2_PLAT_AVAIL_GB=7.5 plat_availgb') == "7.5"
+    assert plat("SP2_PLAT_AVAIL_GB=7.5 plat_availgb") == "7.5"
     f = tmp_path / "avail"
     f.write_text("3.0\n")
     assert plat(f'SP2_PLAT_AVAIL_FILE="{f}" SP2_PLAT_AVAIL_GB=9 plat_availgb') == "3.0"

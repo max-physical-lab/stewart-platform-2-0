@@ -62,7 +62,10 @@ def record_can(ctx: Ctx) -> None:
     run.advance(p.t + 0.05)
     poll = poll_can(run.machine, lambda dt: run.advance(p.t + dt))
     addr = list(range(1, 7))
-    durable.replace_file(ctx.path("can.json"), json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}).encode())
+    durable.replace_file(
+        ctx.path("can.json"),
+        json.dumps({**poll, "tec": 0, "rec": 0, "addresses": addr, "firmware": "simulated G474 (the C firmware, host/emu/cmachine.py)"}).encode(),
+    )
 
 
 def analyse_can(ctx: Ctx) -> Outcome:
@@ -114,7 +117,9 @@ def record_h5(ctx: Ctx) -> None:
                 break
             run.advance(p.t + 0.25)
         landed.append(np.degrees(run.machine.status().q))
-    durable.replace_file(ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(), "creep_deg_per_h": None}).encode())
+    durable.replace_file(
+        ctx.path("h5.json"), json.dumps({"home_deg": np.array(home).tolist(), "landing_deg": np.array(landed).tolist(), "creep_deg_per_h": None}).encode()
+    )
 
 
 def analyse_h5(ctx: Ctx) -> Outcome:
@@ -124,14 +129,32 @@ def analyse_h5(ctx: Ctx) -> Outcome:
     spread = float(np.ptp(land, axis=0).max())
     fell = float(np.abs(land - home).max(1).mean())
     o.check("repeats", len(land), f">= {H5_REPEATS}", len(land) >= H5_REPEATS)
-    o.check("plate fell to the blocks (deg of crank, mean)", fell, f">= {H5_FELL}", fell >= H5_FELL, note="it did not fall: back-drive holds it up -> homing B/D/E (the user's call), not A")
-    o.under("landing spread, worst leg (deg)", spread, H5_PASS, warn_at=H5_WARN, note=f"the window is +-{WINDOW_DEG:g} deg; above half of it the blocks are not repeatable enough for A")
+    o.check(
+        "plate fell to the blocks (deg of crank, mean)",
+        fell,
+        f">= {H5_FELL}",
+        fell >= H5_FELL,
+        note="it did not fall: back-drive holds it up -> homing B/D/E (the user's call), not A",
+    )
+    o.under(
+        "landing spread, worst leg (deg)",
+        spread,
+        H5_PASS,
+        warn_at=H5_WARN,
+        note=f"the window is +-{WINDOW_DEG:g} deg; above half of it the blocks are not repeatable enough for A",
+    )
     creep = d.get("creep_deg_per_h")
     if creep is not None:
         o.under("creep unpowered (deg/h)", float(np.abs(creep).max()), 1.0, note="decides B only if it did not fall")
     o.values = {"spread_deg": spread, "fell_deg": fell, "landing_mean_deg": land.mean(0).tolist()}
     o.sections = {
-        "homing": {"option": "A+C", "landing_deg": land.mean(0).tolist(), "landing_spread_deg": spread, "h5": {"repeats": len(land), "fell_deg": fell, "creep_deg_per_h": creep}, "backdrive_nm": None}
+        "homing": {
+            "option": "A+C",
+            "landing_deg": land.mean(0).tolist(),
+            "landing_spread_deg": spread,
+            "h5": {"repeats": len(land), "fell_deg": fell, "creep_deg_per_h": creep},
+            "backdrive_nm": None,
+        }
     }
     o.next = [
         "The sim's released crank is held by the gearbox's dry friction (hw/params.py HOLD, a lower bound from REAL e5-1205b, #297).",

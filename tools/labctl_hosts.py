@@ -32,8 +32,7 @@ class MacHost:
         if self.target is None:
             argv = ["sh", "-c", script]
         else:
-            argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "ServerAliveInterval=10", self.target,
-                    "sh -c " + shlex.quote(script)]
+            argv = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=4", "-o", "ServerAliveInterval=10", self.target, "sh -c " + shlex.quote(script)]
         try:
             r = subprocess.run(argv, input=stdin if stdin is not None else b"", capture_output=True, timeout=timeout, cwd=ROOT)
         except subprocess.TimeoutExpired:
@@ -69,8 +68,7 @@ def lane(h: MacHost, args: str) -> tuple[int, str, str]:
     tar = subprocess.run(["tar", "--no-xattrs", "-C", str(ROOT), "-cf", "-", *LANE_FILES], capture_output=True, env=env)
     if tar.returncode != 0:
         return 1, "", "could not pack the lane files: " + tar.stderr.decode(errors="replace")
-    script = (f'd=$(mktemp -d /tmp/labctl.XXXXXX) && tar -C "$d" -xf - && SP2_LANE_MAIN=1 sh "$d/tools/lane.sh" {args}; '
-              'r=$?; rm -rf "$d"; exit $r')
+    script = f'd=$(mktemp -d /tmp/labctl.XXXXXX) && tar -C "$d" -xf - && SP2_LANE_MAIN=1 sh "$d/tools/lane.sh" {args}; r=$?; rm -rf "$d"; exit $r'
     return h.sh(script, stdin=tar.stdout)
 
 
@@ -106,7 +104,7 @@ def parse_report(text: str) -> dict:
             while i < len(w) and w[i] != "cmd":
                 i += 2
             kv = parse_kv(w[2:i])
-            kv.update(pid=int(w[1]), cmd=" ".join(w[i + 1:]), reason=kv.get("reason", "-").replace("_", " "))
+            kv.update(pid=int(w[1]), cmd=" ".join(w[i + 1 :]), reason=kv.get("reason", "-").replace("_", " "))
             rep["jobs"].append(kv)
         elif w[0] == "wait":
             kv = parse_kv(w[2:])
@@ -169,7 +167,9 @@ def felix_job(h: MacHost, args: str) -> tuple[int, str, str]:
     return h.sh(f"sh -s -- {args}", stdin=(ROOT / "tools" / "felix-job.sh").read_bytes())
 
 
-RUN_LINE = re.compile(r"^(?P<id>\S+)  (?P<state>running|done \d+|lost)(?P<r> \(rerunnable\))?(?P<c>, collected)?  (?P<age>\d+)s ago  (?P<sha>\S*)  (?P<rest>.*)$")
+RUN_LINE = re.compile(
+    r"^(?P<id>\S+)  (?P<state>running|done \d+|lost)(?P<r> \(rerunnable\))?(?P<c>, collected)?  (?P<age>\d+)s ago  (?P<sha>\S*)  (?P<rest>.*)$"
+)
 
 
 def run_rows(h: MacHost) -> tuple[list[dict], str]:
@@ -183,8 +183,19 @@ def run_rows(h: MacHost) -> tuple[list[dict], str]:
         if not m:
             continue
         cmd, _, last = m["rest"].partition("  | ")
-        rows.append({"id": m["id"], "state": m["state"], "rerunnable": bool(m["r"]), "collected": bool(m["c"]), "age_s": int(m["age"]), "sha": m["sha"],
-                     "cmd": cmd, "last_line": last, "log": f'$HOME/sp2-state/runs/{m["id"]}/log'})
+        rows.append(
+            {
+                "id": m["id"],
+                "state": m["state"],
+                "rerunnable": bool(m["r"]),
+                "collected": bool(m["c"]),
+                "age_s": int(m["age"]),
+                "sha": m["sha"],
+                "cmd": cmd,
+                "last_line": last,
+                "log": f"$HOME/sp2-state/runs/{m['id']}/log",
+            }
+        )
     return rows, ""
 
 
@@ -223,16 +234,44 @@ def collect(machines: list[MacHost]) -> dict:
         jobs = []
         for j in rep["jobs"]:
             state = "paused" if j["paused"] == 1 else "running"
-            jobs.append({"id": f"lane:{h.name}:{j['pid']}", "machine": h.name, "kind": "lane", "state": state, "pid": j["pid"],
-                         "gb": round(j["slots"] / 2, 1), "rss_gb": round(j["rss_kb"] / 1048576, 2),
-                         "unique_gb": round(unique_kb(j) / 1048576, 2), "over_declared": over_declared(j),
-                         "elapsed_s": round(now - j["admitted"]) if j.get("admitted") else None, "cmd": j["cmd"],
-                         "reason": None if j["paused"] == 0 else j["reason"], "stage": None, "last_line": "", "log": None})
+            jobs.append(
+                {
+                    "id": f"lane:{h.name}:{j['pid']}",
+                    "machine": h.name,
+                    "kind": "lane",
+                    "state": state,
+                    "pid": j["pid"],
+                    "gb": round(j["slots"] / 2, 1),
+                    "rss_gb": round(j["rss_kb"] / 1048576, 2),
+                    "unique_gb": round(unique_kb(j) / 1048576, 2),
+                    "over_declared": over_declared(j),
+                    "elapsed_s": round(now - j["admitted"]) if j.get("admitted") else None,
+                    "cmd": j["cmd"],
+                    "reason": None if j["paused"] == 0 else j["reason"],
+                    "stage": None,
+                    "last_line": "",
+                    "log": None,
+                }
+            )
         for q in rep["queue"]:
-            jobs.append({"id": f"lane:{h.name}:{q['pid']}", "machine": h.name, "kind": "lane",
-                         "state": "queued" if q["alive"] == 1 else "orphan", "pid": q["pid"], "gb": round(q["slots"] / 2, 1),
-                         "rss_gb": None, "elapsed_s": q["age_s"], "cmd": "", "reason": f"prio {q['prio']}", "stage": None,
-                         "last_line": "", "log": None, "ticket": q["ticket"]})
+            jobs.append(
+                {
+                    "id": f"lane:{h.name}:{q['pid']}",
+                    "machine": h.name,
+                    "kind": "lane",
+                    "state": "queued" if q["alive"] == 1 else "orphan",
+                    "pid": q["pid"],
+                    "gb": round(q["slots"] / 2, 1),
+                    "rss_gb": None,
+                    "elapsed_s": q["age_s"],
+                    "cmd": "",
+                    "reason": f"prio {q['prio']}",
+                    "stage": None,
+                    "last_line": "",
+                    "log": None,
+                    "ticket": q["ticket"],
+                }
+            )
         stages, e1 = stage_rows(h)
         runs, e2 = run_rows(h)
         if e1:
@@ -242,14 +281,50 @@ def collect(machines: list[MacHost]) -> dict:
         s_logs = last_lines(h, [r.get("log") or "" for r in stages])
         for r, last in zip(stages, s_logs, strict=True):
             cur = r.get("stage", "-/0")
-            jobs.append({"id": r["id"], "machine": h.name, "kind": "stage", "state": r["state"], "pid": r.get("pid"),
-                         "gb": None, "rss_gb": None, "elapsed_s": r.get("elapsed_s"), "cmd": r.get("stage_name", ""),
-                         "reason": None, "stage": cur, "last_line": last, "log": r.get("log")})
+            jobs.append(
+                {
+                    "id": r["id"],
+                    "machine": h.name,
+                    "kind": "stage",
+                    "state": r["state"],
+                    "pid": r.get("pid"),
+                    "gb": None,
+                    "rss_gb": None,
+                    "elapsed_s": r.get("elapsed_s"),
+                    "cmd": r.get("stage_name", ""),
+                    "reason": None,
+                    "stage": cur,
+                    "last_line": last,
+                    "log": r.get("log"),
+                }
+            )
         for r in runs:
-            jobs.append({"id": r["id"], "machine": h.name, "kind": "run", "state": r["state"], "pid": None, "gb": None,
-                         "rss_gb": None, "elapsed_s": r["age_s"], "cmd": r["cmd"], "reason": None, "stage": None,
-                         "last_line": r["last_line"], "log": r["log"], "rerunnable": r["rerunnable"]})
-        out[h.name] = {"reachable": True, "machine": rep["machine"] or h.name, "mem": rep["mem"], "slots": rep["slots"],
-                       "queue": [dict(q) for q in rep["queue"]], "jobs": jobs, "errors": errors,
-                       "jobs_unreadable": rep["jobs_unreadable"]}
+            jobs.append(
+                {
+                    "id": r["id"],
+                    "machine": h.name,
+                    "kind": "run",
+                    "state": r["state"],
+                    "pid": None,
+                    "gb": None,
+                    "rss_gb": None,
+                    "elapsed_s": r["age_s"],
+                    "cmd": r["cmd"],
+                    "reason": None,
+                    "stage": None,
+                    "last_line": r["last_line"],
+                    "log": r["log"],
+                    "rerunnable": r["rerunnable"],
+                }
+            )
+        out[h.name] = {
+            "reachable": True,
+            "machine": rep["machine"] or h.name,
+            "mem": rep["mem"],
+            "slots": rep["slots"],
+            "queue": [dict(q) for q in rep["queue"]],
+            "jobs": jobs,
+            "errors": errors,
+            "jobs_unreadable": rep["jobs_unreadable"],
+        }
     return out

@@ -26,7 +26,9 @@ def test_a_contact_reports_how_deep_it_is():
         seen = [_contacts(sp, z) for z in (z0 - 0.2, z0 - 1.1, z0 - 2.6)]
     finally:
         sp.close()
-    assert seen[0].keys() == seen[1].keys() == seen[2].keys() and len(seen[0]) == 2 * len(load_scene().rig["legs"])  # two crank_yoke × rod end_plate pairs per leg
+    assert seen[0].keys() == seen[1].keys() == seen[2].keys() and len(seen[0]) == 2 * len(
+        load_scene().rig["legs"]
+    )  # two crank_yoke × rod end_plate pairs per leg
     for k in seen[0]:
         # derived margins: depth 0.2 mm past contact stays within its 0.2 mm probe offset (measured at the 108.6 mm build, z0 −30.22:
         # −0.0082, −0.2131, −0.5552 on all 12 pairs alike, slope ≈0.23 mm/mm);

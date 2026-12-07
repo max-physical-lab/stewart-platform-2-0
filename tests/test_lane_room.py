@@ -27,7 +27,12 @@ def room(e: dict, n: int = 2, gb: str = "0.5") -> dict[str, float]:
 
 
 def job(tmp: Path, e: dict, n: int = 1, gb: str = "0.25") -> subprocess.Popen[str]:
-    p = subprocess.Popen(["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"], env=e, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen(
+        ["sh", str(LANE), "-m", gb, str(n), "sh", "-c", f"touch {tmp}/up{n}; while [ ! -e {tmp}/go ]; do sleep 0.05; done"],
+        env=e,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
     path_appears(tmp / f"up{n}", 20)
     return p
 
@@ -98,14 +103,18 @@ def fake_top(tmp: Path, rows: str) -> dict:
 
 
 def test_plat_footprint_reads_tops_mem_column_in_kb(tmp_path):
-    e = env(tmp_path) | fake_top(tmp_path, "Processes: 3 total\nDisks: 1/2G read\n\nPID    MEM\n10     2752K\n11     1451M\n12     1.5G+\n13     0B\n14     512K-\n")
+    e = env(tmp_path) | fake_top(
+        tmp_path, "Processes: 3 total\nDisks: 1/2G read\n\nPID    MEM\n10     2752K\n11     1451M\n12     1.5G+\n13     0B\n14     512K-\n"
+    )
     out = subprocess.run(["sh", "-c", f". {PLAT}; plat_footprint"], env=e, capture_output=True, text=True).stdout.split("\n")
     assert out[:5] == ["10 2752", "11 1485824", "12 1572864", "13 0", "14 512"], out
 
 
 def test_the_lane_reads_the_footprint_once_for_all_its_scans_within_the_ttl(tmp_path):
     """macOS path with a fake top: the job's footprint (2.9 GB, its RSS tiny) is charged; several readings within SP2_LANE_FOOT_TTL_S cost one top."""
-    e = env(tmp_path, SP2_LANE_WATCH_TICK="600", SP2_LANE_FOOT_TTL_S="600") | fake_top(tmp_path, "PID    MEM\n")  # (the watchdog and the guard read at their start, then rest)
+    e = env(tmp_path, SP2_LANE_WATCH_TICK="600", SP2_LANE_FOOT_TTL_S="600") | fake_top(
+        tmp_path, "PID    MEM\n"
+    )  # (the watchdog and the guard read at their start, then rest)
     a = job(tmp_path, e)
     path_appears(tmp_path / "lane" / "memguard.log", 10)
     time.sleep(1)

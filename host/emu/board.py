@@ -92,7 +92,9 @@ def build(
         raise ValueError(f"plant {plant!r}: mujoco or crude")
     land = p.cranks()
     err = zero_error(abs0)
-    calib = Calib(IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True)))  # (zero: crank = q + zero)
+    calib = Calib(
+        IDENTITY.legmap, IDENTITY.sign, tuple(int(k) for k in homing_turns(abs0, land)), tuple(float(z - e) for z, e in zip(enc0, err, strict=True))
+    )  # (zero: crank = q + zero)
     kw = {"fifo": fifo, "lib": lib}
     app = A.AppC(p.t, 0, fw_id=FW_ID, hardened=True, **kw)  # (no calibration: the boot waits for the host's CONFIG)
     world = SettingsWorld(

@@ -149,7 +149,9 @@ def svg(target: Target, check: bool = False) -> str:
     extra = ""
     if check:
         extra = (
-            f'<g fill="none" stroke="#d33" stroke-width="0.15"><path d="{outline_path()}"/>' + "".join(f'<circle cx="{x:.4f}" cy="{y:.4f}" r="{HOLE_D / 2}"/>' for x, y in HOLES) + "</g>"
+            f'<g fill="none" stroke="#d33" stroke-width="0.15"><path d="{outline_path()}"/>'
+            + "".join(f'<circle cx="{x:.4f}" cy="{y:.4f}" r="{HOLE_D / 2}"/>' for x, y in HOLES)
+            + "</g>"
             '<g stroke="#08f" stroke-width="0.15"><path d="M -135 0 H 135 M 0 -135 V 135"/></g>'
         )
     return (
@@ -206,7 +208,9 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
     ax.set_xlim(W / 2 - W / 2 / k, W / 2 + W / 2 / k)
     ax.set_ylim(H / 2 + H / 2 / k, H / 2 - H / 2 / k)  # y down, as the artwork's frame
     ax.set_axis_off()
-    ax.add_collection(PatchCollection([Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)], facecolor="black", edgecolor="none", linewidth=0, antialiased=False))
+    ax.add_collection(
+        PatchCollection([Rectangle((cx + x, cy + y), w, h) for x, y, w, h in ink(target)], facecolor="black", edgecolor="none", linewidth=0, antialiased=False)
+    )
     grey = {"color": "#888888", "lw": 0.3}
     phi = np.degrees(np.arccos(FLAT_D / PLATE_R))
     pts = []
@@ -225,7 +229,13 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
     ax.plot([cx - 50, cx + 50], [H - 30, H - 30], color="black", lw=0.8)
     for x in (cx - 50, cx + 50):
         ax.plot([x, x], [H - 33, H - 27], color="black", lw=0.8)
-    ax.text(cx, H - 23, "PRINT AT 100 % / ACTUAL SIZE (no fit-to-page). Measure the bar: it must be 100.0 mm. Then set the board's square to 15 mm x (measured / 100).", ha="center", fontsize=6)
+    ax.text(
+        cx,
+        H - 23,
+        "PRINT AT 100 % / ACTUAL SIZE (no fit-to-page). Measure the bar: it must be 100.0 mm. Then set the board's square to 15 mm x (measured / 100).",
+        ha="center",
+        fontsize=6,
+    )
     ax.text(
         cx,
         H - 16,
@@ -234,9 +244,19 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
         fontsize=6,
     )
     if printer_scale != 1.0:
-        ax.text(cx, H - 9, f"Drawn {1 / printer_scale:.4f}x for a printer that prints at {printer_scale * 100:g} %: measure the bar, it must still read 100.0 mm.", ha="center", fontsize=6)
+        ax.text(
+            cx,
+            H - 9,
+            f"Drawn {1 / printer_scale:.4f}x for a printer that prints at {printer_scale * 100:g} %: measure the bar, it must still read 100.0 mm.",
+            ha="center",
+            fontsize=6,
+        )
     ax.text(
-        cx, 14, f"Calibration plate: ChArUco {target.squares[0]}x{target.squares[1]}, square {target.square:g} mm, marker {target.marker:.2f} mm, 4x4_250 (vision/plate.py)", ha="center", fontsize=8
+        cx,
+        14,
+        f"Calibration plate: ChArUco {target.squares[0]}x{target.squares[1]}, square {target.square:g} mm, marker {target.marker:.2f} mm, 4x4_250 (vision/plate.py)",
+        ha="center",
+        fontsize=8,
     )
     ax.annotate("", xy=(24, 36), xytext=(8, 36), arrowprops={"arrowstyle": "->", "lw": 0.6})
     ax.annotate("", xy=(8, 52), xytext=(8, 36), arrowprops={"arrowstyle": "->", "lw": 0.6})
@@ -249,7 +269,12 @@ def a3_pdf(target: Target, path: Path, printer_scale: float = 1.0) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="Write the calibration plate's artwork (vision/plate.py).")
     ap.add_argument("-o", "--out", type=Path, default=paths.board_dir())
-    ap.add_argument("--printer-scale", type=float, default=1.0, help="what the printer does to the page (0.975: it prints at 97.5 %%); the sheet is drawn 1/this larger to cancel it")
+    ap.add_argument(
+        "--printer-scale",
+        type=float,
+        default=1.0,
+        help="what the printer does to the page (0.975: it prints at 97.5 %%); the sheet is drawn 1/this larger to cancel it",
+    )
     a = ap.parse_args()
     t = plate_target()
     a.out.mkdir(parents=True, exist_ok=True)

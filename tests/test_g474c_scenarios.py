@@ -110,15 +110,29 @@ def test_cold_boot_and_enable_and_the_locked_stream(golden):
 
 @pytest.mark.parametrize("seed", [5, 9])
 def test_estop_resume_and_release(seed, golden):
-    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"),
-                                    (1.6, "power", "stop"), (1.8, "power", "release")], 2.4, seed=seed)
+    _, answers, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "power", "enable"), (1.6, "power", "stop"), (1.8, "power", "release")],
+        2.4,
+        seed=seed,
+    )
     assert {"on", "stopped", "off"} <= seen and answers == [""] * 5
     golden(f"estop_{seed}", digest)
 
 
 def test_a_stall_trip_and_its_clear(golden):
-    _, _, seen, digest = run([(0.2, "power", "enable"), (0.44, "amp", 0.3), (0.45, "stream", 1), (0.9, "block", 0, 1), (1.8, "stream", 0),
-                              (1.9, "block", 0, 0), (2.0, "power", "clear"), (4.0, "power", "release")], 4.4)
+    _, _, seen, digest = run(
+        [
+            (0.2, "power", "enable"),
+            (0.44, "amp", 0.3),
+            (0.45, "stream", 1),
+            (0.9, "block", 0, 1),
+            (1.8, "stream", 0),
+            (1.9, "block", 0, 0),
+            (2.0, "power", "clear"),
+            (4.0, "power", "release"),
+        ],
+        4.4,
+    )
     assert {"fault", "clearing"} <= seen and any("stall trip" in f for f in seen)
     golden("stall_clear", digest)
 
@@ -149,16 +163,37 @@ def test_a_mute_drive_faults_and_its_leg_needs_a_confirmed_release(golden):
 def test_a_short_blip_that_restarts_a_drive_while_off_is_a_fault(golden):
     """After the platform moved and was released, a drive's supply is cut for 0.25 s and it comes back with its 0x31 at 0: the core
     sees the jump of q on the first reply after the give-ups (fw_turn.c) and faults, forgetting that leg's angle (SD9)."""
-    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.2, "stream", 0), (1.3, "power", "release"),
-                           (2.5, "mute", 2), (2.55, "restart", 2), (2.75, "unmute", 2)], 3.2)
+    w, _, _, digest = run(
+        [
+            (0.2, "power", "enable"),
+            (0.45, "stream", 1),
+            (1.2, "stream", 0),
+            (1.3, "power", "release"),
+            (2.5, "mute", 2),
+            (2.55, "restart", 2),
+            (2.75, "unmute", 2),
+        ],
+        3.2,
+    )
     assert w.snap()["state"] == "fault" and "leg 2: its drive restarted" in w.snap()["fault"]
     golden("restart_blip", digest)
 
 
 def test_commands_out_of_turn_are_refused(golden):
-    _, answers, seen, digest = run([(0.05, "power", "enable"), (0.06, "power", "clear"), (0.2, "power", "clear"), (0.21, "power", "stop"),
-                                    (0.22, "power", "enable"), (0.45, "power", "enable"), (0.46, "power", "release"),
-                                    (0.5, "power", "release"), (0.8, "power", "enable")], 1.2)
+    _, answers, seen, digest = run(
+        [
+            (0.05, "power", "enable"),
+            (0.06, "power", "clear"),
+            (0.2, "power", "clear"),
+            (0.21, "power", "stop"),
+            (0.22, "power", "enable"),
+            (0.45, "power", "enable"),
+            (0.46, "power", "release"),
+            (0.5, "power", "release"),
+            (0.8, "power", "enable"),
+        ],
+        1.2,
+    )
     assert {"booting", "off", "enabling", "on"} <= seen and any(answers) and not all(answers)
     golden("out_of_turn", digest)
 
@@ -172,8 +207,9 @@ def test_a_boot_with_a_mute_drive_fails(golden):
 def test_a_drive_that_loses_its_enable_is_a_fault(golden):
     """ON: a fault, and the core forgets that leg's angle (fw_reads.c disabled: its 0x31 restarted): its first Release is refused
     until a second one confirms (SD9)."""
-    _, answers, seen, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release"),
-                                    (1.9, "power", "release")], 2.2)
+    _, answers, seen, digest = run(
+        [(0.2, "power", "enable"), (0.45, "stream", 1), (0.9, "disable", 4), (1.8, "power", "release"), (1.9, "power", "release")], 2.2
+    )
     assert any("disabled (0x3A = 0)" in f for f in seen)
     c1, c2 = answers[-2:]
     assert "unknown height (no crank angle, qok 0)" in c1 and c2 == "", (c1, c2)
@@ -198,7 +234,6 @@ def test_other_clocks_other_calibrations_the_same_stream(seed, golden):
 @pytest.mark.parametrize("pattern", [(3, 1), (4, 2), (8, 7), (2, 1)])
 def test_the_other_patterns(pattern, golden):
     """The three drives of a bus under the patterns that share it differently (staggered starts, the reads of every gap staggered)."""
-    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")], 2.2,
-                          pattern=pattern)
+    w, _, _, digest = run([(0.2, "power", "enable"), (0.45, "stream", 1), (1.8, "stream", 0), (1.9, "power", "release")], 2.2, pattern=pattern)
     assert len([e for e in w.log if e[2] == "f5"]) > 1500
     golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)

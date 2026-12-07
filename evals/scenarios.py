@@ -175,10 +175,18 @@ def main() -> None:
                 "case": case,
                 **m,
                 "target": list(ControlSpec().target),
-                "trace": {"t": log["t"][::2].tolist(), "pos": log["pos"][::2].tolist(), "est": log["est_pos"][::2].tolist(), "tilt": log["cmd"][::2, 3:5].tolist(), "gap": log["gap"][::2].tolist()},
+                "trace": {
+                    "t": log["t"][::2].tolist(),
+                    "pos": log["pos"][::2].tolist(),
+                    "est": log["est_pos"][::2].tolist(),
+                    "tilt": log["cmd"][::2, 3:5].tolist(),
+                    "gap": log["gap"][::2].tolist(),
+                },
             }
             s = "never" if m["settle"] is None else f"{m['settle']:.2f} s"
-            print(f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}")
+            print(
+                f"{ball:9}{name:7} settle {s:>7}  max r {m['max_r']:5.1f} mm  final {m['final_rms']:.2f} mm  tilt ≤ {m['peak_tilt']:4.1f}°  hop {m['hop']:.2f} mm{'  LOST' if m['lost'] else ''}"
+            )
     (args.out / "scenarios.json").write_text(json.dumps(res))
     from evals.plots import scenario_figure  # lazy: defers matplotlib
 

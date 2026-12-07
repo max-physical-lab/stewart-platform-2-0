@@ -91,7 +91,14 @@ def _live(monkeypatch, frames, worker):
         log=SimpleNamespace(add=lambda *a, **k: None),
     )
     ref = {}
-    live = SimpleNamespace(session=s, completed=0.0, admitted_epoch=lambda: 0, planning=None, check_stop=lambda e: None, drive=lambda *a, **k: ref.setdefault("driven", []).append(a))
+    live = SimpleNamespace(
+        session=s,
+        completed=0.0,
+        admitted_epoch=lambda: 0,
+        planning=None,
+        check_stop=lambda e: None,
+        drive=lambda *a, **k: ref.setdefault("driven", []).append(a),
+    )
     ref["live"] = live
     from tests.livestub import stops_for  # lazy: the Stop admission for the stub (RealLive.stops)
 
@@ -414,7 +421,11 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     """Nothing driving, a certification under way: the Stop cancels the Watch and returns (no refusal, no hold to make)."""
     watch = certify.Watch({"kind": "balance", "name": "balance", "mode": "balance"})
     holds: list = []
-    live = SimpleNamespace(planning=watch, session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())), hold=lambda *a, **k: holds.append(a))
+    live = SimpleNamespace(
+        planning=watch,
+        session=SimpleNamespace(host=SimpleNamespace(mode=realscripts.Hold()), runner=SimpleNamespace(lock=threading.RLock())),
+        hold=lambda *a, **k: holds.append(a),
+    )
     realscripts.stop(live)
     assert watch.stopped, "the certification was not cancelled"
     assert holds == [], "a Stop with nothing driving held nothing"

@@ -45,7 +45,7 @@ TARGETS = ("px_rod0", "px_rod_yoke_a0", "px_motor_block0", "px_top_plate")
 
 def spring(v: float, w: float, zeta: float) -> dict:
     """The no-pull spring-damper's bounce from v m/s: e, the contact (gap < 0) time s, the depth m."""
-    wd = w * math.sqrt(1 - zeta ** 2)
+    wd = w * math.sqrt(1 - zeta**2)
     t = np.linspace(0, 2 * math.pi / wd, 200001)
     x = v / wd * np.exp(-zeta * w * t) * np.sin(wd * t)
     xd = v * np.exp(-zeta * w * t) * (np.cos(wd * t) - zeta * w / wd * np.sin(wd * t))
@@ -71,6 +71,7 @@ def _crossings(t: np.ndarray, gap: np.ndarray, vz: np.ndarray) -> tuple[float, f
     def at(i: int):  # linear between steps i-1, i where gap crosses 0
         w = gap[i - 1] / (gap[i - 1] - gap[i])
         return t[i - 1] + w * (t[i] - t[i - 1]), vz[i - 1] + w * (vz[i] - vz[i - 1])
+
     (t_on, v_in), (t_off, v_out) = at(on), at(off)
     return t_on, t_off, v_in, v_out, float(-gap[on:off].min())
 
@@ -94,9 +95,17 @@ def face(name: str, v: float) -> dict:
     c = _crossings(t, r[:, 0], r[:, 1])
     w, z = omega(-c[2], CONTACT_W, damping_ratio(b.restitution), b.tau, b.tau_v), damping_ratio(b.restitution)
     ideal = spring(float(-c[2]), w, z)
-    return {"v": v, "v_in": -c[2], "e": -c[3] / c[2], "time_ms": (c[1] - c[0]) * 1e3, "depth_mm": c[4] / MM,
-            "w": w, "spring": {"e": ideal["e"], "time_ms": ideal["time"] * 1e3, "depth_mm": ideal["depth"] / MM},
-            "nominal": {"e": b.restitution, "hertz_ms": hertz(b, float(-c[2])) * 1e3}, "us_per_step": us}
+    return {
+        "v": v,
+        "v_in": -c[2],
+        "e": -c[3] / c[2],
+        "time_ms": (c[1] - c[0]) * 1e3,
+        "depth_mm": c[4] / MM,
+        "w": w,
+        "spring": {"e": ideal["e"], "time_ms": ideal["time"] * 1e3, "depth_mm": ideal["depth"] / MM},
+        "nominal": {"e": b.restitution, "hertz_ms": hertz(b, float(-c[2])) * 1e3},
+        "us_per_step": us,
+    }
 
 
 def plate(name: str, v: float) -> dict:
@@ -104,12 +113,19 @@ def plate(name: str, v: float) -> dict:
     p = Plant(name)
     p.place_ball((0, 0), 30.0, (0, 0, -v / MM))
     steps = int((0.03 / v + 0.015) / p._dt)
-    t, r, us = _trace(p, steps, lambda p: (*(lambda s: (s["pos"][2] * MM, s["vel"][2] * MM))(p.ball_state()),
-                                           p.pose()[2], p.take_load().max()))
+    t, r, us = _trace(p, steps, lambda p: (*(lambda s: (s["pos"][2] * MM, s["vel"][2] * MM))(p.ball_state()), p.pose()[2], p.take_load().max()))
     c = _crossings(t, r[:, 0], r[:, 1])
-    return {"v": v, "v_in": -c[2], "e": -c[3] / c[2], "time_ms": (c[1] - c[0]) * 1e3, "depth_mm": c[4] / MM,
-            "plate_dz_mm": float(np.abs(r[:, 2]).max()), "load": float(r[:, 3].max()),
-            "above": bool(r[:, 0].min() > -BALLS[name].radius), "us_per_step": us}
+    return {
+        "v": v,
+        "v_in": -c[2],
+        "e": -c[3] / c[2],
+        "time_ms": (c[1] - c[0]) * 1e3,
+        "depth_mm": c[4] / MM,
+        "plate_dz_mm": float(np.abs(r[:, 2]).max()),
+        "load": float(r[:, 3].max()),
+        "above": bool(r[:, 0].min() > -BALLS[name].radius),
+        "us_per_step": us,
+    }
 
 
 def _first(p, steps: int) -> tuple[str | None, float, np.ndarray]:
@@ -119,14 +135,14 @@ def _first(p, steps: int) -> tuple[str | None, float, np.ndarray]:
     first, deepest = None, 0.0
     for _ in range(steps):
         p.step()
-        pair, dist = d.contact.geom[:d.ncon], d.contact.dist[:d.ncon]
+        pair, dist = d.contact.geom[: d.ncon], d.contact.dist[: d.ncon]
         mine = np.flatnonzero((pair == k).any(1) & (dist < 0))
         if len(mine):
             first = first or m.geom(int(pair[mine[0]][pair[mine[0]] != k][0])).name
             deepest = max(deepest, float(-dist[mine].min()))
         elif first:
             break
-    return first, deepest, d.qvel[p._drag.dof:p._drag.dof + 3].copy()
+    return first, deepest, d.qvel[p._drag.dof : p._drag.dof + 3].copy()
 
 
 def _clear(name: str, v: float) -> np.ndarray:
@@ -158,8 +174,7 @@ def part(name: str, target: str, v: float) -> dict:
     first, deepest, v1 = _first(p, int((0.25 / v + 0.01) / p._dt))
     v0 = vel
     n = v0 / np.linalg.norm(v0)
-    return {"target": target, "v": v, "first": first, "depth_mm": deepest / MM,
-            "v_normal_out": float(-(v1 @ n)), "bounced": bool(v1 @ n < 0)}
+    return {"target": target, "v": v, "first": first, "depth_mm": deepest / MM, "v_normal_out": float(-(v1 @ n)), "bounced": bool(v1 @ n < 0)}
 
 
 def main() -> None:
@@ -176,15 +191,15 @@ def main() -> None:
         print("  rigid face   v_in  e (spring, nominal)   time ms (spring, Hertz)   depth mm (spring)")
         for r in res["face"][name]:
             s, h = r["spring"], r["nominal"]
-            print(f"  {r['v_in']:10.2f}  {r['e']:.3f} ({s['e']:.3f}, {h['e']:.2f})   {r['time_ms']:.3f} "
-                  f"({s['time_ms']:.3f}, {h['hertz_ms']:.3f})   {r['depth_mm']:.2f} ({s['depth_mm']:.2f})")
+            print(
+                f"  {r['v_in']:10.2f}  {r['e']:.3f} ({s['e']:.3f}, {h['e']:.2f})   {r['time_ms']:.3f} "
+                f"({s['time_ms']:.3f}, {h['hertz_ms']:.3f})   {r['depth_mm']:.2f} ({s['depth_mm']:.2f})"
+            )
         print("  plate        v_in  e     time ms  depth mm  plate dz mm  load  above")
         for r in res["plate"][name]:
-            print(f"  {r['v_in']:10.2f}  {r['e']:.3f}  {r['time_ms']:.3f}  {r['depth_mm']:.2f}  "
-                  f"{r['plate_dz_mm']:.2f}  {r['load']:.2f}  {r['above']}")
+            print(f"  {r['v_in']:10.2f}  {r['e']:.3f}  {r['time_ms']:.3f}  {r['depth_mm']:.2f}  {r['plate_dz_mm']:.2f}  {r['load']:.2f}  {r['above']}")
         for r in res["parts"][name]:
-            print(f"  {r['target']:<16} {r['v']:5.1f} m/s: first {r['first']}, {r['depth_mm']:.2f} mm deep, "
-                  f"leaves at {r['v_normal_out']:.2f} m/s")
+            print(f"  {r['target']:<16} {r['v']:5.1f} m/s: first {r['first']}, {r['depth_mm']:.2f} mm deep, leaves at {r['v_normal_out']:.2f} m/s")
         for k in ("face", "plate"):
             print(f"  {k}: {max(r['us_per_step'] for r in res[k][name]):.0f} µs per plant step at most (impacts)")
     (a.out / "impact.json").write_text(json.dumps(res, indent=1))

@@ -30,7 +30,7 @@ class Lens:
     def of(intr: Intrinsics) -> Lens:
         d = np.zeros(5)
         k = np.asarray(intr.dist, float).ravel()[:5]
-        d[:len(k)] = k
+        d[: len(k)] = k
         return Lens(np.array(intr.K, float), d)  # (copies: the store's arrays are not shared)
 
     def corrected(self, d) -> Lens:

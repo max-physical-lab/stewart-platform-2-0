@@ -70,4 +70,6 @@ def test_balance_is_refused_while_the_camera_is_down(cam):
     live = SimpleNamespace(spec=machsel.parse("emu"), session=cam, rig_kind="platform", stage_max=None)
     with pytest.raises(ValueError, match="camera"):
         realmodes.start(live, None, {"type": "mode", "mode": "balance", "secs": 1.0})
-    assert cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None  # the link answers: the session is alive (braked at connect: stopped)
+    assert (
+        cam.status().state in ("off", "on", "stopped") and cam.report()["failed"] is None
+    )  # the link answers: the session is alive (braked at connect: stopped)

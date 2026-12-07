@@ -59,12 +59,12 @@ def base(axes, e, rho, own=False, arm=0.0):
     """Half-widths (mm, deg) of a base cell on these axes: the measure of its half-diagonal is the largest
     ball (e·2^LADDER, less e when own), shared between the position axes and the angle axes as their counts
     (arm: |c| of the pivot frame, the angles' extra weight)."""
-    r = e * 2 ** LADDER - (e if own else 0.0)
+    r = e * 2**LADDER - (e if own else 0.0)
     npos = sum(AXES.index(a) < 3 for a in axes)
     nang = len(axes) - npos
     hp = r * npos / len(axes) / math.sqrt(npos) if npos else 0.0
     ha = math.degrees(r * nang / len(axes) / ((rho + arm) * nang)) if nang else 0.0
-    return np.array([hp if AXES.index(a) < 3 else ha for a in axes]) / COVER ** 2
+    return np.array([hp if AXES.index(a) < 3 else ha for a in axes]) / COVER**2
 
 
 def need(h, axes, rho, arm=0.0) -> float:
@@ -81,7 +81,7 @@ class Nodes:
         self.L, self.home, self.P = ladder(sp), np.asarray(home, float), sp.platform()
         self.c = frame(self.home, pivot)
         self.idx = [AXES.index(a) for a in axes]
-        self.step = 2 * half / 2 ** DEPTH  # one key unit (mm, deg)
+        self.step = 2 * half / 2**DEPTH  # one key unit (mm, deg)
         self.least = 1 if own else 0
         if sp.check(self.P, self.home, FAST)["stop"]:
             raise ValueError("certify_box: home is not on the fast wall")
@@ -134,12 +134,12 @@ def corners(k0, size) -> list:
 def enough(levels, h, axes, e, rho, own, arm=0.0) -> bool:
     """Whether corners at these ladder levels cover a cell of half-widths h (mm, deg)."""
     r = need(h, axes, rho, arm) * COVER + (e if own else 0.0)
-    return min(e * 2 ** v if v >= 0 else 0.0 for v in levels) >= r
+    return min(e * 2**v if v >= 0 else 0.0 for v in levels) >= r
 
 
 def close(nodes: Nodes, lo, axes, e, rho, own, arm=0.0) -> tuple[bool, int, object]:
     """Whether the base cell at integer corner lo (base units) closes -> (closed, cells, the failing key)."""
-    one = 2 ** DEPTH
+    one = 2**DEPTH
     todo, cells = [(tuple(int(v) * one for v in lo), (one,) * len(lo))], 0
     while todo:
         k0, size = todo.pop()
@@ -152,8 +152,7 @@ def close(nodes: Nodes, lo, axes, e, rho, own, arm=0.0) -> tuple[bool, int, obje
         bad = [c for c, v in zip(cs, levels, strict=True) if v < nodes.least]
         if bad:
             return False, cells, bad[0]
-        terms = [h[i] * (1.0 if AXES.index(a) < 3 else (rho + arm) * math.pi / 180) if size[i] > 1 else -1.0
-                 for i, a in enumerate(axes)]
+        terms = [h[i] * (1.0 if AXES.index(a) < 3 else (rho + arm) * math.pi / 180) if size[i] > 1 else -1.0 for i, a in enumerate(axes)]
         s = int(np.argmax(terms))
         if terms[s] < 0:
             return False, cells, None
@@ -234,10 +233,18 @@ def certify_box(sp, home, axes=AXES[:5], limit=LIMIT, own=True, run=None, pivot=
             else:
                 lo[i] -= 1
     inward = lambda v: math.copysign(math.floor(abs(v) * 1e4) / 1e4, v)  # rounded into the box
-    return {"axes": list(axes), "lo": [inward(lo[i] * 2 * half[i]) for i in range(n)],
-            "hi": [inward(hi[i] * 2 * half[i]) for i in range(n)], "faces": faces,
-            "base": [float(v) for v in half], "own": own, "frame": "pose" if c is None else "pivot",
-            "pivot": None if c is None else [float(v) for v in c], "nodes": run.checks(), "cells": cells}
+    return {
+        "axes": list(axes),
+        "lo": [inward(lo[i] * 2 * half[i]) for i in range(n)],
+        "hi": [inward(hi[i] * 2 * half[i]) for i in range(n)],
+        "faces": faces,
+        "base": [float(v) for v in half],
+        "own": own,
+        "frame": "pose" if c is None else "pivot",
+        "pivot": None if c is None else [float(v) for v in c],
+        "nodes": run.checks(),
+        "cells": cells,
+    }
 
 
 def _why(nodes: Nodes, key) -> str:

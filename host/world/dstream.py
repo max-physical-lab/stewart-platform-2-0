@@ -34,6 +34,7 @@ def ball(self, ev: dict) -> float | None:
     hold = ev.get("hold") if ev["shape"] == "push" else None
     return None if hold is None else p.t + hold
 
+
 def stream(self, eid, vec, end=False) -> None:
     """The level of streamed event `eid` (None: the newest live stream) now: `vec` [x, y, z] in the event's unit,
     held to its cap (Disturber.stream_cap); refused if it is not a live stream. `end`: it ends then (a stream that ended by itself, TTL, is
@@ -60,7 +61,7 @@ def stream(self, eid, vec, end=False) -> None:
         p.push[:] = v
     else:
         row = np.zeros(9)
-        row[{"force": 0, "torque": 3, "base": 6}[e["on"]]:][:3] = v
+        row[{"force": 0, "torque": 3, "base": 6}[e["on"]] :][:3] = v
         p.ext.set_row(e["slot"], row)
     if n > 1e-12:
         u = (v / n).tolist()
@@ -70,11 +71,11 @@ def stream(self, eid, vec, end=False) -> None:
     if end:
         self.stop(e["id"])
 
+
 def expire(self, p) -> None:
     """Streams the page stopped feeding, and bounded ball forces whose time is up, end."""
     for e in self.events:
-        if self.running(e) and e.get("on") == "ball" and e.get("hold_force") \
-                and e["t1"] is not None and p.t >= e["t1"]:
+        if self.running(e) and e.get("on") == "ball" and e.get("hold_force") and e["t1"] is not None and p.t >= e["t1"]:
             self.stop(e["id"])
         elif self.running(e) and e.get("shape") == "stream" and p.t - e["pulse"] > TTL:
             self.stop(e["id"])
@@ -88,7 +89,7 @@ def now(p, e: dict) -> float | None:
     if row is None:
         return None
     col, v = {"force": (0, e.get("dir")), "torque": (3, e.get("axis")), "base": (6, e.get("dir"))}[e["on"]]
-    return round(float(np.dot(row[col:col + 3], v if v is not None else (0.0, 0.0, 0.0))), 5)
+    return round(float(np.dot(row[col : col + 3], v if v is not None else (0.0, 0.0, 0.0))), 5)
 
 
 def stream_cap(self, on: str) -> float:

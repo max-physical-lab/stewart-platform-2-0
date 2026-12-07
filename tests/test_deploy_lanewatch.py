@@ -101,4 +101,3 @@ def test_uninstall_lanewatch_restores_the_lane_jobs_it_leaves_demoted(tmp_path):
         assert not (tmp_path / "Library/LaunchAgents/com.stewart2.lanewatch.plist").exists()
     finally:
         job.kill()
-

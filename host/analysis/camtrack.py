@@ -158,7 +158,15 @@ def motion(work, store_path: str, geom, row: dict, off: float, tau0: float, ever
             kept.append(k)
             rms.append(j["rms_px"])
     doc = compare(t_recv[kept], np.array(theta).reshape(-1, 6), read_at) if len(kept) else {"tau_hub": None}
-    return {"i": row["i"], "script": row["script"], "params": row["params"], "frames_seen": len(obs), "frames_judged": len(kept), "rms_px": float(np.median(rms)) if rms else None, **doc}
+    return {
+        "i": row["i"],
+        "script": row["script"],
+        "params": row["params"],
+        "frames_seen": len(obs),
+        "frames_judged": len(kept),
+        "rms_px": float(np.median(rms)) if rms else None,
+        **doc,
+    }
 
 
 def analyse(d: Path, every: int = 1) -> dict:

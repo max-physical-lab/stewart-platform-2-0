@@ -32,8 +32,7 @@ class Reads:
     _rd_of = None  # (d.qpos, d.qvel, lag) it was made from
     _ballids: tuple | None = None  # the ball's and plate's addresses (`_ball_ids`), looked up on first use
 
-    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, mr: Macro, plate: int, center: np.ndarray, plate_top: float,
-                 ball: Ball | None):
+    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, mr: Macro, plate: int, center: np.ndarray, plate_top: float, ball: Ball | None):
         """m, d: Plant's, shared (read only here). mr: its macro (plant/macro.py: d is `lag` s behind the clock within one).
         plate: the plate body's id. center: mm, the platform center in the plate frame's pose zero. plate_top: mm above the
         plate body origin. ball: the ball (None: no ball, ball_state raises)."""
@@ -104,8 +103,8 @@ class Reads:
             raise ValueError("this plant has no ball")  # unreachable: _ball_ids raised
         rd = self.view()  # its own arrays untouched
         R, x = rd.xmat[pb].reshape(3, 3).copy(), rd.xpos[pb].copy()  # plate_frame()
-        p = rd.qpos[qa:qa + 3]  # d's, or carried to now within a macro (plant/macro.py)
-        v = rd.qvel[da:da + 3]
+        p = rd.qpos[qa : qa + 3]  # d's, or carried to now within a macro (plant/macro.py)
+        v = rd.qvel[da : da + 3]
         local = R.T @ (p - x) / MM
         local[2] -= self.plate_top + ball.radius / MM
         # the plate's motion at its frame origin xpos (XBODY; BODY is at the center of mass)
@@ -114,6 +113,5 @@ class Reads:
         (a0, a1, a2), (b0, b1, b2) = vp[:3].tolist(), (p - x).tolist()
         w_plate, v_plate = vp[:3], vp[3:] + np.array([a1 * b2 - a2 * b1, a2 * b0 - a0 * b2, a0 * b1 - a1 * b0])
         # a free joint's angular velocity is in the ball's own (rotating) frame
-        w_ball = rd.xmat[bb].reshape(3, 3) @ rd.qvel[da + 3:da + 6]
-        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate),
-                "world": p / MM, "world_vel": v / MM}
+        w_ball = rd.xmat[bb].reshape(3, 3) @ rd.qvel[da + 3 : da + 6]
+        return {"pos": local, "vel": R.T @ (v - v_plate) / MM, "spin": R.T @ (w_ball - w_plate), "world": p / MM, "world_vel": v / MM}

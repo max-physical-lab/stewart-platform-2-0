@@ -28,9 +28,15 @@ def tw(joint_limits_json):
     scene = load_scene()
     C = Collider(scene)
     limits = Limits(joint_limits_json, scene.rig, scene.catalog)
-    return {"scene": scene, "rig": scene.rig, "C": C, "limits": limits, "space": Space(scene.rig, C, limits),
-            "machine": Space(scene.rig, C, limits, err=ERR),
-            "center": np.asarray(scene.rig["platform"]["center"], float)}
+    return {
+        "scene": scene,
+        "rig": scene.rig,
+        "C": C,
+        "limits": limits,
+        "space": Space(scene.rig, C, limits),
+        "machine": Space(scene.rig, C, limits, err=ERR),
+        "center": np.asarray(scene.rig["platform"]["center"], float),
+    }
 
 
 def in_ball(rng, pose, center):
@@ -56,8 +62,7 @@ def bound(D, i, k, base):
     k's, or both carried in the world, whichever is least (the pieces' bound of space/nbscreen.py)."""
     R, t = D.rel(i, k)
     (Ri, ti), rr = nb.inverse(R, t), float(max(D.rr[i], D.rr[k]))
-    return min(D.pad[i] + D.pad[k], nb.within(D.pc, D.pr, D.pn, i, k, R, t, base, rr),
-               nb.within(D.pc, D.pr, D.pn, k, i, Ri, ti, base, rr))
+    return min(D.pad[i] + D.pad[k], nb.within(D.pc, D.pr, D.pn, i, k, R, t, base, rr), nb.within(D.pc, D.pr, D.pn, k, i, Ri, ti, base, rr))
 
 
 def at_base(tw, base):

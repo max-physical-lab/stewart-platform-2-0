@@ -87,7 +87,7 @@ def test_nothing_of_the_machine_is_above_the_plate_inside(powered):
             continue
         if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
             k = m.geom_dataid[g]
-            v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+            v = m.mesh_vert[m.mesh_vertadr[k] : m.mesh_vertadr[k] + m.mesh_vertnum[k]]
         else:
             v = m.geom_aabb[g, :3] + corners * m.geom_aabb[g, 3:]
         loc = (v @ d.geom_xmat[g].reshape(3, 3).T + d.geom_xpos[g] - x) @ R
@@ -125,16 +125,16 @@ def test_the_approach_is_along_the_normal_of_what_it_comes_at():
     a, o, pl, top = HB[hit.QADR], HB[hit.DOF], HB[hit.PLATE], B[hit.TOP]
     c, s_ = np.cos(np.radians(15)), np.sin(np.radians(15))
     xm[pl] = [1, 0, 0, 0, c, -s_, 0, s_, c]  # the plate tilted 15° about x
-    q[a:a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0, top + 0.03]
+    q[a : a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0, top + 0.03]
     v[o + 1] = 30.0  # skimming across it at 30 m/s
     x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
     assert hit.approach(q, v, xm, B, HB, x, y, z, 30.0, 1e-4) == pytest.approx(30 * s_)
     v[HB[hit.PDOF] + 3] = 2.0  # the plate turning at 2 rad/s about its x: at y it comes at the ball
-    q[a:a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0.1, top + 0.03]
+    q[a : a + 3] = p.d.xpos[pl] + xm[pl].reshape(3, 3) @ [0, 0.1, top + 0.03]
     x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
     # v·n = −30 sin 15°; the plate there moves along its normal at ω·y, at the ball
     assert hit.approach(q, v, xm, B, HB, x, y, z, 30.0, 1e-4) == pytest.approx(abs(-30 * s_ - 2.0 * y))
-    q[a:a + 3] = [0.3, 0, -0.03]  # level with the motor blocks, near the table but not at it
+    q[a : a + 3] = [0.3, 0, -0.03]  # level with the motor blocks, near the table but not at it
     x, y, z = hit.local(q, p.d.xpos, xm, a, pl)
     v[:] = 0
     v[o] = 15.0
@@ -164,8 +164,13 @@ def test_a_bounce_off_the_table_between_looks_is_seen():
     assert world.fell(p) and not p.placed
 
 
-@pytest.mark.parametrize("start", [((10.0, -5.0), 30.0, (300.0, 0.0, -18000.0)),  # into the plate
-                                   ((120.0, 0.0), 5.0, (2500.0, 0.0, -3000.0))])  # off the rim: the parts come in
+@pytest.mark.parametrize(
+    "start",
+    [
+        ((10.0, -5.0), 30.0, (300.0, 0.0, -18000.0)),  # into the plate
+        ((120.0, 0.0), 5.0, (2500.0, 0.0, -3000.0)),
+    ],
+)  # off the rim: the parts come in
 def test_fast_and_python_steps_agree_through_sub_stepped_impacts(start):
     ref, fast = Plant("golf", fast=False), Plant("golf")
     for p in (ref, fast):

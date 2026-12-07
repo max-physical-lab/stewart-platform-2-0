@@ -80,8 +80,16 @@ def _unfourcc(v: float) -> str:
 
 
 class UsbSource(Source):
-    def __init__(self, index: int = 0, width: int = 1280, height: int = 960, fps: float = 120.0, fourcc: str = "MJPG",
-                 exposure_ms: float | None = None, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        index: int = 0,
+        width: int = 1280,
+        height: int = 960,
+        fps: float = 120.0,
+        fourcc: str = "MJPG",
+        exposure_ms: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         if fourcc not in FOURCC_OK:
             raise CameraError(f"fourcc {fourcc!r}: one of {sorted(FOURCC_OK)}")
         self.clock, self.index, self.closed, self.lock = clock, 0, False, threading.Lock()
@@ -102,10 +110,16 @@ class UsbSource(Source):
                 c.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
                 c.set(cv2.CAP_PROP_EXPOSURE, exposure_ms)
         got = (int(c.get(cv2.CAP_PROP_FRAME_WIDTH)), int(c.get(cv2.CAP_PROP_FRAME_HEIGHT)))
-        self.info = {"source": f"usb:{index}", "requested": {"size": (width, height), "fps": fps, "fourcc": fourcc},
-                     "size": got, "fps": float(c.get(cv2.CAP_PROP_FPS)), "fourcc": _unfourcc(c.get(cv2.CAP_PROP_FOURCC)),
-                     "exposure": float(c.get(cv2.CAP_PROP_EXPOSURE)), "auto_exposure": float(c.get(cv2.CAP_PROP_AUTO_EXPOSURE)),
-                     "exposure_asked_ms": exposure_ms}
+        self.info = {
+            "source": f"usb:{index}",
+            "requested": {"size": (width, height), "fps": fps, "fourcc": fourcc},
+            "size": got,
+            "fps": float(c.get(cv2.CAP_PROP_FPS)),
+            "fourcc": _unfourcc(c.get(cv2.CAP_PROP_FOURCC)),
+            "exposure": float(c.get(cv2.CAP_PROP_EXPOSURE)),
+            "auto_exposure": float(c.get(cv2.CAP_PROP_AUTO_EXPOSURE)),
+            "exposure_asked_ms": exposure_ms,
+        }
         if got != (width, height):
             c.release()
             raise CameraError(f"camera {index} gave {got[0]}x{got[1]} for {width}x{height} {fourcc} (the mode is not offered)")
@@ -146,8 +160,16 @@ class UsbSource(Source):
 
 
 class VideoSource(Source):
-    def __init__(self, path: str, fps: float | None = None, latency: float = 0.020, pace: str = "virtual",
-                 clock: Callable[[], float] | None = None, t0: float | None = None, loop: bool = False):
+    def __init__(
+        self,
+        path: str,
+        fps: float | None = None,
+        latency: float = 0.020,
+        pace: str = "virtual",
+        clock: Callable[[], float] | None = None,
+        t0: float | None = None,
+        loop: bool = False,
+    ):
         """`pace`: "virtual" frames come as fast as taken, stamped index/fps from `t0` (0), arriving `latency` later;
         "clock" each waits for `clock()` ≥ its time (a sim's clock, or wall time by default), `t0` (the clock's value
         at the first read) the first frame's."""
@@ -163,9 +185,13 @@ class VideoSource(Source):
         if self.virtual and self.t0 is None:
             self.t0 = 0.0
         self.index, self.closed, self.lock, self.last = 0, False, threading.Lock(), None  # last: the clock at the previous poll
-        self.info = {"source": f"video:{path}", "size": (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)),
-                                                         int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))), "fps": self.fps,
-                     "frames": int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT)), "pace": pace}
+        self.info = {
+            "source": f"video:{path}",
+            "size": (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))),
+            "fps": self.fps,
+            "frames": int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT)),
+            "pace": pace,
+        }
 
     def now(self) -> float:
         return self.clock()

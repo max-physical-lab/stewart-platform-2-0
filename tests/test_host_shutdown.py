@@ -47,6 +47,7 @@ def test_a_stop_survives_its_waiter_being_cancelled():
             await closing
         busy.set()
         assert s.live is None
+
     asyncio.run(go())  # the executor shuts down: what is still queued runs
     assert stopped.is_set()
 
@@ -82,6 +83,7 @@ def test_a_session_built_while_the_server_goes_is_never_started(monkeypatch):
         with pytest.raises(RuntimeError, match="shutting down"):
             await joining
         assert s.live is None
+
     asyncio.run(go())
     assert len(built) == 1 and not built[0].started and built[0].stopped  # let go, never run
 
@@ -92,6 +94,7 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
     from aiohttp import WSCloseCode
 
     from hwc.serve.app import HUB
+
     closed = []
 
     class Page:
@@ -112,5 +115,6 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
         app.freeze()
         await asyncio.wait_for(app.shutdown(), 10)  # on_shutdown; a hang guard: the silent page's close would hold it 60 s
         assert s.down
+
     asyncio.run(go())
     assert closed == [WSCloseCode.GOING_AWAY] * 3

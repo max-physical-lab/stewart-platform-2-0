@@ -71,15 +71,25 @@ class Trial:
     def __post_init__(self):
         check_rate(self.rate)  # the Host's budget rests on the delivery measured at one rate
         if not 1 / self.rate <= self.camera.latency < HISTORY:
-            raise ValueError(f"camera latency {self.camera.latency} s: the filter needs "
-                             f"one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
+            raise ValueError(f"camera latency {self.camera.latency} s: the filter needs one host tick ({1 / self.rate} s) <= latency < {HISTORY} s")
         p = self.plant
         self.sensor = Sensor(p, self.camera, self.seed)
         read_cam = self.host_cam or self.sensor.cam  # the host's camera model: the nominal one, never the hidden offset
         # The lumped machine: the G474's own firmware over the plant, no USB model (the host's tick reaches it at once). Its
         # draws come from rng 0 as the machine always had (CMachine's default seed), the F5 timer among them.
-        sim = assemble(np.random.default_rng(0), plant=p, level=self.level, usb=False, rate=self.rate, belief=self.belief,
-                       sensor=self.sensor, events=self.events, zero=self.zero, cam_off=self.cam_off, host_cal=self.host_cal)
+        sim = assemble(
+            np.random.default_rng(0),
+            plant=p,
+            level=self.level,
+            usb=False,
+            rate=self.rate,
+            belief=self.belief,
+            sensor=self.sensor,
+            events=self.events,
+            zero=self.zero,
+            cam_off=self.cam_off,
+            host_cal=self.host_cal,
+        )
         self.machine, self.host = sim.machine, sim.host
         base, approach = np.asarray(self.base, float), None
         if base.any():
@@ -88,8 +98,7 @@ class Trial:
             approach = plan, p.t
         self.t_base = p.t + (approach[0].T if approach else 0.0)
         hb: Ball = self.host_ball or p.ball  # pyright: ignore[reportAssignmentType] — a Trial has a ball
-        self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag,
-                            base=base, approach=approach)
+        self.mode = Balance(self.policy, hb.k, hb.radius_mm, read_cam, self.kf, self.lag, base=base, approach=approach)
         self.host.mode = self.mode
         self.runner = sim.runner
 
@@ -107,9 +116,22 @@ class Trial:
                 b, e = p.ball_state(), self.mode.est.state()
                 nan2 = np.full(2, np.nan)
                 j = p.m.joint("ball").qposadr[0]
-                rows.append((p.t, b["pos"][:2], b["vel"][:2], e.get("pos", nan2), e.get("vel", nan2),
-                             e.get("bias", nan2), self.host.setpoint.copy(), p.pose(), b["pos"][2],
-                             b["world"], p.d.qpos[j + 3:j + 7].copy(), p.d.qpos[adr]))
+                rows.append(
+                    (
+                        p.t,
+                        b["pos"][:2],
+                        b["vel"][:2],
+                        e.get("pos", nan2),
+                        e.get("vel", nan2),
+                        e.get("bias", nan2),
+                        self.host.setpoint.copy(),
+                        p.pose(),
+                        b["pos"][2],
+                        b["world"],
+                        p.d.qpos[j + 3 : j + 7].copy(),
+                        p.d.qpos[adr],
+                    )
+                )
         cols = ("t", "pos", "vel", "est_pos", "est_vel", "bias", "cmd", "pose", "gap", "ball", "quat", "joints")
         log: dict[str, Any] = {c: np.array([r[i] for r in rows]) for i, c in enumerate(cols)}
         log["frames"] = self.mode.frames[seen:]  # those of this run
@@ -124,8 +146,17 @@ def _planner(rig: dict) -> Dynamics:
 LAG_SEED = 0  # the machine fit_lag draws (as Live(seed=LAG_SEED) would its own)
 
 
-def fit_lag(ball, f: float = 4.0, amp: float = 3.0, settle: float = 0.5, cycles: int = 4,
-            seed: int = LAG_SEED, rate: float = HOST_HZ, servo: dict | None = None, j0: float | None = None) -> dict:
+def fit_lag(
+    ball,
+    f: float = 4.0,
+    amp: float = 3.0,
+    settle: float = 0.5,
+    cycles: int = 4,
+    seed: int = LAG_SEED,
+    rate: float = HOST_HZ,
+    servo: dict | None = None,
+    j0: float | None = None,
+) -> dict:
     """Roll sine at f Hz streamed by the host (rate Hz ticks) to a fresh live
     machine with `ball` (drawn from `seed` in host/session/siminproc.py's order: magnets,
     clocks, USB); the pose's phase -> τ = tan(−φ)/(2πf). `servo`, `j0`: a refit

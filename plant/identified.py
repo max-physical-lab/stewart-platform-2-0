@@ -46,8 +46,10 @@ def overlay(spec, rig: dict) -> np.ndarray:
             jt.pos, jt.axis, jt.ref = np.asarray(j["point"], float) * MM, np.asarray(j["dir"], float), float(q[k])
             lo, hi = jt.range  # (a joint with no range, [0, 0], is unlimited)
             if hi > lo and not lo <= q[k] <= hi:
-                raise ValueError(f"identified home: leg {i} joint {j['name']} at {np.degrees(q[k]):.2f} deg is outside its "
-                                 f"certified range {np.degrees(lo):.2f}..{np.degrees(hi):.2f} deg")
+                raise ValueError(
+                    f"identified home: leg {i} joint {j['name']} at {np.degrees(q[k]):.2f} deg is outside its "
+                    f"certified range {np.degrees(lo):.2f}..{np.degrees(hi):.2f} deg"
+                )
             prev = x[k]
         spec.site(f"tip{i}").pos = np.asarray(g["upper"], float) * MM
         site = spec.site(f"up{i}")

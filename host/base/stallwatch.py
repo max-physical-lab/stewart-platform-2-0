@@ -112,7 +112,14 @@ class StallWatch:
                 self.n, self.max_ms = self.n + 1, max(self.max_ms, late * 1e3)
                 gc_ms, gc_gens = self.gc.within(last, now)
                 try:
-                    self.report(ms=round(late * 1e3, 1), cpu_ms=round((cpu_now - cpu) * 1e3, 1), load1=round(os.getloadavg()[0], 2), gc_ms=gc_ms, gc_gens=gc_gens, stacks=stacks(me))
+                    self.report(
+                        ms=round(late * 1e3, 1),
+                        cpu_ms=round((cpu_now - cpu) * 1e3, 1),
+                        load1=round(os.getloadavg()[0], 2),
+                        gc_ms=gc_ms,
+                        gc_gens=gc_gens,
+                        stacks=stacks(me),
+                    )
                 except Exception:  # noqa: BLE001 a watch never takes the hub down; its counts still say what it saw
                     pass
             last, cpu = time.perf_counter(), time.process_time()

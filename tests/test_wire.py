@@ -14,9 +14,16 @@ from host.link.wiremsg import Status
 
 
 def _status(**kw):
-    base = dict(t=np.array([1.5, 1.5001, math.nan, 2.0, 2.5, 3.0]), q=np.array([0.1, -0.2, math.nan, 0.3, 0.0, 1.0]),
-                state="on", drives=("on", "off", "tripped", "clearing", "on", "on"), fault="a; b ü", clearable=True,
-                now=12.345678, off=-3.25)
+    base = dict(
+        t=np.array([1.5, 1.5001, math.nan, 2.0, 2.5, 3.0]),
+        q=np.array([0.1, -0.2, math.nan, 0.3, 0.0, 1.0]),
+        state="on",
+        drives=("on", "off", "tripped", "clearing", "on", "on"),
+        fault="a; b ü",
+        clearable=True,
+        now=12.345678,
+        off=-3.25,
+    )
     return Status(**{**base, **kw})
 
 
@@ -51,10 +58,14 @@ def test_power_config_and_reply_round_trip():
         assert _roundtrip(cmd) == cmd
     cfg = wire.ConfigCmd(9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000))
     assert _roundtrip(cfg) == cfg and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
-    assert wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc  # (the current is in the CRC: another current is another config)
+    assert (
+        wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc
+    )  # (the current is in the CRC: another current is another config)
     origin = wire.OriginCmd(5, (2, wire.NO_TURN, -7, 40, wire.NO_TURN, 0))
     assert _roundtrip(origin) == origin
-    assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")
+    assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(
+        3, False, "enable: legs [2] are tripped (0x3E): Clear first"
+    )
     assert _roundtrip(wire.Reply(4, True)) == wire.Reply(4, True, "")
 
 
@@ -70,7 +81,11 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
         with pytest.raises(wire.WireError):
             wire.encode(wire.ConfigCmd(9, *base, bad))
     head = struct.pack("<H6B6b6h6H", 9, *base[0], *base[1], *base[2], *base[3])
-    for tail in (struct.pack("<B6f", 0x01, *([0.0] * 6))[:-1], struct.pack("<B6f", 0x41, *([0.0] * 6)), b"\x00"):  # a tail cut short; a mask naming a seventh leg; a mask without legs
+    for tail in (
+        struct.pack("<B6f", 0x01, *([0.0] * 6))[:-1],
+        struct.pack("<B6f", 0x41, *([0.0] * 6)),
+        b"\x00",
+    ):  # a tail cut short; a mask naming a seventh leg; a mask without legs
         dec = wire.Decoder()
         assert dec.feed(wire.frame(wire.T_CONFIG, head + tail)) == [] and dec.bad == 1
 

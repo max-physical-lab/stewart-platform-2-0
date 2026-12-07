@@ -151,7 +151,10 @@ def record_homing(ctx: Ctx) -> None:
     run.advance(p.t + 1.0)
     r = rec.run()
     px = [f for f in r.frame_px if f is not None]
-    durable.replace_file(ctx.path("homing.json"), json.dumps({"q_read_rad": run.machine.status().q.tolist(), "px": mean_seen(px[len(px) // 3 :]).tolist() if px else None, "frames": len(px)}).encode())
+    durable.replace_file(
+        ctx.path("homing.json"),
+        json.dumps({"q_read_rad": run.machine.status().q.tolist(), "px": mean_seen(px[len(px) // 3 :]).tolist() if px else None, "frames": len(px)}).encode(),
+    )
 
 
 def analyse_homing(ctx: Ctx) -> Outcome:
@@ -185,7 +188,13 @@ def analyse_homing(ctx: Ctx) -> Outcome:
 
     pose = pose_from_pixels(px, cam, None, guess)[0]
     k_c, margin = turns.turn_counts(ik, ratio, q - k_a * turn, pose)
-    o.check("A (blocks) and C (camera) agree on all six turn counts", int((k_c == k_a).sum()), "== 6", bool((k_c == k_a).all()), note="a disagreement: refuse to enable and say which leg")
+    o.check(
+        "A (blocks) and C (camera) agree on all six turn counts",
+        int((k_c == k_a).sum()),
+        "== 6",
+        bool((k_c == k_a).all()),
+        note="a disagreement: refuse to enable and say which leg",
+    )
     o.under("turn margin, worst leg (of a turn)", float(margin.max()), TURN_WARN, warn_at=turns.AMBIGUOUS - 1e-9, note=f"refused at {turns.AMBIGUOUS}")
     if "landing_deg" in old:
         off = float(np.abs(np.degrees(q) - np.array(old["landing_deg"])).max())

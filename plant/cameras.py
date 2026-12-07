@@ -36,8 +36,11 @@ from plant.occlusion import CAM_R, MACHINE, Machine, blocked_by_machine, blocked
 
 SENSOR_MM = (4.8, 3.6)  # ASSUMED 1/3″ (3.75 µm × 1280 × 960); diagonal 6.0 mm
 LENSES = {"2.4mm/102°": 2.43, "2.8mm": 2.8, "3.6mm": 3.6, "6mm": 6.0, "8mm": 8.0}  # M12 focal lengths, mm
-MODES = {"1280x960@120": (1280, 960, 120.0, 1.0, 0.015), "640x480@240": (640, 480, 240.0, 1.4, 0.008),
-         "320x240@480": (320, 240, 480.0, 1.8, 0.005)}  # (w, h, fps, angular-noise factor, latency s): first LISTED, rest ASSUMED
+MODES = {
+    "1280x960@120": (1280, 960, 120.0, 1.0, 0.015),
+    "640x480@240": (640, 480, 240.0, 1.4, 0.008),
+    "320x240@480": (320, 240, 480.0, 1.8, 0.005),
+}  # (w, h, fps, angular-noise factor, latency s): first LISTED, rest ASSUMED
 DIAG_MM = math.hypot(*SENSOR_MM)
 RIM = 150.0  # mm: the cameras' distance from the axis on the rim (the disc is 140; the leg mounts are bolted 117.5 mm out, inside it)
 
@@ -189,8 +192,18 @@ class ExtRig:
         return np.array(out)
 
 
-def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM, height: float = 10.0,
-        aim_height: float = 300.0, aim_radius: float = 0.0, roll: float = 0.0, elev=None, az=None) -> ExtRig:
+def rim(
+    spec: ExtSpec = EXT3,
+    n: int = 3,
+    az0: float = 30.0,
+    radius: float = RIM,
+    height: float = 10.0,
+    aim_height: float = 300.0,
+    aim_radius: float = 0.0,
+    roll: float = 0.0,
+    elev=None,
+    az=None,
+) -> ExtRig:
     """n cameras on the plate's rim at equal azimuth spacing from az0 (deg from the plate's +x; 30° is the middle of the
     sector between the leg-mount pairs, 150° and 270° the others), `radius` mm from the axis, `height` mm above the top
     face, aimed at the point `aim_height` mm above the top face, `aim_radius` mm from the axis toward them (0: the
@@ -213,8 +226,17 @@ def rim(spec: ExtSpec = EXT3, n: int = 3, az0: float = 30.0, radius: float = RIM
     return ExtRig(tuple(cams))
 
 
-def ring(anchor, spec: ExtSpec = EXT3, n: int = 3, radius: float = 700.0, height: float = 500.0,
-         aim_height: float = 500.0, az0: float = 90.0, roll: float = 0.0, aim_radius: float = 0.0) -> ExtRig:
+def ring(
+    anchor,
+    spec: ExtSpec = EXT3,
+    n: int = 3,
+    radius: float = 700.0,
+    height: float = 500.0,
+    aim_height: float = 500.0,
+    az0: float = 90.0,
+    roll: float = 0.0,
+    aim_radius: float = 0.0,
+) -> ExtRig:
     """The comparison: n cameras FIXED in the world at equal azimuth spacing from az0 (deg from +x), `radius` mm from the
     axis through `anchor` (the plate top's center at home), `height` mm above it, aimed at the point `aim_height` above
     the center (shifted `aim_radius` toward the camera)."""
@@ -223,8 +245,7 @@ def ring(anchor, spec: ExtSpec = EXT3, n: int = 3, radius: float = 700.0, height
     for k in range(n):
         a = math.radians(az0 + 360.0 * k / n)
         u = np.array([math.cos(a), math.sin(a), 0.0])
-        cams.append(ExtCam.look(anchor + radius * u + [0, 0, height], anchor + aim_radius * u + [0, 0, aim_height],
-                                roll, spec))
+        cams.append(ExtCam.look(anchor + radius * u + [0, 0, height], anchor + aim_radius * u + [0, 0, aim_height], roll, spec))
     return ExtRig(tuple(cams), mounted=False)
 
 

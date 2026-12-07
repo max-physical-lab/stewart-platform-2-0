@@ -108,7 +108,12 @@ def test_camd_logs_rows_and_never_overwrites(tmp_path, monkeypatch):
 
 def test_retime_takes_theta_from_the_ticks_inside_a_run(tmp_path):
     f = tmp_path / "run.jsonl"
-    f.write_text("\n".join(json.dumps(r) for r in [{"kind": "header", "wall": 0.0}] + [{"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]))
+    f.write_text(
+        "\n".join(
+            json.dumps(r)
+            for r in [{"kind": "header", "wall": 0.0}] + [{"kind": "tick", "wall": 100 + 0.005 * k, "theta_read": [16 + 0.01 * k] * 6} for k in range(201)]
+        )
+    )
     rows = BC.retime([{"wall": 100.5025, "theta": [9] * 6}, {"wall": 99.0, "theta": [9] * 6}, {"theta": [9] * 6}], *BC.ticks([f]))
     assert abs(rows[0]["theta"][0] - 17.005) < 1e-9 and "theta" not in rows[1] and "theta" not in rows[2]
 
@@ -129,7 +134,9 @@ def _store_with_lens(tmp_path, intr):
     from host.cal import boardstore as BS
 
     calib = tmp_path / "calibration.json"
-    CalStore(calib, fullsync=False).update(BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}), create=True)
+    CalStore(calib, fullsync=False).update(
+        BS.ACTOR["lens"], "lens", lambda d: BS.set_lens(d, BS.lens_section(intr, "test", "t"), {"status": "done"}), create=True
+    )
     return calib
 
 

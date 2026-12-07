@@ -161,5 +161,15 @@ def test_a_g474_restart_is_a_new_read_with_no_negative_interval():
     d = reads.intervals_ms(stamp)
     assert list(np.round(d, 3)) == [11.0, 23.0, 11.0, 23.0] and (d > 0).all()
     t = np.arange(len(stamp)) * 1e-3
-    run = RunLog(t, np.zeros((len(t), 6)), np.zeros((len(t), 6)), np.repeat(stamp[:, None], 6, 1), np.zeros(len(t)), np.zeros((len(t), 6)), np.zeros(0), [], Health.absent())
+    run = RunLog(
+        t,
+        np.zeros((len(t), 6)),
+        np.zeros((len(t), 6)),
+        np.repeat(stamp[:, None], 6, 1),
+        np.zeros(len(t)),
+        np.zeros((len(t), 6)),
+        np.zeros(0),
+        [],
+        Health.absent(),
+    )
     assert len(run.reads(0)[0]) == 6

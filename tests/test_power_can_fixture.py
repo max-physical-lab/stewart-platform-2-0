@@ -27,7 +27,10 @@ CASES = [
     ("legs 2 and 3 disabled, angles unknown", dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 2) & ~(1 << 3))),
     ("leg 2 booted, leg 3 still unknown", dict(state="off", drives=ALL_OFF, qok=QOK_ALL & ~(1 << 3))),
     ("every angle known: the last leg has booted", dict(state="off", drives=ALL_OFF, qok=QOK_ALL)),
-    ("leg 2 unknown but its drive is on (fault): not a reboot leg", dict(state="fault", drives=("off", "off", "on", "off", "off", "off"), qok=QOK_ALL & ~(1 << 2))),
+    (
+        "leg 2 unknown but its drive is on (fault): not a reboot leg",
+        dict(state="fault", drives=("off", "off", "on", "off", "off", "off"), qok=QOK_ALL & ~(1 << 2)),
+    ),
     ("leg 2 unknown while the machine is on: the reboot is not allowed", dict(state="on", drives=("on",) * 6, qok=QOK_ALL & ~(1 << 2))),
 ]
 

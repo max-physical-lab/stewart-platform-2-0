@@ -67,6 +67,7 @@ def test_spaces_share_one_engine_and_its_signature():
     import json
 
     from space.scene import ASSETS
+
     a, b = Space(), Space()
     assert a.srv is b.srv
     assert a.signature == json.loads((ASSETS / "motion_space.json").read_text())["signature"]
@@ -84,6 +85,7 @@ def test_a_space_closes_its_session():
 
 def test_the_plant_refuses_a_model_not_constrained_for_the_current_space(tmp_path):
     from source.assetsfresh import constrained as _constrained
+
     (tmp_path / "motion_space.json").write_text('{"signature": "abc", "home": {"pose": [0, 0, 30, 0, 0, 0]}}')
     (tmp_path / "m.xml").write_text('<mujoco><custom><text name="motion_space" data="old"/></custom></mujoco>')
     with pytest.raises(RuntimeError, match="npm run space"):

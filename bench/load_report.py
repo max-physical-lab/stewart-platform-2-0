@@ -7,6 +7,7 @@
 擬合 1/α = (J_b + 2n·J_coin)/τ（每個電流各一條）：斜率 → τ = 2·J_coin/斜率；截距 → J_b = J0 + J_part。
 J_part 由 STEP 幾何 × 秤重（bench.load_inertia）；未給 --mass 時用 100% PLA 估計，J0 只是暫估。
 """
+
 from __future__ import annotations
 
 import argparse
@@ -62,16 +63,14 @@ def fit(tab: dict, md: dict, metric: str) -> dict:
         slope, icpt = np.polyfit(x, y, 1)
         tau = 1 / slope
         jb = icpt * tau / G_CM2
-        res[ma] = {"n": ns, "tau_Nm": tau, "J_b": jb, "J0": jb - md["J_part"],
-                   "resid_pct": float(np.max(np.abs((np.polyval([slope, icpt], x) - y) / y)) * 100)}
+        res[ma] = {"n": ns, "tau_Nm": tau, "J_b": jb, "J0": jb - md["J_part"], "resid_pct": float(np.max(np.abs((np.polyval([slope, icpt], x) - y) / y)) * 100)}
     return res
 
 
 def torque_by_point(tab: dict, md: dict, j_b: float) -> dict:
     """固定 J_b（取自所有 n 共線的電流）後，每個 (n, mA) 點的轉矩 τ = α·(J_b + 2n·J_coin)。
     同一電流下各 n 的 τ 一致 = 轉矩飽和；n=0 偏低 = 裸轉子被控制器限加速（A_MAX），不是轉矩上限。"""
-    return {k: float(np.mean(v["ramp"])) * (j_b + 2 * k[0] * md["J_coin"]) * G_CM2
-            for k, v in tab.items() if v["ramp"]}
+    return {k: float(np.mean(v["ramp"])) * (j_b + 2 * k[0] * md["J_coin"]) * G_CM2 for k, v in tab.items() if v["ramp"]}
 
 
 def main() -> None:
@@ -82,21 +81,18 @@ def main() -> None:
     a = ap.parse_args()
     md = model(geometry(STEP), a.mass)
     tab = accel_table(a.root / "raw", a.cap)
-    print(f"J_part {md['J_part']:.1f} g·cm²（零件 {md['part_g']:.2f} g{'，秤重' if a.mass else '，PLA 估計'}）、"
-          f"J_coin {md['J_coin']:.1f}")
+    print(f"J_part {md['J_part']:.1f} g·cm²（零件 {md['part_g']:.2f} g{'，秤重' if a.mass else '，PLA 估計'}）、J_coin {md['J_coin']:.1f}")
     print(" n   mA   α_peak(rad/s²)        α_ramp(rad/s²)")
     for (n, ma), v in sorted(tab.items()):
         p, t = np.array(v["peak"]), np.array(v["ramp"])
         print(f"{n:2d} {ma:5d}  {p.mean():8.0f} ±{p.std():5.0f}   {t.mean():8.0f} ±{t.std():5.0f}")
     fits = fit(tab, md, "ramp")
     for ma, r in fits.items():
-        print(f"fit {ma} mA n={r['n']}: τ = {r['tau_Nm']:.3f} N·m、J_b = J0+J_part = {r['J_b']:.0f}、"
-              f"J0 = {r['J0']:.0f} g·cm²、殘差 ≤{r['resid_pct']:.1f}%")
+        print(f"fit {ma} mA n={r['n']}: τ = {r['tau_Nm']:.3f} N·m、J_b = J0+J_part = {r['J_b']:.0f}、J0 = {r['J0']:.0f} g·cm²、殘差 ≤{r['resid_pct']:.1f}%")
     ok = [(ma, r) for ma, r in fits.items() if len(r["n"]) >= 3 and r["resid_pct"] < 5]
     if ok:
         ma0, r0 = min(ok)
-        print(f"\nJ_b 取 {ma0} mA（{len(r0['n'])} 點共線、殘差 {r0['resid_pct']:.1f}%）= {r0['J_b']:.0f} g·cm² → "
-              f"J0 = {r0['J_b']:.0f} − 16.41·m_part")
+        print(f"\nJ_b 取 {ma0} mA（{len(r0['n'])} 點共線、殘差 {r0['resid_pct']:.1f}%）= {r0['J_b']:.0f} g·cm² → J0 = {r0['J_b']:.0f} − 16.41·m_part")
         taus = torque_by_point(tab, md, r0["J_b"])
         for (n, ma), tau in sorted(taus.items(), key=lambda kv: (kv[0][1], kv[0][0])):
             ref = [t for (k, m), t in taus.items() if m == ma and k > 0]

@@ -78,8 +78,12 @@ def test_searching_only_the_faces_a_point_sees_finds_the_same_point():
     pts = rng.normal(size=(200, 3)) * [30, 12, 5] + [180, -240, 35]
     h = ConvexHull(pts)
     tri = pts[h.simplices]
-    p = np.vstack([rng.normal(size=(300, 3)) * 40 + [180, -240, 35],  # outside and inside
-                   tri[:20].mean(axis=1)])  # on faces
+    p = np.vstack(
+        [
+            rng.normal(size=(300, 3)) * 40 + [180, -240, 35],  # outside and inside
+            tri[:20].mean(axis=1),
+        ]
+    )  # on faces
     assert np.abs(closest(p, tri, h.equations) - closest(p, tri)).max() < 1e-9
 
 

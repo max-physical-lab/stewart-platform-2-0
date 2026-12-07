@@ -36,10 +36,18 @@ def status() -> dict:
     """cal.status: the file's rev, the host keys a trim or re-zero moves, and what is pending. A read of the last whole write."""
     s = store()
     doc = s.read()
-    return {"path": str(_calib.default_path()), "rev": doc.get("rev"),
-            "legmap": doc.get("legmap"), "sign_keys": doc.get("sign"), "zero": doc.get("zero"), "turns": doc.get("turns"),
-            "current_ma": doc.get("current_ma"), "trim_pending": doc.get("trim_pending"), "pending": doc.get("pending"),
-            "history": len(s.history())}
+    return {
+        "path": str(_calib.default_path()),
+        "rev": doc.get("rev"),
+        "legmap": doc.get("legmap"),
+        "sign_keys": doc.get("sign"),
+        "zero": doc.get("zero"),
+        "turns": doc.get("turns"),
+        "current_ma": doc.get("current_ma"),
+        "trim_pending": doc.get("trim_pending"),
+        "pending": doc.get("pending"),
+        "history": len(s.history()),
+    }
 
 
 def history(limit: int = 50) -> list[dict]:
@@ -66,6 +74,7 @@ def next_step(whole: bool = False) -> object:
 def job() -> object:
     """cal.job: the current calibration job (host/calrun/caljobs.py: its own module)."""
     from host.calrun import caljobs  # lazy: defers aiohttp/numba
+
     return caljobs.job_view()
 
 

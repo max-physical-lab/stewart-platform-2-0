@@ -121,7 +121,11 @@ class RunLog:
         stamp, theta = (d["stamp"], d["theta"]) if exact else (d["read_t"], np.zeros(len(d["tick_t"])))
         # (a file from before the bus counters or the giveups has no h_tec0 / h_giveups: it says it has none, not zeros)
         ok = "h_present" in d.files and "h_tec0" in d.files and "h_giveups" in d.files
-        health = Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS}) if ok else Health.absent()
+        health = (
+            Health(bool(d["h_present"]), d["h_t"], {f: d[f"h_{f}"] for f in FIELDS + BUS_FIELDS}, {f: d[f"h_{f}"] for f in LEG_FIELDS})
+            if ok
+            else Health.absent()
+        )
         return cls(
             d["tick_t"],
             d["sent"],
@@ -233,7 +237,19 @@ class Recorder:
     def run(self, **meta) -> RunLog:
         t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
-        return RunLog(t, sent, sp, st, th, rq, np.array([f[0] for f in self.frames]), [f[1] for f in self.frames], health, frame_truth_t=np.array([f[2] for f in self.frames]), meta=meta)
+        return RunLog(
+            t,
+            sent,
+            sp,
+            st,
+            th,
+            rq,
+            np.array([f[0] for f in self.frames]),
+            [f[1] for f in self.frames],
+            health,
+            frame_truth_t=np.array([f[2] for f in self.frames]),
+            meta=meta,
+        )
 
 
 def _trim(end: dict | None) -> np.ndarray | None:

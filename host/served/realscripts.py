@@ -46,7 +46,9 @@ LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its coll
 
 REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
 POSE_HOLD = "pose-hold"  # the camera stage's poses through the hub (host/session/posehold.py): a min-jerk move to each, a measured dwell
-ROUTINE = routinerun.NAME  # a saved routine (host/served/routinerun.py): its own numbers, its own start; not in REGISTRY (hello.scripts lists only the registry's)
+ROUTINE = (
+    routinerun.NAME
+)  # a saved routine (host/served/routinerun.py): its own numbers, its own start; not in REGISTRY (hello.scripts lists only the registry's)
 KNOWN = (*REGISTRY, POSE_HOLD, ROUTINE)  # the script names a command may name
 
 
@@ -174,7 +176,12 @@ def start(live, page, name, msg: dict, recording=None, loaded: routinerun.Loaded
         pr = params_for(name, msg)
         script = build(name, pr)
         # a pose-hold runs its calibration poses at the first rung: each pose is still certified in the motion space
-        scale = scale_ok(pr.get("scale", FIRST_SCALE), max_scale(live.completed), name, f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})")
+        scale = scale_ok(
+            pr.get("scale", FIRST_SCALE),
+            max_scale(live.completed),
+            name,
+            f" now ({RUNG:g} × the largest run to its end this session, {live.completed:g}; first rung {FIRST_SCALE:g})",
+        )
     p = s.ready()[0]
     if not np.allclose(p.home, stream_home()):
         raise ValueError("the twin's home is not the stream's (host/rules/excite.py home): not run")
@@ -197,7 +204,9 @@ def start(live, page, name, msg: dict, recording=None, loaded: routinerun.Loaded
         if recording is not None:  # the script's own time 0, host s (after the way home): the recording's windows are cut from it
             recording.meta["script_t0"] = t0 + way.T
         live.drive(page, ScriptRun(name, way, t0, script=script, scale=scale), recording, since, epoch, label="script")
-        s.log.add("script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0)))
+        s.log.add(
+            "script", name=name, **pr, peak=round(got["peak"], 1), cap=round(got["cap"], 1), slowed=round(got["k"], 3), accel=round(got.get("accel", 0.0))
+        )
     finally:  # (kept until the drive returns: a Stop in the gap before the install cancels the start, see stop)
         live.planning = None
 

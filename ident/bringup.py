@@ -52,7 +52,7 @@ def _mode(a) -> str:
     """--sim / --real, else the kind of the calibration JSON that is there (--dir, else the real one first)."""
     if a.real or a.sim:
         return "real" if a.real else "sim"
-    for k in ((None,) if a.dir else ("real", "sim")):
+    for k in (None,) if a.dir else ("real", "sim"):
         f = _paths(k or "sim", a.dir)[0]
         if f.exists():
             return k or json.loads(f.read_text())["kind"]
@@ -64,8 +64,16 @@ def status(f: CalFile, as_json: bool) -> int:
     for i, r in enumerate(step_list(f), 1):  # the one reader of the step list (host/cal/bringup_steps.py)
         st = r["status"]
         rec = f.data["steps"].get(r["step"])
-        rows.append({"n": i, "step": r["step"], "status": st, "at": rec and rec["at"], "mode": rec and rec["mode"],
-                     "failed": [c["name"] for c in rec["gate"]["checks"] if not c["ok"]] if rec and st == "failed" else []})
+        rows.append(
+            {
+                "n": i,
+                "step": r["step"],
+                "status": st,
+                "at": rec and rec["at"],
+                "mode": rec and rec["mode"],
+                "failed": [c["name"] for c in rec["gate"]["checks"] if not c["ok"]] if rec and st == "failed" else [],
+            }
+        )
     nxt = f.next_step()
     if as_json:
         print(json.dumps({"kind": f.data["kind"], "steps": rows, "next": nxt, "host_calib": _host_says(f)}, indent=1))
@@ -92,8 +100,13 @@ def _host_says(f: CalFile) -> str:
 def show(step: str, out: Outcome, mode: str, as_json: bool, note: str = "") -> None:
     s = BY_ID[step]
     if as_json:
-        print(json.dumps({"step": step, "ok": out.ok, "checks": [vars(c) for c in out.checks], "values": out.values, "next": out.next,
-                          "open": s.open, "mode": mode}, indent=1, default=float))
+        print(
+            json.dumps(
+                {"step": step, "ok": out.ok, "checks": [vars(c) for c in out.checks], "values": out.values, "next": out.next, "open": s.open, "mode": mode},
+                indent=1,
+                default=float,
+            )
+        )
         return
     print(f"== {step}: {s.title} ({s.doc}) -> {'PASS' if out.ok else 'FAIL'}{note}")
     for c in out.checks:
@@ -150,6 +163,7 @@ def run_step(ctx: Ctx, step: str, as_json: bool, force: bool = False) -> int:
 
 def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
     from .step_drive import analyse_servo_dry, record_servo_dry  # lazy: defers coal/cv2/mujoco/numba/scipy
+
     f = ctx.cal
     done = dict(f.data.get("servo_dry", {}))
     prev = DRY[DRY.index(scale) - 1] if scale != DRY[0] else None
@@ -174,6 +188,7 @@ def dry_step(ctx: Ctx, scale: float, as_json: bool) -> int:
 
 def plan(step: str) -> int:
     from host.cal import calibrate as C  # lazy: defers numba
+
     poses = {"level": C.BASES, "level-final": C.PLAN, "camera": C.CAM_POSES}.get(step)
     if poses is None:
         print(f"{step} has no pose plan", file=sys.stderr)
@@ -223,7 +238,9 @@ def main(argv=None) -> int:
     g.add_argument("--sim", action="store_true", help="record the simulated machine (a hidden truth), then analyse")
     g.add_argument("--real", action="store_true", help="analyse the recordings in <dir>/runs")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim <state>/bringup/sim; --real the host's own file, host/cal/calib.py)")
+    ap.add_argument(
+        "--dir", type=Path, default=None, help="calibration.json + runs/ (default: --sim <state>/bringup/sim; --real the host's own file, host/cal/calib.py)"
+    )
     ap.add_argument("--seed", type=int, default=0, help="--sim: the hidden truth's seed")
     ap.add_argument("--case", default="mix", help="--sim: validate.CASES, the hidden drive")
     ap.add_argument("--scale", type=float, default=None, help="servo: a dry run at this scale (0.25, 0.4) instead of the full stream")
@@ -249,6 +266,7 @@ def main(argv=None) -> int:
     truth = None
     if mode == "sim":
         from .truth import Truth, draw  # lazy: defers coal/mujoco/numba/scipy
+
         tf = d / "truth.json"
         truth = Truth.load(tf) if tf.exists() else draw(a.seed, a.case)
         d.mkdir(parents=True, exist_ok=True)
@@ -259,7 +277,7 @@ def main(argv=None) -> int:
             if mode != "sim":
                 print("all: only --sim runs every step; on the real machine you record and run them one at a time", file=sys.stderr)
                 return 2
-            for s in STEP_IDS[:STEP_IDS.index(a.upto) + 1]:
+            for s in STEP_IDS[: STEP_IDS.index(a.upto) + 1]:
                 if f.status(s) == "done" and not a.redo:
                     print(f"== {s}: done already ({f.data['steps'][s]['at']}); --redo runs it again")
                     continue

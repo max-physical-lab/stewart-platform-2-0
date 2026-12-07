@@ -3,7 +3,7 @@
 A proof is the AST fact of its kind, so an exemption's reason is a property of the code, not a string:
 
 - "locked": every reference to the unit is lock-held: lexically inside `with <...>lock`, or an argument of `.commit(...)`, or inside a unit
-  that is itself lock-held (recursively). A reference is a call, an attribute, or a value handed in by keyword (`settle=calwrites.settle_trim`:
+  that is itself lock-held (recursively). A reference is a call, an attribute, or a value handed in by keyword (`settle=trimsettle.settle_trim`:
   the callers of `.settle(` are then its callers). A root (nothing references it) is not held.
 - "guarded": as "locked", but a referencing unit that is itself guarded (a commit under a lock, see the guard) also counts.
 - "offline": the unit's module is a command-line tool (an `__main__` block) and every reference is in host/tools/ or in that module.
@@ -77,6 +77,11 @@ def _importers(def_rel: str) -> tuple[str, ...]:
     return tuple(r for r in _all_files() if r == def_rel or _imports_module(r, Path(def_rel).stem))
 
 
+def _imported_by(rel: str) -> tuple[str, ...]:
+    """The files `rel` can call into: itself and every module it imports (the reverse of _importers)."""
+    return tuple(r for r in _all_files() if r == rel or _imports_module(rel, Path(r).stem))
+
+
 def _aliases(rel: str, def_rel: str) -> set[str]:
     """The names a file binds to the defining module: `from host.calrun import calwrites` (calwrites), `import ... as cw` (cw)."""
     base, out = Path(def_rel).stem, set()
@@ -129,7 +134,7 @@ def _ref_name(node: ast.AST) -> str:
 
 
 def _injected_refs(name: str) -> list[tuple[str, str, bool]]:
-    """The callers of `.kw(` for each keyword `kw=<unit>` that hands the unit in (`settle=calwrites.settle_trim` -> `self.settle(...)`)."""
+    """The callers of `.kw(` for each keyword `kw=<unit>` that hands the unit in (`settle=trimsettle.settle_trim` -> `self.settle(...)`)."""
     out = []
     for kw in _injected_keywords(name):
         for rel in _all_files():
@@ -170,7 +175,12 @@ def _p_offline(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool
     rs = refs(rel, name)
     is_cli = any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test) for n in _index(rel)[0].body)
     tools = {f for f in _all_files() if f.startswith("host/tools/")}
-    return bool(rs) and is_cli and all(r == rel or r in tools for r, _, _ in rs) or (rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
+    return (
+        bool(rs)
+        and is_cli
+        and all(r == rel or r in tools for r, _, _ in rs)
+        or (rel.startswith("host/tools/") and bool(rs) and all(r.startswith("host/tools/") or r == rel for r, _, _ in rs))
+    )
 
 
 def _p_publish(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
@@ -178,8 +188,10 @@ def _p_publish(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool
     return bool(rs) and all(e != "<module>" and any(_is_lock_with(n) for n in ast.walk(_unit_node(r, e))) for r, e, _ in rs)
 
 
-def _p_delegates(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
-    callees = _callees(rel, name)
+def _p_delegates(rel: str, name: str, guarded: frozenset, done: frozenset, writers: frozenset | None = None) -> bool:
+    """Every writer the unit calls is proven or guarded. `writers` (the scan's writer units): a callee that writes nothing is no writer
+    (origin_of, a log line); None: every callee found counts."""
+    callees = {c for c in _callees(rel, name) if writers is None or c in writers}
     return bool(callees) and all(c in done or c in guarded for c in callees)
 
 
@@ -198,11 +210,15 @@ _CHECKS = {
 }
 
 
-def proven(kind: str, rel: str, name: str, guarded, done) -> bool:
+def proven(kind: str, rel: str, name: str, guarded, done, writers=None) -> bool:
     """Does the AST fact of `kind` hold for the unit `name` of `rel`? `guarded`: the (file, unit) pairs the guard proves guarded; `done`:
-    the (file, unit) pairs already proven (for "delegates")."""
+    the (file, unit) pairs already proven (for "delegates"); `writers`: every writer unit of the scan (for "delegates": its callees that write)."""
     check = _CHECKS.get(kind)
-    return check is not None and check(rel, name, frozenset(guarded), frozenset(done))
+    if check is None:
+        return False
+    if kind == "delegates":
+        return _p_delegates(rel, name, frozenset(guarded), frozenset(done), None if writers is None else frozenset(writers))
+    return check(rel, name, frozenset(guarded), frozenset(done))
 
 
 def _unit_node(rel: str, name: str):
@@ -217,7 +233,7 @@ def _callees(rel: str, name: str) -> set[tuple[str, str]]:
             f = n.func
             cname = f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else "")
             if cname and cname != name:
-                for r in _importers(rel):
+                for r in _imported_by(rel):
                     if any(u.name == cname for u in _index(r)[2]):
                         out.add((r, cname))
     return out

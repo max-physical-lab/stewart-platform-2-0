@@ -91,7 +91,15 @@ def test_amp_scales_to_whole_micro_units_once_and_refuses_what_is_not_a_fraction
 def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
     r = model.from_offsets(SINE, 10_000)
     d = model.meta_of("sine", r, {"gen": "x"}, now=1234.9)
-    assert (d["schema"], d["name"], d["id"], d["n"], d["dt_us"], d["duration_us"], d["created"]) == ("sp2.routine/1", "sine", r.id, 101, 10_000, 1_000_000, 1234)
+    assert (d["schema"], d["name"], d["id"], d["n"], d["dt_us"], d["duration_us"], d["created"]) == (
+        "sp2.routine/1",
+        "sine",
+        r.id,
+        101,
+        10_000,
+        1_000_000,
+        1234,
+    )
     assert d["peak"][2] == pytest.approx(np.abs(SINE[:, 2]).max(), abs=1e-3) and d["recipe"] == {"gen": "x"}
     assert len(d["preview"]["t"]) == len(d["preview"]["v"]) <= model.PREVIEW_POINTS and d["preview"]["t"][0] == 0.0 and d["preview"]["t"][-1] == 1.0
     assert model.check_meta(d) is d

@@ -123,7 +123,14 @@ def test_identified_file_is_the_store_s_accepted_fit_and_refused_for_another_cad
     rig, d = fresh_rig(), _d()
     store = tmp_path / "calibration.json"
     beta = np.radians([1.0, 1.5, 0.8, 2.0, 1.2, 0.9])
-    store.write_text(json.dumps({"mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": beta.tolist(), "lash_band": LA.BAND}, "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"}}))
+    store.write_text(
+        json.dumps(
+            {
+                "mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": beta.tolist(), "lash_band": LA.BAND},
+                "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"},
+            }
+        )
+    )
     out = tmp_path / "identified.json"
     assert GSIM.load(rig, out) is None  # no file: CAD
     GSIM.export(store, out, rig)
@@ -183,7 +190,12 @@ def test_refusals_say_what_to_do(tmp_path):
     rig, d = fresh_rig(), _d()
     store, out = tmp_path / "calibration.json", tmp_path / "identified.json"
     store.write_text(
-        json.dumps({"mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": np.radians(np.ones(6)).tolist(), "lash_band": LA.BAND}, "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"}})
+        json.dumps(
+            {
+                "mech": {"legs": d.tolist(), "names": list(MK.NAMES), "lash": np.radians(np.ones(6)).tolist(), "lash_band": LA.BAND},
+                "geomfit": {"accepted": True, "at": "2026-12-01T00:00:00"},
+            }
+        )
     )
     GSIM.export(store, out, rig)
     other = json.loads(json.dumps(rig))

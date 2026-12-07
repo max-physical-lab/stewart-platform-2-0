@@ -33,7 +33,19 @@ def corners_px(target: Target, K, dist, R, t) -> np.ndarray:
 
 
 def render(
-    target: Target, K, dist, R, t, size=(1280, 960), ss: int = 2, blur: float = 0.7, noise: float = 2.0, background: int = 110, seed: int = 0, tex: np.ndarray | None = None, texel: float = TEXEL
+    target: Target,
+    K,
+    dist,
+    R,
+    t,
+    size=(1280, 960),
+    ss: int = 2,
+    blur: float = 0.7,
+    noise: float = 2.0,
+    background: int = 110,
+    seed: int = 0,
+    tex: np.ndarray | None = None,
+    texel: float = TEXEL,
 ) -> np.ndarray:
     w, h = size
     u, v = np.meshgrid((np.arange(w * ss) + 0.5) / ss - 0.5, (np.arange(h * ss) + 0.5) / ss - 0.5)

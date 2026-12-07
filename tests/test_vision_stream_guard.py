@@ -19,7 +19,11 @@ def _stale(dead: threading.Thread) -> VisionStream:
     class _Stale(VisionStream):
         def __init__(self) -> None:
             super().__init__(
-                reads=cast(Any, SimpleNamespace(start=lambda: None, stop=lambda: None)), store_path="x", on_row=lambda r: None, worker=cast(Any, None), fetch=lambda since, wait: {"head": 0}
+                reads=cast(Any, SimpleNamespace(start=lambda: None, stop=lambda: None)),
+                store_path="x",
+                on_row=lambda r: None,
+                worker=cast(Any, None),
+                fetch=lambda since, wait: {"head": 0},
             )
             self._thread = dead
 
@@ -43,7 +47,9 @@ class _Live:
 def test_a_voided_estimate_is_counted_and_dropped_not_raised(monkeypatch):
     """A Stop admitted after the batch's epoch voids the increment: caltrim's check raises ValueError. The estimate counts it and stops;
     the error does not leave `_estimate` (it used to unwind the stream thread)."""
-    monkeypatch.setattr(visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: live.stops.check(epoch))  # (the trim's Stop check, as caltrim.trim makes it)
+    monkeypatch.setattr(
+        visiontrim.caltrim, "trim", lambda live, leg, deg, origin=None, epoch=None: live.stops.check(epoch)
+    )  # (the trim's Stop check, as caltrim.trim makes it)
     live = _Live()
     vt = visiontrim.VisionTrim(cast(Any, live), clock=lambda: 0.0)
     vt.set_on(True)

@@ -47,8 +47,10 @@ def recovered(cal: CalFile, truth) -> dict:
     from host.cal import extrinsics as X  # lazy: defers cv2/numba
     from host.cal.homing import Homing  # lazy: defers numba
     from .step_can import cold  # lazy: defers coal/mujoco/numba/scipy
+
     rig = rig_of()
     from kin.crank import CrankIK  # lazy: defers numba
+
     ik, w, out = CrankIK(rig), truth.world, {}
     out["leg table exact"] = _inverse(cal.get("legmap"), cal.get("sign")) == (list(truth.perm), list(truth.sign))
     turn = 2 * np.pi / rig["gearbox"]["ratio"]
@@ -60,7 +62,9 @@ def recovered(cal: CalFile, truth) -> dict:
     out["zero error per crank: rms / max (deg)"] = [float(np.degrees(np.sqrt(np.mean((w.zero - z) ** 2)))), float(np.degrees(np.abs(w.zero - z).max()))]
     out["plate pose left over the test poses: max (mm, deg)"] = [float(np.abs(left[:, :3]).max()), float(np.abs(left[:, 3:]).max())]
     cam0, d = Camera(rig), np.asarray(cal.get("camera")["delta"])
-    out["camera: plate-plane error rms at the plate / at 60 mm (mm)"] = [X.plate_error(X.moved(cam0, w.cam), X.moved(cam0, d), height=hh)["rms"] for hh in (0.0, 60.0)]
+    out["camera: plate-plane error rms at the plate / at 60 mm (mm)"] = [
+        X.plate_error(X.moved(cam0, w.cam), X.moved(cam0, d), height=hh)["rms"] for hh in (0.0, 60.0)
+    ]
     out["camera if left at the rig (mm)"] = X.plate_error(X.moved(cam0, w.cam), cam0)["rms"]
     out["latency: estimate - truth (ms)"] = 1e3 * (cal.get("latency")["tau"] - w.camera.latency)
     sv = cal.get("servo")
@@ -71,6 +75,7 @@ def recovered(cal: CalFile, truth) -> dict:
 
 def _arm(truth_json, cal_path):
     from .truth import Truth  # lazy: defers coal/mujoco/numba/scipy
+
     return Truth.from_json(truth_json), (Applied.load(cal_path) if cal_path else None)
 
 
@@ -79,6 +84,7 @@ def balance_job(a) -> dict:
     from host.cal.calibrate import HOME  # lazy: defers numba
     from .sessions import balance_run  # lazy: defers coal/mujoco/numba/scipy
     from .sim import World, balance_at  # lazy: defers coal/mujoco/numba/scipy
+
     arm, tj, cp, seed = a
     if arm == "ref":
         log = balance_at(World(seed=seed), HOME, 3.0, None, (60.0, -40.0))
@@ -97,8 +103,13 @@ def sessions(d: Path, truth, a, pool) -> dict:
     out: dict = {"balance": {}}
     for k in arms:
         b = [x for x in bal if x["arm"] == k]
-        out["balance"][k] = {"settle_s": float(np.mean([x["settle"] for x in b])), "final_mm_max": max(x["final_mm"] for x in b),
-                             "max_r_mm": max(x["max_r"] for x in b), "peak_tilt_deg": max(x["peak_tilt"] for x in b), "n": len(b)}
+        out["balance"][k] = {
+            "settle_s": float(np.mean([x["settle"] for x in b])),
+            "final_mm_max": max(x["final_mm"] for x in b),
+            "max_r_mm": max(x["max_r"] for x in b),
+            "peak_tilt_deg": max(x["peak_tilt"] for x in b),
+            "n": len(b),
+        }
     out["raw"] = {"balance": bal}
     return out
 
@@ -122,6 +133,7 @@ def main() -> int:
             print(f"dry run: a step stopped with status {code}")
             return code
     from .truth import Truth  # lazy: defers coal/mujoco/numba/scipy
+
     cal, truth = CalFile(a.dir / "calibration.json", "sim"), Truth.load(a.dir / "truth.json")
     rec = recovered(cal, truth)
     print("\n== recovered vs the hidden truth")

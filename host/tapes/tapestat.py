@@ -45,8 +45,14 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
     leg_peak = np.abs(np.gradient(cmd, t, axis=0)).max(0)
     legs = [i for i in range(6) if leg_peak[i] >= min_leg]
     if not legs:
-        return {"slow": True, "n": int(len(t)), "peak": peak, "delay_ms": None, "delay_legs": [], "delay_reason":
-                f"no leg moves at least {min_leg:.1f} deg/s (one encoder count per {FINE_STEP * 1e3:.1f} ms)"}
+        return {
+            "slow": True,
+            "n": int(len(t)),
+            "peak": peak,
+            "delay_ms": None,
+            "delay_legs": [],
+            "delay_reason": f"no leg moves at least {min_leg:.1f} deg/s (one encoder count per {FINE_STEP * 1e3:.1f} ms)",
+        }
 
     def mse(i, tau):
         return float(np.mean((rd[:, i] - np.interp(t - tau, t, cmd[:, i])) ** 2))
@@ -59,10 +65,18 @@ def stat(t, cmd, read, *, min_peak: float = MIN_PEAK, min_leg: float = MIN_PEAK_
         best[i] = float(fine[int(np.argmin([mse(i, x) for x in fine]))])
     D = float(np.mean([best[i] for i in legs]))
     e = np.stack([rd[:, i] - np.interp(t - D, t, cmd[:, i]) for i in range(6)], 1)
-    return {"slow": False, "n": int(len(t)), "peak": peak, "delay_ms": 1e3 * D, "delay_legs": legs,
-            "delay_leg_ms": [1e3 * best[i] if i in best else None for i in range(6)],
-            "rms": float(np.sqrt((e ** 2).mean())), "rms_leg": np.sqrt((e ** 2).mean(0)).tolist(),
-            "max": float(np.abs(e).max()), "bias": float(e.mean())}
+    return {
+        "slow": False,
+        "n": int(len(t)),
+        "peak": peak,
+        "delay_ms": 1e3 * D,
+        "delay_legs": legs,
+        "delay_leg_ms": [1e3 * best[i] if i in best else None for i in range(6)],
+        "rms": float(np.sqrt((e**2).mean())),
+        "rms_leg": np.sqrt((e**2).mean(0)).tolist(),
+        "max": float(np.abs(e).max()),
+        "bias": float(e.mean()),
+    }
 
 
 WHICH: dict[str, Callable[[dict], bool]] = {
@@ -141,7 +155,14 @@ def table(runs: list[tuple[str, str, dict]]) -> list[str]:
         out.append(f"{nm:34s}{machine:>12s}{''.join(cells)}")
         if k and first is not None:
             d = [None if a is None or b is None else a - b for a, b in zip(v, first, strict=True)]
-            dc = [_cell(d[0], 6, 0, "+"), _cell(d[1], 10, 2, "+"), _cell(d[2], 8, 2, "+"), _cell(d[3], 9, 3, "+"), _cell(d[4], 9, 3, "+"), _cell(d[5], 8, 3, "+")]
+            dc = [
+                _cell(d[0], 6, 0, "+"),
+                _cell(d[1], 10, 2, "+"),
+                _cell(d[2], 8, 2, "+"),
+                _cell(d[3], 9, 3, "+"),
+                _cell(d[4], 9, 3, "+"),
+                _cell(d[5], 8, 3, "+"),
+            ]
             out.append(f"{'  vs ' + runs[0][0][:28]:34s}{'':>12s}{''.join(dc)}")
     return out
 
@@ -156,8 +177,16 @@ def ledger_row(rec: TapeFile, st: dict) -> dict:
     wall = rec.header.get("wall")
     date = datetime.datetime.fromtimestamp(wall, datetime.UTC).isoformat(timespec="seconds") if wall else None
     ident = identity(rec)
-    return {"date": date, "run": name(rec.path), "machine": rec.header.get("machine"), "fw": rec.header.get("fw"),
-            "cmd_sha1": ident["cmd_sha1"], "cmd_root": ident["cmd_root"], "lossy": lossy(rec), "stat": st}
+    return {
+        "date": date,
+        "run": name(rec.path),
+        "machine": rec.header.get("machine"),
+        "fw": rec.header.get("fw"),
+        "cmd_sha1": ident["cmd_sha1"],
+        "cmd_root": ident["cmd_root"],
+        "lossy": lossy(rec),
+        "stat": st,
+    }
 
 
 def append_ledger(path: str, rows: list[dict]) -> list[dict]:

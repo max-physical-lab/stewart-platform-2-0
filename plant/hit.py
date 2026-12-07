@@ -85,7 +85,7 @@ def omega(v, w0, zeta, tau, tau_v):
         return w0
     w = max(w0, math.pi / (tau * (tau_v / v) ** 0.2 * math.sqrt(1.0 - zeta * zeta)))
     s = min(1.0, (v - V_SOFT) / (V_HARD - V_SOFT))
-    return w0 ** (1.0 - s) * w ** s
+    return w0 ** (1.0 - s) * w**s
 
 
 @numba.njit(cache=True)
@@ -138,8 +138,11 @@ def touched(v_before, qvel, o, f, mass, g, dt):
 def local(qpos, xpos, xmat, a, p):
     """The ball's center (qpos at a) in body p's frame as last computed (Rᵀ·d; xmat row-major), m."""
     d0, d1, d2 = qpos[a] - xpos[p, 0], qpos[a + 1] - xpos[p, 1], qpos[a + 2] - xpos[p, 2]
-    return (xmat[p, 0] * d0 + xmat[p, 3] * d1 + xmat[p, 6] * d2, xmat[p, 1] * d0 + xmat[p, 4] * d1 + xmat[p, 7] * d2,
-            xmat[p, 2] * d0 + xmat[p, 5] * d1 + xmat[p, 8] * d2)
+    return (
+        xmat[p, 0] * d0 + xmat[p, 3] * d1 + xmat[p, 6] * d2,
+        xmat[p, 1] * d0 + xmat[p, 4] * d1 + xmat[p, 7] * d2,
+        xmat[p, 2] * d0 + xmat[p, 5] * d1 + xmat[p, 8] * d2,
+    )
 
 
 @numba.njit(cache=True)
@@ -162,8 +165,7 @@ def approach(qpos, qvel, xmat, B, HB, x, y, z, speed, dt):
     |v_z|; elsewhere the whole speed."""
     o, p, q = HB[DOF], HB[PLATE], HB[PDOF]
     if z > B[TOP] and math.sqrt(x * x + y * y) < 0.5 * (B[RP] + B[RIN]):
-        vn = ((qvel[o] - qvel[q]) * xmat[p, 2] + (qvel[o + 1] - qvel[q + 1]) * xmat[p, 5]
-              + (qvel[o + 2] - qvel[q + 2]) * xmat[p, 8])
+        vn = (qvel[o] - qvel[q]) * xmat[p, 2] + (qvel[o + 1] - qvel[q + 1]) * xmat[p, 5] + (qvel[o + 2] - qvel[q + 2]) * xmat[p, 8]
         return abs(vn - (qvel[q + 3] * y - qvel[q + 4] * x))  # the plate's ω (local) × r, along its z
     if qpos[HB[QADR] + 2] < B[BOX + 3] + 2.0 * speed * dt:
         return abs(qvel[o + 2])
@@ -183,9 +185,12 @@ def before(hits, qpos, qvel, xpos, xmat, solref, gct, bct, B, HB, PXG, PXB, dt, 
         if w != hits[0]:
             hits[0] = w
             solref[g, 0], solref[g, 1] = -w * w, -2.0 * B[ZETA] * w
-    close = near(qpos, qvel, o, a, dt, B[BOX:BOX + 4])
-    pad = 2.0 * dt * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
-                      + B[RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))  # two steps' closing
+    close = near(qpos, qvel, o, a, dt, B[BOX : BOX + 4])
+    pad = (
+        2.0
+        * dt
+        * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2) + B[RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))
+    )  # two steps' closing
     inside = z > B[TOP] and math.sqrt(x * x + y * y) < B[RIN] - pad  # over the plate's inside: only the plate
     parts(hits, close and not inside, gct, bct, PXG, PXB)
     gap = z - B[TOP] - 0.5 * (B[RP] - B[RIN])  # the ball's bottom above the plate's top

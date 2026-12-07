@@ -134,7 +134,11 @@ def analyse(d: Path) -> dict:
     if fits is not None:
         cam = camera_tilts(fits["static"], fits["gyro"].A, R_cam, f_h)
         doc["static"]["tilt_vs_camera_deg"] = [None if c is None else float(np.degrees(c)) for c in cam]
-    doc["clock"] = {"samples": int(len(t)), "span_s": float(t[-1] - t[0]) if len(t) else 0.0, "temp_c": [float(imu["temp"].min()), float(imu["temp"].max())] if len(t) else None}
+    doc["clock"] = {
+        "samples": int(len(t)),
+        "span_s": float(t[-1] - t[0]) if len(t) else 0.0,
+        "temp_c": [float(imu["temp"].min()), float(imu["temp"].max())] if len(t) else None,
+    }
     doc["cad"] = {"r_mm": mount.r.tolist(), "note": mount.note}
     return doc
 
@@ -185,7 +189,9 @@ def headline(doc: dict) -> str:
         out.append(f"lever: r {np.round(doc['lever']['r_mm'], 1).tolist()} mm, {np.round(doc['lever']['vs_cad_mm'], 1).tolist()} from the CAD's")
     if "floor" in doc and doc["floor"].get("holds"):
         fl = doc["floor"]
-        out.append(f"floor: gyro {np.round(fl['gyro_dps_rthz'], 4).tolist()} °/s/√Hz, accel {np.round(fl['accel_ug_rthz'], 0).tolist()} µg/√Hz, 1 s tilt {fl['tilt_1s_deg']:.4f}°")
+        out.append(
+            f"floor: gyro {np.round(fl['gyro_dps_rthz'], 4).tolist()} °/s/√Hz, accel {np.round(fl['accel_ug_rthz'], 0).tolist()} µg/√Hz, 1 s tilt {fl['tilt_1s_deg']:.4f}°"
+        )
     return "\n".join(out)
 
 

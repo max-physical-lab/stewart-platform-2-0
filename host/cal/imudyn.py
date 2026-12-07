@@ -229,7 +229,9 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
     p0 = np.concatenate([[tau0], np.zeros(3), np.ones(3), b0])
     xs = np.concatenate([[1e-3], [1e-2] * 3, [1e-2] * 3, [1e-2] * 3])
     r = least_squares(lambda p: resid(p, 1.0), p0, x_scale=xs)  # (a first pass, the priors near weightless: what the data alone leaves)
-    for _ in range(2):  # (then the data weighed by the residual it leaves, counted by its correlation: a weight from a fit that held the mount would carry the mount's error)
+    for _ in range(
+        2
+    ):  # (then the data weighed by the residual it leaves, counted by its correlation: a weight from a fit that held the mount would carry the mount's error)
         e = data(r.x)
         s = float(np.sqrt(np.mean(e**2)) * np.sqrt(max(ms[0].win / ms[0].dt, corr_len(e.reshape(-1, 3)))))
         r = least_squares(lambda p, s=s: resid(p, s), r.x, x_scale=xs)
@@ -335,7 +337,11 @@ def terms(m: Motion) -> Terms:
     Rt = np.transpose(m.R, (0, 2, 1))
     W = _cross(m.w)
     n = len(m.t)
-    return Terms(m.filt(np.einsum("nij,nj->ni", Rt, m.acc)) / G0, m.filt(Rt.reshape(n, 9)).reshape(n, 3, 3), m.filt((_cross(m.al) + W @ W).reshape(n, 9)).reshape(n, 3, 3) / G0)
+    return Terms(
+        m.filt(np.einsum("nij,nj->ni", Rt, m.acc)) / G0,
+        m.filt(Rt.reshape(n, 9)).reshape(n, 3, 3),
+        m.filt((_cross(m.al) + W @ W).reshape(n, 9)).reshape(n, 3, 3) / G0,
+    )
 
 
 def fit_lever(m: Motion, t: np.ndarray, f: np.ndarray, tau: float, A: np.ndarray, st: StaticFit, r0) -> LeverFit:

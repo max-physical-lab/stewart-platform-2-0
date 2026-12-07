@@ -73,8 +73,7 @@ def test_the_screen_hands_the_meshes_what_the_chain_did():
         ref = [a.copy() for a in seen]
         want = _chain(order, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, *ref)
         got, more, at = [], np.empty(n), 0
-        while (at := nbscreen.screen(order, at, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT,
-                                     *seen, more, w)) < n:
+        while (at := nbscreen.screen(order, at, I, K, base, far, pad, rr, R, t, H, off, pc, pr, pn, GILBERT, *seen, more, w)) < n:
             got.append((at, more[at]))
             at += 1
         assert got == want
@@ -121,8 +120,7 @@ def _blob(rng, n, c):
 def test_the_trees_early_walk_decides_as_the_full_one():
     rng, short, witnessed = np.random.default_rng(7), 0, 0
     for _ in range(60):
-        T = nbtree.pack([nbtree.build(*_blob(rng, 40, np.zeros(3))),
-                         nbtree.build(*_blob(rng, 40, rng.normal(0, 6, 3) + [12, 0, 0]))])
+        T = nbtree.pack([nbtree.build(*_blob(rng, 40, np.zeros(3))), nbtree.build(*_blob(rng, 40, rng.normal(0, 6, 3) + [12, 0, 0]))])
         e, R, t = rng.uniform(0.2, 2), [], []
         for wv in nbfall.W:
             S = rot_vec(e / 150 * wv[3:])

@@ -42,8 +42,10 @@ def status_table(state: dict) -> list[str]:
             out.append(f"{name}: unreachable ({f.get('why')})")
             continue
         m, s = f["mem"], f["slots"]
-        out.append(f"{name}: RAM {m.get('avail_gb')}/{m.get('total_gb')} GB free, swap {m.get('swap_mb')} MB, load {m.get('load')}, "
-                   f"slots {s.get('held')}/{s.get('total')} held")
+        out.append(
+            f"{name}: RAM {m.get('avail_gb')}/{m.get('total_gb')} GB free, swap {m.get('swap_mb')} MB, load {m.get('load')}, "
+            f"slots {s.get('held')}/{s.get('total')} held"
+        )
         for j in f["jobs"]:
             if j["kind"] == "lane":
                 out.append(f"  {j['id']:<22} {j['state']:<8} {j['gb']} GB  {j['cmd'][:60]}")
@@ -59,9 +61,11 @@ def cmd_status(a) -> int:
 
 
 def jobs_table(rows: list[dict]) -> list[str]:
-    return [f"{j['id']:<40} {j['machine']:<7} {j['kind']:<6} {j['state']:<8} {str(j.get('stage') or '-'):<6} "
-            f"{(j.get('last_line') or j.get('cmd') or '')[:70]}"
-            + (f"  OVER: unique {j['unique_gb']} GB > declared {j['gb']} GB" if j.get("over_declared") else "") for j in rows]
+    return [
+        f"{j['id']:<40} {j['machine']:<7} {j['kind']:<6} {j['state']:<8} {str(j.get('stage') or '-'):<6} "
+        f"{(j.get('last_line') or j.get('cmd') or '')[:70]}" + (f"  OVER: unique {j['unique_gb']} GB > declared {j['gb']} GB" if j.get("over_declared") else "")
+        for j in rows
+    ]
 
 
 def cmd_jobs(a) -> int:
@@ -89,7 +93,7 @@ def cmd_log(a) -> int:
         return 1
     path = job["log"]
     # a $HOME path expands on the Mac (a double-quoted $HOME), the rest is one shell word: no quoting of the path can break the command
-    word = f'"$HOME"{shlex.quote(path[len("$HOME"):])}' if path.startswith("$HOME") else shlex.quote(path)
+    word = f'"$HOME"{shlex.quote(path[len("$HOME") :])}' if path.startswith("$HOME") else shlex.quote(path)
     if a.follow:
         script = f"tail -n {int(a.tail)} -f {word}"
         if h.target is None:

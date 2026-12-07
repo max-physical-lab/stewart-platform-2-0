@@ -46,9 +46,14 @@ ID_BASE = 100  # detailed parts get ids "1<leg>-…", clear of the CAD tree
 
 # (body slug, volume mm³) -> role; the gearbox has no other way to tell
 # its two "Part 1"/"Part 2" bodies apart.
-ROLES = [("base", 145530.0, "base"), ("part_1", 3491.1, "motor_pulley"),
-         ("part_2", 28331.6, "intermediate"), ("part_3", 37939.5, "output"),
-         ("part_1", 1384.8, "tensioner_arm"), ("part_2", 135.7, "tensioner_spacer")]
+ROLES = [
+    ("base", 145530.0, "base"),
+    ("part_1", 3491.1, "motor_pulley"),
+    ("part_2", 28331.6, "intermediate"),
+    ("part_3", 37939.5, "output"),
+    ("part_1", 1384.8, "tensioner_arm"),
+    ("part_2", 135.7, "tensioner_spacer"),
+]
 ROLE_VOL_TOL = 0.01  # relative: a named gearbox body's volume against its role's ROLES entry
 
 
@@ -160,8 +165,7 @@ def _moved(p: Part, r: np.ndarray, t: np.ndarray, leg: int) -> Part:
     m = np.diag([1.0, -1.0, 1.0]) if flip else np.eye(3)
     rp = r @ m  # proper rotation after the mirror m (m·m = I)
     tr = gp_Trsf()
-    tr.SetValues(rp[0, 0], rp[0, 1], rp[0, 2], t[0], rp[1, 0], rp[1, 1], rp[1, 2], t[1],
-                 rp[2, 0], rp[2, 1], rp[2, 2], t[2])
+    tr.SetValues(rp[0, 0], rp[0, 1], rp[0, 2], t[0], rp[1, 0], rp[1, 1], rp[1, 2], t[1], rp[2, 0], rp[2, 1], rp[2, 2], t[2])
     if flip:
         mirror = gp_Trsf()
         mirror.SetMirror(gp_Ax2(gp_Pnt(0, 0, 0), gp_Dir(0, 1, 0)))
@@ -177,17 +181,19 @@ def open_belt(z1: int, z2: int, pitch: float, center: float) -> dict:
     phi = np.arcsin((r2 - r1) / center)
     wrap = np.pi - 2 * phi
     length = 2 * center * np.cos(phi) + np.pi * (r1 + r2) + 2 * phi * (r2 - r1)
-    return {"wrap_deg": float(np.degrees(wrap)), "teeth_in_mesh": float(z1 * wrap / (2 * np.pi)),
-            "belt_len_mm": float(length), "belt_teeth": float(length / pitch)}
+    return {
+        "wrap_deg": float(np.degrees(wrap)),
+        "teeth_in_mesh": float(z1 * wrap / (2 * np.pi)),
+        "belt_len_mm": float(length),
+        "belt_teeth": float(length / pitch),
+    }
 
 
 def analyze(parts: list[Part]) -> dict:
     """Gearbox spec in its own frame: stages, ratio, pitch, axes."""
     role = {p.id: _role(p) for p in parts}
-    one = {r: next(p for p in parts if role[p.id] == r)
-           for r in ("base", "motor_pulley", "intermediate", "output")}
-    belts = sorted((p for p in parts if role[p.id] == "belt"),
-                   key=lambda p: p.solid.center().Z)
+    one = {r: next(p for p in parts if role[p.id] == r) for r in ("base", "motor_pulley", "intermediate", "output")}
+    belts = sorted((p for p in parts if role[p.id] == "belt"), key=lambda p: p.solid.center().Z)
     up = np.array([0.0, 0.0, 1.0])
     axes = {}  # each pulley's own bore/hub axis (centroids are off: flats, set screws)
     for r in ("motor_pulley", "intermediate", "output"):
@@ -197,8 +203,7 @@ def analyze(parts: list[Part]) -> dict:
     stages = []
     for k, belt in enumerate(belts):  # belt band (z) selects each pulley's teeth
         bb = belt.solid.bounding_box()
-        drive, driven = (("motor_pulley", "intermediate") if k == 0
-                         else ("intermediate", "output"))
+        drive, driven = ("motor_pulley", "intermediate") if k == 0 else ("intermediate", "output")
         zs = {}
         for r in (drive, driven):
             band = [b for b in _bands(one[r].solid, axes[r], up, bb.min.Z, bb.max.Z)]
@@ -208,17 +213,28 @@ def analyze(parts: list[Part]) -> dict:
         z1, z2 = zs[drive]["z"], zs[driven]["z"]
         pitch = [np.pi * (2 * b["tip_r"] + 2 * GT2_PLD) / b["z"] for b in (zs[drive], zs[driven])]
         center = float(np.linalg.norm(axes[drive] - axes[driven]))
-        stages.append({"belt": belt.id, "drive": drive, "driven": driven, "z_drive": z1,
-                       "z_driven": z2, "ratio": z2 / z1, "pitch_mm": float(np.mean(pitch)),
-                       "pitch_spread_mm": float(np.ptp(pitch)), "center_mm": center,
-                       "width_mm": float(bb.max.Z - bb.min.Z), "belt_mm3": float(belt.solid.volume),
-                       **open_belt(z1, z2, float(np.mean(pitch)), center), "teeth": zs})
+        stages.append(
+            {
+                "belt": belt.id,
+                "drive": drive,
+                "driven": driven,
+                "z_drive": z1,
+                "z_driven": z2,
+                "ratio": z2 / z1,
+                "pitch_mm": float(np.mean(pitch)),
+                "pitch_spread_mm": float(np.ptp(pitch)),
+                "center_mm": center,
+                "width_mm": float(bb.max.Z - bb.min.Z),
+                "belt_mm3": float(belt.solid.volume),
+                **open_belt(z1, z2, float(np.mean(pitch)), center),
+                "teeth": zs,
+            }
+        )
     if len(stages) != 2:
         raise ValueError(f"expected 2 belt stages, found {len(stages)}")
     if np.linalg.norm(axes["motor_pulley"] - axes["output"]) > FIT_MM:
         raise ValueError("motor pulley and output are not coaxial")
-    return {"role": role, "one": one, "axes": axes, "stages": stages,
-            "ratio": float(np.prod([s["ratio"] for s in stages]))}
+    return {"role": role, "one": one, "axes": axes, "stages": stages, "ratio": float(np.prod([s["ratio"] for s in stages]))}
 
 
 def load(step: Path) -> tuple[list[Part], dict]:

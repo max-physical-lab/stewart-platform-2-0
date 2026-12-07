@@ -55,7 +55,17 @@ SCAN_STEPS = 15
 DIR = "geom"
 
 
-def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int | None = None, margin: float = 20.0, reversed_min: int = REVERSED_MIN, rho: float | None = None) -> np.ndarray:
+def design(
+    vb,
+    values: dict,
+    ik,
+    n: int,
+    seed: int = 1,
+    min_corners: int | None = None,
+    margin: float = 20.0,
+    reversed_min: int = REVERSED_MIN,
+    rho: float | None = None,
+) -> np.ndarray:
     """(n, 6) poses in BOX (rho: a region's record, each pose at a uniform share of rho of the box's half widths from home, so that every
     region host/cal/geomfit.py judges within rho has its stills) that every leg reaches, the camera sees at least min_corners printed corners of (None: MIN_SEEN of the board's, `in_view`), and no leg's load is within CLEAR_LOAD
     of its side's change; among them `reversed_min` per leg with that leg's load on its other side than at home (as they come: one of
@@ -89,9 +99,13 @@ def design(vb, values: dict, ik, n: int, seed: int = 1, min_corners: int | None 
             out.append(p)
             rev += other
     if len(out) < n:
-        raise ValueError(f"design: {len(out)} of {n} poses found in the box with {'enough' if min_corners is None else min_corners} corners in view and the loads clear")
+        raise ValueError(
+            f"design: {len(out)} of {n} poses found in the box with {'enough' if min_corners is None else min_corners} corners in view and the loads clear"
+        )
     if (rev < reversed_min).any():
-        raise ValueError(f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load on its other side (per leg {rev.tolist()})")
+        raise ValueError(
+            f"design: legs {np.flatnonzero(rev < reversed_min).tolist()} have fewer than {reversed_min} poses with the load on its other side (per leg {rev.tolist()})"
+        )
     return np.array(out)[rng.permutation(len(out))]  # (the reversed ones come last as drawn: a record stopped early had none, geom-1201f)
 
 
@@ -108,7 +122,18 @@ def in_view(vb, values: dict, p, min_corners: int | None, margin: float) -> bool
     return seen_corners(vb, values, p, margin) >= need
 
 
-def scan_line(vb, values: dict, ik, leg: int, steps: int = SCAN_STEPS, seed: int = 1, tries: int = 400, samples: int = 41, min_corners: int | None = None, margin: float = 20.0) -> np.ndarray:
+def scan_line(
+    vb,
+    values: dict,
+    ik,
+    leg: int,
+    steps: int = SCAN_STEPS,
+    seed: int = 1,
+    tries: int = 400,
+    samples: int = 41,
+    min_corners: int | None = None,
+    margin: float = 20.0,
+) -> np.ndarray:
     """(steps, 6) poses evenly spaced on a straight line along which `leg`'s load runs from one side's SCAN_LOAD to the other's, every one
     in BOX, reached and seen; of `tries` random lines through home, the shortest such stretch (in the box's half widths: the least the
     other legs' loads and the camera's error change along it). ValueError: none found."""
@@ -183,7 +208,9 @@ def plan(vb, values: dict, ik, n_train: int = N_TRAIN, n_test: int = N_TEST, see
     s0 = np.sign(load(geo, home))
     rev = np.sum([np.sign(load(geo, r["target"])) != s0 for r in rows if not r["home"]], axis=0)
     if (rev < want).any():  # (an approach dropped some: the design's count is the one kept)
-        raise ValueError(f"plan: legs {np.flatnonzero(rev < want).tolist()} keep fewer than {want} poses with the load reversed (per leg {rev.tolist()}; another seed)")
+        raise ValueError(
+            f"plan: legs {np.flatnonzero(rev < want).tolist()} keep fewer than {want} poses with the load reversed (per leg {rev.tolist()}; another seed)"
+        )
     return rows
 
 
@@ -332,7 +359,16 @@ def record(c, rows: list[dict], out: Path, n_train: int, n_test: int, log=print)
                 continue
             missed = 0
             done[t] = done.get(t, 0) + 1
-            row = {"k": k, "tag": t, **{f: r[f] for f in ("leg", "s") if f in r}, "target": r["target"], "pre": r["pre"], "at": time.strftime("%H:%M:%S"), "took": round(time.time() - t0, 2), **st}
+            row = {
+                "k": k,
+                "tag": t,
+                **{f: r[f] for f in ("leg", "s") if f in r},
+                "target": r["target"],
+                "pre": r["pre"],
+                "at": time.strftime("%H:%M:%S"),
+                "took": round(time.time() - t0, 2),
+                **st,
+            }
             fh.write(json.dumps(row) + "\n")
             fh.flush()
             log(json.dumps({"k": k, "tag": t, "corners": len(st["ids"]), "frames": st.get("frames"), "done": done}))

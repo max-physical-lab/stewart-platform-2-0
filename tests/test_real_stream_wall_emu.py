@@ -38,4 +38,5 @@ def test_ranges_answer_and_a_stream_stops_at_the_wall():
             f = await frame_where(a, lambda fr: fr["host"]["limit"] is not None, timeout=30)  # (frames queued before the wait say none yet)
             assert "walking" in f["host"]
             await a.close()
+
     run(go(), 400)

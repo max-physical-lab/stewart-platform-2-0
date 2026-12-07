@@ -84,7 +84,7 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     """Item 4: a 1.5° trim ramp at its midpoint, then a Stop. The command holds where it is (no further motion over ticks), the zero is
     the one the machine applied (zero0 − the half that moved: −0.75 on leg 0, not the full −1.5 the trim wrote at once), the reading it
     holds is unchanged, and the next trim starts from the applied zero."""
-    from host.calrun import calwrites
+    from host.calrun import calwrites, trimsettle
 
     saved: list = []
     monkeypatch.setattr(calwrites, "save_zero", lambda base, zero, *a, **k: saved.append(np.degrees(np.asarray(zero))) or base)
@@ -92,7 +92,7 @@ def test_a_stop_mid_trim_restores_the_applied_zero_and_holds_the_command(monkeyp
     e.s = SimpleNamespace(calib=SimpleNamespace(zero_error=np.zeros(6)), geom=None)
     e.m = SimpleNamespace(calib=None)
     e.log = lambda *a, **k: None
-    e.settle = calwrites.settle_trim  # (the hub's injection, realbuild)
+    e.settle = trimsettle.settle_trim  # (the hub's injection, realbuild)
     dq = 1.5
     e.zero_deg = np.array([-dq, 0, 0, 0, 0, 0], float)  # the trim wrote its full zero at once
     e.c_deg = np.array([10.0 + dq / 2, 10.0, 10.0, 10.0, 10.0, 10.0])  # the command is at the midpoint

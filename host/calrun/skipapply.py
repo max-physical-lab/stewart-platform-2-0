@@ -47,12 +47,35 @@ def apply(live, eng, msg: dict, origin: dict | None = None, epoch: int | None = 
     if eng.s.applied.geom is None:  # the skip was judged on the legs the session drives (host/camera/visionwork.py): else the board model
         bm = CalStore(_calib.default_path()).read().get("board", {}).get("model")
         if not isinstance(bm, dict) or bm.get("twin_suspect"):
-            raise Refused("no usable vision model (the session drives no identification, and the store's board model is none or a twin): run calrun.fit baseline, or fit geom and restart the hub")
+            raise Refused(
+                "no usable vision model (the session drives no identification, and the store's board model is none or a twin): run calrun.fit baseline, or fit geom and restart the hub"
+            )
     truth_q = q_now.copy()
     for i in legs:
         truth_q[i] = q_now[i] + np.radians(p.corrections[i])
     truth_theta = [float(x) for x in to_target("crank", np.degrees(truth_q))]  # calwrites.zero_apply takes θ (deg), as the page does
-    out = calwrites.zero_apply(eng, legs, truth_theta, calwrites.expect_rev(msg), False, source="skip", origin=origin or origin_of("skip", verb="calrun.zero.apply"), stops=live.stops, epoch=epoch)
+    out = calwrites.zero_apply(
+        eng,
+        legs,
+        truth_theta,
+        calwrites.expect_rev(msg),
+        False,
+        source="skip",
+        origin=origin or origin_of("skip", verb="calrun.zero.apply"),
+        stops=live.stops,
+        epoch=epoch,
+    )
     mon.pending = None
-    mon.record({"at": time.time(), "state": st.state, "action": "applied", "reason": f"zero.apply skip legs {legs}: {out}", "legs": legs, "e_deg": None, "rms_px": None, "verdicts": {}})
+    mon.record(
+        {
+            "at": time.time(),
+            "state": st.state,
+            "action": "applied",
+            "reason": f"zero.apply skip legs {legs}: {out}",
+            "legs": legs,
+            "e_deg": None,
+            "rms_px": None,
+            "verdicts": {},
+        }
+    )
     return out

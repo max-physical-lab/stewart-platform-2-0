@@ -39,11 +39,25 @@ class Intrinsics:
     through_cover: bool = True
 
     def to_json(self) -> dict:
-        return {"K": self.K.tolist(), "dist": self.dist.ravel().tolist(), "size": list(self.size), "rms": self.rms, "views": self.views, "through_cover": self.through_cover}
+        return {
+            "K": self.K.tolist(),
+            "dist": self.dist.ravel().tolist(),
+            "size": list(self.size),
+            "rms": self.rms,
+            "views": self.views,
+            "through_cover": self.through_cover,
+        }
 
     @staticmethod
     def from_json(d: dict) -> Intrinsics:
-        return Intrinsics(np.array(d["K"], float), np.array(d["dist"], float), (int(d["size"][0]), int(d["size"][1])), float(d["rms"]), int(d["views"]), bool(d["through_cover"]))
+        return Intrinsics(
+            np.array(d["K"], float),
+            np.array(d["dist"], float),
+            (int(d["size"][0]), int(d["size"][1])),
+            float(d["rms"]),
+            int(d["views"]),
+            bool(d["through_cover"]),
+        )
 
     def save(self, path: Path) -> None:
         durable.replace_file(path, json.dumps(self.to_json(), indent=1).encode())

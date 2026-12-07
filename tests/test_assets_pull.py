@@ -242,7 +242,10 @@ def test_a_transfer_cut_midway_is_not_reported_as_no_built_assets(tmp_path):
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
-    Box.write(b.t / "bin" / "ssh", f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n')
+    Box.write(
+        b.t / "bin" / "ssh",
+        f'echo "$*" >> {b.t}/ssh-calls\ncat > /dev/null\ncase "$*" in *"tar -cf"*) head -c 2048 {b.t}/remote-assets.tar; exit 255 ;; esac\nexit 0\n',
+    )
     r = pull(b)
     assert r.returncode == 73 and "did not transfer" in r.stderr and "not judged" in r.stderr and "no built assets" not in r.stderr, (r.stdout, r.stderr)
     assert is_stale(b) and staged(b) == []
@@ -259,7 +262,10 @@ def test_a_peer_without_cad_out_takes_the_local_one_out(tmp_path):
     (b.repo / "cad" / "out" / "old.step").write_text("old\n")  # never judged for this checkout: it goes with the swap
     kept = (b.repo / "design" / "out" / "cad-out.replaced").resolve()
     r = pull(b)
-    assert r.returncode == 0 and f"pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at {kept}" in r.stdout, (r.stdout, r.stderr)
+    assert r.returncode == 0 and f"pulled felix's web/assets (fresh for this checkout); cad/out taken out here (felix has none), kept at {kept}" in r.stdout, (
+        r.stdout,
+        r.stderr,
+    )
     assert (b.repo / "web" / "assets" / "rig.json").read_text() == "peer\n" and not (b.repo / "cad" / "out").exists()
     assert (kept / "old.step").read_text() == "old\n"  # the local cad/out is kept, not deleted
     assert staged(b) == []

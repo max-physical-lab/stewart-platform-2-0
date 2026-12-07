@@ -144,7 +144,12 @@ def test_a_watchdog_hold_that_raises_twice_ends_the_session_with_the_drives_told
         closed.append("shutdown: drives told stop")
 
     live, frames, _sent = _served(monkeypatch, body={"_shutdown": shutdown}, stop=OneTick())
-    live.session = SimpleNamespace(host=SimpleNamespace(mode=object(), trim_frozen=False), machine=None, runner=SimpleNamespace(lock=threading.RLock()), log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = SimpleNamespace(
+        host=SimpleNamespace(mode=object(), trim_frozen=False),
+        machine=None,
+        runner=SimpleNamespace(lock=threading.RLock()),
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
     live.started_by, live.lease = 1, SimpleNamespace(holder=2)  # a page no longer leads a non-Hold mode: the watchdog holds it
 
     def boom(*a, **k):

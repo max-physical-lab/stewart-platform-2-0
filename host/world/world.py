@@ -31,12 +31,12 @@ def _let_go(plant, rel: pitch.Release) -> None:
     j = plant.m.joint("ball")
     qa, va = j.qposadr[0], j.dofadr[0]
     plant.flush()  # d at the clock (plant/macro.py): what is kept is now's
-    was = plant.placed, plant.d.qpos[qa:qa + 7].copy(), plant.d.qvel[va:va + 6].copy(), plant.contact()
+    was = plant.placed, plant.d.qpos[qa : qa + 7].copy(), plant.d.qvel[va : va + 6].copy(), plant.contact()
     plant.release_ball(rel.p, rel.v, rel.spin)
     depth, part = plant.penetration()
     if depth > INSIDE_MM:
         if was[0]:
-            plant.d.qpos[qa:qa + 7], plant.d.qvel[va:va + 6] = was[1], was[2]
+            plant.d.qpos[qa : qa + 7], plant.d.qvel[va : va + 6] = was[1], was[2]
             plant.set_contact(was[3])
             plant._forward()
         else:
@@ -63,8 +63,7 @@ def ball(plant, runner, rng: np.random.Generator, act: str, msg: dict | None = N
     elif act == "drop":
         r, h, v = PLAIN
         R, o, top, _, rb = pitch.plate(plant)  # h above the plate along its normal, as place_ball (Balance's drops)
-        rel, aim = pitch.Release(R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o,
-                                 np.array([*(-u * v), 0.0]), np.zeros(3)), None
+        rel, aim = pitch.Release(R @ np.array([*(u * rng.uniform(0, r)), top + rb + h]) + o, np.array([*(-u * v), 0.0]), np.zeros(3)), None
     else:
         rel = None
     if rel is not None:

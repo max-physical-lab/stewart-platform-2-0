@@ -36,7 +36,9 @@ def _same(got, ref, scale):
         assert np.all(np.abs(got - ref) <= ULP * np.finfo(float).eps * scale)
 
 
-twin_exact = pytest.mark.skipif(not mirrors_accelerate(), reason="the numpy twin is bit-exact only where the kernel follows Accelerate's sums; the shared golden holds everywhere")
+twin_exact = pytest.mark.skipif(
+    not mirrors_accelerate(), reason="the numpy twin is bit-exact only where the kernel follows Accelerate's sums; the shared golden holds everywhere"
+)
 
 
 def _exact(got, ref):
@@ -137,7 +139,13 @@ class _Ref(BallKF):
 
 
 def _bytes(kf) -> tuple:
-    return (kf.r, None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()), kf.t, kf.seen, [(h[0], None if h[1] is None else (h[1].tobytes(), h[2].tobytes()), h[3].tobytes()) for h in kf.hist])
+    return (
+        kf.r,
+        None if kf.x is None else (kf.x.tobytes(), kf.P.tobytes()),
+        kf.t,
+        kf.seen,
+        [(h[0], None if h[1] is None else (h[1].tobytes(), h[2].tobytes()), h[3].tobytes()) for h in kf.hist],
+    )
 
 
 @pytest.mark.parametrize("spec", [KFSpec(adapt=0.0), KFSpec()], ids=["fixed meas_mm", "default (adapt on)"])

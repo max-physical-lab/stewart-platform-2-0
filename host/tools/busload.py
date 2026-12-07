@@ -44,8 +44,10 @@ def main() -> None:
                 loads = load(seed, k / PHASES)
                 runs.append(max(loads))
                 print(f"seed {seed} phase {k}/{PHASES}: bus loads {[round(x, 4) for x in loads]}", flush=True)
-    print(f"max bus load {max(runs):.4f}  mean {np.mean(runs):.4f}  over {len(runs)} runs "
-          f"(seeds {list(SEEDS)}, phases {list(range(0, PHASES, PHASE_STEP))}/{PHASES})")
+    print(
+        f"max bus load {max(runs):.4f}  mean {np.mean(runs):.4f}  over {len(runs)} runs "
+        f"(seeds {list(SEEDS)}, phases {list(range(0, PHASES, PHASE_STEP))}/{PHASES})"
+    )
 
 
 if __name__ == "__main__":

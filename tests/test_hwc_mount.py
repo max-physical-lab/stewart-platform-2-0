@@ -23,4 +23,5 @@ def test_hwc_modules_are_served_through_the_guard():
             assert r.status == 403 and "not this computer" in await r.text()
             r = await c.get("/hwc/shared/viewer.js", headers={"Origin": "http://evil.example"})  # another site's page
             assert r.status == 403 and "origin" in await r.text()
+
     asyncio.run(go())

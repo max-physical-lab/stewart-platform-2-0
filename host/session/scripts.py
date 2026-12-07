@@ -88,6 +88,7 @@ def excite(scale: float, secs: float, taper: float) -> Script:
 
     def trajectory(t: float) -> np.ndarray:
         return (1.0 - smoothstep((t - (secs - taper)) / taper)) * (stream.excite(t, scale) - stream.home())
+
     return Script(f"Excite ×{scale:g}, {secs:g} s, taper {taper:g} s", trajectory, secs)
 
 
@@ -99,6 +100,7 @@ def _fixed(s: Script) -> Script:
 @dataclass(frozen=True)
 class Entry:
     """One script of the registry: the kinds it runs on, its numbers (defaults), and what it builds from them."""
+
     name: str
     kinds: frozenset
     build: Callable[..., Script]
@@ -110,9 +112,12 @@ class Entry:
 
 def _gen(kind: str) -> Callable[..., Script]:
     """A host/session/scriptgen.py builder, imported at use (it imports this module)."""
+
     def build(**p) -> Script:
         from host.session import scriptgen
+
         return getattr(scriptgen, kind)(**p)
+
     return build
 
 
@@ -122,7 +127,9 @@ GEN_DEFAULTS = {
     "brown": {"amp": 5.0, "fc": 0.5, "secs": 30.0, "seed": 0, "ramp": 2.0},
     "chirp": {"amp": 5.0, "f0": 0.1, "f1": 2.0, "secs": 30.0, "ramp": 2.0},
 }
-REGISTRY: dict[str, Entry] = {**{n: Entry(n, INPROC, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
-                              "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS),
-                              **{n: Entry(n, REAL, _gen(n), d) for n, d in GEN_DEFAULTS.items()}}
+REGISTRY: dict[str, Entry] = {
+    **{n: Entry(n, INPROC, functools.partial(_fixed, s)) for n, s in _FIXED.items()},
+    "excite": Entry("excite", REAL, excite, EXCITE_DEFAULTS),
+    **{n: Entry(n, REAL, _gen(n), d) for n, d in GEN_DEFAULTS.items()},
+}
 SCRIPTS: dict[str, Script] = {n: e.make() for n, e in REGISTRY.items() if INPROC <= e.kinds and not e.defaults}  # host/session/simulate.py's view

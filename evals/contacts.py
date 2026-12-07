@@ -79,7 +79,11 @@ def scenarios(space: dict, log=print) -> list[tuple[str, list, tuple]]:
 
     try:
         for p in corners:
-            out += [(f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL) for deg in TURNS if not np.allclose(aim := _turned(p, deg), p, atol=0.01)]  # off the axis
+            out += [
+                (f"power cut toward {list(p)} turned {deg:.0f}°", list(reach(aim)), ALL)
+                for deg in TURNS
+                if not np.allclose(aim := _turned(p, deg), p, atol=0.01)
+            ]  # off the axis
         for p in carried:  # in the space (its own check): there; else as near as home's line goes, said
             walk.reset()
             stop = walk.check(p)
@@ -186,7 +190,10 @@ def survey(xml: Path, log=print) -> list:
             raise RuntimeError(f"{name}: a leg's loop opened {max(f['gaps']):.2f} mm")
         out.append({"name": name, "pose": f["poses"][-1], "cranks": f["cranks"][-1], "t": f["t"][-1], "gap": max(f["gaps"]), "rest": f["rest"], "give": give})
     if missing:
-        raise RuntimeError("parts meet with no proxy covering one (add a rule in twin/proxies.py):\n" + "\n".join(f"  {a} × {b} ({w})" for (a, b), w in sorted(missing.items())))
+        raise RuntimeError(
+            "parts meet with no proxy covering one (add a rule in twin/proxies.py):\n"
+            + "\n".join(f"  {a} × {b} ({w})" for (a, b), w in sorted(missing.items()))
+        )
     if bad:
         raise RuntimeError("the model let parts pass:\n" + "\n".join(f"  {x}" for x in bad[:40]))
     return out

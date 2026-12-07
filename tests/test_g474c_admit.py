@@ -33,7 +33,13 @@ def on_machine():
 
 @pytest.mark.parametrize(
     ("leg", "value", "text"),
-    [(3, math.nan, "TARGET: q[3] is not finite"), (1, math.inf, "TARGET: q[1] is not finite"), (0, 1e30, "TARGET: q[0] = "), (2, 4.0, "TARGET: q[2] = 4.0"), (5, -4.0, "TARGET: q[5] = -4.0")],
+    [
+        (3, math.nan, "TARGET: q[3] is not finite"),
+        (1, math.inf, "TARGET: q[1] is not finite"),
+        (0, 1e30, "TARGET: q[0] = "),
+        (2, 4.0, "TARGET: q[2] = 4.0"),
+        (5, -4.0, "TARGET: q[5] = -4.0"),
+    ],
 )
 def test_a_bad_angle_is_a_fault_with_the_reason_in_status_and_the_targets_held(leg, value, text):
     w, ad, want = on_machine()

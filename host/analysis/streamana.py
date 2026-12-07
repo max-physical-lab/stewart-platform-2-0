@@ -129,7 +129,12 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
     apply_common_style()
     fig, ax, _ = create_figure()
     x = t - t[0]
-    for y, label in ((crank(held), "page target (held)"), (crank(run.setpoint), "filter output"), (np.degrees(run.sent[:, leg]), "commanded"), (np.degrees(run.read_q[:, leg]), "encoder")):
+    for y, label in (
+        (crank(held), "page target (held)"),
+        (crank(run.setpoint), "filter output"),
+        (np.degrees(run.sent[:, leg]), "commanded"),
+        (np.degrees(run.read_q[:, leg]), "encoder"),
+    ):
         ax.plot(x, y, lw=0.8, label=label)
     style_axes(ax)
     ax.set_xlabel("time (s)")

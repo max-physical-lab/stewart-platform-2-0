@@ -36,7 +36,15 @@ def wiring(live) -> dict:
     try:
         lines = W.check(s.machine, _calib.load(), s.clock.sleep, landing=W.landing_of(calreads.store().read()))
     except CalibrationError as e:
-        lines = [W.line("calibration file", False, str(e).split("\n")[0], "a calibration that validates", "the file is missing or does not validate: run the bring-up step it names")]
+        lines = [
+            W.line(
+                "calibration file",
+                False,
+                str(e).split("\n")[0],
+                "a calibration that validates",
+                "the file is missing or does not validate: run the bring-up step it names",
+            )
+        ]
     return {"lines": lines, "ok": W.passed(lines)}
 
 

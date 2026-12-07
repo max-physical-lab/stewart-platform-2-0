@@ -96,9 +96,11 @@ class ClosureLocator(caching.InTreeCacheLocator):
             return None
         self = super().from_function(py_func, py_file)
         if self is None:  # numba's other locators stamp the file alone: the stale kernels again, silently
-            raise RuntimeError(f"{py_file}: its kernels' cache directory is not writable "
-                               f"({kernels(relative(py_file), 'key')}, source/jitdir.py), and their cache "
-                               "must be keyed to their imports (source/jitcache.py)")
+            raise RuntimeError(
+                f"{py_file}: its kernels' cache directory is not writable "
+                f"({kernels(relative(py_file), 'key')}, source/jitdir.py), and their cache "
+                "must be keyed to their imports (source/jitcache.py)"
+            )
         return self
 
     def get_source_stamp(self):

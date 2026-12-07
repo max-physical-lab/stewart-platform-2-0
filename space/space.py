@@ -61,8 +61,9 @@ def space_signature(rig, catalog, limits_file, margin: float = CLEAR, err=None, 
     operational error, and by
     which search (SEARCH: an older search's file is refused). `assets`: the directory whose collision.npz key is the meshes'
     (default: the built assets)."""
-    return fnv(stringify([partner_signature(rig, catalog, assets), limits_file["table"], limits_file["partners"], margin, err,
-                          *tables.slacked(assets), SEARCH]))
+    return fnv(
+        stringify([partner_signature(rig, catalog, assets), limits_file["table"], limits_file["partners"], margin, err, *tables.slacked(assets), SEARCH])
+    )
 
 
 def run[T](g: Generator[object, None, T]) -> T:
@@ -84,6 +85,7 @@ class Space:
         self.prober: Probe | None = None
         if collider is not None:  # every moving part's bounding sphere (CAD)
             from .probe import Probe  # lazy: coal (the collision library; a kinematic Space never loads it)
+
             prober = self.prober = Probe.of(collider)
             moving = np.array([p["m"].group != "static" for p in collider.parts])
             self._slot = collider.slot[moving]
@@ -107,8 +109,7 @@ class Space:
         """P's state cleared by this test or a stricter one (FAST passes imply the mesh test's)."""
         s = self._cleared.get(P)
         now = P.save()
-        return (s is not None and (s[1] == FAST or meshes is True)
-                and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0]))
+        return s is not None and (s[1] == FAST or meshes is True) and np.array_equal(s[0][1], now[1]) and np.array_equal(s[0][0], now[0])
 
     def _probe(self, k, meshes: Meshes = True):
         err = {n: k[n] for n in ("dq", "ball", "ratio", "rigid")} if k.get("dq") is not None else None
@@ -143,8 +144,7 @@ class Space:
         start, done = P.save(), False
         try:
             to = np.asarray(to, float)
-            out = yield from (fast_walk(self, P, start, to, TOL) if meshes == FAST else
-                              self._walk(P, start, to, self.step if step is None else step, meshes))
+            out = yield from (fast_walk(self, P, start, to, TOL) if meshes == FAST else self._walk(P, start, to, self.step if step is None else step, meshes))
             finish(out["stop"])
             done = True
             return out
@@ -215,6 +215,7 @@ class Space:
             P.restore(s_a)
             self._mark(P, meshes)
             return {"pose": at(a), "u": a, "stop": stop}
+
         while u < end:
             u1 = min(end, u + h)
             k = self._check(P, at(u1), meshes=False)
@@ -261,10 +262,12 @@ class Space:
         {pass, at} as the meshes go. P is left where it was."""
         s0, frm = P.save(), P.last()
         try:
+
             def toward(dist):
                 p = frm.copy()
                 p[axis] += sign * dist
                 return p
+
             dist = max(reach, 1.0)
             while True:
                 kin = run(self.walk(P, toward(dist), meshes=False))

@@ -66,7 +66,7 @@ class StubPipe:
         if self.write_delay:
             time.sleep(self.write_delay)
         if self.partial and not self.written:
-            self.written.append(data[:self.partial])
+            self.written.append(data[: self.partial])
             raise LinkClosed("stub: write timed out after a prefix")
         if self.fail_writes:
             raise LinkClosed("stub: write failed")

@@ -19,8 +19,33 @@ import numpy as np
 from plant import kernel as K
 from plant.bankview import DriveView
 from hw.drive import RX_DEPTH, Drive
-from plant.kernel import (ABS0, BUSY, CB, CLOCKED, DEAD, DEAF0, DEAF1, DROPPED, F5, HEARD, N, NEXT_TICK, OMEGA,
-                     OVER_SINCE, PERIOD, Q_LEN, QCAP, REENABLE_AT, RX_HEAD, RX_LEN, S_SLEW, S_V, STALL_LAG, TD, THETA)
+from plant.kernel import (
+    ABS0,
+    BUSY,
+    CB,
+    CLOCKED,
+    DEAD,
+    DEAF0,
+    DEAF1,
+    DROPPED,
+    F5,
+    HEARD,
+    N,
+    NEXT_TICK,
+    OMEGA,
+    OVER_SINCE,
+    PERIOD,
+    Q_LEN,
+    QCAP,
+    REENABLE_AT,
+    RX_HEAD,
+    RX_LEN,
+    S_SLEW,
+    S_V,
+    STALL_LAG,
+    TD,
+    THETA,
+)
 
 
 class DriveBank:
@@ -118,5 +143,5 @@ class DriveBank:
         qi, m = self.qi, int(self.I[i, Q_LEN])
         keep = [k for k in range(m) if not (qi[i, k, 1] == F5 and qi[i, k, 0] < n)]
         for a in (self.qf, qi):
-            a[i, :len(keep)] = a[i, keep]
+            a[i, : len(keep)] = a[i, keep]
         self.I[i, Q_LEN] = len(keep)

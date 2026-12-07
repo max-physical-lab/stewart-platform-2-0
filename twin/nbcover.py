@@ -36,8 +36,7 @@ def _dist(px, py, pz, W, t):
     ab2, ac2 = abx * abx + aby * aby + abz * abz, acx * acx + acy * acy + acz * acz
     if nx * nx + ny * ny + nz * nz <= SLIVER * ab2 * ac2:  # (near) degenerate: its edges' nearest (≥ the true)
         bx, by, bz, cx, cy, cz = W[t, 1, 0], W[t, 1, 1], W[t, 1, 2], W[t, 2, 0], W[t, 2, 1], W[t, 2, 2]
-        return min(_seg(px, py, pz, ax, ay, az, bx, by, bz), _seg(px, py, pz, ax, ay, az, cx, cy, cz),
-                   _seg(px, py, pz, bx, by, bz, cx, cy, cz))
+        return min(_seg(px, py, pz, ax, ay, az, bx, by, bz), _seg(px, py, pz, ax, ay, az, cx, cy, cz), _seg(px, py, pz, bx, by, bz, cx, cy, cz))
     apx, apy, apz = px - ax, py - ay, pz - az
     d1, d2 = abx * apx + aby * apy + abz * apz, acx * apx + acy * apy + acz * apz
     if d1 <= 0 and d2 <= 0:
@@ -63,8 +62,7 @@ def _dist(px, py, pz, W, t):
     va = d3 * d6 - d5 * d4
     if va <= 0 and (d4 - d3) >= 0 and (d5 - d6) >= 0:
         w = (d4 - d3) / ((d4 - d3) + (d5 - d6))
-        qx, qy, qz = bpx - w * (W[t, 2, 0] - W[t, 1, 0]), bpy - w * (W[t, 2, 1] - W[t, 1, 1]), \
-            bpz - w * (W[t, 2, 2] - W[t, 1, 2])
+        qx, qy, qz = bpx - w * (W[t, 2, 0] - W[t, 1, 0]), bpy - w * (W[t, 2, 1] - W[t, 1, 1]), bpz - w * (W[t, 2, 2] - W[t, 1, 2])
         return math.sqrt(qx * qx + qy * qy + qz * qz)
     den = va + vb + vc
     v, w = vb / den, vc / den

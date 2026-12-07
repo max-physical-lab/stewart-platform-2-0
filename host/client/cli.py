@@ -71,7 +71,18 @@ def _target(text: str) -> float | list[float]:
     return [float(p) for p in parts]
 
 
-TYPES: dict[str, Any] = {"num": float, "int": int, "leg": int, "str": str, "slug": str, "pose": _floats(6), "deg6": _floats(6), "ma6": _ma6, "legs": _legs, "pose|deg6|num": _target}
+TYPES: dict[str, Any] = {
+    "num": float,
+    "int": int,
+    "leg": int,
+    "str": str,
+    "slug": str,
+    "pose": _floats(6),
+    "deg6": _floats(6),
+    "ma6": _ma6,
+    "legs": _legs,
+    "pose|deg6|num": _target,
+}
 
 
 def params(pairs: list[str]) -> dict:
@@ -202,7 +213,10 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
     a = {x.name: getattr(ns, x.name, None) for x in r.args}  # (c) argparse's dests are computed names: unset ones are None
     body = r.body(a)
     req = urllib.request.Request(
-        url.rstrip("/") + r.url(a), method="GET" if body is None else "POST", data=None if body is None else json.dumps(body).encode(), headers={"Content-Type": "application/json"}
+        url.rstrip("/") + r.url(a),
+        method="GET" if body is None else "POST",
+        data=None if body is None else json.dumps(body).encode(),
+        headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = resp.read()

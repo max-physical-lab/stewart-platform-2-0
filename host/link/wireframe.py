@@ -46,7 +46,7 @@ def cobs_decode(data: bytes) -> bytes:
         code = data[i]
         if code == 0 or i + code > n:
             raise WireError("bad COBS block")
-        out += data[i + 1:i + code]
+        out += data[i + 1 : i + code]
         i += code
         if code != 0xFF and i < n:
             out.append(0)

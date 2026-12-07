@@ -117,7 +117,9 @@ class Stepper:
         if self.gate:
             self.gate.open_all()
 
-    def run(self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf, post: float = np.inf, ready: float = np.inf, force: int = 0) -> int:
+    def run(
+        self, s: int, s_stop: int, s_post: int = BIG, pre: float = np.inf, end: float = np.inf, post: float = np.inf, ready: float = np.inf, force: int = 0
+    ) -> int:
         """Steps from s while within the limits (`steps`), up to the end of a step a callback ran in: -> the step reached."""
         if self.md is None:
             self._bind()

@@ -138,11 +138,24 @@ def test_other_frames_are_dropped_and_counted_not_half_parsed():
     stop_extra = wire.frame(wire.T_POWER, struct.pack("<HBB", 1, 3, 0))  # only reboot carries a leg
     unknown = wire.frame(0x55, b"\x00\x00")
     up = wire.frame(wire.T_STATUS, b"\x00" * 10)  # an uplink type the G474 does not take
-    got = A.decode(short + action0 + action6 + reboot_no_leg + reboot_leg6 + stop_extra + unknown + up + wire.encode(wire.PowerCmd(2, "stop")) + wire.encode(wire.PowerCmd(3, "reboot", 5)))
+    got = A.decode(
+        short
+        + action0
+        + action6
+        + reboot_no_leg
+        + reboot_leg6
+        + stop_extra
+        + unknown
+        + up
+        + wire.encode(wire.PowerCmd(2, "stop"))
+        + wire.encode(wire.PowerCmd(3, "reboot", 5))
+    )
     assert got.bad == 8 and got.frames == 2 and got.msgs[0].action == 2 and (got.msgs[1].action, got.msgs[1].leg) == (4, 5)
 
 
-@pytest.mark.parametrize(("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)), (80_000_000, (8, 15, 4, 4, 20)), (160_000_000, (16, 15, 4, 4, 20))])
+@pytest.mark.parametrize(
+    ("clk", "want"), [(40_000_000, (4, 15, 4, 4, 20)), (24_000_000, (2, 18, 5, 4, 24)), (80_000_000, (8, 15, 4, 4, 20)), (160_000_000, (16, 15, 4, 4, 20))]
+)
 def test_bit_timing_hits_500k_and_the_80_percent_sample_point(clk, want):
     bt = A.bittime(clk)
     assert bt is not None and (bt.presc, bt.seg1, bt.seg2, bt.sjw, bt.tq) == want
@@ -220,7 +233,9 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
 
 
 def _health(**kw):
-    return wire.HealthMsg(9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)), tuple(range(24, 30)), **kw)
+    return wire.HealthMsg(
+        9, 1, 2, 3, 4, 5, (37, 200), (5, 127), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)), tuple(range(24, 30)), **kw
+    )
 
 
 def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():

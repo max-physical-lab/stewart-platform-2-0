@@ -73,9 +73,16 @@ def _job(tmp: Path):
 
 
 def _env(tmp: Path, url: str, ticks: int) -> dict:
-    return {**os.environ, "SP2_LEGS_STATUS_URL": url, "SP2_LANEWATCH_PERIOD": "0.1", "SP2_LANEWATCH_TICKS": str(ticks),
-            "SP2_LANEWATCH_TASKPOLICY": str(tmp / "taskpolicy"), "SP2_LANEWATCH_DIR": str(tmp / "watch"), "FAKE_TP_LOG": str(tmp / "tp.log"),
-            "SP2_LANEWATCH_MATCH": f"{run_marker()}test-{os.getpid()}-"}  # this test's jobs (_job), not the machine's real lanes
+    return {
+        **os.environ,
+        "SP2_LEGS_STATUS_URL": url,
+        "SP2_LANEWATCH_PERIOD": "0.1",
+        "SP2_LANEWATCH_TICKS": str(ticks),
+        "SP2_LANEWATCH_TASKPOLICY": str(tmp / "taskpolicy"),
+        "SP2_LANEWATCH_DIR": str(tmp / "watch"),
+        "FAKE_TP_LOG": str(tmp / "tp.log"),
+        "SP2_LANEWATCH_MATCH": f"{run_marker()}test-{os.getpid()}-",
+    }  # this test's jobs (_job), not the machine's real lanes
 
 
 def _calls(tmp: Path) -> str:
@@ -121,9 +128,11 @@ def test_a_driving_legs_demote_the_job_tree_including_its_child_and_release_it_w
 
 
 def test_stopped_legs_and_an_enabled_drive_both_demote(tmp_path):
-    for status in ({"state": "stopped", "drives": ["off"] * 6, "energized": True, "run": {"phase": "done"}},
-                   {"state": "off", "drives": ["off", "on", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}},
-                   {"state": "fault", "drives": ["off", "tripped", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}}):
+    for status in (
+        {"state": "stopped", "drives": ["off"] * 6, "energized": True, "run": {"phase": "done"}},
+        {"state": "off", "drives": ["off", "on", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}},
+        {"state": "fault", "drives": ["off", "tripped", "off", "off", "off", "off"], "energized": True, "run": {"phase": "done"}},
+    ):
         job, _ = _job(tmp_path)
         try:
             calls = _watch_while(tmp_path, status)
@@ -216,15 +225,18 @@ def test_the_watchdog_never_stops_holds_or_signals_a_job_and_reads_no_python_or_
 def test_the_status_source_is_the_real_hub(tmp_path):
     """The URL comes from the table's real hub (/api/deploy); a stale legsd row, even marked live, is not read (legsd is retired)."""
     ep = tmp_path / "ep.json"
-    ep.write_text("\n".join([
-        '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
-        ' "services": {',
-        '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
-        '  "legsd": {"host": "felix", "port": 8749, "bind": "tailnet", "live": true}',
-        ' }}',
-    ]))
-    r = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_ENDPOINTS": str(ep)},
-                       capture_output=True, text=True, timeout=20)
+    ep.write_text(
+        "\n".join(
+            [
+                '{"schema": "sp2.endpoints/1", "hosts": {"felix": {"ip": "100.118.39.104", "ssh": "x"}},',
+                ' "services": {',
+                '  "real": {"host": "felix", "port": 8731, "bind": "tailnet", "label": "com.stewart2.real"},',
+                '  "legsd": {"host": "felix", "port": 8749, "bind": "tailnet", "live": true}',
+                " }}",
+            ]
+        )
+    )
+    r = subprocess.run(["sh", str(WATCH), "--print-url"], env={**os.environ, "SP2_ENDPOINTS": str(ep)}, capture_output=True, text=True, timeout=20)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == "http://100.118.39.104:8731/api/deploy"
 

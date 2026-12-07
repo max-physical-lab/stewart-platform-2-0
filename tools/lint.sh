@@ -4,7 +4,7 @@
 # the machine is short).
 #
 #   ruff check .            zero hits, whole repo, 0.1 s (pyproject.toml [tool.ruff]: E9, F, B, BLE, C901 at the ratchet max-complexity)
-#   ruff format --check     the .py files changed since BASE are formatted (line-length: pyproject.toml); the rest of the repo is adopted file by file, never swept (#158)
+#   ruff format --check .   zero files to reformat, whole repo, ~0.2 s (line-length: pyproject.toml; swept once 2026-12-07, #158)
 #   tsc -p tsconfig.json    zero errors, all of web/ (and the hwc modules it imports), 2–4 s (checkJs, @types/three 0.160 for the CDN's three)
 #   lint-imports            the package layers kept (pyproject.toml [tool.importlinter]: a lower package never imports a higher one), ~2 s
 #   basedpyright            no error beyond .basedpyright/baseline.json. A whole-repo run is 20 s idle and
@@ -61,11 +61,9 @@ step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/co
 
 # Python gates on the .py files changed since BASE (committed, staged, unstaged, untracked); never the whole repo.
 pyfiles=$( { git diff --name-only --no-renames --diff-filter=ACMR "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u | while read -r f; do [ -f "$f" ] && echo "$f"; done)
-# ruff format: a touched file is formatted (pyproject.toml [tool.ruff] line-length; the rest of the repo is adopted file by file, #158)
-if [ -n "$pyfiles" ]; then
-  # shellcheck disable=SC2086 — paths in this repo have no spaces
-  step ruff-format uv run ruff format --check $pyfiles
-fi
+# ruff format: the whole repo is formatted (pyproject.toml [tool.ruff] line-length; swept once 2026-12-07, so a one-line edit never
+# reformats its whole file: #158)
+step ruff-format uv run ruff format --check .
 # vulture: dead code at >= 80 % (pyproject [tool.vulture]; the whitelist is tools/vulture_whitelist.py, scanned as code)
 step vulture uv run vulture
 # strict typing: the listed paths stay clean and a changed module that passes strict is listed (tools/strict_gate.py, #160)

@@ -218,7 +218,9 @@ class Client:
         ({T, Tmin, binding, dry})."""
         with self._cv:
             mark = len(self.planned)
-        self.command({"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})}, lambda: len(self.planned) > mark, timeout)
+        self.command(
+            {"type": "move", "target": [float(x) for x in target], "speed": speed, **({"dry": True} if dry else {})}, lambda: len(self.planned) > mark, timeout
+        )
         return self.planned[mark]
 
     def move_legs(self, msg: dict) -> str:

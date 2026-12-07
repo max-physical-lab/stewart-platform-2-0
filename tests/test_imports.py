@@ -32,7 +32,9 @@ NOT_PACKAGES = (
     "design",
     "docs",
 )  # tracked .py files outside PACKAGES: pytest's own; tools/ and design/ scripts run by path; docs/process/*.raw/ keeps the script that made a raw record, run by path; firmware/g474/extra.py is a PlatformIO SCons script (needs its Import)
-RECORDS = ("bench/results",)  # a dated record directory keeps the script that made it, run by path (a hyphenated date is no module name), as docs/process/*.raw/ does
+RECORDS = (
+    "bench/results",
+)  # a dated record directory keeps the script that made it, run by path (a hyphenated date is no module name), as docs/process/*.raw/ does
 
 
 def _walk_failed(name: str) -> None:

@@ -52,7 +52,10 @@ def test_a_wide_waiter_is_not_starved_by_narrow_ones(tmp_path):
     """Queued first, a 2-slot job gets the slots as they free; a 1-slot job queued later does not
     take the one slot that frees first."""
     go1, go2 = tmp_path / "go1", tmp_path / "go2"
-    held = [lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"), lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done")]
+    held = [
+        lane(tmp_path, 3, 2, f"touch {tmp_path}/a; while [ ! -e {go1} ]; do sleep 0.05; done"),
+        lane(tmp_path, 3, 1, f"touch {tmp_path}/b; while [ ! -e {go2} ]; do sleep 0.05; done"),
+    ]
     path_appears(tmp_path / "a", 10)
     path_appears(tmp_path / "b", 10)
     wide = lane(tmp_path, 3, 2, f"date +%s.%N > {tmp_path}/w; sleep 1")
@@ -109,7 +112,11 @@ def test_memory_less_the_reserve_sets_the_slots(tmp_path, reserve):
     """2·(RAM − SP2_LANE_RESERVE GB) half-GB slots (reserve 4 unless set), at least 2, no cap (oscar's own cap, SP2_OSCAR_SLOTS, is lifted)."""
     ram = ram_gb()
     want = max(2 * (ram - int(reserve or 4)), 2)
-    e = {k: v for k, v in env(tmp_path, 0, SP2_LANE_GB="0.5").items() if k != "SP2_LANE_SLOTS"} | {"SP2_OSCAR_UNCAPPED": "1"} | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
+    e = (
+        {k: v for k, v in env(tmp_path, 0, SP2_LANE_GB="0.5").items() if k != "SP2_LANE_SLOTS"}
+        | {"SP2_OSCAR_UNCAPPED": "1"}
+        | ({"SP2_LANE_RESERVE": reserve} if reserve else {})
+    )
     r = subprocess.run(["sh", str(LANE), "99", "sh", "-c", "echo $SP2_WORKERS"], env=e, capture_output=True, text=True)
     assert r.returncode == 0 and f"lane: {want} of {want} slots" in r.stderr and r.stdout.strip() == str(want), r.stderr
 
@@ -146,7 +153,12 @@ def test_a_job_waits_while_the_available_memory_would_fall_under_the_floor(tmp_p
     the available memory rises (a training run ended) and it runs. A job that fits runs at once."""
     avail = tmp_path / "avail"
     avail.write_text("2.5\n")
-    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {"SP2_LANE_FLOOR_GB": "2", "SP2_PLAT_AVAIL_GB": "", "SP2_PLAT_AVAIL_FILE": str(avail), "SP2_LANE_MEMHINT_S": "1"}  # the long-wait hint after 1 s (300)
+    e = env(tmp_path, 8, SP2_LANE_GB="0.5") | {
+        "SP2_LANE_FLOOR_GB": "2",
+        "SP2_PLAT_AVAIL_GB": "",
+        "SP2_PLAT_AVAIL_FILE": str(avail),
+        "SP2_LANE_MEMHINT_S": "1",
+    }  # the long-wait hint after 1 s (300)
     job = lambda n: subprocess.Popen(["sh", str(LANE), str(n), "sh", "-c", f"touch {tmp_path}/ran{n}"], env=e, stderr=subprocess.PIPE, text=True)
     one = job(1)  # 0.5 GB: 2.5 − 0.5 = 2.0, at the floor
     assert one.wait(10) == 0 and (tmp_path / "ran1").exists(), stderr(one)

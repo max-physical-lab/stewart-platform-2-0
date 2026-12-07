@@ -45,7 +45,15 @@ for c in CASES:
     cam0 = Camera(rig)
     tgt = Target(square=c["square"], surface=c["surface"])
     intr = Intrinsics(cam0.K, np.array(c["dist"]), (cam0.w, cam0.h), 0.25, 40, c["through_cover"])
-    bl = SW.Baseline([*rng.normal(0, 1.5, 3).tolist(), *rng.normal(0, 0.5, 3).tolist()], [0.4, -0.3, 0.6, 0.002], rng.normal(0, 3, 6).tolist(), intr.to_json(), 0.6, 38, asdict(tgt))
+    bl = SW.Baseline(
+        [*rng.normal(0, 1.5, 3).tolist(), *rng.normal(0, 0.5, 3).tolist()],
+        [0.4, -0.3, 0.6, 0.002],
+        rng.normal(0, 3, 6).tolist(),
+        intr.to_json(),
+        0.6,
+        38,
+        asdict(tgt),
+    )
     m = SW.Model(rig, bl)
     ids = np.flatnonzero(~hidden(rig, m.L))
     pose = np.array([2.0, -3.0, 4.0, 1.0, -1.0, 2.0]) + rng.normal(0, 1.0, 6)
@@ -59,7 +67,13 @@ for c in CASES:
         {
             "baseline": {"cam": bl.cam, "board": bl.board, "rod_mm": bl.rod_mm, "intr": bl.intr, "rms_px": bl.rms_px, "stills": bl.stills, "target": bl.target},
             "still": {"q": q.tolist(), "ids": ids.tolist(), "px": px.tolist()},
-            "expect": {"e": e.tolist(), "rms": rms, "L": m.L.tolist(), "proj": [np.asarray(p).tolist() for p in proj], "cam": [m.cam.f, m.cam.cover_t, m.cam.plate_t, m.cam.plate_top]},
+            "expect": {
+                "e": e.tolist(),
+                "rms": rms,
+                "L": m.L.tolist(),
+                "proj": [np.asarray(p).tolist() for p in proj],
+                "cam": [m.cam.f, m.cam.cover_t, m.cam.plate_t, m.cam.plate_top],
+            },
         }
     )
 Path(sys.argv[1]).write_text(json.dumps(out, indent=1) + "\n")

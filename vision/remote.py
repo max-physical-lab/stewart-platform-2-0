@@ -33,9 +33,20 @@ class RemoteSensor:
     virtual = False
     stamp = "camd"  # the stamp is camd's monotonic grab time (one clock with the host on this machine)
 
-    def __init__(self, sock: str, spec: DetectorSpec, f: float, w: int, h: int, *, stamp_lag: float = 0.0,
-                 clock: Callable[[], float] | None = None, px_map: Callable[[np.ndarray], np.ndarray] | None = None,
-                 queue_max: int = 16, dead_after: float = 0.5):
+    def __init__(
+        self,
+        sock: str,
+        spec: DetectorSpec,
+        f: float,
+        w: int,
+        h: int,
+        *,
+        stamp_lag: float = 0.0,
+        clock: Callable[[], float] | None = None,
+        px_map: Callable[[np.ndarray], np.ndarray] | None = None,
+        queue_max: int = 16,
+        dead_after: float = 0.5,
+    ):
         if spec.polarity != "bright":
             raise ValueError("decoys need the host pose, which this sensor does not have: use polarity 'bright' (dark and either are not supported here)")
         self.clock, self.px_map, self.stamp_lag = clock or time.monotonic, px_map, stamp_lag
@@ -49,8 +60,22 @@ class RemoteSensor:
         self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.sock.settimeout(5.0)
         self.sock.connect(sock)
-        self.sock.sendall((json.dumps({"op": "subscribe", "head": "ball", "spec": dataclasses.asdict(spec), "f": f,
-                                       "center": [w / 2, h / 2], "stamp_lag": stamp_lag, "queue": queue_max}) + "\n").encode())
+        self.sock.sendall(
+            (
+                json.dumps(
+                    {
+                        "op": "subscribe",
+                        "head": "ball",
+                        "spec": dataclasses.asdict(spec),
+                        "f": f,
+                        "center": [w / 2, h / 2],
+                        "stamp_lag": stamp_lag,
+                        "queue": queue_max,
+                    }
+                )
+                + "\n"
+            ).encode()
+        )
         self.rd = self.sock.makefile("rb")
         ok = json.loads(self.rd.readline() or b"{}")
         if ok.get("op") != "ok":

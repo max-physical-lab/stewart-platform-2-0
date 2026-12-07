@@ -46,6 +46,7 @@ def fp(tmp_path, monkeypatch):
     def of(src: str) -> str:
         (tmp_path / "m.py").write_text(src)
         return code_fingerprint(["m.py"])
+
     return of
 
 
@@ -77,4 +78,5 @@ def test_the_generators_stamp_is_of_the_code():
     import inspect
 
     from twin import tessellation
+
     assert "code_fingerprint(GENERATOR)" in inspect.getsource(tessellation.collision_stamp)

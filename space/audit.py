@@ -72,21 +72,27 @@ def main() -> None:
     ap.add_argument("--step", type=float, default=STEP)
     a = ap.parse_args()
     doc = json.loads(Path(a.doc).read_text())
-    tasks = json.loads(Path(a.tasks).read_text()) if a.tasks else \
-        json.loads(tasks_path().read_text()) if a.doc == str(ASSETS / "motion_space.json") and tasks_path().exists() else None
+    tasks = (
+        json.loads(Path(a.tasks).read_text())
+        if a.tasks
+        else json.loads(tasks_path().read_text())
+        if a.doc == str(ASSETS / "motion_space.json") and tasks_path().exists()
+        else None
+    )
     if tasks is not None and tasks["signature"] != doc["signature"]:
         sys.exit(f"tasks {tasks['signature']} are not the doc's {doc['signature']}")
     jobs, t0, bad, total = claims(doc, tasks), time.perf_counter(), 0, 0
-    print(f"{a.doc} ({doc['signature']}): {len(jobs)} claims, {a.n} samples per family at a claim's end, "
-          f"{a.n_path} along its path every {a.step} mm/deg", flush=True)
+    print(
+        f"{a.doc} ({doc['signature']}): {len(jobs)} claims, {a.n} samples per family at a claim's end, {a.n_path} along its path every {a.step} mm/deg",
+        flush=True,
+    )
     a.workers = a.workers or workers()  # space/cores.py
     with procpool.pool(a.workers, initializer=_init) as pool:
         futs = [pool.submit(_one, lab, paths, a.n, a.n_path, a.step, end, skip) for lab, paths, end, skip in jobs]
         for f in futs:
             lab, why, worst, m, s, reached = f.result()
             bad, total = bad + bool(why and reached), total + m
-            print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} "
-                  f"({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
+            print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
     print(f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)")
     sys.exit(1 if bad else 0)
 

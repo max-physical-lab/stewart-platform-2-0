@@ -221,7 +221,15 @@ def test_every_spelling_of_a_pytest_run_is_one_command():
 def test_a_redirection_is_not_part_of_the_command():
     """Where the output goes is not what runs: `> log 2>&1` keeps a pytest file in its pool, and is no compound."""
     for base, spellings in (
-        ("uv run pytest tests/a.py", ("uv run pytest tests/a.py > log 2>&1", "uv run pytest tests/a.py 2>/dev/null", "uv run pytest tests/a.py>log", "uv run pytest tests/a.py &>> 'my log'")),
+        (
+            "uv run pytest tests/a.py",
+            (
+                "uv run pytest tests/a.py > log 2>&1",
+                "uv run pytest tests/a.py 2>/dev/null",
+                "uv run pytest tests/a.py>log",
+                "uv run pytest tests/a.py &>> 'my log'",
+            ),
+        ),
         ("sh tools/lint.sh", ("sh tools/lint.sh 2>&1", "sh tools/lint.sh < /dev/null >&2")),
     ):
         for spelling in spellings:

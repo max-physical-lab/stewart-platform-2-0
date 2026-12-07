@@ -37,8 +37,7 @@ def overlapping(I, K, among, lo, hi):
     out, m = np.empty(len(among), np.int64), 0
     for n in among:
         i, k = I[n], K[n]
-        if (lo[i, 0] <= hi[k, 0] and lo[i, 1] <= hi[k, 1] and lo[i, 2] <= hi[k, 2]
-                and lo[k, 0] <= hi[i, 0] and lo[k, 1] <= hi[i, 1] and lo[k, 2] <= hi[i, 2]):
+        if lo[i, 0] <= hi[k, 0] and lo[i, 1] <= hi[k, 1] and lo[i, 2] <= hi[k, 2] and lo[k, 0] <= hi[i, 0] and lo[k, 1] <= hi[i, 1] and lo[k, 2] <= hi[i, 2]:
             out[m] = n
             m += 1
     return out[:m]
@@ -97,14 +96,26 @@ def boxed(R, t, corners, grow, I, K, out, slot, ns, ptr, pairs, sa, sb) -> int:
     m = 0
     for g in range(len(sa)):
         u, v = sa[g], sb[g]
-        if not (slo[u, 0] <= shi[v, 0] and slo[v, 0] <= shi[u, 0] and slo[u, 1] <= shi[v, 1]
-                and slo[v, 1] <= shi[u, 1] and slo[u, 2] <= shi[v, 2] and slo[v, 2] <= shi[u, 2]):
+        if not (
+            slo[u, 0] <= shi[v, 0]
+            and slo[v, 0] <= shi[u, 0]
+            and slo[u, 1] <= shi[v, 1]
+            and slo[v, 1] <= shi[u, 1]
+            and slo[u, 2] <= shi[v, 2]
+            and slo[v, 2] <= shi[u, 2]
+        ):
             continue
         for e in range(ptr[g], ptr[g + 1]):
             q = pairs[e]
             i, k = I[q], K[q]
-            if lo[i, 0] <= hi[k, 0] and lo[k, 0] <= hi[i, 0] and lo[i, 1] <= hi[k, 1] and lo[k, 1] <= hi[i, 1] \
-                    and lo[i, 2] <= hi[k, 2] and lo[k, 2] <= hi[i, 2]:
+            if (
+                lo[i, 0] <= hi[k, 0]
+                and lo[k, 0] <= hi[i, 0]
+                and lo[i, 1] <= hi[k, 1]
+                and lo[k, 1] <= hi[i, 1]
+                and lo[i, 2] <= hi[k, 2]
+                and lo[k, 2] <= hi[i, 2]
+            ):
                 out[m] = q
                 m += 1
     out[:m].sort()

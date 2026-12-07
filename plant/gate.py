@@ -125,7 +125,9 @@ class Gate:
 
         p1, p2, frame = [], [], []
         for a, b in zip(g1.tolist(), g2.tolist(), strict=True):
-            cut = next((i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y), min(len(chain[a]), len(chain[b])))  # the joints above both: the shared prefix
+            cut = next(
+                (i for i, (x, y) in enumerate(zip(chain[a], chain[b], strict=False)) if x != y), min(len(chain[a]), len(chain[b]))
+            )  # the joints above both: the shared prefix
             p1.append(item(a, cut))
             p2.append(item(b, cut))
             # 0: world poses; 1: geom 2's pose in geom 1's frame; 2: the other way (the smaller bounding radius turns)
@@ -195,7 +197,30 @@ class Gate:
         """arrays() of no pairs (a kernel without a gate still takes them)."""
         f, i = np.zeros(0), np.zeros(0, np.int64)
         geoms = (i, np.zeros((0, 3)), np.zeros((0, 9)), f)
-        return (f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, np.zeros(1, np.int64), i, f, i, i, f, np.zeros((0, 25)), f, i, i, f, f, f, np.zeros(4, np.int64))
+        return (
+            f,
+            f,
+            f,
+            f,
+            i,
+            i,
+            np.zeros((0, 3), np.int64),
+            geoms,
+            np.zeros(1, np.int64),
+            i,
+            f,
+            i,
+            i,
+            f,
+            np.zeros((0, 25)),
+            f,
+            i,
+            i,
+            f,
+            f,
+            f,
+            np.zeros(4, np.int64),
+        )
 
     def open_all(self) -> None:
         """Every pair back to its margin (a model to be read or changed from outside)."""

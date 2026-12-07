@@ -125,9 +125,24 @@ def fine_bound(X, T, Y, Tf, stats=None) -> np.ndarray:
     vstart = np.searchsorted(T.ravel()[order], np.arange(len(X) + 1))
     worst = np.full(len(T), -np.inf)
     st = np.zeros(4)
-    pieces(np.ascontiguousarray(X, float), np.ascontiguousarray(T, np.int64), W, n, c, vstart,
-           (order // 3).astype(np.int64), Y, np.ascontiguousarray(Tf, np.int64).reshape(-1, 3), ty, dy, TAU, DEPTH, LEAVES,
-           worst, st)
+    pieces(
+        np.ascontiguousarray(X, float),
+        np.ascontiguousarray(T, np.int64),
+        W,
+        n,
+        c,
+        vstart,
+        (order // 3).astype(np.int64),
+        Y,
+        np.ascontiguousarray(Tf, np.int64).reshape(-1, 3),
+        ty,
+        dy,
+        TAU,
+        DEPTH,
+        LEAVES,
+        worst,
+        st,
+    )
     alone = np.setdiff1d(np.arange(len(Y)), Tf)  # a node no fine triangle has: its own distance
     np.maximum.at(worst, ty[alone], dy[alone])
     if stats is not None:
@@ -146,8 +161,9 @@ def face_slack(shape, fine=None, stats=None) -> tuple[np.ndarray, np.ndarray, np
     finer = _faces(fine) if fine is not None else None
     for f in _faces(shape):
         g = next(finer) if finer is not None else None
-        if g is not None and (BRepAdaptor_Surface(g).GetType() != BRepAdaptor_Surface(f).GetType()
-                              or not np.allclose(_uv(g), _uv(f), atol=1e-9)):  # copies of one solid, in order
+        if g is not None and (
+            BRepAdaptor_Surface(g).GetType() != BRepAdaptor_Surface(f).GetType() or not np.allclose(_uv(g), _uv(f), atol=1e-9)
+        ):  # copies of one solid, in order
             raise ValueError("deflection: the fine tessellation's faces are not the shape's, in order")
         got = _nodes(f)
         if got is None:
@@ -227,8 +243,7 @@ def certificate(solid, fine, dev: float, n: int) -> tuple:
     for f, g in zip(_faces(coarse), _faces(fine), strict=True):  # face_slack checked the pairing
         y = _nodes(g)
         if y is not None and len(y[1]) and ((got := _nodes(f)) is None or not len(got[1])):
-            worst = max(worst, float(fine_bound(V, F, y[0], y[1]).max()) + 2 * max(FINE, y[2])
-                        + BRep_Tool.Tolerance_s(f))
+            worst = max(worst, float(fine_bound(V, F, y[0], y[1]).max()) + 2 * max(FINE, y[2]) + BRep_Tool.Tolerance_s(f))
     return V, F, worst + dev
 
 
@@ -243,8 +258,10 @@ def collision_arrays(parts) -> dict:
     for p in parts:
         V, F, S, R, _, fine = collision_mesh(p.solid.wrapped)
         if len(S) and S.max() > SLACK_MAX:
-            raise ValueError(f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
-                             f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it")
+            raise ValueError(
+                f"{p.id}: a collision triangle {S.max():.4f} mm off its surface, past SLACK_MAX "
+                f"{SLACK_MAX} (twin/tessellation.py): tessellate finer or raise it"
+            )
         cV, cF, e = certificate(p.solid.wrapped, fine, float(S.max(initial=0.0)), len(F))
         ids.append(p.id)
         Vs.append(V)
@@ -255,10 +272,20 @@ def collision_arrays(parts) -> dict:
         cFs.append(cF)
         eps.append(e)
     span = lambda xs: np.cumsum([0] + [len(x) for x in xs])
-    return {"ids": np.array(ids), "voff": span(Vs), "foff": span(Fs), "V": np.concatenate(Vs),
-            "F": np.concatenate(Fs), "S": np.concatenate(Ss), "reversed": np.concatenate(Rs),
-            "cvoff": span(cVs), "cfoff": span(cFs), "cV": np.concatenate(cVs), "cF": np.concatenate(cFs),
-            "eps": np.array(eps)}
+    return {
+        "ids": np.array(ids),
+        "voff": span(Vs),
+        "foff": span(Fs),
+        "V": np.concatenate(Vs),
+        "F": np.concatenate(Fs),
+        "S": np.concatenate(Ss),
+        "reversed": np.concatenate(Rs),
+        "cvoff": span(cVs),
+        "cfoff": span(cFs),
+        "cV": np.concatenate(cVs),
+        "cF": np.concatenate(cFs),
+        "eps": np.array(eps),
+    }
 
 
 def colliding(parts, catalog: dict) -> list:
@@ -274,7 +301,5 @@ def write_collision(parts, out, glb, key: str | None = None) -> dict:
     triangles), max, eps (the certificates' largest)}."""
     a = collision_arrays(parts)
     S = a["S"]
-    np.savez_compressed(out, stamp=np.array(collision_stamp(glb)),
-                        key=np.array(key or content_key(a)), **a)
-    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max()),
-            "eps": float(a["eps"].max())}
+    np.savez_compressed(out, stamp=np.array(collision_stamp(glb)), key=np.array(key or content_key(a)), **a)
+    return {"triangles": len(S), "zero": float(np.mean(S < 1e-6)), "max": float(S.max()), "eps": float(a["eps"].max())}

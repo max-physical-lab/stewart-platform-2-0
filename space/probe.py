@@ -130,8 +130,7 @@ class Probe:
             collider._probe = cls(collider)
         return collider._probe
 
-    def probe(self, state, margin: float = CLEAR, limits=None, err=None, later: bool = False,
-              fast: bool = False):
+    def probe(self, state, margin: float = CLEAR, limits=None, err=None, later: bool = False, fast: bool = False):
         """The first violation at a pose state (the mounts bolted to the plate),
         or None: a joint past its table ({kind: 'joint', …}), else {type, kind,
         a, b[, need]}. err: {dq, ball, ratio, rigid} (space/error.py slack: the IK at the
@@ -142,8 +141,7 @@ class Probe:
 
     def _probe(self, state, margin, limits, err, fast):
         if err is not None and limits is None:
-            raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies "
-                             "have no slack without them")
+            raise ValueError("probe: the operational error needs the joint tables (limits): adjacent bodies have no slack without them")
         if fast and err is None:
             raise ValueError("probe: fast is the error ball's bounds (err)")
         if not margin > 0:
@@ -164,8 +162,7 @@ class Probe:
         if D is not None:  # one broad phase for both tests (space/nbbroad.py), so the mesh test's pairs are the fast one's
             if not np.isfinite(D.pad).all():  # boxes grown by NaN overlap nothing: they would pass every pair
                 raise RuntimeError("probe: the error ball's pads are not finite (a NaN pose or ratio)")  # not a refusal
-            n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, on / 2 + D.pad, C.I, C.K,
-                      self._out, *self._groups[key].args)
+            n = boxed(np.ascontiguousarray(R), np.ascontiguousarray(t), C.corners, on / 2 + D.pad, C.I, C.K, self._out, *self._groups[key].args)
             cand = self._out[:n].copy()
             if fast:
                 return self._bounded(cand, B, D, state.leg_q, err["dq"])
@@ -209,10 +206,31 @@ class Probe:
     def _first(self, order, B, D: Drift, q, dq) -> int:
         """Index into order of the first pair no fast certificate clears at its base, or -1."""
         C = self.C
-        return first(np.ascontiguousarray(order, np.int64), C.I, C.K, B, D.R, D.t, D.rr, D.pad,
-                     D.c_whole, D.r_whole, D.cH, D.coff, D.pc, D.pr, D.pn, *D.cT, D.cnodes, D.eps, GILBERT,
-                     *self.tables.args, np.ascontiguousarray(q, float), np.ascontiguousarray(dq, float),
-                     D.cgraph.args)
+        return first(
+            np.ascontiguousarray(order, np.int64),
+            C.I,
+            C.K,
+            B,
+            D.R,
+            D.t,
+            D.rr,
+            D.pad,
+            D.c_whole,
+            D.r_whole,
+            D.cH,
+            D.coff,
+            D.pc,
+            D.pr,
+            D.pn,
+            *D.cT,
+            D.cnodes,
+            D.eps,
+            GILBERT,
+            *self.tables.args,
+            np.ascontiguousarray(q, float),
+            np.ascontiguousarray(dq, float),
+            D.cgraph.args,
+        )
 
     def _bounded(self, order, B, D, q, dq):
         """The pairs by the bounds alone (fast, space/nbprobe.py): the first whose
@@ -222,8 +240,13 @@ class Probe:
         if j < 0:
             return None
         i, k, kind = C.pairs[order[j]][:3]
-        return {"type": "bound", "kind": kind, "a": C.names[i], "b": C.names[k],  # no certificate, not a contact
-                "need": float(B[order[j]])}
+        return {
+            "type": "bound",
+            "kind": kind,
+            "a": C.names[i],
+            "b": C.names[k],  # no certificate, not a contact
+            "need": float(B[order[j]]),
+        }
 
     def _screened(self, order, base, far, R, t, state, tf, D, B, dq):
         """probe's pair loop under the error ball: the culprit first, then pair
@@ -237,7 +260,7 @@ class Probe:
         at = np.flatnonzero(order == self.culprit)
         if len(at):
             c = at[0]
-            found = self._scan(order[c:c + 1], base[c:c + 1], far[c:c + 1], R, t, state, tf, D, B, dq)
+            found = self._scan(order[c : c + 1], base[c : c + 1], far[c : c + 1], R, t, state, tf, D, B, dq)
             if found:
                 earlier = self._scan(order[:c], base[:c], far[:c], R, t, state, tf, D, B, dq)
                 if earlier:
@@ -256,14 +279,36 @@ class Probe:
         order = np.ascontiguousarray(order, np.int64)
         more, at, C = np.empty(len(order)), 0, self.C
         while True:
-            at = nbscreen.screen(order, at, C.I, C.K, base, far, D.pad, D.rr, D.R, D.t, D.H, D.off, D.pc, D.pr,
-                                 D.pn, GILBERT, self.seen_d, self.seen_ax, self.seen_R, self.seen_t, more, self._w)
+            at = nbscreen.screen(
+                order,
+                at,
+                C.I,
+                C.K,
+                base,
+                far,
+                D.pad,
+                D.rr,
+                D.R,
+                D.t,
+                D.H,
+                D.off,
+                D.pc,
+                D.pr,
+                D.pn,
+                GILBERT,
+                self.seen_d,
+                self.seen_ax,
+                self.seen_R,
+                self.seen_t,
+                more,
+                self._w,
+            )
             if at == len(order):
                 return None
             n = int(order[at])
             # the fast wall's certificates before coal: they clear ~95 % of what the screen leaves (0.35 ms a
             # pair against coal's 0.7, and coal's near-parallel faces 12–100 ms); what they clear is clear
-            fresh = self._first(order[at:at + 1], B, D, state.leg_q, dq) == 0
+            fresh = self._first(order[at : at + 1], B, D, state.leg_q, dq) == 0
             found = self._mesh(n, R, t, state, tf, D, float(base[at]), float(more[at])) if fresh else None
             if found:
                 return n, found
@@ -281,8 +326,7 @@ class Probe:
         distance, the slab along its closest points, the triangle trees."""
         C = self.C
         i, k, kind = C.pairs[n][:3]
-        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k],
-                                      **({"need": need} if need is not None else {})}
+        out = lambda typ, need=None: {"type": typ, "kind": kind, "a": C.names[i], "b": C.names[k], **({"need": need} if need is not None else {})}
         known = None if np.isnan(self.seen_ax[n][0]) else self.seen_ax[n].copy()
         d, axis = self.nearest(n, R, tf, base + more + REACH)
         self.remember(n, min(d, base + more + REACH), axis if axis is not None else known, R, t)

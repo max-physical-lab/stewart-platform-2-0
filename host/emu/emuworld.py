@@ -73,11 +73,19 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     from host.world.world import FLICK, PUSH_S  # lazy: defers coal/numba/scipy
 
     t = emutime.state(live.session.clock)
-    return {"balls": list(BALLS), "kind": emu.ball_kind, "plateTop": plate_top, "k": t["k"], "paused": t["paused"], "throw": live.throw,
-            "hand": {"flick": FLICK, "pushS": PUSH_S}, "kMax": MAX_K,
-            "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V},
-            "launch": launch_table(),
-            "disturb": disturb.hello(rate, BALLS[emu.ball_kind], tilt_max)}
+    return {
+        "balls": list(BALLS),
+        "kind": emu.ball_kind,
+        "plateTop": plate_top,
+        "k": t["k"],
+        "paused": t["paused"],
+        "throw": live.throw,
+        "hand": {"flick": FLICK, "pushS": PUSH_S},
+        "kMax": MAX_K,
+        "drop": {"r_mm": DROP["r"], "height_mm": list(DROP["height"]), "v_max_mm_s": DROP_V},
+        "launch": launch_table(),
+        "disturb": disturb.hello(rate, BALLS[emu.ball_kind], tilt_max),
+    }
 
 
 def sim_block(live, time_: dict) -> dict | None:
@@ -85,5 +93,13 @@ def sim_block(live, time_: dict) -> dict | None:
     (its serving loop's flat-out pace), and behind (rt under KEEP_UP of k, unpaused) beside the world; None: no emulator or no report yet."""
     if (w := _world(live)) is None:
         return None
-    return {"ball": w["ball"], "kind": live.session.emulator.ball_kind, "throw": live.throw and live.throw["id"], "radius": w["radius"],
-            "load": w["load"], "disturb": w["disturb"], "rtMax": w["rtMax"], "behind": not time_["paused"] and w["rt"] < KEEP_UP * time_["k"]}
+    return {
+        "ball": w["ball"],
+        "kind": live.session.emulator.ball_kind,
+        "throw": live.throw and live.throw["id"],
+        "radius": w["radius"],
+        "load": w["load"],
+        "disturb": w["disturb"],
+        "rtMax": w["rtMax"],
+        "behind": not time_["paused"] and w["rt"] < KEEP_UP * time_["k"],
+    }

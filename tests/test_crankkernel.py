@@ -253,7 +253,9 @@ def test_forward_folded_and_the_jacobian_match_the_numpy_formula(rig_json, seed)
     rng = np.random.default_rng(seed)
     pose, x, errors, folded = np.zeros(6), ZERO.copy(), 0, 0
     for _ in range(1500):
-        pose = np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7 else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5])
+        pose = (
+            np.clip(pose + rng.normal(size=6) * SCALE * 0.05, -SCALE, SCALE) if rng.random() < 0.7 else rng.normal(size=6) * SCALE * rng.choice([0.5, 1.0, 2.5])
+        )
         q = _call(ref, "solve", pose, np.zeros(6))
         q = np.zeros(6) if isinstance(q, tuple) else q
         q = q + rng.normal(size=6) * rng.choice([0, 0, 0, 0.05, 0.8])

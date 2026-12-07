@@ -18,7 +18,8 @@ import re
 _P = re.compile(
     r"^P tick n=(\d+) avg=(\d+) max=(\d+) rx n=(\d+) avg=(\d+) max=(\d+) usb n=(\d+) max=(\d+) \(cycles; 170 MHz\) "
     r"cpu: (\d+) of (\d+) ON samples \(1 kHz\) in an interrupt handler, main loop starved 30 ms or more: (\d+) times, "
-    r"longest (\d+) ms, iwdg pr=(\d+) rlr=(\d+)$")
+    r"longest (\d+) ms, iwdg pr=(\d+) rlr=(\d+)$"
+)
 _L = re.compile(r"^L (\d+) (.*)$")
 
 
@@ -48,7 +49,7 @@ def parse_log(text: str) -> dict:
     out["starve"] = {"n": v[10], "longest_ms": v[11]}
     out["iwdg"] = {"pr": v[12], "rlr": v[13]}
     idx = lines.index(p)
-    rest = lines[idx + 1:]
+    rest = lines[idx + 1 :]
     body = []
     for k, ln in enumerate(rest):
         lg = _L.match(ln)

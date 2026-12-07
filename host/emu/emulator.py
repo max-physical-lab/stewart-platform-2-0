@@ -129,7 +129,9 @@ class Emulator:
             reply = {"refused": "the crude plant has no world to disturb (--plant mujoco)"} if self.world is None else self.world.command(msg)
             print("EMU_DISTURB " + json.dumps(reply), flush=True)
         else:
-            raise ValueError(f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>")
+            raise ValueError(
+                f"emulator command {line!r}: fault <leg> <kind> [off] | fault <leg> turn <k> | ec <bus> <tec> <rec> | reboot <cause> | ball <act> [json] (--camera-fd) | disturb <json>"
+            )
 
     def _plant_now(self) -> float:
         """The plant s the segment's line is at (where the world should be). Uncapped on purpose: a world that the cap holds back still paces
@@ -340,9 +342,21 @@ def main(argv=None) -> None:
     ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
-    jsonlog.event(logging.getLogger(__name__), logging.INFO, "geometry", f"emulator geometry: {'identified' if mech is not None else 'CAD'}{'' if lash is None else ', with the drives backlash'}")
+    jsonlog.event(
+        logging.getLogger(__name__),
+        logging.INFO,
+        "geometry",
+        f"emulator geometry: {'identified' if mech is not None else 'CAD'}{'' if lash is None else ', with the drives backlash'}",
+    )
     board = B.build(
-        args.seed, args.plant, args.booted, args.ball, mech=mech, lash=lash, keep=KEEP, addr=None if args.addr is None else [int(x) for x in args.addr.split(",")]
+        args.seed,
+        args.plant,
+        args.booted,
+        args.ball,
+        mech=mech,
+        lash=lash,
+        keep=KEEP,
+        addr=None if args.addr is None else [int(x) for x in args.addr.split(",")],
     )  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
     cam = None

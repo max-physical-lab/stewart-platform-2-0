@@ -14,4 +14,4 @@ def noise_px(run, a: float, b: float) -> float:
     with np.errstate(invalid="ignore"):
         d = px - np.nanmean(px, 0)
     n = int(np.isfinite(d).sum())
-    return float(np.sqrt(np.nansum(d ** 2) / max(n - 1, 1)))
+    return float(np.sqrt(np.nansum(d**2) / max(n - 1, 1)))

@@ -59,7 +59,9 @@ def _platform(live, page, msg: dict) -> None:
         filt.omega = omega
     mode = Stream(filt, s.runner.next)  # holds at `since` until the wall's first certified pose
     wall.anchor(mode, since)
-    live.drive(page, mode, None, since, epoch, label="stream")  # (the session's label, as a Go's "move" and a script's "script": the frames say Stream, and a Hold after it keeps it)
+    live.drive(
+        page, mode, None, since, epoch, label="stream"
+    )  # (the session's label, as a Go's "move" and a script's "script": the frames say Stream, and a Hold after it keeps it)
     wall.stream(target)
 
 

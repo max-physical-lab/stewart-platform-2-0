@@ -25,6 +25,7 @@ def test_real_hub_runs_no_simulator():
             r = await c.get("/api/simulate")
             assert r.status != 200  # (the static catch-all: no such file)
         assert simulate.SIMULATOR not in app
+
     asyncio.run(go())
 
 

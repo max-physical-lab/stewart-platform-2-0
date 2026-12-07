@@ -70,7 +70,14 @@ class BoardCal:
     def from_json(j: dict) -> BoardCal:
         t = dict(j["target"])
         t["squares"] = tuple(t["squares"])
-        return BoardCal(np.array([j["params"][k] for k in NAMES]), np.array([j["sd"][k] for k in NAMES]), float(j["rms_px"]), int(j["views"]), Target(**t), bool(j["through_cover"]))
+        return BoardCal(
+            np.array([j["params"][k] for k in NAMES]),
+            np.array([j["sd"][k] for k in NAMES]),
+            float(j["rms_px"]),
+            int(j["views"]),
+            Target(**t),
+            bool(j["through_cover"]),
+        )
 
 
 def initial_place(cam: Camera, base: np.ndarray, pose, ids, px) -> np.ndarray:

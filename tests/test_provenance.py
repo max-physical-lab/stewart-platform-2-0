@@ -168,7 +168,16 @@ def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):
     rig = stage / "web" / "assets" / "rig.json"
     rig.write_text('{"r": 1}')
     prov = stage / "web" / "assets" / "provenance.json"
-    entry = {"producer": "p", "rerun": "npm run x", "commit": "c", "roots": [], "code": "x", "terms": {}, "platform": "p", "inputs": {"web/assets/rig.json": provenance.content(rig)}}
+    entry = {
+        "producer": "p",
+        "rerun": "npm run x",
+        "commit": "c",
+        "roots": [],
+        "code": "x",
+        "terms": {},
+        "platform": "p",
+        "inputs": {"web/assets/rig.json": provenance.content(rig)},
+    }
     prov.write_text(json.dumps({"x.json": entry}))
     assert provenance.stale("x.json", path=prov) == []
     rig.write_text('{"r": 2}')
@@ -178,7 +187,16 @@ def test_a_staged_copys_built_inputs_are_read_under_its_own_checkout(tmp_path):
 def test_a_term_with_an_absent_input_reports_stale_instead_of_crashing(tmp_path):
     """#167: a fresh checkout has the provenance record but no servo fit, which the delivery product's timing term reads. The term is absent
     (never a FileNotFoundError), so the report says the product is stale, naming the file, and the report does not raise."""
-    entry = {"producer": "host.session.delivery", "rerun": "npm run delivery", "commit": "abc", "roots": [], "code": provenance.code([]), "inputs": {}, "terms": {"rate": 1}, "platform": "p"}
+    entry = {
+        "producer": "host.session.delivery",
+        "rerun": "npm run delivery",
+        "commit": "abc",
+        "roots": [],
+        "code": provenance.code([]),
+        "inputs": {},
+        "terms": {"rate": 1},
+        "platform": "p",
+    }
     prov = tmp_path / "provenance.json"
     prov.write_text(json.dumps({"delivery.json": entry}))
     assert provenance.terms_now("delivery.json", tmp_path) == {"absent servo.json": True}

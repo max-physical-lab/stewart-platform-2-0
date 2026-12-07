@@ -19,7 +19,14 @@ def crank_live(calls):
     crank = SimpleNamespace(lock=threading.Lock(), note=None, script_stop_state=lambda why: (calls.append(("script_stop", why)) or True, lambda: None))
     crank.settle_trim = lambda: False  # (the Engine's Stop writer: no trim ramp in these stubs)
     crank.settle_refusal = lambda: None  # (a zero not saved: never in these stubs)
-    return SimpleNamespace(rig_kind="crank-level", crank=crank, stops=SimpleNamespace(check=lambda epoch: None), session=None, admitted_epoch=lambda: 0, check_stop=lambda epoch: None)
+    return SimpleNamespace(
+        rig_kind="crank-level",
+        crank=crank,
+        stops=SimpleNamespace(check=lambda epoch: None),
+        session=None,
+        admitted_epoch=lambda: 0,
+        check_stop=lambda epoch: None,
+    )
 
 
 def test_a_crank_script_goes_to_the_engine_and_is_filed_there(monkeypatch):

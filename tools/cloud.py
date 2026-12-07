@@ -52,7 +52,9 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def submit_payload(name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int, timeout_s: int = TIMEOUT_S, n_outputs: int = 0) -> dict:
+def submit_payload(
+    name: str, queue: str, jobdef: str, bucket: str, key: str, script: str, vcpus: int, mem_mb: int, timeout_s: int = TIMEOUT_S, n_outputs: int = 0
+) -> dict:
     return {
         "jobName": name,
         "jobQueue": queue,
@@ -114,7 +116,17 @@ def cmd_submit(a: argparse.Namespace) -> None:
     res = aws.call_json("batch", "submit-job", "--cli-input-json", json.dumps(payload))
     print(
         json.dumps(
-            {"id": res["jobId"], "name": res["jobName"], "bundle": key, "bundle_uploaded": uploaded, "vcpus": a.vcpus, "mem_gb": a.mem_gb, "timeout_s": a.timeout_s, "outputs": outputs}, indent=1
+            {
+                "id": res["jobId"],
+                "name": res["jobName"],
+                "bundle": key,
+                "bundle_uploaded": uploaded,
+                "vcpus": a.vcpus,
+                "mem_gb": a.mem_gb,
+                "timeout_s": a.timeout_s,
+                "outputs": outputs,
+            },
+            indent=1,
         )
     )
 

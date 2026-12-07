@@ -163,7 +163,9 @@ def run_stage(st: Status, s: dict, out: Path, tick: float, stall: float, cwd: Pa
                 s.update(bytes=size, cpu_s=round(cpu, 1), silent_s=round(silent, 1), elapsed_s=round(now - t0, 1))
                 st.save()
                 what = "writing" if grew_log else "PAUSED (SIGSTOP)" if paused else "silent, busy" if grew_cpu else "silent, idle"
-                say(f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  out {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)")
+                say(
+                    f"[{st.data['name']}] {s['n']}/{len(st.data['stages'])} {s['cmd']}  {now - t0:.0f}s  out {size}B  cpu {cpu:.0f}s  {what}  (idle {silent:.0f}s)"
+                )
                 if silent >= stall:
                     s["state"] = "stalled"
                     _kill(proc)
@@ -338,7 +340,19 @@ def run(
             if resume_of:
                 carry, why = jobrec.carried(resume_of, sha, cmds, first)
             if resume_of and carry is None:
-                jobrec.start(name, sha, cwd, out / "status.json", *jobrec.rerun(), st.data["stages"], first, rid=record_id, resume_of=resume_of, state="interrupted", note=why)
+                jobrec.start(
+                    name,
+                    sha,
+                    cwd,
+                    out / "status.json",
+                    *jobrec.rerun(),
+                    st.data["stages"],
+                    first,
+                    rid=record_id,
+                    resume_of=resume_of,
+                    state="interrupted",
+                    note=why,
+                )
                 say(f"[{name}] not resumed: {why}")
                 return jobrec.STALE_RC
             prefix, lane = jobrec.rerun()
@@ -362,7 +376,17 @@ def _pipeline_estimate(name: str, todo: list[dict]) -> None:
         say(f"[{name}] {estimate.pipeline_line(name, [s['cmd'] for s in todo])}")
 
 
-def run_stages(st: Status, cmds: list[str], out: Path, first: int, tick: float, stall_min: float, cwd: Path = ROOT, rec: dict | None = None, carry: list[dict] | None = None) -> int:
+def run_stages(
+    st: Status,
+    cmds: list[str],
+    out: Path,
+    first: int,
+    tick: float,
+    stall_min: float,
+    cwd: Path = ROOT,
+    rec: dict | None = None,
+    carry: list[dict] | None = None,
+) -> int:
     name = st.data["name"]
     if carry is not None:  # a resume keeps the stages its record finished at rc 0 (jobrec.carried)
         for s, o in zip(st.data["stages"][: first - 1], carry, strict=True):
@@ -448,7 +472,9 @@ def main(argv: list[str] | None = None) -> int:
         line = shlex.join(cmd)
         name = a.name or _slug(line) or "job"
         out = OUT / "jobs" / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}-{os.getpid()}"
-        return run(name, [line], out, 1, a.tick, a.stall, ident=line, allow_dup=allow, cwd=Path.cwd())  # the caller's tree (lane.sh's hand-over runs main's stages.py)
+        return run(
+            name, [line], out, 1, a.tick, a.stall, ident=line, allow_dup=allow, cwd=Path.cwd()
+        )  # the caller's tree (lane.sh's hand-over runs main's stages.py)
     if a.name not in PIPELINES:
         ap.error(f"name one of {', '.join(PIPELINES)}")
     out = OUT / a.name

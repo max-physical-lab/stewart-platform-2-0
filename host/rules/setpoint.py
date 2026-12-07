@@ -124,7 +124,23 @@ class StreamFilter:
     def _step(self, y: np.ndarray, dt: float) -> np.ndarray:
         """x, v one step on (the kernel), the pose."""
         nx, nv = np.empty(6), np.empty(6)
-        kern.step(self.x, self.v, self.target, self._packed[1], y, self.budget.W, self.budget.C, self.budget.a_crank, self.omega**2, 2 * self.omega, dt, nx, nv, self._scratch, self.braking)
+        kern.step(
+            self.x,
+            self.v,
+            self.target,
+            self._packed[1],
+            y,
+            self.budget.W,
+            self.budget.C,
+            self.budget.a_crank,
+            self.omega**2,
+            2 * self.omega,
+            dt,
+            nx,
+            nv,
+            self._scratch,
+            self.braking,
+        )
         self.x, self.v = nx, nv
         return nx.copy()
 

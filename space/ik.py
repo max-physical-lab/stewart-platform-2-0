@@ -19,6 +19,7 @@ from .nbjit import njit  # the kernels' modules import it from here
 
 fresh(__file__)  # cached kernels keyed to every source they inline (source/jitcache.py)
 
+
 # 3-vectors as tuples (stack values: an array per temporary costs ~50 ns and a
 # leg solve has ~70), 3×3 as arrays; numba's `@` dispatches to BLAS (~0.5 µs on 3×3)
 @njit(inline="always")
@@ -48,14 +49,20 @@ def _sc(k, a):
 
 @njit(inline="always")
 def _mv(A, v):
-    return (A[0, 0] * v[0] + A[0, 1] * v[1] + A[0, 2] * v[2], A[1, 0] * v[0] + A[1, 1] * v[1] + A[1, 2] * v[2],
-            A[2, 0] * v[0] + A[2, 1] * v[1] + A[2, 2] * v[2])
+    return (
+        A[0, 0] * v[0] + A[0, 1] * v[1] + A[0, 2] * v[2],
+        A[1, 0] * v[0] + A[1, 1] * v[1] + A[1, 2] * v[2],
+        A[2, 0] * v[0] + A[2, 1] * v[1] + A[2, 2] * v[2],
+    )
 
 
 @njit(inline="always")
 def _mtv(A, v):
-    return (A[0, 0] * v[0] + A[1, 0] * v[1] + A[2, 0] * v[2], A[0, 1] * v[0] + A[1, 1] * v[1] + A[2, 1] * v[2],
-            A[0, 2] * v[0] + A[1, 2] * v[1] + A[2, 2] * v[2])
+    return (
+        A[0, 0] * v[0] + A[1, 0] * v[1] + A[2, 0] * v[2],
+        A[0, 1] * v[0] + A[1, 1] * v[1] + A[2, 1] * v[2],
+        A[0, 2] * v[0] + A[1, 2] * v[1] + A[2, 2] * v[2],
+    )
 
 
 @njit(inline="always")
@@ -159,8 +166,7 @@ def _abt(A, B, i, j):
 
 @njit()
 def _rot_dist(A, B):
-    s = math.sqrt((_abt(A, B, 2, 1) - _abt(A, B, 1, 2)) ** 2 + (_abt(A, B, 0, 2) - _abt(A, B, 2, 0)) ** 2
-                  + (_abt(A, B, 1, 0) - _abt(A, B, 0, 1)) ** 2) / 2
+    s = math.sqrt((_abt(A, B, 2, 1) - _abt(A, B, 1, 2)) ** 2 + (_abt(A, B, 0, 2) - _abt(A, B, 2, 0)) ** 2 + (_abt(A, B, 1, 0) - _abt(A, B, 0, 1)) ** 2) / 2
     return math.atan2(s, (_abt(A, B, 0, 0) + _abt(A, B, 1, 1) + _abt(A, B, 2, 2) - 1) / 2)
 
 
@@ -242,8 +248,18 @@ def solve_leg(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev, 
 
 @njit()
 def _work():
-    return (np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)), np.empty((3, 3)),
-            np.empty((6, 3, 3)), np.empty((6, 3)), np.empty(6), np.empty((3, 3)), np.empty(3))
+    return (
+        np.empty((3, 3)),
+        np.empty((3, 3)),
+        np.empty((3, 3)),
+        np.empty((3, 3)),
+        np.empty((3, 3)),
+        np.empty((6, 3, 3)),
+        np.empty((6, 3)),
+        np.empty(6),
+        np.empty((3, 3)),
+        np.empty(3),
+    )
 
 
 @njit()
@@ -254,8 +270,25 @@ def solve_legs(P, W, lower, upper, d0, rod, pivot, c, e1, e2, ref, Rt, tt, prev,
     for n in range(Rt.shape[0]):
         for i in range(6):
             ok[n, i], br[n, i], flip[n, i] = solve_leg(
-                P[i], W[i], lower[i], upper[i], d0[i], rod[i], pivot[i], c[i], e1[i], e2[i], ref[i],
-                Rt[n, i], tt[n, i], prev[n, i], branch[i], q[n, i], work, res[n, i])
+                P[i],
+                W[i],
+                lower[i],
+                upper[i],
+                d0[i],
+                rod[i],
+                pivot[i],
+                c[i],
+                e1[i],
+                e2[i],
+                ref[i],
+                Rt[n, i],
+                tt[n, i],
+                prev[n, i],
+                branch[i],
+                q[n, i],
+                work,
+                res[n, i],
+            )
 
 
 @njit()

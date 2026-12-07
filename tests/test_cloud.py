@@ -49,8 +49,7 @@ class Fake:
         self.answer("cloudformation_describe-stacks", json.dumps(OUTPUTS))
         self.answer("batch_submit-job", json.dumps({"jobId": JOB, "jobName": "mpl-test"}))
         self.answer("batch_describe-jobs", json.dumps({"jobs": [JOB_DESCRIBED]}))
-        self.env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_AWS_DIR": str(self.dir),
-                    "FAKE_AWS_LOG": str(self.log)}
+        self.env = {**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}", "FAKE_AWS_DIR": str(self.dir), "FAKE_AWS_LOG": str(self.log)}
 
     def answer(self, key: str, text: str, rc: int | None = None) -> None:
         (self.dir / f"{key}.out").write_text(text)
@@ -62,12 +61,19 @@ class Fake:
         return [r.splitlines() for r in recs if r.strip()]
 
     def find(self, *prefix: str) -> list[list[str]]:
-        return [c for c in self.calls() if c[:len(prefix)] == list(prefix)]
+        return [c for c in self.calls() if c[: len(prefix)] == list(prefix)]
 
 
-JOB_DESCRIBED = {"jobId": JOB, "jobName": "mpl-test", "status": "SUCCEEDED", "statusReason": "Essential container in task exited",
-                 "startedAt": 1_000_000, "stoppedAt": 1_901_500, "container": {"exitCode": 0, "logStreamName": "mpl/default/abc"},
-                 "attempts": [{"container": {"exitCode": 0}}]}
+JOB_DESCRIBED = {
+    "jobId": JOB,
+    "jobName": "mpl-test",
+    "status": "SUCCEEDED",
+    "statusReason": "Essential container in task exited",
+    "startedAt": 1_000_000,
+    "stoppedAt": 1_901_500,
+    "container": {"exitCode": 0, "logStreamName": "mpl/default/abc"},
+    "attempts": [{"container": {"exitCode": 0}}],
+}
 
 
 def cloud_run(f: Fake, repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -185,8 +191,16 @@ def test_status_summarizes_the_job_and_refuses_a_bad_id(tmp_path):
     r = cloud_run(f, repo, "status", JOB)
     assert r.returncode == 0, r.stderr
     s = json.loads(r.stdout)
-    assert s == {"id": JOB, "name": "mpl-test", "status": "SUCCEEDED", "reason": "Essential container in task exited", "attempts": 1,
-                 "exit_code": 0, "log_stream": "mpl/default/abc", "wall_s": 901.5}
+    assert s == {
+        "id": JOB,
+        "name": "mpl-test",
+        "status": "SUCCEEDED",
+        "reason": "Essential container in task exited",
+        "attempts": 1,
+        "exit_code": 0,
+        "log_stream": "mpl/default/abc",
+        "wall_s": 901.5,
+    }
     assert cloud_run(f, repo, "status", "../../etc").returncode == 1
 
 
@@ -218,8 +232,7 @@ def test_cancel_terminates_a_running_job_and_cancels_a_queued_one(tmp_path):
 
 def test_labctl_cloud_is_the_front_door_to_cloud_py(tmp_path):
     env = {**os.environ, "PATH": os.environ["PATH"]}
-    r = subprocess.run([sys.executable, str(TOOLS / "labctl.py"), "cloud", "fetch", "../x"], env=env, capture_output=True, text=True,
-                       timeout=120)
+    r = subprocess.run([sys.executable, str(TOOLS / "labctl.py"), "cloud", "fetch", "../x"], env=env, capture_output=True, text=True, timeout=120)
     assert r.returncode == 1 and "not a Batch job id" in r.stderr
 
 
@@ -238,8 +251,7 @@ def test_a_job_missing_a_declared_output_ends_failed_not_zero(tmp_path):
         f.chmod(0o755)
     work = tmp_path / "work"
     script = bundle.job_script(["touch", "present.txt"], ["present.txt", "missing.txt"]).replace("/work", str(work))
-    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "CLOUD_BUCKET": "bucket", "CLOUD_BUNDLE": "bundles/x.tar.zst",
-           "AWS_BATCH_JOB_ID": "job-1"}
+    env = {**os.environ, "PATH": f"{fake}:{os.environ['PATH']}", "CLOUD_BUCKET": "bucket", "CLOUD_BUNDLE": "bundles/x.tar.zst", "AWS_BATCH_JOB_ID": "job-1"}
     r = subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, timeout=60)
     assert r.returncode != 0, (r.returncode, r.stderr)
     assert exit_file.read_text().strip() != "0", exit_file.read_text()

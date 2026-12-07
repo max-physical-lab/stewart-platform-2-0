@@ -13,7 +13,9 @@ from host.sense.marker import MARKS, pixels
 POSES = list(CAM_POSES)  # the plate where bringup §2 holds and the spread put it
 
 
-@pytest.mark.parametrize("seed, mm, deg, df, pp", [(0, 1.0, 0.5, 0.002, (0, 0)), (1, 3.0, 1.0, 0.005, (0, 0)), (2, 5.0, 2.0, -0.008, (5, -4)), (3, 3.0, 2.0, 0.01, (-8, 6))])
+@pytest.mark.parametrize(
+    "seed, mm, deg, df, pp", [(0, 1.0, 0.5, 0.002, (0, 0)), (1, 3.0, 1.0, 0.005, (0, 0)), (2, 5.0, 2.0, -0.008, (5, -4)), (3, 3.0, 2.0, 0.01, (-8, 6))]
+)
 def test_the_under_plate_camera_is_found_from_the_markers_at_the_homing_poses(seed, mm, deg, df, pp, rig_json):
     rng = np.random.default_rng(seed)
     cam0 = Camera(rig_json)
@@ -53,6 +55,7 @@ def test_the_camera_is_found_in_the_sim_from_the_plate_standing_at_the_homing_po
     """End to end on the simulated machine: the marker camera has a hidden offset, the host takes the plate through the
     homing poses (zero error calibrated away), the pixels of each hold fit the camera."""
     from ident import sim
+
     rng = np.random.default_rng(seed)
     cam0 = Camera(rig_json)
     hidden = np.r_[rng.normal(0, mm / np.sqrt(3), 3), rng.normal(0, deg / np.sqrt(3), 3), df]

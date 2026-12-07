@@ -39,4 +39,5 @@ def test_large_assets_gzipped_cached_revalidated_and_never_stale(tmp_path):
             r = await c.get("/assets/rig.json", headers=gz, auto_decompress=False)
             assert "Content-Encoding" not in r.headers
             assert (await c.get("/assets/..%2Fsecret")).status == 404
+
     asyncio.run(go())

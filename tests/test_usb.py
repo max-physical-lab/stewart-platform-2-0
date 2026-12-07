@@ -64,11 +64,13 @@ def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before()
             assert run.host.enc is not None
             ages.append(t - run.host.enc.t)
             return q
+
         run.host.tick = ticked
 
         def sent(q, t=None, got=got, p=p, made=made, send=send):
             got.append(p.t - made[id(q)][0])
             send(q, t)
+
         m.send = sent
         run.advance(p.t + 1.0)
         lag = np.array(got)

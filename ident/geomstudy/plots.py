@@ -20,8 +20,9 @@ def distance(st: dict, path: Path) -> None:
     fig, ax, _ = create_figure()
     rows = [r for r in st["rows"] if "skip" not in r]
     tr, te = ([r for r in rows if r["tag"] == t] for t in ("train", "test"))
-    ax.scatter([r["spread"] for r in tr], [max(r["tip_mm"]) for r in tr], s=18, linewidths=0.9, facecolors="none", edgecolors="tab:blue",
-               label="train (fitted)")
+    ax.scatter(
+        [r["spread"] for r in tr], [max(r["tip_mm"]) for r in tr], s=18, linewidths=0.9, facecolors="none", edgecolors="tab:blue", label="train (fitted)"
+    )
     ax.scatter([r["spread"] for r in te], [max(r["tip_mm"]) for r in te], s=18, color="tab:orange", label="test (held out)")
     ax.axhline(ERR["e"], color="k", ls="--", lw=1.0, label=r"error ball $e$")
     if (rho := st["region"]["rho"]) is not None:
@@ -46,8 +47,13 @@ def lash(st: dict, path: Path) -> None:
     x = np.linspace(-30, 30, 241)
     for leg in sorted({r["leg"] for r in scan}):
         sel = [r for r in scan if r["leg"] == leg]
-        ax.scatter([r["load"][leg] for r in sel], [r["e_geo_deg"][leg] for r in sel], s=16, color=COLORS[leg],
-                   label=rf"leg {leg}, $\beta = {st['lash_deg'][leg]:.2f}^\circ$")
+        ax.scatter(
+            [r["load"][leg] for r in sel],
+            [r["e_geo_deg"][leg] for r in sel],
+            s=16,
+            color=COLORS[leg],
+            label=rf"leg {leg}, $\beta = {st['lash_deg'][leg]:.2f}^\circ$",
+        )
         ax.plot(x, st["lash_deg"][leg] / 2 * np.tanh(x / st["band"]), color=COLORS[leg], lw=1.0)
     ax.axvspan(-GF.REGION_LOAD, GF.REGION_LOAD, color="0.5", alpha=0.12, label="kept out of the region")
     ax.set_xlabel(r"leg load (J$^{-T}$ of a unit force down)")
@@ -69,8 +75,15 @@ def jumps(j: dict, path: Path) -> None:
             continue
         sel = sorted((r for r in j["rows"] if r["scan"] == x["scan"] and r["leg"] == x["leg"]), key=lambda r: r["load"])
         s, lim = x["step"], j["jump_load"]
-        ax.plot([r["load"] for r in sel], [r["e"] - x["minus"]["mean"] for r in sel], "o-", ms=3.5, lw=0.8, color=COLORS[x["leg"]],
-                label=rf"leg {x['leg']}: jump ${x['jump']:.2f}^\circ$, $\beta = {s['beta']:.2f}^\circ$")
+        ax.plot(
+            [r["load"] for r in sel],
+            [r["e"] - x["minus"]["mean"] for r in sel],
+            "o-",
+            ms=3.5,
+            lw=0.8,
+            color=COLORS[x["leg"]],
+            label=rf"leg {x['leg']}: jump ${x['jump']:.2f}^\circ$, $\beta = {s['beta']:.2f}^\circ$",
+        )
         for sgn in (-1, 1):  # (the step-and-slope fit on its side, |load| >= the band)
             L = np.linspace(lim, max(sgn * r["load"] for r in sel), 20) * sgn  # (over that side's own scan only)
             ax.plot(L, s["c"] + s["k"] * L + sgn * s["beta"] / 2 - x["minus"]["mean"], "--", lw=1.0, color=COLORS[x["leg"]])

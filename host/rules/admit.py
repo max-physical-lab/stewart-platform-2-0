@@ -19,6 +19,7 @@ from host.tapes import tape
 
 from host.base.refused import Refused
 from host.base.rigdata import HOLD_ERR, RAMP_ERR, RUN_PEAK, TRAJ_DT, TRAJ_MIN_N, TRAJ_START_TOL, TRAJ_TH_MAX  # the limits are data (host/base/rigdata.py)
+
 LEG_MOVES = ("arrive", "traj", "roundtrip")
 LIVE = ("arming", "running", "pausing", "paused")  # a run's phases while it holds the legs
 ACTIVE = LIVE[1:]  # ...and while it is being commanded

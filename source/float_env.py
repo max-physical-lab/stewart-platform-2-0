@@ -44,9 +44,16 @@ def fingerprint() -> dict:
     import numba
     import numpy as np
 
-    return {"os": sys.platform, "arch": _py.machine().lower(), "blas": _blas(),
-            "numpy": np.__version__, "numba": numba.__version__, "llvmlite": llvmlite.__version__,
-            "mujoco": mujoco.__version__, "python": _py.python_version()}
+    return {
+        "os": sys.platform,
+        "arch": _py.machine().lower(),
+        "blas": _blas(),
+        "numpy": np.__version__,
+        "numba": numba.__version__,
+        "llvmlite": llvmlite.__version__,
+        "mujoco": mujoco.__version__,
+        "python": _py.python_version(),
+    }
 
 
 def key() -> str:

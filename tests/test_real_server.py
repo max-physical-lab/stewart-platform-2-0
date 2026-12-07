@@ -18,7 +18,6 @@ from hwc.serve.app import HUB
 from tests.realws import SCALE, next_msg, run, until
 
 
-
 def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold():
     async def go():
         app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
@@ -66,6 +65,7 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             await c2.close()
             await asyncio.sleep(0.2)
             assert live.thread.is_alive() and live.gate.open  # nobody watches: the host goes on
+
     run(go())
 
 
@@ -86,4 +86,5 @@ def test_a_host_that_died_is_not_rebuilt_by_the_next_page():
             e = await next_msg(ws, "error")
             assert e["fatal"] and "the host died" in e["message"] and hub.live is None
             await ws.close()
+
     run(go())

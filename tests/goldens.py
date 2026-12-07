@@ -35,7 +35,9 @@ SHARED = "shared"  # the directory of goldens that hold on every platform (golde
 
 
 def pytest_addoption(parser) -> None:
-    parser.addoption("--force-regen", action="store_true", default=False, help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now")
+    parser.addoption(
+        "--force-regen", action="store_true", default=False, help="rewrite this platform's goldens (tests/goldens/<key>/) from what the tests produce now"
+    )
 
 
 def path(module: str, name: str, key: str | None = None) -> Path:
@@ -55,7 +57,10 @@ def golden(request):
         p = path(module, name, SHARED if shared else None)
         if regen:
             if shared and not float_env.mirrors_accelerate():
-                pytest.fail(f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}", pytrace=False)
+                pytest.fail(
+                    f"a shared golden is recorded only where the kernel's numpy twin is exact ({float_env.EXACT_ACCELERATE}), not on {float_env.key()}",
+                    pytrace=False,
+                )
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(got, indent=1, sort_keys=True) + "\n")
             return

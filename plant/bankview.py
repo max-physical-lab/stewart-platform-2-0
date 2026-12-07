@@ -10,9 +10,38 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from hw.drive import Drive
-from plant.kernel import (ABS0, BRAKING, BUSY, DEAF0, DEAF1, DELTA, DROPPED, ENABLED, FROZEN, HEARD, N, OMEGA, OVER_SINCE,
-                     PENDING, REENABLE_AT, REFUSED, S_R, S_RD, S_SLEW, S_TARGET, S_V, SERVED, SILENCE, STALL_ERR,
-                     STALL_TIME, STOPPED, TD, THETA, TRIPPED, ZERO_AT)
+from plant.kernel import (
+    ABS0,
+    BRAKING,
+    BUSY,
+    DEAF0,
+    DEAF1,
+    DELTA,
+    DROPPED,
+    ENABLED,
+    FROZEN,
+    HEARD,
+    N,
+    OMEGA,
+    OVER_SINCE,
+    PENDING,
+    REENABLE_AT,
+    REFUSED,
+    S_R,
+    S_RD,
+    S_SLEW,
+    S_TARGET,
+    S_V,
+    SERVED,
+    SILENCE,
+    STALL_ERR,
+    STALL_TIME,
+    STOPPED,
+    TD,
+    THETA,
+    TRIPPED,
+    ZERO_AT,
+)
 from hw.servo import RPM, f5_slew
 
 if TYPE_CHECKING:
@@ -25,6 +54,7 @@ def _field(col: int, kind=float, table: str = "F"):
 
     def set_(self, v):
         getattr(self.b, table)[self.i, col] = v
+
     return property(get, set_)
 
 
@@ -35,6 +65,7 @@ def _opt(col: int):  # a NaN column read as None
 
     def set_(self, v):
         self.b.F[self.i, col] = np.nan if v is None else v
+
     return property(get, set_)
 
 
@@ -54,8 +85,7 @@ class DriveView(Drive):
         self.b, self.i, self.clock, self.servo = b, i, clock, _ServoView(b, i)
         self.td = float(b.F[i, TD])
 
-    abs0, zero_at, delta, theta, omega, frozen, heard, served, busy = (
-        _field(c) for c in (ABS0, ZERO_AT, DELTA, THETA, OMEGA, FROZEN, HEARD, SERVED, BUSY))
+    abs0, zero_at, delta, theta, omega, frozen, heard, served, busy = (_field(c) for c in (ABS0, ZERO_AT, DELTA, THETA, OMEGA, FROZEN, HEARD, SERVED, BUSY))
     stall_err, stall_time, silence = (_field(c) for c in (STALL_ERR, STALL_TIME, SILENCE))
     enabled, tripped, stopped, braking = (_field(c, bool, "I") for c in (ENABLED, TRIPPED, STOPPED, BRAKING))
     dropped, refused, n = (_field(c, int, "I") for c in (DROPPED, REFUSED, N))

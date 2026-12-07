@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+
 AIR = 1.2  # kg/m³
 CONTACT_W = 2000.0  # rad/s: contact natural frequency (ω·dt = 0.2; contact lasts π/ω ≈ 1.6 ms)
 
@@ -56,7 +57,7 @@ class Ball:
 
     @property
     def inertia(self) -> float:
-        return self.k * self.mass * self.radius ** 2
+        return self.k * self.mass * self.radius**2
 
     @property
     def radius_mm(self) -> float:
@@ -66,7 +67,7 @@ class Ball:
 def shell_k(radius: float, wall: float) -> float:
     """k of a hollow sphere with a wall of the given thickness."""
     a = 1 - wall / radius
-    return 2 / 5 * (1 - a ** 5) / (1 - a ** 3)
+    return 2 / 5 * (1 - a**5) / (1 - a**3)
 
 
 BALLS = {
@@ -81,8 +82,7 @@ BALLS = {
     # Am. J. Phys. 70, 482 (2002), a tennis ball's horizontal restitution ≈ 0 when it grips); μ_s 0.6; Cd 0.55 (Mehta &
     # Pallis 2001, Sports Eng. 4, 177: fuzzy ball, Re 10⁵); contact ~5 ms on a rigid face (Cross 1999, Sports Eng. 2,
     # 23) and soft below that: its own spring, not CONTACT_W, at low speed (contact_w 400 rad/s ≈ π/τ(1 m/s)); rolling C_rr ~0.02.
-    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, cd=0.55,
-                   tau=5.0e-3, tau_v=10.0, contact_w=400.0),
+    "tennis": Ball("tennis", 0.0335, 0.0577, 0.55, 0.75, mu=0.5, ex=0.0, mu_s=0.6, roll=6e-4, cd=0.55, tau=5.0e-3, tau_v=10.0, contact_w=400.0),
 }
 
 
@@ -90,4 +90,4 @@ def damping_ratio(e: float) -> float:
     """Damping ratio of a linear spring-damper that rebounds with restitution e."""
     if not 0 < e < 1:
         raise ValueError(f"restitution {e}: need 0 < e < 1")
-    return -math.log(e) / math.sqrt(math.pi ** 2 + math.log(e) ** 2)
+    return -math.log(e) / math.sqrt(math.pi**2 + math.log(e) ** 2)

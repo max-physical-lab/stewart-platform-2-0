@@ -108,7 +108,10 @@ def main() -> None:
             rng = np.random.default_rng(ns.seed)
             t = sends(ns.sender, ns.secs, rng)
             targets = np.asarray(c.hello()["home"], float) + hand(ns.synth, t, ns.seed)
-        name = ns.name or f"stream-{Path(ns.tape).name.split('.')[0] if ns.tape else f'{ns.synth}-{ns.sender}-{ns.seed}'}{'' if ns.omega is None else f'-w{ns.omega:g}'}-{time.strftime('%m%d-%H%M%S')}"
+        name = (
+            ns.name
+            or f"stream-{Path(ns.tape).name.split('.')[0] if ns.tape else f'{ns.synth}-{ns.sender}-{ns.seed}'}{'' if ns.omega is None else f'-w{ns.omega:g}'}-{time.strftime('%m%d-%H%M%S')}"
+        )
         print(json.dumps(play(c, t, targets, name, ns.hold, ns.omega)))
     finally:
         c.close()

@@ -13,8 +13,10 @@ LANE_DIR = "${SP2_LANE_DIR:-/tmp/sp2-lane-gb}"
 # The admit lock: lane.sh's one critical section for the queue's tickets (its admission, and the renames and withdrawals here). The same
 # flock(2) as lane.sh admit_lock (perl on fd 7); held until the script that takes it exits. Expects $d = the lane dir.
 START_WINDOW_S = 30  # how long move waits for the other Mac's run.sh to refuse the resubmission (a refusal comes back at once, before any queue wait)
-ADMIT_LOCK_SH = ('exec 7>"$d/admit.lock" && perl -e \'open F, "<&=7"; use Fcntl ":flock"; alarm 5; exit(flock(F, LOCK_EX) ? 0 : 1)\' '
-                 '|| { echo "admit lock busy" >&2; exit 3; }')
+ADMIT_LOCK_SH = (
+    'exec 7>"$d/admit.lock" && perl -e \'open F, "<&=7"; use Fcntl ":flock"; alarm 5; exit(flock(F, LOCK_EX) ? 0 : 1)\' '
+    '|| { echo "admit lock busy" >&2; exit 3; }'
+)
 
 
 def find(machines: list[MacHost], state: dict, ident: str) -> tuple[MacHost | None, dict | None]:
@@ -78,7 +80,9 @@ def prio(h: MacHost, job: dict) -> dict:
     ticket = job["ticket"]
     slots = ticket.rsplit("-", 1)[1]
     new = f"0-{job['pid']}-{slots}"
-    rc, out, err = h.sh(f'd="{LANE_DIR}"; {ADMIT_LOCK_SH}; q="$d/queue"; [ -e "$q/{ticket}" ] && [ ! -e "$q/{new}" ] && mv "$q/{ticket}" "$q/{new}" && echo moved')
+    rc, out, err = h.sh(
+        f'd="{LANE_DIR}"; {ADMIT_LOCK_SH}; q="$d/queue"; [ -e "$q/{ticket}" ] && [ ! -e "$q/{new}" ] && mv "$q/{ticket}" "$q/{new}" && echo moved'
+    )
     ok = rc == 0 and "moved" in out
     return {"ok": ok, "ticket": new, "why": "" if ok else "ticket gone or taken: " + err.strip()[-200:]}
 
@@ -93,8 +97,9 @@ def withdraw(h: MacHost, job: dict) -> dict:
         f'd="{LANE_DIR}"; {ADMIT_LOCK_SH}; '
         f't=$(ls "$d/queue" 2>/dev/null | grep -- "-{pid}-{slots}$" | head -n 1); '
         '[ -n "$t" ] || { echo gone; exit 0; }; '
-        f'kill -TERM {pid} 2>/dev/null; i=0; while {live} && [ $i -lt 75 ]; do sleep 0.2; i=$((i+1)); done; '
-        f'{live} && {{ echo alive; exit 1; }}; rm -f "$d/queue/$t"; echo withdrawn')
+        f"kill -TERM {pid} 2>/dev/null; i=0; while {live} && [ $i -lt 75 ]; do sleep 0.2; i=$((i+1)); done; "
+        f'{live} && {{ echo alive; exit 1; }}; rm -f "$d/queue/$t"; echo withdrawn'
+    )
     if rc == 3:
         return {"ok": False, "why": "the admit lock is busy: nothing withdrawn, try again"}
     if out.strip() == "withdrawn":
@@ -132,12 +137,16 @@ def move(h: MacHost, job: dict, to: str) -> dict:
     rc, out, err = h.sh(
         f"rm -f {rcf}; cd {shlex.quote(cwd)} && ( (SP2_PLACE={to} sh tools/run.sh {args}) </dev/null >{log} 2>&1; echo $? >{rcf}.tmp; mv {rcf}.tmp {rcf} ) "
         f"</dev/null >/dev/null 2>&1 & echo $!; i=0; while [ ! -s {rcf} ] && [ $i -lt {START_WINDOW_S * 2} ]; do sleep 0.5; i=$((i+1)); done; "
-        f"cat {rcf} 2>/dev/null")
+        f"cat {rcf} 2>/dev/null"
+    )
     code = out.strip().splitlines()[-1] if out.strip() else ""
     pid = out.strip().splitlines()[0] if out.strip() else ""
     if rc != 0:
         return {"ok": False, "why": f"could not resubmit on {to} (ssh failed: {err.strip()[-200:]}); the request is withdrawn: labctl run {to} {args}"}
     if code.isdigit() and int(code) != 0:
-        return {"ok": False, "moved_to": None, "why": f"{to} refused the resubmission (exit {code}, log {log}): the request is withdrawn; "
-                                                      f"resubmit with: sh tools/run.sh {args}"}
+        return {
+            "ok": False,
+            "moved_to": None,
+            "why": f"{to} refused the resubmission (exit {code}, log {log}): the request is withdrawn; resubmit with: sh tools/run.sh {args}",
+        }
     return {"ok": True, "moved_to": to, "pid": pid, "log": log, "started_at": int(time.time())}

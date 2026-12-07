@@ -18,6 +18,7 @@ def job(a):
 
     from . import sim, suite  # lazy: defers coal/cv2/mujoco/numba/scipy
     from host.sense.marker import MARKS  # lazy: defers cv2/numba
+
     if kind == "hold":
         log = sim.balance_at(w, C.PLAN[name], C.HOLD_S + 0.2)
         return level.equilibrium(log["t"], log["cmd"], log["est_pos"], log["est_vel"])
@@ -53,8 +54,11 @@ def record(w: World, out, pool, ik, cal: C.Cal | None = None, calibrated: bool =
     cal = calibrate(w, ik, pool, holds) if calibrated and cal is None else cal
     cz = None if cal is None else cal.zero
     d.put_cal(cal)
-    jobs = [("servo", "servo", w, cz), ("latency", "latency", w, cz), ("tap", "tap", w, cz), ("tap2", "tap2", w, cz)] + [("script", n, w, cz) for n in SCRIPTS] + \
-           [("balance", n, w, cz) for n in BALANCE]
+    jobs = (
+        [("servo", "servo", w, cz), ("latency", "latency", w, cz), ("tap", "tap", w, cz), ("tap2", "tap2", w, cz)]
+        + [("script", n, w, cz) for n in SCRIPTS]
+        + [("balance", n, w, cz) for n in BALANCE]
+    )
     for (kind, name, _, _), res in zip(jobs, pool.map(job, jobs), strict=True):
         if kind == "balance":
             d.put_balance(name, res)

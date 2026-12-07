@@ -35,7 +35,16 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
     held: list = []
     stop = threading.Event()
     live = SimpleNamespace(
-        session=old, started_by=None, lease=SimpleNamespace(holder=None), trial=None, meter=None, recording=None, session_rec=None, _finishing=None, _stop=stop, _out=lambda m: held.append(("out", m))
+        session=old,
+        started_by=None,
+        lease=SimpleNamespace(holder=None),
+        trial=None,
+        meter=None,
+        recording=None,
+        session_rec=None,
+        _finishing=None,
+        _stop=stop,
+        _out=lambda m: held.append(("out", m)),
     )
 
     def hold(why=None, keep_label=False, stopped=False):

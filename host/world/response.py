@@ -116,11 +116,21 @@ class Response:
 
     def metrics(self) -> dict:
         r = lambda x, n=4: None if x is None else round(float(x), n)
-        return {"peakMm": r(self.peak[0]), "peakDeg": r(self.peak[1]), "peakT": r(self.peak_t and self.peak_t - self.t0),
-                "settle": r(self.settle, 3), "load": r(self.load, 3), "saturated": self.load >= 0.999,
-                "fault": self.fault, "ball": self.fate, "ballMaxMm": r(self.ball_max, 2), "inSpace": self.space,
-                "offsetMm": None if self.rest is None else r(size(self.rest)[0]),
-                "done": self.done, "survived": self.survived() if self.done else None}
+        return {
+            "peakMm": r(self.peak[0]),
+            "peakDeg": r(self.peak[1]),
+            "peakT": r(self.peak_t and self.peak_t - self.t0),
+            "settle": r(self.settle, 3),
+            "load": r(self.load, 3),
+            "saturated": self.load >= 0.999,
+            "fault": self.fault,
+            "ball": self.fate,
+            "ballMaxMm": r(self.ball_max, 2),
+            "inSpace": self.space,
+            "offsetMm": None if self.rest is None else r(size(self.rest)[0]),
+            "done": self.done,
+            "survived": self.survived() if self.done else None,
+        }
 
 
 def baseline(devs) -> tuple[float, float]:

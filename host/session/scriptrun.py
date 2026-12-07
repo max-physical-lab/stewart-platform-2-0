@@ -27,9 +27,11 @@ from host.rules.scriptmath import Script
 from host.session.scripts import SCRIPTS, Progress
 from host.tapes.tapeout import LEGS_CHANNELS
 
-SHAPE = {"arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
-         "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
-         "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends"}
+SHAPE = {
+    "arrive": "theta_i(u) = th0_i + (to - th0_i) (1 - cos pi u)/2, u = prog / dur: there, at rest at both ends",
+    "traj": "theta_i(t) = the client's sampled trajectory (uniform dt, linear between samples), starting at rest from where the legs are",
+    "roundtrip": "theta_i(u) = th0_i + (to - th0_i) (1 - cos 2 pi u)/2, u = prog / dur: there and back, at rest at both ends",
+}
 
 
 class ScriptRun:
@@ -108,8 +110,7 @@ class ScriptRun:
     def recording(self) -> bool:
         return self._w is not None
 
-    def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None,
-              **header) -> None:
+    def begin(self, now: float, th0: np.ndarray, directory: str, *, machine: str, scale: float, hz: float, fw=None, cfg=None, **header) -> None:
         """The first 'on' tick: the starting pose is what the legs were holding; the file opens and its header (tape.header: the one
         builder of the provenance) says what was asked. `directory` is the tapes dir (the daemon's --runs; paths.tapes_dir() by default)."""
         st = self.start
@@ -123,9 +124,29 @@ class ScriptRun:
         extra = {} if st.traj is None or st.dt is None else {"cmd_sha1": st.cmd_sha1 or tape.command_hash(st.traj, st.dt)}
         if st.replay_of is not None:
             extra["replay_of"] = st.replay_of
-        self._w.line("header", **tape.header("legs-run", channels=LEGS_CHANNELS, machine=machine, scale=scale, hz=hz, fw=fw, cfg=cfg,
-                                             wall=time.time(), t=now, to=np.asarray(st.to).tolist(), gate=st.gate, dur=self.dur,
-                                             th0=th0.tolist(), mode=st.mode, shape=SHAPE[st.mode], ease_s=EASE, **header, **extra))
+        self._w.line(
+            "header",
+            **tape.header(
+                "legs-run",
+                channels=LEGS_CHANNELS,
+                machine=machine,
+                scale=scale,
+                hz=hz,
+                fw=fw,
+                cfg=cfg,
+                wall=time.time(),
+                t=now,
+                to=np.asarray(st.to).tolist(),
+                gate=st.gate,
+                dur=self.dur,
+                th0=th0.tolist(),
+                mode=st.mode,
+                shape=SHAPE[st.mode],
+                ease_s=EASE,
+                **header,
+                **extra,
+            ),
+        )
 
     def step(self, now: float) -> tuple[np.ndarray, str]:
         """One tick while on: progress advances at `rate` (0 paused .. 1); returns (theta command, the engine's task text)."""
@@ -153,8 +174,17 @@ class ScriptRun:
         assert self._w is not None
         if th_cmd is not None:
             self.buf.append((now, th_cmd.tolist(), th_read.tolist()))
-        self._w.line("tick", wall=time.time(), t=now, phase=self.phase, prog=self.prog, rate=self.rate,
-                     theta_cmd=None if th_cmd is None else th_cmd.tolist(), theta_read=th_read.tolist(), **fields)
+        self._w.line(
+            "tick",
+            wall=time.time(),
+            t=now,
+            phase=self.phase,
+            prog=self.prog,
+            rate=self.rate,
+            theta_cmd=None if th_cmd is None else th_cmd.tolist(),
+            theta_read=th_read.tolist(),
+            **fields,
+        )
 
     def end(self, phase: str, why: str, now: float, loop: dict | None = None) -> bool:
         """Close the run (done | aborted); False if it was not live or already over. `loop`: the daemon loop's window over the run

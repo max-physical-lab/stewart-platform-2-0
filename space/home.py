@@ -41,8 +41,7 @@ def tilt(space, P, z0: float, directions: int = DIRECTIONS, xy=(0.0, 0.0)):
     finally:
         P.restore(s0)
     area = sum(t * t for t in reach) * math.pi / directions  # ∫ t²/2 dφ, deg²
-    return {"z0": z0, "cone": worst["t"], "area": area, "reach": reach,
-            "worst": {"phi": worst["phi"], "stop": worst["stop"]}}
+    return {"z0": z0, "cone": worst["t"], "area": area, "reach": reach, "worst": {"phi": worst["phi"], "stop": worst["stop"]}}
 
 
 def best(rows: list) -> dict:

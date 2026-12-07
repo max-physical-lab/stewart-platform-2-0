@@ -71,7 +71,11 @@ def _home(s) -> None:
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     for _ in range(H5_REPEATS):
         _home(sess)
-        calrecord.start(SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False)), None, {"step": "h5"})
+        calrecord.start(
+            SimpleNamespace(session=sess, admitted_epoch=lambda: None, stops=SimpleNamespace(check=lambda epoch: None, came_since=lambda epoch: False)),
+            None,
+            {"step": "h5"},
+        )
     o = analyse_h5(Ctx(dir=cal, mode="real", cal=None))  # type: ignore[arg-type]  # cal=None: the test's input, no calibration file (Ctx types it CalFile)
     # the plant's gearbox holds a released plate (hw/params.py HOLD, measured on REAL 12-05 e5-1205b, #297): released at home it does not
     # fall, as the machine did not, so H5 says homing A (land on the blocks) is out; the spread is computed, not judged here

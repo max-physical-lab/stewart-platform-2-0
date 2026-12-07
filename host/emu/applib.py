@@ -47,7 +47,10 @@ _SIG = {
     "fw_cobs_encode": (C.c_size_t, [u8p, C.c_size_t, u8p]),
     "fw_cobs_decode": (C.c_size_t, [u8p, C.c_size_t, u8p, C.POINTER(C.c_bool)]),
     "fw_bittime_choose": (C.c_bool, [C.c_uint32, C.c_uint32, C.c_double, C.POINTER(BitTime)]),
-    "sw_status": (C.c_size_t, [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int, u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int]),
+    "sw_status": (
+        C.c_size_t,
+        [u8p, C.c_int, dp, dp, C.c_double, C.c_double, C.c_int, C.POINTER(C.c_int), C.c_int, C.c_int, u8p, C.c_uint32, C.c_uint32, C.c_int, C.c_int, C.c_int],
+    ),
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
     "sw_health": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32)]),
@@ -125,7 +128,24 @@ def status_bytes(seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0,
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
     fault = (st.fault or "").encode()
-    n = L.sw_status(out, seq, (C.c_double * N)(*st.t), (C.c_double * N)(*st.q), st.now, st.off, state, (C.c_int * N)(*dr), int(st.clearable), int(bool(st.fault)), fault, fw_id, cfg, tgt, ack, qok)
+    n = L.sw_status(
+        out,
+        seq,
+        (C.c_double * N)(*st.t),
+        (C.c_double * N)(*st.q),
+        st.now,
+        st.off,
+        state,
+        (C.c_int * N)(*dr),
+        int(st.clearable),
+        int(bool(st.fault)),
+        fault,
+        fw_id,
+        cfg,
+        tgt,
+        ack,
+        qok,
+    )
     return out.raw[:n]
 
 
@@ -134,7 +154,15 @@ def health_bytes(m) -> bytes:
     counts = [m.f5_deferred, m.f5_clipped, m.stray, m.bad_crc, m.tx_refused, *m.asks, *m.misses, *m.skips, *m.slips, *m.giveups]
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_health(
-        out, m.seq, (C.c_uint32 * len(counts))(*counts), bytes([*m.tec, *m.rec]), m.reset or 0, m.up_ms or 0, (C.c_int16 * N)(*m.turns), m.turns_crc or 0, (C.c_uint32 * 7)(*(m.aux or (0,) * 7))
+        out,
+        m.seq,
+        (C.c_uint32 * len(counts))(*counts),
+        bytes([*m.tec, *m.rec]),
+        m.reset or 0,
+        m.up_ms or 0,
+        (C.c_int16 * N)(*m.turns),
+        m.turns_crc or 0,
+        (C.c_uint32 * 7)(*(m.aux or (0,) * 7)),
     )
     return out.raw[:n]
 
@@ -176,7 +204,20 @@ class AppC:
     """fw_app over flat calls: bytes from the PC in, bytes to the PC and CAN frames out."""
 
     def __init__(
-        self, now: float, reset: int = 0, fw_id: int = 0xC0DE, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0), isr_margin=1e-4, hardened=False, fifo=0, lib=None
+        self,
+        now: float,
+        reset: int = 0,
+        fw_id: int = 0xC0DE,
+        ratio=RATIO,
+        rpm=3000,
+        acc=0,
+        read_hz=100.0,
+        pattern=3,
+        tim=(1 / FIRMWARE_HZ, 0.0),
+        isr_margin=1e-4,
+        hardened=False,
+        fifo=0,
+        lib=None,
     ):
         """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
         lib: another build of the core (a mutant), bound with `bind`."""

@@ -117,7 +117,9 @@ class Worker:
         self.cancelled = self.ctx.Value("q", 0)  # the id of the call cancelled last
         self.ready, self.running = False, None  # the child built; the call it runs (its id)
         self.ended = False  # the child said it ends (its build failed): the next call starts another
-        self.proc = self.ctx.Process(target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos), name=f"worker {self.factory}", daemon=True)
+        self.proc = self.ctx.Process(
+            target=_serve, args=(child, self.factory, self.args, self.cancelled, self.gate, self.qos), name=f"worker {self.factory}", daemon=True
+        )
         self.proc.start()
         child.close()
         self.reader = threading.Thread(target=self._read, args=(self.conn,), name="worker reader", daemon=True)

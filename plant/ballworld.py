@@ -27,7 +27,7 @@ def lowest(m: mujoco.MjModel) -> float:
     for g in np.flatnonzero(m.body_weldid[m.geom_bodyid] == 0):
         if m.geom_type[g] == mujoco.mjtGeom.mjGEOM_MESH:
             k = m.geom_dataid[g]
-            v = m.mesh_vert[m.mesh_vertadr[k]:m.mesh_vertadr[k] + m.mesh_vertnum[k]]
+            v = m.mesh_vert[m.mesh_vertadr[k] : m.mesh_vertadr[k] + m.mesh_vertnum[k]]
             z = min(z, float((v @ d.geom_xmat[g].reshape(3, 3).T)[:, 2].min() + d.geom_xpos[g, 2]))
         elif m.geom_type[g] != mujoco.mjtGeom.mjGEOM_PLANE:
             z = min(z, float(d.geom_xpos[g, 2] - m.geom_rbound[g]))
@@ -41,8 +41,7 @@ def add_world(spec: mujoco.MjSpec) -> None:
     for g in spec.geoms:
         if g.name.startswith("px_"):
             g.contype |= PARTS
-    spec.worldbody.add_geom(name="table", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[0, 0, 1], contype=PARTS,
-                            conaffinity=0, group=3, rgba=[0, 0, 0, 0])
+    spec.worldbody.add_geom(name="table", type=mujoco.mjtGeom.mjGEOM_PLANE, size=[0, 0, 1], contype=PARTS, conaffinity=0, group=3, rgba=[0, 0, 0, 0])
 
 
 def place_table(m: mujoco.MjModel, z: float | None = None) -> float:
@@ -59,8 +58,7 @@ class BallWorld:
     Owns hits, consts and px; m and d are Plant's, shared (written here, never reassigned). The caller (Plant) flushes
     a pending macro before a write and marks the reads stale after one."""
 
-    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None, table: float, plate_top: float,
-                 drag: Drag | None):
+    def __init__(self, m: mujoco.MjModel, d: mujoco.MjData, ball: Ball | None, table: float, plate_top: float, drag: Drag | None):
         """table: m, the table's height (`place_table`). plate_top: mm above the plate body origin. drag: the ball's air
         (None: no ball). Its contact state is that of a parked ball (the parts out)."""
         self.m, self.d, self.ball, self.table, self.plate_top, self._drag = m, d, ball, table, plate_top, drag
@@ -77,12 +75,40 @@ class BallWorld:
         b, g, plate = ball, m.geom("ball").id, m.body("plate").id
         box = hit.bound(m, g, b.radius, table)
         rp = float(m.geom("plate").size[0])  # the plate's cylinder (twin/mjcf.py), centered on its body
-        self.consts = (np.array([drag.k, drag.km, b.mass, b.contact_w,
-                                 damping_ratio(b.restitution), b.tau, b.tau_v, *box, rp + b.radius,
-                                 plate_top * MM, rp - b.radius, b.restitution, b.mu, b.ex, b.k,
-                                 *m.body_ipos[plate]]),
-                       np.array([m.joint("ball").dofadr[0], m.joint("ball").qposadr[0], g, m.body("ball").id, plate,
-                                 m.jnt_dofadr[m.body_jntadr[plate]], m.jnt_qposadr[m.body_jntadr[plate]]], np.int64))
+        self.consts = (
+            np.array(
+                [
+                    drag.k,
+                    drag.km,
+                    b.mass,
+                    b.contact_w,
+                    damping_ratio(b.restitution),
+                    b.tau,
+                    b.tau_v,
+                    *box,
+                    rp + b.radius,
+                    plate_top * MM,
+                    rp - b.radius,
+                    b.restitution,
+                    b.mu,
+                    b.ex,
+                    b.k,
+                    *m.body_ipos[plate],
+                ]
+            ),
+            np.array(
+                [
+                    m.joint("ball").dofadr[0],
+                    m.joint("ball").qposadr[0],
+                    g,
+                    m.body("ball").id,
+                    plate,
+                    m.jnt_dofadr[m.body_jntadr[plate]],
+                    m.jnt_qposadr[m.body_jntadr[plate]],
+                ],
+                np.int64,
+            ),
+        )
         self._parts(False)  # it starts parked
 
     def _parts(self, on: bool) -> None:
@@ -114,7 +140,7 @@ class BallWorld:
             raise ValueError("this plant has no ball")  # unpark's, before it touches anything
         unpark(self.m, ball)
         self._parts(True)
-        self.hits[1], self.hits[2], self.hits[impact.LATCH:] = 0.0, np.inf, 0.0
+        self.hits[1], self.hits[2], self.hits[impact.LATCH :] = 0.0, np.inf, 0.0
         return ball
 
     def put_on_plate(self, ball: Ball, R: np.ndarray, x: np.ndarray, xy_mm, height_mm: float, v_mm_s) -> None:
@@ -122,27 +148,27 @@ class BallWorld:
         moving at v (world, mm/s), not spinning."""
         local = np.array([*xy_mm, self.plate_top + ball.radius / MM + height_mm]) * MM
         j = self.m.joint("ball")
-        self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
-        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
+        self.d.qpos[j.qposadr[0] : j.qposadr[0] + 7] = [*(R @ local + x), 1, 0, 0, 0]
+        self.d.qvel[j.dofadr[0] : j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), 0, 0, 0]
 
     def release(self, p_mm, v_mm_s, spin=(0.0, 0.0, 0.0)) -> None:
         """The unparked ball's center at p (world mm), moving at v (mm/s), spinning at `spin` (rad/s, world: the ball's frame
         is the world's at release, so its free joint's)."""
         j = self.m.joint("ball")
-        self.d.qpos[j.qposadr[0]:j.qposadr[0] + 7] = [*(np.asarray(p_mm, float) * MM), 1, 0, 0, 0]
-        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), *np.asarray(spin, float)]
+        self.d.qpos[j.qposadr[0] : j.qposadr[0] + 7] = [*(np.asarray(p_mm, float) * MM), 1, 0, 0, 0]
+        self.d.qvel[j.dofadr[0] : j.dofadr[0] + 6] = [*(np.asarray(v_mm_s, float) * MM), *np.asarray(spin, float)]
 
     def kick(self, R: np.ndarray, dv_mm_s) -> None:
         """Add dv (plate frame R, mm/s; (2,) or (3,)) to the ball's velocity: a flick."""
         j = self.m.joint("ball")
         dv = np.zeros(3)
-        dv[:len(dv_mm_s)] = dv_mm_s
-        self.d.qvel[j.dofadr[0]:j.dofadr[0] + 3] += R @ dv * MM
+        dv[: len(dv_mm_s)] = dv_mm_s
+        self.d.qvel[j.dofadr[0] : j.dofadr[0] + 3] += R @ dv * MM
 
     def penetration(self) -> tuple[float, str | None]:
         """(mm, geom) of the ball's deepest contact as the model now stands (0, None: none)."""
         g, c = self.m.geom("ball").id, self.d.contact
-        pair, depth = c.geom[:self.d.ncon], -c.dist[:self.d.ncon] / MM
+        pair, depth = c.geom[: self.d.ncon], -c.dist[: self.d.ncon] / MM
         mine = np.flatnonzero((pair == g).any(1) & (depth > 0))
         if not len(mine):
             return 0.0, None
@@ -152,7 +178,7 @@ class BallWorld:
     def park_ball(self) -> None:
         """Take the ball out of the world again (plant/ballbody.py park), its parts with it."""
         park(self.m, self.d, self.ball)
-        self.hits[impact.LATCH:] = 0.0
+        self.hits[impact.LATCH :] = 0.0
         self._parts(False)
 
     @property

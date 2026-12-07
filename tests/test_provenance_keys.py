@@ -16,10 +16,20 @@ def _run(n: int = 1000) -> RunLog:
     t = 50.0 + np.arange(n) * 0.005
     home = np.zeros(6)
     rng = np.random.default_rng(3)
-    return RunLog(t, home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
-                  np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], rng.normal(size=n) * 0.001,
-                  home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)), np.array([50.1, 50.3]), [None, np.array([[10.0, 20.0]])],
-                  Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
+    return RunLog(
+        t,
+        home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)),
+        np.tile(np.array([0.0, 0.0, 1.0, 0, 0, 0]), (n, 1)),
+        np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+        rng.normal(size=n) * 0.001,
+        home + 0.01 * np.sin(t[:, None] * 2 + np.arange(6)),
+        np.array([50.1, 50.3]),
+        [None, np.array([[10.0, 20.0]])],
+        Health.absent(),
+        frame_truth_t=np.zeros(0),
+        meta={},
+        exact=True,
+    )
 
 
 def _meta(n: int = 1000) -> dict:

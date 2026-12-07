@@ -55,8 +55,15 @@ class Calib:
         return (self.legmap, self.sign, self.turns) == (IDENTITY_MAP, (1,) * N, (0,) * N) and not any(self.zero)
 
     def to_json(self) -> dict:
-        return {"version": CALIB_VERSION, "legmap": list(self.legmap), "sign": list(self.sign), "turns": list(self.turns),
-                "zero": list(self.zero), "current_ma": list(self.current_ma), "meta": self.meta}
+        return {
+            "version": CALIB_VERSION,
+            "legmap": list(self.legmap),
+            "sign": list(self.sign),
+            "turns": list(self.turns),
+            "zero": list(self.zero),
+            "current_ma": list(self.current_ma),
+            "meta": self.meta,
+        }
 
 
 IDENTITY_MAP = tuple(range(1, N + 1))
@@ -95,15 +102,14 @@ def _check_wiring(legmap, sign, turns) -> None:
 
 def _check_zero(zero) -> None:
     if any(isinstance(z, bool) or not isinstance(z, (int, float)) or not math.isfinite(z) or abs(z) > MAX_ZERO for z in zero):
-        raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). "
-                               f"Made by {FIELDS['zero']}")
+        raise CalibrationError(f"zero {zero!r}: want finite crank rad within ±{MAX_ZERO} (a larger one is a wrong turn count). Made by {FIELDS['zero']}")
 
 
 def _check_current(current) -> None:
-    if (not isinstance(current, list) or len(current) != N
-            or any(type(c) is not int or not CURRENT_MIN <= c <= CURRENT_MAX for c in current)):
-        raise CalibrationError(f"current_ma {current!r}: want {N} whole mA (one per leg) within {CURRENT_MIN}-{CURRENT_MAX}, or leave it out "
-                               f"for {CURRENT_DEFAULT}")
+    if not isinstance(current, list) or len(current) != N or any(type(c) is not int or not CURRENT_MIN <= c <= CURRENT_MAX for c in current):
+        raise CalibrationError(
+            f"current_ma {current!r}: want {N} whole mA (one per leg) within {CURRENT_MIN}-{CURRENT_MAX}, or leave it out for {CURRENT_DEFAULT}"
+        )
 
 
 def _check_meta(meta) -> None:

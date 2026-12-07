@@ -47,7 +47,14 @@ class LensRecord:
 
     def view(self) -> dict:
         elapsed = 0.0 if self.name is None else time.monotonic() - self.t0
-        return {"jid": f"lens-{self.name}", "state": self.state(), "stage": "recording", "fraction": min(1.0, elapsed / self.seconds) if self.seconds else 0.0, "log": "", "determinate": True}
+        return {
+            "jid": f"lens-{self.name}",
+            "state": self.state(),
+            "stage": "recording",
+            "fraction": min(1.0, elapsed / self.seconds) if self.seconds else 0.0,
+            "log": "",
+            "determinate": True,
+        }
 
 
 LENS = LensRecord()
@@ -193,7 +200,15 @@ def _stop_running() -> dict | None:
     if LENS.state() == "running":
         camd("/stop")
         LENS.ended = "stopped"
-        return stop_report(f"lens-{LENS.name}", "recording", None, False, None, None, f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written")
+        return stop_report(
+            f"lens-{LENS.name}",
+            "recording",
+            None,
+            False,
+            None,
+            None,
+            f"lens record {LENS.name} stopped (its frames kept); the calibration file was not written",
+        )
     return JOBS.stop()
 
 

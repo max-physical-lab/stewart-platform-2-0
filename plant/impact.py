@@ -87,8 +87,7 @@ def strike(hits, qpos, qvel, cdim, xplate, B, HB, h, F):
             hits[LATCH] = 0.0
             cdim[g] = CONDIM
     elif vn < -V_EVENT and gap > 0.0 and gap + vn * h < 0.0 and x * x + y * y < B[RIN] * B[RIN]:
-        _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2,
-                   R00, R01, R02, R10, R11, R12, R20, R21, R22)
+        _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2, R00, R01, R02, R10, R11, R12, R20, R21, R22)
     if hits[LEFT] <= 0.0:
         return False
     f = min(1.0, hits[LEFT] / h)  # the last step's share: the impulse exact
@@ -107,8 +106,7 @@ def unload(xplate, fb):
 
 
 @numba.njit(cache=True)
-def _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2,
-               R00, R01, R02, R10, R11, R12, R20, R21, R22):
+def _touchdown(hits, qvel, cdim, B, o, g, r, qw, qx, qy, qz, nq, n0, n1, n2, v0, v1, v2, vn, d0, d1, d2, R00, R01, R02, R10, R11, R12, R20, R21, R22):
     """The impulse (the module's head) on the ball now; the plate's share and the latch into hits."""
     k = B[KI]
     s0, s1, s2 = v0 - vn * n0, v1 - vn * n1, v2 - vn * n2

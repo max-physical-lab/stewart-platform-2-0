@@ -107,7 +107,9 @@ class Problem:
 
     def raw(self, x) -> np.ndarray:
         n, P = self.n, scaled(self.P0, *x[:4])
-        return np.concatenate([simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y for i, (tr, y, xc, out) in enumerate(self.legs)])
+        return np.concatenate(
+            [simulate(P, self.run.tick_t, xc, self.v_cap, x[4 + i], x[4 + n + i], tr, y[0], out, HOLD) - y for i, (tr, y, xc, out) in enumerate(self.legs)]
+        )
 
     def res(self, x) -> np.ndarray:
         return self.w * self.raw(x)

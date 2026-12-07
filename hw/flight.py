@@ -25,12 +25,12 @@ GRAV = np.array([0.0, 0.0, -G])
 
 def drag_c(ball: Ball) -> float:
     """c_d (1/m): drag acceleration = c_d·|v|²."""
-    return 0.5 * AIR * ball.cd * math.pi * ball.radius ** 2 / ball.mass
+    return 0.5 * AIR * ball.cd * math.pi * ball.radius**2 / ball.mass
 
 
 def lift_c(ball: Ball) -> float:
     """c_l (1/m): Magnus acceleration = c_l·(ω × v), ½ρ·π·r³/m (C_L = r|ω|/|v| folded in)."""
-    return 0.5 * AIR * math.pi * ball.radius ** 3 / ball.mass
+    return 0.5 * AIR * math.pi * ball.radius**3 / ball.mass
 
 
 def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarray:
@@ -43,8 +43,7 @@ def accel(v: np.ndarray, ball: Ball, spin: np.ndarray | None = None) -> np.ndarr
     return a
 
 
-def fly(p0, v0, ball: Ball, dt: float = 1e-3, t_max: float = 3.0, z_stop: float | None = None,
-        spin=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def fly(p0, v0, ball: Ball, dt: float = 1e-3, t_max: float = 3.0, z_stop: float | None = None, spin=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """RK4 from (p0, v0), each (N, 3) (or (3,)): (t (T,), p (T, N, 3), v (T, N, 3)).
 
     Stops at t_max, or once every throw is below z_stop while descending

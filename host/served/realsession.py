@@ -26,7 +26,7 @@ import numpy as np
 
 from host.link import calgeom, wire
 from host.emu import geomsim
-from host.calrun import rezero, zerocheck
+from host.calrun import reconcile, zerocheck
 from host.session import machsel
 from core import paths
 from ..safety import powerrules, powerview
@@ -130,7 +130,7 @@ class Session:
                 if twin is not None:
                     parts.callback(_quietly, twin[1].close)
                 # a journal a dead host left: the G474 may hold its new config, which the handshake must not overwrite (reconcile decides below)
-                adopt = rezero.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
+                adopt = reconcile.journal_crcs(CalStore(calib_path, geom=geom), calib) if real else frozenset()
                 check_camera(camera, spec.kind)  # (before the link opens: a camera the machine cannot have is refused here, as preflight refuses it)
                 if camera in ("emu", "emu-marks"):
                     r, w = os.pipe()
@@ -146,7 +146,7 @@ class Session:
                     os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
             rev0 = calib.rev
             if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
-                calib = rezero.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
+                calib = reconcile.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
                 zerocheck.restore_flags(
                     machine, lambda: CalStore(calib_path, geom=geom)
                 )  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)

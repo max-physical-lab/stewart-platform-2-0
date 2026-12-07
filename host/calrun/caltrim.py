@@ -91,7 +91,9 @@ def save_snapshot(s, reason: str, origin: dict) -> None:
         path, geom = _calib.default_path(), s.geom
         put = _calib.trim_put(cal, calhist.now())
         try:
-            doc = update_with_retry(path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev)  # (conditional on the rev the file holds before this write: #210)
+            doc = update_with_retry(
+                path, geom, put, reason, origin, mem_rev if file_rev is None else file_rev
+            )  # (conditional on the rev the file holds before this write: #210)
         except Conflict as e:
             if e.kind != "rev":
                 raise

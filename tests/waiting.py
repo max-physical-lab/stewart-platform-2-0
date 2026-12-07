@@ -29,15 +29,13 @@ def holds_within(pred: Callable[[], Any], timeout: float = 5.0, *, clock: Any = 
     return False
 
 
-def wait_until(pred: Callable[[], Any], timeout: float = 5.0, what: str = "the condition", *, clock: Any = None,
-               interval: float = POLL_S) -> None:
+def wait_until(pred: Callable[[], Any], timeout: float = 5.0, what: str = "the condition", *, clock: Any = None, interval: float = POLL_S) -> None:
     """Return once `pred()` is truthy; raise AssertionError naming `what` if it is not within `timeout` s."""
     if not holds_within(pred, timeout, clock=clock, interval=interval):
         raise AssertionError(f"{what} did not hold within {timeout:g} s")
 
 
-def first_value(fetch: Callable[[], Any], timeout: float = 5.0, what: str = "a value", *, clock: Any = None,
-                interval: float = POLL_S) -> Any:
+def first_value(fetch: Callable[[], Any], timeout: float = 5.0, what: str = "a value", *, clock: Any = None, interval: float = POLL_S) -> Any:
     """The first non-None result of `fetch()` within `timeout` s; raise AssertionError naming `what` otherwise."""
     found: list[Any] = []
 
@@ -56,8 +54,7 @@ def path_appears(p: Any, timeout: float = 10.0, *, interval: float = POLL_S) -> 
     wait_until(p.exists, timeout, f"{p.name} to appear", interval=interval)
 
 
-async def wait_until_async(pred: Callable[[], Any], timeout: float = 5.0, what: str = "the condition", *,
-                           interval: float = POLL_S) -> None:
+async def wait_until_async(pred: Callable[[], Any], timeout: float = 5.0, what: str = "the condition", *, interval: float = POLL_S) -> None:
     """The async `wait_until`: polls on the running event loop, so the work that makes `pred()` true keeps running."""
     loop = asyncio.get_running_loop()
     end = loop.time() + timeout

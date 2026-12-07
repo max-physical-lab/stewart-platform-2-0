@@ -190,7 +190,9 @@ def test_progress_goes_to_the_asking_page_without_an_id_or_ok(reg):
     until(lambda: reg.w.calls, "under way")
     reg.w.calls[0][3]("checking the trajectory in the motion space", 0.5)
     (p,) = answers(reg, "progress")
-    assert p["to"] == 7 and p["req"] == 1 and p["fraction"] == 0.5 and "id" not in p and "ok" not in p  # (host.client ask waits on id/ok: a word of progress is not the answer)
+    assert (
+        p["to"] == 7 and p["req"] == 1 and p["fraction"] == 0.5 and "id" not in p and "ok" not in p
+    )  # (host.client ask waits on id/ok: a word of progress is not the answer)
     reg.w.answer(0)
     idle(reg)
 
@@ -275,10 +277,19 @@ def test_the_worker_job_never_reads_the_cancel_mark_as_its_own_cancel(monkeypatc
     monkeypatch.setattr(certjobs.admission, "script", walk)
     call = SimpleNamespace(cancelled=lambda: True, progress=lambda *a: None)
     job: Any = certjobs.Walks.routine_compile  # (called with fakes of the worker's state and call)
-    got = job(SimpleNamespace(safety=SimpleNamespace(mover=object())), call, "waypoints", {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.0}]}, [0, 0, 0, 0, 0, 0], 800.0)
+    got = job(
+        SimpleNamespace(safety=SimpleNamespace(mover=object())),
+        call,
+        "waypoints",
+        {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.0}]},
+        [0, 0, 0, 0, 0, 0],
+        800.0,
+    )
     assert seen == {"cancelled": False} and got["check"]["bad"] is None and got["dt_us"] == 10_000 and got["samples"].dtype == np.dtype("<i4")
     assert got["recipe"]["gen"] == "waypoints" and got["roundtrip"] == pytest.approx(0.0, abs=0.01)
-    assert routine_compile.compile_routine("waypoints", got["recipe"]["params"]).routine.id == Routine(got["samples"], got["dt_us"]).id  # (the worker's table is the core's)
+    assert (
+        routine_compile.compile_routine("waypoints", got["recipe"]["params"]).routine.id == Routine(got["samples"], got["dt_us"]).id
+    )  # (the worker's table is the core's)
 
 
 def test_two_threads_asking_at_once_leave_one_compile_under_way_and_the_newest_waiting(reg):

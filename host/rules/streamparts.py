@@ -18,7 +18,6 @@ class Budget(Protocol):
     C: float
     a_crank: float  # rad/s², the crank's own acceleration cap (the transmission's cap, host/safety/accel.py): |J·a| is held to it
 
-
     def at(self, pose) -> Local | None: ...
 
 
@@ -28,10 +27,7 @@ class GravityLimit(ValueError):
 
     def __init__(self, pose, legs):
         self.pose, self.legs = [float(x) for x in pose], [int(i) for i in legs]
-        super().__init__(f"gravity alone exceeds the acceleration budget of legs {self.legs} at "
-                         f"[{', '.join(f'{x:.1f}' for x in self.pose)}]")
-
-
+        super().__init__(f"gravity alone exceeds the acceleration budget of legs {self.legs} at [{', '.join(f'{x:.1f}' for x in self.pose)}]")
 
 
 @dataclass(frozen=True)
@@ -40,6 +36,7 @@ class Local:
     per pose acceleration (= per_torque·M·J), the drives' catch-up modes
     (V, y: catch_up) with VA = Vᵀ·A, room per leg (rad/s²: half the ceiling
     at W, less gravity)."""
+
     J: np.ndarray
     A: np.ndarray
     V: np.ndarray
@@ -51,8 +48,6 @@ class Local:
         """Each drive's peak |α_cmd| (rad/s²) after a step to pose acceleration
         a: max over t of |H(t)·A·a| = |V·(y(t) ∘ Vᵀ·A·a)|, and the steady |A·a|."""
         return np.maximum(np.abs(self.A @ a), np.abs((self.y * (self.VA @ a)) @ self.V.T).max(axis=0))
-
-
 
 
 class CrankBudget:

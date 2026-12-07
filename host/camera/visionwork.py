@@ -56,8 +56,10 @@ class VisionWork:
         doc = CalStore(Path(store_path)).read() if geom is None else {}
         kind = "geom" if geom is not None else "board" if isinstance(doc.get("board", {}).get("model"), dict) else None
         if kind is None:
-            raise ValueError("no vision model: the session drives no identification and the store has no board.model"
-                             + (" (an identification accepted after the session opened is applied at the hub's next start)" if model_kind(doc) else ""))
+            raise ValueError(
+                "no vision model: the session drives no identification and the store has no board.model"
+                + (" (an identification accepted after the session opened is applied at the hub's next start)" if model_kind(doc) else "")
+            )
         held = {k: geom[k] for k in (geomread.SENSE, geomread.MECH)} if geom is not None else doc["board"]["model"]  # (the model's numbers only)
         key = hashlib.sha256(json.dumps([kind, held], sort_keys=True, default=str).encode()).hexdigest()
         if key != self._key or self._model is None:  # a new model (a new session's legs, a baseline run, a restore): rebuilt once
@@ -65,6 +67,7 @@ class VisionWork:
                 self._model = _Geom.from_store(geom, self.rig)
             else:
                 from host.calrun.skipwatch import Model as _Model  # mujoco and numba: loaded here, in the child only  # lazy: defers cv2/numba
+
                 self._model = _Model.from_store(doc, self.rig)
             self._key, self.kind = key, kind
         return self._model
@@ -87,5 +90,4 @@ class VisionWork:
         e, rms, pose = model.judge(q, ids, px)
         bad = [i for i in range(6) if abs(e[i]) >= LIMIT] if rms <= TRUST_PX else []
         plate = None if pose is None else pose.tolist()  # the plate's pose (mm, deg) the still gives, for the host's camera pose (host/sense/campose.py)
-        return {"e_deg": e.tolist(), "rms_px": rms, "corners": int(len(ids)), "bad": bad, "q_rad": q.tolist(), "mono": float(still["mono"]),
-                "plate": plate}
+        return {"e_deg": e.tolist(), "rms_px": rms, "corners": int(len(ids)), "bad": bad, "q_rad": q.tolist(), "mono": float(still["mono"]), "plate": plate}

@@ -70,8 +70,7 @@ def project(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, iters, dirv, 
 def _ray(px0, px1, dirv, right, up, w2, h2, f):
     """Camera.ray_of: the unit ray of pixel (px0, px1)."""
     a, b = px0 - w2, px1 - h2
-    v0, v1, v2 = (dirv[0] + (a * right[0] - b * up[0]) / f, dirv[1] + (a * right[1] - b * up[1]) / f,
-                  dirv[2] + (a * right[2] - b * up[2]) / f)
+    v0, v1, v2 = (dirv[0] + (a * right[0] - b * up[0]) / f, dirv[1] + (a * right[1] - b * up[1]) / f, dirv[2] + (a * right[2] - b * up[2]) / f)
     m = math.sqrt(_dot(v0, v1, v2, v0, v1, v2))
     return v0 / m, v1 / m, v2 / m
 
@@ -107,8 +106,7 @@ def diameter(p, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right,
 
 
 @numba.njit(cache=True)
-def point(eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, diam, radius,
-          strided, out):
+def point(eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, diam, radius, strided, out):
     """Camera.point: the ball's center (world mm) from its pixel and apparent diameter."""
     d0, d1, d2 = _ray(px0, px1, dirv, right, up, w2, h2, f)
     q0, q1, q2 = _shifted(d0, d1, d2, eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, strided)
@@ -119,8 +117,7 @@ def point(eye, cover_n, cover_t, plate_n, plate_t, idx, idx2, dirv, right, up, w
 
 
 @numba.njit(cache=True)
-def backproject(R, x, height, eye, cover_n, cover_t, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1,
-                plate_top, c, out):
+def backproject(R, x, height, eye, cover_n, cover_t, plate_t, idx, idx2, dirv, right, up, w2, h2, f, px0, px1, plate_top, c, out):
     """Camera.backproject: where pixel (px0, px1)'s ray meets the plane `height` above the plate top (plate
     frame, mm); `c`: R is C-ordered (its normal column strided, R.T @ by dgemv)."""
     d0, d1, d2 = _ray(px0, px1, dirv, right, up, w2, h2, f)

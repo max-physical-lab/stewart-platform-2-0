@@ -68,7 +68,13 @@ def flags(z: dict | None) -> tuple[str | None, str | None]:
     """The machine's two flags for the file's zeros marker: (safety refusal, accuracy flag); None each when there is nothing to check."""
     if not isinstance(z, dict) or z.get("checked") is not False:
         return None, None
-    safety = None if z.get("safe") else (f"zeros rev {z['rev']} unverified: a still must read every leg within {SAFE_DEG:g}° of the camera before Enable and driving (a whole turn is {TURN_DEG:g}°)")
+    safety = (
+        None
+        if z.get("safe")
+        else (
+            f"zeros rev {z['rev']} unverified: a still must read every leg within {SAFE_DEG:g}° of the camera before Enable and driving (a whole turn is {TURN_DEG:g}°)"
+        )
+    )
     return safety, f"zeros rev {z['rev']} not verified to {threshold():g}°: a still near home, from another pose, must agree"
 
 

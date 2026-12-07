@@ -35,19 +35,25 @@ RULES: dict[str, Rule] = {
     "record name pattern": Rule(r"\[A-Za-z0-9_\.-\]\{0,63\}", PY, only=("core/paths.py",), skip=("tests/",)),
     "MODES": Rule(r"""^MODES\s*=.*["'](idle|hold|balance|stream|move|script)["']""", PY, only=("host/contract/modereg.py",)),
     "mode sets": Rule(r"^(RUNS|TILT_MODES|TRIAL_MODES)\s*=\s*\(", PY, most=0),  # derived from MODES' flags (host/contract/modereg.py), never re-listed
-    "ACTIONS": Rule(r'^ACTIONS = ', PY, only=("host/link/wiremsg.py",)),
+    "ACTIONS": Rule(r"^ACTIONS = ", PY, only=("host/link/wiremsg.py",)),
     "const CAN": Rule(r"\bconst CAN\b", ("web/*.js", "web/*.mjs", "web/*.html"), most=0),
     "calibration_sha": Rule(r"^def sha\b", ("host/*.py",)),  # host/cal/calstore.py sha() is the one calibration hash
     "th_q/theta_of": Rule(r"^def (to_crank|to_target|th_q|theta_of)\b", PY, only=("host/rules/rigmap.py",)),  # the one rig map (host/rules/rigmap.py)
     "FIRST_SCALE": Rule(r"^FIRST_SCALE\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "RUNG": Rule(r"^RUNG\s*=", ("host/*.py",), only=("host/safety/ladder.py",)),
     "KFSpec()": Rule(r"KFSpec\(\)", ("host/*.py",), only=("host/session/modectx.py",)),
-    "machine IPs": Rule(r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"),
-                        only=("deploy/endpoints.json",), skip=("tests/",)),  # tests pin the values they check
+    "machine IPs": Rule(
+        r"100\.118\.39\.104|100\.79\.106\.79", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json"), only=("deploy/endpoints.json",), skip=("tests/",)
+    ),  # tests pin the values they check
     # The dev hub's port is endpoints.json's `dev`. .claude/launch.json is allowed its literal: the preview tool reads that
     # file itself and cannot import core/paths or read endpoints.json.
-    "dev port": Rule(r"\b8710\b", ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json", ".claude/launch.json"), most=2,
-                     only=("deploy/endpoints.json", ".claude/launch.json"), skip=("tests/",)),
+    "dev port": Rule(
+        r"\b8710\b",
+        ("*.py", "*.sh", "*.mjs", "*.js", "deploy/endpoints.json", ".claude/launch.json"),
+        most=2,
+        only=("deploy/endpoints.json", ".claude/launch.json"),
+        skip=("tests/",),
+    ),
 }
 
 # rule -> (the step that removes the duplicates, the files that match today). Exact; only shrinks.

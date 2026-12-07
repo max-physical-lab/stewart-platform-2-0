@@ -52,8 +52,16 @@ class Flasher(Protocol):
 class SerialFlasher:
     """An LED board on a serial port that switches on a byte (b"1" on, b"0" off): `delay` is the board's, ~1 ms for a native USB-CDC one."""
 
-    def __init__(self, port: str, baud: int = 115200, on: bytes = b"1", off: bytes = b"0", delay: float = 0.001,
-                 delay_sd: float = 0.001, clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        port: str,
+        baud: int = 115200,
+        on: bytes = b"1",
+        off: bytes = b"0",
+        delay: float = 0.001,
+        delay_sd: float = 0.001,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         owner.refuse_if_owned("ident.camlatency", "that port is the G474's: the LED board is another", device=port)
 
         self.ser, self.on, self.off, self.delay, self.delay_sd, self.clock = open_serial(port, baud), on, off, delay, delay_sd, clock
@@ -78,11 +86,13 @@ class Result:
 
     def lines(self) -> list[str]:
         ms = 1e3
-        return [f"flashes {self.n} used, {self.rejected} rejected (a dark frame before, or never lit)",
-                f"frame period Tf = {self.tf * ms:.2f} ms, per-flash scatter {self.sd_flash * ms:.2f} ms",
-                f"exposure -> host (H7): tau = {self.tau_ready * ms:.1f} +- {self.se * ms:.1f} ms   (gate {H7_S * ms:.0f} ms)",
-                f"exposure -> stamp (stamp lag, for --stamp-lag): {self.tau_stamp * ms:.1f} +- {self.se * ms:.1f} ms",
-                f"verdict: {self.verdict}"]
+        return [
+            f"flashes {self.n} used, {self.rejected} rejected (a dark frame before, or never lit)",
+            f"frame period Tf = {self.tf * ms:.2f} ms, per-flash scatter {self.sd_flash * ms:.2f} ms",
+            f"exposure -> host (H7): tau = {self.tau_ready * ms:.1f} +- {self.se * ms:.1f} ms   (gate {H7_S * ms:.0f} ms)",
+            f"exposure -> stamp (stamp lag, for --stamp-lag): {self.tau_stamp * ms:.1f} +- {self.se * ms:.1f} ms",
+            f"verdict: {self.verdict}",
+        ]
 
 
 def verdict(tau: float, sd: float) -> str:
@@ -116,8 +126,15 @@ def estimate(t_on, ready, stamp, level, b0: float, b1: float, tf: float, delay: 
     return Result(n, bad, tau, tau_s, sd, se, tf, verdict(tau, se))
 
 
-def measure(probe: Probe, flasher: Flasher, n: int = 40, hold: float = 0.25, wait: tuple[float, float] = (0.3, 0.6),
-            seed: int = 0, clock: Callable[[], float] = time.monotonic) -> Result:
+def measure(
+    probe: Probe,
+    flasher: Flasher,
+    n: int = 40,
+    hold: float = 0.25,
+    wait: tuple[float, float] = (0.3, 0.6),
+    seed: int = 0,
+    clock: Callable[[], float] = time.monotonic,
+) -> Result:
     """Run the flashes against a started `VisionSensor` whose `probe` is this `Probe` (below), and estimate."""
     rng = np.random.default_rng(seed)
     flasher.set(False)
@@ -196,7 +213,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.cmd == "shake":
         r = shake(a.dirs)
-        print(f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}")
+        print(
+            f"tau per dossier (ms): {[round(1e3 * t, 2) for t in r['taus']]}  mean {1e3 * r['tau']:.2f}  sd of repeats {1e3 * r['sd']:.2f}\nverdict: {r['verdict']}"
+        )
         return 0 if r["verdict"] == "PASS" else 2 if r["verdict"].startswith("STOP") else 3
     from hw.camera import Camera  # lazy: defers numba
 

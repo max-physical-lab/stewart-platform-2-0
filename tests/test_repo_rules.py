@@ -124,7 +124,9 @@ def _targets(n: ast.Assign | ast.AnnAssign) -> list[ast.expr]:
 
 
 def _self_reads(cls: ast.ClassDef) -> set[str]:
-    return {n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and isinstance(n.ctx, ast.Load)}
+    return {
+        n.attr for n in ast.walk(cls) if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self" and isinstance(n.ctx, ast.Load)
+    }
 
 
 def test_no_first_party_base_reads_what_its_subclass_owns() -> None:
@@ -287,7 +289,12 @@ def agent_page_closure(hwc: Path, entry: str = "web/agent.html") -> set[Path]:
 
 def input_taking_page(f: Path, hwc: Path) -> str | None:
     """Which page's own directory a file is in: this machine's web/control, web/replay; hwc's operator/, replay/."""
-    for name, root in (("web/control", ROOT / "web/control"), ("web/replay", ROOT / "web/replay"), ("hwc operator/", hwc / "operator"), ("hwc replay/", hwc / "replay")):
+    for name, root in (
+        ("web/control", ROOT / "web/control"),
+        ("web/replay", ROOT / "web/replay"),
+        ("hwc operator/", hwc / "operator"),
+        ("hwc replay/", hwc / "replay"),
+    ):
         if f.is_relative_to(root):
             return name
     return None
@@ -376,7 +383,10 @@ def test_no_test_skips_on_a_missing_package() -> None:
         f
         for f in tracked(".py")
         if f.startswith("tests/")
-        and any(isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip" for n in ast.walk(ast.parse((ROOT / f).read_text())))
+        and any(
+            isinstance(n, ast.Attribute) and n.attr == "importorskip" or isinstance(n, ast.Name) and n.id == "importorskip"
+            for n in ast.walk(ast.parse((ROOT / f).read_text()))
+        )
     ]
     assert not hits, f"importorskip hides a missing required package (import it directly): {hits}"
 
@@ -393,7 +403,9 @@ def _golden_patterns(tree: ast.Module) -> list[re.Pattern[str]]:
             if isinstance(a, ast.Constant) and isinstance(a.value, str):
                 parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", a.value))]
             elif isinstance(a, ast.JoinedStr):
-                parts = [re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+" for v in a.values]
+                parts = [
+                    re.escape(re.sub(r"[^A-Za-z0-9_.-]+", "_", v.value)) if isinstance(v, ast.Constant) and isinstance(v.value, str) else ".+" for v in a.values
+                ]
             else:
                 continue
             pats.append(re.compile("".join(parts)))
@@ -460,7 +472,9 @@ def test_code_comments_cite_existing_files() -> None:
 
 def test_the_cite_guard_sees_each_form() -> None:
     """The cite guard's own cases, planted here (not in production files): each form it must flag, and each it must let through."""
-    index = Index(tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"], hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"])
+    index = Index(
+        tracked=["tests/x.py", "tests/sub/x.py", "web/control/cmd.js"], hwc=["hwc/web/shared/busy.js", "hwc/web/shared/batch.js", "hwc/web/look/busy.js"]
+    )
     flagged = {
         "repo dir missing": ("tests/x.py", "# see host/served/gone.py\n"),
         "bare name missing": ("tests/x.py", "# the stub.js is the one to copy\n"),

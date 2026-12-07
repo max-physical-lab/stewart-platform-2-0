@@ -93,18 +93,24 @@ def ball_coarse(hits, qpos, qvel, xpos, xmat, B, HB, span, t, MF):
     o, a, q = HB[hit.DOF], HB[hit.QADR], HB[hit.PDOF]
     quiet = MF[QUIET]
     MF[QUIET] = np.nan
-    if not hit.near(qpos, qvel, o, a, span, B[hit.BOX:hit.BOX + 4]):
+    if not hit.near(qpos, qvel, o, a, span, B[hit.BOX : hit.BOX + 4]):
         return True, False
     x, y, z = hit.local(qpos, xpos, xmat, a, HB[hit.PLATE])
     speed = math.sqrt(qvel[o] ** 2 + qvel[o + 1] ** 2 + qvel[o + 2] ** 2)
-    pad = 2.0 * span * (speed + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
-                        + B[hit.RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2))
+    pad = (
+        2.0
+        * span
+        * (
+            speed
+            + math.sqrt(qvel[q] ** 2 + qvel[q + 1] ** 2 + qvel[q + 2] ** 2)
+            + B[hit.RP] * math.sqrt(qvel[q + 3] ** 2 + qvel[q + 4] ** 2 + qvel[q + 5] ** 2)
+        )
+    )
     if not (z > B[hit.TOP] and math.sqrt(x * x + y * y) < B[hit.RIN] - pad):
         return False, False  # by the rim, a part, the table: the fine plant
     if z - B[hit.TOP] - 0.5 * (B[hit.RP] - B[hit.RIN]) > pad:
         return True, False
-    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V] \
-            or slip(qpos, qvel, xpos, xmat, B, HB) >= MF[REST_S]:
+    if hit.approach(qpos, qvel, xmat, B, HB, x, y, z, speed, span) >= MF[REST_V] or slip(qpos, qvel, xpos, xmat, B, HB) >= MF[REST_S]:
         return False, False
     MF[QUIET] = t if math.isnan(quiet) else quiet
     rest = t - MF[QUIET] >= MF[REST_T]
@@ -160,9 +166,9 @@ def load(MW, E, on, grav, R):
         for c in range(6):
             MW[c] += E[loads.W + c]
         MW[WON] = 1.0
-        loads.to_xfrc(R, E, MW[XNOW:XNOW + 6])
+        loads.to_xfrc(R, E, MW[XNOW : XNOW + 6])
     else:
-        MW[XNOW:XNOW + 6] = 0.0
+        MW[XNOW : XNOW + 6] = 0.0
     if E[loads.MOVING] != 0.0:
         MW[WMOV] = 1.0
     for c in range(3):
@@ -262,9 +268,68 @@ def after(m, d, MI, MF, MV, MA, MW, qacc, qpos, qvel, ctrl, qfrc, xplate, dof, a
 
 
 @numba.njit(cache=True)
-def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cdim, tstep, grav, dt, ball, ratio, B, HB, PXG, PXB,
-             hits, fb, push, gated, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due,
-             turn, shift, Dg, stats, qacc, MI, MF, MV, MA, MW, xplate, adr, dof, s, span, coarse):
+def physics(
+    m,
+    d,
+    qpos,
+    qvel,
+    ctrl,
+    qfrc,
+    xfrc,
+    xpos,
+    xmat,
+    solref,
+    gct,
+    bct,
+    cdim,
+    tstep,
+    grav,
+    dt,
+    ball,
+    ratio,
+    B,
+    HB,
+    PXG,
+    PXB,
+    hits,
+    fb,
+    push,
+    gated,
+    margin,
+    margin0,
+    thr,
+    shut,
+    p1,
+    p2,
+    pg,
+    geom,
+    gr,
+    gj,
+    gv,
+    jt,
+    ja,
+    qprev,
+    dist,
+    acc,
+    gstate,
+    due,
+    turn,
+    shift,
+    Dg,
+    stats,
+    qacc,
+    MI,
+    MF,
+    MV,
+    MA,
+    MW,
+    xplate,
+    adr,
+    dof,
+    s,
+    span,
+    coarse,
+):
     """MuJoCo over `span` (one step, or a coarse macro's) on the torques, forces and loads set: the ball's
     spring, sub-steps and air (plant/hit.py), its impacts (plant/impact.py: fb[9:15] the plate's share), the gate,
     mj_step; then the multi-rate bookkeeping. dt: the
@@ -283,8 +348,7 @@ def physics(m, d, qpos, qvel, ctrl, qfrc, xfrc, xpos, xmat, solref, gct, bct, cd
             xfrc[HB[hit.BODY], 0], xfrc[HB[hit.BODY], 1], xfrc[HB[hit.BODY], 2] = fb[6], fb[7], fb[8]
         fired = ball and impact.strike(hits, qpos, qvel, cdim, xplate, B, HB, span / k, fb[9:15])
         if gated:  # the declared pairs that cannot touch at this qpos skip the narrowphase (plant/gate.py)
-            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev,
-                        dist, acc, gstate, due, turn, shift, Dg, stats)
+            gate.update(m, d, qpos, s, margin, margin0, thr, shut, p1, p2, pg, geom, gr, gj, gv, jt, ja, qprev, dist, acc, gstate, due, turn, shift, Dg, stats)
         _mj_step(m, d)
         if fired and j < k - 1:  # the plate's reaction was this step's only
             impact.unload(xplate, fb)

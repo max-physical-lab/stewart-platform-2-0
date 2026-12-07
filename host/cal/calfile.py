@@ -28,7 +28,8 @@ from typing import Any
 
 import numpy as np
 
-from host.cal.calstore import HOST_KEYS, CalStore, Conflict
+from host.cal.calrules import HOST_KEYS
+from host.cal.calstore import CalStore, Conflict
 
 # the step list is host/cal/bringup_steps.py (the one definition); STEPS is its id tuple under the name the callers know
 from host.cal.bringup_steps import DEPENDS, PRODUCES, STEP_IDS as STEPS
@@ -104,7 +105,11 @@ def _plain(x):
 
 def _derived(sections: dict) -> tuple[str, ...]:
     """The host keys `derive_host` takes from these sections (what the write must not overwrite behind another writer's back)."""
-    return (*(("legmap", "sign") if sections.get("leg_map") else ()), *(("turns",) if "turns" in sections.get("homing", {}) else ()), *(("zero",) if "zero" in sections else ()))
+    return (
+        *(("legmap", "sign") if sections.get("leg_map") else ()),
+        *(("turns",) if "turns" in sections.get("homing", {}) else ()),
+        *(("zero",) if "zero" in sections else ()),
+    )
 
 
 def _measured(d: dict, *keys: str) -> None:
@@ -145,7 +150,14 @@ class CalFile:
     def __init__(self, path, kind: str, geom: dict | None = None) -> None:
         self.path = Path(path)
         self.store = CalStore(self.path, geom)
-        self.data: dict = self.store.read() or {"version": CALIB_VERSION, "kind": kind, "created": _now(), "meta": {"by": "ident.bringup", "kind": kind}, "steps": {}, "seq": 0}
+        self.data: dict = self.store.read() or {
+            "version": CALIB_VERSION,
+            "kind": kind,
+            "created": _now(),
+            "meta": {"by": "ident.bringup", "kind": kind},
+            "steps": {},
+            "seq": 0,
+        }
         self.rev: int = self.data.get("rev", 0)
         # per host key: the host_writes rev this object has seen. A write of its own refreshes only the keys it changed, so another
         # writer's change to a key is never hidden by an unrelated record that moved the whole file's rev.
@@ -181,7 +193,14 @@ class CalFile:
         hit = [k for k in keys if hw.get(k, {}).get("rev", 0) > self.seen.get(k, 0)]
         if hit:
             by = hw[hit[0]]["actor"]
-            raise Conflict(f"calibration changed on disk by {by} (now rev {d.get('rev', 0)}; this writer loaded rev {self.rev}; {', '.join(hit)})", "rev", d.get("rev", 0), self.rev, hit, by)
+            raise Conflict(
+                f"calibration changed on disk by {by} (now rev {d.get('rev', 0)}; this writer loaded rev {self.rev}; {', '.join(hit)})",
+                "rev",
+                d.get("rev", 0),
+                self.rev,
+                hit,
+                by,
+            )
 
     def record(self, step: str, out: Outcome, mode: str, geom: dict | None = None) -> None:
         """Store a step's outcome: provenance, then the sections. A failed gate stores the failure and no sections. The host's four fields come

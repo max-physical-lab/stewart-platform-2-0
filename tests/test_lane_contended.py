@@ -17,8 +17,16 @@ LANE = ROOT / "tools" / "lane.sh"
 def test_a_contended_admit_lock_names_its_holder(tmp_path):
     lane = tmp_path / "lane"
     lane.mkdir()
-    holder = subprocess.Popen(["perl", "-e", 'open F, ">>", shift or die; use Fcntl ":flock"; flock(F, LOCK_EX) or die; $| = 1; print "held\\n"; sleep 120',
-                               str(lane / "admit.lock")], stdout=subprocess.PIPE, text=True)
+    holder = subprocess.Popen(
+        [
+            "perl",
+            "-e",
+            'open F, ">>", shift or die; use Fcntl ":flock"; flock(F, LOCK_EX) or die; $| = 1; print "held\\n"; sleep 120',
+            str(lane / "admit.lock"),
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    )
     e = lane_env(tmp_path, SP2_LANE_CONTENDED_S="1", SP2_LANE_CONTENDED_EVERY_S="1", SP2_LANE_ADMIT_S="1")
     err = tmp_path / "err.txt"
     try:

@@ -44,7 +44,7 @@ def pk2(w1, w2, p, q) -> list[tuple[float, float]]:
     alpha = (c * (w2 @ p) - w1 @ q) / den
     beta = (c * (w1 @ q) - w2 @ p) / den
     n = np.cross(w1, w2)
-    g2 = (p @ p - alpha ** 2 - beta ** 2 - 2 * alpha * beta * c) / (n @ n)
+    g2 = (p @ p - alpha**2 - beta**2 - 2 * alpha * beta * c) / (n @ n)
     if g2 < -G2_TOL:
         return []
     g = np.sqrt(max(0.0, g2))

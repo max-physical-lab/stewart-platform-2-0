@@ -77,5 +77,7 @@ def _roundtrip(r: Routine, script, dt_us: int, n: int) -> float:
         # a cubic spline's error goes as dt⁴: the spacing that would hold
         need = math.floor(dt_us / over.max() ** 0.25)
         hold = f"about {need} µs would hold" if need >= DT_FLOOR_US else f"even {DT_FLOOR_US} µs, the finest a routine is compiled at, would not hold"
-        raise RoutineError(f"{script.label}: the table at {dt_us} µs does not follow it: {err[row, a]:.4g} mm or deg off on {model.AXES[a]} at {mid[row]:.3f} s (tolerance {tol[a]:.4g}); {hold}")
+        raise RoutineError(
+            f"{script.label}: the table at {dt_us} µs does not follow it: {err[row, a]:.4g} mm or deg off on {model.AXES[a]} at {mid[row]:.3f} s (tolerance {tol[a]:.4g}); {hold}"
+        )
     return float(err.max())

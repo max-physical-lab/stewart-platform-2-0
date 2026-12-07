@@ -95,8 +95,10 @@ def _pattern(old, new, a_dir, leg: int) -> None:
     for f, r in ref:
         near = min((miss(f, g) for g, _ in mine), default=np.inf)
         if near > FIT_MM:
-            raise ValueError(f"leg {leg}: CAD hub hole r {r:g} parallel to A has no coaxial hole in the new hub "
-                             f"(nearest axis {near:.4f} mm): not on the gearbox's bolt pattern")
+            raise ValueError(
+                f"leg {leg}: CAD hub hole r {r:g} parallel to A has no coaxial hole in the new hub "
+                f"(nearest axis {near:.4f} mm): not on the gearbox's bolt pattern"
+            )
 
 
 def _cad_hubs(parts: list[Part], catalog: dict, hub: Part):
@@ -132,5 +134,4 @@ def install(parts: list[Part], catalog: dict, hub: Part) -> tuple[list[Part], li
         shaft = cylinder_axes(by[f"legs/leg_{i}/crank/shaft"].solid)[0]
         es.append(_bore_shift(old.solid, new, shaft, axes[i][1]))
         copies[old.id] = new
-    return [replace(p, solid=copies[p.id], path=hub.path, body=hub.body) if p.id in copies else p
-            for p in parts], es
+    return [replace(p, solid=copies[p.id], path=hub.path, body=hub.body) if p.id in copies else p for p in parts], es

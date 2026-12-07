@@ -48,7 +48,14 @@ def cadence(x: np.ndarray) -> dict:
     if len(x) == 0:
         return {"n": 0, "median": math.nan, "p99": math.nan, "std": math.nan, "hz": math.nan, "alternating": math.nan}
     alt = float(np.mean((x[1:] > ALTERNATING * x[:-1]) | (x[:-1] > ALTERNATING * x[1:]))) if len(x) > 2 else float("nan")
-    return {"n": len(x), "median": float(np.median(x)), "p99": float(np.percentile(x, 99)), "std": float(x.std()), "hz": float(1e3 / x.mean()), "alternating": alt}
+    return {
+        "n": len(x),
+        "median": float(np.median(x)),
+        "p99": float(np.percentile(x, 99)),
+        "std": float(x.std()),
+        "hz": float(1e3 / x.mean()),
+        "alternating": alt,
+    }
 
 
 def line(name: str, x: np.ndarray) -> str:

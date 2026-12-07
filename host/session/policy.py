@@ -46,8 +46,9 @@ def admit_common(live, msg, page, kind: str, rig: str, policy: Policy, device: D
     if k not in KINDS:
         return _no(live, msg, page, kind, f"unknown command {k!r}")
     v = verbs.find(msg)
-    if why := (verbs.allowed(v, kind, rig) or leasing.gui_refusal(live, msg, page)
-               or (k == "claim" and v is None and f"claim: no action {act!r} (none, or take)")):
+    if why := (
+        verbs.allowed(v, kind, rig) or leasing.gui_refusal(live, msg, page) or (k == "claim" and v is None and f"claim: no action {act!r} (none, or take)")
+    ):
         return _no(live, msg, page, kind, why)
     try:
         verbs.check(v, msg)

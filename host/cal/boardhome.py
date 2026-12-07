@@ -105,7 +105,9 @@ def legs(ik: CrankIK, pose, q, cov=None, tol: float = FRAC_OK, fold_past: float 
             sel[i] = b
             J = ik.jacobian(pose, sel)[i]
             sd = float(np.sqrt(J @ cov @ J))
-        out.append(LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1, not ok0 and b == b0, float(cand[1 - b, i])))
+        out.append(
+            LegRead(i, float(cand[b, i]), float(q[i]), int(k[b]), float(frac[b]), sd, b, b != b0, ok0 and ok1, not ok0 and b == b0, float(cand[1 - b, i]))
+        )
     return out
 
 
@@ -113,7 +115,9 @@ def report(reads: list[LegRead], pose, rms: float) -> str:
     lines = [f"plate pose {np.round(pose, 2).tolist()} (mm, deg), fit rms {rms:.2f} px", "leg   truth°     read°   turns  frac°    ±°   branch"]
     for r in reads:
         flag = (" folded" if r.folded else "") + (" AMBIGUOUS" if r.ambiguous else "") + (" SLIPPED" if r.slipped else "")
-        lines.append(f"{r.leg:3d} {math.degrees(r.truth):8.2f} {math.degrees(r.q):9.2f} {r.turns:+5d} {math.degrees(r.frac):+6.2f} {math.degrees(r.sd):5.2f}   {r.branch}{flag}")
+        lines.append(
+            f"{r.leg:3d} {math.degrees(r.truth):8.2f} {math.degrees(r.q):9.2f} {r.turns:+5d} {math.degrees(r.frac):+6.2f} {math.degrees(r.sd):5.2f}   {r.branch}{flag}"
+        )
     return "\n".join(lines)
 
 
@@ -145,7 +149,14 @@ def main() -> None:
             raise SystemExit(f"boardhome: {e}") from None
         tg = dict(doc["board"]["target"])
         tg["squares"] = tuple(tg["squares"])
-        cal = BoardCal(np.array([sc["params"][k] for k in BS.PARAMS]), np.array([sc["sd"][k] for k in BS.PARAMS]), float(sc["rms_px"]), int(sc["stills"]), Target(**tg), intr.through_cover)
+        cal = BoardCal(
+            np.array([sc["params"][k] for k in BS.PARAMS]),
+            np.array([sc["sd"][k] for k in BS.PARAMS]),
+            float(sc["rms_px"]),
+            int(sc["stills"]),
+            Target(**tg),
+            intr.through_cover,
+        )
     gray = cv2.imread(a.image, cv2.IMREAD_GRAYSCALE)
     if gray is None:
         raise SystemExit(f"cannot read {a.image}")

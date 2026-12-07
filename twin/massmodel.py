@@ -33,6 +33,7 @@ class Assumed:
     """ASSUMED physical parameters (kg/m³, kg·m², kg, mm). rotor_inertia is MEASURED on the
     printed-load bench (servo42d-model.md §9) and must match servo JSON fixed.j0: the torque
     ceiling is J0·A_MAX = 0.38 N·m."""
+
     density: dict = field(default_factory=lambda: _density(PRINT["fill"]))  # by catalog finish
     rotor_inertia: float = 128e-7
     stage_efficiency: float = field(default_factory=lambda: materials()["stage_efficiency"])  # per GT2 belt stage (typ. 0.95–0.98)
@@ -52,8 +53,11 @@ def mesh_props(V: np.ndarray, F: np.ndarray) -> tuple[float, np.ndarray, np.ndar
     """(V mm³, c mm, I mm⁵ 3×3 about c) of a closed triangle mesh at density 1
     (divergence theorem over signed tetrahedra from the origin; Tonon 2004)."""
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    d = (a[:, 0] * (b[:, 1] * c[:, 2] - b[:, 2] * c[:, 1]) - a[:, 1] * (b[:, 0] * c[:, 2] - b[:, 2] * c[:, 0])
-         + a[:, 2] * (b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0]))  # 6 × signed tet volume
+    d = (
+        a[:, 0] * (b[:, 1] * c[:, 2] - b[:, 2] * c[:, 1])
+        - a[:, 1] * (b[:, 0] * c[:, 2] - b[:, 2] * c[:, 0])
+        + a[:, 2] * (b[:, 0] * c[:, 1] - b[:, 1] * c[:, 0])
+    )  # 6 × signed tet volume
     s = a + b + c
     vol = d.sum() / 6
     m1 = (d[:, None] / 24 * s).sum(0)
@@ -122,10 +126,8 @@ def gearbox(rig: dict, a: Assumed = ASSUMED) -> dict:
     def belt(s: dict) -> float:
         return a.density["belt"] * 1e-9 * s["belt_mm3"] * ((s["z_drive"] * s["pitch_mm"] * 1e-3) / (2 * math.pi)) ** 2
 
-    groups = {"motor": axis("motor"), "intermediate": axis("intermediate"), "output": axis("output"),
-              "belt1": belt(s1), "belt2": belt(s2)}
-    inertia = (eta ** 2 * n ** 2 * (a.rotor_inertia + groups["motor"] + groups["belt1"])
-               + eta * n2 ** 2 * (groups["intermediate"] + groups["belt2"]))
+    groups = {"motor": axis("motor"), "intermediate": axis("intermediate"), "output": axis("output"), "belt1": belt(s1), "belt2": belt(s2)}
+    inertia = eta**2 * n**2 * (a.rotor_inertia + groups["motor"] + groups["belt1"]) + eta * n2**2 * (groups["intermediate"] + groups["belt2"])
     return {"ratio": n, "efficiency": eta ** len(gb["stages"]), "inertia": inertia, "groups": groups}
 
 
@@ -150,5 +152,4 @@ def mech_model(meshes: dict, catalog: dict, rig: dict, a: Assumed = ASSUMED) -> 
     R, t = np.asarray(home["R"], float).reshape(3, 3), np.asarray(home["t"], float)
     payload = Body(a.payload_m, R.T @ (ctr + np.asarray(a.payload_c) - t), np.zeros((3, 3)))
     gb = gearbox(rig, a)
-    return Mech(legs, combine(x for x in (plate, payload) if x.m > 0), gb["ratio"], gb["efficiency"],
-                a.rotor_inertia, gb["inertia"], gb["groups"])
+    return Mech(legs, combine(x for x in (plate, payload) if x.m > 0), gb["ratio"], gb["efficiency"], a.rotor_inertia, gb["inertia"], gb["groups"])

@@ -40,8 +40,7 @@ def test_the_encoders_and_three_imus_give_back_level_mounts_and_biases(rig_json)
             continue
         f = imu.predict(p, truth) + rng.normal(0, 1e-3, (imu.n, 3))
         stills.append(ID.Still({"imu": ImuObs(f)}, q + rng.normal(0, np.radians(0.01), 6)))
-    prob = ID.Problem({"imu": imu}, {"imu": imu.zeros(), ID.MECH: {"legs": np.zeros(66)}},
-                      [("imu", "level"), ("imu", "mount"), ("imu", "bias")], ik0)
+    prob = ID.Problem({"imu": imu}, {"imu": imu.zeros(), ID.MECH: {"legs": np.zeros(66)}}, [("imu", "level"), ("imu", "mount"), ("imu", "bias")], ik0)
     fit = ID.solve(prob, stills, max_nfev=100)
     assert fit.status > 0, fit.status
     got = fit.values["imu"]

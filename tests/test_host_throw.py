@@ -29,9 +29,16 @@ def test_a_throw_that_misses_falls_to_the_table_and_is_taken_out_of_the_world(wo
     assert fell is not None and 0.3 < fell - t0 < 0.4
 
 
-@pytest.mark.parametrize("aim", [{"xy": [0, 0], "height": 25}, {"xy": [0, 0], "height": "25", "v": [0, 0]},
-                                 {"xy": [0, float("nan")], "height": 25, "v": [0, 0]}, {"xy": [0, 0, 0], "height": 25, "v": [0, 0]},
-                                 {"xy": [0, 0], "height": True, "v": [0, 0]}])
+@pytest.mark.parametrize(
+    "aim",
+    [
+        {"xy": [0, 0], "height": 25},
+        {"xy": [0, 0], "height": "25", "v": [0, 0]},
+        {"xy": [0, float("nan")], "height": 25, "v": [0, 0]},
+        {"xy": [0, 0, 0], "height": 25, "v": [0, 0]},
+        {"xy": [0, 0], "height": True, "v": [0, 0]},
+    ],
+)
 def test_a_drop_that_is_not_one_is_refused(world, aim):  # one beyond Balance's verified drops goes (the dice, below)
     with pytest.raises(ValueError):
         world.ball("drop", **aim)
@@ -48,6 +55,7 @@ def test_a_throw_out_of_reach_is_refused_and_changes_nothing(world):
 
 def test_the_dice_drop_one_of_balances_verified_drops_with_its_sideways_speed(world):
     from hw.drop import DROP, DROP_V
+
     rolled = [world.ball("drop", roll="verified") for _ in range(12)]
     assert all(r is not None and r["verified"] for r in rolled)  # every one inside the square the Monte Carlo verified
     speeds = [r["speed"] for r in rolled if r is not None]

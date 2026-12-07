@@ -39,12 +39,9 @@ def _doc(parts: list[Part]) -> TDocStd_Document:
         # shared too; the id must live on the per-instance component label.
         label = shapes.AddComponent(root, p.solid.wrapped, False)
         TDataStd_Name.Set_s(label, TCollection_ExtendedString(p.id))
-        colors.SetColor(label, Quantity_Color(*(p.color or GREY), Quantity_TOC_RGB),
-                        XCAFDoc_ColorGen)
+        colors.SetColor(label, Quantity_Color(*(p.color or GREY), Quantity_TOC_RGB), XCAFDoc_ColorGen)
     shapes.UpdateAssemblies()
     return doc
-
-
 
 
 def mesh(parts: list[Part], tol: float = CHORD, ang: float = 0.35) -> None:
@@ -61,7 +58,6 @@ def write_glb(parts: list[Part], out: Path) -> None:
     writer.SetMergeFaces(True)  # one glTF mesh per part, not per B-rep face
     writer.SetNodeNameFormat(RWMesh_NameFormat_Instance)
     writer.SetMeshNameFormat(RWMesh_NameFormat_Instance)
-    ok = writer.Perform(_doc(parts), StrMap(),
-                        Message_ProgressRange())
+    ok = writer.Perform(_doc(parts), StrMap(), Message_ProgressRange())
     if not ok:
         raise RuntimeError(f"glTF export failed: {out}")

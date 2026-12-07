@@ -20,14 +20,17 @@ N_HOLDS = {"level": len(C.BASES), "level-final": len(C.PLAN)}  # coarse: 7 bases
 TILT_DEG = 0.1  # the target: residual tilt 1 sigma over the test poses
 GATES = {"level": (1.0, 0.25), "level-final": (0.5, 0.12)}  # (mm, deg) of plate pose, 1 sigma over the test poses: coarse, final
 CRANK_SD_DEG = 0.25  # Catch's pingpong tolerance on a crank's zero (half of it, 0.125, is the aim: a warning)
-RECIPE = ("{n} holds, one per base of host.cal.calibrate.PLAN[:{n}] (`uv run python -m ident.bringup level --plan`): move to the base, put the\n"
-          "ball at the plate's centre by hand, let go, Balance for {s:.1f} s. Per hold write <dir>/runs/hold_{tag}_<k>.npz with t (s from the\n"
-          "release), cmd (n x 6 setpoints), est_pos, est_vel (n x 2, the host's ball estimate) and trim (6, the host's Host.cal in force: zeros\n"
-          "before the first calibration). Hand within reach of the ball; the ball is the only thing that moves the plate off its base.")
+RECIPE = (
+    "{n} holds, one per base of host.cal.calibrate.PLAN[:{n}] (`uv run python -m ident.bringup level --plan`): move to the base, put the\n"
+    "ball at the plate's centre by hand, let go, Balance for {s:.1f} s. Per hold write <dir>/runs/hold_{tag}_<k>.npz with t (s from the\n"
+    "release), cmd (n x 6 setpoints), est_pos, est_vel (n x 2, the host's ball estimate) and trim (6, the host's Host.cal in force: zeros\n"
+    "before the first calibration). Hand within reach of the ball; the ball is the only thing that moves the plate off its base."
+)
 
 
 def hold_job(a) -> dict:
     from . import sim  # lazy: defers coal/mujoco/numba/scipy
+
     w, k, cal = a
     log = sim.balance_at(w, C.PLAN[k], C.HOLD_S + 0.2, cal)
     return {"t": log["t"], "cmd": log["cmd"], "est_pos": log["est_pos"], "est_vel": log["est_vel"]}
@@ -70,12 +73,25 @@ def analyse_level(ctx: Ctx, step: str) -> Outcome:
     o.under("residual tilt, 1 sigma over the test poses (deg)", c["tilt_deg"], TILT_DEG)
     o.under("residual plate position (mm)", c["pos_mm"], pos)
     o.under("residual plate attitude (deg)", c["rpy_deg"], rpy)
-    o.under("crank zero sd, worst (deg)", float(sd.max()), CRANK_SD_DEG, warn_at=1.0, note="half of Catch's tolerance (0.125) is the aim; the cov is 2-3x conservative")
-    o.check("zero error plausible (largest, deg)", float(np.degrees(np.abs(z)).max()), "<= 3.4 (2 sigma of the prior)",
-            bool(np.degrees(np.abs(z)).max() <= 3.4), warn=True)
+    o.under(
+        "crank zero sd, worst (deg)",
+        float(sd.max()),
+        CRANK_SD_DEG,
+        warn_at=1.0,
+        note="half of Catch's tolerance (0.125) is the aim; the cov is 2-3x conservative",
+    )
+    o.check(
+        "zero error plausible (largest, deg)",
+        float(np.degrees(np.abs(z)).max()),
+        "<= 3.4 (2 sigma of the prior)",
+        bool(np.degrees(np.abs(z)).max() <= 3.4),
+        warn=True,
+    )
     o.values = {**c, "zero_deg": np.degrees(z).tolist(), "sd_deg": sd.tolist(), "holds": held}
     o.sections = {"zero": z.tolist(), "zero_cov": cov.tolist(), "level": {"pass": t, "holds": held, **c, "dead_band_deg": level.FLOOR}}
-    o.next = (["Next: servo. Dry runs first (scale 0.25, then 0.5), check the peak motor speed; plate level, hand on the supply, 0x9D at 129 deg."]
-              if step == "level" else
-              ["Next: ball (golf, pingpong: >= 72 throws each, level held plate). The rolling dead band (level.FLOOR 0.03 deg) is still assumed: [open] §8 #4."])
+    o.next = (
+        ["Next: servo. Dry runs first (scale 0.25, then 0.5), check the peak motor speed; plate level, hand on the supply, 0x9D at 129 deg."]
+        if step == "level"
+        else ["Next: ball (golf, pingpong: >= 72 throws each, level held plate). The rolling dead band (level.FLOOR 0.03 deg) is still assumed: [open] §8 #4."]
+    )
     return o

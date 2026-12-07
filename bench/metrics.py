@@ -2,6 +2,7 @@
 
 單位：位置 counts（16384/圈）、時間 s、速度 RPM。
 """
+
 from __future__ import annotations
 
 import gzip
@@ -17,8 +18,7 @@ COUNTS_PER_DEG = CPR / 360
 def load(path: Path) -> dict:
     with gzip.open(path, "rt") as f:
         d = json.load(f)
-    pos = [(t, int.from_bytes(bytes.fromhex(h)[1:7], "big", signed=True))
-           for t, _, h in d["frames"] if h.startswith("31") and len(h) == 16]
+    pos = [(t, int.from_bytes(bytes.fromhex(h)[1:7], "big", signed=True)) for t, _, h in d["frames"] if h.startswith("31") and len(h) == 16]
     a = np.array(pos, dtype=float).reshape(-1, 2)
     t0 = a[0, 0] if len(a) else (d["sends"][0][0] if d["sends"] else 0)
     d["t0"] = t0
@@ -66,12 +66,19 @@ def m_accel(d):
         a = np.gradient(v, tv) if len(v) > 2 else np.array([0])
         reach = np.nonzero(v >= 0.9 * abs(cmd))[0]
         nominal = 1 / ((256 - acc) * 50e-6) if acc else np.inf
-        rows.append(dict(cmd_rpm=cmd, acc=acc, nominal_rpm_per_s=nominal,
-                         t90_ms=float((tv[reach[0]] - t1) * 1e3) if len(reach) else np.nan,
-                         mean_rpm_per_s=float(0.9 * abs(cmd) / (tv[reach[0]] - t1)) if len(reach) else np.nan,
-                         peak_rpm_per_s=float(np.percentile(a, 99)),
-                         peak_rad_s2=float(np.percentile(a, 99) * 2 * np.pi / 60),
-                         max_rpm=float(v.max()), speed_overshoot_pct=float((v.max() / abs(cmd) - 1) * 100)))
+        rows.append(
+            dict(
+                cmd_rpm=cmd,
+                acc=acc,
+                nominal_rpm_per_s=nominal,
+                t90_ms=float((tv[reach[0]] - t1) * 1e3) if len(reach) else np.nan,
+                mean_rpm_per_s=float(0.9 * abs(cmd) / (tv[reach[0]] - t1)) if len(reach) else np.nan,
+                peak_rpm_per_s=float(np.percentile(a, 99)),
+                peak_rad_s2=float(np.percentile(a, 99) * 2 * np.pi / 60),
+                max_rpm=float(v.max()),
+                speed_overshoot_pct=float((v.max() / abs(cmd) - 1) * 100),
+            )
+        )
     return rows
 
 
@@ -100,8 +107,17 @@ def m_track(d):
         ph = np.degrees(np.angle(np.exp(1j * (php - phc))))
         ref = np.interp(tt, ct, cp)
         e = pp - ref
-        rows.append(dict(freq_hz=f, amp_deg=amp, gain=float(ap / ac), phase_deg=float(ph),
-                         delay_ms=float(-ph / 360 / f * 1e3), offset_deg=float(e.mean() / COUNTS_PER_DEG),
-                         rms_err_deg=float(e.std() / COUNTS_PER_DEG), peak_err_deg=float(np.abs(e - e.mean()).max() / COUNTS_PER_DEG),
-                         residual_rms_deg=float(np.sqrt(np.mean((pp - fit) ** 2)) / COUNTS_PER_DEG)))
+        rows.append(
+            dict(
+                freq_hz=f,
+                amp_deg=amp,
+                gain=float(ap / ac),
+                phase_deg=float(ph),
+                delay_ms=float(-ph / 360 / f * 1e3),
+                offset_deg=float(e.mean() / COUNTS_PER_DEG),
+                rms_err_deg=float(e.std() / COUNTS_PER_DEG),
+                peak_err_deg=float(np.abs(e - e.mean()).max() / COUNTS_PER_DEG),
+                residual_rms_deg=float(np.sqrt(np.mean((pp - fit) ** 2)) / COUNTS_PER_DEG),
+            )
+        )
     return sorted(rows, key=lambda r: (r["amp_deg"], r["freq_hz"]))

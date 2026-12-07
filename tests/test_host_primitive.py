@@ -35,8 +35,7 @@ def test_lowering_refuses_what_has_no_meaning():
     with pytest.raises(ValueError):
         lower({"target": "base", "kind": "accel", "profile": "hold", "size": 1.0})  # without a duration: never ends
     # the vocabulary
-    ev = resolve(lower({"target": "plate", "kind": "force", "profile": "impulse", "size": 0.04, "point": [30, -12],
-                        "dir": [0, 0, -1]}), RNG, R)
+    ev = resolve(lower({"target": "plate", "kind": "force", "profile": "impulse", "size": 0.04, "point": [30, -12], "dir": [0, 0, -1]}), RNG, R)
     assert phrase(ev) == "Tap 0.04 N·s @ (30, −12)"
 
 
@@ -67,8 +66,20 @@ def _last(d):
 
 def test_a_held_push_stays_until_stopped(live):
     _go(live, 0.05)
-    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "hold", "size": 5.0,
-                 "dir": [1, 0, 0], "point": [0, 0], "rise": 0.05})
+    _apply(
+        live,
+        {
+            "type": "sim",
+            "action": "disturb",
+            "target": "plate",
+            "kind": "force",
+            "profile": "hold",
+            "size": 5.0,
+            "dir": [1, 0, 0],
+            "point": [0, 0],
+            "rise": 0.05,
+        },
+    )
     d = _go(live, 3.0)  # far past any timed push
     e = _last(d)
     assert e["live"] and e["open"] and e["now"] == pytest.approx(5.0, abs=1e-3)
@@ -78,8 +89,7 @@ def test_a_held_push_stays_until_stopped(live):
 
 def test_a_stream_follows_the_page_is_capped_and_ends_when_it_goes_quiet(live):
     _go(live, 0.05)
-    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream",
-                 "dir": [1, 0, 0], "point": [20, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "plate", "kind": "force", "profile": "stream", "dir": [1, 0, 0], "point": [20, 0]})
     e = _last(_go(live, 0.01))
     assert e["live"] and e["now"] == pytest.approx(0, abs=1e-6)
     _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 3.0, 0]})
@@ -98,8 +108,7 @@ def test_the_ball_is_kicked_and_pushed(live):
     p.place_ball((0.0, 0.0))
     _go(live, 0.05)
     v0 = p.ball_state()["vel"].copy()
-    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
-                 "size": 0.01, "dir": [1, 0, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": 0.01, "dir": [1, 0, 0]})
     v1 = p.ball_state()["vel"]
     assert (v1 - v0)[0] > 100  # 0.01 N·s on 46 g: ~220 mm/s
     _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
@@ -112,17 +121,18 @@ def test_the_ball_is_kicked_and_pushed(live):
 
 def test_the_table_jolts(live):
     _go(live, 0.05)
-    _apply(live, {"type": "sim", "action": "disturb", "target": "base", "kind": "accel", "profile": "impulse", "size": 0.05,
-                 "dir": [1, 0, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "base", "kind": "accel", "profile": "impulse", "size": 0.05, "dir": [1, 0, 0]})
     d = _go(live, 0.05)
     assert _last(d)["on"] == "base" and _last(d)["say"].startswith("Tap")
 
 
 def test_gestures_are_held_to_their_caps(live):
     n = len(live.wire.d.events)
-    for bad in ({"target": "plate", "kind": "force", "profile": "hold", "size": 1e3, "dir": [1, 0, 0]},
-                {"target": "plate", "kind": "force", "profile": "impulse", "size": 30.0, "dir": [0, 0, -1]},
-                {"target": "ball", "kind": "force", "profile": "hold", "size": 5.0, "dir": [1, 0, 0]}):
+    for bad in (
+        {"target": "plate", "kind": "force", "profile": "hold", "size": 1e3, "dir": [1, 0, 0]},
+        {"target": "plate", "kind": "force", "profile": "impulse", "size": 30.0, "dir": [0, 0, -1]},
+        {"target": "ball", "kind": "force", "profile": "hold", "size": 5.0, "dir": [1, 0, 0]},
+    ):
         with pytest.raises(ValueError):
             _apply(live, {"type": "sim", "action": "disturb", **bad})
     assert len(live.wire.d.events) == n
@@ -151,18 +161,14 @@ def test_the_ball_is_held_to_its_cap_and_the_frame_says_it(live):
     assert cap == pytest.approx(stream_cap(BALLS["golf"], d.tilt)) and hit == pytest.approx(hit_cap(BALLS["golf"]))
     n = len(d.events)
     for profile in ("hold", "stream"):
-        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
-                     "size": cap, "dir": [1, 0, 0]})
+        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile, "size": cap, "dir": [1, 0, 0]})
         with pytest.raises(ValueError):
-            _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile,
-                         "size": cap * 1.01, "dir": [1, 0, 0]})
+            _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": profile, "size": cap * 1.01, "dir": [1, 0, 0]})
         _apply(live, {"type": "sim", "action": "undisturb"})  # one force on the ball at a time
     assert len(d.events) == n + 2  # the two at the cap, none past it
-    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit,
-                 "dir": [1, 0, 0]})
+    _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit, "dir": [1, 0, 0]})
     with pytest.raises(ValueError):
-        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse",
-                     "size": hit * 1.01, "dir": [1, 0, 0]})
+        _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "impulse", "size": hit * 1.01, "dir": [1, 0, 0]})
     _apply(live, {"type": "sim", "action": "disturb", "target": "ball", "kind": "force", "profile": "stream", "dir": [0, 1, 0]})
     e = _last(_go(live, 0.01))
     _apply(live, {"type": "sim", "action": "stream", "id": e["id"], "vec": [0, 10 * cap, 0]})

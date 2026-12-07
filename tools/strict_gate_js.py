@@ -70,7 +70,9 @@ def check_candidates(candidates: list[str], files: list[str]) -> bool:
     """2: a candidate that passes strict must be listed. -> True when one does."""
     if not candidates:
         return False
-    TMP_CONFIG.write_text(json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"strict": True}, "files": sorted({*files, *candidates})}, indent=2), encoding="utf-8")
+    TMP_CONFIG.write_text(
+        json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"strict": True}, "files": sorted({*files, *candidates})}, indent=2), encoding="utf-8"
+    )
     try:
         lines = tsc(TMP_CONFIG.name)
     finally:
@@ -88,7 +90,11 @@ def main(argv: list[str]) -> int:
     all_files = "--all" in argv
     changed = [a for a in argv if a != "--all"]
     files = listed()
-    pool = all_modules() if all_files else [f for f in changed if f.startswith("web/") and f.endswith(".js") and not f.startswith("web/assets/") and (ROOT / f).is_file()]
+    pool = (
+        all_modules()
+        if all_files
+        else [f for f in changed if f.startswith("web/") and f.endswith(".js") and not f.startswith("web/assets/") and (ROOT / f).is_file()]
+    )
     candidates = sorted({f for f in pool if f not in files})
     failed = check_listed(files) | check_candidates(candidates, files)
     print(f"strict (js): {len(files)} listed modules, {len(candidates)} candidates checked" + (" (failed)" if failed else ""), file=sys.stderr)

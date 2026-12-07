@@ -126,7 +126,9 @@ def show(rep: dict) -> str:
     rows = ["%-16s %-14s %10s %10s %9s  %s" % ("case", "metric", "sim", "real", "tol", "")]
     for case, r in rep.items():
         for m, v in sorted(r.items()):
-            rows.append("%-16s %-14s %10.3f %10.3f %9.3f  %s" % (case, m, v["sim"], v["real"], v["tol"], "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?")))
+            rows.append(
+                "%-16s %-14s %10.3f %10.3f %9.3f  %s" % (case, m, v["sim"], v["real"], v["tol"], "ok" if v["ok"] else "FAIL → " + POINTS_AT.get(m, "?"))
+            )
     return "\n".join(rows)
 
 
@@ -150,7 +152,13 @@ def hidden(case: str = "mix", seed: int = 0):
     p, fixed = load()
     kp, kv, td, j0 = CASES[case]
     rng = np.random.default_rng(100 + seed)
-    return World(zero=rng.normal(0, 0.02, 6), seed=seed, camera=CameraSpec(latency=0.025), servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td}, j0=fixed["j0"] * j0)
+    return World(
+        zero=rng.normal(0, 0.02, 6),
+        seed=seed,
+        camera=CameraSpec(latency=0.025),
+        servo={"kp": p["kp"] * kp, "kv": p["kv"] * kv, "td": p["td"] + td},
+        j0=fixed["j0"] * j0,
+    )
 
 
 def refit_world(a: dict, perturb: dict | None = None):
@@ -161,7 +169,9 @@ def refit_world(a: dict, perturb: dict | None = None):
     from .sim import World  # lazy: defers coal/mujoco/numba/scipy
 
     k = {"kp": 1.0, "kv": 1.0, "j0": 1.0, "td": 0.0, **(perturb or {})}
-    return World(servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"], camera=CameraSpec(latency=a["tau"]), seed=1)
+    return World(
+        servo={"kp": a["kp"] * k["kp"], "kv": a["kv"] * k["kv"], "td": a["td"] + k["td"]}, j0=a["j0"] * k["j0"], camera=CameraSpec(latency=a["tau"]), seed=1
+    )
 
 
 def main() -> None:
@@ -193,7 +203,12 @@ def main() -> None:
     if a.store is not None:  # the gate's verdict, as the calibration's own section (one writer: the store; actor calrun:validate)
         from datetime import datetime, timezone
 
-        verdict = {"ok": bool(ok), "compare": json.loads(json.dumps(rep, default=float)), "dossier": str(a.real or a.out / "machine"), "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        verdict = {
+            "ok": bool(ok),
+            "compare": json.loads(json.dumps(rep, default=float)),
+            "dossier": str(a.real or a.out / "machine"),
+            "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        }
         CalStore(a.store).update("calrun:validate", f"validate: {'PASS' if ok else 'FAIL'}", lambda d: d.__setitem__("validate", verdict))
     print("PASS" if ok else "FAIL")
     raise SystemExit(0 if ok else 1)

@@ -49,5 +49,4 @@ def install(parts: list[Part], catalog: dict, housing: Part) -> list[Part]:
         new = _moved(housing, r, t, i).solid
         _check(old.solid, new, axes[i], i)
         copies[old.id] = new
-    return [replace(p, solid=copies[p.id], path=housing.path, body=housing.body) if p.id in copies else p
-            for p in parts]
+    return [replace(p, solid=copies[p.id], path=housing.path, body=housing.body) if p.id in copies else p for p in parts]

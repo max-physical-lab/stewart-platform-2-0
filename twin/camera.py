@@ -22,9 +22,13 @@ from .features import cylinder_axes
 from .step_parts import Part
 
 SPEC = {  # purchase listing (Taobao, DECXIN)
-    "model": "DECXIN-2633V2", "shutter": "global", "resolution": [1280, 960], "fps": 120,
+    "model": "DECXIN-2633V2",
+    "shutter": "global",
+    "resolution": [1280, 960],
+    "fps": 120,
     "lens": "102 deg distortion-free",
-    "fov_deg": 102.0, "fov_axis": "diagonal",  # unverified: the listing says only "102度"
+    "fov_deg": 102.0,
+    "fov_axis": "diagonal",  # unverified: the listing says only "102度"
 }
 ACRYLIC_N = 1.49  # PMMA at 589 nm
 IMAGE_RIGHT = np.array([1.0, 0.0, 0.0])  # sensor long side; unverified on the real board
@@ -79,10 +83,18 @@ def camera_rig(board: Part, cover: Part, plate: Part, lift: float) -> dict:
     seen = {k: reach(np.radians(a), eye[2], slabs, top) for k, a in half.items()}
     straight = {k: reach(np.radians(a), eye[2], [], top) for k, a in half.items()}
     return {
-        **SPEC, "position": eye, "dir": d, "up": np.cross(right, d), "right": right,
-        "fov_h_deg": fov_h, "fov_v_deg": fov_v,
+        **SPEC,
+        "position": eye,
+        "dir": d,
+        "up": np.cross(right, d),
+        "right": right,
+        "fov_h_deg": fov_h,
+        "fov_v_deg": fov_v,
         "acrylic": {"n": ACRYLIC_N, "slabs_home_z": slabs},
         "home_plate_top": {  # field half-extents on the plate's top surface, mm
-            "z": top, "refracted": seen, "pinhole": straight,
-            "shift_tilt10_mm": slab_shift(np.radians(10), slabs[1][1] - slabs[1][0])},
+            "z": top,
+            "refracted": seen,
+            "pinhole": straight,
+            "shift_tilt10_mm": slab_shift(np.radians(10), slabs[1][1] - slabs[1][0]),
+        },
     }

@@ -117,8 +117,7 @@ def _start(signature: str) -> None:
     global _space
     _space = Space()
     if _space.signature != signature:
-        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
-                         f"({signature} vs {_space.signature}): run `npm run space`")
+        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' ({signature} vs {_space.signature}): run `npm run space`")
 
 
 def _walk(job):  # -> (ball, push, to, θ reached, stop); any worker: a walk's verdict is its own
@@ -140,6 +139,7 @@ def caps(home, pivots: dict, ex: Executor) -> dict:
     then every REFINE degrees around the narrowest, then all of them to the
     cap until each reaches it (sampled); then the cone below it certified as
     a region (cap); the walks and the cones spread over ex's workers (_start)."""
+
     def walks(jobs):
         return _all(ex, _walk, [(n, p, to, list(home), np.asarray(pivots[n], float)) for n, p, to in jobs])
 
@@ -162,9 +162,14 @@ def caps(home, pivots: dict, ex: Executor) -> dict:
                 break
             bind = min(short, key=lambda r: r[3])  # stopped short of floor2(t) ≤ t: the cap drops
         _, push, to, t, stop = bind
-        out[name] = {"pivot": float(c[2]), "sampled": floor2(t), "push": float(push),
-                     "tilt": [round(x, 3) for x in toward(floor2(t), push)], "stop": stop["text"],
-                     "walk": {"to": float(to), "at": float(t)}}
+        out[name] = {
+            "pivot": float(c[2]),
+            "sampled": floor2(t),
+            "push": float(push),
+            "tilt": [round(x, 3) for x in toward(floor2(t), push)],
+            "stop": stop["text"],
+            "walk": {"to": float(to), "at": float(t)},
+        }
     for name, r in _all(ex, _cone, [(n, out[n]["sampled"], list(home), np.asarray(pivots[n], float)) for n in out]):
         if not 0 < r["cap_certified"] <= out[name]["sampled"]:
             raise RuntimeError(f"{name}: the cone certified to {r['cap_certified']}° (sampled {out[name]['sampled']}°)")
@@ -194,13 +199,14 @@ def main() -> None:
         pivots[name] = c
     t0 = time.time()
     if current_signature() != signature:  # here first, cheaply: in a worker it only breaks the pool
-        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' "
-                         f"({signature} vs {current_signature()}): run `npm run space`")
+        raise SystemExit(f"{ASSET.name} is of another motion space than the assets' ({signature} vs {current_signature()}): run `npm run space`")
     with procpool.pool(a.workers, initializer=_start, initargs=(signature,)) as ex:
         balls = caps(home, pivots, ex)
     for name, r in balls.items():
-        print(f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° covered, {r['sampled']:.2f}° sampled "
-              f"(push {r['push']:g}°: {r['stop']}; cone worst {r['cone']['worst']})")
+        print(
+            f"{name:8} pivot {r['pivot']:.2f} mm: cap {r['cap']:.2f}° covered, {r['sampled']:.2f}° sampled "
+            f"(push {r['push']:g}°: {r['stop']}; cone worst {r['cone']['worst']})"
+        )
     data = json.loads(ASSET.read_text())  # again: written meanwhile?
     if _space_of(data) != (signature, home):
         raise SystemExit(f"{ASSET.name} changed while the caps were walked: run `npm run space`")

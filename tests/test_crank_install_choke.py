@@ -23,7 +23,12 @@ ROOT = Path(__file__).resolve().parents[1]
 HOST = ROOT / "host"
 
 # the install call sites, enumerated from the code (file, enclosing function): a new one must be added here, and thaw through the choke
-START_CALLS = {("host/cranklevel/rigverbs.py", "move"), ("host/cranklevel/rigverbs.py", "script"), ("host/cranklevel/rigverbs.py", "stream"), ("host/calrun/boardrec.py", "run")}
+START_CALLS = {
+    ("host/cranklevel/rigverbs.py", "move"),
+    ("host/cranklevel/rigverbs.py", "script"),
+    ("host/cranklevel/rigverbs.py", "stream"),
+    ("host/calrun/boardrec.py", "run"),
+}
 RECOVER_CALLS = {("host/cranklevel/rigverbs.py", "run")}  # recover.begin is an install: the choke is called right after it
 # the thaw call sites: the choke (the platform's drive and trial installs, each under its own lock) and nothing else
 THAW_CALLS = {("host/served/reallive.py", "drive"), ("host/served/realmodes.py", "install_trial")}
@@ -85,7 +90,14 @@ def test_the_crank_choke_is_wired_by_the_served_rig():
 def _served(tmp_path, machine: Machine):
     live = real_live(None, lambda msg: None)
     host = SimpleNamespace(trim_frozen=False, mode=None, cal=None, trim=None, setpoint=np.zeros(6))
-    live.session = SimpleNamespace(host=host, machine=None, runner=SimpleNamespace(lock=threading.RLock()), calib=SimpleNamespace(rev=7), geom=None, log=SimpleNamespace(add=lambda *a, **k: None))
+    live.session = SimpleNamespace(
+        host=host,
+        machine=None,
+        runner=SimpleNamespace(lock=threading.RLock()),
+        calib=SimpleNamespace(rev=7),
+        geom=None,
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
     live.vision = None
     eng = engine(tmp_path, machine, _calib(tmp_path))
     eng.run_seq = 0
@@ -255,5 +267,14 @@ def test_the_drive_state_is_written_only_by_the_enumerated_installs():
     """#177: a write of a value to a declared drive-state attribute, anywhere under host/, is an install: it is listed here."""
     drive = set(_declared("DRIVE_STATE"))
     assert {"run", "ramp_deg", "stream_rad", "recovering"} <= drive, f"the declared drive state lost a field: {sorted(drive)}"
-    writers = {(str(p.relative_to(ROOT)), fn.name) for p, tree in _host_trees().items() for fn in ast.walk(tree) if isinstance(fn, ast.FunctionDef) for n in ast.walk(fn) if _value_writes(n) & drive}
-    assert writers == DRIVE_STATE_WRITERS, f"drive-state writers changed (an install must reach installed() and be listed): {sorted(writers ^ DRIVE_STATE_WRITERS)}"
+    writers = {
+        (str(p.relative_to(ROOT)), fn.name)
+        for p, tree in _host_trees().items()
+        for fn in ast.walk(tree)
+        if isinstance(fn, ast.FunctionDef)
+        for n in ast.walk(fn)
+        if _value_writes(n) & drive
+    }
+    assert writers == DRIVE_STATE_WRITERS, (
+        f"drive-state writers changed (an install must reach installed() and be listed): {sorted(writers ^ DRIVE_STATE_WRITERS)}"
+    )

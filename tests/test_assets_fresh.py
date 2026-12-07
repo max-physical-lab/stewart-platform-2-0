@@ -204,7 +204,16 @@ def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
 def test_a_fresh_clone_judges_absent_terms_as_a_refusal_not_a_crash(monkeypatch, tmp_path, capsys):
     """#167: a peer's copy judged on a checkout without the built servo JSON (its timing terms read it) is absent here: the judge
     exits 1 with the line that names the file, and never the traceback of exit 2 (tools/assets-pull.sh reads exit 2 as a bug)."""
-    entry = {"producer": "host.session.delivery", "rerun": "npm run delivery", "commit": "abc", "roots": [], "code": "c", "inputs": {}, "terms": {}, "platform": "p"}
+    entry = {
+        "producer": "host.session.delivery",
+        "rerun": "npm run delivery",
+        "commit": "abc",
+        "roots": [],
+        "code": "c",
+        "inputs": {},
+        "terms": {},
+        "platform": "p",
+    }
     monkeypatch.setattr(provenance, "read", lambda path=None: {"delivery.json": entry})
     (tmp_path / "provenance.json").write_text("{}")
     (tmp_path / "stewart.xml").write_text("<mujoco/>")

@@ -27,18 +27,36 @@ def doc():
     rig = json.loads((ASSETS / "rig.json").read_text())
     q = np.arange(N * 36, dtype=float).reshape(N, 6, 6) / 100
     zeros = lambda w: [[0.0] * w for _ in range(N)]
-    return rig, q, run_doc(rig, name="golf-flick", label="x", t=[0.0, 0.005, 0.01], pose=zeros(6), setpoint=zeros(6), q=q.tolist(),
-                           setpoint_joints=q.tolist(), ball_pos=zeros(3), ball_quat=[[1.0, 0, 0, 0]] * N, truth=zeros(2),
-                           est=[[None, None]] * N, meta={"frames": [], "metrics": {}})
+    return (
+        rig,
+        q,
+        run_doc(
+            rig,
+            name="golf-flick",
+            label="x",
+            t=[0.0, 0.005, 0.01],
+            pose=zeros(6),
+            setpoint=zeros(6),
+            q=q.tolist(),
+            setpoint_joints=q.tolist(),
+            ball_pos=zeros(3),
+            ball_quat=[[1.0, 0, 0, 0]] * N,
+            truth=zeros(2),
+            est=[[None, None]] * N,
+            meta={"frames": [], "metrics": {}},
+        ),
+    )
 
 
 def test_a_run_carries_the_settle_band_its_replay_draws():
     from hw.drop import judge_table
+
     _, _, d = doc()
     assert d["meta"]["settle_mm"] == judge_table()["settle"]  # the replay's band (run.meta.settle_mm)
     rig, q, _ = doc()
-    own = run_doc(rig, name="x", label="x", t=[0.0], pose=[[0.0] * 6], setpoint=[[0.0] * 6], q=q[:1].tolist(), setpoint_joints=q[:1].tolist(),
-                  meta={"settle_mm": 2.0})
+    own = run_doc(
+        rig, name="x", label="x", t=[0.0], pose=[[0.0] * 6], setpoint=[[0.0] * 6], q=q[:1].tolist(), setpoint_joints=q[:1].tolist(), meta={"settle_mm": 2.0}
+    )
     assert own["meta"]["settle_mm"] == 2.0  # a caller's own band wins
 
 
@@ -61,6 +79,7 @@ def test_the_page_is_told_the_robot_by_the_host():
         async with TestClient(TestServer(make_app())) as c:
             r = await c.get("/api/robot")
             return r.status, await r.json()
+
     status, got = asyncio.run(go())
     assert status == 200 and got == {"id": d["robot"], "robot_hash": d["robot_hash"]} and got["id"] == robotjson.ID
     boot = (Path(__file__).resolve().parent.parent / "web" / "shared" / "boot.js").read_text()
@@ -85,9 +104,21 @@ def test_meta_has_no_nan_but_q_base_and_extra_stay_strict(tmp_path):
     rig, q, d = doc()
     nan = float("nan")
     metrics = {"per_hit": [{"est": {"age": nan, "vn": 1.0}}], "inf": float("inf")}
-    d2 = run_doc(rig, name="x", label="x", t=d["t"], pose=[b["pose"] for b in d["base"]], setpoint=d["extra"]["setpoint"],
-                 q=q.tolist(), setpoint_joints=q.tolist(), ball_pos=d["extra"]["ball_pos"], ball_quat=d["extra"]["ball_quat"],
-                 truth=d["extra"]["truth"], est=d["extra"]["est"], meta={"frames": [], "metrics": metrics})
+    d2 = run_doc(
+        rig,
+        name="x",
+        label="x",
+        t=d["t"],
+        pose=[b["pose"] for b in d["base"]],
+        setpoint=d["extra"]["setpoint"],
+        q=q.tolist(),
+        setpoint_joints=q.tolist(),
+        ball_pos=d["extra"]["ball_pos"],
+        ball_quat=d["extra"]["ball_quat"],
+        truth=d["extra"]["truth"],
+        est=d["extra"]["est"],
+        meta={"frames": [], "metrics": metrics},
+    )
     assert d2["meta"]["metrics"] == {"per_hit": [{"est": {"age": None, "vn": 1.0}}], "inf": None}
     write_doc(tmp_path, d2)  # strict json (no NaN) and checks clean
     d2["q"][1][0] = nan
@@ -105,6 +136,7 @@ def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkey
         if name == "boom":
             raise RuntimeError("the setpoint does not close")
         return docs[name]
+
     monkeypatch.setattr(record_mod, "record", fake)
     failed = record_mod.record_all([["golf", "bad"], ["golf", "boom"], ["golf", "good"]], tmp_path)
     assert failed == ["golf-bad", "golf-boom"]

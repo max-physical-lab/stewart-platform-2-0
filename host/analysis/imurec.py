@@ -309,7 +309,18 @@ def main() -> None:
     d.mkdir(parents=True)
     ok = esp(c, "imu id")
     cfg = esp(c, "imu cfg {} {} {}".format(*RANGE))
-    header = {"store": store().read(), "holds": rows, "motions": todo, "wide": a.wide, "range": RANGE, "rate": STREAM_HZ, "id": ok, "cfg": cfg, "hub": a.hub, "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    header = {
+        "store": store().read(),
+        "holds": rows,
+        "motions": todo,
+        "wide": a.wide,
+        "range": RANGE,
+        "rate": STREAM_HZ,
+        "id": ok,
+        "cfg": cfg,
+        "hub": a.hub,
+        "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
     (d / "header.json").write_text(json.dumps(header, indent=1))
     ended = "stopped: did not start"
     try:

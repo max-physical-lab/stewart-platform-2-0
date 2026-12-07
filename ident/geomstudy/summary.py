@@ -35,22 +35,28 @@ def records(data: Path) -> str:
         lines = [json.loads(x) for x in (d / "stills.jsonl").read_text().splitlines() if x.strip()]
         h, n = lines[0]["header"], Counter(r.get("tag") for r in lines[1:])
         end = json.loads((d / "link.json").read_text())["ended"] if (d / "link.json").exists() else "(no link.json)"
-        out.append(f"| {d.name} | {h.get('at', '')[11:16]} | {h.get('seed')} | {h.get('rho') or '—'} | "
-                   f"{n.get('train', 0)}／{n.get('test', 0)}／{n.get('home', 0)} | {end[:90]} |")
+        out.append(
+            f"| {d.name} | {h.get('at', '')[11:16]} | {h.get('seed')} | {h.get('rho') or '—'} | "
+            f"{n.get('train', 0)}／{n.get('test', 0)}／{n.get('home', 0)} | {end[:90]} |"
+        )
     return "\n".join(out)
 
 
 def models(data: Path) -> str:
     docs = [("B@all", D.read("main", data))] + [(p.stem, json.loads(p.read_text())) for p in sorted((data / "study" / "variants").glob("*.json"))]
-    out = ["| 擬合 | 自由區塊 | 留出 n | 曲柄 p95 ° | 尖端 p50／p95／max mm | 區域 ρ（尖端 p95 mm） | 離 CAD mm | px | 代價 |",
-           "|---|---|---|---|---|---|---|---|---|"]
+    out = [
+        "| 擬合 | 自由區塊 | 留出 n | 曲柄 p95 ° | 尖端 p50／p95／max mm | 區域 ρ（尖端 p95 mm） | 離 CAD mm | px | 代價 |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
     for name, s in docs:
         h, reg = s["held_out"], s["region"]
         rc = reg["cards"].get(str(reg["rho"])) or {}
         free = ", ".join(b.split(".")[1] for b in s["free"]) + "".join(f"（{k} 先驗 ×{np.round(v, 3).tolist()}）" for k, v in s["widen"].items())
-        out.append(f"| {name} | {free} | {h.get('n')} | {_p(h, 'crank_deg', 1)} | {_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | "
-                   f"{reg['rho'] if reg['rho'] is not None else '無'}（{_p(rc, 'tip_mm', 1)}） | {_f(s['cad']['max_mm'], 1)} | "
-                   f"{_f(s['px_rms'].get('board'), 3)} | {s['cost']:.0f} |")
+        out.append(
+            f"| {name} | {free} | {h.get('n')} | {_p(h, 'crank_deg', 1)} | {_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | "
+            f"{reg['rho'] if reg['rho'] is not None else '無'}（{_p(rc, 'tip_mm', 1)}） | {_f(s['cad']['max_mm'], 1)} | "
+            f"{_f(s['px_rms'].get('board'), 3)} | {s['cost']:.0f} |"
+        )
     return "\n".join(out)
 
 
@@ -58,8 +64,10 @@ def region(m: dict) -> str:
     out = ["| 區域 | 留出 n | 曲柄 p95 ° | 尖端 p50／p95／max mm | 平台 p95 mm、° |", "|---|---|---|---|---|"]
     for k, c in [*m["region"]["cards"].items(), ("全部留出", m["held_out"])]:
         name = k if k == "全部留出" else f"ρ ≤ {k}" + ("（接受）" if float(k) == m["region"]["rho"] else "")
-        out.append(f"| {name} | {c.get('n', 0)} | {_p(c, 'crank_deg', 1)} | {_p(c, 'tip_mm', 0)}／{_p(c, 'tip_mm', 1)}／{_p(c, 'tip_mm', 2)} | "
-                   f"{_p(c, 'plate_mm', 1)}、{_p(c, 'plate_deg', 1)} |")
+        out.append(
+            f"| {name} | {c.get('n', 0)} | {_p(c, 'crank_deg', 1)} | {_p(c, 'tip_mm', 0)}／{_p(c, 'tip_mm', 1)}／{_p(c, 'tip_mm', 2)} | "
+            f"{_p(c, 'plate_mm', 1)}、{_p(c, 'plate_deg', 1)} |"
+        )
     return "\n".join(out)
 
 
@@ -90,8 +98,12 @@ def bins(m: dict) -> str:
 def noise(m: dict, rep: dict) -> str:
     rows = [r for r in m["rows"] if "sd_vis_deg" in r and r["tag"] != "scan"]
     sd = np.array([r["sd_vis_deg"] for r in rows]).ravel()
-    out = [f"相機雜訊傳到曲柄角（J C Jᵀ，{len(rows)} 張）：中位 {np.median(sd):.3f}°、p95 {np.percentile(sd, 95):.3f}°", "",
-           "| 重複 | n | 每腿標準差 ° | 每腿全距 ° |", "|---|---|---|---|"]
+    out = [
+        f"相機雜訊傳到曲柄角（J C Jᵀ，{len(rows)} 張）：中位 {np.median(sd):.3f}°、p95 {np.percentile(sd, 95):.3f}°",
+        "",
+        "| 重複 | n | 每腿標準差 ° | 每腿全距 ° |",
+        "|---|---|---|---|",
+    ]
     for rec in sorted({r["rec"] for r in rows}):
         E = np.array([r["e_deg"] for r in rows if r["rec"] == rec and r["tag"] == "home"])
         if len(E) >= 2:
@@ -102,8 +114,12 @@ def noise(m: dict, rep: dict) -> str:
 
 
 def load(ld: dict) -> str:
-    out = [f"質量（CAD）：平台 {ld['plate_kg']} kg、每腿 {ld['leg_kg']} kg", "",
-           "| 姿態 | n | 同側 | 不同側 | 不同側處 \\|g\\| 最大 N·m | \\|g\\| 中位 N·m |", "|---|---|---|---|---|---|"]
+    out = [
+        f"質量（CAD）：平台 {ld['plate_kg']} kg、每腿 {ld['leg_kg']} kg",
+        "",
+        "| 姿態 | n | 同側 | 不同側 | 不同側處 \\|g\\| 最大 N·m | \\|g\\| 中位 N·m |",
+        "|---|---|---|---|---|---|",
+    ]
     for k in ("stills", "box"):
         c = ld[k]
         out.append(f"| {k} | {c['poses']} | {100 * c['agree']:.1f} % | {c['differ']} | {c['differ_g_max_Nm']} | {c['g_abs_median_Nm']} |")
@@ -113,29 +129,42 @@ def load(ld: dict) -> str:
 
 def gauge(m: dict, data: Path) -> str:
     docs = [("B@all", m)] + [(p.stem, json.loads(p.read_text())) for p in sorted((data / "study" / "variants").glob("*@all.json"))]
-    out = ["| 擬合 | 起點 | 結束（status、nfev） | 代價 | px | 全部留出尖端 p95 mm | 相機相對起點移動（mm、°） | 主機的 home 實際在（mm、°） | 背隙 ° |",
-           "|---|---|---|---|---|---|---|---|---|"]
+    out = [
+        "| 擬合 | 起點 | 結束（status、nfev） | 代價 | px | 全部留出尖端 p95 mm | 相機相對起點移動（mm、°） | 主機的 home 實際在（mm、°） | 背隙 ° |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
     for name, s in docs:
-        out.append(f"| {name} | {s.get('start', 'store')} | {s['status']}、{s['nfev']} | {s['cost']:.0f} | {s['px_rms']['board']:.3f} | "
-                   f"{_p(s['held_out'], 'tip_mm', 1)} | {s['gauge']['camera']} | {s['gauge']['home_moves']} | {np.round(s['lash_deg'], 2).tolist()} |")
+        out.append(
+            f"| {name} | {s.get('start', 'store')} | {s['status']}、{s['nfev']} | {s['cost']:.0f} | {s['px_rms']['board']:.3f} | "
+            f"{_p(s['held_out'], 'tip_mm', 1)} | {s['gauge']['camera']} | {s['gauge']['home_moves']} | {np.round(s['lash_deg'], 2).tolist()} |"
+        )
     return "\n".join(out)
 
 
 def anchor(a: dict) -> str:
     o, r = a["offset"], a["rods"]
     out = ["| 每張靜照的差（x y z mm、roll pitch yaw °） | n | 平均 | sd | 扣掉對姿態的線性項後的 sd |", "|---|---|---|---|---|"]
-    for name, c in (("相機的位姿 − 編碼器 FK，store 的相機", o["before"]), ("舊桿長的 FK − CAD 的 FK，同一組編碼器", r["stills"]),
-                    ("相機的位姿 − 編碼器 FK，重新錨定的相機", o["after"])):
+    for name, c in (
+        ("相機的位姿 − 編碼器 FK，store 的相機", o["before"]),
+        ("舊桿長的 FK − CAD 的 FK，同一組編碼器", r["stills"]),
+        ("相機的位姿 − 編碼器 FK，重新錨定的相機", o["after"]),
+    ):
         out.append(f"| {name} | {c['n']} | {c['mean']} | {c['sd']} | {c['sd_pose_linear']} |")
-    out += ["", f"舊桿長（`board.model.rod_mm`，相對 CAD）：{r['rod_mm']} mm；它們在 home 讓平台位於 {r['home']}（mm、°）。",
-            f"重新錨定：相機移動 {a['moved']}（eye mm、turn °），加權差的 rms 各迭代 {a['refit_rms']}。", "",
-            "| 相機（零點照 store、無背隙項） | train 尖端 p50／p95／max mm | test 尖端 p50／p95／max mm | test 平板 p95 mm、° | 區域 ρ |",
-            "|---|---|---|---|---|"]
+    out += [
+        "",
+        f"舊桿長（`board.model.rod_mm`，相對 CAD）：{r['rod_mm']} mm；它們在 home 讓平台位於 {r['home']}（mm、°）。",
+        f"重新錨定：相機移動 {a['moved']}（eye mm、turn °），加權差的 rms 各迭代 {a['refit_rms']}。",
+        "",
+        "| 相機（零點照 store、無背隙項） | train 尖端 p50／p95／max mm | test 尖端 p50／p95／max mm | test 平板 p95 mm、° | 區域 ρ |",
+        "|---|---|---|---|---|",
+    ]
     for name, c in (("store", a["cards"]["before"]), ("重新錨定", a["cards"]["after"])):
         t, h = c["train"], c["test"]
-        out.append(f"| {name} | {_p(t, 'tip_mm', 0)}／{_p(t, 'tip_mm', 1)}／{_p(t, 'tip_mm', 2)} | "
-                   f"{_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | {_p(h, 'plate_mm', 1)}、{_p(h, 'plate_deg', 1)} | "
-                   f"{c['region']['rho'] if c['region']['rho'] is not None else '無'} |")
+        out.append(
+            f"| {name} | {_p(t, 'tip_mm', 0)}／{_p(t, 'tip_mm', 1)}／{_p(t, 'tip_mm', 2)} | "
+            f"{_p(h, 'tip_mm', 0)}／{_p(h, 'tip_mm', 1)}／{_p(h, 'tip_mm', 2)} | {_p(h, 'plate_mm', 1)}、{_p(h, 'plate_deg', 1)} | "
+            f"{c['region']['rho'] if c['region']['rho'] is not None else '無'} |"
+        )
     return "\n".join(out)
 
 
@@ -147,8 +176,13 @@ def scan(m: dict) -> str:
     out = ["| 掃描 | 腿 | s | 負載 | 誤差（無背隙項）° |", "|---|---|---|---|---|"]
     for r in rows:
         out.append(f"| {r['scan']} | {r['leg']} | {r['s']:.3f} | {r['load'][r['leg']]:+.1f} | {r['e_geo_deg'][r['leg']]:+.2f} |")
-    out += ["", f"每條掃描的跳變（與零點、相機的常數偏移無關）：負載 ≥ +{JUMP_LOAD:g} 那側的平均誤差減去 ≤ −{JUMP_LOAD:g} 那側的（°，括號是各側的 n 與 sd）。", "",
-            "| 掃描 | 腿 | 正側 | 負側 | 跳變 ° | 主擬合的 β ° |", "|---|---|---|---|---|---|"]
+    out += [
+        "",
+        f"每條掃描的跳變（與零點、相機的常數偏移無關）：負載 ≥ +{JUMP_LOAD:g} 那側的平均誤差減去 ≤ −{JUMP_LOAD:g} 那側的（°，括號是各側的 n 與 sd）。",
+        "",
+        "| 掃描 | 腿 | 正側 | 負側 | 跳變 ° | 主擬合的 β ° |",
+        "|---|---|---|---|---|---|",
+    ]
     for sc, leg in sorted({(r["scan"], r["leg"]) for r in rows}):
         sel = [r for r in rows if r["scan"] == sc and r["leg"] == leg]
         side = {k: np.array([r["e_geo_deg"][leg] for r in sel if k * r["load"][leg] >= JUMP_LOAD]) for k in (1, -1)}
@@ -162,13 +196,17 @@ def vision(m: dict) -> str:
     from host.sense.lens import NAMES  # lazy: defers cv2
 
     L = dict(zip(NAMES, m["values"]["board"]["lens"], strict=True))
-    return (f"鏡頭修正（相對手持標定）：fx {100 * L['fx']:+.2f} %、fy {100 * L['fy']:+.2f} %、cx {L['cx']:+.1f} px、cy {L['cy']:+.1f} px；"
-            f"k1 {L['k1']:+.3f}、k2 {L['k2']:+.3f}；像素殘差 {m['px_rms']['board']:.3f} px；相機相對 store 移動 {m['gauge']['camera']}（mm、°）")
+    return (
+        f"鏡頭修正（相對手持標定）：fx {100 * L['fx']:+.2f} %、fy {100 * L['fy']:+.2f} %、cx {L['cx']:+.1f} px、cy {L['cy']:+.1f} px；"
+        f"k1 {L['k1']:+.3f}、k2 {L['k2']:+.3f}；像素殘差 {m['px_rms']['board']:.3f} px；相機相對 store 移動 {m['gauge']['camera']}（mm、°）"
+    )
 
 
 def pilot(p: dict) -> str:
-    return (f"前導 {p['train']} train／{p['test']} test：留出像素誤差 {p['held_px_before']['board']:.3f} → {p['held_px_after']['board']:.3f} px"
-            f"（只擬合鏡頭與板子角點，姿態自由；train {p['train_px_after']['board']:.3f} px）")
+    return (
+        f"前導 {p['train']} train／{p['test']} test：留出像素誤差 {p['held_px_before']['board']:.3f} → {p['held_px_after']['board']:.3f} px"
+        f"（只擬合鏡頭與板子角點，姿態自由；train {p['train_px_after']['board']:.3f} px）"
+    )
 
 
 def parts(data: Path = DATA) -> dict[str, str]:
@@ -176,9 +214,21 @@ def parts(data: Path = DATA) -> dict[str, str]:
     from .jumps import summary as jumps_table  # (here: the light steps do not load the IK at import)  # lazy: defers numba/scipy
 
     m = D.read("main", data)
-    return {"records": records(data), "models": models(data), "region": region(m), "legs": legs(m), "bins": bins(m),
-            "noise": noise(m, D.read("rep", data)), "load": load(D.read("load", data)), "vision": vision(m), "gauge": gauge(m, data), "anchor": anchor(D.read("anchor", data)),
-            "scan": scan(m), "jumps": jumps_table(D.read("jumps", data)), "pilot": pilot(D.read("pilot", data))}
+    return {
+        "records": records(data),
+        "models": models(data),
+        "region": region(m),
+        "legs": legs(m),
+        "bins": bins(m),
+        "noise": noise(m, D.read("rep", data)),
+        "load": load(D.read("load", data)),
+        "vision": vision(m),
+        "gauge": gauge(m, data),
+        "anchor": anchor(D.read("anchor", data)),
+        "scan": scan(m),
+        "jumps": jumps_table(D.read("jumps", data)),
+        "pilot": pilot(D.read("pilot", data)),
+    }
 
 
 def render(data: Path = DATA) -> str:
@@ -192,11 +242,11 @@ def synced(text: str, blocks: dict[str, str]) -> str:
     while (i := rest.find("\n<!-- geomstudy:")) >= 0:  # (a marker is a line of its own)
         i += 1
         j = rest.index("-->", i)
-        key = rest[i + len("<!-- geomstudy:"):j].strip()
+        key = rest[i + len("<!-- geomstudy:") : j].strip()
         end = rest.index(f"\n<!-- /geomstudy:{key} -->", j) + 1
         if key not in blocks:
             raise KeyError(f"the doc marks {key!r}, which the study does not give")
-        out.append(rest[:j + 3] + "\n" + blocks[key] + "\n")
+        out.append(rest[: j + 3] + "\n" + blocks[key] + "\n")
         rest, seen = rest[end:], seen | {key}
     if missing := set(blocks) - seen:
         raise KeyError(f"the study gives {sorted(missing)}, which the doc does not mark")

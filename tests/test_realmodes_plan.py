@@ -17,8 +17,9 @@ def ready(**kw):
 
 
 def passed_s1(store, scale=0.25):
-    Ladder(store, "real").add(Evidence(stage="S1", mode="balance", machine="real", scale=scale, secs=12.0, ended="done", ok=True,
-                                       checks=[], sig=SIG, at="2026-11-29T00:00:00Z"))
+    Ladder(store, "real").add(
+        Evidence(stage="S1", mode="balance", machine="real", scale=scale, secs=12.0, ended="done", ok=True, checks=[], sig=SIG, at="2026-11-29T00:00:00Z")
+    )
 
 
 def test_a_ready_s1_balance_runs_at_the_first_rung_and_its_plan_says_so(tmp_path):
@@ -60,8 +61,9 @@ def test_s2_needs_s1_passed_and_then_the_next_rung_is_allowed(tmp_path):
     snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
     with pytest.raises(ValueError, match="at most 0.25 for S2"):  # (S2's own first rung: its evidence comes first)
         realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.4})
-    Ladder(lad, "real").add(Evidence(stage="S2", mode="balance", machine="real", scale=0.25, secs=20.0, ended="done", ok=True,
-                                     checks=[], sig=SIG, at="2026-11-29T00:00:00Z"))
+    Ladder(lad, "real").add(
+        Evidence(stage="S2", mode="balance", machine="real", scale=0.25, secs=20.0, ended="done", ok=True, checks=[], sig=SIG, at="2026-11-29T00:00:00Z")
+    )
     snap = ready(camera="live", ladder=Ladder(lad, "real"), stage_max="S2")
     p = realmodes.plan(snap, {"mode": "balance", "secs": 10.0, "scale": 0.4})
     assert p.stage == "S2" and p.scale == pytest.approx(0.4)

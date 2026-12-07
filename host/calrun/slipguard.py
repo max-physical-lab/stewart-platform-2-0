@@ -40,7 +40,9 @@ class SlipGuard:
         self.live, self.k = live, k
         self.streak: dict[int, int] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
-        self.lock = threading.Lock()  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
+        self.lock = (
+            threading.Lock()
+        )  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
 
     def clear_if(self, machine, before) -> bool:
         """The zero check's clear (host/calrun/zerocheck.py run): `machine.zeros_unverified` set to None only while it still is `before`,
@@ -68,5 +70,10 @@ class SlipGuard:
         try:
             zerocheck.mark_unsafe(calreads.store(s), e, why)
         except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
-            jsonlog.event(logging.getLogger(__name__), logging.ERROR, "slip_marker_not_written", f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})")
+            jsonlog.event(
+                logging.getLogger(__name__),
+                logging.ERROR,
+                "slip_marker_not_written",
+                f"slip guard: the file's zeros marker not written ({type(err).__name__}: {err})",
+            )
         return True

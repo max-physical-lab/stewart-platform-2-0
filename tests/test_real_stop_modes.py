@@ -25,7 +25,11 @@ def _setup(monkeypatch, which):
     live.session.require_on = lambda *a, **k: None
     if which == "balance":
         balance_fakes(monkeypatch, live)
-        monkeypatch.setattr(realmodes, "plan", lambda snap, msg: SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0), stage="S1", tier="t", scale=0.25))
+        monkeypatch.setattr(
+            realmodes,
+            "plan",
+            lambda snap, msg: SimpleNamespace(request=SimpleNamespace(mode="balance", record=None, secs=1.0), stage="S1", tier="t", scale=0.25),
+        )
         monkeypatch.setattr(realmodes, "plate_radius_mm", lambda plant: 50.0)
         monkeypatch.setattr(realmodes, "finish", lambda *a, **k: None)  # (no evidence file in a test)
         live.spec = SimpleNamespace(kind="emu")

@@ -5,7 +5,7 @@ G474), and the 800 Hz tick, taking R once a millisecond while the writer runs, m
 
 Platform (the emulator): platform zero (calwrites.platform_zero), landing zero (calwrites.zero_from_truth), vision apply (visionzero),
 platform trim and its save (caltrim.trim), the re-zero (rezero.rezero), the zero check (zerocheck.run).
-Crank (the engine stub, the store write slowed to a disk stall): trim, current, settle (calwrites.settle_trim, the Stop's writer), the skip
+Crank (the engine stub, the store write slowed to a disk stall): trim, current, settle (trimsettle.settle_trim, the Stop's writer), the skip
 path (calwrites.zero_apply with source skip, the write skipapply.apply ends in), the whole-turn fold (rigfold.fold_zero).
 
 Not measured here: the board record (host/calrun/boardrec.py). It writes no calibration state; its R holds are the engine's calls under its
@@ -24,7 +24,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.calrun import calwrites
+from host.calrun import calwrites, trimsettle
 from host.calrun.boardrec import Record
 from host.cranklevel import rigfold
 from host.safety import powerview
@@ -35,7 +35,19 @@ from host.calrun import zerocheck
 from host.calrun.zerocheck import pending
 from tests.calfixtures import cal_file, write_cal_file  # noqa: F401 (cal_file: the fixture the crank writers use)
 from tests.test_calwrites import Machine, engine
-from tests.test_zero_lock_hold import HOLD_MAX_S, TICKS, Measured, Suspensions, FakeVC, make_live, platform_trim, platform_zero, rezero_direct, vision_apply, emu  # noqa: F401 (emu: the fixture)
+from tests.test_zero_lock_hold import (
+    HOLD_MAX_S,
+    TICKS,
+    Measured,
+    Suspensions,
+    FakeVC,
+    make_live,
+    platform_trim,
+    platform_zero,
+    rezero_direct,
+    vision_apply,
+    emu,  # noqa: F401 (emu: the fixture)
+)
 
 CRANK_STALL_S = 0.3  # a disk stall of the store write (as the file lock's p99 under load: host/cal/calstore.py)
 
@@ -186,7 +198,7 @@ def _crank_skip(e):
 def _crank_settle(e):
     """The Stop's settle as the Stop runs it (powerverb._stop_state): staged under the engine's lock, then saved after it is released (#254)."""
     with e.lock:
-        pend = calwrites.settle_trim(e)
+        pend = trimsettle.settle_trim(e)
     if pend:
         pend.save()
     return bool(pend)
@@ -255,7 +267,7 @@ def test_stop_verb_holds_r_for_its_o1_part(tmp_path, monkeypatch, verb, stall):
     """A Stop's state is O(1) under R; the G474 stop (its reply wait) and every event-log line run after R is released (#267). A trim ramp is
     under way, so the Stop also settles a zero: its store write and its log are outside R too (#254)."""
     e = _crank(tmp_path, monkeypatch, "on")
-    e.settle = calwrites.settle_trim  # (the hub's injection, realbuild)
+    e.settle = trimsettle.settle_trim  # (the hub's injection, realbuild)
     calwrites.trim(e, 0, 2.0)  # a trim ramp under way, half way: the command has moved off the reading the trim started from
     with e.lock:
         e.tick(e.clock.now(), e.m.status())  # the ramp's first tick starts its clock
@@ -448,7 +460,18 @@ def test_board_record_end_holds_r_for_its_o1_part(tmp_path, monkeypatch, case, s
 
     def run():
         rec = Record(
-            name="board", eng=e, lock=e.lock, camd=lambda path: {"ok": True}, th_pose0=th0, blocks=[], poses=0, scale=0.5, calib_rev=None, rig_sha=None, dir=tmp_path / "board" / "board", epoch=0
+            name="board",
+            eng=e,
+            lock=e.lock,
+            camd=lambda path: {"ok": True},
+            th_pose0=th0,
+            blocks=[],
+            poses=0,
+            scale=0.5,
+            calib_rev=None,
+            rig_sha=None,
+            dir=tmp_path / "board" / "board",
+            epoch=0,
         )
         rec.run()
         assert e.tails is not None and e.tails.wait(10), "the record's I/O never ran"

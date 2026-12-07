@@ -77,7 +77,9 @@ def hits() -> list[tuple[str, int, str]]:
 
 def test_no_plan_ids_in_comments_or_messages() -> None:
     found = hits()
-    assert not found, "plan ids in comments or strings (say what the code does; a commit sha for history): " + "; ".join(f"{f}:{n} {tok}" for f, n, tok in found)
+    assert not found, "plan ids in comments or strings (say what the code does; a commit sha for history): " + "; ".join(
+        f"{f}:{n} {tok}" for f, n, tok in found
+    )
 
 
 def _seen() -> set[tuple[str, str]]:

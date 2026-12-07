@@ -14,9 +14,15 @@ from host.tools import preflight
 from core import paths
 from source import assetsfresh, provenance
 
-FLAT_CALIBRATION = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "turns": [0, -1, -1, -1, 0, -1],
-                    "zero": [0.01, -0.02, 0.0, 0.0, 0.0, 0.0], "current_ma": [3000] * 6,
-                    "meta": {"measured": False, "note": "a flat file: the gate reads only its loadable shape and geometry stamp"}}
+FLAT_CALIBRATION = {
+    "version": 1,
+    "legmap": [1, 2, 3, 4, 5, 6],
+    "sign": [1] * 6,
+    "turns": [0, -1, -1, -1, 0, -1],
+    "zero": [0.01, -0.02, 0.0, 0.0, 0.0, 0.0],
+    "current_ma": [3000] * 6,
+    "meta": {"measured": False, "note": "a flat file: the gate reads only its loadable shape and geometry stamp"},
+}
 
 
 @pytest.fixture(autouse=True)
@@ -26,6 +32,7 @@ def state(monkeypatch, tmp_path):
 
     def no_port(*a, **k):
         raise AssertionError("the check opened a serial port")
+
     monkeypatch.setattr(linkio.SerialTransport, "__init__", no_port)
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(assetsfresh, "stale", lambda xml=None: None)  # the push gate's checks are the build's: these tests judge the rest
@@ -95,8 +102,9 @@ def test_check_reports_an_unwritable_state_dir(monkeypatch, tmp_path):
 
 def test_cli_exit_status(state):
     """The command line: real with no calibration exits 1 and prints the JSON (no port: /dev/null is never opened)."""
-    out = subprocess.run([sys.executable, "-m", "host.server", "--check", "--machine", "real:/dev/null"], cwd=paths.ROOT,
-                         capture_output=True, text=True, timeout=120)
+    out = subprocess.run(
+        [sys.executable, "-m", "host.server", "--check", "--machine", "real:/dev/null"], cwd=paths.ROOT, capture_output=True, text=True, timeout=120
+    )
     assert out.returncode == 1, out.stderr[-800:]
     r = json.loads(out.stdout)
     assert not r["ok"] and any("no calibration" in p for p in r["problems"])

@@ -102,7 +102,11 @@ def extreme(sp, kind: str, index: int, sign: int, seed=None) -> dict:
         "path": [list(map(float, q)) for q in certified],
         "stop": c["stop"] or mesh["stop"],
         "ms": 1e3 * (time.perf_counter() - t),
-        "passes": {"kinematic": None if kin["value"] is None else sign * kin["value"], "mesh": None if mesh["value"] is None else sign * mesh["value"], "certified": sign * value},
+        "passes": {
+            "kinematic": None if kin["value"] is None else sign * kin["value"],
+            "mesh": None if mesh["value"] is None else sign * mesh["value"],
+            "certified": sign * value,
+        },
     }
 
 
@@ -110,7 +114,10 @@ def _explore(n: int, seed: int) -> dict:
     """A random tree's best node per objective, with its path from zero."""
     t = time.perf_counter()
     e = explore(_space, n, seed)
-    nodes = [{"pose": e["nodes"][k]["pose"].tolist(), "crankDeg": e["nodes"][k]["crankDeg"].tolist(), "path": [q.tolist() for q in path_to(e["nodes"], k)]} for k in e["best"]]
+    nodes = [
+        {"pose": e["nodes"][k]["pose"].tolist(), "crankDeg": e["nodes"][k]["crankDeg"].tolist(), "path": [q.tolist() for q in path_to(e["nodes"], k)]}
+        for k in e["best"]
+    ]
     return {"nodes": nodes, "ms": 1e3 * (time.perf_counter() - t)}
 
 
@@ -171,7 +178,13 @@ def unchanged(out: Path = ASSETS / "motion_space.json") -> bool:
         return False
 
 
-def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", tasks_out: str | Path | None = None, explorers: int | None = None, explore_n: int | None = None) -> dict:
+def motion_space(
+    workers: int,
+    out: str | Path = ASSETS / "motion_space.json",
+    tasks_out: str | Path | None = None,
+    explorers: int | None = None,
+    explore_n: int | None = None,
+) -> dict:
     """-> the motion_space JSON doc; tasks_out: every task's result with its
     certified path (space/audit.py puts them to the oracle; default
     <state>/space_tasks.json, or <out>.tasks JSON beside another out).
@@ -207,7 +220,9 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
             bases.append(r)
             print(
                 f"home z0 {z:>5}",
-                f"unreachable: {stop_text(r['stop'])}" if "stop" in r else f"cone {r['cone']:.2f}° (φ {r['worst']['phi']}°: {stop_text(r['worst']['stop'])}), area {r['area']:.0f} deg²",
+                f"unreachable: {stop_text(r['stop'])}"
+                if "stop" in r
+                else f"cone {r['cone']:.2f}° (φ {r['worst']['phi']}°: {stop_text(r['worst']['stop'])}), area {r['area']:.0f} deg²",
                 f"{r['ms'] / 1000:.1f} s",
                 flush=True,
             )
@@ -220,7 +235,10 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
             except Exception as e:
                 raise RuntimeError(f"motion space task {_label(*task)}: {e}") from e
             results.append(r)
-            print(f"{_label(*task):<10} {r['value']:9.3f} (kinematic {r['passes']['kinematic']:.3f}, scan {r['passes']['mesh']:.3f}) {stop_text(r['stop'])} {r['ms'] / 1000:.1f} s", flush=True)
+            print(
+                f"{_label(*task):<10} {r['value']:9.3f} (kinematic {r['passes']['kinematic']:.3f}, scan {r['passes']['mesh']:.3f}) {stop_text(r['stop'])} {r['ms'] / 1000:.1f} s",
+                flush=True,
+            )
         trees = [_result(f, f"explorer {i + 1}") for i, f in enumerate(trees)]
         nodes = [{**x, "label": f"explore {i + 1}.{k}"} for i, t in enumerate(trees) for k, x in enumerate(t["nodes"])]
         print(f"explorers: {len(nodes)} best nodes, {sum(t['ms'] for t in trees) / 1000:.0f} s", flush=True)
@@ -241,7 +259,10 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
         "cone": _f(h["cone"]),
         "area": float(fixed(h["area"], 1)),
         "worst": {"phi": h["worst"]["phi"], "stop": stop_text(h["worst"]["stop"])},
-        "bases": [{"z0": r["z0"], "stop": stop_text(r["stop"])} if "stop" in r else {"z0": r["z0"], "cone": _f(r["cone"]), "area": float(fixed(r["area"], 1))} for r in bases],
+        "bases": [
+            {"z0": r["z0"], "stop": stop_text(r["stop"])} if "stop" in r else {"z0": r["z0"], "cone": _f(r["cone"]), "area": float(fixed(r["area"], 1))}
+            for r in bases
+        ],
     }
     print(f"home z0 {h['z0']} mm: cone {h['cone']:.2f}°, area {h['area']:.0f} deg²")
     extents = []
@@ -281,7 +302,10 @@ def motion_space(workers: int, out: str | Path = ASSETS / "motion_space.json", t
             {
                 "signature": doc["signature"],
                 **head,
-                "tasks": [{**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)), "stop": stop_text(r["stop"])} for r in results],
+                "tasks": [
+                    {**{k: r[k] for k in ("value", "pose", "path", "passes", "ms")}, "task": name(r, lambda o: _label(*o)), "stop": stop_text(r["stop"])}
+                    for r in results
+                ],
             }
         ),
         encoding="utf-8",

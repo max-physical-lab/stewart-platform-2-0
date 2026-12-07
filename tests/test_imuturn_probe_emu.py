@@ -35,8 +35,12 @@ def mislabelled(tmp_path, monkeypatch):
         f = T.vertical(ik, q, axes)
         legs, ks = next(
             (list(lg), k)
-            for lg, k in itertools.chain([((0, 1, 2), (1, 1, -1))], ((lg, k) for lg in itertools.combinations(range(6), 3) for k in itertools.product((-1, 1), repeat=3)))
-            if np.isfinite(T.tilt(ik, T.turned(q, list(lg), k), axes, f)) and len(T.candidates(tab := T.fits(ik, T.turned(q, list(lg), k), list(lg), axes, f))) >= 2 and tab[0][0] <= T.OK_DEG
+            for lg, k in itertools.chain(
+                [((0, 1, 2), (1, 1, -1))], ((lg, k) for lg in itertools.combinations(range(6), 3) for k in itertools.product((-1, 1), repeat=3))
+            )
+            if np.isfinite(T.tilt(ik, T.turned(q, list(lg), k), axes, f))
+            and len(T.candidates(tab := T.fits(ik, T.turned(q, list(lg), k), list(lg), axes, f))) >= 2
+            and tab[0][0] <= T.OK_DEG
         )
         rezero.rezero(s, T.turned(q, legs, ks), legs)  # (the boot's mislabel: the reads a turn off on three legs)
         s.machine.zeros_unverified = None  # (a boot's mislabel is no re-zero: c1204a's zeros were verified, only the turns were off)

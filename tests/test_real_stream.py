@@ -58,7 +58,14 @@ def test_a_rest_pose_the_budget_does_not_hold_is_refused_before_the_machine_is_t
 
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: StreamFilter(Holds(), start))
     wall = SimpleNamespace(mode=None, anchor=lambda *a: pytest.fail("nothing must be anchored"))
-    live = SimpleNamespace(crank=None, session_rec=None, session=session_at(np.zeros(6)), wall=wall, admitted_epoch=lambda: 0, drive=lambda *a, **k: pytest.fail("nothing must be installed"))
+    live = SimpleNamespace(
+        crank=None,
+        session_rec=None,
+        session=session_at(np.zeros(6)),
+        wall=wall,
+        admitted_epoch=lambda: 0,
+        drive=lambda *a, **k: pytest.fail("nothing must be installed"),
+    )
     with pytest.raises(ValueError, match=why):
         streamverb.stream(live, 1, {"type": "stream", "target": [0.0] * 6})
 
@@ -83,8 +90,12 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
     since = np.array([1.0, 0, 30, 0, 0, 0])
     monkeypatch.setattr(streambudget, "stream_filter", lambda rig, rate, start: crank_filter(start))
     seen = {}
-    wall = SimpleNamespace(mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist()))
-    live = SimpleNamespace(crank=None, session_rec=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode))
+    wall = SimpleNamespace(
+        mode=None, anchor=lambda mode, pose: seen.update(anchor=np.asarray(pose).tolist()), stream=lambda t: seen.update(walked=np.asarray(t).tolist())
+    )
+    live = SimpleNamespace(
+        crank=None, session_rec=None, session=session_at(since), wall=wall, admitted_epoch=lambda: 0, drive=lambda page, mode, *a, **k: seen.update(mode=mode)
+    )
     streamverb.stream(live, 1, {"type": "stream", "target": [2.0, 0, 30, 0, 0, 0]})
     assert seen["anchor"] == since.tolist() and seen["walked"] == [2.0, 0, 30, 0, 0, 0]
     assert isinstance(seen["mode"], Stream) and np.allclose(seen["mode"].filter.x, since)

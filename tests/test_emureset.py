@@ -18,7 +18,10 @@ from host.rules.opening import Opening
 def _live(state="on", k=0.5):
     told = []
     live = SimpleNamespace(
-        absent=False, opening=Opening(0.25, "/tmp/x.log", "golf", False, "emu"), throw={"id": 1}, session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k))
+        absent=False,
+        opening=Opening(0.25, "/tmp/x.log", "golf", False, "emu"),
+        throw={"id": 1},
+        session=SimpleNamespace(status=lambda: SimpleNamespace(state=state), clock=SimpleNamespace(k=k)),
     )
     live.demote = lambda why, first=None, cause="no_board": told.append((why, first))
     return live, told

@@ -13,7 +13,7 @@ def mixed_stream(reset: int = 3, ticks: int = 40) -> tuple[bytes, str]:
         app.run(0.005 * k)
     app.rx(0.2, b"LOG!\n")
     raw = app.up_bytes()
-    text = raw[raw.rindex(b"N |reset="):].decode("ascii")  # (the boot note is empty on the emulator)
+    text = raw[raw.rindex(b"N |reset=") :].decode("ascii")  # (the boot note is empty on the emulator)
     return raw, text
 
 

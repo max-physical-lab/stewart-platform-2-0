@@ -35,8 +35,7 @@ class CrankRig:
         return {"M": np.eye(6), "g": np.zeros(6), "h": np.zeros(6)}
 
     def budget(self, rate: float) -> Budget:
-        return Budget(per_torque=1.0, chatter=0.0, a_max=float(np.radians(A_PLAN)), p_max=float("inf"), ratio=1.0,
-                      w_max=float(np.radians(MOVE_PEAK_MAX)))
+        return Budget(per_torque=1.0, chatter=0.0, a_max=float(np.radians(A_PLAN)), p_max=float("inf"), ratio=1.0, w_max=float(np.radians(MOVE_PEAK_MAX)))
 
 
 def to_crank(rig: str, target, *, ik=None, q0=None) -> np.ndarray:

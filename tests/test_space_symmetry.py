@@ -44,6 +44,7 @@ def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):
     """A crank axis 2 mm off its image (a CAD not three-fold): the rotations and mirrors
     that would map it are left out, with why; the identity stays."""
     import copy
+
     rig, said = copy.deepcopy(scene.rig), []
     rig["legs"][2]["joints"][0]["point"][2] += 2.0
     G = symmetries(rig, log=said.append)
@@ -54,6 +55,7 @@ def test_a_symmetry_the_cad_does_not_have_is_left_out_and_said(scene):
 def test_a_crank_axis_turned_off_its_image_is_said(scene):
     """Leg 2's crank axis turned 1° about its point: along no leg's under the symmetries that map it."""
     import copy
+
     rig, said = copy.deepcopy(scene.rig), []
     j = rig["legs"][2]["joints"][0]
     d, c, s = np.array(j["dir"], float), np.cos(np.radians(1)), np.sin(np.radians(1))
@@ -87,12 +89,19 @@ def test_a_crank_turned_the_other_way_has_its_own_sign(scene):
     """Leg 1's crank axis reversed (its q[0] counts the other way): the signs are per
     leg, sign(Q·dir_j · dir_i) · det Q, and the images still are the IK's."""
     import copy
+
     rig = copy.deepcopy(scene.rig)
     rig["legs"][1]["joints"][0]["dir"] = [-x for x in rig["legs"][1]["joints"][0]["dir"]]
     G = symmetries(rig)
     # flipped wherever leg 1 maps or is mapped onto another (120°: 1→3, 5→1), against the CAD's
-    assert [g.crank for g in G] == [(1, 1, 1, 1, 1, 1), (1, -1, 1, 1, 1, -1), (1, -1, 1, -1, 1, 1),
-                                    (1, 1, -1, -1, -1, -1), (-1, 1, 1, -1, -1, -1), (-1, 1, -1, -1, 1, -1)]
+    assert [g.crank for g in G] == [
+        (1, 1, 1, 1, 1, 1),
+        (1, -1, 1, 1, 1, -1),
+        (1, -1, 1, -1, 1, 1),
+        (1, 1, -1, -1, -1, -1),
+        (-1, 1, 1, -1, -1, -1),
+        (-1, 1, -1, -1, 1, -1),
+    ]
     _images_match_the_ik(rig)
 
 
@@ -139,9 +148,9 @@ def test_reseed_climbs_an_objective_again_from_an_image_that_beats_it(scene):
     """A result for +x seeds −x through the mirror (x → −x); nothing beats either after; the
     replaced result stays among the returned (its pose is certified)."""
     from space.reseed import EPS, reseed
+
     G, zero = symmetries(scene.rig), [0.0] * 6
-    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6,
-                      "path": [zero, [x, 0, 20, 0, 0, 0]]}
+    r = lambda o, x: {"objective": o, "pose": [x, 0, 20, 0, 0, 0], "crankDeg": [0.0] * 6, "path": [zero, [x, 0, 20, 0, 0, 0]]}
     plus, minus = r(("axis", 0, 1), 10.0), r(("axis", 0, -1), -10.0 + EPS + 1)
     calls = []
 
@@ -160,6 +169,7 @@ def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
     """ce37fe91^:tests/reseed.test.mjs's first case: a seed is climbed on from where its walk ends, not
     returned as it is (the −y seed ends at −20; the climb goes past the clamps' wall)."""
     from space.pipeline import extreme
+
     seed = [[0.0] * 6, [0, -20, 0, 0, 0, 0]]
     r = extreme(machine, "axis", 1, -1, seed)
     assert r["pose"][1] < -100, r["pose"]
@@ -169,18 +179,17 @@ def test_a_seed_whose_walk_ends_clean_is_climbed_on(machine):
 def test_reseed_returns_what_it_replaced_and_every_seeded_result(scene):
     """ce37fe91^:tests/reseed.test.mjs's second case."""
     from space.reseed import reseed
+
     zero = [0.0] * 6
     at = lambda pose: {"pose": pose, "crankDeg": [0.0] * 6, "path": [zero, pose], "stop": None}
-    minus_y, plus_x = {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])}, \
-        {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])}
+    minus_y, plus_x = {"objective": ("axis", 1, -1), **at([0, -10, 0, 0, 0, 0])}, {"objective": ("axis", 0, 1), **at([50, 0, 0, 0, 0, 0])}
     calls = []
 
     def run(jobs):
         calls.extend(jobs)
         return [{**at([0, -60, 0, 0, 0, 0]), "value": -60, "ms": 0.0} for _ in jobs]
 
-    out = reseed([minus_y, plus_x], [], symmetries(scene.rig), run, lambda o: str(o), log=lambda *_: None,
-                 seeds=1, rounds=1)
+    out = reseed([minus_y, plus_x], [], symmetries(scene.rig), run, lambda o: str(o), log=lambda *_: None, seeds=1, rounds=1)
     assert any(o == ("axis", 1, -1) for o, _ in calls)  # +x's images reach farther for −y than −10
     assert any(r is minus_y for r in out) and any(r is plus_x for r in out)
     assert any(r["pose"][1] == -60 for r in out) and len(out) >= 3

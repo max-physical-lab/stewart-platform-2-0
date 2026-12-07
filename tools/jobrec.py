@@ -248,7 +248,9 @@ def resume(pipelines: dict, dry: bool) -> int:
             _say(rec, f"would resume {how} as {rid}")
             continue
         proc = spawn(argv, cwd, name)
-        stages = [dict(s) for s in rec["stages"][: k - 1]] + [{"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k]
+        stages = [dict(s) for s in rec["stages"][: k - 1]] + [
+            {"n": i + 1, "cmd": s["cmd"], "log": s["log"], "state": "pending"} for i, s in enumerate(rec["stages"]) if i + 1 >= k
+        ]
         prefix = rec["argv"][: len(rec["argv"]) - len(tail(name))]  # the lane wrapper the run had, if any
         start(name, rec["sha"], cwd, Path(rec["status"]), prefix, rec["lane"], stages, k, rid=rid, resume_of=rec["id"], state="queued", pid=proc.pid)
         rec.update(state="resumed", resumed_by=rid)

@@ -229,7 +229,9 @@ def deploy_runs(log: Path) -> list[dict]:
 def deploy_lines(svc: str, assets: bool, log: Path | None = None) -> list[str]:
     """The deploy's time from the deploys that went live with the same service on this Mac; with --assets also the build."""
     log = log or Path(os.environ.get("SP2_STATE_DIR") or Path.home() / "sp2-state") / "deploy.log"
-    walls = [d["t1"] - d["t0"] for d in deploy_runs(log) if d.get("svc") == svc and d.get("end") == "live" and "building" not in d["phases"] and "t1" in d][-SAMPLES:]
+    walls = [d["t1"] - d["t0"] for d in deploy_runs(log) if d.get("svc") == svc and d.get("end") == "live" and "building" not in d["phases"] and "t1" in d][
+        -SAMPLES:
+    ]
     out = (
         [f"deploy[{svc}] est. ~{fmt(statistics.median(walls))} (p90 {fmt(p90(walls))}, {len(walls)} deploys on {hist.machine()})"]
         if walls

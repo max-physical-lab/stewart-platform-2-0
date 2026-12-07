@@ -35,7 +35,9 @@ def ps_of(tmp: Path) -> dict:
 def test_the_probe_counts_slots_reads_memory_and_lists_the_lane_jobs(tmp_path):
     go = tmp_path / "go"
     e = env(tmp_path) | ps_of(tmp_path) | {"SP2_OSCAR_UNCAPPED": "1"}  # the slots are 2·(RAM−4) here, not the laptop's cap (total() says so too)
-    job = subprocess.Popen(["sh", str(LANE), "2", "sh", "-c", f"touch {tmp_path}/up; while [ ! -e {go} ]; do sleep 0.05; done"], env=e, stderr=subprocess.DEVNULL)
+    job = subprocess.Popen(
+        ["sh", str(LANE), "2", "sh", "-c", f"touch {tmp_path}/up; while [ ! -e {go} ]; do sleep 0.05; done"], env=e, stderr=subprocess.DEVNULL
+    )
     path_appears(tmp_path / "up", 20)
     try:
         out = subprocess.run(["sh", str(WHERE), "--probe"], env=e, capture_output=True, text=True, check=True).stdout.splitlines()

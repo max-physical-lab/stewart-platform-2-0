@@ -12,8 +12,18 @@ from functools import partial
 from host.cal.bringup_steps import STEPS
 
 # the analyser module (ident/<module>.py) that records and analyses each step: ident's concern, kept out of the host's step list
-MODULE = {"can": "step_can", "h5": "step_can", "legmap": "step_homing", "homing": "step_homing", "level": "step_level",
-          "level-final": "step_level", "servo": "step_drive", "latency": "step_drive", "camera": "step_camera", "validate": "step_validate"}
+MODULE = {
+    "can": "step_can",
+    "h5": "step_can",
+    "legmap": "step_homing",
+    "homing": "step_homing",
+    "level": "step_level",
+    "level-final": "step_level",
+    "servo": "step_drive",
+    "latency": "step_drive",
+    "camera": "step_camera",
+    "validate": "step_validate",
+}
 
 
 def hooks(step: str):

@@ -26,8 +26,10 @@ def current_platform():
     """(rig dict, stewart XML path) of the current geometry; pytest.fail if unset or not a consistent pair."""
     root = os.environ.get("SP2_CURRENT_ASSETS")
     if not root:
-        pytest.fail("SP2_CURRENT_ASSETS is unset: the platform tests need the current geometry (felix's web/assets: rig.json, stewart.xml, "
-                    "meshes/). A skip would read as a pass; this fails on purpose.")
+        pytest.fail(
+            "SP2_CURRENT_ASSETS is unset: the platform tests need the current geometry (felix's web/assets: rig.json, stewart.xml, "
+            "meshes/). A skip would read as a pass; this fails on purpose."
+        )
     rig_p, xml_p = Path(root) / "rig.json", Path(root) / "stewart.xml"
     if not (rig_p.exists() and xml_p.exists()):
         pytest.fail(f"SP2_CURRENT_ASSETS={root}: rig.json and stewart.xml must both be there")
@@ -43,6 +45,7 @@ def current_platform():
         r, _ = dyn._loops()
         resid = float(np.abs(r.reshape(6, 6)[:, :3]).max() * 1e3)
         if resid > LOOP_TOL_MM:
-            pytest.fail(f"SP2_CURRENT_ASSETS={root}: loop residual {resid:.3f} mm at {list(pose)} (tol {LOOP_TOL_MM} mm): the rig and "
-                        "stewart.xml are not one build")
+            pytest.fail(
+                f"SP2_CURRENT_ASSETS={root}: loop residual {resid:.3f} mm at {list(pose)} (tol {LOOP_TOL_MM} mm): the rig and stewart.xml are not one build"
+            )
     return rig, xml_p

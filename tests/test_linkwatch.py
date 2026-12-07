@@ -160,7 +160,7 @@ def test_pinned_segments_survive_the_rotation_that_deletes_the_raw_names(tmp_pat
     log.close()
     assert [p.name for p in segments(tmp_path / "link.jsonl.raw")] != [n.replace(".pin1.", ".raw.") for n in names]  # the raw names are gone
     pinned = [d for _, _, d in read_raw(tmp_path / "link.jsonl.pin1")]
-    assert pinned[:len(before)] == before and len(before) >= 4  # (the segment being written at the pin has grown: its link is the same file)
+    assert pinned[: len(before)] == before and len(before) >= 4  # (the segment being written at the pin has grown: its link is the same file)
 
 
 def test_only_the_newest_pin_sets_are_kept(tmp_path):

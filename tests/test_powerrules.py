@@ -72,7 +72,11 @@ def test_messages_keep_the_substrings_the_old_tests_match():
     with pytest.raises(ValueError, match="not while") as e:
         R.check("release", v(state="off"), Ctx("real"))
     assert e.value.code == "state_not_allowed"  # pyright: ignore[reportAttributeAccessIssue]  (Refused carries it)
-    assert set(R.WORDS) >= {c for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS for w in (v(state="off"), v(crank_speed=1.0), GOOD)) if c != "ok"}
+    assert set(R.WORDS) >= {
+        c
+        for c in (code(a, w, k, leg=0) for a in ("enable", "release", "clear", "reboot") for k in KINDS for w in (v(state="off"), v(crank_speed=1.0), GOOD))
+        if c != "ok"
+    }
 
 
 def test_reboot_legs_follow_the_c_rule():

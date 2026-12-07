@@ -28,7 +28,9 @@ class Judge:
 
     def call(self, name, store, still, geom=None):
         self.calls += 1
-        return SimpleNamespace(result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": still["q"], "mono": still["mono"]})
+        return SimpleNamespace(
+            result=lambda: {"e_deg": list(self.e), "rms_px": self.rms_px, "corners": len(still["ids"]), "bad": [], "q_rad": still["q"], "mono": still["mono"]}
+        )
 
     def close(self):
         pass
@@ -320,7 +322,10 @@ def test_live_off_still_guards_a_slipped_leg_holds_turns_follow_off_and_logs_onl
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     held: list = []
-    live = SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None), hold=held.append)
+    live = SimpleNamespace(
+        session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None),
+        hold=held.append,
+    )
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.follow.on = True
     vc.start()
@@ -341,7 +346,10 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
     monkeypatch.setattr(visioncal, "VisionStream", FakeStream)
     monkeypatch.setattr(FakeStream, "E", (0.1, 0.0, 36.0, 0.2, 0.0, 0.0))
     held: list = []
-    live = SimpleNamespace(session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None), hold=held.append)
+    live = SimpleNamespace(
+        session=SimpleNamespace(applied=SimpleNamespace(geom=None), machine=SimpleNamespace(zeros_unverified=None), calib_path=str(store), geom=None),
+        hold=held.append,
+    )
     vc = VisionCal(live, {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
     vc.set_live(True)
     until(lambda: held)

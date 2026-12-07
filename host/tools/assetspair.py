@@ -41,7 +41,7 @@ def pair_gap(assets: Path) -> float:
     d.qpos[dyn.crank_adr] = q
     quat = np.zeros(4)
     mujoco.mju_mat2Quat(quat, pose_rotation(*pose[3:]).ravel())
-    d.qpos[dyn.plate_q:dyn.plate_q + 7] = [*(dyn.center + pose[:3] * 1e-3), *quat]
+    d.qpos[dyn.plate_q : dyn.plate_q + 7] = [*(dyn.center + pose[:3] * 1e-3), *quat]
     d.qpos[dyn.passive_adr] = dyn.home
     r, _ = dyn._loops()  # the model's own loop residual (host/rules/dynamics.py _loops), read here, not closed
     return float(np.linalg.norm(r.reshape(-1, 6)[:, :3], axis=1).max() * 1e3)
@@ -54,8 +54,10 @@ def pair_fault(assets: Path) -> str | None:
     except Exception as e:  # noqa: BLE001 a pair that does not load as one model is not a pair
         return f"rig.json and stewart.xml do not load as one model ({type(e).__name__}: {e}); run `npm run build`"
     if gap > TOL_MM:
-        return (f"rig.json and stewart.xml are a mixed pair: at the zero pose a mount misses its socket by {gap:.3f} mm "
-                f"(tolerance {TOL_MM} mm); run `npm run build`")
+        return (
+            f"rig.json and stewart.xml are a mixed pair: at the zero pose a mount misses its socket by {gap:.3f} mm "
+            f"(tolerance {TOL_MM} mm); run `npm run build`"
+        )
     return None
 
 

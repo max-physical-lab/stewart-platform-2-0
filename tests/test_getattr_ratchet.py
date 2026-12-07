@@ -32,8 +32,11 @@ def _counts() -> dict[str, int]:
             if {".venv", "node_modules", "tests"} & set(p.parts):
                 continue
             tree = ast.parse(p.read_text(encoding="utf-8"), rel)
-            n = sum(1 for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-                    and node.func.id == "getattr" and len(node.args) == 3)
+            n = sum(
+                1
+                for node in ast.walk(tree)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr" and len(node.args) == 3
+            )
             if n:
                 out[rel] = n
     return out

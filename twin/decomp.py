@@ -43,8 +43,7 @@ def _key(pts: np.ndarray, faces: np.ndarray, max_pieces: int) -> str:
 def _run(job) -> list[np.ndarray]:
     """One decomposition (a pool worker: top level, picklable)."""
     pts, faces, max_pieces = job
-    parts = coacd.run_coacd(coacd.Mesh(np.asarray(pts, float), np.asarray(faces, int)), threshold=THRESHOLD,
-                            max_convex_hull=max_pieces, seed=SEED)
+    parts = coacd.run_coacd(coacd.Mesh(np.asarray(pts, float), np.asarray(faces, int)), threshold=THRESHOLD, max_convex_hull=max_pieces, seed=SEED)
     return [np.asarray(v, float) for v, _ in parts]
 
 

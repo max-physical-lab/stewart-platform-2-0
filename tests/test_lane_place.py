@@ -72,8 +72,11 @@ def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(
     (call,) = b.ssh_calls()  # asked once, with this checkout's lane files
     assert FELIX in call and "--room -m 0.5 2" in call
     listing = subprocess.run(["tar", "-tf", str(tmp_path / "ssh-stdin.tar")], capture_output=True, text=True).stdout.split()
-    shared = [f"tools/{line.strip()}" for line in (ROOT / "tools" / "lane-files").read_text().splitlines()  # tools/lane-files (#134)
-              if line.strip() and not line.startswith("#")]
+    shared = [
+        f"tools/{line.strip()}"
+        for line in (ROOT / "tools" / "lane-files").read_text().splitlines()  # tools/lane-files (#134)
+        if line.strip() and not line.startswith("#")
+    ]
     assert sorted(listing) == sorted(shared) and "tools/lane-lib.sh" in listing, listing
 
 
@@ -164,9 +167,14 @@ def test_pinned_jobs_never_leave(tmp_path):
     b = Box(tmp_path, me="felix")
     b.full()
     b.set_remote(1, 0)
-    for extra, args in (({"SP2_LOCAL": "1"}, ("true",)), ({}, ("uv", "run", "python", "-m", "host.server")),
-                        ({}, ("uv", "run", "pytest", "-m", "timing", "tests/x.py")), ({}, ("npm", "test")), ({"SP2_PLAT_MACHINE": "unknown"}, ("true",)),
-                        ({"SP2_PLACE": "local"}, ("true",))):
+    for extra, args in (
+        ({"SP2_LOCAL": "1"}, ("true",)),
+        ({}, ("uv", "run", "python", "-m", "host.server")),
+        ({}, ("uv", "run", "pytest", "-m", "timing", "tests/x.py")),
+        ({}, ("npm", "test")),
+        ({"SP2_PLAT_MACHINE": "unknown"}, ("true",)),
+        ({"SP2_PLACE": "local"}, ("true",)),
+    ):
         assert place(b.run("--dry", "-m", "0.5", "2", *args, **extra)) == "here", (extra, args)
     assert place(b.run("--dry", "-m", "0.5", "2", "uv", "run", "pytest", "-q", "tests/x.py")) == "oscar"  # a named file, not marked timing: movable
     assert len(b.ssh_calls()) == 1
@@ -207,11 +215,14 @@ def test_a_forced_place_skips_the_reading(tmp_path):
 
 def felix_run(b: Box, *args: str, **extra: str) -> subprocess.CompletedProcess[str]:
     """The real tools/felix-run.sh in the Box's checkout against a fake ssh that grants the lock and refuses the fetch (nothing is started)."""
-    b.write(b.t / "bin" / "ssh", f"""
+    b.write(
+        b.t / "bin" / "ssh",
+        f"""
 printf "@@ %s\\n" "$*" >> {b.t}/ssh-calls
 case "$*" in *lockf*) echo held; cat >/dev/null ;; *"git fetch"*|*"worktree add"*) exit 1 ;; esac
 exit 0
-""")
+""",
+    )
     return subprocess.run(["sh", str(ROOT / "tools" / "felix-run.sh"), *args], cwd=b.repo, env=b.env | extra, capture_output=True, text=True, timeout=60)
 
 
@@ -230,13 +241,19 @@ def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
     r = felix_run(b, "2", "HEAD", "true", SP2_RUN_STARTED=str(marker))
     assert r.returncode == 69 and not marker.exists()  # failed before the job: tools/run.sh runs it here
     calls = sshes(b)
-    assert calls and all(FELIX in c for c in calls) and any("origin +refs/heads/main:refs/remotes/origin/main" in c for c in calls) \
-        and not any("FETCH_HEAD" in c for c in calls)  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD
+    assert (
+        calls
+        and all(FELIX in c for c in calls)
+        and any("origin +refs/heads/main:refs/remotes/origin/main" in c for c in calls)
+        and not any("FETCH_HEAD" in c for c in calls)
+    )  # felix: its main is fast-forwarded from origin by name, never FETCH_HEAD
     (tmp_path / "ssh-calls").unlink()
     r = felix_run(b, "2", "HEAD", "true", SP2_REMOTE="oscar", SP2_RUN_STARTED=str(marker))
     calls = sshes(b)
     assert r.returncode == 69 and calls and all(OSCAR in c for c in calls), calls
-    assert not any("refs/heads/main" in c for c in calls) and any("fetch -q --no-write-fetch-head origin" in c for c in calls)  # oscar's main is a person's: never touched
+    assert not any("refs/heads/main" in c for c in calls) and any(
+        "fetch -q --no-write-fetch-head origin" in c for c in calls
+    )  # oscar's main is a person's: never touched
     assert felix_run(b, "2", "HEAD", "true", SP2_REMOTE="nowhere").returncode == 2
 
 
@@ -263,6 +280,7 @@ def test_a_dirty_tree_is_shipped_as_a_snapshot_commit_and_the_ref_is_removed(tmp
     assert ref != out("rev-parse", "HEAD").strip()
     assert out("show", f"{ref}:wip.py") == "x = 1\n"
     assert out("for-each-ref", "refs/sp2") == ""  # deleted with the run
+
 
 def test_stale_assets_here_and_a_fresh_copy_on_felix_are_pulled_and_the_job_goes_to_felix(tmp_path):
     b = Box(tmp_path)

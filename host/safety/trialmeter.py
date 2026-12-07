@@ -87,10 +87,19 @@ class Meter:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
         seen_frac = self.seen / self.after if self.after else 0.0
         worst = math.inf if self.bad else self.dev
-        return {"ended": ended, "tier": self.trial.tier, "secs": self.trial.secs, "dev_mm": worst,
-                "roll_deg": math.inf if self.bad else self.roll, "pitch_deg": math.inf if self.bad else self.pitch,
-                "overrun": overrun, "lost": self.lost, "seen_frac": seen_frac, "lost_resets": self.lost_resets,
-                "est_margin_mm": self.est_margin if self.est_any else -math.inf}
+        return {
+            "ended": ended,
+            "tier": self.trial.tier,
+            "secs": self.trial.secs,
+            "dev_mm": worst,
+            "roll_deg": math.inf if self.bad else self.roll,
+            "pitch_deg": math.inf if self.bad else self.pitch,
+            "overrun": overrun,
+            "lost": self.lost,
+            "seen_frac": seen_frac,
+            "lost_resets": self.lost_resets,
+            "est_margin_mm": self.est_margin if self.est_any else -math.inf,
+        }
 
 
 def verdict(stage: str, summary: Summary) -> tuple[bool, list[Check]]:
@@ -99,12 +108,33 @@ def verdict(stage: str, summary: Summary) -> tuple[bool, list[Check]]:
     return all(c.ok for c in checks), checks
 
 
-def judge(trial: Trial, summary: Summary, *, machine: str, sig: str, run: str | None = None, rig_sha: str | None = None,
-          git: str | None = None, at: datetime | None = None) -> Evidence:
+def judge(
+    trial: Trial,
+    summary: Summary,
+    *,
+    machine: str,
+    sig: str,
+    run: str | None = None,
+    rig_sha: str | None = None,
+    git: str | None = None,
+    at: datetime | None = None,
+) -> Evidence:
     """The evidence of a finished trial: what the ladder keeps (host/safety/ladder.py Ladder.add), passed or not."""
     ok, checks = verdict(trial.stage, summary)
     when = (at or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     entries: list[CheckEntry] = [{"name": c.name, "value": c.value, "limit": c.limit, "ok": c.ok} for c in checks]
-    return Evidence(stage=trial.stage, mode=trial.mode, machine=machine, scale=trial.scale, secs=trial.secs,
-                    ended=summary["ended"], ok=ok and summary["ended"] == "done",
-                    checks=entries, sig=sig, at=when, run=run, rig_sha=rig_sha, git=git)
+    return Evidence(
+        stage=trial.stage,
+        mode=trial.mode,
+        machine=machine,
+        scale=trial.scale,
+        secs=trial.secs,
+        ended=summary["ended"],
+        ok=ok and summary["ended"] == "done",
+        checks=entries,
+        sig=sig,
+        at=when,
+        run=run,
+        rig_sha=rig_sha,
+        git=git,
+    )

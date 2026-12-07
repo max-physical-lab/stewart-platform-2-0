@@ -37,7 +37,7 @@ def equilibrium(t, cmd, est_pos, est_vel, start: float = START, window: float = 
     p, v = np.asarray(est_pos)[w], np.asarray(est_vel)[w]
     if not (np.isfinite(p).all() and np.isfinite(v).all()):
         return None
-    if np.sqrt((v ** 2).sum(1).mean()) > SPEED or np.hypot(*(p - p.mean(0)).T).max() > RADIUS:
+    if np.sqrt((v**2).sum(1).mean()) > SPEED or np.hypot(*(p - p.mean(0)).T).max() > RADIUS:
         return None
     means = np.array([b.mean(0) for b in np.array_split(cmd[w], BLOCKS)])
     se = means[:, 3:5].std(0, ddof=1) / np.sqrt(BLOCKS)

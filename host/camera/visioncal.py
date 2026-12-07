@@ -69,7 +69,11 @@ class VisionCal:
         self.follow = VisionTrim(live)  # Follow: Live's trusted rows corrected into the legs' zeros as they come (host/camera/visiontrim.py)
         self._asked = threading.Event()
         self._stop = threading.Event()
-        self._rig, self._worker, self._own_worker = rig, worker, worker is None  # the judge child: one for Measure and Live (injected by realbuild, else its own), warmed by start()
+        self._rig, self._worker, self._own_worker = (
+            rig,
+            worker,
+            worker is None,
+        )  # the judge child: one for Measure and Live (injected by realbuild, else its own), warmed by start()
         self._thread = threading.Thread(target=self._run, name="real-vision", daemon=True)
 
     def start(self) -> None:
@@ -245,7 +249,12 @@ class VisionCal:
             "result": self.result,
             "follow": self.follow.snapshot(),
             "slip": self.slip.tripped,
-            "tau": {"s": self.tau[0], "sd_s": None if math.isnan(self.tau[1]) else self.tau[1], "lag": None if self.lag is None else self.lag.as_dict(), "store_error": self.tau_error},
+            "tau": {
+                "s": self.tau[0],
+                "sd_s": None if math.isnan(self.tau[1]) else self.tau[1],
+                "lag": None if self.lag is None else self.lag.as_dict(),
+                "store_error": self.tau_error,
+            },
             "stream": None if (st := self.stream) is None else {"error": st.error or st.reads.error, "counts": dict(st.counts)},
         }
 
@@ -325,7 +334,14 @@ def _store_tau(store_path: str, lag) -> str | None:
     """A measured τ into the store's `camera` section (its own actor: nothing else changes); -> None, or why the store refused it."""
 
     def fn(doc: dict) -> None:
-        doc["camera"] = {"tau_s": float(lag.tau), "tau_sd_s": float(lag.sd), "at": time.time(), "rows": int(lag.n), "rms_rad": float(lag.rms_rad), "excitation_rad_s": float(lag.excitation)}
+        doc["camera"] = {
+            "tau_s": float(lag.tau),
+            "tau_sd_s": float(lag.sd),
+            "at": time.time(),
+            "rows": int(lag.n),
+            "rms_rad": float(lag.rms_rad),
+            "excitation_rad_s": float(lag.excitation),
+        }
 
     try:
         CalStore(Path(store_path)).update("vision:tau", f"τ {lag.tau * 1e3:.1f} ± {lag.sd * 1e3:.1f} ms from {lag.n} rows", fn)

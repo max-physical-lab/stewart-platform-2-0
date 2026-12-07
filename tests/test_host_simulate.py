@@ -41,6 +41,7 @@ def test_the_route_lists_the_scripts_and_refuses_an_unknown_one():
             for body in ({"scenario": "dance"}, {}):
                 r = await c.post("/api/simulate", json=body)
                 assert r.status == 400 and "error" in await r.json()
+
     asyncio.run(go())
 
 

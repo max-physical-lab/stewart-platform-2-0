@@ -31,8 +31,7 @@ def live_jobs() -> list[dict]:
 def register(name: str, ident: str, out: Path, root: Path, prov: dict) -> Path:
     REG.mkdir(parents=True, exist_ok=True)
     f = REG / f"{os.getpid()}.json"
-    f.write_text(json.dumps({"pid": os.getpid(), "name": name, "cmd": ident, "cwd": str(root), "status": str(out / "status.json"),
-                             "started": _now(), **prov}))
+    f.write_text(json.dumps({"pid": os.getpid(), "name": name, "cmd": ident, "cwd": str(root), "status": str(out / "status.json"), "started": _now(), **prov}))
     return f
 
 

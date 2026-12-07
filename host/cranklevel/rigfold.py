@@ -113,5 +113,16 @@ def snapshot(eng: Engine, st, r) -> dict:
         "loop_window": eng.runner.period.window(),
         "cfg_ok": bool(msg is not None and m.holds(msg.cfg)),
         "theta": [round(float(x), 2) for x in eng.theta(r)],
-        "run": None if run is None else {"n": run.n, "phase": run.phase, "prog": run.prog, "dur": run.dur, "to": np.asarray(run.start.to).tolist(), "why": run.why, "file": run.file, "stat": run.stat},
+        "run": None
+        if run is None
+        else {
+            "n": run.n,
+            "phase": run.phase,
+            "prog": run.prog,
+            "dur": run.dur,
+            "to": np.asarray(run.start.to).tolist(),
+            "why": run.why,
+            "file": run.file,
+            "stat": run.stat,
+        },
     }

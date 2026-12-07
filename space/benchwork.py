@@ -64,7 +64,12 @@ class Py:
                 out.append(None)
                 continue
             rep = self.C.check(self.C.placement.pose_state(r))
-            out.append({"collisions": [{k: c[k] for k in ("a", "b", "kind")} for c in rep["collisions"]], "near": [{k: c[k] for k in ("a", "b", "kind", "d")} for c in rep["near"]]})
+            out.append(
+                {
+                    "collisions": [{k: c[k] for k in ("a", "b", "kind")} for c in rep["collisions"]],
+                    "near": [{k: c[k] for k in ("a", "b", "kind", "d")} for c in rep["near"]],
+                }
+            )
         return out
 
     def check(self, poses, space):
@@ -107,7 +112,13 @@ class Py:
             out.append(
                 {"z0": z0, "stop": _stop(r["stop"])}
                 if "stop" in r
-                else {"z0": z0, "cone": r["cone"], "area": r["area"], "reach": r["reach"], "worst": {"phi": r["worst"]["phi"], "stop": _stop(r["worst"]["stop"])}}
+                else {
+                    "z0": z0,
+                    "cone": r["cone"],
+                    "area": r["area"],
+                    "reach": r["reach"],
+                    "worst": {"phi": r["worst"]["phi"], "stop": _stop(r["worst"]["stop"])},
+                }
             )
         return out
 

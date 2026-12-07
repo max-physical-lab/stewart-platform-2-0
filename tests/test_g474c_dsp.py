@@ -24,6 +24,7 @@ def bits(x: float) -> bytes:
 
 # ---- frames ----
 
+
 def i24(v: int) -> bytes:
     return (v & 0xFFFFFF).to_bytes(3, "big")
 
@@ -59,6 +60,7 @@ def test_one_byte_and_config_frames_are_the_bench_frames():
 
 # ---- F5 target counts ----
 
+
 def test_quant_is_the_nearest_whole_count_halves_up():
     q = ABS_AXIS / (2 * math.pi)
     rng = np.random.default_rng(2)
@@ -68,6 +70,7 @@ def test_quant_is_the_nearest_whole_count_halves_up():
 
 
 # ---- playout ----
+
 
 def test_playout_under_jitter_reorder_and_silence(golden):
     QUAD = const("QUAD")

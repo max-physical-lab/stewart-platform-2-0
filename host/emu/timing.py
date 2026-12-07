@@ -42,5 +42,12 @@ class PassTiming:
         self.lag_hist[bisect.bisect_right(LAG_EDGES_MS, ms)] += 1
 
     def report(self) -> dict:
-        return {"passes": self.passes, "gap_max_ms": round(self.gap_max * 1e3, 3), "gap_max_pass": self.gap_max_pass, "gap_hist": self.gap_hist,
-                "lag_max_ms": round(self.lag_max * 1e3, 3), "lag_max_pass": self.lag_max_pass, "lag_hist": self.lag_hist}
+        return {
+            "passes": self.passes,
+            "gap_max_ms": round(self.gap_max * 1e3, 3),
+            "gap_max_pass": self.gap_max_pass,
+            "gap_hist": self.gap_hist,
+            "lag_max_ms": round(self.lag_max * 1e3, 3),
+            "lag_max_pass": self.lag_max_pass,
+            "lag_hist": self.lag_hist,
+        }

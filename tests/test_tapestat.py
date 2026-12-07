@@ -15,7 +15,18 @@ from host.analysis.replay import request
 from host.tapes.tape import TapeFile
 
 RUN = Path(__file__).resolve().parent / "fixtures/legs_realrun.jsonl.gz"
-GOLDEN = {'slow': False, 'n': 2031, 'peak': 96.37609372268753, 'delay_ms': 12.599999999999994, 'delay_leg_ms': [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994], 'delay_legs': [0, 1, 2, 3, 4, 5], 'rms': 0.12881291452451724, 'rms_leg': [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186], 'max': 0.7497713709678422, 'bias': 0.048290843148161545}
+GOLDEN = {
+    "slow": False,
+    "n": 2031,
+    "peak": 96.37609372268753,
+    "delay_ms": 12.599999999999994,
+    "delay_leg_ms": [12.299999999999992, 12.499999999999996, 12.899999999999995, 12.399999999999991, 12.399999999999991, 13.099999999999994],
+    "delay_legs": [0, 1, 2, 3, 4, 5],
+    "rms": 0.12881291452451724,
+    "rms_leg": [0.11316024845347297, 0.1436213450678144, 0.12039386486496223, 0.14274583854746434, 0.11727026806633173, 0.13229095285987186],
+    "max": 0.7497713709678422,
+    "bias": 0.048290843148161545,
+}
 GAP_GOLDEN = [
     "run                                    machine  peak  delay ms  spread  rms deg  max deg    bias",
     "a                                         real    96     12.60    0.80    0.129    0.750   0.048",
@@ -31,8 +42,9 @@ def _rec(ticks, header=None, end=None, path="x.jsonl") -> TapeFile:
 def _run_ticks(n: int, dt: float = tape.REPLAY_DT, traj=None) -> list[dict]:
     """A running ramp of n ticks: prog k*dt, command the trajectory (default: a 10 deg/s ramp on every leg)."""
     th = np.array([[16 + 10 * k * dt] * 6 for k in range(n)]) if traj is None else traj
-    return [{"kind": "tick", "t": 1.0 + k * dt, "phase": "running", "prog": k * dt, "theta_cmd": th[k].tolist(),
-             "theta_read": th[k].tolist()} for k in range(n)]
+    return [
+        {"kind": "tick", "t": 1.0 + k * dt, "phase": "running", "prog": k * dt, "theta_cmd": th[k].tolist(), "theta_read": th[k].tolist()} for k in range(n)
+    ]
 
 
 def test_runstat_is_tapestat():

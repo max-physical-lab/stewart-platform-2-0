@@ -1,5 +1,6 @@
 """A Run keeps the G474's HEALTH frames (host/tapes/runlog.py Health): saved and loaded whole, a simulated run says it has none, and a file
 from before the frames existed says so instead of reading as zeros."""
+
 from __future__ import annotations
 
 import numpy as np
@@ -15,8 +16,9 @@ def _run(health: Health) -> RunLog:
 
 
 def _frame(t: float, k: int) -> tuple:
-    m = wire.HealthMsg(k, k, 2 * k, 3, 4, 5, (k, k + 1), (k + 2, k + 3), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)),
-                       tuple(range(24, 30)))
+    m = wire.HealthMsg(
+        k, k, 2 * k, 3, 4, 5, (k, k + 1), (k + 2, k + 3), tuple(range(6)), tuple(range(6, 12)), tuple(range(12, 18)), tuple(range(18, 24)), tuple(range(24, 30))
+    )
     return t, m
 
 

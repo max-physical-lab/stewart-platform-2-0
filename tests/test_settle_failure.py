@@ -13,7 +13,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.calrun import calwrites
+from host.calrun import calwrites, trimsettle
 from host.cranklevel import rigverbs
 from host.cranklevel.rigengine import Engine
 from host.session import powerverb, scriptverb
@@ -23,7 +23,7 @@ def make_engine(calls: list) -> Engine:
     eng: Any = object.__new__(Engine)
     eng.lock = threading.RLock()
     eng.log = lambda *a, **k: None
-    eng.settle = calwrites.settle_trim
+    eng.settle = trimsettle.settle_trim
     eng.settle_error = None
     eng.s = SimpleNamespace(calib=SimpleNamespace(rev=1), geom=None)
     eng.m = SimpleNamespace(calib=None, power=lambda action, *a: calls.append(action))

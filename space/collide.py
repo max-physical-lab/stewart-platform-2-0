@@ -45,6 +45,7 @@ from .tritri import segments
 from twin.tessellation import SLACK_MAX
 from . import terms  # SLACK is read at call time: space/terms.py is its one source (tests patch it there)
 from .terms import CLEAR, ZONE  # (space/terms.py: the judge reads these without this module)
+
 MAX_SEGS = 400  # contact segments kept per pair (all are counted, and centered)
 ALL = 1 << 20  # contacts asked of coal: every intersecting triangle pair
 _NONE = np.zeros((0, 3))
@@ -93,12 +94,20 @@ class Collider:
                 raise ValueError(f"part {e['id']} ({e['name']}): mesh has no facet with area")
             bvh = bvh or _bvh(mesh.V, mesh.F)
             Rr, tr = rest.get(e["id"], (I3, Z3))
-            self.parts.append({"id": e["id"], "name": e["name"], "m": classify(e["id"], e["name"]),
-                               "V": mesh.V, "F": mesh.F, "bvh": bvh, "slot": place.slot[e["id"]],
-                               "cert": mesh.cert or (mesh.V, mesh.F, 0.0),  # space/drift.py's fast certificates
-                               "slack": SLACK_MAX if mesh.S is None or not len(mesh.S) else min(float(mesh.S.max()),
-                                                                                                SLACK_MAX),
-                               "rest": (np.asarray(Rr, float), np.asarray(tr, float))})
+            self.parts.append(
+                {
+                    "id": e["id"],
+                    "name": e["name"],
+                    "m": classify(e["id"], e["name"]),
+                    "V": mesh.V,
+                    "F": mesh.F,
+                    "bvh": bvh,
+                    "slot": place.slot[e["id"]],
+                    "cert": mesh.cert or (mesh.V, mesh.F, 0.0),  # space/drift.py's fast certificates
+                    "slack": SLACK_MAX if mesh.S is None or not len(mesh.S) else min(float(mesh.S.max()), SLACK_MAX),
+                    "rest": (np.asarray(Rr, float), np.asarray(tr, float)),
+                }
+            )
         P = self.parts
         self._restR = np.array([p["rest"][0] for p in P]).reshape(-1, 3, 3)
         self._restt = np.array([p["rest"][1] for p in P]).reshape(-1, 3)
@@ -106,10 +115,12 @@ class Collider:
         self.names = [p["name"] for p in P]
         self.slot = np.array([p["slot"] for p in P])
         lo, hi = np.array([p["V"].min(0) for p in P]), np.array([p["V"].max(0) for p in P])
-        self.corners = np.stack([np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1)
-                                           for c in (0, 1)]) for n in range(len(P))])  # parts×8×3
-        self.joints = [[(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"]))
-                        for n, j in enumerate(g["joints"])] for g in rig["legs"]]  # each bearing zone's center, axis
+        self.corners = np.stack(
+            [np.stack([np.where([a, b, c], hi[n], lo[n]) for a in (0, 1) for b in (0, 1) for c in (0, 1)]) for n in range(len(P))]
+        )  # parts×8×3
+        self.joints = [
+            [(bearing(g, n), np.array(j["dir"], float) / np.linalg.norm(j["dir"])) for n, j in enumerate(g["joints"])] for g in rig["legs"]
+        ]  # each bearing zone's center, axis
         for p in P:  # joints whose zone holds the whole part: it can only touch the far side in there
             m = p["m"]
             p["zone_of"] = {j for j in (m.chain - 1, m.chain) if self._inside(self.cad(p), m.leg, j)}
@@ -155,8 +166,7 @@ class Collider:
         p, w = self.joints[leg][j]
         v = V - p
         a = v @ w
-        return bool((np.abs(a) <= self.zone["axial"]).all()
-                    and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all())
+        return bool((np.abs(a) <= self.zone["axial"]).all() and (np.linalg.norm(v - a[:, None] * w, axis=1) <= self.zone["radial"]).all())
 
     @staticmethod
     def cad(p) -> np.ndarray:
@@ -242,8 +252,14 @@ class Collider:
         if kind == "self" or self.within(i, k, tf, 0.0):
             s, e = self.contacts(i, k, joint, R, t, state, tf)
             if len(s):
-                out = {"a": self.names[i], "b": self.names[k], "kind": kind, "count": len(s),
-                       "segs": np.concatenate([s, e], 1)[:MAX_SEGS], "center": (s + e).mean(0) / 2}
+                out = {
+                    "a": self.names[i],
+                    "b": self.names[k],
+                    "kind": kind,
+                    "count": len(s),
+                    "segs": np.concatenate([s, e], 1)[:MAX_SEGS],
+                    "center": (s + e).mean(0) / 2,
+                }
                 if joint >= 0:
                     out.update(leg=self.parts[i]["m"].leg, bearing=joint)
                 return out
@@ -252,8 +268,7 @@ class Collider:
         if not self.within(i, k, tf, margin):
             return None
         d, pa, pb = self.distance(i, k, tf)
-        return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb} \
-            if d < margin else None
+        return {"a": self.names[i], "b": self.names[k], "kind": kind, "d": max(d, 0.0), "pa": pa, "pb": pb} if d < margin else None
 
     def depth(self, state, a: str, b: str) -> float:
         """How deep parts a and b (names, as a pair reports them) are into each other (space/depth.py)."""
@@ -263,8 +278,7 @@ class Collider:
 
     def subset(self, only) -> np.ndarray:
         """Indices of the pairs only(A, B, kind) keeps (for check's `subset`)."""
-        return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs)
-                         if only(self.parts[i], self.parts[k], kind)], int)
+        return np.array([n for n, (i, k, kind, _, _) in enumerate(self.pairs) if only(self.parts[i], self.parts[k], kind)], int)
 
     def check(self, state, margin: float = CLEAR, limits=None, subset=None):
         """The full report at a placement state -> {collisions, near (closest
@@ -288,5 +302,4 @@ class Collider:
         if limits is not None:
             collisions += limits.violations(state.leg_q, partners=partners)
         near.sort(key=lambda r: r["d"])
-        return {"collisions": collisions, "near": near,
-                "min_clearance": 0.0 if collisions else near[0]["d"] if near else np.inf}
+        return {"collisions": collisions, "near": near, "min_clearance": 0.0 if collisions else near[0]["d"] if near else np.inf}

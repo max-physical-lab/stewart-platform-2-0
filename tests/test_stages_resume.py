@@ -85,7 +85,11 @@ def _killed_in_stage_2(tmp: Path):
     status = ck / "design" / "out" / "stages" / "fake" / "status.json"
 
     def in_stage_2():
-        return status.exists() and json.loads(status.read_text())["stages"][1].get("pid") is not None and json.loads(status.read_text())["stages"][1]["state"] == "running"
+        return (
+            status.exists()
+            and json.loads(status.read_text())["stages"][1].get("pid") is not None
+            and json.loads(status.read_text())["stages"][1]["state"] == "running"
+        )
 
     try:
         _wait(in_stage_2, "stage 2 running")

@@ -48,6 +48,7 @@ def test_reused_coal_queries_answer_as_fresh_ones():
 
     from space.collide import ALL
     from space.tritri import segments
+
     scene = load_scene()
     C, P = Collider(scene), Platform(scene.rig)
     st = C.placement.pose_state(P.solve([0, 0, 0, 30, 0, 0]))  # 10 collisions (and near pairs)
@@ -85,8 +86,7 @@ def test_reused_coal_queries_answer_as_fresh_ones():
         dreq, dres = coal.DistanceRequest(), coal.DistanceResult()
         coal.distance(A, tf[i], B, tf[k], dreq, dres)
         d, pa, pb = C.distance(i, k, tf)
-        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1()) \
-            and np.array_equal(pb, dres.getNearestPoint2())
+        assert d == dres.min_distance and np.array_equal(pa, dres.getNearestPoint1()) and np.array_equal(pb, dres.getNearestPoint2())
     assert hits > 10 and segs > 0
 
 

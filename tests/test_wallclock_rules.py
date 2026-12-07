@@ -50,8 +50,13 @@ def _time_bindings(tree: ast.AST) -> tuple[dict[str, bool], frozenset[str]]:
         elif isinstance(n, ast.Import):
             mods |= {a.asname or a.name for a in n.names if a.name == "time"}
     for n in ast.walk(tree):  # an alias of a clock function, `now = time.monotonic`
-        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Attribute) and n.value.attr in _CLOCKS \
-                and isinstance(n.value.value, ast.Name) and n.value.value.id in mods:
+        if (
+            isinstance(n, ast.Assign)
+            and isinstance(n.value, ast.Attribute)
+            and n.value.attr in _CLOCKS
+            and isinstance(n.value.value, ast.Name)
+            and n.value.value.id in mods
+        ):
             fns |= {t.id: n.value.attr in _NS_CLOCKS for t in n.targets if isinstance(t, ast.Name)}
     return fns, frozenset(mods)
 
@@ -86,8 +91,7 @@ def _clock_call(c: ast.Call, k: Clocks) -> bool | None:
 
 def _reads(node: ast.AST, k: Clocks, tainted: dict[str, bool]) -> bool:
     """A clock read inside `node`, or a name held from one (`tainted`)."""
-    return any((isinstance(c, ast.Call) and _clock_call(c, k) is not None) or (isinstance(c, ast.Name) and c.id in tainted)
-               for c in ast.walk(node))
+    return any((isinstance(c, ast.Call) and _clock_call(c, k) is not None) or (isinstance(c, ast.Name) and c.id in tainted) for c in ast.walk(node))
 
 
 def _scaled(node: ast.AST) -> bool:
@@ -101,8 +105,7 @@ def _is_ns(node: ast.AST, k: Clocks, tainted: dict[str, bool]) -> bool:
     for b in ast.walk(node):
         if isinstance(b, ast.BinOp) and isinstance(b.op, (ast.Div, ast.FloorDiv, ast.Mult)) and (_scaled(b.left) or _scaled(b.right)):
             return False
-    return any((isinstance(c, ast.Call) and _clock_call(c, k) is True) or (isinstance(c, ast.Name) and tainted.get(c.id))
-               for c in ast.walk(node))
+    return any((isinstance(c, ast.Call) and _clock_call(c, k) is True) or (isinstance(c, ast.Name) and tainted.get(c.id)) for c in ast.walk(node))
 
 
 def _tainted(fn: ast.AST, k: Clocks) -> dict[str, bool]:
@@ -150,8 +153,13 @@ def _constants(tree: ast.AST) -> dict[str, float]:
     """Names bound in the file to one numeric literal only (`LIM = 0.2`): such a name is a literal limit."""
     seen: dict[str, list[float | None]] = {}
     for n in ast.walk(tree):
-        targets, value = ([*n.targets], n.value) if isinstance(n, ast.Assign) else ([n.target], n.value) \
-            if isinstance(n, ast.AnnAssign) and n.value is not None else ([], None)
+        targets, value = (
+            ([*n.targets], n.value)
+            if isinstance(n, ast.Assign)
+            else ([n.target], n.value)
+            if isinstance(n, ast.AnnAssign) and n.value is not None
+            else ([], None)
+        )
         for t in targets:
             for x in ast.walk(t):
                 if isinstance(x, ast.Name):
@@ -190,16 +198,16 @@ def _fails(node: ast.If) -> bool:
                 e = s.exc.func if isinstance(s.exc, ast.Call) else s.exc
                 if isinstance(e, ast.Name) and e.id == "AssertionError":
                     return True
-            if isinstance(s, ast.Call) and (isinstance(s.func, ast.Attribute) and s.func.attr == "fail"
-                                            or isinstance(s.func, ast.Name) and s.func.id == "fail"):
+            if isinstance(s, ast.Call) and (
+                isinstance(s.func, ast.Attribute) and s.func.attr == "fail" or isinstance(s.func, ast.Name) and s.func.id == "fail"
+            ):
                 return True
     return False
 
 
 def _checks(fn: ast.AST) -> list[tuple[int, ast.AST, bool]]:
     """(line, test, failing) of each assert in `fn` and each if that fails (see _fails)."""
-    return [(n.lineno, n.test, isinstance(n, ast.If)) for n in ast.walk(fn)
-            if isinstance(n, ast.Assert) or (isinstance(n, ast.If) and _fails(n))]
+    return [(n.lineno, n.test, isinstance(n, ast.If)) for n in ast.walk(fn) if isinstance(n, ast.Assert) or (isinstance(n, ast.If) and _fails(n))]
 
 
 def _timing(node: ast.AST) -> bool:
@@ -208,8 +216,7 @@ def _timing(node: ast.AST) -> bool:
 
 def _module_timing(body: list[ast.stmt]) -> bool:
     """A `pytestmark = ...mark.timing...` statement in a module or class body."""
-    return any(isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in s.targets)
-               and _timing(s.value) for s in body)
+    return any(isinstance(s, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in s.targets) and _timing(s.value) for s in body)
 
 
 def _exempt_functions(tree: ast.Module) -> set[int]:

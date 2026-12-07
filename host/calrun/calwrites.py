@@ -168,7 +168,11 @@ def _roll_back_zero(eng: Engine, written: calmodel.Calib, prev_zero_rad, origin:
     #212, not a round trip through degrees) after a trim was voided: a store write of its own (the rev moved twice), and the session adopts the
     rolled-back calibration, so the next write does not conflict with the one it made."""
     s = eng.s
-    rolled = _undo(eng, "trim", lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin))
+    rolled = _undo(
+        eng,
+        "trim",
+        lambda: save_zero(written, tuple(float(x) for x in prev_zero_rad), "trim rolled back: a Stop or a re-stage came during its write", s.geom, origin),
+    )
     with eng.lock:
         s.calib = eng.m.calib = rolled
 
@@ -188,7 +192,9 @@ def _undo[T](eng: Engine, what: str, write: Callable[[], T]) -> T:
                 time.sleep(UNDO_WAIT)
                 continue
             eng.m.hold_enable = f"cal_pending: a Stop-voided {what} is in the file (its undo was refused: {e})"
-            raise Refused(f"a Stop came during the {what}'s write and its undo could not be written: the file keeps the voided value, Enable is held: reload the calibration") from e
+            raise Refused(
+                f"a Stop came during the {what}'s write and its undo could not be written: the file keeps the voided value, Enable is held: reload the calibration"
+            ) from e
     raise AssertionError("unreachable")
 
 
@@ -211,7 +217,13 @@ def current(eng: Engine, ma: list[float], origin: dict | None = None, stops=None
     _precheck(stops, epoch)  # (#262: a current a Stop admitted since the command voids writes nothing; the file is not touched)
     try:
         doc = calibio.store_write(
-            base, "host:current", f"current {vals}", lambda d: d.update(current_ma=list(vals)), ("current_ma",), lock_timeout=LOCK_WAIT_S, origin=origin or origin_of("current", verb="calrun.current")
+            base,
+            "host:current",
+            f"current {vals}",
+            lambda d: d.update(current_ma=list(vals)),
+            ("current_ma",),
+            lock_timeout=LOCK_WAIT_S,
+            origin=origin or origin_of("current", verb="calrun.current"),
         )
     except Conflict as e:
         raise _conflict(e) from e
@@ -339,7 +351,17 @@ def expect_rev(msg: dict) -> int | None:
 
 
 def zero_from_truth(
-    s, legs: list[int], truth_deg, expect_rev: int | None, keep_fraction: bool, source: str, lock_timeout: float, origin: dict | None = None, stops=None, epoch: int | None = None, publish_hook=None
+    s,
+    legs: list[int],
+    truth_deg,
+    expect_rev: int | None,
+    keep_fraction: bool,
+    source: str,
+    lock_timeout: float,
+    origin: dict | None = None,
+    stops=None,
+    epoch: int | None = None,
+    publish_hook=None,
 ) -> dict:
     """Both rigs' zero.apply on session `s`: refused unless off or stopped and at the rev the page saw; `truth_deg` crank deg (model).
     The checks and the re-zero run outside the runner's lock; the re-zero publishes under it, through the Stop check `epoch` (rezero)."""
@@ -357,13 +379,18 @@ def zero_from_truth(
     elif source == "imu":
         from host.calrun import imuturn  # lazy: scipy
 
-        truth, keep_fraction = imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)), True  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
+        truth, keep_fraction = (
+            imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
+            True,
+        )  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:
         truth = np.radians(np.asarray(truth_deg, float))
     try:
-        return rezero.rezero(s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin, stops=stops, epoch=epoch, publish_hook=publish_hook)
+        return rezero.rezero(
+            s, truth, legs, keep_fraction=keep_fraction, lock_timeout=lock_timeout, origin=origin, stops=stops, epoch=epoch, publish_hook=publish_hook
+        )
     except Conflict as e:
         raise _conflict(e) from e
 
@@ -377,7 +404,13 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         raise ValueError(f"calibration rev {s.rev()}, the page has {msg['expect_rev']}: reload")
 
     def write() -> dict:  # (under the runner's lock: the file's new rev is adopted with the write, so the background trim saves at this rev, #210)
-        doc = s.restore(int(msg["rev"]), "cal:restore", f"restore rev {msg['rev']}", expect_rev=int(msg["expect_rev"]), origin=origin or origin_of("restore", verb="calrun.restore"))
+        doc = s.restore(
+            int(msg["rev"]),
+            "cal:restore",
+            f"restore rev {msg['rev']}",
+            expect_rev=int(msg["expect_rev"]),
+            origin=origin or origin_of("restore", verb="calrun.restore"),
+        )
         sess = live.session
         sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
         m = sess.machine
@@ -422,55 +455,13 @@ def crank_write(live, action: str, msg: dict, who: str | None = None, client: st
         raise ValueError(f"zero.apply: source {msg.get('source')!r}: manual, landing or skip")
     rev = msg.get("expect_rev")
     return zero_apply(
-        eng, legs_of(msg["legs"]), msg.get("truth_deg"), None if rev is None else int(rev), msg.get("keep_fraction") is True, source=msg["source"], origin=org, stops=live.stops, epoch=epoch
+        eng,
+        legs_of(msg["legs"]),
+        msg.get("truth_deg"),
+        None if rev is None else int(rev),
+        msg.get("keep_fraction") is True,
+        source=msg["source"],
+        origin=org,
+        stops=live.stops,
+        epoch=epoch,
     )
-
-
-class Settle:
-    """A Stop's settle of a trim ramp (#254): staged under the engine's lock by `settle_trim`, written by `save` after the caller released it."""
-
-    def __init__(self, eng: Engine, base: calmodel.Calib, applied: np.ndarray, write: bool) -> None:
-        self.eng, self.base, self.applied, self.write = eng, base, applied, write
-
-    def save(self) -> None:
-        """Outside eng.lock (#254, #267): the event-log line of the settle, the store write of the applied zero, then the publish under the lock
-        (O(1)). The publish is taken only when the calibration is still the one the settle wrote from; otherwise the file's zero is not adopted
-        and the Stop says so (settle_error). Never raises: a failed save is recorded in `eng.settle_error` (refused after the Stop,
-        Engine.settle_refusal); the memory zero settled in `settle_trim` either way (round 7 P5)."""
-        if not self.write:
-            return
-        eng, s = self.eng, self.eng.s
-        eng.log("stop: trim settled, zero", np.round(self.applied, 3).tolist())
-        try:
-            new = save_zero(self.base, tuple(float(x) for x in np.radians(self.applied)), "stop: trim settled to the applied zero", s.geom, origin_of("stop", verb="calrun.stop"))
-        except Exception as e:  # noqa: BLE001 a failed save never keeps the machine moving: any error is recorded, the zero still settles in memory
-            msg = f"{type(e).__name__}: {e}"
-            with eng.lock:
-                eng.settle_error = msg
-            eng.log("stop: the trim's zero was not saved; the memory zero settles", msg)
-            return
-        with eng.lock:  # O(1): the calibration the file took is adopted when nothing published since the stage
-            adopted = s.calib is self.base
-            if adopted:
-                s.calib = eng.m.calib = new
-            else:
-                eng.settle_error = "the calibration changed while the trim's zero was being saved: the file's zero is not the applied one"
-        if not adopted:
-            eng.log("stop: the trim's zero was saved over a newer calibration; not adopted", eng.settle_error)
-
-
-def settle_trim(eng: Engine) -> Settle | None:
-    """A Stop on the crank rig (stopScript, power stop; the caller holds the engine's lock, and the Stop's drop follows in the same section):
-    the zero becomes the one the machine has applied. A trim writes its zero at once and ramps the command; the reading it holds is
-    `theta = zero + command`, so the applied zero is that reading less the command now. O(1), no I/O: the memory zero settles here, and the
-    store write is `Settle.save`, which the caller runs after it releases the lock, so a slow file never holds R (#254).
-    Returns the settle (truthy: the Stop drove a trim ramp), or None when no trim ramp was under way. Never raises."""
-    eng.settle_error = None
-    r = eng.ramp_deg
-    if not r or not r.get("trim"):
-        return None
-    applied = np.asarray(r["theta_deg"], float) - eng.c_deg
-    if np.allclose(applied, eng.zero_deg, atol=1e-9):
-        return Settle(eng, eng.s.calib, applied, write=False)
-    eng.zero_deg = applied  # (its log line goes with the store write: Settle.save, outside R)
-    return Settle(eng, eng.s.calib, applied, write=True)

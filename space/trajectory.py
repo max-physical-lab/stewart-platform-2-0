@@ -44,7 +44,11 @@ def place(poses, rig: dict | None = None) -> list[dict]:
     for pose in poses:
         P.reset()
         r = P.solve(pose)
-        out.append({"ok": True, "q": r.q.tolist(), "Tp": {"R": r.Tp[0].tolist(), "t": r.Tp[1].tolist()}} if r.ok else {"ok": False, "legs": [i for i, ok in enumerate(r.legs_ok) if not ok]})
+        out.append(
+            {"ok": True, "q": r.q.tolist(), "Tp": {"R": r.Tp[0].tolist(), "t": r.Tp[1].tolist()}}
+            if r.ok
+            else {"ok": False, "legs": [i for i, ok in enumerate(r.legs_ok) if not ok]}
+        )
     return out
 
 

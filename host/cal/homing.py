@@ -80,7 +80,7 @@ class Homing:
         z = np.zeros(self.ik.n) if z0 is None else np.asarray(z0, float).copy()
         y = np.concatenate([r[2] for r in self.rows])
         w = 1 / np.concatenate([r[3] for r in self.rows]) ** 2
-        P0 = np.eye(len(z)) / self.prior ** 2
+        P0 = np.eye(len(z)) / self.prior**2
         for _ in range(iters):
             J = self._jac(z)
             A = J.T @ (w[:, None] * J) + P0

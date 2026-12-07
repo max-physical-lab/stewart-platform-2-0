@@ -61,7 +61,7 @@ def _quat(r) -> str:
 
 
 def _rgba(hex_color: str, opacity: float) -> str:
-    rgb = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    rgb = [int(hex_color[i : i + 2], 16) / 255 for i in (1, 3, 5)]
     return fmt_vec([*rgb, opacity], 1)
 
 
@@ -73,9 +73,10 @@ def layout(parts, rig: dict) -> dict:
     plate = (np.eye(3), np.asarray(rig["platform"]["center"], float))
     home = (np.asarray(rig["platform"]["home"]["R"]), np.asarray(rig["platform"]["home"]["t"]))
     on_plate = compose(inverse(plate), home)
-    bodies = {"world": {"frame": I3, "solids": [(by_id[i], "frame", I3) for i in rig["frame"]]},
-              "plate": {"frame": plate, "solids": [(by_id[i], "platform", on_plate)
-                                                   for i in rig["platform"]["ids"]]}}
+    bodies = {
+        "world": {"frame": I3, "solids": [(by_id[i], "frame", I3) for i in rig["frame"]]},
+        "plate": {"frame": plate, "solids": [(by_id[i], "platform", on_plate) for i in rig["platform"]["ids"]]},
+    }
     for g in rig["legs"]:
         i, q = g["index"], home_q(g)
         x = forward(g, q)
@@ -93,8 +94,7 @@ def inertial(body: dict, catalog: dict) -> dict:
     them: the gearbox output wheel and its inserts ride the crank and count.
     The rest of the drive (rotor, pulleys, belts) is not a body here: the
     plant reflects it onto the crank joint (hw/params.py)."""
-    items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel)
-             for p, _, rel in body["solids"]]
+    items = [(*solid_props(p.solid.wrapped), density(catalog["parts"][p.id]["finish"]), rel) for p, _, rel in body["solids"]]
     return combine(items)
 
 
@@ -118,8 +118,7 @@ def mesh_groups(bodies: dict, catalog: dict) -> dict:
 
 def plate_collider(parts, catalog: dict, rig: dict, pad: float = 0.0) -> dict:
     """The moving plate as a cylinder (pos in the plate frame, size), m."""
-    pid = next(i for i in rig["platform"]["ids"]
-               if catalog["parts"][i]["name"] == "platform/moving_plate")
+    pid = next(i for i in rig["platform"]["ids"] if catalog["parts"][i]["name"] == "platform/moving_plate")
     if not np.allclose(rig["platform"]["home"]["R"], np.eye(3)):
         raise ValueError("plate collider assumes a level home plate")
     bb = next(p for p in parts if p.id == pid).solid.bounding_box()
@@ -139,15 +138,19 @@ def _el(parent, tag: str, **attrs) -> ET.Element:
 
 def _inertial(el, props: dict) -> None:
     i = props["inertia"]
-    _el(el, "inertial", pos=fmt_vec(props["pos"], 1), mass=f"{props['mass']:.9g}",
-        fullinertia=fmt_vec([i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2]], 1))
+    _el(
+        el,
+        "inertial",
+        pos=fmt_vec(props["pos"], 1),
+        mass=f"{props['mass']:.9g}",
+        fullinertia=fmt_vec([i[0, 0], i[1, 1], i[2, 2], i[0, 1], i[0, 2], i[1, 2]], 1),
+    )
 
 
 def _geoms(el, body: str, meshes: dict) -> None:
     for name, (b, rel, rgba, _) in meshes.items():
         if b == body:
-            _el(el, "geom", type="mesh", mesh=name, pos=fmt_vec(rel[1]), quat=_quat(rel[0]),
-                rgba=rgba, **{"class": "visual"})
+            _el(el, "geom", type="mesh", mesh=name, pos=fmt_vec(rel[1]), quat=_quat(rel[0]), rgba=rgba, **{"class": "visual"})
 
 
 def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
@@ -171,8 +174,7 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
     world = _el(root, "worldbody")
     _el(world, "light", pos="0 0 1.5", dir="0 0 -1", directional="true")
     cam = rig["camera"]
-    _el(world, "camera", name="eye", pos=fmt_vec(cam["position"]),
-        xyaxes=fmt_vec([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
+    _el(world, "camera", name="eye", pos=fmt_vec(cam["position"]), xyaxes=fmt_vec([*cam["right"], *cam["up"]], 1), fovy=f"{cam['fov_v_deg']:.9g}")
     _geoms(world, "world", meshes)
     proxies.geoms(world, "world", px)
     eq, act = _el(root, "equality"), _el(root, "actuator")
@@ -183,28 +185,56 @@ def to_xml(parts, catalog: dict, rig: dict) -> tuple[str, dict]:
             rel = compose(inverse(prev), body["frame"])
             parent = _el(parent, "body", name=f"{b}{i}", pos=fmt_vec(rel[1]), quat=_quat(rel[0]))
             j = g["joints"][k]
-            _el(parent, "joint", name=f"{j['name']}{i}", type="hinge", pos=fmt_vec(j["point"]),
-                axis=fmt_vec(j["dir"], 1), ref=f"{body['q'][k]:.12g}",
-                damping=DAMPING["A" if k == 0 else "passive"])
+            _el(
+                parent,
+                "joint",
+                name=f"{j['name']}{i}",
+                type="hinge",
+                pos=fmt_vec(j["point"]),
+                axis=fmt_vec(j["dir"], 1),
+                ref=f"{body['q'][k]:.12g}",
+                damping=DAMPING["A" if k == 0 else "passive"],
+            )
             _inertial(parent, inertial(body, catalog))
             _geoms(parent, f"{b}{i}", meshes)
             proxies.geoms(parent, f"{b}{i}", px)
             prev = body["frame"]
         _el(parent, "site", name=f"tip{i}", pos=fmt_vec(g["upper"]))  # the mount frame's axes, at the gimbal center
-        _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF,
-            solimp=WELD_SOLIMP)
+        _el(eq, "weld", name=f"bolt{i}", site1=f"tip{i}", site2=f"up{i}", solref=WELD_SOLREF, solimp=WELD_SOLIMP)
         _el(act, "position", name=f"crank{i}", joint=f"A{i}", kp=KP, kv=KV)
     plate = bodies["plate"]
     pel = _el(world, "body", name="plate", pos=fmt_vec(plate["frame"][1]))
     _el(pel, "freejoint", name="plate")
     _inertial(pel, inertial(plate, catalog))
     col = plate_collider(parts, catalog, rig)  # the exact disk: the ball's contact (plant/ballworld.py), ball bit only
-    _el(pel, "geom", name="plate", type="cylinder", pos=fmt_vec(col["pos"]), size=fmt_vec(col["size"]),
-        contype=1, conaffinity=1, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
+    _el(
+        pel,
+        "geom",
+        name="plate",
+        type="cylinder",
+        pos=fmt_vec(col["pos"]),
+        size=fmt_vec(col["size"]),
+        contype=1,
+        conaffinity=1,
+        group=3,
+        rgba="0.5 0.5 0.5 0.2",
+        **proxies.CONTACT,
+    )
     # the legs' contact: the disk grown by PAD + TOL on the rim and the underside, as every proxy is grown
     legs = plate_collider(parts, catalog, rig, pad=proxies.PAD + proxies.TOL)
-    _el(pel, "geom", name="plate.legs", type="cylinder", pos=fmt_vec(legs["pos"]), size=fmt_vec(legs["size"]),
-        contype=proxies.DYN, conaffinity=proxies.DYN, group=3, rgba="0.5 0.5 0.5 0.2", **proxies.CONTACT)
+    _el(
+        pel,
+        "geom",
+        name="plate.legs",
+        type="cylinder",
+        pos=fmt_vec(legs["pos"]),
+        size=fmt_vec(legs["size"]),
+        contype=proxies.DYN,
+        conaffinity=proxies.DYN,
+        group=3,
+        rgba="0.5 0.5 0.5 0.2",
+        **proxies.CONTACT,
+    )
     _geoms(pel, "plate", meshes)
     proxies.geoms(pel, "plate", px)
     center = np.asarray(rig["platform"]["center"], float)
@@ -233,8 +263,7 @@ def check(xml_path: Path) -> mujoco.MjModel:
     m = mujoco.MjModel.from_xml_path(str(xml_path))
     d = mujoco.MjData(m)
     mujoco.mj_forward(m, d)
-    gap = max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos)
-              for i in range(m.neq)) / MM
+    gap = max(np.linalg.norm(d.site(f"tip{i}").xpos - d.site(f"up{i}").xpos) for i in range(m.neq)) / MM
     turn = max(np.linalg.norm(d.site(f"tip{i}").xmat - d.site(f"up{i}").xmat) for i in range(m.neq))
     if gap > HOME_GAP_MM or turn > HOME_GAP_MM * 1e-3:  # rad ≈ mm over a metre
         raise ValueError(f"MJCF home pose leaves a leg loop open: {gap:.2e} mm, {turn:.2e} rad")

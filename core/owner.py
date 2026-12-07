@@ -57,8 +57,7 @@ def alive(note: dict) -> bool:
 
 def _git() -> str | None:
     try:
-        return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=paths.ROOT, capture_output=True, text=True,
-                              timeout=2).stdout.strip() or None
+        return subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=paths.ROOT, capture_output=True, text=True, timeout=2).stdout.strip() or None
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -107,8 +106,15 @@ class Note:
     def draft(self, device: str, label: str) -> dict:
         """The note this process would write. Its git sha (a subprocess, up to 2 s) is read here: a caller holding a lock takes this first.
         The start time is this process's own (read now, not cached: a forked child is its own process)."""
-        return {"pid": os.getpid(), "label": label, "device": device, "since": time.time(),
-                "started": psutil.Process().create_time(), "token": uuid.uuid4().hex, "git": _git()}
+        return {
+            "pid": os.getpid(),
+            "label": label,
+            "device": device,
+            "since": time.time(),
+            "started": psutil.Process().create_time(),
+            "token": uuid.uuid4().hex,
+            "git": _git(),
+        }
 
     def claim(self, device: str, label: str, draft: dict | None = None) -> None:
         """This process holds `device` now (Owned when another live process does). `draft`: the note from draft() (taken before the caller's
@@ -118,7 +124,9 @@ class Note:
             raise Owned(f"{device}: {self.describe(n)}")
         p = self.path()
         p.parent.mkdir(parents=True, exist_ok=True)
-        durable.replace_file(p, json.dumps(draft if draft is not None else self.draft(device, label)).encode(), fullsync=False)  # (a liveness note: atomic through the one writer, not flushed)
+        durable.replace_file(
+            p, json.dumps(draft if draft is not None else self.draft(device, label)).encode(), fullsync=False
+        )  # (a liveness note: atomic through the one writer, not flushed)
 
     def release(self, token: str | None = None) -> None:
         """The note goes, if it is this process's own and, given `token`, that claim's. Another's is never removed."""
@@ -139,5 +147,12 @@ class Note:
 
 
 SERIAL = Note("serial", "the serial port is")
-path, read, describe, draft, claim, release, refuse_if_owned = (SERIAL.path, SERIAL.read, SERIAL.describe, SERIAL.draft, SERIAL.claim,
-                                                               SERIAL.release, SERIAL.refuse_if_owned)
+path, read, describe, draft, claim, release, refuse_if_owned = (
+    SERIAL.path,
+    SERIAL.read,
+    SERIAL.describe,
+    SERIAL.draft,
+    SERIAL.claim,
+    SERIAL.release,
+    SERIAL.refuse_if_owned,
+)

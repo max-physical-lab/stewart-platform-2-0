@@ -36,8 +36,7 @@ def name(r: dict, label) -> str:
     return label(r["objective"]) + (f" ({r['via']})" if "via" in r else "")
 
 
-def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, seeds: int = SEEDS,
-           rounds: int = ROUNDS) -> list:
+def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, seeds: int = SEEDS, rounds: int = ROUNDS) -> list:
     """results: one per objective ({objective, pose, crankDeg, path, …}); nodes:
     the explorers' ({pose, crankDeg, path}); run_seeded(objectives and seeds) ->
     their results, in order. -> results with each objective's best, then every
@@ -59,8 +58,10 @@ def reseed(results: list, nodes: list, G: list, run_seeded, label, log=print, se
         found = run_seeded([(o, [g.pose(p) for p in r["path"]]) for _, o, r, g, _ in jobs])
         for (n, o, r, g, _im), x in zip(jobs, found, strict=True):
             x = {**x, "objective": o, "via": f"{name(r, label)} via {g.name}"}
-            log(f"round {rnd} {label(o):<9} from {x['via']}:".ljust(46)
-                + f"{o[2] * worth(o, results[n]):9.3f} -> {o[2] * worth(o, x):9.3f} {x['ms'] / 1000:.1f} s")
+            log(
+                f"round {rnd} {label(o):<9} from {x['via']}:".ljust(46)
+                + f"{o[2] * worth(o, results[n]):9.3f} -> {o[2] * worth(o, x):9.3f} {x['ms'] / 1000:.1f} s"
+            )
             pool.append(x)
             if worth(o, x) > worth(o, results[n]):
                 results[n] = x

@@ -75,8 +75,12 @@ def test_a_push_to_the_boundary_keeps_its_stop():
 
 
 def test_best_breaks_ties_by_area():
-    rows = [{"z0": 0, "cone": 10.0, "area": 900}, {"z0": 5, "cone": 10.0 - TIE / 2, "area": 1000},
-            {"z0": 10, "cone": 10.0 - 2 * TIE, "area": 5000}, {"z0": 15, "stop": {"type": "reach"}}]
+    rows = [
+        {"z0": 0, "cone": 10.0, "area": 900},
+        {"z0": 5, "cone": 10.0 - TIE / 2, "area": 1000},
+        {"z0": 10, "cone": 10.0 - 2 * TIE, "area": 5000},
+        {"z0": 15, "stop": {"type": "reach"}},
+    ]
     assert best(rows)["z0"] == 5
     with pytest.raises(RuntimeError):
         best([{"z0": 0, "stop": {}}])
@@ -118,7 +122,9 @@ def test_a_kinematic_climb_on_the_machine_restores_its_branch():
     sp = Space(scene.rig, None, Limits(json.loads((ASSETS / "joint_limits.json").read_text()), scene.rig, scene.catalog))
     P = sp.platform()
     out = run(climb(sp, P, AxisObjective(2, -1), meshes=False))  # −z: the R1 stops
-    straight = sp.segment(sp.platform(), [0, 0, -100, 0, 0, 0], meshes=False)  # the same stop by a straight −z walk; target −100 is a pinned far target, only needs to lie past the stop
+    straight = sp.segment(
+        sp.platform(), [0, 0, -100, 0, 0, 0], meshes=False
+    )  # the same stop by a straight −z walk; target −100 is a pinned far target, only needs to lie past the stop
     assert out["stop"]["type"] == "joint" and straight["stop"]["type"] == "joint"
     # measured regression value: R1 stop −30.2 at the 108.6 mm build (the mesh-certified stops are not this meshes=False joint stop)
     assert -33 < -out["value"] < -27, out["value"]

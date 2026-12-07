@@ -30,6 +30,7 @@ from core.angle import DEG
 from core import durable
 
 from core.paths import ASSETS
+
 # A range is the clamps meeting, rigid at this scale: MuJoCo's default limit
 # (solref 0.02) let a crank servo push R1 1.8° past it; time constant ≥ 2 timesteps.
 LIMIT_SOLREF = "0.002 1"
@@ -79,8 +80,7 @@ def main() -> None:
     from space.signature import assets_signature
 
     if (now := assets_signature(ASSETS)) != space["signature"]:  # a stale file would be written into the model as current
-        raise SystemExit(f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): "
-                         f"run python -m space space first")
+        raise SystemExit(f"motion_space.json ({space['signature']}) is not the motion space the assets define now ({now}): run python -m space space first")
     tmp = path.with_name("stewart.constrained.xml")  # same directory: meshdir resolves
     tmp.write_text(constrain(path.read_text(), limits, space))  # a candidate: checked before it replaces anything
     try:

@@ -1,7 +1,6 @@
 """The bring-up console's safety (host/served/realsession.py): `release` is refused whenever the platform's pose is not known to be level, SIGTERM and
 SIGHUP run close() (which stops the drives). The host is the real one (IK/FK from rig JSON); the machine is a stub."""
 
-
 import numpy as np
 import pytest
 
@@ -67,5 +66,3 @@ def test_a_leg_reaches_the_machine(session):
     m.state = "fault"  # a reboot is for a fault or off machine (host/safety/powerrules.py STATES)
     s.drive_power("reboot", leg=3)
     assert m.powered == [("reboot", 3)]
-
-

@@ -67,8 +67,13 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
             assert hello["margin"] == 1.5 and hello["limits"]
             rep = await (await c.post("/api/report", json={"pose": [0] * 6})).json()
             assert rep["ok"] and rep["minClearance"] is None
-            bad = [("report", {"pose": [0] * 5}), ("report", {"pose": "zero"}), ("heat", [0] * 6),
-                   ("joint", {"leg": 0, "joint": "R1"}), ("joint", {"leg": 0, "joint": "R9", "qDeg": 0})]
+            bad = [
+                ("report", {"pose": [0] * 5}),
+                ("report", {"pose": "zero"}),
+                ("heat", [0] * 6),
+                ("joint", {"leg": 0, "joint": "R1"}),
+                ("joint", {"leg": 0, "joint": "R9", "qDeg": 0}),
+            ]
             bad += [("joint", {"leg": leg, "joint": "R1", "qDeg": 0}) for leg in (True, 1.5, "1", 6, -1)]
             for what, body in bad:
                 r = await c.post(f"/api/{what}", json=body)
@@ -77,6 +82,7 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
             assert r.status == 400
             r = await c.post("/api/report", json={"pose": [0] * 6}, headers={"Origin": "http://evil.example"})
             assert r.status == 403
+
     asyncio.run(go())
 
 
@@ -98,12 +104,14 @@ def test_a_failure_of_the_host_is_told_to_the_page(monkeypatch):
 
     def boom(self, what, body):
         raise RuntimeError("the collider broke")
+
     monkeypatch.setattr(Remote, "ask", boom)
 
     async def go():
         async with TestClient(TestServer(make_app())) as c:
             r = await c.post("/api/report", json={"pose": [0] * 6})
             assert r.status == 500 and (await r.json())["error"] == "RuntimeError: the collider broke"
+
     asyncio.run(go())
 
 
@@ -138,6 +146,7 @@ def test_questions_are_answered_in_a_process_of_their_own():
             w = c.app[INSPECTOR].worker
             assert w is not None and w.proc is not None
             assert w.proc.pid != os.getpid() and w.proc.is_alive()
+
     asyncio.run(go())
 
 

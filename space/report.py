@@ -55,7 +55,13 @@ class Inspector:
             self.limits, self.stale = None, str(e)
 
     def hello(self) -> dict:
-        return {"margin": CLEAR, "slack": terms.SLACK, "zone": dict(ZONE), "limits": self.limits is not None, "stale": self.stale}  # near/minClearance are mesh distances: under margin + slack
+        return {
+            "margin": CLEAR,
+            "slack": terms.SLACK,
+            "zone": dict(ZONE),
+            "limits": self.limits is not None,
+            "stale": self.stale,
+        }  # near/minClearance are mesh distances: under margin + slack
 
     def check(self, pose, margin: float = CLEAR):
         """(placement state, the collider's report) at pose on its own IK, or (None, {ok: False, unreachable})."""
@@ -78,7 +84,9 @@ class Inspector:
             raise ValueError(f"unknown leg {leg} (0..{len(self.rig['legs']) - 1})")
         j = chain.index(joint)
         st = swept_state(self.C.placement, self.rig, leg, j, q_deg)
-        sub = self.C.subset(lambda A, B, _k: A["m"].leg == leg and B["m"].leg == leg and min(A["m"].chain, B["m"].chain) == j and max(A["m"].chain, B["m"].chain) == j + 1)
+        sub = self.C.subset(
+            lambda A, B, _k: A["m"].leg == leg and B["m"].leg == leg and min(A["m"].chain, B["m"].chain) == j and max(A["m"].chain, B["m"].chain) == j + 1
+        )
         return {**self.summary(st, self.C.check(st, CLEAR, None, subset=sub)), "state": self._state(st)}
 
     def _joint_at(self, st, leg: int, name: str):
@@ -107,7 +115,16 @@ class Inspector:
             collisions.append(x)
             names |= {c["a"], c["b"]}
         near = [
-            {"kind": n["kind"], "a": n["a"], "b": n["b"], "d": round(float(n["d"]), 4), "at": _f((np.asarray(n["pa"]) + n["pb"]) / 2), "pa": _f(n["pa"]), "pb": _f(n["pb"])} for n in rep["near"][:NEAR]
+            {
+                "kind": n["kind"],
+                "a": n["a"],
+                "b": n["b"],
+                "d": round(float(n["d"]), 4),
+                "at": _f((np.asarray(n["pa"]) + n["pb"]) / 2),
+                "pa": _f(n["pa"]),
+                "pb": _f(n["pb"]),
+            }
+            for n in rep["near"][:NEAR]
         ]
         names |= {n["a"] for n in near} | {n["b"] for n in near}
         contacts = [{"a": c["a"], "b": c["b"], "segs": _f(c["segs"])} for c in rep["collisions"] if len(c.get("segs", ()))]
@@ -115,10 +132,23 @@ class Inspector:
         at = {name: n for n, name in enumerate(self.C.names)}
         place = {self.id_of[name]: {"R": _f(R[at[name]], 9), "t": _f(t[at[name]])} for name in names if name in at}
         m = rep["min_clearance"]
-        return {"ok": True, "minClearance": None if not np.isfinite(m) else round(float(m), 4), "collisions": collisions, "near": near, "contacts": contacts, "place": place}
+        return {
+            "ok": True,
+            "minClearance": None if not np.isfinite(m) else round(float(m), 4),
+            "collisions": collisions,
+            "near": near,
+            "contacts": contacts,
+            "place": place,
+        }
 
     def _zone(self, st, leg: int, j: int) -> dict:
         J = self.rig["legs"][leg]["joints"][j]
         R, t = st.leg_T(leg, j)
         w = R @ np.asarray(J["dir"], float)
-        return {"leg": leg, "joint": j, "center": _f(R @ bearing(self.rig["legs"][leg], j) + t), "dir": _f(w / np.linalg.norm(w), 6), **{k: float(v) for k, v in ZONE.items()}}
+        return {
+            "leg": leg,
+            "joint": j,
+            "center": _f(R @ bearing(self.rig["legs"][leg], j) + t),
+            "dir": _f(w / np.linalg.norm(w), 6),
+            **{k: float(v) for k, v in ZONE.items()},
+        }

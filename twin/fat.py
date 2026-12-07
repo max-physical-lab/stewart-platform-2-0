@@ -93,7 +93,9 @@ def flag_fat(nm: str | None, rule, pieces: list[np.ndarray], grown: list[np.ndar
 
     cover = uncovered(grown, pts, faces)  # refused, never flagged: a proxy that does not reach its own mesh is a bug
     if cover > 1e-9:
-        raise ValueError(f"proxy {nm}: a surface sample of its part lies {cover:.3f} mm outside every grown piece (a dropped side or a hole in the cover; twin/fat.py uncovered)")
+        raise ValueError(
+            f"proxy {nm}: a surface sample of its part lies {cover:.3f} mm outside every grown piece (a dropped side or a hole in the cover; twin/fat.py uncovered)"
+        )
     if rule.fat_ok:
         return
     over = max((overhang(g, pts, faces) for g in grown), default=0.0)
@@ -105,6 +107,11 @@ def fat_report(flagged: list) -> str:
     """Every flagged proxy in one message: the build lists them all at once."""
     from .proxies import PAD, TOL  # lazy: breaks import cycle
 
-    lines = [f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"]
-    lines += [f"  {nm}: overhang {over:.3f} mm (screen: pieces {r:.2f}x the part; shape {rule.shape}, split {rule.split}, axis {rule.axis})" for nm, over, r, rule in flagged]
+    lines = [
+        f"{len(flagged)} proxies overhang their part by more than PAD + TOL ({PAD + TOL:.2f} mm; split or axis, decomp, or fat_ok with the measured clearance; docs/pitfalls.md#contact-proxy):"
+    ]
+    lines += [
+        f"  {nm}: overhang {over:.3f} mm (screen: pieces {r:.2f}x the part; shape {rule.shape}, split {rule.split}, axis {rule.axis})"
+        for nm, over, r, rule in flagged
+    ]
     return "\n".join(lines)

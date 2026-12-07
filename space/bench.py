@@ -38,8 +38,7 @@ from . import benchwork as W
 
 SEED = 2026
 REACH = [[0, -60, 0, 0, 0, 0], [40, 0, 20, 0, 0, 0], [0, 0, 30, 0, 0, -40], [0, 0, 0, 25, 0, 0]]
-WALKS = [[0, -60, 0, 0, 0, 0], [0, 0, 0, 25, 0, 0], [0, 0, 60, 0, 0, 0], [40, 0, 20, 0, 0, 0],
-         [0, 0, 30, 0, 0, -40], [0, 0, 0, 0, 0, 170]]
+WALKS = [[0, -60, 0, 0, 0, 0], [0, 0, 0, 25, 0, 0], [0, 0, 60, 0, 0, 0], [40, 0, 20, 0, 0, 0], [0, 0, 30, 0, 0, -40], [0, 0, 0, 0, 0, 170]]
 SLICES = [[3, 1], [1, -1], [0, 1], [5, -1]]
 
 
@@ -64,8 +63,7 @@ def inputs(py, quick: bool) -> dict:
         doc = {**key, **W.poses(py, n, SEED)}
         poses.parent.mkdir(parents=True, exist_ok=True)
         poses.write_text(json.dumps(doc))
-        print(f"poses: {len(doc['near'])} near contact from {len(doc['targets'])} walks, "
-              f"{time.perf_counter() - t:.0f} s", flush=True)
+        print(f"poses: {len(doc['near'])} near contact from {len(doc['targets'])} walks, {time.perf_counter() - t:.0f} s", flush=True)
     return doc
 
 
@@ -84,8 +82,7 @@ def workloads(py, quick: bool) -> tuple:
         ("b2", f"IK batched, {len(ik)} poses", len(ik), lambda: py.ik_many(ik)),
         ("c", "joint limits + partners", 1, py.limits),
         ("d", f"reach + error, {len(reach)} targets", len(reach), lambda: py.reach(reach, "machine")),
-        ("e", f"{len(walks)} walks + {len(slices)} slices", len(walks) + len(slices),
-         lambda: py.walks(walks, slices, "design")),
+        ("e", f"{len(walks)} walks + {len(slices)} slices", len(walks) + len(slices), lambda: py.walks(walks, slices, "design")),
         ("f", f"home tilt, z0 {z0s}", len(z0s), lambda: py.home(z0s, "design")),
         ("f2", f"home tilt + error, z0 {z0s}", len(z0s), lambda: py.home(z0s, "machine")),
     ]
@@ -111,12 +108,18 @@ def main(argv=None) -> dict:
             continue
         load0 = os.getloadavg()[0]
         ms, cpu, _ = timed(f)
-        rows.append({"name": name, "label": label, "items": items, "load": [load0, os.getloadavg()[0]],
-                     "ms": ms, "cpuMs": cpu})
+        rows.append({"name": name, "label": label, "items": items, "load": [load0, os.getloadavg()[0]], "ms": ms, "cpuMs": cpu})
         print(_line(rows[-1]), flush=True)
-    doc = {"host": platform.node(), "cpus": os.cpu_count(), "quick": a.quick, "seed": SEED,
-           "signature": py.signature(), "setup": setup, "rows": rows,
-           "time": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    doc = {
+        "host": platform.node(),
+        "cpus": os.cpu_count(),
+        "quick": a.quick,
+        "seed": SEED,
+        "signature": py.signature(),
+        "setup": setup,
+        "rows": rows,
+        "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
     a.out.parent.mkdir(parents=True, exist_ok=True)
     a.out.write_text(json.dumps(doc, indent=1))
     print(f"setup (scene, BVHs) + warm-up (3 checks): {setup['ms'] / 1e3:.1f} + {setup['warmMs'] / 1e3:.1f} s -> {a.out}")
@@ -124,8 +127,7 @@ def main(argv=None) -> dict:
 
 
 def _line(r) -> str:
-    return (f"{r['name']:<3} {r['label']:<30} load {r['load'][0]:5.1f}  {r['ms'] / 1e3:8.2f} s "
-            f"{r['cpuMs'] / 1e3:8.2f} cpu {r['ms'] / r['items']:9.2f} ms/it")
+    return f"{r['name']:<3} {r['label']:<30} load {r['load'][0]:5.1f}  {r['ms'] / 1e3:8.2f} s {r['cpuMs'] / 1e3:8.2f} cpu {r['ms'] / r['items']:9.2f} ms/it"
 
 
 if __name__ == "__main__":

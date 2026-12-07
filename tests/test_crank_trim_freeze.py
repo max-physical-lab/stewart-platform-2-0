@@ -12,13 +12,15 @@ import numpy as np
 import pytest
 
 from host.base.refused import Refused
-from host.calrun import calwrites, caltrim
+from host.calrun import calwrites, caltrim, trimsettle
 from tests.livestub import real_live
 
 
 def _live():
     host = SimpleNamespace(mode=None, setpoint=np.zeros(6), trim_frozen=False, cal=None, trim=None)
-    session = SimpleNamespace(runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7, zero=np.zeros(6)), geom=None, log=None)
+    session = SimpleNamespace(
+        runner=SimpleNamespace(lock=threading.RLock()), host=host, machine=None, calib=SimpleNamespace(rev=7, zero=np.zeros(6)), geom=None, log=None
+    )
     live = real_live(session, lambda m: None)
     live.session, live.vision = session, None
     return live, host
@@ -90,7 +92,7 @@ def test_a_stop_admitted_during_the_crank_trims_write_voids_the_trim_and_the_sto
     assert len(written) == 2 and written[0] == "trim id1 +1" and written[1].startswith("trim rolled back"), f"one write and one undo expected: {written}"
     assert eng.ramp_deg is ramp, "a voided trim started or dropped a ramp"
     assert np.allclose(eng.zero_deg, 0.0), "the memory zero moved although the trim was voided"
-    pend = calwrites.settle_trim(eng)  # staged under the lock (#254), written by save() after it is released
+    pend = trimsettle.settle_trim(eng)  # staged under the lock (#254), written by save() after it is released
     assert pend is not None, "the Stop did not find the running ramp"
     pend.save()
     assert written[-1].startswith("stop: trim settled"), written

@@ -63,7 +63,11 @@ def _live(monkeypatch, eng: _Eng, start=None):
     live.inbox = reallive.Inbox(live.policy)
     live.crank, live.rig_kind = eng, "crank-level"
     live.vision = None
-    live.stops.queue = StopQueue(run=live.stops.run_stop, answer=lambda p, m, why: said.append({"to": p, "why": why}), start=start or (lambda fn: threading.Thread(target=fn, daemon=True).start()))
+    live.stops.queue = StopQueue(
+        run=live.stops.run_stop,
+        answer=lambda p, m, why: said.append({"to": p, "why": why}),
+        start=start or (lambda fn: threading.Thread(target=fn, daemon=True).start()),
+    )
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live_, msg, page: True)
     monkeypatch.setattr(reallive.realcmd, "run", lambda live_, page, msg: powerverb.power(live_, msg))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "crank-level")
@@ -184,7 +188,9 @@ def test_a_busy_lock_stop_whose_zero_is_not_saved_is_said_to_every_page(monkeypa
     for t in threading.enumerate():
         if t.name == "crank-stop-state":
             t.join(5)
-    assert any(m.get("type") == "error" and "was not saved" in m.get("message", "") for m in said), "the busy-lock Stop's unsaved zero was never said (a silent normal completion)"
+    assert any(m.get("type") == "error" and "was not saved" in m.get("message", "") for m in said), (
+        "the busy-lock Stop's unsaved zero was never said (a silent normal completion)"
+    )
 
 
 def test_a_stop_thread_that_does_not_start_gives_its_token_back_and_the_verb_is_refused(monkeypatch):

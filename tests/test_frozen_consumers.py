@@ -18,6 +18,7 @@ def test_boardrun_has_no_drive_verb(monkeypatch):
 
 def test_no_consumer_reaches_the_legs_daemon():
     import vision.camd as camd
+
     retired = LEGSD_PORT  # the legs daemon's port (its one statement: tests/test_legs_retired.py)
     for m in (boardrun, camd):
         src = open(m.__file__ or "").read()

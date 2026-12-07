@@ -76,6 +76,7 @@ def test_replay_is_deterministic(cam, clip):
         out = drain(s, 12)
         s.stop()
         return [(f.t, f.ready, *(f.px if f.px is not None else ()), f.d_px) for f in out]
+
     assert run() == run()
 
 
@@ -112,6 +113,7 @@ def test_a_dead_camera_is_an_error_not_a_ball_never_seen(cam):
     class Dying(Source):
         def read(self):
             raise OSError("USB device unplugged")
+
     s = VisionSensor(Dying(), cam)
     s.ended.wait(2)
     with pytest.raises(RuntimeError, match="camera stopped"):
@@ -127,6 +129,7 @@ def test_a_host_that_stops_polling_loses_the_oldest_frames_and_counts_them(cam):
 
 class Stepper(Source):
     """A live-like source: its own clock (`s`, advanced by each read), frames 1/120 apart, each captured 10 ms before it arrives."""
+
     def __init__(self):
         self.s, self.k, self.info = 0.0, 0, {}
 

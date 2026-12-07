@@ -61,17 +61,18 @@ def design_plate(plate: Part, design: dict, bolted: list[np.ndarray]) -> Part:
     holes, under, _ = plate_holes(plate)
     used = np.concatenate(bolted)
     match = [int(np.argmin(np.linalg.norm(holes - u, axis=1))) for u in used]
-    if (len(used) != len(holes) or sorted(match) != list(range(len(holes)))
-            or max(np.linalg.norm(holes[m] - u) for m, u in zip(match, used, strict=True)) > 1e-6):
+    if (
+        len(used) != len(holes)
+        or sorted(match) != list(range(len(holes)))
+        or max(np.linalg.norm(holes[m] - u) for m, u in zip(match, used, strict=True)) > 1e-6
+    ):
         raise ValueError("mount hole triangles must use every plate hole exactly once")
     bb = plate.solid.bounding_box()
     thick = bb.max.Z - bb.min.Z
-    disk = Pos(0, 0, bb.min.Z) * Cylinder(design["radius"], thick,
-                                          align=(Align.CENTER, Align.CENTER, Align.MIN))
+    disk = Pos(0, 0, bb.min.Z) * Cylinder(design["radius"], thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
     for tri in bolted:
         for p in relayout(tri, design["r"], design["beta"], pairs):
-            disk -= Pos(p[0], p[1], bb.min.Z) * Cylinder(
-                hole_r, thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
+            disk -= Pos(p[0], p[1], bb.min.Z) * Cylinder(hole_r, thick, align=(Align.CENTER, Align.CENTER, Align.MIN))
     if abs(under[2] - bb.min.Z) > 1e-6:
         raise ValueError("plate underside is not its lowest face")
     solids = disk.solids()

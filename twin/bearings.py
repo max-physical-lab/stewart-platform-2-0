@@ -37,7 +37,13 @@ BORE_R = (11.0, 11.25)  # seat radius window: Ø22 + print clearance
 SEAT_LEN = (6.95, 7.4)  # mm: a seat holds one 7 mm bearing
 PARALLEL, COAXIAL_MM, TOUCH_MM = 0.9999, 0.05, 0.01
 # joint -> (housing body, the part whose axis names it, or None, child body)
-JOINTS = {"Rc": ("crank_yoke", "crank/shaft", "crank"), "R1": ("crank_yoke", None, "rod"), "Rr": ("rod_yoke", "rod/rod", "rod"), "R2": ("rod_yoke", None, "fork"), "R3": ("mount", None, "fork")}
+JOINTS = {
+    "Rc": ("crank_yoke", "crank/shaft", "crank"),
+    "R1": ("crank_yoke", None, "rod"),
+    "Rr": ("rod_yoke", "rod/rod", "rod"),
+    "R2": ("rod_yoke", None, "fork"),
+    "R3": ("mount", None, "fork"),
+}
 PER_AXIS = 2
 
 
@@ -140,5 +146,11 @@ def install(parts: list[Part], catalog: dict) -> list[Part]:
                     q = _placed(p, s["dir"], center, (i, jk, k))
                     on = child if role == "inner" else housing
                     out.append(q)
-                    catalog["parts"][q.id] = {"name": f"{root}/{on}/bearing_{j}_{k + 1}_{role}", "color": _srgb(p.color), "cad_body": p.body, "finish": "bearing", "collide": False}
+                    catalog["parts"][q.id] = {
+                        "name": f"{root}/{on}/bearing_{j}_{k + 1}_{role}",
+                        "color": _srgb(p.color),
+                        "cad_body": p.body,
+                        "finish": "bearing",
+                        "collide": False,
+                    }
     return out

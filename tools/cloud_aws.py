@@ -74,13 +74,30 @@ def describe_ce(name: str) -> dict:
 
 
 def running_instances() -> list[dict]:
-    res = call_json("ec2", "describe-instances", "--filters", "Name=tag:lab,Values=max-physical-lab", "Name=instance-state-name,Values=pending,running", "--query", "Reservations[].Instances[]")
+    res = call_json(
+        "ec2",
+        "describe-instances",
+        "--filters",
+        "Name=tag:lab,Values=max-physical-lab",
+        "Name=instance-state-name,Values=pending,running",
+        "--query",
+        "Reservations[].Instances[]",
+    )
     return [{"id": i["InstanceId"], "type": i["InstanceType"], "state": i["State"]["Name"]} for i in res or []]
 
 
 def spot_prices(now: dt.datetime) -> dict[str, float]:
     """The cheapest current Linux spot price per instance type, over the zones."""
-    rows = call_json("ec2", "describe-spot-price-history", "--instance-types", *INSTANCE_TYPES, "--product-descriptions", "Linux/UNIX", "--start-time", now.isoformat(timespec="seconds"))
+    rows = call_json(
+        "ec2",
+        "describe-spot-price-history",
+        "--instance-types",
+        *INSTANCE_TYPES,
+        "--product-descriptions",
+        "Linux/UNIX",
+        "--start-time",
+        now.isoformat(timespec="seconds"),
+    )
     out: dict[str, float] = {}
     for r in rows["SpotPriceHistory"]:
         p = float(r["SpotPrice"])

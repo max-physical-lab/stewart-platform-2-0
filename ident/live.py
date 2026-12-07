@@ -18,6 +18,7 @@ def calibration_so_far(ctx: Ctx, spec=None):
     """(host.link.calmodel.Calib, note). `real:`: the host's gate on the file (MachineRefused says why not). Else the file's own
     when it validates, else IDENTITY (the emulator's wiring)."""
     from host.session import machsel
+
     if spec is not None and spec.kind == "real":
         try:
             if (c := machsel.gate(spec, ctx.cal.path, rig=rig_of())) is None:

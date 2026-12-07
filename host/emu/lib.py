@@ -17,6 +17,7 @@ import numpy as np
 from core import paths
 from host.link.wiremsg import N, RATIO
 from host.base.rate import FIRMWARE_HZ
+
 FW = paths.FW_G474
 EXT = "dylib" if sys.platform == "darwin" else "so"
 
@@ -43,26 +44,44 @@ def _load() -> C.CDLL:
     lib = C.CDLL(str(_build()))
     dp, vp = C.POINTER(C.c_double), C.c_void_p
     sig = {
-        "sl_fw_new": (vp, [dp, C.c_double]), "sl_fw_free": (None, [vp]), "sl_fw_set_cal": (None, [vp, dp, dp]), "sl_fw_force_state": (None, [vp, C.c_int]),
-        "sl_fw_run": (None, [vp, C.c_double]), "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
+        "sl_fw_new": (vp, [dp, C.c_double]),
+        "sl_fw_free": (None, [vp]),
+        "sl_fw_set_cal": (None, [vp, dp, dp]),
+        "sl_fw_force_state": (None, [vp, C.c_int]),
+        "sl_fw_run": (None, [vp, C.c_double]),
+        "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
-        "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]), "sl_fw_bus_off": (None, [vp, C.c_double, C.c_int]),
+        "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]),
+        "sl_fw_bus_off": (None, [vp, C.c_double, C.c_int]),
         "sl_fw_bus_busy": (None, [vp, C.c_int, C.c_double]),
-        "sl_fw_next_wake": (C.c_double, [vp]), "sl_fw_err": (C.c_char_p, [vp]), "sl_fw_reports": (C.c_int, [vp]),
-        "sl_fw_pop": (C.c_int, [vp, C.POINTER(Out)]), "sl_fw_status": (None, [vp, C.c_double, dp, C.c_char_p, C.c_int]),
+        "sl_fw_next_wake": (C.c_double, [vp]),
+        "sl_fw_err": (C.c_char_p, [vp]),
+        "sl_fw_reports": (C.c_int, [vp]),
+        "sl_fw_pop": (C.c_int, [vp, C.POINTER(Out)]),
+        "sl_fw_status": (None, [vp, C.c_double, dp, C.c_char_p, C.c_int]),
         "sl_fw_get": (C.c_double, [vp, C.c_int, C.c_int]),
-        "sl_play_new": (vp, []), "sl_play_put": (None, [vp, C.c_double, C.c_double, dp]),
-        "sl_play_at": (C.c_double, [vp, C.c_int, C.c_double]), "sl_play_reset": (None, [vp]),
+        "sl_play_new": (vp, []),
+        "sl_play_put": (None, [vp, C.c_double, C.c_double, dp]),
+        "sl_play_at": (C.c_double, [vp, C.c_int, C.c_double]),
+        "sl_play_reset": (None, [vp]),
         "sl_play_get": (C.c_double, [vp, C.c_int]),
-        "sl_tick_new": (vp, [C.c_double]), "sl_tick_sample": (None, [vp, C.c_double]), "sl_tick_reset": (None, [vp]),
-        "sl_tick_confirm": (None, [vp, C.c_double, C.c_double]), "sl_tick_known": (None, [vp, C.c_double, C.c_double, C.c_double]),
-        "sl_tick_get": (C.c_double, [vp, C.c_int]), "sl_tick_fresh": (C.c_int, [vp, C.c_double]),
-        "sl_tick_index": (C.c_int64, [vp, C.c_double]), "sl_tick_time": (C.c_double, [vp, C.c_int64]),
+        "sl_tick_new": (vp, [C.c_double]),
+        "sl_tick_sample": (None, [vp, C.c_double]),
+        "sl_tick_reset": (None, [vp]),
+        "sl_tick_confirm": (None, [vp, C.c_double, C.c_double]),
+        "sl_tick_known": (None, [vp, C.c_double, C.c_double, C.c_double]),
+        "sl_tick_get": (C.c_double, [vp, C.c_int]),
+        "sl_tick_fresh": (C.c_int, [vp, C.c_double]),
+        "sl_tick_index": (C.c_int64, [vp, C.c_double]),
+        "sl_tick_time": (C.c_double, [vp, C.c_int64]),
         "sl_tick_samples": (None, [vp, dp, dp]),
-        "sl_f5": (C.c_int, [C.c_int] * 4 + [C.c_char_p]), "sl_make": (C.c_int, [C.c_int, C.c_char_p, C.c_int, C.c_char_p]),
-        "sl_stall": (C.c_int, [C.c_int] * 4 + [C.c_char_p]), "sl_silence": (C.c_int, [C.c_int, C.c_uint, C.c_char_p]),
-        "sl_cfg_read": (C.c_int, [C.c_int] * 3 + [C.c_char_p]), "sl_quant": (C.c_longlong, [C.c_double]),
+        "sl_f5": (C.c_int, [C.c_int] * 4 + [C.c_char_p]),
+        "sl_make": (C.c_int, [C.c_int, C.c_char_p, C.c_int, C.c_char_p]),
+        "sl_stall": (C.c_int, [C.c_int] * 4 + [C.c_char_p]),
+        "sl_silence": (C.c_int, [C.c_int, C.c_uint, C.c_char_p]),
+        "sl_cfg_read": (C.c_int, [C.c_int] * 3 + [C.c_char_p]),
+        "sl_quant": (C.c_longlong, [C.c_double]),
     }
     for name, (res, args) in sig.items():
         getattr(lib, name).restype, getattr(lib, name).argtypes = res, args
@@ -175,8 +194,20 @@ class FwC:
 
     fifo = 0  # no bounded TX FIFO (host/emu/applib.py AppC has one): unbounded, no TX completion reported
 
-    def __init__(self, now: float, ratio=RATIO, rpm=3000, acc=0, read_hz=100.0, pattern=3, tim=(1 / FIRMWARE_HZ, 0.0),
-                 isr_margin=1e-4, hardened=False, sign=(1.0,) * N, f5n=0):
+    def __init__(
+        self,
+        now: float,
+        ratio=RATIO,
+        rpm=3000,
+        acc=0,
+        read_hz=100.0,
+        pattern=3,
+        tim=(1 / FIRMWARE_HZ, 0.0),
+        isr_margin=1e-4,
+        hardened=False,
+        sign=(1.0,) * N,
+        f5n=0,
+    ):
         c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, float(hardened), *sign, f5n])
         self.h = L.sl_fw_new(c, now)
 
@@ -214,9 +245,17 @@ class FwC:
     def status(self, now: float) -> dict:
         v, fault = (C.c_double * 24)(), C.create_string_buffer(256)
         L.sl_fw_status(self.h, now, v, fault, 256)
-        return {"t": np.array(v[0:6]), "q": np.array(v[6:12]), "now": v[12], "off": v[13], "state": int(v[14]),
-                "clearable": bool(v[15]), "drives": [int(x) for x in v[16:22]], "has_fault": bool(v[22]),
-                "fault": fault.value.decode()}
+        return {
+            "t": np.array(v[0:6]),
+            "q": np.array(v[6:12]),
+            "now": v[12],
+            "off": v[13],
+            "state": int(v[14]),
+            "clearable": bool(v[15]),
+            "drives": [int(x) for x in v[16:22]],
+            "has_fault": bool(v[22]),
+            "fault": fault.value.decode(),
+        }
 
     def get(self, what: int, i: int = 0) -> float:
         return L.sl_fw_get(self.h, what, i)

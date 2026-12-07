@@ -32,8 +32,7 @@ def test_python_step_and_kernel_agree_through_an_impact():
         assert (ref.hits[impact.LEFT] > 0.0) == left[-1], s
         if s % 10 == 9 or left[-1]:
             for name in ("qpos", "qvel"):
-                np.testing.assert_allclose(getattr(ref.d, name), getattr(fast.d, name), rtol=1e-9, atol=1e-12,
-                                           err_msg=f"{s} {name}")
+                np.testing.assert_allclose(getattr(ref.d, name), getattr(fast.d, name), rtol=1e-9, atol=1e-12, err_msg=f"{s} {name}")
     assert 8 <= sum(left) <= 40  # the reaction spread over π/ω_d ≈ 1.6 ms = 16 DTs: the event happened, and ended
     assert vmax > 0.8  # the ball left upward: e·|v_n| (≈ 1.2 m/s of 1.5)
     np.testing.assert_allclose(ref.d.xfrc_applied[ref._plate], fast.d.xfrc_applied[fast._plate], atol=1e-12)
@@ -96,5 +95,3 @@ def test_balance_jolts_with_the_ball_rolling_fire_no_event():
     assert fired == 0
     assert 5.0 < vz < 1e3 * impact.V_EVENT  # the jolts were real, and below the event's threshold
     assert np.linalg.norm(st["vel"][:2]) > 20.0 and abs(st["pos"][2]) < 1.0  # still rolling on the plate (mm/s, mm)
-
-

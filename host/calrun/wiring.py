@@ -92,7 +92,13 @@ def _status_lines(samples: list, calib) -> tuple[list[dict], np.ndarray]:
         lines.append(line("firmware hash", True, hex(msg1.fw), "not pinned (meta.fw): logged only", warn=True))
     else:
         lines.append(
-            line("firmware hash", msg1.fw == fw, hex(msg1.fw), hex(fw), "the G474 runs another build than the calibration was made with: flash the matching build, or re-make the calibration")
+            line(
+                "firmware hash",
+                msg1.fw == fw,
+                hex(msg1.fw),
+                hex(fw),
+                "the G474 runs another build than the calibration was made with: flash the matching build, or re-make the calibration",
+            )
         )
     want = calib.config().crc
     lines.append(
@@ -175,7 +181,9 @@ def _bus_error_lines(buses: list[dict], frames: list) -> list[dict]:
         elif rec == 0:
             lines.append(line(name, False, f"TEC {tec} REC {rec}", "TEC = REC = 0", "no ACK on the bus: loose CANH/CANL, a missing 120 Ω, or every drive off"))
         else:
-            lines.append(line(name, False, f"TEC {tec} REC {rec}", "TEC = REC = 0", "bad frames on the bus: noise, a stub too long, or a drive at another bit rate"))
+            lines.append(
+                line(name, False, f"TEC {tec} REC {rec}", "TEC = REC = 0", "bad frames on the bus: noise, a stub too long, or a drive at another bit rate")
+            )
     return lines
 
 
@@ -252,7 +260,9 @@ def landing_lines(landing: dict | None, st, buses: list[dict], ids: list[int], q
                 d <= tol,
                 f"{d:.2f} deg off (tol {tol:.2f})",
                 f"within {tol:.2f} deg",
-                f"two drives swapped on {bus['inst']} (their magnets' zeros differ), or the plate is not on its blocks; the motion tier proves which" if d > tol else "",
+                f"two drives swapped on {bus['inst']} (their magnets' zeros differ), or the plate is not on its blocks; the motion tier proves which"
+                if d > tol
+                else "",
             )
         )
     return out

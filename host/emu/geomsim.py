@@ -35,10 +35,15 @@ def export(store: Path | None = None, out: Path | None = None, rig: dict | None 
     if not geomread.accepted(doc):
         raise ValueError(f"{src}: no accepted geometric identification (host/cal/geomstore.py): nothing exported")
     lash = geomread.lash(doc)  # (None: the store fits no backlash)
-    rec = {"format": FORMAT, "names": list(MK.NAMES), "legs": geomread.legs(doc).tolist(),
-           "lash": None if lash is None else lash.tolist(), "lash_band": LA.BAND,
-           "stamp": calgeom.geom_of(rig if rig is not None else rig_of()),  # the CAD rig the fit ran against (geomfit reads rig_of())
-           "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at"), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")}}
+    rec = {
+        "format": FORMAT,
+        "names": list(MK.NAMES),
+        "legs": geomread.legs(doc).tolist(),
+        "lash": None if lash is None else lash.tolist(),
+        "lash_band": LA.BAND,
+        "stamp": calgeom.geom_of(rig if rig is not None else rig_of()),  # the CAD rig the fit ran against (geomfit reads rig_of())
+        "source": {"store": str(src), "rev": doc.get("rev"), "at": doc[geomread.FIT].get("at"), "exported": time.strftime("%Y-%m-%dT%H:%M:%S")},
+    }
     dst = Path(out) if out is not None else paths.identified_path()
     dst.parent.mkdir(parents=True, exist_ok=True)
     durable.replace_file(dst, json.dumps(rec, indent=1).encode("utf-8"))
@@ -62,8 +67,7 @@ def load(rig: dict, path: Path | None = None) -> dict | None:
         raise ValueError(f"{dst}: backlash fitted with another band (refit)")
     if rec["lash"] is not None and not np.all(np.asarray(rec["lash"], float) >= 0):
         raise ValueError(f"{dst}: a negative backlash (kin/lash.py offsets assume beta >= 0): refit")
-    return {"legs": np.array(rec["legs"], float),
-            "lash": None if rec["lash"] is None else np.array(rec["lash"], float), "source": rec["source"]}
+    return {"legs": np.array(rec["legs"], float), "lash": None if rec["lash"] is None else np.array(rec["lash"], float), "source": rec["source"]}
 
 
 def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
@@ -71,8 +75,10 @@ def load_or_refuse(rig: dict, path: Path | None = None) -> dict | None:
     try:
         return load(rig, path)
     except ValueError as e:
-        raise ValueError(f"the identified legs refused, so the simulated machine will not start: {e}. Re-export from the store "
-                         "(uv run python -m host.tools.calcli export), or delete the file to run CAD (--geometry cad)") from e
+        raise ValueError(
+            f"the identified legs refused, so the simulated machine will not start: {e}. Re-export from the store "
+            "(uv run python -m host.tools.calcli export), or delete the file to run CAD (--geometry cad)"
+        ) from e
 
 
 def sections(ident: dict) -> dict:

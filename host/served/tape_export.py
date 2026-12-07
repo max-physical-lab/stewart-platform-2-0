@@ -57,16 +57,40 @@ def setpoint_joints(rig: dict, cmd) -> np.ndarray:
     return np.unwrap(np.array(out), axis=0)
 
 
-def run_doc(rig: dict, *, name: str, label: str, t, pose, setpoint, q, setpoint_joints, meta: dict, fps: float = FPS,
-            ball_pos=None, ball_quat=None, truth=None, est=None) -> dict:
+def run_doc(
+    rig: dict,
+    *,
+    name: str,
+    label: str,
+    t,
+    pose,
+    setpoint,
+    q,
+    setpoint_joints,
+    meta: dict,
+    fps: float = FPS,
+    ball_pos=None,
+    ball_quat=None,
+    truth=None,
+    est=None,
+) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
     per-sample arrays under `extra` (the ball's, when there is one: a script of the served machine has none), what is not per sample under
     `meta`. The arrays come in the digits the page draws them in."""
     flat = [[x for leg in row for x in leg] for row in q]
     ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
-    return hwcrun.make(robotjson.robot_of(rig), name=name, label=label, fps=fps, scene=robotjson.SCENE, t=t, q=flat,
-                       base=[{"pose": p} for p in pose], meta=json_safe({"settle_mm": judge_table()["settle"], **meta}),
-                       extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}})
+    return hwcrun.make(
+        robotjson.robot_of(rig),
+        name=name,
+        label=label,
+        fps=fps,
+        scene=robotjson.SCENE,
+        t=t,
+        q=flat,
+        base=[{"pose": p} for p in pose],
+        meta=json_safe({"settle_mm": judge_table()["settle"], **meta}),
+        extra={"setpoint": setpoint, "setpoint_joints": setpoint_joints, **{k: v for k, v in ball.items() if v is not None}},
+    )
 
 
 def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
@@ -101,7 +125,9 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    from host.session.hostframe import Aim  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool  # lazy: defers coal/mujoco/numba/scipy
+    from host.session.hostframe import (
+        Aim,
+    )  # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool  # lazy: defers coal/mujoco/numba/scipy
     from host.session.host import ZERO  # lazy: defers numba
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
@@ -121,12 +147,29 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
     ident = tapestat.identity(rec)
     check = crank_check(rec)
     drawn = "verified crank mapping" if check is not None and check <= G_E1_TOL else "unverified crank mapping"
-    meta = {"kind": "tape-legs", "machine": rec.header.get("machine"), "tape": _tape_meta(rec, path), "stat": st, "identity": ident,
-            "lossy": tapestat.lossy(rec), "drawn": drawn, "crank_check_deg": check,
-            "header": {k: rec.header.get(k) for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")}}
-    doc = run_doc(rig, name=name, label=label, fps=float(FPS), t=np.round(t - t[0], 5).tolist(),
-                  pose=[ZERO.tolist()] * len(T), setpoint=[ZERO.tolist()] * len(T), q=q.tolist(),
-                  setpoint_joints=np.tile(home, (len(T), 1, 1)).tolist(), meta=meta)
+    meta = {
+        "kind": "tape-legs",
+        "machine": rec.header.get("machine"),
+        "tape": _tape_meta(rec, path),
+        "stat": st,
+        "identity": ident,
+        "lossy": tapestat.lossy(rec),
+        "drawn": drawn,
+        "crank_check_deg": check,
+        "header": {k: rec.header.get(k) for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")},
+    }
+    doc = run_doc(
+        rig,
+        name=name,
+        label=label,
+        fps=float(FPS),
+        t=np.round(t - t[0], 5).tolist(),
+        pose=[ZERO.tolist()] * len(T),
+        setpoint=[ZERO.tolist()] * len(T),
+        q=q.tolist(),
+        setpoint_joints=np.tile(home, (len(T), 1, 1)).tolist(),
+        meta=meta,
+    )
     doc["extra"].update({"theta_cmd": cmd.tolist(), "theta_read": read.tolist(), "err": err.tolist()})
     return doc
 
@@ -160,9 +203,18 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         q6.append(aim.target(p) or (q6[-1] if q6 else aim.target(ZERO)))
     qs = np.unwrap(np.array(q6), axis=0)
     sp = run.setpoint[idx]
-    doc = run_doc(rig, name=name, label=label, fps=round(1 / (dt * step), 1), t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
-                  q=joints.rounded(qs), pose=[np.round(p, 4).tolist() for p in pose], setpoint=np.round(sp, 4).tolist(),
-                  setpoint_joints=joints.rounded(setpoint_joints(rig, sp)), meta={"kind": "script", **meta, "trim": trim.tolist()})
+    doc = run_doc(
+        rig,
+        name=name,
+        label=label,
+        fps=round(1 / (dt * step), 1),
+        t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
+        q=joints.rounded(qs),
+        pose=[np.round(p, 4).tolist() for p in pose],
+        setpoint=np.round(sp, 4).tolist(),
+        setpoint_joints=joints.rounded(setpoint_joints(rig, sp)),
+        meta={"kind": "script", **meta, "trim": trim.tolist()},
+    )
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

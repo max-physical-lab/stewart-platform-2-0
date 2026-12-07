@@ -70,7 +70,9 @@ def check_board(rec: Path, target: Target) -> None:
         print(f"warning: {rec.name}/info.json names no target: the board camd ran with is not checked", file=sys.stderr)
         return
     if Target(**t) != target:
-        raise SystemExit(f"{rec.name}: camd recorded the board {Target(**t)} but the fit assumes {target}: pass the --square camd ran with (a paper-board recording cannot be fitted as the plate)")
+        raise SystemExit(
+            f"{rec.name}: camd recorded the board {Target(**t)} but the fit assumes {target}: pass the --square camd ran with (a paper-board recording cannot be fitted as the plate)"
+        )
 
 
 def load(rec: Path) -> list[dict]:
@@ -118,7 +120,13 @@ def write_lens(store, sec: dict, rec_name: str, now: str, expect_rev: int) -> di
     """The lens section into the store, conditioned on `expect_rev` (the rev read before the fit): Conflict if another writer moved it."""
     from host.cal import boardstore as BS  # lazy: defers cv2
 
-    return store.update(BS.ACTOR["lens"], f"lens from {rec_name}", lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}), create=not store.path.exists(), expect_rev=expect_rev)
+    return store.update(
+        BS.ACTOR["lens"],
+        f"lens from {rec_name}",
+        lambda d: BS.set_lens(d, sec, {"status": "done", "at": now, "rec": rec_name}),
+        create=not store.path.exists(),
+        expect_rev=expect_rev,
+    )
 
 
 def first_guess(cam0: Camera, ik: CrankIK, target: Target, st: Still, intr: Intrinsics) -> np.ndarray:
@@ -194,7 +202,9 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--runs", type=Path, nargs="*", default=[], help="run files: the legs' theta at each frame's time")
     ap.add_argument("--fix-f", action="store_true", help="lens: f and the center at the model's (the board on the plate)")
     a = ap.parse_args(argv)
-    target = checked_board(plate_target(a.square), a.recs)  # the plate's board at the measured square, its marker the plate's ratio (the same as vision/camd.py's)
+    target = checked_board(
+        plate_target(a.square), a.recs
+    )  # the plate's board at the measured square, its marker the plate's ratio (the same as vision/camd.py's)
     store = CalStore(a.calib)
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     if a.step == "lens":
@@ -238,7 +248,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     p, cov, rms, per = selfcal(cam0, ik, target, sts, intr, report=progress)
     z_sd = np.sqrt(np.diag(cov)[10:])
-    print(f"rms {rms:.3f} px (per still {np.round(per, 2).tolist()})\ncamera eye {p[:3].round(2)} mm, turn {p[3:6].round(3)} deg; board {p[6:8].round(2)} mm, yaw {p[8]:.3f} deg, scale {p[9]:+.5f}")
+    print(
+        f"rms {rms:.3f} px (per still {np.round(per, 2).tolist()})\ncamera eye {p[:3].round(2)} mm, turn {p[3:6].round(3)} deg; board {p[6:8].round(2)} mm, yaw {p[8]:.3f} deg, scale {p[9]:+.5f}"
+    )
     for i in range(6):
         print(f"leg {i}: zero error {np.degrees(p[10 + i]):+.3f} ± {np.degrees(z_sd[i]):.3f} deg")
     basis = BS.basis_of(doc)
@@ -249,7 +261,12 @@ def main(argv: list[str] | None = None) -> None:
     tgt = asdict(target)  # every field (the dictionary and the plate layout too: a re-home rebuilds the board from it)
     step = {"status": "done", "at": now, "recs": [r.name for r in a.recs]}
     try:
-        store.update(BS.ACTOR["selfcal"], f"selfcal over {len(a.recs)} recording(s)", lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step), expect_rev=basis["rev"])
+        store.update(
+            BS.ACTOR["selfcal"],
+            f"selfcal over {len(a.recs)} recording(s)",
+            lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt, step),
+            expect_rev=basis["rev"],
+        )
     except Conflict as e:
         hint = f"the calibration changed since it was read (rev {basis['rev']}): run selfcal again; " if e.kind == "rev" else ""
         raise SystemExit(f"boardcal: {hint}{e}") from None

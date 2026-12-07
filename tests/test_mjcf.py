@@ -12,9 +12,7 @@ import mujoco
 import numpy as np
 import pytest
 
-POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -18, 0, 0, 0],
-         [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20],
-         [20, 0, 0, 0, 0, 0]]
+POSES = [[0, 0, 0, 0, 0, 0], [0, 0, 25, 0, 0, 0], [0, 0, -18, 0, 0, 0], [15, -10, 10, 8, -6, 12], [0, 0, 0, 10, 0, 0], [0, 0, 0, 0, 0, 20], [20, 0, 0, 0, 0, 0]]
 SETTLE_S = 3.0
 MM = 1e-3
 
@@ -99,7 +97,7 @@ def _stl(path) -> np.ndarray:
     order after it merges duplicates)."""
     b = path.read_bytes()
     n = struct.unpack("<I", b[80:84])[0]
-    rec = np.frombuffer(b[84:84 + 50 * n], dtype=[("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")])
+    rec = np.frombuffer(b[84 : 84 + 50 * n], dtype=[("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")])
     v = rec["v"].reshape(-1, 3)
     _, first = np.unique(v, axis=0, return_index=True)
     return v[np.sort(first)].astype(float)
@@ -127,7 +125,7 @@ def test_every_mesh_where_web_kin_puts_it(model, rig_json, ik, mjcf_path):
             want = T(home["bodies"][leg][kin[name]])
         cad = _stl(mjcf_path.parent / "meshes" / f"{mesh}.stl") @ want[0].T + want[1]
         a, n = model.mesh_vertadr[model.geom_dataid[g]], model.mesh_vertnum[model.geom_dataid[g]]
-        mj = (d.geom_xpos[g] + model.mesh_vert[a:a + n] @ d.geom_xmat[g].reshape(3, 3).T) / MM
+        mj = (d.geom_xpos[g] + model.mesh_vert[a : a + n] @ d.geom_xmat[g].reshape(3, 3).T) / MM
         assert len(cad) == len(mj), mesh
         assert np.abs(cad - mj).max() < 1e-3, mesh  # vertex by vertex
         checked += 1
@@ -205,4 +203,4 @@ def test_masses_are_physical(model):
     disk = 227e-6 * 1190  # the acrylic plate alone: 227 cm³ at 1.19 g/cm³, r = 110 mm
     assert masses["plate"] > disk
     plate = model.body("plate")
-    assert plate.inertia.max() > disk * 0.11 ** 2 / 2  # Izz of the bare disk
+    assert plate.inertia.max() > disk * 0.11**2 / 2  # Izz of the bare disk

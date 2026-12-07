@@ -34,11 +34,13 @@ def passes(sp, poses) -> list:
     """(pose, P's state, level) of every sample climb certified at a level ≥ 1."""
     out, P = [], sp.platform()
     for k, s in enumerate(ladder(sp)[1:], 1):
+
         def rec(P_, pose, meshes=True, _check=type(s).check, _s=s, _k=k):  # noqa: B008 (bound per rung on purpose)
             c = _check(_s, P_, pose, meshes)
             if not c["stop"]:
                 out.append((np.asarray(pose, float).tolist(), [x.tolist() for x in P_.save()], _k))
             return c
+
         s.check = rec
     try:
         for x in poses:
@@ -52,23 +54,27 @@ def passes(sp, poses) -> list:
 def _init():
     global _oracle
     from .oracle import Oracle
+
     _oracle = Oracle()
 
 
 def _audit(job):
     from .tracked_platform import Platform
+
     pose, (qs, last), k, n = job
     assert _oracle is not None
     P = Platform(_oracle.C.rig)
     P.restore((np.array(qs), np.array(last)))
     from .error import ERR
-    _oracle.err = {"e": ERR["e"] * 2 ** k, "rho": ERR["rho"]}
+
+    _oracle.err = {"e": ERR["e"] * 2**k, "rho": ERR["rho"]}
     fail, worst, m = _oracle.at(P, n)
     return pose, k, fail, worst, m
 
 
 def main(workers: int, n: int, count: int) -> None:
     from space.runtime import server
+
     sp = server().space
     home = home_pose()
     rng, P, poses = np.random.default_rng(0), sp.platform(), [home, np.array([-14.374, 24.0, 32.029, -8.661, -0.418, -9.306])]
@@ -94,12 +100,12 @@ def main(workers: int, n: int, count: int) -> None:
     out_file.parent.mkdir(parents=True, exist_ok=True)
     out_file.write_text(json.dumps({"n": n, "poses": len(poses), "levels": levels}, indent=1))
     for k, lv in sorted(levels.items()):
-        print(f"level {k} (e·{2 ** k}): {lv['balls']} balls, {lv['samples']} samples, least clearance "
-              f"{lv['least']:.3f} mm, {len(lv['failures'])} failures")
+        print(f"level {k} (e·{2**k}): {lv['balls']} balls, {lv['samples']} samples, least clearance {lv['least']:.3f} mm, {len(lv['failures'])} failures")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     opt = lambda f, d: int(a[a.index(f) + 1]) if f in a else d
     from .cores import workers
+
     main(opt("--workers", workers()), opt("--n", 200), opt("--poses", 6))

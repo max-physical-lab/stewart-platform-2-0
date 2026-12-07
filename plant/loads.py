@@ -117,7 +117,9 @@ def add_load(spec: mujoco.MjSpec) -> None:
     body = spec.body("plate").add_body(name="load")
     body.explicitinertial = True
     body.mass, body.inertia, body.ipos, body.iquat = 0.0, np.zeros(3), np.zeros(3), np.array([1.0, 0, 0, 0])
-    body.add_geom(name="load", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[1e-3, 1e-3, 0], contype=0, conaffinity=0, mass=0, rgba=[0.55, 0.57, 0.6, 1], group=HIDDEN)
+    body.add_geom(
+        name="load", type=mujoco.mjtGeom.mjGEOM_CYLINDER, size=[1e-3, 1e-3, 0], contype=0, conaffinity=0, mass=0, rgba=[0.55, 0.57, 0.6, 1], group=HIDDEN
+    )
 
 
 class External:
@@ -139,7 +141,15 @@ class External:
     def start(self, s0: int, rows: np.ndarray, k: int, point_m=(0, 0, 0), frame: str = "world", hold=False, base=False) -> tuple[int, int]:
         """A profile from step s0 (rows n×9: F, M, a), one row per k steps: -> its handle (slot, generation)."""
         rows, point = np.asarray(rows, float).reshape(-1, 9), np.asarray(point_m, float)
-        if not len(rows) or not isinstance(k, int) or k < 1 or frame not in ("world", "plate") or not np.isfinite(rows).all() or point.shape != (3,) or not np.isfinite(point).all():
+        if (
+            not len(rows)
+            or not isinstance(k, int)
+            or k < 1
+            or frame not in ("world", "plate")
+            or not np.isfinite(rows).all()
+            or point.shape != (3,)
+            or not np.isfinite(point).all()
+        ):
             raise ValueError("a profile: rows of F, M, a (finite), an integer k ≥ 1, a finite point, frame world|plate")
         free = [j for j in range(NSLOT) if self.X[j, ON] == 0]
         if not free:
@@ -221,7 +231,13 @@ class External:
         (mj_setConst, on scratch data). Since MuJoCo 3.17 the solver scales its termination by the current inertia's
         trace, not stat.meaninertia, which mj_setConst no longer refreshes (no reader here)."""
         xy = np.asarray(xy_m, float)
-        if not (math.isfinite(mass) and mass >= 0) or xy.shape != (2,) or not np.isfinite(xy).all() or math.hypot(*xy) > self.radius or (radius is not None and not (0 < radius < self.radius)):
+        if (
+            not (math.isfinite(mass) and mass >= 0)
+            or xy.shape != (2,)
+            or not np.isfinite(xy).all()
+            or math.hypot(*xy) > self.radius
+            or (radius is not None and not (0 < radius < self.radius))
+        ):
             raise ValueError(f"weight {mass!r} kg at {xy_m!r} m (radius {radius!r}): want ≥ 0 kg on the plate")
         b, g = self.body, self.geom
         if mass == 0:

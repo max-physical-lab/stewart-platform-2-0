@@ -24,7 +24,7 @@ def number(x) -> str:
     if isinstance(x, bool):
         return "true" if x else "false"
     if isinstance(x, int):
-        if abs(x) < 2 ** 53:
+        if abs(x) < 2**53:
             return str(x)
         x = float(x)  # a JS number: rounded to a double
     if not math.isfinite(x):

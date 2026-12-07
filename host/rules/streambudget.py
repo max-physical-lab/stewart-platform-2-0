@@ -15,8 +15,7 @@ from host.rules.plan import budget
 from host.safety.accel import CrankCap
 
 
-def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3,
-             samples: int = 600) -> tuple[np.ndarray, np.ndarray]:
+def catch_up(servo: dict, Jr, ff: float = 0.0, periods: float = 3, samples: int = 600) -> tuple[np.ndarray, np.ndarray]:
     """The servo's catch-up (V, y): H(t) = V·diag(y(t))·Vᵀ, α_cmd(t) = H(t)·α_ss after
     the reference acceleration steps (a stream step: a new target from rest
     or from cruise, the speed cap), α_ss = Jr·a the steady command. The
@@ -109,4 +108,5 @@ def stream_filter(rig: dict, rate: float, start=None):
         if not check:
             check.append(model_for(rig))
         return budget.holds(pose, check[0])
+
     return StreamFilter(budget, start, holds=holds, crank=CrankCap(CrankIK(rig).reach, budget.a_crank, rate))

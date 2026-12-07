@@ -70,6 +70,7 @@ PLACEHOLDER = {"version": 1, "legmap": [1, 2, 3, 4, 5, 6], "sign": [1] * 6, "tur
 
 def test_the_flow_does_not_get_around_the_hosts_gate_for_the_real_machine(tmp_path, capsys):
     from ident.live import calibration_so_far
+
     real = machsel.parse("real:/dev/cu.nonexistent")
     f = tmp_path / "calibration.json"
     ctx = Ctx(tmp_path, "real", CalFile(f, "real"), None)
@@ -149,6 +150,7 @@ def test_record_conflicts_on_concurrent_host_write(tmp_path):
 
 def test_dry_step_goes_through_the_store(tmp_path, monkeypatch):
     from ident import step_drive
+
     f = built(tmp_path, "can")
     out = Outcome(values={"peak_rpm": 120.0})
     out.check("x", 1, "== 1", True)

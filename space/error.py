@@ -75,8 +75,7 @@ def states(pose, center, err) -> np.ndarray:
 
 
 def _columns(x0, x):
-    return np.ascontiguousarray(np.vstack([np.ravel(np.asarray(x0, float))[None],
-                                           np.asarray(x, float).reshape(len(x), -1)]))
+    return np.ascontiguousarray(np.vstack([np.ravel(np.asarray(x0, float))[None], np.asarray(x, float).reshape(len(x), -1)]))
 
 
 def curves(x0, x) -> np.ndarray:
@@ -122,8 +121,7 @@ def ratios(c, d, err) -> dict:
     body[:, 5] = rigid
     up = np.column_stack([np.zeros(len(joint)), joint[:, 0], joint[:, 2]])  # computed from: the pose; A; A Rc R1
     reach_ = np.maximum(up, np.column_stack([np.zeros(len(turn)), turn[:, 0], turn[:, 2]]) + rigid)
-    return {"joint": joint, "body": body, "reach": reach_, "rigid": rigid,
-            "dq": fall(np.zeros(joint.shape), d, joint)}
+    return {"joint": joint, "body": body, "reach": reach_, "rigid": rigid, "dq": fall(np.zeros(joint.shape), d, joint)}
 
 
 def slack(P, err: Err) -> dict:
@@ -152,6 +150,5 @@ def slack(P, err: Err) -> dict:
     if sing.any():
         leg = int(np.argmax(np.where(sing, r, -1.0)))
         j = int(np.argmax(c[leg, :, 2])) if r[leg] >= 1 else int(np.argmax(k["dq"][leg]))
-        return {"stop": {"type": "singular", "legs": np.flatnonzero(sing).tolist(), "within": err["e"],
-                         "joint": f"L{leg} {P.joints[leg][j]}"}}
+        return {"stop": {"type": "singular", "legs": np.flatnonzero(sing).tolist(), "within": err["e"], "joint": f"L{leg} {P.joints[leg][j]}"}}
     return {"ball": ball, "dq": k["dq"], "ratio": k["body"], "rigid": k["rigid"]}

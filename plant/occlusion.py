@@ -86,7 +86,7 @@ def _within_radius(c, d, center, radius):
     o = (c - np.array([*center, 0.0]))[..., :2]
     a = (d[..., :2] ** 2).sum(-1)
     b = 2 * (o * d[..., :2]).sum(-1)
-    k = (o ** 2).sum(-1) - radius ** 2
+    k = (o**2).sum(-1) - radius**2
     disc = b * b - 4 * a * k
     with np.errstate(divide="ignore", invalid="ignore"):
         sq = np.sqrt(np.maximum(disc, 0.0))

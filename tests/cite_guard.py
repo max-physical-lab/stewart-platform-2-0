@@ -70,7 +70,12 @@ def comments_of(f: str, src: str) -> list[tuple[int, str]]:
 def _md_spans(src: str) -> list[tuple[int, str]]:
     """(line, text) of each backticked path in a Markdown doc: one word with a directory part. Not checked: a bare file name
     (shorthand for prose; many files share one), a span with spaces (a quote), a template with `<...>` and a glob with `*`."""
-    return [(n, m.group(1)) for n, ln in enumerate(src.splitlines(), 1) for m in re.finditer(r"`([^`\n]+)`", ln) if "/" in m.group(1) and not re.search(r"[\s<*]", m.group(1))]
+    return [
+        (n, m.group(1))
+        for n, ln in enumerate(src.splitlines(), 1)
+        for m in re.finditer(r"`([^`\n]+)`", ln)
+        if "/" in m.group(1) and not re.search(r"[\s<*]", m.group(1))
+    ]
 
 
 def _c_like_comments(src: str) -> list[tuple[int, str]]:

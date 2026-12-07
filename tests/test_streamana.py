@@ -19,7 +19,20 @@ def _run(sent, t=None):
 
     n = len(sent)
     t = 100.0 + np.arange(n) / HZ if t is None else t
-    return RunLog(t, sent, np.zeros((n, 6)), np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None], np.zeros(n), sent, np.zeros(0), [], Health.absent(), frame_truth_t=np.zeros(0), meta={}, exact=True)
+    return RunLog(
+        t,
+        sent,
+        np.zeros((n, 6)),
+        np.tile(np.arange(6) * 0.1, (n, 1)) + t[:, None],
+        np.zeros(n),
+        sent,
+        np.zeros(0),
+        [],
+        Health.absent(),
+        frame_truth_t=np.zeros(0),
+        meta={},
+        exact=True,
+    )
 
 
 def _tape(tmp_path, sent, arrivals, t=None):
@@ -64,7 +77,9 @@ def test_the_synthetic_hand_starts_at_rest_and_the_senders_keep_their_spacing():
 
 def test_play_sends_every_target_in_order_inside_one_recording():
     sent = []
-    c = SimpleNamespace(command=lambda m: sent.append(dict(m)), send=lambda m: sent.append(dict(m)), wait_recorded=lambda name, timeout: {"name": name, "path": "/runs/x.json"})
+    c = SimpleNamespace(
+        command=lambda m: sent.append(dict(m)), send=lambda m: sent.append(dict(m)), wait_recorded=lambda name, timeout: {"name": name, "path": "/runs/x.json"}
+    )
     t = np.array([0.0, 0.01, 0.02])
     out = streamreplay.play(c, t, np.arange(18.0).reshape(3, 6), "r1", hold=0.0)
     assert [m["type"] for m in sent] == ["rec", "stream", "stream", "stream", "rec"]

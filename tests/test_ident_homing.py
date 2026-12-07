@@ -99,9 +99,21 @@ def test_cal_round_trips(ik, tmp_path):
 
 def test_a_run_round_trips_through_a_file(tmp_path):
     from host.tapes.runlog import Health, RunLog
+
     n = 5
-    run = RunLog(np.arange(n) * 1e-3, np.zeros((n, 6)), np.zeros((n, 6)), np.ones((n, 6)), np.zeros(n), np.ones((n, 6)), np.arange(3) * 8e-3,
-              [np.ones((5, 2)), None, np.ones((5, 2)) * 2], Health.absent(), frame_truth_t=np.arange(3) * 8e-3 - 0.02, meta={"latency": 0.02})
+    run = RunLog(
+        np.arange(n) * 1e-3,
+        np.zeros((n, 6)),
+        np.zeros((n, 6)),
+        np.ones((n, 6)),
+        np.zeros(n),
+        np.ones((n, 6)),
+        np.arange(3) * 8e-3,
+        [np.ones((5, 2)), None, np.ones((5, 2)) * 2],
+        Health.absent(),
+        frame_truth_t=np.arange(3) * 8e-3 - 0.02,
+        meta={"latency": 0.02},
+    )
     run.save(tmp_path / "r.npz")
     back = RunLog.load(tmp_path / "r.npz")
     assert back.frame_px[1] is None and back.frame_px[2] == pytest.approx(run.frame_px[2])
@@ -110,6 +122,7 @@ def test_a_run_round_trips_through_a_file(tmp_path):
 
 def test_a_single_crank_step_names_its_leg_and_direction(ik):
     from ident import legmap
+
     rng = np.random.default_rng(2)
     J = np.linalg.inv(ik.jacobian(C.HOME))
     assert legmap.confusable(ik, C.HOME) > 20.0  # degrees between any two legs' columns: no pair is nearly alike

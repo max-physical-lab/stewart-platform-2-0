@@ -55,4 +55,4 @@ def mismatch(data: list, trace: tuple, shifts=SHIFTS) -> tuple[float, float]:
     """(residual rms / signal rms, the best shift s) of a real tap against a model trace."""
     scale = float(np.sqrt(np.mean(np.concatenate([d for _, d in data]) ** 2)))
     r, best = profiled(data, trace, scale, shifts)
-    return float(np.sqrt(np.mean(r ** 2))), best
+    return float(np.sqrt(np.mean(r**2))), best

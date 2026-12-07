@@ -58,7 +58,13 @@ class Macro:
         (motor rad, rad/s: the prediction against MuJoCo at each coarse macro's end)."""
         MI, MF = self.MI, self.MF
         n = MF[MR.NGAP]
-        return {"macro": self.macro, "coarse": int(MI[MR.NCOARSE]), "fine": int(MI[MR.NFINE]),
-                "mj_steps": int(MI[MR.NMJ]), "a_refresh": int(MI[MR.NFD]),
-                "gap_max": float(MF[MR.DQMAX]), "gap_rms": float(np.sqrt(MF[MR.DQSS] / n)) if n else 0.0,
-                "gap_w_max": float(MF[MR.DWMAX])}
+        return {
+            "macro": self.macro,
+            "coarse": int(MI[MR.NCOARSE]),
+            "fine": int(MI[MR.NFINE]),
+            "mj_steps": int(MI[MR.NMJ]),
+            "a_refresh": int(MI[MR.NFD]),
+            "gap_max": float(MF[MR.DQMAX]),
+            "gap_rms": float(np.sqrt(MF[MR.DQSS] / n)) if n else 0.0,
+            "gap_w_max": float(MF[MR.DWMAX]),
+        }

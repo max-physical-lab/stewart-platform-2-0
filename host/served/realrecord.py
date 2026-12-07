@@ -37,7 +37,9 @@ def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
 
 ARRIVALS_MAX = 20_000  # stream targets one recording keeps: a session recording's MAX_S (120 s) at the page's fastest sender, a 120 Hz display's frame (14,400)
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
-TEE_SKIP = frozenset({"ticks"})  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
+TEE_SKIP = frozenset(
+    {"ticks"}
+)  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
 TAPE_OWNED = (*tape.PROVENANCE_KEYS, "rate", "ended", "loop")  # written at the header's top level or the end line, not in `meta`
 

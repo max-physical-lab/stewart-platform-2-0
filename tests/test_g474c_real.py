@@ -28,8 +28,7 @@ class Rig:
         self.emu = launch(plant="crude", timescale=SCALE)
         assert self.emu.clock is not None  # launch() made it: the emulator's link time, the one its world follows
         self.clock = self.emu.clock
-        self.m = RealMachine(lambda: SerialTransport(self.emu.device), self.emu.calib, self.clock, EventLog(clock=self.clock),
-                             link_timeout=TIMEOUT).open()
+        self.m = RealMachine(lambda: SerialTransport(self.emu.device), self.emu.calib, self.clock, EventLog(clock=self.clock), link_timeout=TIMEOUT).open()
         self.stream, self.hold = threading.Event(), None
         self._stop = threading.Event()
         self.thread = threading.Thread(target=self._feed, daemon=True)

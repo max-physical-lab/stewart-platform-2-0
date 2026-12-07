@@ -122,12 +122,24 @@ def test_no_last_q_is_unknown(tmp_path):
     assert c.read_last_pose(str(p), FRAME) is not None
     assert c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=[0, -1, -1, -1, 0, 0], cal_rev=FRAME["cal_rev"])) is None  # turns edited out of band
     assert c.read_last_pose(str(p), c.Frame(sign=[1, 1, 1, 1, 1, -1], turns=FRAME["turns"], cal_rev=FRAME["cal_rev"])) is None
-    assert c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=FRAME["turns"], cal_rev=99)) is not None  # a new revision of the same sign/turns is still the same frame
+    assert (
+        c.read_last_pose(str(p), c.Frame(sign=FRAME["sign"], turns=FRAME["turns"], cal_rev=99)) is not None
+    )  # a new revision of the same sign/turns is still the same frame
     assert c.read_last_pose(str(p)) is not None  # no frame given: parse only
 
 
 @pytest.mark.parametrize(
-    "bad", [dict(linked=False), dict(state="fault"), dict(qok=0x37), dict(qok=0), dict(age_s=0.26), dict(q=[0.1, math.nan, 0, 0, 0, 0]), dict(q=[math.inf] + [0.0] * 5), dict(reference_ok=False)]
+    "bad",
+    [
+        dict(linked=False),
+        dict(state="fault"),
+        dict(qok=0x37),
+        dict(qok=0),
+        dict(age_s=0.26),
+        dict(q=[0.1, math.nan, 0, 0, 0, 0]),
+        dict(q=[math.inf] + [0.0] * 5),
+        dict(reference_ok=False),
+    ],
 )
 def test_write_discipline_conditions(bad: dict[str, Any]):
     assert c.may_write(**GOOD)
@@ -169,7 +181,9 @@ def test_the_periodic_path_never_writes_over_a_bad_reference_nor_seeds_a_missing
     assert not c.reference_ok(last, flipped, TURN, hold_pending=True) and not c.reference_ok(last, flipped, TURN, hold_pending=False)
     assert not c.reference_ok(last, q, TURN, hold_pending=True)  # a hold not yet resolved: nothing written even where q agrees
     assert not c.reference_ok(last, [q[0], q[1], q[2], q[3] + 0.3 * TURN, q[4], q[5]], TURN, hold_pending=False)  # ambiguous
-    assert not c.reference_ok(c.read_last_pose(p, c.Frame(sign=FRAME["sign"], turns=[0] * 6, cal_rev=FRAME["cal_rev"])), q, TURN, hold_pending=False)  # another frame
+    assert not c.reference_ok(
+        c.read_last_pose(p, c.Frame(sign=FRAME["sign"], turns=[0] * 6, cal_rev=FRAME["cal_rev"])), q, TURN, hold_pending=False
+    )  # another frame
     again = c.read_last_pose(p, FRAME)
     assert again is not None and again.q == tuple(q)  # nothing replaced it
 
@@ -260,7 +274,9 @@ class _Clock:
 
 def _stub(clock):
     """The machine a Keeper reads: its clock, the link up, a STATUS whose q the test sets."""
-    m = SimpleNamespace(clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None, jumps=0, calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0))
+    m = SimpleNamespace(
+        clock=clock, q=[0.0] * 6, state="on", qok=0x3F, lost=None, rx=0.0, hold_enable=None, jumps=0, calib=SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0)
+    )
     m.status = lambda: SimpleNamespace(state=m.state, q=list(m.q))
     return cast(Any, m)  # a test double: the Keeper's machine, duck-typed
 

@@ -28,7 +28,9 @@ def test_a_run_is_f_of_the_saved_routine_and_amp_and_its_params_carry_no_table()
     r = saved()
     got = routinerun.resolve({"routine": "wobble", "amp": 0.5})
     assert got.id == r.id and got.amp == 0.5 and got.routine.n == r.n
-    assert np.array_equal(got.routine.samples, model.scale_samples(r.samples, 0.5)) and got.routine.id != r.id  # (the run's table is the scaled one; the identity it is filed under, the saved one)
+    assert (
+        np.array_equal(got.routine.samples, model.scale_samples(r.samples, 0.5)) and got.routine.id != r.id
+    )  # (the run's table is the scaled one; the identity it is filed under, the saved one)
     assert got.params == {"routine": "wobble", "id": r.id, "n": 101, "dt_us": 10_000, "amp": 0.5}
     assert "name" not in got.params  # (s.log.add("script", name=name, **params): a `name` key is a TypeError after the drive)
     assert got.meta == {"routine": {"name": "wobble", "id": r.id}, "amp": 0.5}

@@ -196,7 +196,10 @@ class Record:
             # the record's provenance (rig, calibration rev, how it ended): evidence, written whole through the one writer
             durable.replace_file(
                 (self.dir / "link.json"),
-                json.dumps(link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)}, self.scale, self.rig_sha, self.calib_rev, "operator", self.ended), indent=1).encode(),
+                json.dumps(
+                    link_doc(self.runs, {"poses": self.poses, "blocks": len(self.blocks)}, self.scale, self.rig_sha, self.calib_rev, "operator", self.ended),
+                    indent=1,
+                ).encode(),
             )
 
 

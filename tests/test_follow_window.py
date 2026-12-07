@@ -20,7 +20,9 @@ class _Live:
     def __init__(self, epoch: int | None):
         self.epoch, self.crank = epoch, None
         self.stops = stops_for(self)  # the admission (reallive: RealLive.stops)
-        self.session = SimpleNamespace(runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None))
+        self.session = SimpleNamespace(
+            runner=SimpleNamespace(lock=threading.Lock()), host=SimpleNamespace(cal=None, trim_frozen=False), calib=SimpleNamespace(rev=None)
+        )
         self.vision = _VisionCal(self)
 
     @property

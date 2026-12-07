@@ -43,8 +43,32 @@ from host.world.response import Response, baseline
 KEEP = 8  # events the frames list (the newest)
 WINDOW = 0.3  # s of deviation before an event: its baseline
 SAMPLE = 2.5e-3  # s between the live session's samples of an open response (a host slower than 400 Hz: every tick)
-DRAWN = ("id", "kind", "label", "shape", "on", "size", "unit", "at", "dir", "axis", "mass", "puck", "f", "f0", "f1",
-         "T", "seed", "t0", "t1", "off", "open", "say", "cmd", "last")  # what a frame says of an event (a ball push's hold: frame())
+DRAWN = (
+    "id",
+    "kind",
+    "label",
+    "shape",
+    "on",
+    "size",
+    "unit",
+    "at",
+    "dir",
+    "axis",
+    "mass",
+    "puck",
+    "f",
+    "f0",
+    "f1",
+    "T",
+    "seed",
+    "t0",
+    "t1",
+    "off",
+    "open",
+    "say",
+    "cmd",
+    "last",
+)  # what a frame says of an event (a ball push's hold: frame())
 
 
 class Disturber:
@@ -73,8 +97,7 @@ class Disturber:
             self._weight(ev)
             t1 = None
         elif ev["on"] == "ball":
-            check_peak(ev, series(ev["shape"], ev, p._dt)[0],
-                       self.hit_cap("ball") if ev["shape"] == "tap" else self.stream_cap("ball"))
+            check_peak(ev, series(ev["shape"], ev, p._dt)[0], self.hit_cap("ball") if ev["shape"] == "tap" else self.stream_cap("ball"))
             t1 = self._ball(ev)
         else:
             s, k, T = series(ev["shape"], ev, p._dt)
@@ -82,13 +105,19 @@ class Disturber:
             vec = np.array(ev["axis"] if ev["on"] == "torque" else ev["dir"])
             rows = np.zeros((len(s), 9))
             col = {"force": 0, "torque": 3, "base": 6}[ev["on"]]
-            rows[:, col:col + 3] = ev["size"] * s[:, None] * vec
+            rows[:, col : col + 3] = ev["size"] * s[:, None] * vec
             at = ev.get("at") or [0.0, 0.0]
             if all(p.ext.X[:, 0]):
                 raise Refused(f"{len(p.ext.X)} disturbances already act: stop one first")
-            ev["slot"] = p.ext.start(p.s, rows, k, (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3),
-                                     "plate" if ev["on"] == "torque" else "world", base=ev["on"] == "base",
-                                     hold=ev["shape"] in OPEN)
+            ev["slot"] = p.ext.start(
+                p.s,
+                rows,
+                k,
+                (at[0] * 1e-3, at[1] * 1e-3, p.plate_top * 1e-3),
+                "plate" if ev["on"] == "torque" else "world",
+                base=ev["on"] == "base",
+                hold=ev["shape"] in OPEN,
+            )
             ev["T"], t1 = T, None if ev["shape"] in OPEN else p.t + T
         ev["say"] = phrase(ev)
         ev["pulse"] = p.t
@@ -135,8 +164,7 @@ class Disturber:
                 e["response"].close()
         if ev["mass"] > 0:  # the frame's, in mm
             pk = p.ext.puck
-            ev["puck"] = {"mass": pk["mass"], "xy": [1e3 * x for x in pk["xy"]], "radius": 1e3 * pk["radius"],
-                          "height": 1e3 * pk["height"]}
+            ev["puck"] = {"mass": pk["mass"], "xy": [1e3 * x for x in pk["xy"]], "radius": 1e3 * pk["radius"], "height": 1e3 * pk["height"]}
         p._forward()
 
     def stop(self, eid=None) -> None:
@@ -230,24 +258,41 @@ class Disturber:
             row = {k: e[k] for k in DRAWN if k in e}
             if e.get("on") == "ball" and e.get("shape") == "push":  # a ball's push has no series T: its hold is its duration
                 row["hold"] = e.get("hold")
-            evs.append({**row, "live": live, "now": dstream.now(p, e) if live else None,
-                        "metrics": e["response"].metrics()})
-        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and self.running(e)
-                     and "puck" in e), None)
-        return {"events": evs, "weight": puck, "acting": self.acting(), "applied": applied(m, dt),
-                "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)}}  # this ball's
+            evs.append({**row, "live": live, "now": dstream.now(p, e) if live else None, "metrics": e["response"].metrics()})
+        puck = next((e["puck"] for e in reversed(self.events) if e["kind"] == "weight" and self.running(e) and "puck" in e), None)
+        return {
+            "events": evs,
+            "weight": puck,
+            "acting": self.acting(),
+            "applied": applied(m, dt),
+            "cap": {"stream": round(self.stream_cap("ball"), 6), "hit": round(self.hit_cap("ball"), 6)},
+        }  # this ball's
 
 
 def applied(m: dict, dt: float | None) -> dict:
     f = lambda v: [round(float(x), 5) for x in v]
     mean = (lambda v: f(v / dt)) if dt else (lambda v: f(v * 0))
-    return {"dt": dt, "force": mean(m["impulse"]), "torque": mean(m["angular"]), "now": f(m["force"]),
-            "nowTorque": f(m["torque"]), "base": f(m["base"]), "fPeak": round(m["fPeak"], 5), "mPeak": round(m["mPeak"], 5)}
+    return {
+        "dt": dt,
+        "force": mean(m["impulse"]),
+        "torque": mean(m["angular"]),
+        "now": f(m["force"]),
+        "nowTorque": f(m["torque"]),
+        "base": f(m["base"]),
+        "fPeak": round(m["fPeak"], 5),
+        "mPeak": round(m["mPeak"], 5),
+    }
 
 
 def hello(rate: float = HOST_HZ, ball=None, tilt: float = 12.0) -> dict:
     """`rate`: the host's tick (Hz): the samples are no closer than its ticks; `ball`: the machine's (the gestures' ball
     caps are its own; the frames repeat them, another ball can come)."""
-    return {"kinds": KINDS, "limits": LIMITS, "massMax": MASS_MAX, "axes": list(AXES), "sample": max(SAMPLE, 1 / rate),
-            "gesture": {**gesture_caps(STREAM, HIT, ball, tilt), "ttl": TTL},
-            "dock": {"presets": DOCK, "stays": list(STAYS), "windS": KINDS["wind"]["T"]}}
+    return {
+        "kinds": KINDS,
+        "limits": LIMITS,
+        "massMax": MASS_MAX,
+        "axes": list(AXES),
+        "sample": max(SAMPLE, 1 / rate),
+        "gesture": {**gesture_caps(STREAM, HIT, ball, tilt), "ttl": TTL},
+        "dock": {"presets": DOCK, "stays": list(STAYS), "windS": KINDS["wind"]["T"]},
+    }

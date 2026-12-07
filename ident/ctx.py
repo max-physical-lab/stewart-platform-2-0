@@ -56,11 +56,13 @@ class Ctx:
     @property
     def ik(self):
         from kin.crank import CrankIK  # lazy: defers numba
+
         return CrankIK(self.rig)
 
     @property
     def camera(self):
         from hw.camera import Camera  # lazy: defers numba
+
         return Camera(self.rig)
 
     @property

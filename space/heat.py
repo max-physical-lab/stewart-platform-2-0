@@ -41,11 +41,20 @@ def geometry(jobs: list, surfaces: list) -> tuple:
     rows = [q for partners, _, _ in jobs for q in partners]
     f = lambda x, *shape: np.ascontiguousarray(np.asarray(x, float).reshape(-1, *shape))
     z = lambda k, none: [q[3][k] if q[3] else none for q in rows]
-    return (*nbnear.pack(surfaces), np.array([q[0] for q in rows], np.int64), f([q[1] for q in rows], 3, 3),
-            f([q[2] for q in rows], 3), np.array([q[3] is not None for q in rows], np.bool_),
-            f(z("center", [0.0] * 3), 3), f(z("dir", [0.0] * 3), 3), f(z("radial", 0.0)), f(z("axial", 0.0)),
-            np.cumsum([0] + [len(p) for p, _, _ in jobs]).astype(np.int64),
-            f([R for _, R, _ in jobs], 3, 3), f([t for _, _, t in jobs], 3))
+    return (
+        *nbnear.pack(surfaces),
+        np.array([q[0] for q in rows], np.int64),
+        f([q[1] for q in rows], 3, 3),
+        f([q[2] for q in rows], 3),
+        np.array([q[3] is not None for q in rows], np.bool_),
+        f(z("center", [0.0] * 3), 3),
+        f(z("dir", [0.0] * 3), 3),
+        f(z("radial", 0.0)),
+        f(z("axial", 0.0)),
+        np.cumsum([0] + [len(p) for p, _, _ in jobs]).astype(np.int64),
+        f([R for _, R, _ in jobs], 3, 3),
+        f([t for _, _, t in jobs], 3),
+    )
 
 
 def facets(F: list, G: tuple, res: float = RES, budget: int = BUDGET) -> list:
@@ -95,14 +104,12 @@ class Heat:
         slot = {y: i for i, y in enumerate(ys)}
         parts, n = [], 0
         if xs:
-            G = geometry([([(slot[y], *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs],
-                         [self.surface(y) for y in ys])
+            G = geometry([([(slot[y], *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs], [self.surface(y) for y in ys])
             kept = facets([self.C.parts[x]["V"][self.C.parts[x]["F"]] for x in xs], G)
             for j, (x, f) in enumerate(zip(xs, kept, strict=True)):
                 if len(f):
                     pts = f.reshape(-1, 3)
-                    parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": _b64(pts),
-                                  "d": _b64(signed(pts, j, G))})
+                    parts.append({"id": self.ins.id_of[self.C.parts[x]["name"]], "pos": _b64(pts), "d": _b64(signed(pts, j, G))})
                     n += len(f)
         out["heat"] = {"parts": parts, "facets": n, "fade": FADE, "clear": CLEAR, "ms": round(1e3 * (time.perf_counter() - t0))}
         return out

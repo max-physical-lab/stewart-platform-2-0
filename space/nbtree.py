@@ -50,7 +50,7 @@ def _build(tri, cent, order, lo, hi, left, right, c, r):
                 left[up // 2] = n
             else:
                 right[up // 2] = n
-        seg = idx[s0: s0 + cnt]
+        seg = idx[s0 : s0 + cnt]
         lo[n], hi[n], left[n], right[n] = 3 * s0, 3 * (s0 + cnt), -1, -1
         mn, mx = np.full(3, math.inf), np.full(3, -math.inf)
         for j in range(cnt):
@@ -90,12 +90,12 @@ def build(V, F) -> dict:
     order, lo, hi, left, right = (np.empty(m, np.int64), *(np.empty(2 * m, np.int64) for _ in range(4)))
     c, r = np.empty((2 * m, 3)), np.empty(2 * m)
     n = _build(tri, np.ascontiguousarray(tri.mean(1)), order, lo, hi, left, right, c, r)
-    return {"pts": tri[order].reshape(-1, 3), "order": order, "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n],
-            "c": c[:n], "r": r[:n]}
+    return {"pts": tri[order].reshape(-1, 3), "order": order, "lo": lo[:n], "hi": hi[:n], "left": left[:n], "right": right[:n], "c": c[:n], "r": r[:n]}
 
 
-Packed = tuple[NDArray[np.float64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64],
-                NDArray[np.float64], NDArray[np.float64], NDArray[np.int64]]  # pack's eight arrays
+Packed = tuple[
+    NDArray[np.float64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.int64], NDArray[np.float64], NDArray[np.float64], NDArray[np.int64]
+]  # pack's eight arrays
 
 
 def pack(trees: list) -> Packed:
@@ -104,9 +104,16 @@ def pack(trees: list) -> Packed:
     no = np.cumsum([0] + [len(t["lo"]) for t in trees])
     cat = lambda k, add: np.concatenate([t[k] + a for t, a in zip(trees, add[:-1], strict=True)])
     child = lambda k: np.concatenate([np.where(t[k] < 0, -1, t[k] + a) for t, a in zip(trees, no[:-1], strict=True)])
-    return (np.ascontiguousarray(np.concatenate([t["pts"] for t in trees])), cat("lo", po), cat("hi", po),
-            child("left"), child("right"), np.ascontiguousarray(np.concatenate([t["c"] for t in trees])),
-            np.concatenate([t["r"] for t in trees]), no[:-1].astype(np.int64))
+    return (
+        np.ascontiguousarray(np.concatenate([t["pts"] for t in trees])),
+        cat("lo", po),
+        cat("hi", po),
+        child("left"),
+        child("right"),
+        np.ascontiguousarray(np.concatenate([t["c"] for t in trees])),
+        np.concatenate([t["r"] for t in trees]),
+        no[:-1].astype(np.int64),
+    )
 
 
 @njit()
@@ -173,7 +180,7 @@ def _judge(P, lo, hi, left, c, r, a, b, R, t, base, rr, ca, x, A, nn, w):
             _mv(R[0], P[lo[a] + j], x)
             for q in range(3):
                 A[j, q] = x[q] + t[0, q]
-        n, ok = nn, tri_tri(A, P[lo[b]: hi[b]], nn)
+        n, ok = nn, tri_tri(A, P[lo[b] : hi[b]], nn)
     elif hi[a] - lo[a] <= SLAB and hi[b] - lo[b] <= SLAB:  # a gap that clears a's carry is a bound already
         n, ok, quick = axis(P, lo[a], hi[a], lo[b], hi[b], R[0], t[0], base, ca)
         if quick >= base:

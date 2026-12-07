@@ -79,4 +79,6 @@ def check_rate(rate: float) -> None:
     """The host's tick must be the one the delivery was measured at: its chatter budget (host/rules/plan.py) rests on
     it, so any other rate has no machine (the rigid model, mech.sim --rigid, takes any)."""
     if rate != RATE_INT:
-        raise ValueError(f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only (web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first")
+        raise ValueError(
+            f"host rate {rate} Hz: the delivery was measured at {RATE_INT} Hz only (web/assets/delivery.json): rerun `uv run python -m host.session.delivery` at the new rate first"
+        )

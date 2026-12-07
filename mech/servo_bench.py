@@ -89,12 +89,18 @@ def fixed() -> dict:
     tw0 = speed_torque(0, jb)
     return {
         # j0 in whole g·cm² (±40 from the part's split); twin/massmodel.py ASSUMED carries the same number
-        "j0": float(round(jb - md["J_part"])), "j_b": jb, "j_part": md["J_part"], "j_coin": jc,
-        "tau_max": tau_max, "p_acc_W": p_acc, "p_brk_W": p_brk,
+        "j0": float(round(jb - md["J_part"])),
+        "j_b": jb,
+        "j_part": md["J_part"],
+        "j_coin": jc,
+        "tau_max": tau_max,
+        "p_acc_W": p_acc,
+        "p_brk_W": p_brk,
         "evidence": {
             "j_b_fit": {"mA": ma_b, "n": fits[ma_b]["n"], "resid_pct": fits[ma_b]["resid_pct"]},
             "tau_by_point": {f"n{n} {ma} mA": t for (n, ma), t in sorted(taus.items())},
-            "tw_n4": tw4, "tw_n0_unused": tw0,
+            "tw_n4": tw4,
+            "tw_n0_unused": tw0,
         },
     }
 

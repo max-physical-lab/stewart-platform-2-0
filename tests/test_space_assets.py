@@ -50,8 +50,9 @@ def limits(scene, file):
 
 @pytest.fixture(scope="module")
 def current(scene, file, ms):
-    assert ms["signature"] == space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)), \
-        "motion_space.json is stale: run `npm run space`"  # the scripts' certificate rests on it
+    assert ms["signature"] == space_signature(scene.rig, scene.catalog, file, CLEAR, dict(ERR)), (
+        "motion_space.json is stale: run `npm run space`"
+    )  # the scripts' certificate rests on it
     return ms
 
 
@@ -66,6 +67,7 @@ def kin(scene, limits):
 
 
 # --- ce37fe91^:tests/space.test.mjs -----------------------------------------
+
 
 def _routes(script) -> list:
     """Target lists to walk (offsets from home): a script on one line through
@@ -111,6 +113,7 @@ def test_motion_space_json_is_current_and_self_consistent(current):
 
 # --- ce37fe91^:tests/home.test.mjs ------------------------------------------
 
+
 def test_the_tilt_cone_at_zero_is_the_r1_stops_and_widens_with_z0_up_to_reach(kin):
     rows = [run(tilt(kin, kin.platform(), z0)) for z0 in (0, 15, 35, 50)]
     zero, _, mid, high = rows
@@ -149,6 +152,7 @@ def test_tilt_leaves_p_at_its_base_also_when_abandoned_an_unreachable_base_says_
 
 
 # --- ce37fe91^:tests/collide.test.mjs ---------------------------------------
+
 
 def test_the_cad_file_as_modeled_is_collision_free(C):
     """Designed interfaces (a joint's bearing zone) excluded."""

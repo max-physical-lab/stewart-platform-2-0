@@ -53,7 +53,9 @@ def test_a_platform_enable_dequeued_before_a_stop_never_reaches_the_g474_on_the_
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))
     monkeypatch.setattr(powerverb, "rig_kind_of", lambda live_: "platform")
-    monkeypatch.setattr(powerview, "view", lambda host, machine, failed=None, lock=None: (lock.acquire(), lock.release()) and None if lock is not None else None)
+    monkeypatch.setattr(
+        powerview, "view", lambda host, machine, failed=None, lock=None: (lock.acquire(), lock.release()) and None if lock is not None else None
+    )
     monkeypatch.setattr(powerrules, "check", lambda *a, **k: None)
     monkeypatch.setattr(zerogate, "gate", lambda live_: None)
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
@@ -101,7 +103,12 @@ def test_the_h5_enable_admitted_before_a_stop_never_reaches_the_g474(monkeypatch
 
     lock = threading.RLock()
     machine = _Machine()
-    session = session_stub(host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None), machine=machine, mode="idle", status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]))
+    session = session_stub(
+        host=SimpleNamespace(trim_frozen=False, cal=None, enc=None, lost=None),
+        machine=machine,
+        mode="idle",
+        status=lambda: SimpleNamespace(state="off", q=[0.0] * 6, drives=[]),
+    )
     session.runner.lock = lock
     for name in ("drive_power", "power_rules", "send_power"):  # (the energizing verbs call the halves)
         setattr(session, name, MethodType(getattr(Session, name), session))

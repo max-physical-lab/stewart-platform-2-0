@@ -64,11 +64,10 @@ def paired(tmp_path_factory):
             put(p, place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])[0])
         for _ in range(1200):
             p.step()
-            names = [(p.m.geom(int(c.geom1)).name, p.m.geom(int(c.geom2)).name) for c in p.d.contact[:p.d.ncon]]
+            names = [(p.m.geom(int(c.geom1)).name, p.m.geom(int(c.geom2)).name) for c in p.d.contact[: p.d.ncon]]
             touched |= {tuple(sorted(n)) for n in names if all(x.startswith("px_") or x == "plate" for x in n)}
     assert touched
-    xml = re.sub(r'(<geom [^>]*name="px_[^"]*"[^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="0" conaffinity="0"',
-                 (ASSETS / "stewart.xml").read_text())
+    xml = re.sub(r'(<geom [^>]*name="px_[^"]*"[^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="0" conaffinity="0"', (ASSETS / "stewart.xml").read_text())
     xml = re.sub(r'(<geom name="plate" [^>]*?)contype="\d+" conaffinity="\d+"', r'\1contype="1" conaffinity="1"', xml)
     PAIRED[:] = [_beside(tmp_path_factory.mktemp("paired"), declare(xml, touched))]
     yield
@@ -94,8 +93,10 @@ def test_no_geom_moves_farther_than_its_bound(dofs):
         mujoco.mj_integratePos(m, d.qpos, dq, 1.0)
         mujoco.mj_kinematics(m, d)
         # a point of geom g at radius ≤ rbound moves by ≤ |Δx| + ‖ΔR‖₂·rbound
-        moved = np.linalg.norm(d.geom_xpos[g.geom] - x0, axis=1) + np.linalg.norm(
-            d.geom_xmat[g.geom].reshape(-1, 3, 3) - R0, ord=2, axis=(1, 2)) * m.geom_rbound[g.geom]
+        moved = (
+            np.linalg.norm(d.geom_xpos[g.geom] - x0, axis=1)
+            + np.linalg.norm(d.geom_xmat[g.geom].reshape(-1, 3, 3) - R0, ord=2, axis=(1, 2)) * m.geom_rbound[g.geom]
+        )
         g.qprev[:] = q0
         bound = _bound(g, d.qpos)
         whole = np.array([cut == 0 for _, cut in g.items])  # a geom's whole chain: its motion in the world
@@ -137,8 +138,7 @@ def test_no_point_of_a_geom_moves_farther_than_its_poses_say():
         for k, gid in enumerate(g.geom):
             snap[0, 1:4], snap[0, 4:13] = x0[k], R0[k].ravel()
             pts = u * m.geom_rbound[gid]
-            moved = np.linalg.norm(d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T
-                                   - (x0[k] + pts @ R0[k].T), axis=1).max()
+            moved = np.linalg.norm(d.geom_xpos[gid] + pts @ d.geom_xmat[gid].reshape(3, 3).T - (x0[k] + pts @ R0[k].T), axis=1).max()
             assert moved <= gatemath.moved(d.geom_xpos, d.geom_xmat, m.geom_rbound, gid, snap, 0, 1), (gid, moved)
 
 
@@ -209,16 +209,43 @@ def test_the_reaches_are_the_same_at_every_configuration():
 def _bound(g, qpos):
     """D_g from the kernel's own update (a pair-less call: only the motion part)."""
     from plant.gate import update
+
     f, i = np.zeros(0), np.zeros(0, np.int64)
     geoms = (g.geom, np.zeros((0, 3)), np.zeros((0, 9)), f)
-    update(0, 0, qpos, 0, f, f, f, f, i, i, np.zeros((0, 3), np.int64), geoms, g.gr, g.gj, g.gv, g.jt, g.ja,
-           g.qprev, np.zeros((0, 25)), f, i, i, g.turn, g.shift, g.D, np.zeros(4, np.int64))
+    update(
+        0,
+        0,
+        qpos,
+        0,
+        f,
+        f,
+        f,
+        f,
+        i,
+        i,
+        np.zeros((0, 3), np.int64),
+        geoms,
+        g.gr,
+        g.gj,
+        g.gv,
+        g.jt,
+        g.ja,
+        g.qprev,
+        np.zeros((0, 25)),
+        f,
+        i,
+        i,
+        g.turn,
+        g.shift,
+        g.D,
+        np.zeros(4, np.int64),
+    )
     return g.D.copy()
 
 
 def _pair_contacts(p) -> int:
     pairs = {tuple(sorted(x)) for x in zip(p.m.pair_geom1.tolist(), p.m.pair_geom2.tolist(), strict=True)}
-    return sum(tuple(sorted((int(c.geom1), int(c.geom2)))) in pairs for c in p.d.contact[:p.d.ncon])
+    return sum(tuple(sorted((int(c.geom1), int(c.geom2)))) in pairs for c in p.d.contact[: p.d.ncon])
 
 
 # carried.json poses whose release slumps onto the parts (declared pairs in contact within 700 steps; 12-01 on felix's
@@ -233,7 +260,7 @@ def test_a_gated_plant_is_the_ungated_one(how):
     ref, fast = Plant("golf", xml=PAIRED[0], powered=False, fast=False), Plant("golf", xml=PAIRED[0], powered=False)
     assert fast.batches and fast.gate is not None and not ref.batches
     if FALLS[how] is not None:
-        at, = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
+        (at,) = place([json.loads(CARRIED.read_text())["poses"][FALLS[how]]])
         for p in (ref, fast):
             put(p, at)
     touched, gated = 0, []

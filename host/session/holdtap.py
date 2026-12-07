@@ -56,6 +56,7 @@ class HoldTap:
             raise ValueError(f"{path.name}: no tick was recorded: nothing to write")
         t, cmd, pos, vel = (np.array(c) for c in zip(*self.rows, strict=True))
         path.parent.mkdir(parents=True, exist_ok=True)
-        durable.write_file(path, lambda fh: np.savez(fh, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel,
-                                                     trim=np.zeros(6) if trim is None else np.asarray(trim, float)))
+        durable.write_file(
+            path, lambda fh: np.savez(fh, t=t - t0, cmd=cmd, est_pos=pos, est_vel=vel, trim=np.zeros(6) if trim is None else np.asarray(trim, float))
+        )
         return path

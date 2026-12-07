@@ -67,6 +67,7 @@ def _deg(u, v) -> float:
 
 def leg_rig(by_name: dict[str, Part], root: str, a_axis) -> dict:
     """Joint axes (home world coordinates) + derived RUS geometry of one leg."""
+
     def part(name: str) -> Part:
         if f"{root}/{name}" not in by_name:
             raise ValueError(f"missing part {root}/{name}")
@@ -93,16 +94,19 @@ def leg_rig(by_name: dict[str, Part], root: str, a_axis) -> dict:
     rr = _orient(rr, upper - lower)
     r3 = _orient(r3, rr[1])
     # Idealize: passive axes pass exactly through their joint centers.
-    axes = {"A": (a_pt, a_dir), "Rc": (lower, rc[1]), "R1": (lower, r1[1]),
-            "Rr": (upper, rr[1]), "R2": (upper, r2[1]), "R3": (upper, r3[1])}
+    axes = {"A": (a_pt, a_dir), "Rc": (lower, rc[1]), "R1": (lower, r1[1]), "Rr": (upper, rr[1]), "R2": (upper, r2[1]), "R3": (upper, r3[1])}
     return {
         "joints": [{"name": n, "point": axes[n][0], "dir": axes[n][1]} for n in CHAIN],
-        "lower": lower, "upper": upper, "pivot": pivot,
+        "lower": lower,
+        "upper": upper,
+        "pivot": pivot,
         "crank_len": float(np.linalg.norm(lower - pivot)),
         "rod_len": float(np.linalg.norm(upper - lower)),
         "check": {
-            "lower_axes_rms_mm": lower_rms, "upper_axes_rms_mm": upper_rms,
-            "A_vs_R1_deg": _deg(a_dir, r1[1]), "A_vs_Rc_deg": _deg(a_dir, rc[1]),
+            "lower_axes_rms_mm": lower_rms,
+            "upper_axes_rms_mm": upper_rms,
+            "A_vs_R1_deg": _deg(a_dir, r1[1]),
+            "A_vs_Rc_deg": _deg(a_dir, rc[1]),
             "Rr_vs_R3_deg": _deg(rr[1], r3[1]),
         },
     }
@@ -127,14 +131,11 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
     for i, g in enumerate(catalog["legs"]):
         root = f"legs/leg_{i}"
         info = leg_rig(by_name, root, g["A"])
-        bodies = {b: sorted(pid for pid, n in names.items() if n.startswith(f"{root}/{b}/"))
-                  for b in BODIES}
+        bodies = {b: sorted(pid for pid, n in names.items() if n.startswith(f"{root}/{b}/")) for b in BODIES}
         bodies["crank"].extend(g["output_ids"])  # gearbox output turns with the crank
         moving.update(pid for ids in bodies.values() for pid in ids)
-        bolts.append(bolt_mount([by_id[pid] for pid in bodies["mount"]], holes, under, up,
-                                info["joints"][-1]["dir"]))
-        legs.append({"index": i, "motor_id": None, **info, "bodies": bodies,
-                     **({"drive": g["drive"]} if "drive" in g else {})})
+        bolts.append(bolt_mount([by_id[pid] for pid in bodies["mount"]], holes, under, up, info["joints"][-1]["dir"]))
+        legs.append({"index": i, "motor_id": None, **info, "bodies": bodies, **({"drive": g["drive"]} if "drive" in g else {})})
     seats = {tuple(np.round(b["triplet"], 3)) for b in bolts}
     if len(seats) != len(legs):
         raise ValueError(f"mounts share plate hole triangles: {sorted(seats)}")
@@ -147,19 +148,18 @@ def build_rig(parts: list[Part], catalog: dict) -> dict:
         g["check"]["hole_fit_mm"] = b["hole_fit_mm"]
         g["plate_holes"] = b["holes"]  # its bolt-hole triangle, plate at CAD height
         rod = g["mount"]["R"] @ g["upper"] + g["mount"]["t"] - g["lower"]
-        g["check"]["home_Rr_vs_R3_deg"] = _deg(rod / np.linalg.norm(rod),
-                                               b["R"] @ g["joints"][-1]["dir"])
+        g["check"]["home_Rr_vs_R3_deg"] = _deg(rod / np.linalg.norm(rod), b["R"] @ g["joints"][-1]["dir"])
     platform = sorted(pid for pid, n in names.items() if n.startswith("platform/"))
     return {
-        "chain": CHAIN, "bodies": BODIES,
+        "chain": CHAIN,
+        "bodies": BODIES,
         "note": "legs CCW from +X by crank azimuth; motor_id (CAN address) unknown",
         "frame": sorted(pid for pid in names if pid not in moving and pid not in platform),
         "platform": {
             "ids": platform,
             "home": {"R": np.eye(3), "t": np.array([0.0, 0.0, lift])},
-            "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs],
-                              axis=0)},
+            "center": np.mean([g["mount"]["R"] @ g["upper"] + g["mount"]["t"] for g in legs], axis=0),
+        },
         "legs": legs,
-        "camera": camera_rig(by_name["frame/camera/board"], by_name["frame/cover"],
-                             by_name["platform/moving_plate"], lift),
+        "camera": camera_rig(by_name["frame/camera/board"], by_name["frame/cover"], by_name["platform/moving_plate"], lift),
     }

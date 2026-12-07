@@ -116,9 +116,20 @@ class UdsServer:
             by_frame = {id(f): d for f, d in list(sensor.log)}
             for f in frames:
                 d = by_frame.get(id(f))
-                _send(conn, {"k": k, "t": f.t, "ready": f.ready, "px": None if f.px is None else [float(f.px[0]), float(f.px[1])],
-                             "d_px": f.d_px, "conf": None if d is None else d.conf, "mode": None if d is None else d.mode,
-                             "drop_q": sensor.n["dropped_queue"], "drop_drv": sensor.n["dropped_driver"]})
+                _send(
+                    conn,
+                    {
+                        "k": k,
+                        "t": f.t,
+                        "ready": f.ready,
+                        "px": None if f.px is None else [float(f.px[0]), float(f.px[1])],
+                        "d_px": f.d_px,
+                        "conf": None if d is None else d.conf,
+                        "mode": None if d is None else d.mode,
+                        "drop_q": sensor.n["dropped_queue"],
+                        "drop_drv": sensor.n["dropped_driver"],
+                    },
+                )
                 k += 1
 
 

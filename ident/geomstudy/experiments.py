@@ -101,10 +101,15 @@ def gauge(prob: ID.Problem, values: dict) -> dict:
     if ik0 is None:
         raise ValueError("gauge: the problem has no mechanism")
     moved = prob.ik(values).forward(ik0.reach(home)[0], guess=home) - home
-    return {"camera": (np.asarray(values["board"]["camera"]) - np.asarray(prob.values["board"]["camera"])).round(3).tolist(), "home_moves": moved.round(3).tolist()}
+    return {
+        "camera": (np.asarray(values["board"]["camera"]) - np.asarray(prob.values["board"]["camera"])).round(3).tolist(),
+        "home_moves": moved.round(3).tolist(),
+    }
 
 
-def _fit(recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None, refs: list[dict] | None = None) -> tuple[dict, list[dict]]:
+def _fit(
+    recs, free=None, widen=None, max_nfev: int = 300, data: Path = DATA, log=print, start: str | None = None, refs: list[dict] | None = None
+) -> tuple[dict, list[dict]]:
     heads, rows, _ = GF.load(D.records(recs, data))
     res = GF.fit(D.store(data), rig(), rows, max_nfev, log, free=free, widen=widen, anchor=start == "anchored", refs=refs)
     f = res["fit"]
@@ -144,7 +149,13 @@ def main(data: Path = DATA, max_nfev: int = 300, log=print) -> dict:
     doc, (res,) = _fit(recs, max_nfev=max_nfev, data=data, log=log, start="anchored", refs=[D.ruler(data)])
     f = res["fit"]
     rows = D.rows_of(D.records(recs, data))
-    return {**doc, "band": LA.BAND, "half": GF.HALF.tolist(), "values": D.values_json(f.values), "rows": judge(res["prob"], f.values, rows, GF.frames(D.store(data), rows))}
+    return {
+        **doc,
+        "band": LA.BAND,
+        "half": GF.HALF.tolist(),
+        "values": D.values_json(f.values),
+        "rows": judge(res["prob"], f.values, rows, GF.frames(D.store(data), rows)),
+    }
 
 
 def variant(name: str, data: Path = DATA, max_nfev: int = 300) -> tuple[str, dict]:
@@ -211,7 +222,13 @@ def load(data: Path = DATA) -> dict:
             "g_range_Nm": [[round(float(G[:, i].min()), 3), round(float(G[:, i].max()), 3)] for i in range(6)],
         }
 
-    return {"stills": compare(stills), "box": compare(box), "plate_kg": round(float(mm.platform.m), 4), "leg_kg": round(float(sum(b.m for b in mm.legs[0])), 4), "seed": SEED}
+    return {
+        "stills": compare(stills),
+        "box": compare(box),
+        "plate_kg": round(float(mm.platform.m), 4),
+        "leg_kg": round(float(sum(b.m for b in mm.legs[0])), 4),
+        "seed": SEED,
+    }
 
 
 def rep(data: Path = DATA) -> dict:
@@ -247,4 +264,11 @@ def pilot(data: Path = DATA, max_nfev: int = 300) -> dict:
         return ID.solve(ID.Problem({"board": vb}, values, []), te, max_nfev=max_nfev).px_rms
 
     f = ID.solve(ID.Problem({"board": vb}, {"board": p0}, [("board", "lens"), ("board", "map")]), tr, max_nfev=max_nfev)
-    return {"train": len(tr), "test": len(te), "held_px_before": held({"board": p0}), "held_px_after": held(f.values), "train_px_after": f.px_rms, "nfev": f.nfev}
+    return {
+        "train": len(tr),
+        "test": len(te),
+        "held_px_before": held({"board": p0}),
+        "held_px_after": held(f.values),
+        "train_px_after": f.px_rms,
+        "nfev": f.nfev,
+    }

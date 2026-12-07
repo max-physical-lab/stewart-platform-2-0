@@ -51,13 +51,16 @@ def test_place_walks_from_the_state_it_is_given(placer):
     assert not out["ok"] and "jump" in out["why"] and out["joints"] == zero
 
 
-@pytest.mark.parametrize("body, why", [
-    ({"pose": [0] * 5}, "pose"),
-    ({"pose": [0] * 6, "from": [0] * 6}, "from"),
-    ({"pose": [0] * 6, "from": {"pose": [0] * 5, "joints": [[0] * 6] * 6}}, "from.pose"),
-    ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 6] * 5}}, "from.joints"),
-    ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 5 + ["x"]] * 6}}, "from.joints"),
-])
+@pytest.mark.parametrize(
+    "body, why",
+    [
+        ({"pose": [0] * 5}, "pose"),
+        ({"pose": [0] * 6, "from": [0] * 6}, "from"),
+        ({"pose": [0] * 6, "from": {"pose": [0] * 5, "joints": [[0] * 6] * 6}}, "from.pose"),
+        ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 6] * 5}}, "from.joints"),
+        ({"pose": [0] * 6, "from": {"pose": [0] * 6, "joints": [[0] * 5 + ["x"]] * 6}}, "from.joints"),
+    ],
+)
 def test_place_refuses_a_malformed_question(placer, body, why):
     with pytest.raises(Refused, match=why):
         placer.place(body)
@@ -70,6 +73,7 @@ def test_the_route_answers_and_refuses_as_the_pages_other_questions():
             assert r.status == 200 and (await r.json())["ok"]
             r = await c.post("/api/place", json={"pose": [1, 2]})
             assert r.status == 400 and "pose" in (await r.json())["error"]
+
     asyncio.run(go())
 
 

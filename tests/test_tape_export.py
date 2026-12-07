@@ -85,7 +85,12 @@ def _served_run(n: int = 1000):
     t = 50.0 + np.arange(n) * 0.005
     rng = np.random.default_rng(3)
     wave = 0.01 * np.sin(t[:, None] * 2 + np.arange(6))
-    health = Health(True, np.array([50.4, 50.6]), {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS}, {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS})
+    health = Health(
+        True,
+        np.array([50.4, 50.6]),
+        {f: np.array([1, 2], np.uint32) for f in FIELDS + BUS_FIELDS},
+        {f: np.arange(12, dtype=np.uint32).reshape(2, 6) for f in LEG_FIELDS},
+    )
     return RunLog(
         t,
         wave,
@@ -167,7 +172,24 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     }
     realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "meta1.json").read_text())["meta"]
-    before_the_tape = {"script", "params", "machine", "rate", "fw", "cfg", "ended", "loop", "mode", "stage", "scale", "script_t0", "git", "calibration_sha", "kind", "trim"}
+    before_the_tape = {
+        "script",
+        "params",
+        "machine",
+        "rate",
+        "fw",
+        "cfg",
+        "ended",
+        "loop",
+        "mode",
+        "stage",
+        "scale",
+        "script_t0",
+        "git",
+        "calibration_sha",
+        "kind",
+        "trim",
+    }
     assert before_the_tape <= m.keys() and m["tape"]["schema"] == tape.SCHEMA
     assert (m["mode"], m["stage"], m["scale"], m["script_t0"]) == ("balance", "s2", 0.5, 52.5)
     assert m["sent_mismatch"] == [0, len(run.tick_t)]
@@ -256,7 +278,14 @@ def test_unknown_run_kind_refused_with_list(tmp_path):
     t = 1.0 + np.arange(20) * 0.005
     z = np.zeros((20, 6))
     run = RunLog(t, z, z, z, np.zeros(20), z, np.zeros(0), [], Health.absent(), meta={}, exact=True)
-    p = write_run(tmp_path / "x.tape.jsonl.gz", {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None, "hz": None}, run, trim=None, loop=None, ended="done")
+    p = write_run(
+        tmp_path / "x.tape.jsonl.gz",
+        {"schema": tape.SCHEMA, "run_kind": "mystery", "machine": "emu", "scale": None, "hz": None},
+        run,
+        trim=None,
+        loop=None,
+        ended="done",
+    )
     with pytest.raises(ValueError, match="one of \\['legs-run', 'script', 'session'\\]"):
         tape_export.export(p, tmp_path / "out")
 

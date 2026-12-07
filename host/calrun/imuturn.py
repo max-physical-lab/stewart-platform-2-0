@@ -35,7 +35,12 @@ from host.sense import imumount as IM
 from host.session.host import Hold
 
 OK_DEG, APART_DEG = 2.5, 5.0  # the best's tilt against the IMU at most; every other choice's at least
-TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = 3.0, 8.0, 1.0, 0.5  # crank deg: the backlash's take-up (≥ its 0.7-2.3°), the probed step; s a step takes, s at rest after
+TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = (
+    3.0,
+    8.0,
+    1.0,
+    0.5,
+)  # crank deg: the backlash's take-up (≥ its 0.7-2.3°), the probed step; s a step takes, s at rest after
 GAIN = (0.8, 1.2)  # the probe's step as made / as asked: the range its fitted factor may take
 D_OK_DEG, D_APART_DEG = 0.10, 0.20  # the probes' combined misfit: the best's at most, every other's at least. Measured on the model (CAD legs, all 64
 # gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next ≥ 0.20° (home), ≥ 0.355°
@@ -167,7 +172,9 @@ def choose_probed(ik, q, legs, cands, probes, axes, df: list[np.ndarray]) -> tup
     table.sort()
     best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
     if not (best <= D_OK_DEG and nxt >= D_APART_DEG):
-        raise Refused(f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}")
+        raise Refused(
+            f"zero.apply imu: the probes fit no whole turns alone (best {best:.3f}°, next {nxt:.3f}°; want ≤ {D_OK_DEG}° and ≥ {D_APART_DEG}°): {table[:4]}"
+        )
     return turned(q, legs, table[0][1]), table
 
 
