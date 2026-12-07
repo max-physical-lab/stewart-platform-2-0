@@ -2,7 +2,7 @@
 
 `{type: record, script, name, …}` (host/served/realscripts.py) runs a script and taps the host while it does: host/tapes/runlog.py's Recorder, the
 host's own per-tick record, the same on the real, the emulated and the simulated machine. When the script is over (or a Stop, the page
-leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in the certify worker's process
+leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made on the planner thread (host/safety/planner.py)
 (`make`: its IK and its writes are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them).
 
 The tape (`<tapes>/<name>.tape.jsonl.gz`, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
@@ -240,7 +240,7 @@ class ServedRecording:
             self._imu.stop()
 
     def settle_imu(self) -> None:
-        """The stream's answers are in (bounded wait): before the meta is sent to the certify worker (save_soon)."""
+        """The stream's answers are in (bounded wait): before the meta is sent to the planner (save_soon)."""
         if self._imu is not None:
             self._imu.settle()
 
@@ -264,11 +264,11 @@ def make(
     events: Sequence[dict] | None = None,
     events_dropped: int = 0,
 ) -> dict[str, object]:
-    """The recording's files, made in the certify worker (host/served/certjobs.py Walks.save_run; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
+    """The recording's files, made on the planner thread (host/served/certjobs.py Walks.save_run; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index JSON,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
-    session's folders, passed in: the certify worker is a process started once, its environment the first session's (2026-11-30: a test's
+    session's folders, passed in: the planner is started once per motion space, its environment the first session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from host.served.tape_export import export  # lazy: keeps host.server startup unchanged
 
@@ -305,7 +305,7 @@ def make(
 
 
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
-    """The file is made in the certify worker (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
+    """The file is made on the planner thread (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
     from ..safety import certify  # lazy: registers an atexit hook on import
 
