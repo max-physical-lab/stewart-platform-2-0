@@ -23,7 +23,6 @@ from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from .realsession import Session
 from .realtwin import Twin, shared
-from ..shadow.attach import attach as shadow_attach
 from host.base.worker import Worker
 from core.rig import rig_of
 from hw.servo import load
@@ -123,7 +122,7 @@ def adopt_rig(live) -> None:
 def companions(live, spec: machsel.MachineSpec) -> None:
     """The hub's own companions, the same whether its first session has a device behind it or not (a session the relink adopts later runs with them):
     the wait for the motor power, the served rig's parts (`attach`; the crank-level rig's engine is made when a session is adopted: RealLive.adopt),
-    the unplug watch of a device by serial, the shadow."""
+    the unplug watch of a device by serial."""
     kind = machsel.rig_kind()
     live.companions.append(Powerup(live))  # a G474 whose drives give no read stays connected and asks them again (host/served/realpowerup.py)
     if live.absent and kind == verbs.CRANK:
@@ -134,7 +133,6 @@ def companions(live, spec: machsel.MachineSpec) -> None:
         from .relink import Unplug  # lazy: defers numba
 
         live.companions.append(Unplug(live))
-    shadow_attach(live, spec.kind, kind)  # a companion when SP2_SHADOW=1 (the platform rig only)
 
 
 def absent(spec: machsel.MachineSpec, opening: Opening, emit, lease, e: BaseException, twin: Twin | None = None):
