@@ -37,6 +37,11 @@ def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
 
 ARRIVALS_MAX = 20_000  # stream targets one recording keeps: a session recording's MAX_S (120 s) at the page's fastest sender, a 120 Hz display's frame (14,400)
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
+AUX_MAX = 30_000  # the ESP's AUX lines one recording keeps (#423: the plate IMU at 200 Hz over the longest recording, 130 s, is 26,000; past it: aux_dropped)
+AUX_BYTES = (
+    240  # bytes one kept AUX line holds, a (t, seq, text) tuple and its list slot (the longest imu line: 224, tests/test_record_aux.py); AUX_MAX: 7.2 MB
+)
+# is held on top of TAP_BUDGET (the ticks' and the log's), so no recording's length limit moves for it
 TEE_SKIP = frozenset(
     {"ticks"}
 )  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
@@ -71,6 +76,9 @@ class ServedRecording:
         self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
         self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
         self.arrivals: list[dict] = []  # the stream targets as they arrived (`arrived`); written to the tape only, never the document's events
+        self.aux: list[tuple[float, int, str]] = []  # the ESP's AUX lines as the link filed them (host s, seq, text: the plate IMU's raw samples,
+        # its `imu cfg` answers, its boots), while tapped (`_aux`); written to the tape only (#423)
+        self._heard = None  # the link's AUX listener (host/machine/realesp.py Heard) this recording taps, while attached
         self._runner, self._mark, self._log = None, None, None
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
@@ -97,6 +105,14 @@ class ServedRecording:
             else:
                 self.arrivals.append({"t": t, "kind": "stream_in", "ask": ask, "target": target, "omega": omega})
 
+    def _aux(self, now: float, m) -> None:
+        """One AUX line as the link's reader filed it (Heard's tap: the reader's thread), kept under AUX_MAX."""
+        with self._tee_lock:
+            if len(self.aux) >= AUX_MAX:
+                self.meta["aux_dropped"] = self.meta.get("aux_dropped", 0) + 1
+            else:
+                self.aux.append((now, m.seq, m.text))
+
     def attach(self, host, machine, runner=None, log=None) -> None:
         """Tap `host`; with `runner` (host/served/realrun.py) also its sent angles, the loop's counters from here, and the rate. The machine's
         firmware id and config crc as the G474 last reported them (what the run is a run of). With `log` (the session's EventLog) its lines are
@@ -113,6 +129,10 @@ class ServedRecording:
             if log is not None:
                 self._log, log.observer = log, self._tee
             self._tap.attach(host, machine)
+            heard = getattr(getattr(machine, "link", None), "on_aux", None)  # (a real machine's link: realesp.Heard; the emulator's has none)
+            if heard is not None and hasattr(heard, "tap"):
+                self.meta["imu_cfg"] = heard.cfg  # the IMU's ranges in force as the run begins (its `imu cfg` answer; None: none heard yet)
+                self._heard, heard.tap = heard, self._aux
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
                 runner.sent_log = self.sent
@@ -127,6 +147,8 @@ class ServedRecording:
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer, self._log = None, None
+        if self._heard is not None:
+            self._heard.tap, self._heard = None, None
         if self._runner is not None:
             self._runner.sent_log, self._runner, self._mark = None, None, None
 
@@ -137,6 +159,8 @@ class ServedRecording:
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer = None
+        if self._heard is not None:
+            self._heard.tap = None
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
             self._runner.sent_log = None
@@ -216,7 +240,7 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             str(paths.runs_dir()),
             rec.sent,
             str(paths.tapes_dir()),
-            [*rec.events, *rec.arrivals],
+            [*rec.events, *rec.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in rec.aux)],
             rec.events_dropped,
         ).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told on the page with the record's name

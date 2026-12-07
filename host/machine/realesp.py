@@ -12,7 +12,8 @@ sample, and a ping `send` wrote, answered by a pong, as a ping (the downlink: ab
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
 import math
 
@@ -128,9 +129,15 @@ class Heard:
 
     def __init__(self, meter):
         self.meter = meter
+        self.cfg: str | None = None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
+        self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:
+        if (tap := self.tap) is not None:
+            tap(now, m)
+        if m.text.startswith("ok imu "):
+            self.cfg = m.text
         f = m.text.split() or [""]
         if f[0] in ("boot", "rebooting"):
             self.meter.reset("esp", self.REBASE)

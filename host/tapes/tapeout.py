@@ -47,6 +47,7 @@ SCRIPT_CHANNELS = {
         "sent": "one sent sample of the runner's log: t, q (rad)",
         "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
         "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg), omega (the bandwidth it set, rad/s; null: none)",
+        "aux": "one ESP32-C3 line through the G474's AUX as the link filed it: t (link s, its arrival), seq (the G474's 16-bit count), text (raw: `imu ...` samples at meta.imu_cfg's ranges, `ok imu ...` range answers, boots)",
     },
 }
 
@@ -104,6 +105,9 @@ def _sent(sent) -> Iterator[dict]:
 
 def _logs(events) -> Iterator[dict]:
     for ev in [] if events is None else events:
+        if ev["kind"] == "aux":  # an ESP line as the link filed it (host/served/realrecord.py _aux): raw, parsed by host/sense/imumount.py
+            yield {"kind": "event", "type": "aux", "t": json_safe(ev["t"]), "seq": ev["seq"], "text": ev["text"]}
+            continue
         if ev["kind"] == "stream_in":  # a stream target as it arrived (host/served/realrecord.py arrived): its own type, not a log line
             yield {"kind": "event", "type": "stream_in", "t": json_safe(ev["t"]), "ask": ev["ask"], "target": json_safe(ev["target"]), "omega": ev.get("omega")}
             continue
@@ -126,9 +130,10 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
         "frames": len(run.frame_t),
         "dropped": 0,
         "sent_samples": None if sent is None else len(sent),  # (null: no sender was tapped)
-        "log_events": None if events is None else sum(e["kind"] != "stream_in" for e in events),
+        "log_events": None if events is None else sum(e["kind"] not in ("stream_in", "aux") for e in events),
         "log_events_dropped": events_dropped,  # (null: no log was tapped)
         "stream_in": None if events is None else sum(e["kind"] == "stream_in" for e in events),
+        "aux": None if events is None else sum(e["kind"] == "aux" for e in events),
     }
 
     def body(raw: IO[bytes]) -> None:
