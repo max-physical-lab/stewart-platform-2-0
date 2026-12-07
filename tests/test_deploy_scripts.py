@@ -215,3 +215,40 @@ def test_deploy_runs_on_felix_only(tmp_path):
     }
     r = subprocess.run(["sh", str(DEPLOY / "deploy-felix.sh"), "sim", "main"], env=env, capture_output=True, text=True, timeout=30)
     assert r.returncode == 64 and "run on felix, this is oscar" in r.stderr and not (tmp_path / "deploy").exists()
+
+
+CACHES = 'env | grep -E "^(UV_CACHE_DIR|UV_LINK_MODE|PIP_CACHE_DIR|npm_config_cache|GOMODCACHE|HOMEBREW_CACHE)=" > "$(dirname "$0")/../uv-caches"; exit 0'
+
+
+def test_a_service_never_runs_on_a_cache_on_a_removable_volume(tmp_path):
+    """#438: felix's interactive shell moves uv's cache to /Volumes/SSD-SCRATCH (ssd-env.sh) and Terminal.app's camd.command inherits it;
+    macOS then asks Terminal for "Removable Volumes" and `uv run` waits for a click nobody at the clamshell Mac gives (3 h, no listener, no log)."""
+    env = host_env(tmp_path, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
+    env.update(UV_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/uv", PIP_CACHE_DIR="/Volumes/SSD-SCRATCH/cache/pip", GOMODCACHE="/Volumes/SSD-SCRATCH/cache/go-mod")
+    env.update(npm_config_cache="/Volumes/SSD-SCRATCH/cache/npm", HOMEBREW_CACHE="/Volumes/SSD-SCRATCH/cache/homebrew", UV_LINK_MODE="copy")
+    r = subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "uv-caches").read_text() == "UV_LINK_MODE=copy\n"  # (only the volume's paths go; a link mode is no path)
+    other = tmp_path / "other"
+    other.mkdir()
+    env = host_env(other, "camd", "# camd: no machine\n", ifconfig="echo 'inet 127.0.0.1 netmask 0xff000000'", uv=CACHES)
+    env["UV_CACHE_DIR"] = "/Users/someone/.cache/uv"  # a cache on the internal disk is the caller's choice and stays
+    assert subprocess.run(["sh", str(DEPLOY / "sp2-host.sh"), "camd"], env=env, capture_output=True, text=True, timeout=30).returncode == 0
+    assert (other / "uv-caches").read_text() == "UV_CACHE_DIR=/Users/someone/.cache/uv\n"
+
+
+def test_camd_command_logs_the_real_exit_status_and_keeps_stderr_for_the_crash_report(tmp_path):
+    """#438: the loop wrote "camd exited 0" for a status-2 crash (`$?` read after the echo's "$(date)"), and the crash's stderr went to
+    camd.out.log, so the filed report's log (camd.err.log) was empty. Run as `zsh <file>` (no login shell: its path_helper would reorder the shims)."""
+    home = tmp_path / "home"
+    (home / "deploy" / "sp2-abc123456789" / "deploy").mkdir(parents=True)
+    (home / "deploy" / "real").symlink_to("sp2-abc123456789")
+    (home / "deploy" / "sp2-abc123456789" / "deploy" / "sp2-host.sh").write_text("echo started\necho 'boom: usage' >&2\nexit 2\n")
+    (home / "sp2-state" / "logs").mkdir(parents=True)
+    env = shims(tmp_path, lsof="exit 1", sleep='kill -TERM "$PPID"')  # (nothing listens; the first sleep ends the loop)
+    env["HOME"] = str(home)
+    subprocess.run(["zsh", str(DEPLOY / "camd.command")], env=env, capture_output=True, text=True, timeout=30)
+    logs = home / "sp2-state" / "logs"
+    assert "camd start (sp2-abc123456789)" in (logs / "camd.out.log").read_text()
+    assert "started" in (logs / "camd.out.log").read_text() and "camd exited 2; again in 5 s" in (logs / "camd.out.log").read_text()
+    assert (logs / "camd.err.log").read_text() == "boom: usage\n"

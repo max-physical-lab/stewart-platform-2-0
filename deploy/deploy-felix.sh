@@ -219,7 +219,7 @@ restart_camd() {  # restart_camd <sha12>: camd runs ~/deploy/real's code from it
     [ "$(curl -sf -m 3 "http://127.0.0.1:$cport/status" | jq -r '.sha // empty' 2>/dev/null)" = "$1" ] && { say "camd: restarted at $1"; log camd restarted true; return 0; }
     sleep 2
   done
-  say "camd: not answering $1 within ${SP2_POLL_S:-90} s after its restart (see ~/sp2-state/logs/camd.out.log)"; log camd restarted false
+  say "camd: not answering $1 within ${SP2_POLL_S:-90} s after its restart (see ~/sp2-state/logs/camd.out.log and camd.err.log)"; log camd restarted false
 }
 if answers "$sha12"; then
   tag="deploy/$(date -u +%Y%m%dT%H%M%SZ)-$sha12"  # the name a rollback takes (docs/entrypoints.md)
