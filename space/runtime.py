@@ -44,6 +44,8 @@ from space import limits_load
 from space.limits import Limits
 from space.scene import ASSETS, load_scene
 from space.tracked_platform import Platform
+from space.walkbatch import MIN_POSES, Batch, Disagrees
+from space.walkcover import Walk as CoverWalk  # `Walk` here is the result of `segment`
 from space.scene import clear as clear_scenes
 from space.signature import assets_signature
 from space.space import FAST, Meshes
@@ -210,11 +212,11 @@ class Space:
         """The index of the first of `poses` (n×6) `check` stops, asked in order (None: all pass); the platform walks on from pose to pose, and ends
         where that walk leaves it. start: a platform state (space/tracked_platform.py `save`) to begin from, default where this platform is.
         cancelled() is asked before each pose (a block of them, batched): True answers the index reached. progress(fraction) as the walk passes
-        poses. A long FAST walk is asked in blocks on threads (space/walkbatch.py: its module doc proves the answer is this loop's); the loop
-        below is the definition it is held to, and what answers a short walk, one the batch declines, or one it disagreed on."""
-        from space.walkbatch import MIN_POSES, Batch, Disagrees  # lazy
-        from space.walkcover import Walk  # lazy: the batch's kernels load with the first long walk
-
+        poses. A long FAST walk is asked in blocks on threads (space/walkcover.py): its bar is the cover, not this loop's verdict per pose: a
+        tick passes if its own e-check passes or a larger certified error ball covers it, so the first refusal is never earlier than this loop's
+        and equals it wherever this loop's refusal is not covered by such a ball. The two accepted consequences (user, 2026-12-07): a tick
+        whose own e-check fails from loose bounds may pass inside a covering ball, and the 2e and 4e balls are audited (space/climbaudit.py),
+        not proven. The loop below answers a short walk, one the batch declines, or one it disagreed on (the walk's exit check)."""
         rows = np.asarray(poses, float)
         with self.srv.lock:
             P = self._platform()
@@ -225,7 +227,7 @@ class Space:
                 if batch is not None:
                     s0 = P.save()
                     try:
-                        return Walk(self.srv.space, P, rows, cancelled, progress).run()
+                        return CoverWalk(self.srv.space, P, rows, cancelled, progress).run()
                     except Disagrees as e:
                         warnings.warn(f"the batched walk disagreed with check ({e}): walked pose by pose", RuntimeWarning, stacklevel=2)
                         P.restore(s0)

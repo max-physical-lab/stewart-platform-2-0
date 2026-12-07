@@ -27,7 +27,7 @@ def _frame(m: CMachine) -> c.Frame:
 def _off_by_one_turn(monkeypatch) -> None:
     """Every simulated machine's CONFIG counts leg LEG's homing turn one too many: where the machine stands is a whole turn from what the
     G474 reads (the #308 count, taken before the backlash offset existed, was such a count)."""
-    good = CMachine._calib
+    good = CMachine.config_calib
 
     def calib(self):
         cal = good(self)
@@ -35,7 +35,7 @@ def _off_by_one_turn(monkeypatch) -> None:
         turns[LEG] += 1
         return replace(cal, turns=tuple(turns))
 
-    monkeypatch.setattr(CMachine, "_calib", calib)
+    monkeypatch.setattr(CMachine, "config_calib", calib)
 
 
 def _gate(m: CMachine, path: str) -> Keeper:

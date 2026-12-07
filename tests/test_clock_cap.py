@@ -227,8 +227,8 @@ def test_wall_reads_the_segment_once_and_says_what_held_and_scale_say():
     m = Mono()
     c = Clock(mono=m, scale=2.0)
     reads: list = []
-    real = c._recs.read
-    c._recs.read = lambda at: reads.append(at) or real(at)  # a test's count of the reads
+    real = c.recs.read
+    c.recs.read = lambda at: reads.append(at) or real(at)  # a test's count of the reads
     for step in range(5):
         if step == 1:
             c.publish(0.0)  # an emulator at world 0

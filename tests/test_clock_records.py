@@ -102,8 +102,8 @@ def test_a_read_is_a_slice_of_a_plain_array_over_the_files_memory(tmp_path):
     (its __array_finalize__ was most of a read). The plain view is the same bytes: the other object's write shows in it, in the same floats."""
     path = _file(tmp_path)
     a, b = Records(path, 8), Records(path, 8)
-    assert type(a._v) is np.ndarray and np.shares_memory(a._v, a.arr)
+    assert type(a.view) is np.ndarray and np.shares_memory(a.view, a.arr)
     assert a.write(4, (1.5, 2.5, 3.5))
     assert b.read(4) == (1.0, 1.5, 2.5, 3.5) and all(type(x) is float for x in b.read(4))
     a.detach()  # (its own copy from now on: the view follows it)
-    assert type(a._v) is np.ndarray and not np.shares_memory(a._v, b._v) and a.read(4) == (1.0, 1.5, 2.5, 3.5)
+    assert type(a.view) is np.ndarray and not np.shares_memory(a.view, b.view) and a.read(4) == (1.0, 1.5, 2.5, 3.5)

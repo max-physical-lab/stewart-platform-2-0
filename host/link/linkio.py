@@ -144,30 +144,30 @@ class Clock:
             raise ValueError(f"clock scale {scale}: need > 0")
         self.path, self.k, self._mono = path, float(scale), mono
         self._lock = threading.Lock()  # this process's writers (set_scale, a rebase); each record still has one writer across processes
-        self._recs = Records(path, _N)
-        self.owner = self._recs.owner
+        self.recs = Records(path, _N)
+        self.owner = self.recs.owner
         self._last = -math.inf  # the last link time this process returned: now() never goes back
         self._held = False  # the last now() was capped (the owner's release restarts the segment at it)
         if not self.owner:
             self.k = self.scale or self.k  # (another process made it: read its link time)
             return
-        if not self._recs.write(0, (0.0, self._mono(), scale)):  # (a fresh file: nobody else holds it yet)
+        if not self.recs.write(0, (0.0, self._mono(), scale)):  # (a fresh file: nobody else holds it yet)
             raise OSError(f"clock file {path}: its segment is locked at creation")
 
     def detach(self) -> None:
         """Let go of the shared file (its owner closing: the other process is gone): the state from now on is this process's own copy."""
-        self._recs.detach()
+        self.recs.detach()
 
     @property
     def scale(self) -> float:
-        return self._recs.read(0)[3]
+        return self.recs.read(0)[3]
 
     @property
     def segment_version(self) -> int:
-        return int(self._recs.read(0)[0])
+        return int(self.recs.read(0)[0])
 
     def _segment(self) -> tuple[float, float, float]:
-        _, link0, wall0, scale = self._recs.read(0)
+        _, link0, wall0, scale = self.recs.read(0)
         return link0, wall0, scale
 
     def linear(self) -> float:
@@ -177,7 +177,7 @@ class Clock:
 
     def _progress(self) -> tuple[float, float, float] | None:
         """(world link time, instant it last advanced, instant it was last caught up) of the emulator's last publish; None: none yet."""
-        v, world, advanced, caught = self._recs.read(4)
+        v, world, advanced, caught = self.recs.read(4)
         return None if v == 0 else (world, advanced, caught)
 
     def _cap(self, m: float) -> float | None:
@@ -205,9 +205,9 @@ class Clock:
             holding = _pinned(lin, cap)
             if self.owner and cap is None and self._held:  # released: the segment restarts at the held time, so the release does not jump
                 t = self._last
-                holding = not self._recs.write(0, (t, m, scale))  # (a restart the lock kept out is retried on the next call)
+                holding = not self.recs.write(0, (t, m, scale))  # (a restart the lock kept out is retried on the next call)
             elif self.owner and cap is not None and lin - t > REBASE_LAG:
-                self._recs.write(0, (t, m, scale))  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
+                self.recs.write(0, (t, m, scale))  # the hub: the cap held the time, so the segment restarts at it (a stall's time is not repaid)
             t = max(t, self._last)
             self._held = holding
             self._last = t
@@ -228,7 +228,7 @@ class Clock:
             p = self._progress()
             advanced = m if p is None or world != p[0] else p[1]
             caught = m if p is None or self.linear() - world <= AHEAD else p[2]
-            return self._recs.write(4, (world, advanced, caught))
+            return self.recs.write(4, (world, advanced, caught))
 
     def world_link(self) -> float | None:
         """The emulator's published world in link time (None: it has not published, the real machine). The TARGETs at or before it are due."""
@@ -265,7 +265,7 @@ class Clock:
             raise ValueError(f"clock scale {scale}: need >= 0")
         with self._lock:
             m = self._mono()
-            if not self._recs.write(0, (self._capped(m), m, scale)):
+            if not self.recs.write(0, (self._capped(m), m, scale)):
                 raise OSError("clock: the segment stayed locked past its wait (a stopped process holds it): the scale is not set")
         if scale > 0:
             self.k = scale

@@ -78,7 +78,7 @@ class Run:
         self.s0 = P.save()
         self.last, self.qs = self.s0[1].copy(), self.s0[0].copy()
         self.Q, self.RP, self.TP = np.empty((n, 6, 6)), np.empty((n, 3, 3)), np.empty((n, 3))
-        self.ok, self.jump, self.work = np.empty(6, np.bool_), np.empty(6, np.bool_), ikwalk.scratch(P._depth)
+        self.ok, self.jump, self.work = np.empty(6, np.bool_), np.empty(6, np.bool_), ikwalk.scratch(P.depth)
         self.nxt, self.limit = 0, n  # the next pose to hand out; the first pose the prepass cannot solve (n: none)
 
     def feed(self) -> tuple[int, int]:
@@ -86,12 +86,12 @@ class Run:
         a = self.nxt
         b = min(a + BLOCK, len(self.rows))
         solved = prepass(
-            self.P._args,
+            self.P.args,
             self.rows[a:b],
             self.last,
             self.qs,
             MAX_JOINT_STEP,
-            self.P._depth,
+            self.P.depth,
             self.Q[a:b],
             self.RP[a:b],
             self.TP[a:b],

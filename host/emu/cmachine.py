@@ -92,7 +92,7 @@ class CMachine:
         self.plant, self.abs0 = mp.plant, abs0  # plant/plant.py Plant: what a Runner steps and reads
         self.err = B.zero_error(abs0)  # the encoders' zero error the host knows: q = crank + err
         self.zero = np.zeros(6)  # the one it does not (set_zero)
-        self.calib = self._calib()
+        self.calib = self.config_calib()
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
         self.world = SettingsWorld(
             abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep
@@ -104,7 +104,7 @@ class CMachine:
         self.boot_on, self.configured = booted, False  # (`_up`: booted on at the first call that needs the firmware)
         self._health: deque = deque(maxlen=4096)  # (host s, HealthMsg) the C firmware wrote, handed over by _messages (health())
 
-    def _calib(self) -> Calib:
+    def config_calib(self) -> Calib:
         """The CONFIG: the homing turns of the magnets as they are (a hidden zero error moved them), the zero error the host knows."""
         abs0 = np.array([dv.abs0 for dv in self.plant.drives])
         self.plant.sync_backlash()  # the boot reads what the encoders read: the backlash at this pose (#308: `off` is 0 until the plant first runs)
@@ -123,7 +123,7 @@ class CMachine:
         self.zero = np.asarray(zero, float)
         for dv, a, z in zip(self.plant.drives, self.abs0, self.zero, strict=True):
             dv.abs0 = (a - self.plant.ratio * z) % (2 * math.pi)
-        self.calib = self._calib()
+        self.calib = self.config_calib()
 
     def level(self, roll: float, pitch: float, extra=None, z: float = 0.0) -> None:
         """Pose 0 mis-levelled by (roll, pitch) deg and `z` mm, `extra` crank rad on top, as a hidden zero error."""
@@ -170,7 +170,7 @@ class CMachine:
         if self.configured:
             raise ValueError("CMachine.configure: the G474 is configured already")
         self.configured = True
-        self.calib = self._calib()
+        self.calib = self.config_calib()
         w = self.world
         self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq())))
         w._emit()

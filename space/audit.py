@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from core import procpool
+from . import climbaudit
 from .oracle import N, N_PATH, STEP, Oracle, certified
 from .cores import count, workers
 from .pipeline import tasks_path
@@ -102,8 +103,6 @@ def main() -> None:
             print(f"{('FAIL' if reached else 'n/a ') if why else 'ok  '} {lab:<40} {why or 'clean'} ({m} samples, least {worst:.3f} mm, {s:.0f} s)", flush=True)
     print(f"{bad} of {len(jobs)} claims fail; {total} samples in {time.perf_counter() - t0:.0f} s ({a.workers} workers)")
     if a.ladder_poses:  # the balls above e the covers rest on (space/walkcover.py): sampled like the rest
-        from . import climbaudit
-
         bad += climbaudit.main(a.workers, a.n, a.ladder_poses)
     sys.exit(1 if bad else 0)
 

@@ -85,8 +85,10 @@ def script(
 ) -> Judged:
     """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
     script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped).
-    The samples are asked of the FAST wall by `mover.first_stop`: blocks on threads for a long walk, with the answer `check` pose by pose gives
-    (the first sample refused: the proof is in space/walkbatch.py's doc, tests/test_walkbatch.py holds it)."""
+    The samples are asked of the FAST wall by `mover.first_stop`: blocks on threads for a long walk (space/walkcover.py), where a sample passes
+    if its own e-check passes or a larger certified error ball covers it. So the first sample refused is never earlier than the one `check` pose
+    by pose refuses, and equals it wherever that refusal is not covered by such a ball (the two accepted consequences: a sample whose own
+    e-check fails from loose bounds may pass inside a covering ball, and the 2e and 4e balls are audited, not proven; tests/test_walkbatch.py)."""
     from space.space import (
         FAST,
     )  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy

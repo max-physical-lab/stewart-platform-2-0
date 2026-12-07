@@ -22,7 +22,7 @@ What this proves and what it does not — the semantics, user-approved (2026-12-
     a tick the walk refuses is one no certified ball covers and whose e-check fails, asked of `Space.check` itself; so the first pose
     refused here is never earlier than the one-pose walk's, equal where the one-pose walk's refusal is uncovered);
   * (2) it relies on the ladder above e, which space/climbaudit.py audits at 2e and 4e (in every `space.audit` run) but does not prove:
-    the error ball's bounds (space/nbfall.py FORM) were fitted at e. Space/box.py's ASSUMED, the same one.
+    the error ball's bounds (space/nbfall.py FORM) were fitted at e. The ASSUMED of space/box.py is the same one.
 What stays: the reject side (a span whose large ball fails falls back to the finer balls and then to per-tick e-checks, each flagged tick
 confirmed by `Space.check` from its own start state), the script side (speed, the cranks' acceleration: per tick, host/rules/scriptmath.py),
 the prepass. A walk's passes are checked on the way out: CANARY checkpoints and CANARY ticks spread over what it passed are asked of

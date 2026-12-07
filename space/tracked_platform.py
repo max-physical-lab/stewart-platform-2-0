@@ -74,9 +74,9 @@ class Platform:
         if not first[1]["ok"].all():
             raise RuntimeError("pose zero does not close every leg")
         self.home_q, self.branches = first[1]["q"].copy(), first[1]["branch"].copy()
-        self._args = (*self.legs._args(), self.center, *self.mounts, self.branches)
-        self._depth = MAX_DEPTH  # the walk's stack is sized for it
-        self._work = ikwalk.scratch(self._depth)
+        self.args = (*self.legs._args(), self.center, *self.mounts, self.branches)
+        self.depth = MAX_DEPTH  # the walk's stack is sized for it
+        self._work = ikwalk.scratch(self.depth)
         self.reset()
 
     def _attempt(self, pose, prev, branches):
@@ -113,7 +113,7 @@ class Platform:
     def solve(self, pose) -> Report:
         pose = np.ascontiguousarray(pose, float)
         qs, last, ok, jump, Tp = self.qs.copy(), self._last.copy(), np.empty(6, bool), np.empty(6, bool), (np.empty((3, 3)), np.empty(3))
-        if ikwalk.walk(*self._args, pose, last, qs, MAX_JOINT_STEP, self._depth, ok, jump, *Tp, self._work):
+        if ikwalk.walk(*self.args, pose, last, qs, MAX_JOINT_STEP, self.depth, ok, jump, *Tp, self._work):
             self.qs, self._last = qs, last
             return self._report(True, Tp, np.ones(6, bool), np.zeros(6, bool))
         return self._report(False, pose_T(self._last, self.center), ok, jump)  # the tracked state as it was

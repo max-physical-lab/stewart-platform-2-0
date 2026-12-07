@@ -40,11 +40,11 @@ class Records:
         self._last: dict[int, tuple] = {}  # the last value read of each record
         if path is None:
             self.arr, self._fd = np.zeros(n), None
-            self._v = self.arr
+            self.view = self.arr
             return
         fresh = not os.path.exists(path) or os.path.getsize(path) != 8 * n
         self.arr = np.memmap(path, np.float64, "w+" if fresh else "r+", shape=(n,))
-        self._v = self.arr.view(
+        self.view = self.arr.view(
             np.ndarray
         )  # the same memory as a plain array: a slice of a memmap builds a memmap (its __array_finalize__), 3 of the 5 µs a read took
         self._fd = os.open(path, os.O_RDWR)  # (non-inheritable: a child process never shares this lock)
@@ -67,11 +67,11 @@ class Records:
         """(version, a, b, c) of the record at `at`, read under the lock. Lock held: the last value this object read; none yet: raises."""
         with self._mu:
             if self._fd is None:
-                return tuple(self._v[at : at + RECORD].tolist())
+                return tuple(self.view[at : at + RECORD].tolist())
             wait = 0.0 if at in self._last else RECORD_FIRST_WAIT  # (one try once a value is known: the module docstring)
             if self._lock(wait):
                 try:
-                    vals = tuple(self._v[at : at + RECORD].tolist())
+                    vals = tuple(self.view[at : at + RECORD].tolist())
                 finally:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
                 self._last[at] = vals
@@ -89,13 +89,13 @@ class Records:
             if self._fd is not None and not self._lock(wait):
                 return False
             try:
-                v = self._v
+                v = self.view
                 v[at] = max(float(v[at]) + 1.0, 1.0)
                 v[at + 1 : at + 1 + len(vals)] = vals
             finally:
                 if self._fd is not None:
                     fcntl.flock(self._fd, fcntl.LOCK_UN)
-            self._last[at] = tuple(self._v[at : at + RECORD].tolist())  # (this object's own writes are its last values too)
+            self._last[at] = tuple(self.view[at : at + RECORD].tolist())  # (this object's own writes are its last values too)
             return True
 
     def detach(self) -> None:
@@ -104,6 +104,6 @@ class Records:
 
         with self._mu:
             if self._fd is not None:
-                self.arr = self._v = np.array(self.arr)
+                self.arr = self.view = np.array(self.arr)
                 os.close(self._fd)
                 self._fd = None
