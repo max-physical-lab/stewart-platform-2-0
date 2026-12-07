@@ -215,6 +215,8 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         setpoint_joints=joints.rounded(setpoint_joints(rig, sp)),
         meta={"kind": "script", **meta, "trim": trim.tolist()},
     )
+    if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
+        doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

@@ -149,6 +149,23 @@ def _simulate(c: MountCtx) -> Handlers:
     }
 
 
+def _tapes(c: MountCtx) -> Handlers:
+    """/tapes/<name>.tape.jsonl.gz: a recorded run's tape (the record: 800 Hz sent and read cranks with their G474 stamps, HEALTH, camera
+    frames), read-only, by its record name only (not a folder mount: the tapes folder holds manifests and the trash too) (#416)."""
+    from .served import runbundle  # lazy: kept off the import of a server that serves no tapes
+
+    async def tape(req: web.Request) -> web.StreamResponse:
+        name = req.match_info["name"]
+        if not paths.RECORD_NAME.fullmatch(name):
+            raise web.HTTPBadRequest(text=f"tape {name!r}: a recording's name (letters, digits, '_', '.', '-')")
+        f = runbundle.tape_file(name)
+        if not f.is_file():
+            raise web.HTTPNotFound(text=f"no tape {name!r} on this hub")
+        return web.FileResponse(f, headers={"Content-Type": "application/gzip"})
+
+    return {("/tapes/{name}.tape.jsonl.gz", "GET"): tape}
+
+
 def _place(c: MountCtx) -> Handlers:
     place.add_routes(c.app)  # the placer's state
     return {("/api/place", "POST"): inspect.handler("place", lambda a, body: a[place.PLACER].place(body))}
@@ -163,6 +180,7 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
     "latency": lambda c: {("/api/latency", "GET"): latencyinfo.handler(lambda: c.app[HUB].live)},  # each stream's arrival latency (host/clock)
     "inspect": lambda c: inspect.handlers(c.app),  # the pages' geometry questions (host/tools/inspect.py)
+    "tapes": _tapes,  # /tapes/<name>.tape.jsonl.gz: a run's tape (runs tape NAME --out F)
     "place": _place,  # /api/place: the joints at a pose (host/rules/place.py: the pages run no IK)
     # /api/simulate: the agent page's runs (host/session/simulate.py: in a child process); the simulated hubs serve it, never the real one
     "simulate": _simulate,
