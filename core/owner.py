@@ -63,21 +63,21 @@ def _git() -> str | None:
 
 
 LSOF_TTL = 30.0  # s: one lsof (it scans every process: ~0.2 s of CPU) answers the retries of a busy port for this long
-_lsof_seen: dict[str, tuple[float, list[tuple[int, str]]]] = {}
+lsof_seen: dict[str, tuple[float, list[tuple[int, str]]]] = {}
 
 
-def _lsof(device: str) -> list[tuple[int, str]]:
+def lsof(device: str) -> list[tuple[int, str]]:
     """(pid, command) of the other processes that have `device` open, by lsof (names only: no environment, no arguments); [] when there are none or
     lsof cannot say (absent, a timeout). Kept for LSOF_TTL (a relink that finds the port busy asks every second)."""
     now = time.monotonic()
-    if (hit := _lsof_seen.get(device)) is not None and now - hit[0] < LSOF_TTL:
+    if (hit := lsof_seen.get(device)) is not None and now - hit[0] < LSOF_TTL:
         return hit[1]
-    found = _lsof_run(device)
-    _lsof_seen[device] = (now, found)
+    found = lsof_run(device)
+    lsof_seen[device] = (now, found)
     return found
 
 
-def _lsof_run(device: str) -> list[tuple[int, str]]:
+def lsof_run(device: str) -> list[tuple[int, str]]:
     try:
         out = subprocess.run(["lsof", "-Fpc", "--", device], capture_output=True, text=True, timeout=2).stdout
     except (OSError, subprocess.SubprocessError):
@@ -98,7 +98,7 @@ def holder(device: str) -> str:
     n = read()
     if n is not None and int(n["pid"]) != os.getpid():
         return describe(n)
-    others = _lsof(device)
+    others = lsof(device)
     if others:
         return "held by another process: " + ", ".join(f"{c or '?'} pid {p}" for p, c in others)
     return "held by another process (not found)"

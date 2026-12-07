@@ -54,13 +54,13 @@ def test_busy_error_never_names_this_process_as_the_holder(monkeypatch):
     first = SerialTransport(dev)
     try:
         _note(os.getpid())  # (this process's own claim)
-        monkeypatch.setattr(owner, "_lsof_seen", {})
-        monkeypatch.setattr(owner, "_lsof_run", lambda device: [(4242, "node")])
+        monkeypatch.setattr(owner, "lsof_seen", {})
+        monkeypatch.setattr(owner, "lsof_run", lambda device: [(4242, "node")])
         with pytest.raises(PortUnavailable) as e:
             SerialTransport(dev)
         assert "node pid 4242" in str(e.value) and f"pid {os.getpid()}" not in str(e.value) and e.value.busy and not e.value.gone
-        monkeypatch.setattr(owner, "_lsof_seen", {})
-        monkeypatch.setattr(owner, "_lsof_run", lambda device: [])
+        monkeypatch.setattr(owner, "lsof_seen", {})
+        monkeypatch.setattr(owner, "lsof_run", lambda device: [])
         assert "another process (not found)" in owner.holder(dev) and f"pid {os.getpid()}" not in owner.holder(dev)
     finally:
         first.close()
@@ -68,9 +68,9 @@ def test_busy_error_never_names_this_process_as_the_holder(monkeypatch):
 
 def test_lsof_names_are_parsed_without_this_process(monkeypatch):
     out = f"p{os.getpid()}\ncself\np77\ncnode\nf5\n"
-    monkeypatch.setattr(owner, "_lsof_seen", {})
+    monkeypatch.setattr(owner, "lsof_seen", {})
     monkeypatch.setattr(owner.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=out))
-    assert owner._lsof("/dev/x") == [(77, "node")]
+    assert owner.lsof("/dev/x") == [(77, "node")]
 
 
 def test_a_gone_device_node_is_not_busy():
