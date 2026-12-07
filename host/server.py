@@ -133,7 +133,7 @@ def _place(c: MountCtx) -> Handlers:
 # the table is served and one served is in the table (tests/test_route_mounts.py)
 MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
-    "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind)},  # what this server is
+    "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app)},  # what this server is
     "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
     "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
     "runsframes": lambda c: {

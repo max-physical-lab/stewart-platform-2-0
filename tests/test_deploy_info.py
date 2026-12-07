@@ -126,3 +126,16 @@ def test_api_deploy_emu_reports_power_off():
             assert len(d["power"]["drives"]) == 6
 
     run(go())
+
+
+def test_api_deploy_serves_the_hubs_process_tree_and_runs_its_watch(monkeypatch, tmp_path):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+
+    async def go():
+        async with TestClient(TestServer(make_app())) as c:
+            d = await (await c.get("/api/deploy")).json()
+            fp = d["footprint"]
+            assert fp["processes"][0]["role"] == "hub" and fp["total_mb"] > 0 and fp["ceiling_mb"] > fp["budget_mb"] and fp["over"] is False
+            assert d["schema"] == "sp2.deploy/1" and "uptime_s" in d  # (the hwc facts are all still there)
+
+    asyncio.run(go())

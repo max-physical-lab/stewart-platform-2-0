@@ -8,6 +8,7 @@ the two hubs' `sha` side by side. Imports no simulator (tests/test_real_no_sim_i
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from collections.abc import Awaitable, Callable
@@ -18,6 +19,7 @@ from hwc.serve import deployinfo as hwc_deployinfo
 from core import paths
 from core.rig import rig_of
 from host.rules import robotjson
+from host.tools import footprint
 
 __all__ = ["DRIVING", "SCHEMA", "SERVICE_ENV", "assets", "calibration", "describe", "energized", "extra_facts", "handler", "power_info"]
 
@@ -82,9 +84,11 @@ def _git() -> str | None:
     return provenance.commit()  # the string runs carry: `git describe --always --dirty --abbrev=12`
 
 
-def handler(spec, live: Callable[[], object], rig: str | None = None) -> Callable[[web.Request], Awaitable[web.Response]]:
-    """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None."""
-    return hwc_deployinfo.handler(
+def handler(spec, live: Callable[[], object], rig: str | None = None, app: web.Application | None = None) -> Callable[[web.Request], Awaitable[web.Response]]:
+    """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
+    It adds `footprint`: the hub's process tree's memory per pid and role, sampled for the request (host/tools/footprint.py). Given the `app`, a
+    watch of that tree runs with it, judging every sample against the ceiling and saying so in the log."""
+    inner = hwc_deployinfo.handler(
         paths.ROOT,
         lambda: paths.state_dir(),
         schema=SCHEMA,
@@ -93,3 +97,23 @@ def handler(spec, live: Callable[[], object], rig: str | None = None) -> Callabl
         extra_facts=lambda: extra_facts(spec, rig),
         live_status=lambda: power_info(live()),
     )
+
+    if app is not None:
+        watch = footprint.Watch()
+
+        async def start(_app: web.Application) -> None:
+            watch.start()
+
+        async def stop(_app: web.Application) -> None:
+            await asyncio.get_running_loop().run_in_executor(None, watch.stop)
+
+        app.on_startup.append(start)
+        app.on_cleanup.append(stop)
+
+    async def serve(request: web.Request) -> web.Response:
+        resp = await inner(request)
+        out = json.loads(resp.text or "{}")
+        out["footprint"] = await asyncio.get_running_loop().run_in_executor(None, footprint.sample)  # (a few ms of libproc calls: off the loop)
+        return web.json_response(out)
+
+    return serve
