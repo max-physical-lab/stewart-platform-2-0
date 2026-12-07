@@ -68,7 +68,7 @@ def test_the_chirp_is_a_sweep_one_component_per_axis():
     assert np.abs(r.at(t) - want[:, None]).max() < 5e-3
 
 
-def test_excite_is_the_streams_multisine_about_home_faded_out_over_its_taper():
+def test_excite_is_the_streams_multisine_about_home_faded_out_over_its_taper(monkeypatch):
     s = E.build({"secs": 6.0, "taper": 1.0, "scale": 1.0})
     assert s.duration == 6.0 and np.abs(s.trajectory(0.0)).max() == 0.0 and np.abs(s.trajectory(6.0)).max() < 1e-12
     t = 3.3  # inside the multisine, before the taper: exactly the stream's offset about home
