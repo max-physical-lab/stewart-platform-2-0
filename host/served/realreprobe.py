@@ -11,6 +11,7 @@ import numpy as np
 
 from host import jsonlog
 from host.link.linkio import LinkError, Unanswered
+from host.base.refused import Refused
 from host.session.ready import NotReady, missing
 
 _log = logging.getLogger(__name__)
@@ -19,11 +20,21 @@ _log = logging.getLogger(__name__)
 @dataclass
 class Waiting:
     """What a session still owes while its drives give no read: the legs that do not (the last look), and what its open does once every leg reads
-    (the whole-turn keeper's start: Session._start_keeper's arguments). The session is connected meanwhile: its tick runs and its link is up."""
+    (the whole-turn keeper's start: Session.start_keeper's arguments). The session is connected meanwhile: its tick runs and its link is up."""
 
     legs: list[int]
     why: str
     finish: tuple
+
+
+def refuse_while_waiting(w: Waiting | None, action: str) -> None:
+    """No power verb but Stop (and nothing that drives) while the drives give no encoder read: the host asks them again by itself (Refused, code
+    no_motor_power). `w`: the session's `waiting`."""
+    if w is not None:
+        raise Refused(
+            f"{action}: not while the drives give no encoder read (legs {w.legs}): the host is waiting for the motor power and asks them again by itself",
+            code="no_motor_power",
+        )
 
 
 def reprobe(s, settle: float, off_wait: float) -> list[int]:
@@ -132,7 +143,7 @@ def power_step(s) -> bool:
             "stop"
         )  # #276; a trip or a boot failure stays a fault). Brake and hold is never the wrong thing to ask. Enable, Release and Clear follow from stopped.
     if s.keeper is not None:  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
-        s._start_keeper(*w.finish)
+        s.start_keeper(*w.finish)
     s.waiting = None
     s.log.add("drives_ready", legs=w.legs)
     jsonlog.event(_log, logging.INFO, "drives_ready", f"the motor power is back: every leg reads, the machine is drivable (it was waiting on legs {w.legs})")

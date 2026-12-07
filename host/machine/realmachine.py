@@ -52,7 +52,7 @@ class RealMachine:
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
-        self._silent_reboots = (
+        self.silent_reboots = (
             0  # consecutive reboots the G474 did not answer (a reboot of a leg whose drive has no power): the event log says the 1st, 2nd, 4th ...
         )
         self.reader_failed: str | None = None  # the reader thread's death (host/base/threadguard.py): the host's tick ends the session on it
@@ -360,14 +360,14 @@ class RealMachine:
                     link.log.add("no_reply", action=action, seq=seq, note=note)
                     self.supervisor.lose(f"no reply to power {action}: {note}", force_stop=action == "enable")  # (it may have been enabling)
                 else:
-                    self._silent_reboots += 1
-                    if self._silent_reboots & (self._silent_reboots - 1) == 0:  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
-                        link.log.add("no_reply", action=action, seq=seq, note=note, times=self._silent_reboots)
+                    self.silent_reboots += 1
+                    if self.silent_reboots & (self.silent_reboots - 1) == 0:  # (said at the 1st, 2nd, 4th, 8th ...: the event ring keeps its history)
+                        link.log.add("no_reply", action=action, seq=seq, note=note, times=self.silent_reboots)
                 raise Unanswered(f"power {action}: {e}: {note}") from e
             raise LinkError(f"power {action}: {e}") from e
         link.log.add("reply", action=action, seq=seq, ok=rep.ok, text=rep.text)
         if action == "reboot":
-            self._silent_reboots = 0
+            self.silent_reboots = 0
         if not rep.ok:
             raise ValueError(rep.text or f"{action} refused")
 

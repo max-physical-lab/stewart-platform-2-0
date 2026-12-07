@@ -100,7 +100,7 @@ def test_a_session_with_its_own_twin_closes_it_and_one_with_the_hubs_leaves_it(b
     shared = Session.absent("none", twin=hub)
     shared.ready()
     shared.close()
-    assert hub.built is not None and hub.built[1].closed == 0 and shared._twin is hub.built
+    assert hub.built is not None and hub.built[1].closed == 0 and shared.twin.built is hub.built
 
 
 def test_a_demote_hands_the_hubs_twin_to_the_new_absent_session_and_the_shutdown_closes_it(built, monkeypatch):
@@ -115,5 +115,5 @@ def test_a_demote_hands_the_hubs_twin_to_the_new_absent_session_and_the_shutdown
     for c in list(live.companions):
         c.stop()
     safety = hub.built[1]
-    live.end._close_twin()
+    live.end.close_twin()
     assert safety.closed == 1 and hub.built is None

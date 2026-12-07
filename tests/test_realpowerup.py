@@ -4,7 +4,6 @@ realmachine.py: no link loss). Fakes only; the whole stack with the emulated G47
 
 from __future__ import annotations
 
-import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -22,6 +21,7 @@ from host.served.realreprobe import Waiting, power_step
 from host.served.realsession import Session
 from host.session.ready import NotReady
 from tests.fake_g474 import FakeG474
+from tests.livestub import session_stub
 from tests.waiting import holds_within
 
 NAN = float("nan")
@@ -35,14 +35,13 @@ def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool 
     sent: list = []
     st = st or Status(np.zeros(6), np.zeros(6), state="off", drives=("off",) * 6, fault=None)
     host = SimpleNamespace(enc=SimpleNamespace(qd=np.zeros(6)) if enc else None)
-    s = SimpleNamespace(
+    s = session_stub(
         waiting=waiting,
         reprobe=reprobe,
         machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action)),
         host=host,
-        runner=SimpleNamespace(lock=threading.RLock()),
         keeper=object() if keeper else None,
-        _start_keeper=lambda *a: started.append(a),
+        start_keeper=lambda *a: started.append(a),
         log=SimpleNamespace(add=lambda kind, **kw: log.append((kind, kw))),
         started=started,
         sent=sent,
@@ -115,7 +114,6 @@ def test_the_powerup_thread_looks_each_period_and_ends_when_stopped():
 
 def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a_stop_is_not():
     s = SimpleNamespace(waiting=Waiting(LEGS, "x", FINISH))
-    s._refuse_while_waiting = lambda action: Session._refuse_while_waiting(cast(Any, s), action)
     for action in ("enable", "release", "clear", "reboot"):
         with pytest.raises(Refused, match="no encoder read") as e:
             Session.power_rules(cast(Any, s), action)
@@ -143,7 +141,7 @@ def test_a_reboot_the_g474_does_not_answer_is_no_link_loss_but_an_unanswered_ena
         for n in range(1, 4):
             with pytest.raises(Unanswered):
                 m.power("reboot", 2)
-            assert m.link.lost is None and m._silent_reboots == n  # (up: the next period asks again)
+            assert m.link.lost is None and m.silent_reboots == n  # (up: the next period asks again)
         said = [e for e in m.log.events() if e["kind"] == "no_reply"]
         assert [e["times"] for e in said] == [1, 2]  # (the 1st and the 2nd, not every one: the event ring is 5000 events)
         with pytest.raises(Unanswered):
@@ -162,6 +160,6 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
             m.power("reboot", 0)
         fake.deaf = False
         m.power("reboot", 0)
-        assert m._silent_reboots == 0 and fake.reboots == [0]
+        assert m.silent_reboots == 0 and fake.reboots == [0]
     finally:
         m.close()

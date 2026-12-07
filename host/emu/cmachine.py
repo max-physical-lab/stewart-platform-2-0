@@ -191,7 +191,7 @@ class CMachine:
             self.configure()
             if self.gate is not None and not os.path.exists(self.gate.path):
                 # No reference on disk (a fresh trial): the fixture holds pose 0 and nothing ran before, so the boot's reads are the truth, as
-                # the SIM hub's boot seeds (host/served/realsession.py _start_keeper, #346). A reference that exists is judged at the Enable below.
+                # the SIM hub's boot seeds (host/served/realsession.py start_keeper, #346). A reference that exists is judged at the Enable below.
                 self.gate.seed(self.calib, None)
             t_on = self.plant.t
             self.power("enable")

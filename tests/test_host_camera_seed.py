@@ -140,7 +140,7 @@ class _Machine:
 def _session(host):
     """A Session with only what a move's start reads (host, the machine's state, the runner's lock and rate, the twin)."""
     s: Any = object.__new__(Session)  # (a stub: its attributes are set here, not by its constructor)
-    s.machine, s.host = _Machine(), host
+    s.machine, s.host, s.waiting = _Machine(), host, None
     s.runner = SimpleNamespace(lock=threading.Lock(), rate=800.0)
     s.ready = lambda: (SimpleNamespace(signature="sig", home=ZERO.copy(), rig=None), None)
     return s

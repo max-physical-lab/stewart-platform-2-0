@@ -130,9 +130,9 @@ class SessionEnd:
                     try:
                         self.o._let_go_port()  # (the port is let go: its marker beside the calibration, and the note, core/owner.py; even if close raised)
                     finally:
-                        self._close_twin()
+                        self.close_twin()
 
-    def _close_twin(self) -> None:
+    def close_twin(self) -> None:
         """The hub's twin (its wall's process) goes with the last of what used it: the session closed and the companions stopped."""
         if self.o.twin is not None:
             self.o.twin.close()
@@ -146,5 +146,5 @@ class SessionEnd:
             self.o.pending_stop = [name for _, name in stuck]
         with self.o.swap:
             self.o._let_go_port()
-        self._close_twin()
+        self.close_twin()
         jsonlog.event(_LOG, logging.INFO, "shutdown_reaped", "shutdown: the companions that ran on have stopped; the port claim is let go")

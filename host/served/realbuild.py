@@ -63,9 +63,8 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     the skip monitor on the crank rig; their one judge child (host/camera/visionwork.py) is shared through its FIFO. Returns the companions it added."""
     live.rig_kind = rig_kind
     first = len(live.companions)
-    from ..camera.visioncal import (
-        VisionCal,
-    )  # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off  # lazy: defers aiohttp/numba
+    # the vision calibration: both rigs, its stream from the start (the slip guard, #374), Live off
+    from ..camera.visioncal import VisionCal  # lazy: defers aiohttp/numba
 
     rig = rig_of()
     judge = Worker("host.camera.visionwork:VisionWork", rig)  # one child for all: a skip judgement waits at most one Live judge call
@@ -95,9 +94,8 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
             live.crank.check_stop = live.stops.check
             live.crank.stop_pending = live.stops.pending
             live.companions.append(live.crank)
-            from host.calrun.skipmonitor import (
-                SkipMonitor,
-            )  # the landings' skip check on the crank rig; off until calrun.skip.watch arms it  # lazy: defers aiohttp
+            # the landings' skip check on the crank rig; off until calrun.skip.watch arms it
+            from host.calrun.skipmonitor import SkipMonitor  # lazy: defers aiohttp
 
             live.skip = SkipMonitor(live, rig, worker=judge)
             users.append(live.skip)

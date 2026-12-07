@@ -40,7 +40,6 @@ from ..safety.lastpose import Keeper
 from ..link.linkio import Clock, EventLog, shared_clock
 from host.base.rate import HOST_HZ
 from host.session.ready import NotReady, await_ready
-from host.base.refused import Refused
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
@@ -208,7 +207,7 @@ class Session:
 
     def _finish_open(self, real: bool, ready_timeout: float | None, unpowered_ok: bool, finish: tuple) -> None:
         """What an open does once the tick runs: the reprobe and the wait for every leg's read (a G474 whose drives give no read stays `waiting`
-        when `unpowered_ok`), then the keeper's start (`finish`: _start_keeper's arguments; a waiting session does it when its drives read)."""
+        when `unpowered_ok`), then the keeper's start (`finish`: start_keeper's arguments; a waiting session does it when its drives read)."""
         if ready_timeout is not None:
             try:
                 if real:
@@ -220,9 +219,9 @@ class Session:
                 self.waiting = Waiting(list(e.legs), str(e), finish)
                 self.log.add("waiting_for_power", legs=list(e.legs), why=str(e))
         if self.keeper is not None and self.waiting is None:  # (before Enable: a G474 that lost its turns while the host was away is held here)
-            self._start_keeper(*finish)
+            self.start_keeper(*finish)
 
-    def _start_keeper(self, calib: Calib, rev0: int | None, boot_truth: bool) -> None:
+    def start_keeper(self, calib: Calib, rev0: int | None, boot_truth: bool) -> None:
         """The whole-turn check's reference at open, then its housekeeping. A committed calibration (`calib.rev` moved) seeds it from the
         reads; a simulated machine's boot reads are its truth (#346: its reference is them, not an earlier run's file), so the SIM's first
         Enable after a restart is judged against what the machine is, as the REAL's is judged against its last stop."""
@@ -278,16 +277,8 @@ class Session:
         let `action` go. This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
         (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
         if action != "stop":
-            self._refuse_while_waiting(action)
+            realreprobe.refuse_while_waiting(self.waiting, action)
             powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real", leg=leg))
-
-    def _refuse_while_waiting(self, action: str) -> None:
-        """No power verb but Stop while the drives give no read: the host asks them again by itself (Refused, code no_motor_power)."""
-        if (w := self.waiting) is not None:
-            raise Refused(
-                f"{action}: not while the drives give no encoder read (legs {w.legs}): the host is waiting for the motor power and asks them again by itself",
-                code="no_motor_power",
-            )
 
     def send_power(self, action: str, leg: int | None = None) -> None:
         """The machine's action: the one write of a power verb, no reads before it."""
@@ -347,7 +338,7 @@ class Session:
     def require_on(self, planning: bool = False) -> None:
         """What anything that drives needs (ValueError: not): the machine on, and the pose known. `planning`: a plan that drives nothing
         (a dry move) also goes ahead on a lost pose when the camera saw the plate lately (plan_start)."""
-        self._refuse_while_waiting("drive")
+        realreprobe.refuse_while_waiting(self.waiting, "drive")
         if self.machine.status().state != "on":
             raise ValueError(f"the machine is {self.machine.status().state}: Enable it first")
         if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):

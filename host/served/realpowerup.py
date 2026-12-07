@@ -44,7 +44,7 @@ class Powerup:
     def look(self) -> bool:
         """One look at the hub's session as it is now (a demote or an adoption swaps it): True when it was waiting and is ready now."""
         s = self.live.snapshot()[0]
-        if getattr(s, "waiting", None) is None:
+        if s.waiting is None:
             return False
         try:
             done = s.power_step()

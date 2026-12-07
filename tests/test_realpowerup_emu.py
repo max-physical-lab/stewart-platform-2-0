@@ -24,6 +24,7 @@ from host.session import machsel
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 
+pytestmark = pytest.mark.timing  # (a CPU-share and latency claim: oscar's clock, alone: #411)
 LOOKS = 24  # looks the session waits through before the power comes (each: a reprobe, six reboots)
 LATENCY_BOUND = 2.0  # link s from the power to a drivable session (the brief: ~1-2 s; the emulator runs at SCALE of wall time, the Powerup's period is wall)
 
