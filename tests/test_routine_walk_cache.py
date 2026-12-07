@@ -85,6 +85,14 @@ def test_the_compile_walk_is_the_first_run_at_amp_1(walks, monkeypatch):
     assert len(walks.walked) == 1
 
 
+def test_a_rebuilt_served_rig_is_walked_again(walks, monkeypatch):
+    """scriptmath.speed reads the drive's ceiling from the served rig at every walk: another rig's bytes are another key (#419 review r1)."""
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    monkeypatch.setattr(certjobs, "rig_bytes", lambda: b'{"rebuilt": true}')
+    walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, TABLE)
+    assert len(walks.walked) == 2
+
+
 def test_the_worker_keeps_a_bounded_number(walks):
     for k in range(certjobs.JUDGED_KEEP + 3):
         walks.w.script_check(CALL, "routine", _params(), HOME, 800.0, _table(k + 1))

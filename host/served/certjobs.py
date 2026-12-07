@@ -17,7 +17,7 @@ from ..safety.certify import Call
 from host.base.rigdata import WAY_SPEED
 from host.session.homeplan import home_plan  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
 from ..safety import admission
-from core.rig import rig_of
+from core.rig import rig_bytes, rig_of
 
 if TYPE_CHECKING:
     from ..tapes.runlog import RunLog
@@ -27,9 +27,11 @@ JUDGED_KEEP = 16  # routine walks a worker remembers (#419: a 120 s routine's wa
 
 def routine_key(samples: ArrayLike, dt_us: int, home: ArrayLike, rate: float, params: dict[str, object]) -> tuple:
     """What a routine's walk (admission.script) is a function of in one worker (its space is the worker's `signature`): the table's bytes,
-    its sample period, home, the tick rate and the speed ceiling. Not its name, id or amp: the table is already scaled by amp."""
+    its sample period, home, the tick rate, the speed ceiling, and the served rig's bytes (scriptmath.speed reads the drive's ceiling from
+    it at every call: a rig rebuilt under a running worker is a new key). Not its name, id or amp: the table is already scaled by amp."""
     table = hashlib.sha256(np.ascontiguousarray(samples, "<i4").tobytes()).hexdigest()
-    return table, int(dt_us), tuple(float(x) for x in np.asarray(home, float)), float(rate), admission.speed_ceiling(params)
+    rig = hashlib.sha256(rig_bytes()).hexdigest()
+    return table, int(dt_us), tuple(float(x) for x in np.asarray(home, float)), float(rate), admission.speed_ceiling(params), rig
 
 
 class Walks:
