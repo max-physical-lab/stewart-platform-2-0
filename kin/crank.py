@@ -100,6 +100,11 @@ class CrankIK:
     def _sel(self, branch) -> np.ndarray:
         return self.branch if branch is None else np.ascontiguousarray(branch, np.int64)
 
+    def newton_args(self, branch=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(branch selection, platform center, leg matrix): the arrays the compiled Newton takes, for a caller's own compiled loop over FK
+        (host/calrun/imusearch.py). `forward` passes the same three."""
+        return self._sel(branch), self.center, self._K
+
     def solve(self, pose, prev=None, branch=None) -> np.ndarray:
         """pose -> crank angles; raises ValueError where a leg cannot close."""
         q, ok = self.reach(pose, prev, branch)

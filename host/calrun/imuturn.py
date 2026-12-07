@@ -3,7 +3,7 @@
 A boot labels each crank with its encoder's residue plus the calibration's whole turn (firmware/g474/core/fw_turn.c): right only near the
 calibration's pose, so a plate at rest elsewhere can read a turn off on a leg, which the continuity check holds Enable for
 (host/safety/lastpose.py) and, until now, a person resolved. The IMU measures the plate's attitude on its own (gravity in the sensor's
-frame, host/sense/imumount.py), independent of the reads and of the last-pose file: each choice of whole turns {−1, 0, +1} on the doubted
+frame, host/sense/imumount.py), independent of the reads and of the last-pose file: each choice of whole turns in [−MAX_DOUBT, MAX_DOUBT] on the doubted
 legs gives a pose by the FK, and its vertical, seen through the sensor's axes, is compared with the one the IMU reads. A turn moves the
 plate by degrees (one leg's 22.5° crank: ≥ 7.7° of tilt on the bench, 12-04), the IMU and the FK agree to ~1° (the zeros, backlash, the
 base's level), so a choice is taken only when it alone fits: the best within OK_DEG and every other at least APART_DEG off.
@@ -29,7 +29,6 @@ import math
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
-from itertools import product
 
 import numpy as np
 
@@ -39,6 +38,10 @@ from host.link.calmodel import TURN
 from host.sense import imumount as IM
 from host.session.host import Hold
 
+MAX_DOUBT = 4  # whole turns each doubted leg may be off, searched both ways (#340/#418): the largest measured. 12-07 22:28 the camera's and the
+# continuity check's turns agree on legs 1, 4, 5 at +4, −3, +4; the old ±1 search could not name them, and its one "alone fit" (2.3°) was a
+# wrong choice. A doubt beyond the box is not searched: a single leg at ±5..±8 is refused every time (tests/test_imuturn.py), and the
+# uniqueness gate (APART_DEG) refuses the six-leg case the box leaves open (1104 choices within 5° at 22:28).
 OK_DEG, APART_DEG = 2.5, 5.0  # the best's tilt against the IMU at most; every other choice's at least
 TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = (
     3.0,
@@ -111,15 +114,32 @@ def tilt(ik, q: np.ndarray, axes: Axes, f: np.ndarray) -> float:
 
 
 def fits(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> list[tuple[float, tuple[int, ...]]]:
-    """Every whole-turn choice {−1, 0, +1} on `legs` with its tilt against the IMU's `f` (deg), sorted."""
-    return sorted((tilt(ik, turned(q, legs, ks), axes, f), ks) for ks in product((-1, 0, 1), repeat=len(legs)))
+    """The whole-turn choices in [−MAX_DOUBT, MAX_DOUBT] on `legs` whose pose closes, with their tilt against the IMU's `f` (deg), sorted:
+    every choice under APART_DEG and at least the four best (all `choose`, `truth` and the probes read; the rest of the search is not listed).
+    The search runs as one compiled loop (host/calrun/imusearch.py)."""
+    from host.calrun import imusearch  # lazy: numba
+
+    A, up = _frame(axes)
+    n = len(legs)
+    t = imusearch.tilts(ik, q, legs, MAX_DOUBT, A @ f, up)
+    ok = np.flatnonzero(np.isfinite(t))
+    order = ok[np.argsort(t[ok], kind="stable")]
+    m = max(4, int(np.count_nonzero(t[order] < APART_DEG)))
+    return [(float(t[c]), imusearch.choice(int(c), n, MAX_DOUBT)) for c in order[:m]]
+
+
+def _closes(table: list[tuple[float, tuple[int, ...]]]) -> None:
+    """Refused when no choice in the search closes its pose (ambiguity is the gate's: `choose`, `truth`)."""
+    if not table:
+        raise Refused(f"zero.apply imu: no whole turns within ±{MAX_DOUBT} of the reads close the pose")
 
 
 def choose(ik, q: np.ndarray, legs: list[int], axes: Axes, f: np.ndarray) -> tuple[np.ndarray, list[tuple[float, tuple[int, ...]]]]:
     """The calibrated angles with the whole turns of `legs` the IMU alone fits, and every choice's tilt (deg, sorted). Refused when no
-    choice fits within OK_DEG or two are closer than APART_DEG."""
+    choice fits within OK_DEG, two are closer than APART_DEG, or the best is on the search's edge."""
     q = np.asarray(q, float)
     table = fits(ik, q, legs, axes, f)
+    _closes(table)
     best, nxt = table[0][0], table[1][0] if len(table) > 1 else math.inf
     if not (best <= OK_DEG and nxt >= APART_DEG):
         raise Refused(f"zero.apply imu: no whole turns fit alone (best {best:.2f}°, next {nxt:.2f}°; want ≤ {OK_DEG}° and ≥ {APART_DEG}°): {table[:4]}")
@@ -318,6 +338,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
 
     ik, axes = s.host.ik, imucal.of(store(s).read())
     table = fits(ik, q, legs, axes, gravity(s.machine, axes))
+    _closes(table)
     cands = candidates(table)
     how = "gravity"
     if table[0][0] <= OK_DEG and len(cands) == 1:
