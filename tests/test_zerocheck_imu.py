@@ -54,13 +54,15 @@ def test_a_leg_the_imu_puts_a_turn_off_keeps_the_zeros_unverified(tmp_path, monk
         s.close()
 
 
-def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch):
+@pytest.mark.parametrize("err", [Refused("zero.apply imu: the probes fit no whole turns alone"), ValueError("enable: the machine refused")])
+def test_the_imus_refusal_keeps_the_zeros_unverified(tmp_path, monkeypatch, err):
+    """A refusal, or the machine's own ValueError, is the check's answer, not a raise (the vision thread's job would die with it)."""
     s, path = _rezero_once(tmp_path, monkeypatch)
     try:
         _dark(monkeypatch)
 
         def refuse(sess, legs, voided):
-            raise Refused("zero.apply imu: the probes fit no whole turns alone")
+            raise err
 
         monkeypatch.setattr(imuturn, "truth", refuse)
         out = zerocheck.run(check_vc(s))

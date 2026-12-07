@@ -241,6 +241,23 @@ def _held_lifted(s):
             m.hold_enable = held
 
 
+def _enable(s) -> None:
+    """The probe's Enable, the zeros' unverified flag (host/calrun/zerocheck.py) lifted for this one call and put back at once (unless
+    something set another meanwhile): the probe is that check's own motion (3° + 8° a leg and back, inside its 11.25° bound), so the flag
+    that waits for the check cannot refuse it; driving stays refused to everyone else (host/cal/zerogate.py). REAL 12-07: refused, every
+    dark check after a re-zero failed. Refused: the Enable refused for another reason."""
+    m = s.machine
+    why = m.zeros_unverified
+    m.zeros_unverified = None
+    try:
+        _enable(s)
+    except ValueError as e:
+        raise Refused(f"zero.apply imu: Enable refused for the probe ({e})") from e
+    finally:
+        if why is not None and m.zeros_unverified is None:
+            m.zeros_unverified = why
+
+
 def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
     """One Nudge of `leg` by `deg`, run to rest; Refused if the session stopped driving (a Stop, the host's death, the drives not on)."""
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
@@ -260,7 +277,7 @@ def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imu
     gravity, the step, gravity, back to where the leg stood; the change of gravity per probe. The drives stopped after, whatever happened."""
     df = []
     with _held_lifted(s):
-        s.drive_power("enable")
+        _enable(s)
         try:
             if not s.wait("on", 10.0):
                 raise Refused("zero.apply imu: the drives did not come on for the probe")

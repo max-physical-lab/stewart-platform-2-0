@@ -74,6 +74,20 @@ def test_the_probes_choose_the_true_turns_where_gravity_alone_refuses(mislabelle
     assert s.machine.status().state == "stopped" and s.machine.hold_enable == HELD
 
 
+def test_the_probe_runs_while_the_zeros_wait_for_their_check(mislabelled):
+    """After a re-zero the zeros are unverified and Enable is refused until the zero check clears them; the probe is that check's own motion,
+    so its Enable passes and the flag is back after (REAL 12-07: every dark check after a re-zero was refused here)."""
+    s, legs, q = mislabelled
+    why = s.machine.zeros_unverified = "zeros rev 7 unverified (test)"
+    s.machine.hold_enable = None  # (the flag alone: the continuity's hold would refuse first)
+    with pytest.raises(ValueError, match="unverified"):
+        s.machine.power("enable")
+    s.machine.hold_enable = HELD
+    out = T.truth(s, legs)
+    assert np.abs(out - q).max() < np.radians(0.2), np.degrees(out - q)
+    assert s.machine.zeros_unverified == why and s.machine.status().state == "stopped"
+
+
 def test_another_hold_is_not_lifted(mislabelled):
     s, legs, _ = mislabelled
     s.machine.hold_enable = "cal_pending: rezero 7 outcome unknown (test)"
