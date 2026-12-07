@@ -17,6 +17,7 @@ from ..safety.certify import Call
 from host.base.rigdata import WAY_SPEED
 from host.session.homeplan import home_plan  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
 from ..safety import admission
+from space.walkrun import WalkPool  # the walk's helper processes (space/walkrun.py)
 from core.rig import rig_bytes, rig_of
 
 if TYPE_CHECKING:
@@ -41,10 +42,13 @@ class Walks:
         {"save_run", "reindex"}
     )  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
 
+    pool: WalkPool | None = None  # a long walk's helper processes (set by __init__; a Walks made without it walks in this process)
+
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers coal/numba/scipy
 
         self.safety = Safety(signature, walks=True)
+        self.pool = WalkPool(self.safety.srv.signature)  # a routine's walk is ~10 s of one process: its samples go to children (SP2_WALK_PROCS: 0 = none)
         self.judged: OrderedDict[tuple, dict[str, object]] = OrderedDict()  # routine walks that passed, by routine_key (#419): a compile's
         # walk at amp 1 and every run's are remembered, so the same table about the same home is walked once per worker
         from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
@@ -65,7 +69,7 @@ class Walks:
             self.judged.move_to_end(key)
             return dict(hit)
         script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
-        got = dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress))
+        got = dict(admission.script(self.safety.mover, script, home, rate, params, call.cancelled, call.progress, self.pool))
         self._remember(key, got)
         return got
 
@@ -87,7 +91,7 @@ class Walks:
 
         call.progress("compiling the routine", None)
         c = routine_compile.compile_routine(gen, params)  # RoutineError (a ValueError): the worker says it as a refusal
-        check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress)
+        check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress, self.pool)
         self._remember(routine_key(c.routine.samples, c.routine.dt_us, home, rate, {}), dict(check))  # (a run at amp 1 is not walked again)
         return {"samples": c.routine.samples, "dt_us": c.routine.dt_us, "recipe": c.recipe, "roundtrip": c.roundtrip, "check": dict(check)}
 

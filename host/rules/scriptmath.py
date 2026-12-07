@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 import numpy as np
-from numpy.typing import ArrayLike
+from numpy.typing import ArrayLike, NDArray
 
 from host.safety.accel import A_PLAN, peak_accel
 from core.rig import rig_of
@@ -23,22 +23,38 @@ class Script:
     trajectory: Callable[[float], np.ndarray]
     duration: float
     push: tuple[tuple, float, float] | None = None
+    many: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = None  # trajectory at an array of times (m,) -> (m, 6): the same values, one call
 
 
-def crank_motion(script: Script, home, rate: float, crank_q) -> tuple[float, float]:
+def offsets(script: Script, times: NDArray[np.float64]) -> NDArray[np.float64]:
+    """`script`'s offsets at `times` (m,) -> (m, 6): its `many` where it has one, else its trajectory sample by sample (the same values)."""
+    if script.many is not None:
+        return np.asarray(script.many(times), float).reshape(len(times), 6)
+    return np.array([np.asarray(script.trajectory(float(t)), float) for t in times]).reshape(len(times), 6)
+
+
+def crank_motion(script: Script, home, rate: float, crank_q, many=None) -> tuple[float, float]:
     """(the fastest crank turn deg/s, the largest crank acceleration deg/s²) of `script` about `home`: its continuous peaks, sampled FINE times
     the host's `rate` (the rest before and after counted: safety/accel.peak_accel; the way home arrives at rest, the script fades to it).
     Continuous, not at the tick: a tick's reading is a weighted mean of the acceleration around it (the guard's three-point formula,
     host/safety/accel.py), at most this peak whatever the ticks' phase or a late tick; one tick phase measured is not. `crank_q(pose)`: the
-    cranks (rad) or None."""
+    cranks (rad) or None; `many(poses)` (m, 6): the same for all of them, (cranks (m, legs), ok (m, legs)), one call."""
     home, dt = np.asarray(home, float), 1.0 / (rate * FINE)
-    th = []
-    for i in range(int(round(script.duration / dt)) + 1):
-        q = crank_q(home + script.trajectory(min(i * dt, script.duration)))
-        if q is None:
-            raise ValueError(f"{script.label}: out of reach at {i * dt:.2f} s")
-        th.append(np.degrees(q))
-    path = np.array(th)
+    ts = np.minimum(np.arange(int(round(script.duration / dt)) + 1) * dt, script.duration)
+    poses = home + offsets(script, ts)
+    if many is not None:
+        q, ok = many(poses)
+        if (bad := np.flatnonzero(~ok.all(axis=1))).size:
+            raise ValueError(f"{script.label}: out of reach at {bad[0] * dt:.2f} s")
+        path = np.degrees(q)
+    else:
+        th = []
+        for i, pose in enumerate(poses):
+            q = crank_q(pose)
+            if q is None:
+                raise ValueError(f"{script.label}: out of reach at {i * dt:.2f} s")
+            th.append(np.degrees(q))
+        path = np.array(th)
     v = float(np.abs(np.diff(path, axis=0)).max() / dt) if len(path) > 1 else 0.0
     return v, peak_accel(path, dt)[0]
 
@@ -60,7 +76,7 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     cap = min(ceiling, vmax or ceiling)
     if not cap > 0:  # k = peak / cap would turn negative, and the max below would hide it as k = 1
         raise ValueError(f"speed: cap {cap!r} deg/s is not positive")
-    peak, acc = crank_motion(script, home, rate, dyn.crank_q)
+    peak, acc = crank_motion(script, home, rate, dyn.crank_q, dyn.crank_many)
     if not (math.isfinite(peak) and math.isfinite(acc)):  # max() below would read a NaN as "no slow-down" (k = 1)
         raise ValueError(f"speed: {script.label}: non-finite crank motion (peak {peak!r} deg/s, acceleration {acc!r} deg/s²)")
     # 2026-11-30: the speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
@@ -73,4 +89,5 @@ def stretched(script: Script, k: float) -> Script:
     if k <= 1.0:
         return script
     push = None if script.push is None else (script.push[0], script.push[1] * k, script.push[2] * k)
-    return Script(f"{script.label} (×{k:.2f} slower: the speed cap)", lambda t: script.trajectory(t / k), script.duration * k, push)
+    many = None if script.many is None else (lambda ts, m=script.many: m(ts / k))
+    return Script(f"{script.label} (×{k:.2f} slower: the speed cap)", lambda t: script.trajectory(t / k), script.duration * k, push, many)

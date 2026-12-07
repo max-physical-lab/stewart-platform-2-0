@@ -90,6 +90,13 @@ class CrankIK:
         keep = np.full(self.n, np.nan) if prev is None else np.asarray(prev, float)
         return KK.reach(np.ascontiguousarray(pose, float), self.center, self._K, self._sel(branch), np.ascontiguousarray(keep))
 
+    def reach_many(self, poses, branch=None) -> tuple[np.ndarray, np.ndarray]:
+        """`reach` (no prev) at every pose of poses (m, 6) in one compiled loop: (crank angles (m, legs), ok (m, legs)); the same kernel, the same bits."""
+        P = np.ascontiguousarray(poses, float).reshape(-1, 6)
+        q, ok = np.empty((len(P), self.n)), np.empty((len(P), self.n), np.bool_)
+        KK.fill_reach_many(P, self.center, self._K, self._sel(branch), q, ok)
+        return q, ok
+
     def _sel(self, branch) -> np.ndarray:
         return self.branch if branch is None else np.ascontiguousarray(branch, np.int64)
 

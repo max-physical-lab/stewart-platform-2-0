@@ -144,6 +144,17 @@ def reach(pose, center, K, sel, keep):
 
 
 @_njit(cache=True, error_model="numpy", nogil=True)
+def fill_reach_many(poses, center, K, sel, q, ok):
+    """`reach` at every row of poses (m, 6) into q (m, legs) and ok (m, legs): the same candidates kernel on each, a leg that cannot close NaN."""
+    cand, okr = np.empty((2, K.shape[0])), np.empty(K.shape[0], np.bool_)
+    for m in range(poses.shape[0]):
+        fill_candidates(poses[m], center, K, cand, okr)
+        for i in range(K.shape[0]):
+            ok[m, i] = okr[i]
+            q[m, i] = cand[sel[i], i] if okr[i] else np.nan
+
+
+@_njit(cache=True, error_model="numpy", nogil=True)
 def _err(x, q, center, K, sel, cand, ok, err):
     """err = wrap(q − solve(x)) into err (an encoder past ±π: the same crank angle) and its largest |·|;
     False if a leg cannot close."""

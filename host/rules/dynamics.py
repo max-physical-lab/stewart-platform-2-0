@@ -249,6 +249,10 @@ class Dynamics:
         m = self.model(pose)
         return np.linalg.solve(m["Jq"], -m["g"] / self.stiffness()) / SI
 
+    def crank_many(self, poses) -> tuple[np.ndarray, np.ndarray]:
+        """crank_q at every pose of poses (m, 6): (crank angles (m, legs), ok (m, legs))."""
+        return self.ik.reach_many(poses)
+
     def crank_q(self, pose) -> np.ndarray | None:
         """Crank angles at a pose, each leg on its pose-0 branch (None out of reach)."""
         q, ok = self.ik.reach(pose)

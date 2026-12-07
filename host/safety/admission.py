@@ -24,11 +24,13 @@ from numpy.typing import ArrayLike, NDArray
 
 from host.base.refused import Refused
 from .accel import Plan, check_poses, ticks
-from host.rules.scriptmath import speed
+from host.rules.scriptmath import offsets, speed
 from host.rules.scriptmath import stretched
+from space.walkrun import MIN_POSES
 
 if TYPE_CHECKING:
     from space.runtime import Space
+    from space.walkrun import WalkPool
     from host.rules.scriptmath import Script
 
 QUANT = np.array([0.05, 0.05, 0.05, 0.02, 0.02, 0.02])  # mm, deg: poses closer than this are one question to the motion space
@@ -60,11 +62,12 @@ def trajectory(script: Script, home: ArrayLike, rate: float) -> tuple[list[float
     seen: set[tuple[int, ...]] = set()
     times: list[float] = []
     poses: list[NDArray[np.float64]] = []
-    for i in range(int(script.duration * rate) + 1):
-        pose = np.asarray(home, float) + script.trajectory(i / rate)
-        if (key := tuple(np.round(pose / QUANT).astype(int))) not in seen:
+    ts = np.arange(int(script.duration * rate) + 1) / rate
+    all_poses = np.asarray(home, float) + offsets(script, ts)
+    for i, (pose, row) in enumerate(zip(all_poses, np.round(all_poses / QUANT).astype(int), strict=True)):
+        if (key := tuple(row)) not in seen:
             seen.add(key)
-            times.append(i / rate)
+            times.append(float(ts[i]))
             poses.append(pose)
     return times, poses
 
@@ -80,20 +83,35 @@ def script(
     params: dict[str, object],
     cancelled: Callable[[], bool] = lambda: False,
     progress: Callable[[str, float], None] | None = None,
+    pool: WalkPool | None = None,
 ) -> Judged:
     """Judge `scr` about `home` (see the module doc); `params` is the page's (its `vmax`, read by speed_ceiling after the walk, so a
-    script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped)."""
+    script that leaves the space is refused as such whatever its vmax). `cancelled()` stops the walk between samples (`bad` = where it stopped).
+    `pool` (space/walkrun.py): the samples are asked on its processes when there are enough of them to pay, with the answer the one-process
+    walk gives (the first sample refused: the proof is in that module's doc, tests/test_walkrun.py holds it)."""
     from space.space import (
         FAST,
     )  # the FAST wall: the worker's and the in-process runs' (its collider compiles on import of the space)  # lazy: defers coal/numba/scipy
 
     times, poses = trajectory(scr, home, rate)
     mover.reset()
-    for k, (t, pose) in enumerate(zip(times, poses, strict=True)):
-        if progress is not None:
-            progress(CHECK_STAGE, k / len(times))
-        if cancelled() or mover.check(pose, FAST) is not None:
-            return {"bad": (t, pose.tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0}
+    if pool is not None and pool.usable and len(poses) >= MIN_POSES:
+
+        def say(fraction: float) -> None:
+            if progress is not None:
+                progress(CHECK_STAGE, fraction)
+
+        hit = pool.first_stop(mover.srv.space.platform, np.array(poses), cancelled, say)
+    else:
+        hit = None
+        for k, pose in enumerate(poses):
+            if progress is not None:
+                progress(CHECK_STAGE, k / len(times))
+            if cancelled() or mover.check(pose, FAST) is not None:
+                hit = k
+                break
+    if hit is not None:
+        return {"bad": (times[hit], poses[hit].tolist()), "peak": 0.0, "cap": 0.0, "k": 1.0, "accel": 0.0}
     got = speed(scr, home, rate, speed_ceiling(params))
     return {"bad": None, "peak": got["peak"], "cap": got["cap"], "k": got["k"], "accel": got["accel"]}
 

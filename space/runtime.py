@@ -198,6 +198,20 @@ class Space:
         with self.srv.lock:
             return _stop(self.srv.space.check(P, pose, meshes=meshes)["stop"])
 
+    def first_stop(self, poses: ArrayLike, meshes: Meshes = True, start: tuple | None = None) -> int | None:
+        """The index of the first of `poses` (n×6) `check` stops, asked in order (None: all pass); the platform walks on from pose to pose.
+        start: a platform state (space/tracked_platform.py `save`) to begin from, default where this platform is. The one-process walk that
+        space/walkrun.py's pool answers the same as (its module doc says why)."""
+        rows = np.asarray(poses, float)
+        with self.srv.lock:
+            P = self._platform()
+            if start is not None:
+                P.restore(start)
+            for i, pose in enumerate(rows):
+                if self.srv.space.check(P, _pose(pose), meshes=meshes)["stop"] is not None:
+                    return i
+        return None
+
     def report(self, pose: ArrayLike) -> Report | Reach:
         """The nominal geometry at `pose`, feasible or not (no error ball):
         {'pairs': [{a, b, d mm[, slack mm]}] closer than the margin on the meshes (space/collide.py on_meshes at the

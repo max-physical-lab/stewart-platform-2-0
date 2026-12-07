@@ -91,7 +91,7 @@ class Routine:
 
     def script(self, label: str | None = None) -> Script:
         """The routine as a Script (host/rules/scriptmath.py), which is what the hub's run path and certification take."""
-        return Script(label or f"routine {self.id[:8]}", lambda t: np.asarray(self.at(float(t)), float), self.duration)
+        return Script(label or f"routine {self.id[:8]}", lambda t: np.asarray(self.at(float(t)), float), self.duration, many=self.at)
 
     def peak(self) -> list[float]:
         """The largest absolute offset of each axis over the rows (mm, deg)."""
