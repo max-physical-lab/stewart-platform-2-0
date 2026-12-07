@@ -323,6 +323,17 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     elif table[0][0] <= OK_DEG:
         probes = plan(ik, q, legs, cands, axes)
         df = probe(s, probes, voided, axes)
+        if s.log is not None:  # (what the probes measured, refused or not: REAL's misfit is model error to be explained, #340)
+            s.log.add(
+                "imu_probes",
+                q=q.tolist(),
+                legs=[int(g) for g in legs],
+                probes=[[int(g), int(d)] for g, d in probes],
+                df=[d.tolist() for d in df],
+                cands=[[int(k) for k in ks] for ks in cands],
+                imu_rev=axes.rev,
+                at=time.time(),
+            )
         _, ptable = choose_probed(ik, q, legs, cands, probes, axes, df)
         out = turned(np.asarray(s.machine.status().q, float) + s.calib.zero_error, legs, ptable[0][1])
         table, how = ptable, f"probes {probes}"
