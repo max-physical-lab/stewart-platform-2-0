@@ -1,8 +1,8 @@
 """Time a routine's certification walk (host/safety/admission.py script, the call host/served/certjobs.py Walks makes) outside the hub.
 
-    sh tools/run.sh -m 1 5 uv run python tools/walktime.py params.json [--procs N] [--reps R]
+    sh tools/run.sh -m 1 5 uv run python tools/walktime.py <params file> [--procs N] [--reps R]
 
-params.json: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --procs: the walk pool's children
+<params file>: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --procs: the walk pool's children
 (0: the caller walks, as before the pool; default SP2_WALK_PROCS, else space/walkrun.py procs()). Prints one JSON line: the import and space
 build, the pool's build (the first long walk pays it once per worker), each rep's walk in seconds, the walk's CPU seconds (the cost whatever else runs; wall at idle ~ cpu / procs), the machine's load, and the verdict. The
 timing run's rules: a quiet machine, the same load for the runs compared (state it), reps after the first are warm."""
