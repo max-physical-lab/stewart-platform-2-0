@@ -20,7 +20,7 @@ from ident.sim import World, stream
 
 from tests.helpers import routine_cmd
 from tests.realws import emu_server, enable_on, frame_where, next_msg, run, until
-from tests.test_real_client import client_url, off_loop
+from tests.test_real_client import client_url, enable_when_allowed, off_loop
 
 
 def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
@@ -101,7 +101,7 @@ def test_a_client_records_a_script_into_an_hwc_run_file(tmp_path, monkeypatch):
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
-                await off_loop(cl.power, "enable", 30.0)
+                await enable_when_allowed(cl)
                 cmd = routine_cmd(params={"secs": 1.5, "taper": 0.5})
                 with pytest.raises(hc.Refused, match="record name"):
                     await off_loop(lambda: cl.record("bad/name", "routine", routine=cmd["routine"], amp=0.25))

@@ -11,7 +11,7 @@ from host.served import runbundle
 from host.session.scriptrun import ScriptRun
 
 from tests.realws import emu_server, run, until
-from tests.test_real_client import client_url, off_loop
+from tests.test_real_client import client_url, enable_when_allowed, off_loop
 
 LIFT = {"points": [{"z": 3.0, "move": 1.0, "dwell": 0.2}, {"z": 0.0, "move": 1.0, "dwell": 0.0}]}
 FAST = {"components": [{"axis": "z", "amp": 8.0, "f0": 12.0, "f1": 12.0}], "secs": 4.0, "ramp": 1.0}
@@ -43,7 +43,7 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
                     await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "lift2", "compiled": done["id"]}))
                 got = await off_loop(lambda: cl.ask({"type": "routines", "action": "get", "name": "lift"}))
                 assert got["routine"]["id"] == done["id"] and got["routine"]["recipe"]["gen"] == "waypoints"
-                await off_loop(cl.power, "enable", 30.0)
+                await enable_when_allowed(cl)
                 for bad, why in (({"amp": 0}, "amp"), ({"routine": "nothing"}, "no such routine"), ({"routine": None}, "routine name")):
                     with pytest.raises(hc.Refused, match=why):
                         await off_loop(lambda b=bad: cl.command({"type": "script", "name": "routine", "routine": "lift", **b}))
@@ -78,7 +78,7 @@ def test_a_routine_that_needs_the_crank_past_its_limits_is_reported_by_the_compi
                 done = await off_loop(lambda: cl.ask(compile_msg("sweep", FAST), 120.0))
                 assert done["check"]["k"] > 1.0 and done["check"]["ampMax"] < 1.0  # (the page is told, and by how much to lower amp)
                 await off_loop(lambda: cl.ask({"type": "routines", "action": "save", "name": "buzz", "compiled": done["id"]}))
-                await off_loop(cl.power, "enable", 30.0)
+                await enable_when_allowed(cl)
                 mode = live.session.host.mode
                 with pytest.raises(hc.Refused, match="lower amp"):
                     await off_loop(lambda: cl.command({"type": "script", "name": "routine", "routine": "buzz"}, until=lambda: False, timeout=120.0))

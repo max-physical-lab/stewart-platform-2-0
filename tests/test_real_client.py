@@ -22,6 +22,22 @@ async def off_loop(fn, *a, **kw):
     return await asyncio.to_thread(fn, *a, **kw)
 
 
+async def enable_when_allowed(cl, timeout: float = 120.0) -> None:
+    """Enable a booted emulator once the hub says it may: the host brakes the machine it finds on at connect, and the G474 refuses an Enable
+    while the plate still settles from that ("the platform is moving", #378: a test that asked at a fixed moment was refused on a loaded
+    computer). The frame's power_can.enable says when; a refusal that still lands (the frame is a moment old) asks again."""
+    loop = asyncio.get_running_loop()
+    end = loop.time() + timeout
+    while True:
+        await off_loop(lambda: cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, timeout))
+        try:
+            return await off_loop(cl.power, "enable", 30.0)
+        except hc.Refused as e:
+            if "moving" not in str(e) or loop.time() > end:
+                raise
+            await asyncio.sleep(0.2)
+
+
 def test_a_client_watches_claims_commands_and_is_refused_like_a_page():
     async def go():
         async with emu_server() as (c, hub, live):

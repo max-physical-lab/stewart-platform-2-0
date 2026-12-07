@@ -16,7 +16,7 @@ from host.served import realrecord, realsessionrec, runbundle
 from host.tapes import tape
 
 from tests.realws import emu_server, next_msg, run, until
-from tests.test_real_client import client_url, off_loop
+from tests.test_real_client import client_url, enable_when_allowed, off_loop
 from tests.helpers import routine_cmd
 from tests.test_real_scripts import realrecord_rig
 
@@ -64,7 +64,7 @@ def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(
             cl = await off_loop(hc.Client, client_url(c))
             try:
                 await off_loop(cl.claim)
-                await off_loop(cl.power, "enable", 30.0)
+                await enable_when_allowed(cl)
                 with pytest.raises(hc.Refused, match="no session recording is on"):
                     await off_loop(lambda: cl.command({"type": "rec", "action": "end"}))
                 await off_loop(lambda: cl.command({"type": "rec", "action": "start", "name": "s1"}))
