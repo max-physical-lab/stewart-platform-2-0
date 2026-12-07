@@ -55,6 +55,7 @@ class VisionSensor:
         self.detector = detector or Detector(DetectorSpec(), cam.f, (cam.cx, cam.cy))
         self.queue: deque[Frame] = deque(maxlen=queue_max)
         self.lock = threading.Lock()
+        self.arrived = threading.Condition(self.lock)  # notified per queued frame and at the end: `wait` sleeps on it
         self.stop_flag, self.ended = threading.Event(), threading.Event()
         self.error: BaseException | None = None
         self.log: deque[tuple[Frame, Detection | None]] = deque(maxlen=keep or 1)
@@ -102,16 +103,11 @@ class VisionSensor:
     close = stop
 
     def wait(self, n: int = 1, timeout: float = 5.0) -> bool:
-        """Until n frames are queued or the source has ended (tools and tests)."""
-        t0 = time.monotonic()
-        while time.monotonic() - t0 < timeout:
-            with self.lock:
-                if len(self.queue) >= n:
-                    return True
-            if self.ended.is_set():
-                break
-            time.sleep(1e-3)
-        return len(self.queue) >= n
+        """Until n frames are queued, the source has ended, or `timeout` (camd's pump, tools and tests): it sleeps on `arrived`
+        and wakes at each queued frame and at the end, instead of polling."""
+        with self.arrived:
+            self.arrived.wait_for(lambda: len(self.queue) >= n or self.ended.is_set(), timeout)
+            return len(self.queue) >= n
 
     # ---- the thread ----
     def _now(self) -> float:
@@ -128,6 +124,8 @@ class VisionSensor:
             self.error = e
         finally:
             self.ended.set()
+            with self.lock:
+                self.arrived.notify_all()
 
     def _prior(self, t: float) -> tuple[float, float, float] | None:
         if not self.hist or t - self.hist[-1][0] > MAX_GAP:
@@ -193,6 +191,7 @@ class VisionSensor:
             if len(self.queue) == self.queue.maxlen:
                 self.n["dropped_queue"] += 1
             self.queue.append(f)
+            self.arrived.notify_all()
             if self.keep:
                 self.log.append((f, det))
 

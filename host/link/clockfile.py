@@ -83,6 +83,29 @@ class Records:
                 "while holding it, or the file is not a clock"
             )
 
+    def read_pair(self) -> tuple[tuple, tuple]:
+        """The records at 0 and RECORD (the clock's segment and progress, adjacent in the file): the same values `read(0)` and `read(RECORD)`
+        return, under one lock where those two take two. Each keeps `read`'s fallback: a lock held gives the last values this object read;
+        a record never read before waits RECORD_FIRST_WAIT and then raises."""
+        with self._mu:
+            if self._fd is None:
+                vals = tuple(self.view[: 2 * RECORD].tolist())
+                return vals[:RECORD], vals[RECORD:]
+            known = 0 in self._last and RECORD in self._last
+            if self._lock(0.0 if known else RECORD_FIRST_WAIT):
+                try:
+                    vals = tuple(self.view[: 2 * RECORD].tolist())
+                finally:
+                    fcntl.flock(self._fd, fcntl.LOCK_UN)
+                self._last[0], self._last[RECORD] = vals[:RECORD], vals[RECORD:]
+                return vals[:RECORD], vals[RECORD:]
+            if known:
+                return self._last[0], self._last[RECORD]
+            raise OSError(
+                f"clock records at 0 and {RECORD} in {self.path}: locked for {RECORD_FIRST_WAIT:g} s and never read: its writer is stopped "
+                "while holding it, or the file is not a clock"
+            )
+
     def write(self, at: int, vals: tuple, wait: float = RECORD_LOCK_WAIT) -> bool:
         """The record at `at` set to `vals` (the version counts up), under the lock. False if the lock stayed held past `wait`."""
         with self._mu:

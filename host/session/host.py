@@ -31,11 +31,8 @@ from __future__ import annotations
 import math
 from collections import deque
 from dataclasses import dataclass, replace
-from collections.abc import Callable
-from typing import Any, Protocol
 
 import numpy as np
-from numpy.typing import ArrayLike
 
 from control.estimator import HISTORY
 from kin.crank import ZERO, CrankIK, pose_rotation
@@ -45,6 +42,7 @@ from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
 from host.rules.level import ramp, settle
+from host.session.basicmodes import Follow as Follow, Hold, Mode  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
@@ -82,40 +80,6 @@ class Reading:
             for t, q, t0, q0, qd0 in zip(st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True)
         ]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
         return Reading(st.t.copy(), st.q.copy(), np.array(qd))
-
-
-class Mode(Protocol):
-    """What the host asks its mode each tick. `frame`: the camera frames it takes (host/session/modes.py Balance), None for a mode that takes none."""
-
-    @property
-    def frame(self) -> Callable[[Any, Host], None] | None: ...
-
-    def pose(self, t: float, host: Host) -> np.ndarray: ...
-
-
-class Hold:
-    """Hold one pose."""
-
-    frame = None  # (takes no camera frames)
-
-    def __init__(self, pose: ArrayLike = ZERO):
-        self.target = np.array(pose, float)
-
-    def pose(self, t: float, host: Host) -> np.ndarray:
-        return self.target
-
-
-class Follow:
-    """A trajectory f(t − t0) -> pose, t0 = its first tick; holds f(duration) after."""
-
-    frame = None  # (takes no camera frames)
-
-    def __init__(self, f, duration: float = np.inf):
-        self.f, self.duration, self.t0 = f, duration, None
-
-    def pose(self, t: float, host: Host) -> np.ndarray:
-        self.t0 = t if self.t0 is None else self.t0
-        return np.asarray(self.f(min(t - self.t0, self.duration)), float)
 
 
 class FreezeCell:
@@ -173,6 +137,8 @@ class Host:
         self.camera = CameraPose()  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
         self.lost_camera: dict | None = None  # the structured lost report: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
         self._seen: dict | None = None  # _solve_seen's record of the last lost solve, taken by tick at once
+        # (the angles checked, the setpoint) the last `_keep` FK check closed on: the same bits again need no check
+        self._kept: tuple[bytes, bytes] | None = None
 
     def use_ik(self, ik) -> None:
         """Drive the legs `ik` describes (host/rules/applied.py legs_ik: the identified ones, encoder angles in and out), before the machine
@@ -252,17 +218,24 @@ class Host:
         sent = self.q - self.trim
         if self.lost is not None or self.power != "on":  # no pose yet, or nothing driven (the angles are only held and reported): the trim is not judged
             return sent  # against a setpoint that is not where the machine is (judged, it was dropped each time the ramp crossed the toggle: a sawtooth)
+        x = sent + (0.0 if self._target is None else self._target)
+        key = (x.tobytes(), self.setpoint.tobytes())
         try:  # the angles sent, the calibrated zero put back (the plate's model as it is, the ramp's remainder in it) must close on a pose.
             # (rule: docs/pitfalls.md#trim-freeze-rule)
             # How far that pose is from the setpoint is not judged: a trim is a repair (user 11-30: in any mode except after a Stop (trim_frozen: only a Stop's freeze, kept by every other hold, and thawed by a drive's install), Follow's vision increments
             # too), and while it ramps the plate is off by what is left of it, at RAMP's speed, coming back (judged, a knocked leg's
             # correction dropped the whole calibration halfway).
-            self.ik.forward(sent + (0.0 if self._target is None else self._target), self.setpoint)
+            # A held machine sends the same bits tick after tick: ik.forward is a function of its inputs (kin/crank.py), so the bits that
+            # closed last time close again and the Newton FK is not run (a 800 Hz tick, ~25 µs of it, in every hold with a trim).
+            if key != self._kept:
+                self.ik.forward(x, self.setpoint)
         except ValueError:  # no pose: a zero error no machine could have (the calibrated zero too is dropped: left, the ramp would take
             if self.trim_frozen:  # a Stop froze it: kept where it is (dropped, the held machine moves by its whole trim one tick later: round 9 nit 9)
                 return sent
             self.trim, self.cal, self._trim_v, self.trim_dropped = None, None, None, self.trim_dropped + 1  # the machine to it again, by its whole size)
+            self._kept = None
             return self._rebase(sent)
+        self._kept = key
         return sent
 
     def _rebase(self, raw: np.ndarray) -> np.ndarray:

@@ -22,6 +22,10 @@ def ramp(cur, want, dt: float, v=None):
     rad/s; None: at rest). -> (the trim, its speed); the trim None once both are zero."""
     if cur is None and want is None:
         return None, None
+    if cur is not None and want is not None and (v is None or not np.any(v)):
+        w = np.asarray(want, float)
+        if np.isfinite(w).all() and np.array_equal(cur, w):  # on the target at rest (a held trim, every tick): the step below returns the target
+            return w.copy(), np.zeros_like(w)  # and zero speed, bit for bit (err 0: over holds); the 14 small arrays it builds are not needed
     c = np.zeros_like(want) if cur is None else np.asarray(cur, float)
     w = np.zeros_like(c) if want is None else np.asarray(want, float)
     v0 = np.zeros_like(c) if v is None else np.asarray(v, float)

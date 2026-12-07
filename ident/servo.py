@@ -70,12 +70,12 @@ def effective(rig: dict, run, pose=HOME) -> float:
     the gearbox's groups less the rotor; docs/hardware/servo42d-model.md: J0 128 g·cm² and J_part, weighed) plus the load: the
     Rayleigh quotient of the host's load matrix (M less the armature, through η·N²) over the crank steps the host sent. Six legs
     moving together share the plate, so the quotient, not a leg's own diagonal."""
-    from host.rules.dynamics import Dynamics  # lazy: defers coal/mujoco/numba/scipy
+    from host.rules.dynamics import model_for  # lazy: defers coal/mujoco/numba/scipy
 
     d = drive(rig, load()[1]["j0"])
     eta_n2 = d["efficiency"] * d["ratio"] ** 2
     parts = (d["inertia"] - eta_n2 * load()[1]["j0"]) / eta_n2  # the armature the rotor does not account for, motor side
-    M = Dynamics(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)
+    M = model_for(rig).model(np.asarray(pose, float))["M"] - d["inertia"] * np.eye(M_N)  # one compiled model per rig (1.5 s to compile)
     dq = np.diff(run.sent, axis=0)
     edge = dq[np.linalg.norm(dq, axis=1) > 0.2 * np.linalg.norm(dq, axis=1).max()]
     R = edge.T @ edge

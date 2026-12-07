@@ -63,6 +63,14 @@ def _odd(n: float) -> int:
     return n + 1 - n % 2
 
 
+def _median_counts(cnt: np.ndarray) -> float:
+    """np.median of the values a histogram counts (bin i holds value i): exact, the two middle values averaged."""
+    n = int(cnt.sum())
+    cum = np.cumsum(cnt)
+    lo = int(np.searchsorted(cum, (n - 1) // 2, side="right"))
+    return float(lo) if n % 2 else (lo + int(np.searchsorted(cum, n // 2, side="right"))) / 2.0
+
+
 def _decoy(det: Detection, decoys: np.ndarray | None) -> bool:
     if decoys is None or len(decoys) == 0:
         return False
@@ -99,9 +107,11 @@ class Detector:
         s, sp = self.spec.scale, self.spec
         small = cv2.resize(gray, None, fx=1 / s, fy=1 / s, interpolation=cv2.INTER_AREA) if s > 1 else gray
         k = cv2.getStructuringElement(cv2.MORPH_RECT, (_odd(sp.d_max * 1.1 / s),) * 2)
-        th = cv2.morphologyEx(small, cv2.MORPH_TOPHAT if pol == "bright" else cv2.MORPH_BLACKHAT, k).astype(np.float32)
-        med = float(np.median(th))
-        sig = 1.4826 * float(np.median(np.abs(th - med)))
+        th8 = np.asarray(cv2.morphologyEx(small, cv2.MORPH_TOPHAT if pol == "bright" else cv2.MORPH_BLACKHAT, k), dtype=np.uint8)  # 0..255
+        med = _median_counts(np.bincount(th8.ravel(), minlength=256))  # == np.median of the float32 values, exact
+        dev2 = np.abs(2 * th8.astype(np.int16) - round(2 * med)).astype(np.int16, copy=False)  # 2·|th − med|: an integer, median exact too
+        sig = 1.4826 * (_median_counts(np.bincount(dev2.ravel())) / 2.0)
+        th = th8.astype(np.float32)
         mask = (th > max(med + sp.k_sigma * max(sig, 0.5), 0.5 * sp.min_contrast)).astype(np.uint8)
         for u, v, dd in decoys if decoys is not None else ():  # known non-balls cut out first: a marker touching a ball must not join it
             cv2.circle(mask, (int((u - 0.5) / s), int((v - 0.5) / s)), int(0.55 * dd / s) + 1, 0, -1)

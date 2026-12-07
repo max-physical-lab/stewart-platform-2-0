@@ -117,6 +117,13 @@ def shared_clock() -> str:
     return path
 
 
+def _cap_of(p: tuple[float, float, float] | None, m: float) -> float | None:
+    """Clock._cap on the emulator's progress p (world, advanced, caught; None: none published) at monotonic m."""
+    if p is None or m - p[1] > EMU_HANG or m - p[2] > HOLD_MAX:
+        return None
+    return p[0] + AHEAD
+
+
 def _pinned(lin: float, cap: float | None) -> bool:
     """The cap is binding: the segment's line is at or past it. At equality the time is the cap itself, so a rebase that restarts the
     segment at the cap (now) leaves it pinned: now() and held() read the same state, whatever the instant they are asked at."""
@@ -180,13 +187,15 @@ class Clock:
         v, world, advanced, caught = self.recs.read(4)
         return None if v == 0 else (world, advanced, caught)
 
+    def _both(self) -> tuple[tuple[float, float, float], tuple[float, float, float] | None]:
+        """(segment, progress) read together: the same as `_segment()` and `_progress()` in one lock (`Records.read_pair`), where `now()` took two."""
+        (_, link0, wall0, scale), (v, world, advanced, caught) = self.recs.read_pair()
+        return (link0, wall0, scale), (None if v == 0 else (world, advanced, caught))
+
     def _cap(self, m: float) -> float | None:
         """The cap on link time at monotonic m: the emulator's world + AHEAD while it advanced within EMU_HANG and was caught up within HOLD_MAX,
         else None. A silent or never-catching emulator holds nothing: link time runs on, so the hub can lose the link and reconnect."""
-        p = self._progress()
-        if p is None or m - p[1] > EMU_HANG or m - p[2] > HOLD_MAX:
-            return None
-        return p[0] + AHEAD
+        return _cap_of(self._progress(), m)
 
     def _capped(self, m: float) -> float:
         link0, wall0, scale = self._segment()
@@ -198,9 +207,9 @@ class Clock:
         """Link seconds since the clock was made, held while the emulator's world is behind (see the class docstring)."""
         with self._lock:  # (a rebase in another thread of this process must not interleave)
             m = self._mono()
-            link0, wall0, scale = self._segment()
+            (link0, wall0, scale), progress = self._both()  # (one lock for both records: the tick reads the clock several times)
             lin = link0 + (m - wall0) * scale
-            cap = self._cap(m)
+            cap = _cap_of(progress, m)
             t = lin if cap is None else min(lin, cap)
             holding = _pinned(lin, cap)
             if self.owner and cap is None and self._held:  # released: the segment restarts at the held time, so the release does not jump

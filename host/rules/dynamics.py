@@ -199,6 +199,18 @@ class Dynamics:
         return None
 
     # ---- dynamics ----
+    def _rest_terms(self) -> None:
+        """What mj_forward leaves in d.qM and d.qfrc_bias at the current qpos with qvel 0, without its constraint solve: the weld rows
+        enter the solver only, not the mass matrix or the bias. Kinematics and centre of mass again (place() wraps the passive joints'
+        turns after the loop closure), then the composite inertia with the armature (mj_makeM), the body velocities and RNE. Bit-equal
+        to mj_forward on this model (the check: lane D's replay and micro-benchmarks, 2026-12-07)."""
+        m, d = self.m, self.d
+        mujoco.mj_kinematics(m, d)
+        mujoco.mj_comPos(m, d)
+        mujoco.mj_makeM(m, d)
+        mujoco.mj_comVel(m, d)
+        mujoco.mj_rne(m, d, 0, d.qfrc_bias)
+
     def model(self, pose, qd=None) -> dict:
         """M, g and (given crank rates qd, rad/s) h at `pose`, crank
         coordinates SI; Jq = dq/dx (rad per m, rad)."""
@@ -214,7 +226,7 @@ class Dynamics:
         Jx = np.vstack([P[:3], np.linalg.solve(euler_rates(*pose[3:]), R @ P[3:])])
         Jq = np.linalg.inv(Jx)
         d.qvel[:] = 0
-        mujoco.mj_forward(m, d)
+        self._rest_terms()
         Mt = np.zeros((m.nv, m.nv))
         mujoco.mj_fullM(m, d, Mt)
         g_tree = d.qfrc_bias.copy()
@@ -222,7 +234,8 @@ class Dynamics:
         if qd is not None and np.any(qd):
             v = T @ np.asarray(qd, float)
             d.qvel[:] = v
-            mujoco.mj_forward(m, d)
+            mujoco.mj_comVel(m, d)  # (the bias at v: what mj_forward would leave, without its constraint solve: see _rest_terms)
+            mujoco.mj_rne(m, d, 0, d.qfrc_bias)
             jdv = np.zeros(6 * self.n)
             pa, ra, pb, rb = (np.zeros((3, m.nv)) for _ in range(4))
             for i, (a, b) in enumerate(self.tips):
