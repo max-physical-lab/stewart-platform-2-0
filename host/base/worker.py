@@ -21,7 +21,8 @@ the caller's to choose: host/safety/certify.py measured it.
 
 The child calls `getattr(state, name)(call, *args)`; `call.cancelled()` and
 `call.progress(stage, fraction)` reach the caller (progress on the reader
-thread, `progress` must be quick). A child that died fails its pending calls
+thread, `progress` must be quick). `CallFuture.answer(quiet_s)` waits while the
+child keeps talking (a stuck child is one silent for quiet_s). A child that died fails its pending calls
 and the next call starts a new one (its build costs seconds again); one whose
 build failed answers the first call with why and ends, so the next call
 builds anew (a build that failed once, the assets mid-rewrite say, is not
@@ -61,9 +62,27 @@ POLL = 0.02  # s between a held child's looks at its gate
 
 
 class CallFuture(Future[Any]):
-    """A call's Future, tagged with its id (`Worker.call`)."""
+    """A call's Future, tagged with its id (`Worker.call`), and when its worker last said a word while it was pending (`heard`)."""
 
     id: int
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.heard = time.monotonic()  # the worker's last word (a build ready, a start, a progress or an answer of any call) while this one waits
+
+    def answer(self, quiet_s: float) -> Any:
+        """Its result, waited for while its worker keeps talking: TimeoutError once the worker said nothing for `quiet_s` s (stuck in this call,
+        or in the one it waits behind). A walk that reports its progress is not cut for being long (#416: a 120 s routine's walk took 150 s on
+        felix and 220 s on oscar, loaded); a stuck one is, `quiet_s` after its last word."""
+        while True:
+            left = self.heard + quiet_s - time.monotonic()
+            if left <= 0:
+                raise TimeoutError(f"the worker said nothing for {quiet_s:g} s")
+            try:
+                return self.result(left)
+            except TimeoutError:
+                if self.done():  # (its own answer was a TimeoutError)
+                    raise
 
 
 class Flag:
@@ -157,10 +176,12 @@ class Worker:
                 break
             if kind in ("ready", "start"):
                 with self.lock:
+                    self._heard(conn)
                     if conn is self.conn:  # an old child's, read after a new one started: not the new one's state
                         self.ready, self.running = True, (i if kind == "start" else self.running)
                 continue
             with self.lock:
+                self._heard(conn)
                 f, progress, _ = self.calls.get(i, (None, None, None))
                 if kind == "ended" and conn is self.conn:
                     self.ended = True
@@ -188,6 +209,13 @@ class Worker:
         for f in pending:
             f.set_exception(RuntimeError("the worker stopped"))
 
+    def _heard(self, conn) -> None:
+        """A word from `conn`'s child: the calls pending on it heard it (CallFuture.answer). Under the lock."""
+        now = time.monotonic()
+        for f, _, c in self.calls.values():
+            if c is conn:
+                f.heard = now
+
     def restart(self) -> None:
         """End a child stuck in a call (that call fails: "the worker stopped"); the calls queued
         behind it go to a new child, in order."""
@@ -204,6 +232,7 @@ class Worker:
                 if i == stuck or f.done():
                     continue
                 self.calls[i] = (f, progress, self.conn)
+                f.heard = time.monotonic()  # (a new child: its silence is counted from now, not the stuck one's)
                 self.conn.send((i, *self.sent[i]))
 
     def close(self) -> None:

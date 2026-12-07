@@ -28,7 +28,9 @@ from host.session.policy import CERTIFY_S
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
-START = 2 * CERTIFY_S + 15.0  # s a script may take to start: its two certifications (the server refuses past that) and the first frame
+START = (
+    2 * CERTIFY_S + 15.0
+)  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 SETTLE = 0.7  # s a command waits for a refusal when nothing else says it went (a power action's REPLY_TIMEOUT is 0.5)
 EXPECT = {"enable": "on", "stop": "stopped"}  # the machine state a power action ends in (host/link/wire.py STATES)
 
@@ -50,6 +52,10 @@ class Client:
         self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
         self.ready_doc: dict | None = None  # the latest `readiness` message (host/session/modegate.py)
         self.answers: dict[str, dict] = {}  # a verb's own reply by the id it was sent with (cal.*, calrun.*: host/calrun/calreads.py answer)
+        self.stirred = (
+            0.0  # monotonic s of the server's last word of work under way (a progress message, a frame's certifying that changed): `_wait(stir=True)`
+        )
+        self._certifying: object = None
         self._ids = 0
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
@@ -87,6 +93,7 @@ class Client:
     def _take(self, m: dict) -> None:
         with self._cv:
             kind = m.get("type")
+            self._stir(kind, m)
             if kind == "hello":
                 self.hello_msg, self.you = m, m.get("you")
             elif kind == "frame":
@@ -105,16 +112,26 @@ class Client:
                 self.fatal = m.get("message", "fatal")
             self._cv.notify_all()
 
-    def _wait(self, pred: Callable[[], bool], timeout: float, what: str = "") -> bool:
-        """Until `pred()` (under the lock), True; False after `timeout` s. A fatal server error or a closed socket raises."""
-        end = time.monotonic() + timeout
+    def _stir(self, kind: str | None, m: dict) -> None:
+        """`stirred` by a word of work under way: a verb's progress (routines compile's), a frame's `certifying` that changed. Under the lock."""
+        if kind == "frame":
+            if (c := (m.get("host") or {}).get("certifying")) is not None and c != self._certifying:
+                self.stirred = time.monotonic()
+            self._certifying = c
+        elif m.get("action") == "progress":
+            self.stirred = time.monotonic()
+
+    def _wait(self, pred: Callable[[], bool], timeout: float, what: str = "", stir: bool = False) -> bool:
+        """Until `pred()` (under the lock), True; False after `timeout` s (`stir`: `timeout` s with no word of work under way, `stirred`:
+        a long certification or compile that tells its progress is waited for, #416). A fatal server error or a closed socket raises."""
+        t0 = time.monotonic()
         with self._cv:
             while not pred():
                 if self.fatal is not None:
                     raise RuntimeError(f"the server's host is gone: {self.fatal}")
                 if self._closed:
                     raise ConnectionError(f"the connection closed{f' while waiting for {what}' if what else ''}")
-                if (left := end - time.monotonic()) <= 0:
+                if (left := (max(t0, self.stirred) if stir else t0) + timeout - time.monotonic()) <= 0:
                     return False
                 self._cv.wait(left)
         return True
@@ -174,9 +191,9 @@ class Client:
                     self._cv.notify_all()
                     return
 
-    def command(self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0) -> None:
-        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s); without,
-        after SETTLE s with no refusal."""
+    def command(self, msg: dict, until: Callable[[], bool] | None = None, timeout: float = 5.0, stir: bool = False) -> None:
+        """Send `msg`; `Refused` if the server says no. With `until`: return once it holds (TimeoutError after `timeout` s; `stir`: s with no
+        word of work under way, `_wait`); without, after SETTLE s with no refusal."""
         if self.lost is not None:
             raise Refused(f"the lease was lost: {self.lost}", re=msg.get("type"))
         with self._cv:
@@ -186,7 +203,9 @@ class Client:
             return next((m for m in self._refused[mark:] if m.get("re") == msg.get("type")), None)
 
         self._call(self._ws.send_str(json.dumps(msg)))
-        done = self._wait(lambda: refusal() is not None or (until is not None and until()), timeout if until else SETTLE, "an answer")
+        done = self._wait(
+            lambda: refusal() is not None or (until is not None and until()), timeout if until else SETTLE, "an answer", stir and until is not None
+        )
         with self._cv:
             if (r := refusal()) is not None:
                 raise Refused(r.get("message", "refused"), re=r.get("re"))
@@ -198,7 +217,7 @@ class Client:
         with self._cv:
             self._ids += 1
             mid = f"cli-{self._ids}"
-        self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout)
+        self.command({**msg, "id": mid}, until=lambda: mid in self.answers, timeout=timeout, stir=True)
         with self._cv:
             answer = self.answers.pop(mid)
         if answer.get("type") == "routines" and answer.get("ok") is False:  # (a verb that fails as an answer, not a refusal: routines compile)
@@ -253,14 +272,14 @@ class Client:
 
     def script(self, name: str, timeout: float = START, **params) -> None:
         """Start a script (host/served/realscripts.py); it runs until its end, `stop_script()`, a Stop, or this client leaving."""
-        self.command({"type": "script", "name": name, **params}, self._script_up, timeout)
+        self.command({"type": "script", "name": name, **params}, self._script_up, timeout, stir=True)
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})
 
     def record(self, name: str, script: str, timeout: float = START, **params) -> None:
         """Run `script` and record it (host/served/realrecord.py) as <runs_dir>/<name>.json (core.paths)."""
-        self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout)
+        self.command({"type": "script", "name": script, "record": name, **params}, self._script_up, timeout, stir=True)
 
     def wait_recorded(self, name: str, timeout: float = 60.0) -> dict:
         """The server's word that recording `name` is written ({name, path, samples, ended}); TimeoutError after `timeout` s."""

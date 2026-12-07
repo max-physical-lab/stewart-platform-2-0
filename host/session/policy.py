@@ -26,7 +26,7 @@ REAL_POLICY = verbs.policy_for("real")
 DRIVES = REAL_POLICY.drives
 refusal = verbs.refusal  # the one refusal shape (host/contract/verbs.py), re-exported for the machines' callers
 KINDS = verbs.message_types()  # every type of every kind: one not on this kind is refused by verbs.allowed, naming where it is
-CERTIFY_S = 120.0  # s one certification call of a script's start may take (its trajectory's check, its way home: host/served/realscripts.py, each)
+CERTIFY_S = 120.0  # s one certification call's worker may say nothing before it is called stuck (its walk tells its progress: worker.CallFuture.answer; its trajectory's check, its way home: host/served/realscripts.py, each)
 ACTED = "acted"  # admit's verdict for a Pause or Resume: done here, nothing queued
 
 Device = Callable[[object, dict, object], "str | None"]  # (live, msg, its row) -> why it is refused here, or None

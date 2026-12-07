@@ -217,13 +217,13 @@ def test_a_stop_that_comes_during_the_install_is_admitted_at_once_and_holds_the_
 
 def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeypatch):
     """`_ask` past its bound: a refusal that names the wait (its text is not empty), a CertifyTimeout (a ValueError)."""
-    from concurrent.futures import Future
+    from host.base.worker import CallFuture
 
     class Silent:
         running = None
 
         def call(self, name, *args, progress=None):
-            f = Future()
+            f = CallFuture()
             f.set_exception(TimeoutError())
             return f
 
@@ -233,7 +233,7 @@ def test_a_way_home_the_worker_never_answers_is_refused_with_its_wording(monkeyp
         def restart(self):
             pass
 
-    with pytest.raises(realscripts.CertifyTimeout, match="not certified within") as e:
+    with pytest.raises(realscripts.CertifyTimeout, match="not certified: ") as e:
         realscripts.ask(Silent(), "plan_home")
     assert isinstance(e.value, ValueError) and str(e.value)
 

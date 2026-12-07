@@ -41,7 +41,7 @@ from host.rules.scriptmath import Script
 from host.session.scripts import EXCITE_DEFAULTS, REAL, REGISTRY as _REGISTRY, VMAX
 
 DEFAULTS = EXCITE_DEFAULTS  # the one table (host/session/scripts.py REGISTRY)
-LIMIT = CERTIFY_S  # s a certification call may take (the worker builds its collider first: ~10 s cold); a start makes two
+LIMIT = CERTIFY_S  # s a certification call's worker may say nothing (worker.CallFuture.answer): its walk tells its progress, so only a stuck one is cut, however long the walk (#416)
 
 
 REGISTRY = {n: e.make() for n, e in _REGISTRY.items() if REAL <= e.kinds}  # what hello's `scripts` lists (the label): the real machine's entries
@@ -103,11 +103,11 @@ WAY_SHARE = (0.9, 1.0)  # ... and its way home the rest
 
 
 class CertifyTimeout(ValueError):
-    """A certification call that did not answer within LIMIT s (what `ask` raises for it; its text says so)."""
+    """A certification call whose worker said nothing for LIMIT s (what `ask` raises for it; its text says so)."""
 
 
 def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tuple[float, float] = (0.0, 1.0)):
-    """`walks.call(name, *args)` and its answer within LIMIT s. Past it the call is cancelled (the worker stops it at its next sample) and, if it is
+    """`walks.call(name, *args)` and its answer, while the worker keeps talking (no word for LIMIT s: stuck). Then the call is cancelled (the worker stops it at its next sample) and, if it is
     still running after certify.GRACE, its child is restarted (host/safety/certify.py Certifier does the same): the next start does not queue behind it.
     `watch`: told the call and its progress (what the frames say while it runs); a Stop that came during it (watch.stopped) is a refusal here,
     whatever the call returned or raised (a call cancelled before it started raises its own words): nothing it certified is installed."""
@@ -116,7 +116,7 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     if watch is not None:
         watch.attach(f)
     try:
-        got = f.result(LIMIT)
+        got = f.answer(LIMIT)
     except TimeoutError as e:
         walks.cancel(f)
 
@@ -125,7 +125,7 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
                 walks.restart()
 
         threading.Timer(certify.GRACE, restart).start()
-        raise CertifyTimeout(f"{name}: not certified within {LIMIT:g} s (the certify worker is slow or stuck): not run") from e
+        raise CertifyTimeout(f"{name}: not certified: the certify worker said nothing for {LIMIT:g} s (stuck): not run") from e
     except Exception:
         if watch is not None and watch.stopped:
             raise ValueError(f"{name}: not run: a Stop came while it was certified") from None

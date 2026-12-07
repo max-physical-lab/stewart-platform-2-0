@@ -125,9 +125,9 @@ def start(live, page, msg: dict) -> None:
         try:
             walks = watch.worker = certify.worker(s.ready()[0].signature)
             way = s.way_home(lambda start, target, r: ask(walks, "plan_home", start, target, r, rig, watch=watch))
-        except CertifyTimeout as e:  # (the certify worker did not answer within CERTIFY_S: refused, nothing installed)
+        except CertifyTimeout as e:  # (the certify worker said nothing for CERTIFY_S: refused, nothing installed)
             raise ValueError(
-                f"mode {p.request.mode}: its way home was not certified within {CERTIFY_S:g} s (the certify worker is slow or stuck): not run"
+                f"mode {p.request.mode}: its way home was not certified: the certify worker said nothing for {CERTIFY_S:g} s (stuck): not run"
             ) from e
         mode = automodes.build(ctx, p.request.mode, way)
         with s.runner.lock:  # one section: the check, the install and the trial's bookkeeping (no Stop lands between them)

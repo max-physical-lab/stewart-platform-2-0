@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from host.base.worker import Worker
+from host.base.worker import CallFuture, Worker
 from tests.waiting import holds_within
 
 
@@ -47,6 +47,10 @@ class Echo:  # the child's state: built there, from this module
 
     def where(self, call):
         return self.pid
+
+    def nap(self, call, seconds):  # works without a word: a stuck call, as its waiter sees it
+        time.sleep(seconds)
+        return "woke"
 
 
 class Flaky(Echo):  # its first build fails (the assets mid-rewrite, say), the next one stands
@@ -269,3 +273,34 @@ def test_a_closed_worker_does_not_restart(monkeypatch):
     with pytest.raises(RuntimeError, match="closed"):
         w.restart()
     assert starts == []
+
+
+def test_a_call_that_keeps_telling_its_progress_is_waited_past_its_quiet_bound(worker):
+    """#416: a walk longer than the bound is not cut while it talks (a 120 s routine's walk took 150–220 s against a 120 s limit)."""
+    assert worker.call("where").result(30)  # (built: the build is not this test's silence)
+    assert worker.call("spin", 1.0).answer(0.4) == "done"
+
+
+def test_a_call_queued_behind_one_that_talks_hears_its_words(worker):
+    """The silence is the worker's, not the call's own: a call waiting behind a long walk that talks is not cut."""
+    assert worker.call("where").result(30)
+    first = worker.call("spin", 1.0)
+    assert worker.call("add", 1).answer(0.4) == 11 and first.result(10) == "done"
+
+
+def test_a_silent_call_is_cut_at_its_quiet_bound(worker):
+    assert worker.call("where").result(30)
+    f = worker.call("nap", 1.0)
+    t = time.monotonic()
+    with pytest.raises(TimeoutError, match="said nothing for 0.3 s"):
+        f.answer(0.3)
+    assert 0.25 < time.monotonic() - t < 0.9 and f.result(10) == "woke"
+
+
+def test_an_answer_that_is_a_timeout_error_is_raised_at_once():
+    f = CallFuture()
+    f.set_exception(TimeoutError("its own"))
+    t = time.monotonic()
+    with pytest.raises(TimeoutError, match="its own"):
+        f.answer(5.0)
+    assert time.monotonic() - t < 1.0

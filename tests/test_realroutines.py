@@ -278,7 +278,7 @@ def test_the_worker_job_never_reads_the_cancel_mark_as_its_own_cancel(monkeypatc
     call = SimpleNamespace(cancelled=lambda: True, progress=lambda *a: None)
     job: Any = certjobs.Walks.routine_compile  # (called with fakes of the worker's state and call)
     got = job(
-        SimpleNamespace(safety=SimpleNamespace(mover=object())),
+        SimpleNamespace(safety=SimpleNamespace(mover=object()), _remember=lambda key, walk: None),
         call,
         "waypoints",
         {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.0}]},

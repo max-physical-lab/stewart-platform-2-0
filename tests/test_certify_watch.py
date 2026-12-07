@@ -6,7 +6,7 @@ is tests/test_real_move.py's business): its calls run on a thread, after the Wat
 from __future__ import annotations
 
 import threading
-from concurrent.futures import Future
+from host.base.worker import CallFuture
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -19,10 +19,8 @@ from host.safety import certify
 from host.served import realmodes, realscripts
 
 
-class _Call(Future):
-    """A call's Future, with the id the worker gives it."""
-
-    id: int
+class _Call(CallFuture):
+    """A call's Future, with the id the worker gives it (and the worker's quiet wait, `answer`)."""
 
 
 class FakeWorker:
@@ -354,7 +352,7 @@ def test_a_balance_way_home_not_certified_in_time_is_refused_and_nothing_is_inst
     monkeypatch.setattr(modectx, "from_real", lambda live, scale: "ctx")
     monkeypatch.setattr(realscripts, "LIMIT", 0.05)
     monkeypatch.setattr(certify, "GRACE", 0.05)
-    with pytest.raises(ValueError, match="not certified within .* not run"):
+    with pytest.raises(ValueError, match="not certified: .* not run"):
         realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     assert live.planning is None and s.host.mode is None and not ref.get("driven")
 

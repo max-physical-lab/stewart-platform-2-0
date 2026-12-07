@@ -10,7 +10,7 @@ returns and the newest runs next. At most one compile of work is ever wasted, an
 
 The worker's cancel is an id high-water mark (host/base/worker.py): cancelling a call fails every queued call below it. So a compile never cancels,
 and never reads that mark as its own cancel (its walk is not cancellable); a compile the mark passed while it queued is told `interrupted`
-(ask again), not refused as if the parameters were wrong. A compile has its own limit (COMPILE_S); a worker stuck in it is restarted, which fails
+(ask again), not refused as if the parameters were wrong. A compile is waited for while its worker talks (COMPILE_S of silence: stuck); a worker stuck in it is restarted, which fails
 only the stuck call and keeps what is queued behind it.
 
 Replies follow the cal answer convention (host/calrun/calreads.py): `{type: routines, action, to, id, ok, data}`; a compile that fails is `ok: false` with
@@ -39,7 +39,7 @@ from host.session.policy import CERTIFY_S
 from ..safety import certify
 from . import routinebook
 
-COMPILE_S = CERTIFY_S  # s a compile may take before its worker is restarted: its walk is the walk of a start's certification (the same check), and a 120 s routine's takes ~0.4–1 s per routine second on a loaded oscar (2026-12-06: a 120 s two-component sweep 58 s at load ~7)
+COMPILE_S = CERTIFY_S  # s a compile's worker may say nothing before it is restarted (worker.CallFuture.answer): its walk tells its progress, so a long one is not cut (#416: a 120 s six-component sweep walked 150 s on felix, 220 s on a loaded oscar)
 CACHE = 8  # compiled routines kept, for `save`
 _LOG = logging.getLogger("host.served.realroutines")
 
@@ -126,7 +126,7 @@ class Registry:
 
             f = walks.call("routine_compile", msg["gen"], msg["params"], np.asarray(p.home, float).tolist(), self.live.session.runner.rate, progress=progress)
             try:
-                got = f.result(COMPILE_S)
+                got = f.answer(COMPILE_S)
             except TimeoutError:
                 restarted = not f.done() and walks.running == f.id
                 if restarted:
@@ -135,7 +135,7 @@ class Registry:
                     "compiled",
                     False,
                     {
-                        "error": f"not compiled within {COMPILE_S:g} s ({'the certify worker was stuck: restarted' if restarted else 'it waited behind another call of the certify worker'})"
+                        "error": f"not compiled: the certify worker said nothing for {COMPILE_S:g} s ({'stuck in it: restarted' if restarted else 'stuck in the call before it'})"
                     },
                 )
             except ValueError as e:
