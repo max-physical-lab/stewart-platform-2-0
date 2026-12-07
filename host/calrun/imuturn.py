@@ -250,7 +250,7 @@ def _enable(s) -> None:
     why = m.zeros_unverified
     m.zeros_unverified = None
     try:
-        _enable(s)
+        s.drive_power("enable")
     except ValueError as e:
         raise Refused(f"zero.apply imu: Enable refused for the probe ({e})") from e
     finally:

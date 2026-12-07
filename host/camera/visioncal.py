@@ -17,6 +17,7 @@ the camera never drives a motor: the verbs are free (host/contract/verbtable.py 
 from __future__ import annotations
 
 import logging
+import traceback
 import json
 import math
 import threading
@@ -275,6 +276,14 @@ class VisionCal:
                     zerocheck.run(self)
                 else:
                     self.record(self.one())
+            except Exception as e:  # noqa: BLE001 a job's bug: said, and the thread lives (it ended here once, and no zero check ran again, #430)
+                jsonlog.event(
+                    logging.getLogger(__name__),
+                    logging.ERROR,
+                    "vision_job_failed",
+                    f"vision: {job} failed ({type(e).__name__}: {e})",
+                    traceback=traceback.format_exc(),
+                )
             finally:
                 self.busy, self.progress = False, None
 

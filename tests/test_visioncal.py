@@ -361,3 +361,26 @@ def test_with_live_on_a_trip_row_is_logged_once_and_live_after_stop_makes_no_str
     assert vc.stream is None
     vc.set_live(True)
     assert vc.stream is None
+
+
+def test_a_job_that_raises_leaves_the_thread_running(tmp_path, store, monkeypatch):
+    """#430: an exception no job catches ended the thread, and every later zero check was never run (Enable refused until a restart)."""
+    ran = []
+
+    def check(vc):
+        ran.append(1)
+        if len(ran) == 1:
+            raise RecursionError("a bug in the check")
+        return {"ok": True}
+
+    monkeypatch.setattr(zerocheck, "run", check)
+    vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path, worker=Judge())
+    vc._thread.start()  # (the thread alone: no stream, no warm-up)
+    try:
+        vc.check_zeros()
+        until(lambda: len(ran) == 1 and not vc.busy)
+        vc.check_zeros()
+        until(lambda: len(ran) == 2)
+        assert vc._thread.is_alive()
+    finally:
+        vc.stop()
