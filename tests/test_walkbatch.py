@@ -125,6 +125,20 @@ def test_the_answer_does_not_depend_on_the_threads(safety, monkeypatch, threads)
     assert _batched(safety.mover, poses) == _serial(safety.mover, poses)
 
 
+def test_no_block_shares_a_written_array_with_the_engine_or_another_block(safety):
+    """The compiled loops write the certificate tables' search stack and the hull graphs' seen/stack/stamp: two threads on one array crashed the process."""
+    b = walkbatch.Batch.of(safety.mover.srv.space)
+    assert b is not None
+    (c1, g1), (c2, g2) = b.scratch(), b.scratch()
+    written = [*b.certs[-4:], b.graph.seen, b.graph.stack, b.graph.stamp]
+    mine = [*c1[-4:], *g1[-3:], *c2[-4:], *g2[-3:]]
+    for a in mine:
+        assert not any(np.shares_memory(a, w) for w in written)
+    for a, c in zip([*c1[-4:], *g1[-3:]], [*c2[-4:], *g2[-3:]], strict=True):
+        assert not np.shares_memory(a, c)
+    assert all(x is y for x, y in zip(c1[:-4], b.certs[:-4], strict=True))  # the read-only tables stay shared
+
+
 def test_admission_judges_a_script_the_same_in_blocks(safety, monkeypatch):
     home = np.asarray(HOME, float)
     for label, dz, secs in (("clean", 3.0, 2.0), ("leaves", -90.0, 2.0)):

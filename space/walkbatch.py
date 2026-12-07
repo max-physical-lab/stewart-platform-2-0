@@ -26,7 +26,7 @@ Why a pose passes here only if it passes `check` (the safety argument; tests/tes
 One walk at a time per engine: it runs under the engine's lock (Space.first_stop), the lock every query on an engine takes. No kernel here
 is `parallel=True` (numba's threading layer, which on this platform is `workqueue`, is not safe for concurrent parallel regions): the
 threads are Python's, each calling nogil serial kernels on arrays of its own, the engine's constants read-only and each block's
-Gilbert scratch its own. The first block of a Batch runs on the calling thread: numba's first call of a kernel from several threads at
+scratch (the Gilbert and certificate-table search stacks: Batch.scratch) its own. The first block of a Batch runs on the calling thread: numba's first call of a kernel from several threads at
 once crashed the process.
 """
 
@@ -137,6 +137,15 @@ class Batch:
             cls._of[space] = cls(space) if ok else None
         return cls._of[space]
 
+    def scratch(self) -> tuple[tuple, tuple]:
+        """One block's own scratch -> (the clearance tables' args, the hull graphs' args), the engine's read-only arrays shared and every array the
+        compiled loops write (the tables' search stack; the graphs' seen, stack and stamp) fresh: the engine's own are the one-pose path's, and
+        a second thread writing the same stack crashed the process."""
+        g, tables = self.graph, self.certs
+        certs = (*tables[:-4], *(np.empty_like(a) for a in tables[-4:]))
+        graph = (g.ptr, g.idx, g.ok, g.hm, np.zeros(len(g.seen), np.int64), np.empty(len(g.stack), np.int64), np.zeros(1, np.int64))
+        return certs, graph
+
     def flags(self, pose: NDArray[np.float64], q: NDArray[np.float64], Rp: NDArray[np.float64], tp: NDArray[np.float64]) -> NDArray[np.bool_]:
         """Which of `pose` (n×6, solved: joints q n×6×6, plate Rp n×3×3, tp n×3) the batch does not pass, at this engine's error ball."""
         P = self.P0
@@ -146,9 +155,7 @@ class Batch:
             Rb, tb = self.placement.ball_states(Ball(P, k["qb"].reshape(-1, 6, 6), (k["Tb"][0].reshape(-1, 3, 3), k["Tb"][1].reshape(-1, 3)), None, None))
             Rs, ts = self.placement.ball_states(Ball(P, q, (Rp, tp), None, None))
         flag, out = k["flag"], np.empty(n, np.int64)
-        g = self.graph
-        stamp = np.zeros(1, np.int64)
-        graph = (g.ptr, g.idx, g.ok, g.hm, np.zeros(len(g.seen), np.int64), np.empty(len(g.stack), np.int64), stamp)
+        certs, graph = self.scratch()
         probe_block(
             flag,
             q,
@@ -164,7 +171,7 @@ class Batch:
             self.pairs,
             self.draft,
             self.broad,
-            self.certs,
+            certs,
             graph,
             out,
         )
