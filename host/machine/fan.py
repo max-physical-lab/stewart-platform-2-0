@@ -1,4 +1,4 @@
-"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, src/hal_fan.c; the wire's FAN and FANST: host/link/wire.py): one frame to it and the state it answers.
+"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_fan.c; the wire's FAN and FANST: host/link/wire.py): one frame to it and the state it answers.
 The fan is a MOSFET (LR7843, low side) on a 25 kHz PWM gate; it is no safety device (nothing here looks at power, the lease is the page's own like any other non-motion verb).
 
 The run window (an 11-18 % duty: the fan stops under 11 % and saturates near 18 %, operator 2026-11-14, commit 2937c4f0a) and the start-up kick (a start from off to

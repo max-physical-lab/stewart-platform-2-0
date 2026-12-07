@@ -1,4 +1,4 @@
-/* src/hal_fan.c, the fan's PWM, run on the host against mock register blocks (test/mock_stm32.h): PC7 is driven low before the timer owns it, TIM8 CH2 makes 25 kHz with
+/* firmware/g474/src/hal_fan.c, the fan's PWM, run on the host against mock register blocks (firmware/g474/test/mock_stm32.h): PC7 is driven low before the timer owns it, TIM8 CH2 makes 25 kHz with
  * the main output enabled, the duty is the core's per mille of the period, and TIM2 and TIM3 (the clock and the FDCAN timestamp counter, hal_time.c) are not touched by a
  * single write: their register blocks are byte-identical before and after. */
 #include <stdio.h>

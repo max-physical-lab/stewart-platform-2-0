@@ -105,7 +105,7 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     assert tap.RATIO is wiremsg.RATIO and tap.LSB == 2 * np.pi / 16384 / wiremsg.RATIO  # the tap's count scale reads the host's ratio
 
 
-# ---- the cooling fan on PC7 (core/fw_fan.c, src/hal_fan.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
+# ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_fan.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
 SRC = CORE.parent / "src"
 BOARD = CORE.parent / "include" / "board.h"
 
@@ -136,7 +136,7 @@ def test_the_fan_is_pc7_on_tim8_ch2_at_25_khz_and_no_other_part_has_that_pin_or_
 
 def test_the_fan_driver_never_names_tim2_or_tim3_and_the_timestamp_counter_is_as_it_was():
     """TIM2 is the core's clock and TIM3 counts the same ticks as a free-running 16-bit counter that the FDCAN stamps frames with (hal_ts_to_s reads it): the fan driver has no
-    reference to either, and the lines that set TIM3 up are the ones that were (test/ut_fan_hal.c runs the driver against mock registers and checks both blocks byte for byte)."""
+    reference to either, and the lines that set TIM3 up are the ones that were (firmware/g474/test/ut_fan_hal.c runs the driver against mock registers and checks both blocks byte for byte)."""
     fan = _src("hal_fan.c")
     assert not re.search(r"\bTIM[23]\b", fan)  # (comments are stripped: they say why)
     time = _src("hal_time.c")

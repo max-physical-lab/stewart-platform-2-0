@@ -1,4 +1,4 @@
-/* The slice of the STM32G4 HAL and CMSIS that src/hal_fan.c touches, as host memory, for test/ut_fan_hal.c: three timer register blocks (TIM2, TIM3, TIM8: the names and
+/* The slice of the STM32G4 HAL and CMSIS that firmware/g474/src/hal_fan.c touches, as host memory, for firmware/g474/test/ut_fan_hal.c: three timer register blocks (TIM2, TIM3, TIM8: the names and
  * the bit values are the device header's), a GPIO port, and a log of every GPIO call and clock enable in order. Not firmware. */
 #ifndef MOCK_STM32_H
 #define MOCK_STM32_H

@@ -1,9 +1,9 @@
-/* The cooling fan's PWM (core/fw_fan.c owns the window and the kick; the core gives this the duty per mille through fw_app_port.fan_pwm): PC7 -> the LR7843
+/* The cooling fan's PWM (firmware/g474/core/fw_fan.c owns the window and the kick; the core gives this the duty per mille through fw_app_port.fan_pwm): PC7 -> the LR7843
  * low-side MOSFET gate (gate high = fan on) driven by TIM8 CH2 at BOARD_FAN_PWM_HZ.
  *
  * The pin: PC7 is TIM8_CH2 on AF4 (DS12288 Rev 6, Table 13 "Alternate function", port C, row PC7: AF2 TIM3_CH2, AF3 HRTIM1_FLT5, AF4 TIM8_CH2). It is TIM8 and not TIM3's AF2 because
  * TIM3 is the FDCAN's external timestamp source (hal_time.c: a free-running 16-bit counter at the tick rate, which hal_ts_to_s() reads; a 25 kHz period would wrap it
- * every 40 us): this file never names TIM2 or TIM3 (test/ut_fan_hal.c runs it against mock register blocks and checks they are untouched).
+ * every 40 us): this file never names TIM2 or TIM3 (firmware/g474/test/ut_fan_hal.c runs it against mock register blocks and checks they are untouched).
  *
  * Start-up order, so a reset or a boot never leaves the gate high: the pin is an output driven LOW first; the timer is then set up with a duty of 0 and started, its main
  * output enabled (TIM8 is an advanced timer: BDTR.MOE gates every output); only then does the pin go to AF4, where the timer drives it low until the first duty. */

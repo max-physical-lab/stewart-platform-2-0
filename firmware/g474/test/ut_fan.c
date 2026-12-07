@@ -1,4 +1,4 @@
-/* The cooling fan (core/fw_fan.c, fw_app.c): the level's run window and the start-up kick as the core has them, a FAN over the wire answered by a FANST
+/* The cooling fan (firmware/g474/core/fw_fan.c, fw_app.c): the level's run window and the start-up kick as the core has them, a FAN over the wire answered by a FANST
  * (the fan as the board has it), the duty the core gives the port (the PWM the HAL writes), a level out of range refused, and HEALTH's fan tail. */
 #include <string.h>
 

@@ -56,7 +56,7 @@
 #define BOARD_LED_PIN GPIO_PIN_0
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
 
-/* ---- the cooling fan (core/fw_fan.c, src/hal_fan.c): PC7 -> the LR7843 low-side MOSFET gate (gate high = fan on), 25 kHz PWM from TIM8 CH2 ----
+/* ---- the cooling fan (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_fan.c): PC7 -> the LR7843 low-side MOSFET gate (gate high = fan on), 25 kHz PWM from TIM8 CH2 ----
  * PC7 is TIM8_CH2 on AF4 (DS12288 Rev 6, Table 13, row PC7: AF2 TIM3_CH2, AF3 HRTIM1_FLT5, AF4 TIM8_CH2). TIM3 is the FDCAN timestamp counter and TIM2 the clock (hal_time.c): neither is the fan's */
 #define BOARD_FAN_PORT GPIOC
 #define BOARD_FAN_PIN GPIO_PIN_7
