@@ -245,9 +245,14 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         meter = Meter(tr, plant.home, plate_radius_mm(plant))
         if rec is not None:
             rec.attach(h, s.machine, s.runner)
-        hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
-        live.trial, live.meter = tr, meter
-        live.trial_sig, live.trial_mark, live.started_by = sig, s.runner.mark(), page
+        try:  # (until live.recording holds it, nothing else would detach it: a step that fails here undoes the attach)
+            hold_tap = HoldTap().attach(h) if tr.record is not None and tr.record.startswith("hold_") else None
+            live.trial, live.meter = tr, meter
+            live.trial_sig, live.trial_mark, live.started_by = sig, s.runner.mark(), page
+        except BaseException:
+            if rec is not None:
+                rec.detach()
+            raise
         live.recording, live.hold_tap = rec, hold_tap
         # the trial's Balance is installed by the caller under this lock: the trim follows it again (only if no Stop came since)
         live.stops.thaw_if_no_stop(seen)

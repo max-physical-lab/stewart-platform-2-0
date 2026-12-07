@@ -47,7 +47,7 @@ SCRIPT_CHANNELS = {
         "sent": "one sent sample of the runner's log: t, q (rad)",
         "log": "one line of the session's event log (a mode, a move, a power change, a Stop…): t (link s), what (its kind), fields",
         "stream_in": "one stream target as it reached the host: t (link s), ask (the page's command count), target (mm, deg), omega (the bandwidth it set, rad/s; null: none)",
-        "aux": "one ESP32-C3 line through the G474's AUX as the link filed it: t (link s, its arrival), seq (the G474's 16-bit count), text (raw: `imu ...` samples at meta.imu_cfg's ranges, `ok imu ...` range answers, boots)",
+        "aux": "one ESP32-C3 line through the G474's AUX as the link filed it: t (link s, its arrival), seq (the G474's 16-bit count), text (raw: `imu ...` samples at the ranges in force: meta.imu_cfg as the run began (absent: no ESP link), then each later `ok imu ...` range answer; boots)",
     },
 }
 

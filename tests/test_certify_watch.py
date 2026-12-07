@@ -26,6 +26,8 @@ class _Call(CallFuture):
 class FakeWorker:
     """`call` runs `work(progress, *args)` on a thread (the real worker's calls run after the Watch is attached); `waiting` says nothing."""
 
+    running: int | None = None  # (no child: a cancelled call's restart after GRACE sees nothing running)
+
     def __init__(self, work: dict, after=None):
         self.work, self.after, self.ids, self.calls, self.cancelled = work, after or (lambda name, f: None), iter(range(1, 10**6)), [], []
 
@@ -427,3 +429,45 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     realscripts.stop(live)
     assert watch.stopped, "the certification was not cancelled"
     assert holds == [], "a Stop with nothing driving held nothing"
+
+
+def test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace(monkeypatch):
+    """#416 review: the wait ends only on the worker's silence, so a walk that keeps talking after its cancel would hold a Stop's start
+    open; past GRACE its child is restarted (the call fails, the start is refused). A call that ended in time is left alone."""
+    monkeypatch.setattr(certify, "GRACE", 0.05)
+
+    class Running:
+        def __init__(self):
+            self.running: int | None = None
+            self.cancelled: list[int] = []
+            self.restarted = threading.Event()
+
+        def cancel(self, f):
+            self.cancelled.append(f.id)
+
+        def restart(self):
+            self.restarted.set()
+
+    for stop_first in (False, True):
+        w = Running()
+        f = _Call()
+        f.id = w.running = 7
+        watch = certify.Watch(about={"kind": "script"}, worker=cast(Any, w))
+        watch.begin()
+        if stop_first:  # (a Stop before the call is attached: the attach cancels it)
+            watch.cancel()
+            watch.attach(f)
+        else:
+            watch.attach(f)
+            watch.cancel()
+        assert w.cancelled == [7] and w.restarted.wait(2), stop_first
+
+    w = Running()
+    f = _Call()
+    f.id = w.running = 8
+    watch = certify.Watch(about={"kind": "script"}, worker=cast(Any, w))
+    watch.begin()
+    watch.attach(f)
+    watch.cancel()
+    f.set_result({})  # (stopped at its next sample)
+    assert not w.restarted.wait(0.3)

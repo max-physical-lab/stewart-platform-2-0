@@ -16,7 +16,7 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
   let seq = 0, timer = 0, want = null, asked = null, retried = false; // want: the form's now; asked: what the newest ask was sent with
   const state = { phase: 'idle', stage: '', fraction: null, error: '', shown: null };
   const set = (patch) => { Object.assign(state, patch); changed(); };
-  // the ask's wait lapsed with no word (policy.inflight.planning): the form says so (a wait that ends in a reply is `compiled` or `superseded` above)
+  // the ask's wait lapsed with no word (policy.inflight.compile; each word of progress restarts it: inflight.stir): the form says so (a wait that ends in a reply is `compiled` or `superseded` above)
   inflight.on(() => { if (state.phase === 'compiling' && inflight.get('routines.compile')?.state === 'timeout') set({ phase: 'failed', error: 'the host did not answer the compile in time', shown: null }); });
 
   function fire() {
@@ -43,7 +43,7 @@ export function makePlan({ send, refused, changed, after = policy.after, clear =
     message(m) {
       if (m.ok !== undefined && VERB[m.action] && m.action !== 'compiled' && m.action !== 'interrupted') inflight.reply(`routines.${VERB[m.action]}`);
       if (m.req == null || m.req !== seq) return; // an older ask's word (a superseded one's progress, a late answer): not the form's
-      if (m.action === 'progress') { if (state.phase === 'compiling') set({ stage: m.stage, fraction: m.fraction }); return; }
+      if (m.action === 'progress') { inflight.stir('routines.compile'); if (state.phase === 'compiling') set({ stage: m.stage, fraction: m.fraction }); return; }
       if (m.action === 'superseded') return; // a newer ask took its place: that one's answer is the one shown
       inflight.reply('routines.compile');
       if (state.phase !== 'compiling') return; // an edit came after this ask was sent: its answer is no longer the form's (the edit's own ask follows)

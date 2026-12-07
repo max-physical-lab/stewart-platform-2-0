@@ -19,6 +19,20 @@ from host.base.worker import DEFAULT, CallFuture, Worker
 GRACE = 5.0  # s a cancelled walk gets to stop at its next sample before its worker is restarted
 
 
+def restart_after_grace(walks: Worker, f: CallFuture) -> None:
+    """`f` was cancelled: if it still runs after GRACE (a walk that does not stop at its next sample), its child is restarted, which
+    fails `f` ("the worker stopped") and hands the calls queued behind it to a new one. Bounds a Stop's wait on a walk that keeps talking
+    (the wait itself runs out only on the worker's silence, worker.CallFuture.answer: #416 review)."""
+
+    def restart() -> None:
+        if not f.done() and walks.running == f.id:
+            walks.restart()
+
+    t = threading.Timer(GRACE, restart)
+    t.daemon = True
+    t.start()
+
+
 class Call(Protocol):
     """The call a worker runs (host/base/worker.py _Call): its cancel flag and its progress hearer."""
 
@@ -69,6 +83,7 @@ class Watch:
             self.future = f
             if self.stopped and self.worker is not None:
                 self.worker.cancel(f)
+                restart_after_grace(self.worker, f)
 
     def progress(self, stage: str, fraction: float | None, gen: int | None = None) -> None:
         """A stage's word: `fraction` None is a stage that is not measured (its name only, no percent). The percent is the whole's: the
@@ -100,6 +115,7 @@ class Watch:
             self.stopped = True
             if self.worker is not None and self.future is not None and not self.future.done():
                 self.worker.cancel(self.future)
+                restart_after_grace(self.worker, self.future)
 
     def state(self) -> dict[str, object]:
         """What is certified, and its stage: the walk's own, or until it reports one, why it has not started."""

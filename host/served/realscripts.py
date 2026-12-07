@@ -20,7 +20,6 @@ home. `{type: script, name: excite, scale, secs, taper}` runs it, `{type: record
 from __future__ import annotations
 
 import math
-import threading
 from collections.abc import Mapping
 from typing import Any
 
@@ -119,12 +118,7 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
         got = f.answer(LIMIT)
     except TimeoutError as e:
         walks.cancel(f)
-
-        def restart() -> None:
-            if not f.done() and walks.running == f.id:
-                walks.restart()
-
-        threading.Timer(certify.GRACE, restart).start()
+        certify.restart_after_grace(walks, f)
         raise CertifyTimeout(f"{name}: not certified: the certify worker said nothing for {LIMIT:g} s (stuck): not run") from e
     except Exception:
         if watch is not None and watch.stopped:

@@ -1,5 +1,5 @@
-"""host/session/policy.py CERTIFY_S: the wall-clock limit one certification call may take (120 s, the worker's own
-cold start included). The script's limit and the client's start budget are derived from it, so a change
+"""host/session/policy.py CERTIFY_S: how long one certification call's worker may say nothing before it is called stuck (120 s,
+the worker's own cold start included; a walk that tells its progress runs as long as it needs, #416). The script's limit and the client's start budget are derived from it, so a change
 here moves all three together."""
 
 from host.session import policy

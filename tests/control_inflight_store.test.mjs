@@ -173,3 +173,17 @@ test('the timescale is shown at the float the host reports for the asked value (
   s.frame({ k: 0.1 * 3 });
   assert.equal(s.get('sim.timescale').state, 'shown');
 });
+
+test('a compile that keeps telling its progress outlasts its wait; one the host goes silent on lapses a wait after its last word', () => {
+  const key = 'routines.compile';
+  const wait = policy.inflight.compile;
+  assert.ok(inflight.begin(key, { gen: 'sweep', params: {}, req: 1 }));
+  for (let k = 0; k < 4; k++) { CLK.advance(wait / 2); inflight.stir(key); } // (twice its wait in all, a word every half)
+  assert.equal(inflight.get(key).state, 'asking', 'a walk that talks is waited for');
+  CLK.advance(wait - 1);
+  assert.equal(inflight.get(key).state, 'asking');
+  CLK.advance(1);
+  assert.equal(inflight.get(key).state, 'timeout', 'silent for its wait: lapsed');
+  inflight.stir(key); // (a late word finds nothing asking)
+  assert.equal(inflight.get(key).state, 'timeout');
+});

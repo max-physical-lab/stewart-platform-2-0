@@ -94,6 +94,14 @@ export function makeInflight(clock = realClock) {
       changed(key);
       return true;
     },
+    /** A word of work under way for an asking command (a compile's progress): its wait counts again from now, so the wait is the host's
+     * silence, not the work's length (a 120 s routine's walk takes 150–220 s: #416). A command not asking is left as it is. */
+    stir(key) {
+      const e = map.get(key);
+      if (!e || e.state !== 'asking') return;
+      e.stop?.();
+      e.stop = clk.after(policy.inflight[confirmOf(key).timeout], () => { if (map.get(key) === e) end(key, 'timeout'); });
+    },
     /** A frame is received (web/control/link.js, before playout holds it): stamped with the receipt order, so a frame older than a press confirms nothing. */
     arrive(f) { if (f && typeof f === 'object') stamps.set(f, ++arrived); return f; },
     /** The stamp arrive gave the frame, or null (a frame that did not arrive through the link: a test's). */

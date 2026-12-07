@@ -95,3 +95,25 @@ def test_a_kept_line_costs_what_aux_bytes_says():
     t = (1234.5678, 12345, "imu -12345 -12345 -12345 -12345 -12345 -12345 23456 1234567")  # (the longest an imu line is)
     size = sum(sys.getsizeof(x) for x in (t, *t)) + 8  # (and the list's pointer)
     assert size <= realrecord.AUX_BYTES <= 1.3 * size, size
+
+
+def test_a_second_recording_is_refused_the_lines_and_never_unhooks_the_first(monkeypatch, tmp_path):
+    """One recording holds the AUX tap: a second attach is refused (all or nothing: it leaves nothing behind), and an undo or detach clears
+    the tap only when it is its own (review of 070341f0: a second's detach used to unhook the first)."""
+    heard, host, machine, first = _recording(monkeypatch, tmp_path)
+    first.attach(host, cast(Any, machine))
+    second = realrecord.ServedRecording("aux2", "aux test", {"kind": "script", "machine": "real"})
+    host2 = SimpleNamespace(**{k: v for k, v in vars(host).items() if k not in ("tick", "frame")}, tick=lambda t, st: np.zeros(6), frame=lambda f: None)
+    try:
+        second.attach(host2, cast(Any, machine))
+        raise AssertionError("a second recording took the AUX tap")
+    except RuntimeError as e:
+        assert "another recording" in str(e)
+    heard(10.1, _line(2, "imu 0 0 0 0 0 0 0 1234567"), 0)
+    assert [x[1] for x in first.aux] == [2] and heard.tap == first._aux
+    second._heard = heard  # (as if it had hooked: its detach must still leave the first's tap)
+    second._host = host2
+    second.detach()
+    assert heard.tap == first._aux
+    first.detach()
+    assert heard.tap is None

@@ -110,6 +110,9 @@ class Flag:
 
 
 class Worker:
+    running: int | None  # the id of the call its child runs (None: none)
+    ready: bool  # the child is built
+
     def __init__(self, factory: str, *args, qos: int = DEFAULT):
         self.factory, self.args, self.qos = factory, args, qos
         self.ctx = mp.get_context("spawn")

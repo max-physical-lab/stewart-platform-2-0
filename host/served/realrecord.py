@@ -38,9 +38,7 @@ def tap_limit_s(budget: float, hz: float, per_tick: float) -> float:
 ARRIVALS_MAX = 20_000  # stream targets one recording keeps: a session recording's MAX_S (120 s) at the page's fastest sender, a 120 Hz display's frame (14,400)
 EVENTS_MAX = 50_000  # lines of the event log one recording keeps (a runaway logger cannot fill the memory; the count past it is kept: events_dropped)
 AUX_MAX = 30_000  # the ESP's AUX lines one recording keeps (#423: the plate IMU at 200 Hz over the longest recording, 130 s, is 26,000; past it: aux_dropped)
-AUX_BYTES = (
-    240  # bytes one kept AUX line holds, a (t, seq, text) tuple and its list slot (the longest imu line: 224, tests/test_record_aux.py); AUX_MAX: 7.2 MB
-)
+AUX_BYTES = 240  # bytes one kept `imu` line holds, a (t, seq, text) tuple and its list slot (its longest text, 60 chars: 223 B; firmware/esp32c3-link/src/imu.cpp; tests/test_record_aux.py); AUX_MAX: 7.2 MB. Another line may run to the AUX text's 224 chars (~390 B) but is rare (a range answer, a boot)
 # is held on top of TAP_BUDGET (the ticks' and the log's), so no recording's length limit moves for it
 TEE_SKIP = frozenset(
     {"ticks"}
@@ -131,7 +129,11 @@ class ServedRecording:
             self._tap.attach(host, machine)
             heard = getattr(getattr(machine, "link", None), "on_aux", None)  # (a real machine's link: realesp.Heard; the emulator's has none)
             if heard is not None and hasattr(heard, "tap"):
-                self.meta["imu_cfg"] = heard.cfg  # the IMU's ranges in force as the run begins (its `imu cfg` answer; None: none heard yet)
+                if heard.tap is not None:  # (one recording at a time: the session's gates; a second would take the first's lines)
+                    raise RuntimeError("another recording holds the ESP's AUX lines")
+                self.meta["imu_cfg"] = (
+                    heard.cfg
+                )  # the IMU's ranges as the run begins (its last `ok imu` answer; None: none heard yet; a range set later is its own aux line)
                 self._heard, heard.tap = heard, self._aux
             if runner is not None:
                 self._runner, self._mark = runner, runner.mark()
@@ -148,7 +150,9 @@ class ServedRecording:
         if self._log is not None:
             self._log.observer, self._log = None, None
         if self._heard is not None:
-            self._heard.tap, self._heard = None, None
+            if self._heard.tap == self._aux:  # (ours only)
+                self._heard.tap = None
+            self._heard = None
         if self._runner is not None:
             self._runner.sent_log, self._runner, self._mark = None, None, None
 
@@ -159,7 +163,7 @@ class ServedRecording:
         host.__dict__.pop("frame", None)
         if self._log is not None:
             self._log.observer = None
-        if self._heard is not None:
+        if self._heard is not None and self._heard.tap == self._aux:  # (ours only)
             self._heard.tap = None
         self.trim = None if host.trim is None else host.trim.copy()
         if self._runner is not None:
