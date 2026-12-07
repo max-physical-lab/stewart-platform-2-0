@@ -32,9 +32,9 @@ FeedState = Literal["connecting", "up", "down"]  # the feed's own states (web/mo
 
 def source(path: Path = ENDPOINTS) -> str:
     """The real hub's websocket URL (the `real` service of deploy/endpoints.json)."""
-    rows = [r for r in table(path) if r["name"] == "real" and r["view"] is None]
+    rows = [r for r in table(path) if r["name"] == "real"]  # (no `view` key since the BOTH view went, 396916500)
     if not rows:
-        raise RuntimeError(f"{path}: no `real` service with a page: the monitor has no machine to watch")
+        raise RuntimeError(f"{path}: no `real` service: the monitor has no machine to watch")
     return rows[0]["origin"].replace("http://", "ws://", 1) + "/ws"
 
 
