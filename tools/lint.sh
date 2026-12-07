@@ -21,7 +21,7 @@
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
-# Every step runs, each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
+# Every step runs (in parallel, see `step` below), each is timed, the exit status is 1 if any failed. A new Python hit is fixed, not
 # baselined: only a hit the checker gets wrong goes in as `# pyright: ignore[rule]` / `# noqa: Bxxx`, with why.
 set -u
 cd "$(dirname "$0")/.." || exit 2
@@ -38,12 +38,17 @@ for a in "$@"; do
   case $a in --all) all=1 ;; *) echo "usage: sh tools/lint.sh [--all]" >&2; exit 2 ;; esac
 done
 
-failed=
+# The stages are independent, so each runs as a background job (the lint takes the longest stage, not the sum). A stage's output and
+# its status line are printed in the order the stages were named, after all of them finished.
+res=$(mktemp -d) || { echo "lint: no temp dir" >&2; exit 2; }
+trap 'rm -rf "$res"' EXIT
+names=
 step() { # step <name> <command …>
   name=$1; shift
-  t0=$(date +%s)
-  if "$@"; then r=ok; else r=FAILED; failed="$failed $name"; fi
-  echo "lint: $name $r ($(($(date +%s) - t0)) s)" >&2
+  names="$names $name"
+  ( t0=$(date +%s)
+    if "$@" >"$res/$name.out" 2>&1; then r=ok; else r=FAILED; fi
+    echo "lint: $name $r ($(($(date +%s) - t0)) s)" >"$res/$name.status" ) &
 }
 
 step ruff uv run ruff check . --output-format concise
@@ -89,28 +94,37 @@ step allowances uv run python -I tools/allowance_gate.py "$base"
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
 
-if [ -n "$all" ]; then
-  step basedpyright uv run basedpyright
-else
-  # the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that import it
-  # (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked)
+# basedpyright (one stage: the scope is computed in it, so the scope's own run is inside the parallel part too). --all: the whole repo.
+# Else the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that
+# import it (--no-renames: a moved module's old path comes as deleted, so the files still importing it are checked).
+stage_basedpyright() {
+  if [ -n "$all" ]; then uv run basedpyright; return; fi
   changed=$( { git diff --name-only --no-renames --diff-filter=ACMRD "$base" -- '*.py'; git ls-files --others --exclude-standard -- '*.py'; } | sort -u)
+  rc=0
   if [ -n "$changed" ]; then
     # shellcheck disable=SC2086 — paths in this repo have no spaces
     if scoped=$(uv run python -I tools/pyright_scope.py $changed); then
       changed=$scoped  # (empty: only deleted files, imported by nothing)
     else
-      echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; failed="$failed pyright-scope"
+      echo "lint: tools/pyright_scope.py failed: the type check's scope is unknown" >&2; rc=1
       changed=$(for f in $changed; do [ -f "$f" ] && echo "$f"; done)  # the changed files that still exist, at least
     fi
   fi
   if [ -z "$changed" ]; then
     echo "lint: basedpyright skipped: no .py changed since $(echo "$base" | cut -c1-8) (npm run lint:all checks everything)" >&2
-  else
-    # shellcheck disable=SC2086 — paths in this repo have no spaces
-    step basedpyright uv run basedpyright $changed
+    return $rc
   fi
-fi
+  # shellcheck disable=SC2086 — paths in this repo have no spaces
+  uv run basedpyright $changed || rc=1
+  return $rc
+}
+step basedpyright stage_basedpyright
 
-
+wait
+failed=
+for name in $names; do
+  cat "$res/$name.out"
+  cat "$res/$name.status" >&2
+  case $(cat "$res/$name.status") in *FAILED*) failed="$failed $name" ;; esac
+done
 [ -z "$failed" ] || { echo "lint: failed:$failed" >&2; exit 1; }
