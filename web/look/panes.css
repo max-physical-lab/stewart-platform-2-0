@@ -1,4 +1,4 @@
-/* Size: 195 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
+/* Size: 194 lines, over the 150 target: not split in batch B (no seam measured): the panels' shared rules. */
 /* What the control page's windows hold (control/panels/*, power.js,
    pose.js, scriptcard.js, catch/pitcher.js, catch/balldash.js): built from
    look/tokens.css; the windows themselves are look/desk.css, the buttons
@@ -186,7 +186,6 @@ body.phone .win button.x.x { min-height: 0; }
 .rec-run[aria-current] { background: var(--field-line); }
 .rec-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .rec-act { display: flex; gap: var(--space-1); flex: none; }
-.rec-player { display: block; width: 100%; height: 26em; margin-top: var(--space-3); border: 1px solid var(--field-line); border-radius: var(--radius-chip); background: var(--card); }
 
 /* a refusal is read whole: the kit's kept-lines note (.keep1..3, hwc components.css) clips a live value to its lines, but a refusal is
    one sentence that says what to do next (12-07: "enable: zeros rev 1725 unverified:…" hid the instruction). It grows to its words,

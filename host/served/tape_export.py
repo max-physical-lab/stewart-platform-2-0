@@ -174,6 +174,16 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
     return doc
 
 
+def crank_reads(q: np.ndarray) -> list | None:
+    """The reads' rows for the document (it holds no NaN): a row not read yet (a machine still booting) is the nearest row that was; None when no row was."""
+    ok = np.isfinite(q).all(axis=1)
+    if not ok.any():
+        return None
+    near = np.maximum.accumulate(np.where(ok, np.arange(len(q)), -1))  # the last good row at or before each
+    near = np.where(near >= 0, near, int(np.argmax(ok)))  # before the first good row: the first
+    return np.round(q[near], 6).tolist()
+
+
 def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
@@ -217,6 +227,8 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     )
     if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
         doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
+    if (reads := crank_reads(run.read_q[idx] + trim)) is not None:
+        doc["extra"]["read"] = reads  # (the cranks' reads, rad, trim applied: a playback's `host.q`)
     if sent is not None:
         st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):

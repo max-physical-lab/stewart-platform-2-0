@@ -171,7 +171,11 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
         "script_t0": 52.5,
     }
     realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
-    m = json.loads((tmp_path / "runs" / "meta1.json").read_text())["meta"]
+    doc = json.loads((tmp_path / "runs" / "meta1.json").read_text())
+    m = doc["meta"]
+    assert np.asarray(doc["extra"]["read"]).shape == (len(doc["t"]), 6) and m["script_t"] == round(
+        52.5 - run.tick_t[0], 5
+    )  # (a playback's `host.q` and script clock)
     before_the_tape = {
         "script",
         "params",
@@ -304,3 +308,11 @@ def test_stream_arrivals_are_tape_events_of_their_own_and_stay_out_of_the_docume
     assert lines[-1]["log_events"] == 1 and lines[-1]["stream_in"] == 3
     m = json.loads(Path(tape_export.export(p, tmp_path / "runs")["path"]).read_text())["meta"]
     assert [e["kind"] for e in m["events"]] == ["mode"]
+
+
+def test_the_reads_of_a_document_hold_no_nan_a_row_not_read_yet_is_the_nearest_that_was():
+    q = np.full((5, 6), np.nan)
+    q[2], q[3] = 1.0, 2.0
+    got = np.asarray(tape_export.crank_reads(q))
+    assert got[:, 0].tolist() == [1.0, 1.0, 1.0, 2.0, 2.0] and np.isfinite(got).all()
+    assert tape_export.crank_reads(np.full((3, 6), np.nan)) is None

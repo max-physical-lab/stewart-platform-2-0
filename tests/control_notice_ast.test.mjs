@@ -68,6 +68,9 @@ const ALLOW_TIMERS = {
 // each text write outside notice/ that is not a feedback message: a label, a data cell or a readout the page draws (the emergency cues
 // already sit in a notice). Keyed by the function and the target expression (lhs): a write of another target in the same function is a finding.
 const ALLOW_TEXT = {
+  'playback/bar.js': [
+    { fn: 'playing', lhs: 'put(toggle)', rhs: "on ? 'Pause' : 'Play'", why: 'the transport button\'s own label: what pressing it does (a control label, not a message)' },
+  ],
   'panels/recorder.js': [
     { fn: 'update', lhs: 'put(mini)', rhs: "r ? `● ${num(r.t, 0)} s` : 'idle'", why: 'the Recorder window\'s head readout: a data cell of the recording (its elapsed seconds, or idle)' },
   ],

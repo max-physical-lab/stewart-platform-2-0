@@ -9,7 +9,7 @@
 export const SNAPSHOT = {
   'bar': ['configure:function', 'frame:function', 'ghost:function', 'loads:function', 'lock:function', 'root:object', 'say:function', 'tools:function'],
   'built': ['forget:function', 'restarted:function', 'see:function'],
-  'bus': ['add:function', 'frame:function', 'hello:function'],
+  'bus': ['add:function', 'frame:function', 'hello:function', 'play:function', 'playing:function', 'show:function'],
   'calib': ['status:object', 'active:function', 'hello:function', 'refused:function', 'reply:function', 'stopped:function'],
   'camPanel': ['hello:function'],
   'camera': ['aim:function', 'controls:object', 'focus:function', 'home:function', 'look:function', 'now:function', 'stop:function', 'turning:function'],
@@ -36,9 +36,10 @@ export const SNAPSHOT = {
   'pick': ['close:function', 'sync:function'],
   'pill': ['frame:function', 'head:object', 'hello:function', 'kind:function', 'link:object'],
   'pose': ['adopt:function', 'ask:function', 'decided:function', 'end:object', 'failed:function', 'follow:function', 'hint:function', 'home:function', 'idle:function', 'leads:function', 'lock:function', 'pose:function', 'ranges:function', 'redraw:function', 'retell:function', 'root:object', 'set:function', 'streaming:function'],
+  'playback': ['bar:object', 'enter:function', 'exit:function', 'playing:function'],
   'poseCtl': ['status:object', 'hello:function', 'readiness:function', 'select:function', 'window:object'],
   'power': ['status:object', 'failed:function', 'forget:function', 'frame:function', 'gate:function', 'hello:function', 'root:object'],
-  'recorder': ['forget:function', 'recorded:function', 'refresh:function', 'refused:function', 'runs:function', 'update:function', 'win:object'],
+  'recorder': ['forget:function', 'playing:function', 'recorded:function', 'refresh:function', 'refused:function', 'runs:function', 'update:function', 'win:object'],
   'refusals': ['forget:function', 'frame:function', 'refused:function'],
   'reload': ['hello:function', 'root:object'],
   'router': ['add:function', 'busy:function', 'cancel:function', 'onCancel:function', 'onTool:function', 'reason:function', 'remove:function', 'sync:function', 'tap:function', 'tool:function', 'use:function'],
@@ -54,7 +55,7 @@ export const SNAPSHOT = {
 // the top-level names of build() that are data, not windows (not snapshotted)
 // top-level names of build() that are not windows: data, and functions (sample: instruments.js's). ball is null here (a plant is off);
 // the test reads its object through its aliases (control_window_api.test.mjs ALIAS), not through SNAPSHOT.
-export const NOT_WINDOWS = ['F', 'P', 'h', 'modes', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
+export const NOT_WINDOWS = ['deep', 'F', 'P', 'h', 'modes', 'sample', 'ball', 'mode', 'plateTop', 'shown', 'powered', 'store', 'target', 'modeCtl', 'modeOf', 'sendWhy', 'slider', 'W', 'steps', 'targetReason']; // targetReason: the Target window's reason slot (web/control/notice/index.js reasonSlot: one line, not a window). W: the bound windows (web/control/window/defineWindow.js: the contract test reads them). steps: the windows' bus fns by name (a table, not a window)
 
 export const API = ['hello', 'frame', 'planned', 'ranges', 'thrown', 'preview', 'readiness', 'cal', 'trial', 'recorded', 'runs', 'refused', 'event', 'error', 'down', 'linkUp'];
 
@@ -97,6 +98,8 @@ export const UNITS = {
     'powerCard',
     'legsPanel',
     'recorderPanel',
+    'playback.enter',
+    'playback.exit',
     'reasonSlot',
     'movePanel',
     'targetReason.lane',
@@ -339,16 +342,27 @@ export const UNITS = {
     'ghost.place',
     'ball.set',
     'ball.estimate',
-    'recorder.update',
     'sample',
     'slider',
     'modeOf',
     'pose.pose',
     'modeOf',
+    'recorder.update',
     'move.progress',
     'certifyingOf',
     'script.frame',
     'busFrom',
+    'makePlayback',
+    'hubTarget.origin',
+    'now.alert',
+    'ghost.visible',
+    'ball.set',
+    'ghost.visible',
+    'bar.ghost',
+    'document.body.append',
+    'store.subscribe',
+    'recorder.playing',
+    'URLSearchParams',
   ],
   'sim': [
     'cmd.run',
@@ -386,6 +400,7 @@ export const UNITS = {
     'script.forget',
   ],
   'forgetHost': [
+    'playback.exit',
     'lease.forget',
     'power.forget',
     'recorder.forget',
@@ -395,6 +410,7 @@ export const UNITS = {
   'return': [
     'bus.hello',
     'recorder.refresh',
+    'playback.enter',
     'bus.frame',
     'store.setLink',
     'move.planned',

@@ -65,6 +65,7 @@ export function makeRunData({ send, gate, say, readHubs: read = readHubs, readRu
     el('span', { class: 'rlabel' }, el('strong', {}, run.label && run.label !== run.name ? run.label : run.name), el('span', { class: 'muted' }, `${run.name} · ${facts(run)}`)),
     el('span', { class: 'ract' },
       button('Inspect', () => inspect(hub, run), { size: 'sm', variant: 'quiet' }),
+      el('a', { class: 'rdl', href: `${hub.origin}/control.html?play=${encodeURIComponent(run.name)}`, target: '_blank', rel: 'noopener' }, 'Play ↗'), // (opens that hub's Playground playing it: the Recorder's playback)
       el('a', { class: 'rdl', href: `${hub.origin}/runs/${encodeURIComponent(run.name)}.json`, download: `${run.name}.json`, target: '_blank', rel: 'noopener' }, 'Download'),
       del(hub, run)));
 

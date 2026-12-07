@@ -44,6 +44,7 @@ from hwc.serve.app import HUB, Config, make_app as hwc_app, run_app
 
 
 from .camera import camproxy
+from host.served import playframe
 from host.tools import deployinfo, hubs, inspect, latencyinfo, monitorfeed, routetable, runsinfo
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
@@ -178,6 +179,9 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "deploy": lambda c: {("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.rig_kind)},  # what this server is
     "hubs": lambda c: {("/api/hubs", "GET"): hubs.handler()},  # the machines' hubs as they answer now (the page's switcher)
     "monitor": lambda c: {("/ws/monitor", "GET"): monitorfeed.handler()},  # the real hub's frames, one way, for the monitor page (host/tools/monitorfeed.py)
+    "runsframes": lambda c: {
+        ("/api/runs/{name}/frames", "GET"): playframe.handler(c.machine.kind)
+    },  # a run as the frames the Recorder's playback feeds the page (host/served/playframe.py)
     "runsinfo": lambda c: {
         ("/api/runs", "GET"): runsinfo.handler(c.machine.kind)
     },  # this hub's recorded runs, for the routines page's data view (host/tools/runsinfo.py)

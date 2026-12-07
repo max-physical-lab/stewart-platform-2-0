@@ -17,6 +17,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from typing import Any
 
@@ -218,8 +219,15 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
         data=None if body is None else json.dumps(body).encode(),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = resp.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = resp.read()
+    except urllib.error.HTTPError as e:  # a route's refusal says why in its body ({error, message}: host/served/playframe.py)
+        try:
+            why = json.loads(e.read()).get("message")
+        except (ValueError, AttributeError):
+            why = None
+        raise SystemExit(f"Refused: {why or e}") from e
     if (out := a.get("out")) is not None:
         with open(out, "wb") as f:
             f.write(data)
@@ -228,13 +236,35 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
         print(data.decode())
 
 
+def _recording_of(f: dict) -> dict | None:
+    return f["host"].get("recording")  # {name, kind: script | session, t}: what the host says it is recording now
+
+
 def _script(c: Client, msg: dict, timeout: float) -> None:
+    """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
+    printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
     rec = msg.get("record")
+    routine = msg.get("routine") is not None
+    session = None  # the name of a session recording that holds an unnamed run (no bundle of its own)
     c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
-    while not c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
-        if (s := c.frame()["host"]["script"]) is not None:
-            print(json.dumps(s), flush=True)
-    print(json.dumps({"done": msg.get("name") or msg.get("routine"), **({"recorded": c.wait_recorded(rec)} if rec else {})}))
+    while True:
+        f = c.frame()
+        if rec is None and routine and (r := _recording_of(f)) is not None:
+            rec, session = (r["name"], None) if r["kind"] == "script" else (None, r["name"])
+        if f["host"]["script"] is None:
+            break
+        print(json.dumps(f["host"]["script"]), flush=True)
+        if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
+            break
+    print(
+        json.dumps(
+            {
+                "done": msg.get("name") or msg.get("routine"),
+                **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {}),
+                **({"session_recording": session} if session else {}),
+            }
+        )
+    )
 
 
 def _ask(c: Client, msg: dict, timeout: float) -> None:

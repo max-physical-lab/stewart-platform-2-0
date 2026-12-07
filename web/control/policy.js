@@ -14,6 +14,8 @@ export const policy = Object.freeze({
   disturb: Object.freeze({ chargeS: 1.2, loopS: 20, pulseMs: 450 }),
   // the script card's loop: held this long (s) after the script's end before it runs again
   script: Object.freeze({ loopRestS: 0.5 }),
+  // a recording played back in place (web/control/playback/): the speeds the menu offers, a jump's length (s), and the history a seek refills the time charts with (frames, at most)
+  playback: Object.freeze({ speeds: Object.freeze([0.25, 0.5, 1, 2, 4]), jumpS: 5, backfill: 120 }),
   // the routines page: a form edit is compiled once the hands rest this long (ms; the host compiles in a thread of its own and a newer ask replaces one that waits)
   routines: Object.freeze({ compileDebounce: 400 }),
   // the trail of a thrown ball: the path kept (s)

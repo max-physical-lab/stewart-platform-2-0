@@ -97,6 +97,7 @@ class Verb:
     crank_power: str | None = None  # the crank-level rig's, where it differs from `power` (calrun.trim: a platform trim is any state)
     pausing: bool = False  # free with on:true only (hwc Policy.pausing)
     route_by_action: bool = False  # a refusal repeats `action` (the page routes by it)
+    data: bool = False  # touches only saved or recorded data, never the machine or a simulation (the routines' and the runs' rows): a page playing a recording leaves it open (web/control/gate/gate.js)
     needs_device: bool = False  # an absent machine (no G474 plugged in: host/machine/absent.py) refuses it: the verbs that move or calibrate
     args: tuple = ()
     widget: str | None = None  # the playground control's id; its data-verb is "type.action"
@@ -113,6 +114,9 @@ class Verb:
         for p in (self.power, self.crank_power):
             assert p is None or p in POWER_STATES, f"{self.type}.{self.action}: power {p!r}"
         assert not self.stop or (self.lease == "free" and self.paused_ok), f"{self.type}.{self.action}: a stop is free and taken paused"
+        assert not self.data or (self.lease == "free" and self.power == "any" and self.paused_ok and not (self.drives or self.needs_device)), (
+            f"{self.name}: a data row is free, any state, paused-ok"
+        )
 
     def power_for(self, rig: str) -> str:
         """The machine state this row needs on `rig` (the crank-level rig's override, else `power`)."""
@@ -280,6 +284,7 @@ def hello_verbs(kind: str, rig: str = PLATFORM) -> list[dict]:
             "pausedOk": v.paused_ok,
             "stopNow": v.stop_now,
             "stop": v.stop,
+            **({"data": True} if v.data else {}),
             "power": v.power_for(rig),  # the page's gate (web/control/gate/gate.js): the host's state refusals
             "args": {a.name + ("?" if a.optional else ""): a.type for a in v.args},
             "summary": v.summary,

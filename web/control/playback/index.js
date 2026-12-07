@@ -1,0 +1,53 @@
+// The Recorder's playback ("4D video"): a recorded run plays in this page, through the page's own pipeline with only the source swapped. The frames are the
+// host's (frames.js, from host/served/playframe.py), the clock is hw-console's replay player (hwc player module: play, pause, seek, speed), and each frame it lands on
+// goes to the bus's view steps (bus.show: the plate, the instruments' readouts, the time charts: the same code that draws a live frame). Meanwhile the live
+// frames still follow the host (power, lease), the gate locks every control but a stop and the data verbs (state.playback: the gate's `playback` fact: the one place), and
+// this bar says so and leaves. The orbit camera is not touched: it is free.
+import { makePlayer } from 'hwc/replay/player.js';
+import { playbar } from './bar.js';
+import { history, loadFrames, runOf } from './frames.js';
+
+/** @param {{ bus: any, store: any, feed: any, origin: () => string, say: (text: string) => void, hooks: { enter: () => void, exit: () => void }, load?: typeof loadFrames }} o */
+export function makePlayback({ bus, store, feed, origin, say, hooks, load = loadFrames }) {
+  let doc = null, last = -1;
+  const draw = (s) => {
+    const i = doc && s.t >= doc.frames.at(-1).t ? doc.frames.length - 1 : s.i; // (the player's `i` is the sample before the time: at the end, the last one)
+    const f = doc?.frames[i];
+    if (f && i !== last) { last = i; bus.show(f); } // a sample once: the clock ticks faster than the frames come (the charts take each frame once)
+    bar.at(s.t);
+    if (s.ended) bar.playing(false);
+  };
+  const player = makePlayer(draw, { onError: (e) => { say(`playback stopped: ${e.message}`); exit(); } });
+  const bar = playbar({
+    play: () => { player.play(); bar.playing(player.playing()); }, pause: () => { player.pause(); bar.playing(false); },
+    seek, jump: (ds) => seek(player.now() + ds), speed: (k) => player.speed(k), exit: () => exit(),
+  });
+  /** to time `s` (clamped to the run): the time charts are refilled with the history before it, then the frame itself is drawn */
+  function seek(s) {
+    if (!doc) return;
+    const t = Math.min(doc.T, Math.max(0, s)), i = doc.frames.findLastIndex((f) => f.t <= t);
+    feed.clear();
+    for (const f of history(doc, Math.max(0, i), feed.span())) bus.show(f);
+    last = -1;
+    player.seek(t);
+  }
+  /** play run `name` (of the hub this page's line is on): false, with the host's words said, when it cannot be */
+  async function enter(name) {
+    let got;
+    try { got = await load(origin(), name); } catch (e) { say(`${name}: ${e.message}`); return false; }
+    if (doc) exit();
+    doc = got; last = -1;
+    store.setPlayback(name); bus.play(true); feed.clear(); hooks.enter();
+    bar.open(name, got.kind, got.T);
+    player.load(runOf(got));
+    return true;
+  }
+  function exit() {
+    if (!doc) return;
+    player.pause(); player.unload();
+    doc = null; last = -1;
+    bus.play(false); store.setPlayback(null); feed.clear(); hooks.exit();
+    bar.close();
+  }
+  return { bar, enter, exit, playing: () => doc?.name ?? null };
+}

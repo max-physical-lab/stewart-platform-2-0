@@ -1,5 +1,5 @@
 // The Recorder window (web/control/panels/recorder.js): its two verbs' messages, what a frame's host.recording shows (and that a control the rig lacks stays
-// hidden through it), the catalogue's rows (two presses to delete; no gate subscription left behind by a redraw) and the player letting go of a run that is gone.
+// hidden through it), the catalogue's rows (two presses to delete; no gate subscription left behind by a redraw) and the page's playback asked to let go of a run that is gone (the playback itself: control_playback.test.mjs).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -19,14 +19,14 @@ function build(table) {
   setVerbs(table);
   cmd.setRefusalSink(() => {});
   const sent = [];
-  let grown = 0;
-  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.body ?? [])); const g = document.createElement('button'); g.className = 'grow'; g.addEventListener('click', () => { grown += 1; o.sized?.('l'); }); root.append(g); return { root, body: root, size: () => 'm', show() {} }; } }; // (the desk's own return: root, body, size(), show; its ⤢ steps the window up)
+  const played = [], left = [];
+  const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.body ?? [])); return { root, body: root, size: () => 'm', show() {} }; } }; // (the desk's own return: root, body, size(), show)
   const gate = gateOf();
-  const panel = recorderPanel(desk, (m) => { sent.push(m); return true; }, gate);
+  const panel = recorderPanel(desk, (m) => { sent.push(m); return true; }, gate, { play: (n) => played.push(n), exit: () => left.push(true) });
   const root = panel.win.root;
   const button = (label) => [...root.querySelectorAll('button')].find((b) => b.textContent === label);
   const press = (label) => button(label).dispatchEvent(new Event('click'));
-  return { panel, sent, root, button, press, gate, grown: () => grown };
+  return { panel, sent, root, button, press, gate, played, left };
 }
 const run = (name) => ({ name, label: name, kind: 'session', duration_s: 4.2, ended: 'ended', events: 3, tape: { bytes: 2e6 }, doc: { bytes: 1e6 } });
 
@@ -56,7 +56,7 @@ test('on the crank rig (no rec rows) Record and End stay hidden through every fr
   }
 });
 
-test('Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the player lets go of a run that is gone', () => {
+test('Delete takes two presses; a redraw of the catalogue leaves no gate subscription behind; the playback is let go of a run that is gone', () => {
   const t = build(PLATFORM);
   const before = t.gate.subscribers();
   t.panel.runs({ runs: [run('a'), run('b')] });
@@ -70,11 +70,13 @@ test('Delete takes two presses; a redraw of the catalogue leaves no gate subscri
   assert.match(t.root.textContent, /press Delete again to move b? ?a? ?to the trash|press Delete again to move a to the trash/);
   del().dispatchEvent(new Event('click'));
   assert.deepEqual(t.sent.map(({ type, action, name }) => ({ type, action, name })), [{ type: 'runs', action: 'delete', name: 'a' }]);
-  // play b, then the catalogue says b is gone: the player is let go (its frame has no src)
+  // play b (the page's playback is asked, and says back which run plays), then the catalogue says b is gone: the playback is asked to leave it
   [...t.root.querySelectorAll('button')].filter((b) => b.textContent === 'Play')[1].dispatchEvent(new Event('click'));
-  assert.equal(t.grown(), 1, 'the window steps up to its large size to show the player');
+  assert.deepEqual(t.played, ['b'], 'Play asks the page\'s playback for the run');
+  t.panel.playing('b');
+  assert.equal([...t.root.querySelectorAll('button')].filter((b) => b.textContent === 'Playing').length, 1, 'the row of the run that plays says so');
   t.panel.runs({ runs: [run('a')], deleted: 'b' });
-  assert.equal(t.root.querySelector('.rec-player').hidden, true);
+  assert.equal(t.left.length, 1, 'the run is gone: the playback is asked to leave it');
   assert.match(t.root.textContent, /b moved to the trash/);
 });
 
@@ -91,7 +93,7 @@ test('a saved routine no run has played is listed first with no Play; a run of a
   assert.match(t.root.querySelector('.rec-list').textContent, /no recorded runs yet/);
 });
 
-test('the line going down or moving to another machine forgets the catalogue, the run playing and an armed Delete; Plan opens the new machine\'s routines page', async () => {
+test('the line going down or moving to another machine forgets the catalogue and an armed Delete; Plan opens the new machine\'s routines page', async () => {
   const { hubTarget } = await import('../web/control/hubtarget.js');
   let url = new URL('http://h:8730/control.html'); // the page's address and its history (hubtarget.js keeps the line's hub in ?hub=)
   globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
@@ -100,13 +102,10 @@ test('the line going down or moving to another machine forgets the catalogue, th
     const t = build(PLATFORM);
     t.panel.runs({ runs: [run('x')] });
     [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Play').dispatchEvent(new Event('click'));
-    const player = t.root.querySelector('.rec-player');
-    assert.equal(player.getAttribute('src'), '/replay.html?run=x', 'on the page\'s own hub: relative');
     const del = () => [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Delete').dispatchEvent(new Event('click'));
     del(); // armed on this machine's 'x' (a name no other test asks to delete: inflight.js holds a repeat)
     hubTarget.set(8731); // the line moves (link.retarget), and its down (web/control/page.js forgetHost) comes before the new machine's hello
     t.panel.forget();
-    assert.equal(player.hidden, true, 'the old machine\'s run closes');
     assert.doesNotMatch(t.root.textContent, /press Delete again/, 'the old machine\'s arming note goes too');
     assert.equal([...t.root.querySelectorAll('button')].filter((b) => ['Play', 'Delete'].includes(b.textContent)).length, 0, 'no old row to press');
     t.panel.runs({ runs: [run('x')], routines: [{ name: 'fresh', id: 'id-fresh', state: 'unrun', runs: 0, duration_us: 12e6, recipe: { gen: 'sweep' } }] });
@@ -115,8 +114,6 @@ test('the line going down or moving to another machine forgets the catalogue, th
     t.sent.length = 0;
     del(); // the new machine's 'x': one press only arms it
     assert.equal(t.sent.filter((m) => m.action === 'delete').length, 0, 'an arming from the old machine does not carry over');
-    [...t.root.querySelectorAll('button')].find((b) => b.textContent === 'Play').dispatchEvent(new Event('click'));
-    assert.equal(player.getAttribute('src'), 'http://h:8731/replay.html?run=x', 'a run of the new catalogue plays from the new machine');
   } finally {
     hubTarget.set(8730);
     delete globalThis.location; // (dom.mjs does not install these: absent again, as before)

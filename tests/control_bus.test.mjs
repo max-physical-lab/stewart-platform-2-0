@@ -118,11 +118,11 @@ const OLD_BUS = [
   ['lease', 'page', 'lease'], ['power', 'page', 'power'], ['inflight', null, 'inflight'], ['pitcher', 'page', null], ['tabs', 'page', null],
   ['forget', 'page', null], ['stage', 'page', null], ['sim-windows', 'page', null], ['gate', 'gate', null], ['mode', null, 'mode'],
   ['pause', null, 'pause'], ['gate', null, 'gate'], ['refusals', null, 'refusals'], ['world', null, 'world'], ['sim-frames', null, 'sim'],
-  ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'ball'], ['instruments', null, 'instruments'],
+  ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'ball'], ['readouts', null, 'instruments'], ['instruments', null, 'instruments'],
 ];
 
-test('the registry declares the 24 bus registrations in the page\'s old order and stages', () => {
-  assert.equal(BUS.length, 24);
+test('the registry declares the 25 bus registrations in the page\'s old order and stages', () => {
+  assert.equal(BUS.length, 25);
   assert.deepEqual(BUS.map((u) => [u.name, u.hello ?? null, u.frame ?? null]), OLD_BUS);
   assert.ok(Object.isFrozen(BUS) && BUS.every((u) => Object.isFrozen(u)), 'BUS and its entries are frozen');
 });
@@ -141,7 +141,7 @@ test('busFrom runs the hellos and frames in the old order (the stage, then the r
   assert.deepEqual(hellos, ['hello:reload', 'hello:words', 'hello:lead', 'hello:modes', 'hello:verbs', 'hello:lease', 'hello:power',
     'hello:pitcher', 'hello:tabs', 'hello:forget', 'hello:stage', 'hello:sim-windows', 'hello:gate']);
   assert.deepEqual(log, ['frame:power', 'frame:lease', 'frame:inflight', 'frame:mode', 'frame:pause', 'frame:gate', 'frame:refusals',
-    'frame:world', 'frame:sim-frames', 'frame:kin', 'frame:adopt', 'frame:ball', 'frame:instruments']);
+    'frame:world', 'frame:sim-frames', 'frame:kin', 'frame:adopt', 'frame:ball', 'frame:readouts', 'frame:instruments']);
 });
 
 test('busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate', () => {
@@ -152,4 +152,26 @@ test('busFrom throws on a missing step, an undeclared step, an unknown stage, no
   assert.throws(() => busFrom([{ name: 'a' }], { a: {} }), /declares no stage/);
   assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop }, b: {} }), /steps\.b is empty/, 'an empty steps entry is an error');
   assert.throws(() => busFrom([{ name: 'a', hello: 'page' }, { name: 'a', hello: 'page' }], { a: { hello: noop } }), /declared twice/);
+});
+
+test('a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile', () => {
+  const log = [], steps = {};
+  for (const u of BUS) {
+    const s = (steps[u.name] ??= {});
+    if (u.hello) s.hello = () => {};
+    if (u.frame) s.frame = (f) => log.push(`${f.src}:${u.name}`);
+  }
+  const bus = busFrom(BUS, steps);
+  const views = BUS.filter((u) => u.view).map((u) => u.name);
+  assert.deepEqual(views, ['kin', 'ball', 'readouts'], 'the steps that only draw state; the live host\'s steps (power, lease, gate, sim, adopt) are not views');
+  bus.play(true);
+  bus.show({ src: 'rec' });
+  bus.frame({ src: 'live' });
+  assert.deepEqual(log.filter((x) => x.startsWith('rec')), ['rec:kin', 'rec:ball', 'rec:readouts'], 'a recording\'s frame: the view steps, in the page\'s order');
+  assert.ok(!log.some((x) => x.startsWith('live') && views.includes(x.slice(5))), 'a live frame skips the view steps while a recording plays');
+  assert.ok(log.includes('live:power') && log.includes('live:gate') && log.includes('live:adopt'), 'and runs the rest: the power, the gate, the lease still follow the host');
+  log.length = 0;
+  bus.play(false);
+  bus.frame({ src: 'live' });
+  assert.ok(views.every((n) => log.includes(`live:${n}`)), 'a recording over: the live frame draws again');
 });

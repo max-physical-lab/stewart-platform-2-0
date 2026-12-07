@@ -9,6 +9,7 @@ are not commands and are not listed."""
 from __future__ import annotations
 
 import json
+from urllib.parse import urlencode
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -25,9 +26,11 @@ class Route:
     args: tuple[Arg, ...] = ()
     body: Callable[[dict], dict | None] = lambda a: None  # the arguments -> the POST's body (None: a GET)
     mount: str = ""  # the factory that serves it (host/server.py MOUNTS)
+    query: tuple[str, ...] = ()  # the arguments sent as the URL's query (a GET's options), each only when given
 
     def url(self, a: dict) -> str:
-        return self.path.format(**a)
+        q = urlencode({k: a[k] for k in self.query if a.get(k) is not None})
+        return self.path.format(**a) + (f"?{q}" if q else "")
 
 
 def _json(text: str) -> dict:
@@ -75,6 +78,14 @@ ROUTES: tuple[Route, ...] = (
         cli_why="the routines page's data view reads each hub's catalogue over HTTP (the `runs list` verb is the same data over the socket, one listing: runbundle.listing)",
         mount="runsinfo",
     ),
+    Route(
+        "/api/runs/{name}/frames",
+        ("GET",),
+        cli="runs frames NAME [--t T] [--t0 A] [--t1 B] [--out F]",
+        args=args("name:str@ t?:num t0?:num t1?:num out?:str"),
+        query=("t", "t0", "t1"),
+        mount="runsframes",
+    ),  # the frames the Recorder's playback shows (host/served/playframe.py): the run at --t, or the frames of [t0, t1] (default: the whole run); another machine's run is refused
     Route(
         "/runs/index.json",
         ("GET",),

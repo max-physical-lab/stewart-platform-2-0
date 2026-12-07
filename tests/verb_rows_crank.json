@@ -290,6 +290,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {},
     "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it"
@@ -305,6 +306,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "name": "slug"

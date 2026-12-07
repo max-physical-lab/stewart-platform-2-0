@@ -290,6 +290,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {},
     "summary": "the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it"
@@ -305,6 +306,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "name": "slug"
@@ -945,6 +947,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "gen": "str",
@@ -964,6 +967,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "name": "slug"
@@ -981,6 +985,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {},
     "summary": "every saved routine of this hub's catalogue (the document of each, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}"
@@ -996,6 +1001,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "name": "slug",
@@ -1014,6 +1020,7 @@
     "pausedOk": true,
     "stopNow": false,
     "stop": false,
+    "data": true,
     "power": "any",
     "args": {
       "name": "slug"

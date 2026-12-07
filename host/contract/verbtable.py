@@ -174,28 +174,7 @@ _ROWS: tuple[Verb, ...] = (
         cli="rec end",
         summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)",
     ),
-    Verb(
-        "runs",
-        "list",
-        rigs=BOTH,
-        lease="free",
-        paused_ok=True,
-        widget="runs.list",
-        cli="runs list",
-        summary="the recorded runs, newest first (name, label, kind, how it ended, duration, sizes) and the saved routines, told to this page: {type: runs, runs, routines}; the CLI waits for and prints it",
-    ),
-    Verb(
-        "runs",
-        "delete",
-        rigs=BOTH,
-        lease="free",
-        paused_ok=True,
-        args=args("name:slug@"),
-        widget="runs.delete",
-        cli="runs delete NAME",
-        summary="move a recorded run (its tape, replay document and manifest) to the state's trash folder (never an unlink), the replay list made again, the catalogue told to every page. Data, not the machine: no lease, any power state",
-    ),
-    *ROUTINE_ROWS,  # (the routines: host/contract/routinerows.py)
+    *ROUTINE_ROWS,  # (the routines' and the runs' rows: host/contract/routinerows.py)
     Verb(
         "stopScript",
         None,

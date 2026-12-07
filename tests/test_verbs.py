@@ -43,7 +43,11 @@ REC = (
 ROUTINES_FREE = (
     ("routines", "compile"),
     ("routines", "get"),
-)  # 12-06: the routines page's compile (answered later, to its page) and read: free (nothing moves or is written)
+    ("routines", "list"),
+    ("routines", "save"),
+    ("routines", "delete"),
+    ("runs", "delete"),
+)  # 12-06/07: the routines page's compile (answered later, to its page), reads, save and delete, and the runs' delete: free (data only: no lease, no power state; `data` rows)
 VISION_STILL = ("cal", "vision.still")  # 12-01: one raw still for the geometric identification (free: it reads the camera and the encoders)
 DELIBERATE = {
     ("free", "real"): (
@@ -104,8 +108,12 @@ def test_derived_policy_equals_previous_except_listed():
             ("cal", "vision"),
             ("rec", "end"),
             ("runs", "list"),
+            ("runs", "delete"),
             ("routines", "get"),
             ("routines", "compile"),
+            ("routines", "list"),
+            ("routines", "save"),
+            ("routines", "delete"),
         }
         and OLD_TAKEN <= verbs.taken("emu")
     )  # claim: no simulated time; the ladder read; job.stop: a stop takes a paused simulation; the cal reads: files and a snapshot, no sim time (review 12-02; rec.stop: ending a recording needs no sim time)

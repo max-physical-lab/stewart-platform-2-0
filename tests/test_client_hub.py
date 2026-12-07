@@ -1,6 +1,8 @@
 """host.client's command line (host/client/cli.py): where it connects, what it claims, and that it never commands the real machine
 unless the command line says so. A fake Client: no server."""
 
+import json
+
 import pytest
 
 from host.client import cli
@@ -104,3 +106,40 @@ def test_a_routine_run_needs_no_name_and_the_listings_wait_for_their_answer(fake
     cli.main(["routines", "list"])
     assert [f.sent for f in fake.made] == [[{"type": "runs", "action": "list"}], [{"type": "routines", "action": "list"}]]
     assert capsys.readouterr().out.count("asked") == 2  # (printed: asked, not fired and forgotten)
+
+
+class Runner:
+    """A client of a hub that runs a routine for two frames and writes its recording after the script has ended (the file's export is later than the run)."""
+
+    def __init__(self, recording):
+        self.frames = iter([{"host": {"script": {"elapsed": 1.0}, "recording": recording}}, {"host": {"script": None, "recording": recording}}])
+        self.cur = {"host": {"script": {"elapsed": 0.0}, "recording": recording}}
+        self.waited = []
+
+    def command(self, msg, until=None, timeout=5.0):
+        pass
+
+    def frame(self, fresh=False, timeout=5.0):
+        self.cur = next(self.frames, self.cur)
+        return self.cur
+
+    def wait_for(self, pred, timeout=20.0):
+        return pred(self.cur)
+
+    def wait_recorded(self, name, timeout=60.0):
+        self.waited.append(name)
+        return {"name": name, "samples": 7}
+
+
+def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):
+    c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
+    cli._script(c, {"type": "script", "routine": "wobble", "amp": 0.5}, 5.0)  # (no --record: the host stamped the name)
+    out = capsys.readouterr().out.splitlines()
+    assert c.waited == ["wobble-1207120000"] and json.loads(out[-1])["recorded"]["name"] == "wobble-1207120000"
+    c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
+    cli._script(c, {"type": "script", "routine": "wobble"}, 5.0)
+    done = json.loads(capsys.readouterr().out.splitlines()[-1])
+    assert c.waited == [] and done["session_recording"] == "morning" and "recorded" not in done
+    c = Runner(None)
+    cli._script(c, {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
+    assert c.waited == ["mine"]

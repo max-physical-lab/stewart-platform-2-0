@@ -7,6 +7,7 @@
 // Pure apart from the store: facts() is read on each ask (fresh).
 //
 // facts() -> {up, paused, off, state, lead, readiness, row(type, action)}
+//   playback: the run being played back in place (web/control/playback/), or null: it locks every row that is not a stop or a data row (below);
 //   up: the link; paused: the simulation (Pause, or asked); state: the power ('on' | 'off' | 'stopped' | …; the hello's gate block, the frame's
 //   host.power); off: state is not 'on' (kept for the callers that asked it); lead: who else drives (lease.js view().lead, null when this
 //   page may); readiness: hello.readiness (modereg, the modes that may run); row(type, action): the verb row on this machine, or null.
@@ -25,7 +26,7 @@ import { gate as modeReadiness } from '../modebar.js';
 import { needKnown, needMet, OFF, ON, stateValue, UNKNOWN } from './powerstate.js';
 
 // the reasons, one table: the words a locked control shows (its title, its line); the host's own words are not translated here
-export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig' };
+export const WHY = { down: 'Not connected to the host', paused: 'Paused: Resume first', off: 'Power is off', absent: 'Not available on this rig', playback: 'Playing a recording: Exit it first' };
 // a reason that says the control is not on this machine: it is hidden, not locked (bind.js, console.js, web/control/notice/index.js)
 export const isAbsent = (w) => w === WHY.absent;
 export const LEASED = (who) => `Another page drives (${who}): Take control`;
@@ -60,6 +61,7 @@ const STOP_NAME = /(^|\.)stop$|^stopScript$/; // power.stop, calrun.job.stop, st
 export function reasonOf(f, row) {
   if (!row) return WHY.absent; // no row on this machine: not here (hidden, see isAbsent); fail closed, never open
   if (isStop(row)) return null; // a stop is never locked (DV8): a press with no link is refused where it is shown; a silent one is flagged
+  if (f.playback && !row.data) return WHY.playback; // a recording is playing (the Recorder): nothing commands the machine, only data verbs (the row's `data`) stay open: the one place this is decided
   if (!f.up) return WHY.down; // the link: nothing reaches the host
   if (row.lease !== 'free' && f.lead) return LEASED(f.lead); // another page leads (admit_common, before the pause)
   if (!row.pausedOk && f.paused) return WHY.paused; // the simulation is paused: only what a paused one takes (emuadmit)
@@ -103,7 +105,7 @@ export function createGate(facts) {
 // The facts the page's gate reads (web/control/main.js createGate), as the page's shared state holds them (web/control/state/pageState.js). session: each hello
 // (its verb rows may differ); a change of any field re-applies the locks (web/control/main.js subscribes with it).
 // mode: lock() reads the mode (the stream and move targets' gates differ by it), so a mode change relocks; sendWhy is a gate.why call, read live.
-export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session });
+export const gateFacts = (s) => ({ link: s.link, paused: s.paused, power: s.power, lease: s.lease, ready: s.ready, mode: s.mode, session: s.session, playback: s.playback });
 
 // a gate with nothing holding: a card built without the page (a test, a card on its own) is open, its controls go
 export const openGate = () => createGate(() => ({ up: true, paused: false, off: false, state: UNKNOWN, lead: null, readiness: null, row: () => ({ lease: 'free', pausedOk: true, power: 'any' }) }));

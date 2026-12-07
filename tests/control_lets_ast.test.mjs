@@ -15,6 +15,8 @@ const ALLOW_MODULE = new Map();
 
 // build()'s own lets (web/control/page.js): each is late-bound or single-closure, and no other module reads it.
 const ALLOW_BUILD = new Map([
+  ['playback', 'the Recorder\'s playback (web/control/playback/), made once the bus is; read by the desk obstacles, the Recorder\'s callbacks and the forget step of build only'],
+  ['deep', 'the ?play= run named in the URL, opened on the first hello and then cleared; read by the hello handler of build only'],
   ['bar', 'the bar card, set once below; read by the desk obstacles and the layout (build\'s closures)'],
   ['lib', 'the Components card, set once below; read by the layout and the lib fab (build\'s closures)'],
   ['ball', 'the simulated ball, rebuilt on a new plant at hello; read by the frames of build only'],

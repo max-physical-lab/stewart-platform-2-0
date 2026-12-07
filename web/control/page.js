@@ -1,4 +1,4 @@
-// Size: 281 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
+// Size: 295 lines, over the 150 target (Phase 9 checked, kept whole): build() composes the page's windows once (main.js start). Its lets are the
 // late-bound handles Phase 5 justified (pick, bar, lib, refit, ...): a window's wiring reads two or more of them, so a per-window function would share them.
 // The control page (control.html), built by build() once the host's hello and the model are in (main.js: start). The operator's panel of the machine. The
 // host (host/server.py, Python) is the only controller; this page sends it
@@ -69,15 +69,17 @@ import { makeDesk } from './win/desk.js';
 import { phoneShell } from './win/phone.js';
 import { legsPanel } from './panels/legs.js';
 import { recorderPanel } from './panels/recorder.js';
+import { makePlayback } from './playback/index.js';
+import { hubTarget } from './hubtarget.js';
 import { busFrom } from './bus.js';
 import { createPageState } from './state/pageState.js';
 export function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
-  let bar = null, lib = null;
+  let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
   const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
   const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    band: () => [bar?.root, hubs.root, lib?.fab] })); // the console, the switcher, Components: fixed, nothing laid over them
+    band: () => [bar?.root, hubs.root, lib?.fab, playback?.bar.root] })); // the console, the switcher, Components, the playback bar: fixed, nothing laid over them
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
   // shown (the last drawn pose and joints, the redraw check), h (the latest hello), powered (the power last applied to the ghost), modes (the host's, hello)
   let ball = null, plateTop = null, shown = null, h = first, powered = true, modes = [];
@@ -88,12 +90,12 @@ export function build(app, link, first) {
 
   // ---- windows, in the order a phone stacks them ----
   // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
-  const gate = createGate(() => { const s = store.get(); return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, row: rowOf }; });
+  const gate = createGate(() => { const s = store.get(); return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, row: rowOf }; });
   const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
   const now = nowPanel(desk);
-  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate), recorder = recorderPanel(desk, link.send, gate); // recorder: its window is in the Components menu, off the first desk
+  const power = powerCard(desk, link.send, { gate }), legs = legsPanel(desk, link.send, gate), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   // build()'s own, late-bound: pose and inspect are built below, and the wiring above reads them only inside its callbacks
   let pose = null, inspect = null;
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
@@ -189,7 +191,7 @@ export function build(app, link, first) {
   // the next host's, and no window keeps a status line (a refusal, a thrown ValueError) from the old session (#245, #241). Each hello
   // then sets the lease and the power from its own message (the bus's lease and power steps), and the forget step clears the rest.
   const clearStatus = () => { for (const w of W.values()) w.status.clear(); script.forget(); };
-  const forgetHost = () => { lease.forget(); power.forget(); recorder.forget(); clearStatus(); store.setLease(null); };
+  const forgetHost = () => { playback?.exit(); lease.forget(); power.forget(); recorder.forget(); clearStatus(); store.setLease(null); }; // (a recording is one hub's: it ends with the line)
 
   // ---- the windows' steps on the bus: each window's hello and frame fns, by name; the order and stages are the registry's (BUS, window/registry.js) ----
   const steps = {
@@ -247,17 +249,23 @@ export function build(app, link, first) {
       if (d.ghost) ghost.place(d.ghost[0], d.ghost[1]); // in Stream and Move the sliders are the target (adopted when the host's)
     } },
     ball: { frame: (f) => { if (ball && f.sim) { ball.set(f.sim.ball, f.sim.kind, f.sim.radius); ball.estimate(f.host.est, f.base.pose); } } },
+    readouts: { frame: (f) => sample(f, f.host, slider(modeOf()) && !f.host.playback ? pose.pose() : f.host.target, modeOf(), h) }, // the feed, then the instruments' numbers (a recording's frame: its own setpoint is the goal)
     instruments: { frame: (f) => {
       recorder.update(f.host); // what the host records (host.recording)
-      sample(f, f.host, slider(modeOf()) ? pose.pose() : f.host.target, modeOf(), h); // the feed, then the instruments' numbers
       move.progress(f.host.move, certifyingOf(f, 'move')); // the Go's planning: the shared reader (proto/certifying.js)
       script.frame(f);
     } },
   };
   const bus = busFrom(BUS, steps); // the order and stages: BUS (window/registry.js)
+  // a recording played in place (web/control/playback/): its frames go through the bus's view steps; the plate, the ball and the ghost are the recording's meanwhile
+  playback = makePlayback({ bus, store, feed, origin: () => hubTarget.origin(), say: (t) => now.alert(t),
+    hooks: { enter: () => { ghost.visible(false); ball?.set(null); }, exit: () => { shown = null; ghost.visible(powered && bar.ghost()); } } });
+  document.body.append(playback.bar.root);
+  store.subscribe((s) => s.playback, (n) => recorder.playing(n)); // the Recorder's row says which run plays
+  let deep = new URLSearchParams(globalThis.location?.search ?? '').get('play'); // control.html?play=NAME: opens playing it (the data view's Play)
 
   return {
-    hello: (m) => { bus.hello(m); recorder.refresh(); }, // every (re)connect: the session may be new, or another page's; the runs' catalogue is asked with it
+    hello: (m) => { bus.hello(m); recorder.refresh(); if (deep) { const n = deep; deep = null; playback.enter(n); } }, // every (re)connect: the session may be new, or another page's; the runs' catalogue is asked with it
     frame: (f) => bus.frame(f),
     linkUp: () => store.setLink(true), // the line is back (start.js): the gate's locks follow
     planned: (p) => move.planned(p), // this page's Go
@@ -267,7 +275,7 @@ export function build(app, link, first) {
     readiness: (r) => { store.setReady(newer(store.get().ready, r)); }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
     cal: (m) => calib.reply(m), // the host's cal reads and calrun replies (calibrate/panel.js)
     trial: (t) => now.alert(`trial ${t.stage} ${t.mode} ${t.ended}: ${t.ok ? 'passed' : 'not passed'}`), // the Now panel's line, every page
-    recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(r); }, // every page: the file is written
+    recorded: (r) => { now.alert(`recorded ${r.name} (${r.samples} samples, ${r.ended})`); recorder.recorded(); }, // every page: the file is written
     runs: (m) => { recorder.runs(m); script.routines(m.routines); }, // the recorded runs' catalogue, and the saved routines the Script card picks from
     refused: (r) => refusals.refused(r), // one of this page's commands, by its type (refusals.js)
     event: (m) => events(m), // a host event with no command behind it (the registry routes it: job_stopped)

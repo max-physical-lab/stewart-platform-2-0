@@ -1,7 +1,7 @@
 // The Recorder window (Monitor group; a card: it has controls, and the dark panels' kit buttons are unreadable on their ground): record the session (rec start / rec stop: the host taps every tick, camera frame and event-log line, whatever the
 // machine does, host/served/realsessionrec.py), list the recorded runs (runs list: tape + replay document + manifest, host/served/runbundle.py), play one
-// back in place (the replay page, /replay.html, in the window at its large size: one player for the page and for this window), delete one (to the trash,
-// two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
+// back in place (the page's own playback, web/control/playback/: the 3D scene and the open Monitor panels show the recording at its time; this window only asks for it
+// and marks the run that plays), delete one (to the trash, two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
 // (host.recording: {name, kind, t}) and the catalogue in `runs` messages (the runs, and the saved routines: one a run has not played yet is listed first, with
 // no Play: it has no run; a run of a routine says which, host/served/routinebook.py); a `recorded` message (a file written) asks for the catalogue again.
 import { bindLock, unbindLock } from '../gate/bind.js';
@@ -21,8 +21,9 @@ const facts = (r) => (r.legacy ? `before manifests · ${size(r)}` : [r.kind ?? '
 const unrunRow = (r) => el('li', { class: 'rec-run' }, el('div', { class: 'rec-what' }, el('strong', {}, r.name), el('span', { class: 'muted' }, ` ${unrunWord}`), el('div', { class: 'muted' }, routineSub(r))),
   el('div', { class: 'rec-act' }, el('a', { href: `${hubTarget.origin()}/script.html`, target: '_blank', rel: 'noopener' }, 'Plan')));
 
-/** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send */
-export function recorderPanel(desk, send, gate = openGate()) {
+/** @param {any} desk the playground's desk (web/control/win/desk.js: add) @param {(m: object) => void} send the link's send
+ *  @param {{ play: (name: string) => void, exit: () => void }} [playback] play a run (the page's playback), or leave it (the run it plays is gone) */
+export function recorderPanel(desk, send, gate = openGate(), playback = { play: () => {}, exit: () => {} }) {
   const say = inlineNote(1);
   say.root.classList.add('line');
   const refuse = (r) => say.set(r.message, 'bad');
@@ -33,21 +34,8 @@ export function recorderPanel(desk, send, gate = openGate()) {
   const refresh = bindLock(tag(button('Refresh', () => { cmd.run(send, 'runs', 'list', {}, refuse); }, { size: 'sm', variant: 'quiet' }), 'runs.list', 'runs.list'), gate, 'runs.list');
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, 'idle'), clock = el('span', { class: 'rec-clock muted' }, '');
   const list = el('ul', { class: 'rec-list' });
-  const player = el('iframe', { class: 'rec-player', 'aria-label': 'replay of the run', loading: 'lazy' });
   const arm = arming();
-  let runs = [], routines = [], playing = null, large = false, win = null;
-
-  const paintPlayer = () => {
-    const want = large && playing ? `${hubTarget.origin()}/replay.html?run=${encodeURIComponent(playing)}` : ''; // this tab's machine's runs (forget: none of another's)
-    if ((player.getAttribute('src') ?? '') !== want) { if (want) player.setAttribute('src', want); else player.removeAttribute('src'); }
-    player.hidden = !want;
-  };
-  function play(n) {
-    playing = n;
-    if (!large) win?.root.querySelector('.grow')?.click(); // the player is the large size: the window's own ⤢ steps it up (its sized() then shows it)
-    paintPlayer();
-    draw();
-  }
+  let runs = [], routines = [], playing = null; // playing: the run the page plays (playing(name): the page's playback says)
   function draw() {
     for (const b of list.querySelectorAll('button')) unbindLock(b); // the rows about to go: their gate subscriptions go with them (web/control/gate/bind.js)
     const unrun = routines.filter((r) => r.state === 'unrun' && !r.error);
@@ -55,20 +43,19 @@ export function recorderPanel(desk, send, gate = openGate()) {
       el('div', { class: 'rec-what' }, el('strong', {}, r.label && r.label !== r.name ? r.label : r.name), el('span', { class: 'muted' }, r.label && r.label !== r.name ? ` ${r.name}` : ''),
         el('div', { class: 'muted' }, facts(r))),
       el('div', { class: 'rec-act' },
-        button('Play', () => play(r.name), { size: 'sm', variant: 'quiet' }),
+        button(r.name === playing ? 'Playing' : 'Play', () => playback.play(r.name), { size: 'sm', variant: 'quiet' }), // (a view of data, not a command: no verb, no lock)
         bindLock(tag(button('Delete', () => { // two presses (arming): the first says what it will do, the second (within a few seconds) asks the host
           if (!arm.press(r.name)) { say.set(`press Delete again to move ${r.name} to the trash`, 'warn'); return; }
-          cmd.run(send, 'runs', 'delete', { name: r.name }, refuse); // the player lets go of it when the catalogue says it is gone (runs())
+          cmd.run(send, 'runs', 'delete', { name: r.name }, refuse); // the playback lets go of it when the catalogue says it is gone (runs())
         }, { size: 'sm', variant: 'quiet' }), 'runs.delete', 'runs.delete'), gate, 'runs.delete')))));
     if (!runs.length && !unrun.length) list.replaceChildren(el('li', { class: 'muted' }, 'no recorded runs yet'));
   }
-  win = desk.add({ id: 'recorder', kind: 'card', title: 'Recorder', sizes: ['m', 'l'], widths: { m: 340, l: 780 }, end: [mini],
-    body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list, player],
-    sized: (s) => { large = s === 'l'; paintPlayer(); } });
+  const win = desk.add({ id: 'recorder', kind: 'card', title: 'Recorder', sizes: ['m'], widths: { m: 340 }, end: [mini],
+    body: [el('div', { class: 'rec-controls' }, name.root, start, end, refresh, clock), say.root, list] });
   win.root.classList.add('rec');
   end.hidden = true;
   draw();
-  paintPlayer();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh.click(); }); // a run recorded or deleted while this tab was away (a bundle another page made)
   return {
     win,
     refused: (text) => say.set(text, 'bad'),
@@ -84,16 +71,18 @@ export function recorderPanel(desk, send, gate = openGate()) {
       runs = m.runs ?? [];
       routines = m.routines ?? [];
       if (m.deleted) say.set(`${m.deleted} moved to the trash`, 'ok');
-      if (playing && !runs.some((r) => r.name === playing)) { playing = null; paintPlayer(); }
+      if (playing && !runs.some((r) => r.name === playing)) playback.exit(); // the run it plays is gone (deleted): leave it (the page tells playing(null))
       draw();
     },
-    /** a `recorded` message: a file was written: the catalogue again, and the new run opens in the player when this window is large */
-    recorded(r) { refresh.click(); if (large) play(r.name); },
+    /** the run the page plays (null: none): its row says so */
+    playing(n) { playing = n; draw(); },
+    /** a `recorded` message: a file was written: the catalogue again */
+    recorded() { refresh.click(); },
     refresh: () => refresh.click(),
     /** the line went down or moved to another machine (hubswitch.js): its catalogue, the run playing from it and an armed Delete are
      *  that machine's, not the next one's (a run of the same name there is another run): none until the next hello's list. Every down
      *  (a blip too: a hub that comes back answers the hello's list; keeping state across a move would need to know which hub each
      *  message came from) */
-    forget() { arm.disarm(); say.clear(); runs = []; routines = []; playing = null; paintPlayer(); draw(); },
+    forget() { arm.disarm(); say.clear(); runs = []; routines = []; draw(); },
   };
 }

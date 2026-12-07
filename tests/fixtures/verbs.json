@@ -201,20 +201,6 @@
   "args": {}
  },
  {
-  "verb": "runs.list",
-  "widget": "runs.list",
-  "args": {}
- },
- {
-  "verb": "runs.delete",
-  "widget": "runs.delete",
-  "args": {
-   "name": {
-    "type": "slug"
-   }
-  }
- },
- {
   "verb": "routines.compile",
   "widget": null,
   "args": {
@@ -258,6 +244,20 @@
  {
   "verb": "routines.delete",
   "widget": null,
+  "args": {
+   "name": {
+    "type": "slug"
+   }
+  }
+ },
+ {
+  "verb": "runs.list",
+  "widget": "runs.list",
+  "args": {}
+ },
+ {
+  "verb": "runs.delete",
+  "widget": "runs.delete",
   "args": {
    "name": {
     "type": "slug"
