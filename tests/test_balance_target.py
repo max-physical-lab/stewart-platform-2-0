@@ -44,6 +44,8 @@ def test_the_verb_moves_a_running_balance_and_refuses_what_it_cannot(plant):
         handler(live, 1, {"type": "target", "x": 100.0, "y": 40.0})
     with pytest.raises(ValueError, match="not a point"):
         handler(live, 1, {"type": "target", "x": float("nan"), "y": 0.0})
+    with pytest.raises(ValueError, match="not a point"):
+        handler(live, 1, {"type": "target", "x": 10.0})
     np.testing.assert_array_equal(law.r, [-60.0, 40.0])  # refused: nothing changed
     with pytest.raises(ValueError, match="Balance is not running"):
         handler(_live(plant, "idle", law), 1, {"type": "target", "x": 0.0, "y": 0.0})

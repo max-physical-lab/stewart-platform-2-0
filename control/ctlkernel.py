@@ -63,8 +63,11 @@ def brake(e0, e1, v0, v1, z0, z1, wx, wy, b, w_cap, allow, q0, q1, dw):
         vc = -v0 * u0 + -v1 * u1
         if not vc <= 0:
             turn = w_cap - (q0 * u0 + q1 * u1)  # (the braking jerk is +w_cap along u)
-            d = (turn if turn > 0.0 else 0.0) / dw / 2 if dw > 0.0 else 0.0  # s α0 holds (dw 0: no lift, w cannot move at all)
-            short = approach_distance(vc, -(z0 * u0 + z1 * u1), d, b, w_cap) - (n + allow)
+            if dw > 0.0:
+                d = (turn if turn > 0.0 else 0.0) / dw / 2  # s α0 holds
+                short = approach_distance(vc, -(z0 * u0 + z1 * u1), d, b, w_cap) - (n + allow)
+            else:  # no lift: w cannot turn at all, so no stop is planned short of the target: brake as hard as allowed
+                short = math.inf
             y = short / 5.0
             m = w_cap * (y if y < 1.0 else 1.0) - (wx * u0 + wy * u1)
             m = m if m > 0.0 else 0.0

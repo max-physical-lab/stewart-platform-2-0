@@ -29,7 +29,7 @@ def target(live, page, msg: dict) -> None:
     s = live.session
     x, y = float(msg.get("x", math.nan)), float(msg.get("y", math.nan))
     if not (math.isfinite(x) and math.isfinite(y)):
-        raise ValueError(f"target: ({msg['x']}, {msg['y']}) is not a point")
+        raise ValueError(f"target: ({msg.get('x')}, {msg.get('y')}) is not a point")
     plant, _ = s.ready()
     reach, r = reach_mm(plant), math.hypot(x, y)
     if r > reach:
