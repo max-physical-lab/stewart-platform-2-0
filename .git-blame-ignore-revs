@@ -1,0 +1,2 @@
+# ruff format sweep of the whole repo (#158): `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+c80bec26dc62457f0c2490b3ecf7fed3fcea3a0d
