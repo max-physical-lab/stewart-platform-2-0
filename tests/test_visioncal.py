@@ -12,7 +12,7 @@ import pytest
 
 from host.base import stopthread
 from host.calrun import zerocheck
-from host.camera import visioncal, visiondelay, visionzero
+from host.camera import visioncal, visiondelay, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
 
@@ -261,7 +261,7 @@ def test_stop_joins_the_thread_before_its_own_judge_closes(store, tmp_path, monk
             super().close()
 
     own = _Own()
-    monkeypatch.setattr(visioncal, "Worker", lambda spec, rig: own)  # (the judge the VisionCal builds for itself, and so closes)
+    monkeypatch.setattr(visionwork, "Worker", lambda spec, rig, idle=None: own)  # (the judge the VisionCal builds for itself, and so closes)
     vc.start()
     vc.calibrate()
     assert entered.wait(5)
@@ -282,7 +282,7 @@ def test_a_stop_that_times_out_keeps_the_stream_and_the_judge_open(store, tmp_pa
     monkeypatch.setattr(visionzero, "calibrate", calibrate)
     monkeypatch.setattr(zerocheck, "run", lambda vc: {"ok": True, "msg": "no zeros to check"})
     own = _CountingJudge()
-    monkeypatch.setattr(visioncal, "Worker", lambda spec, rig: own)
+    monkeypatch.setattr(visionwork, "Worker", lambda spec, rig, idle=None: own)
     vc = VisionCal(_live(), {}, store_path=str(store), log_dir=tmp_path)
     vc.start()
     vc.calibrate()
