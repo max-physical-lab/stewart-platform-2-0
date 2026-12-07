@@ -353,7 +353,7 @@ class SerialTransport:
             if not ready:
                 return b""
             data = self.port.read(self.port.in_waiting or 1)
-        except (OSError, ValueError, self._serial.SerialException) as e:
+        except (OSError, ValueError, TypeError, self._serial.SerialException) as e:  # (TypeError: select on a fileno() that is no int, #414)
             raise LinkClosed(f"{self.device}: {e}") from e
         if not data:  # readable, nothing there: the device went (a CDC port hangs up that way)
             raise LinkClosed(f"{self.device}: hung up")

@@ -177,3 +177,15 @@ def test_a_pty_that_says_ready_and_then_would_block_is_not_a_closed_pipe(monkeyp
         monkeypatch.undo()
         os.close(r)
         os.close(w)
+
+
+def test_a_port_whose_fileno_is_no_int_is_a_closed_link_not_a_reader_crash():
+    """select on a fileno() that is None (a closed or replaced port) raises TypeError: the read is the link's only way to learn the port is gone,
+    so it is LinkClosed, not a traceback out of the link reader (#414)."""
+
+    class Port:
+        def fileno(self):
+            return None
+
+    with pytest.raises(LinkClosed, match="x"):
+        SerialTransport.over(Port(), "x").read(0.0)
