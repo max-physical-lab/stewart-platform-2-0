@@ -45,4 +45,6 @@ def test_settle_freezes_once_and_only_where_the_server_enabled_it():
     assert frozen >= len(long_lived)
     session = [[i] for i in range(1000)]  # a later session's objects
     assert heap.settle(lambda: built.append(1)) is False and built == [1]  # once: the later session stays collectable
-    assert gc.get_freeze_count() == frozen and len(session) == 1000
+    # (not ==: a frozen object still dies by refcount, and threads left by earlier tests in the batch free a few, #478;
+    # a second freeze would add the session's 1000 lists and more)
+    assert gc.get_freeze_count() <= frozen and len(session) == 1000
