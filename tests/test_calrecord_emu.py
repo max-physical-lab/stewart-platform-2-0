@@ -68,6 +68,7 @@ def _home(s) -> None:
     assert calrecord._at_home(s), "the plate came to rest away from home"
 
 
+@pytest.mark.usefixtures("patient_emulator")
 def test_h5_repeats_on_the_emulator_accumulate_and_analyse(sess, cal):
     for _ in range(H5_REPEATS):
         _home(sess)

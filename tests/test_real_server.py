@@ -6,6 +6,7 @@ import asyncio
 import json
 
 import numpy as np
+import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from host.session import machsel
@@ -15,13 +16,15 @@ from host.rules.opening import Opening
 from host.server import make_app
 from hwc.serve.app import HUB
 
-from tests.realws import SCALE, next_msg, run, until
+from tests.realws import SCALE, frame_where, next_msg, pumping, run, until
 
 
+@pytest.mark.usefixtures("patient_emulator")
 def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_hold():
     async def go():
         app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(SCALE))
         async with TestClient(TestServer(app)) as c:
+            pumping(c)  # (the pages below are read all the time: a paused computer does not close the leader's socket)
             hub = app[HUB]
             a, b = await c.ws_connect("/ws"), await c.ws_connect("/ws")
             # both read at once: a page not reading for the build's length misses the server's heartbeat and is closed (a real page always reads)
@@ -42,7 +45,8 @@ def test_the_page_sees_the_machine_one_page_claims_and_a_gone_leader_leaves_a_ho
             assert r["re"] == "claim" and f"#{ha['you']}" in r["message"]
             await b.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert "another page" in (await next_msg(b, "refused"))["message"]
-            assert hub.lease.holder == ha["you"] and (await next_msg(a, "frame"))["driver"] == ha["you"]
+            assert hub.lease.holder == ha["you"]
+            await frame_where(a, lambda m: m["driver"] == ha["you"])  # (the pumped page has older frames queued: the first from the claim on says who leads)
 
             live.drive(ha["you"], Follow(lambda t: live.session.host.setpoint))  # A's mode is running
             assert not isinstance(live.session.host.mode, Hold)

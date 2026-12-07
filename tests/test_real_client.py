@@ -10,7 +10,7 @@ from host import client as hc
 from host.client import cli
 from hwc.serve import lease as hwc_lease
 
-from tests.waiting import holds_within
+from tests.waiting import Budget, holds_within
 from tests.realws import emu_server, run
 
 
@@ -26,14 +26,13 @@ async def enable_when_allowed(cl, timeout: float = 120.0) -> None:
     """Enable a booted emulator once the hub says it may: the host brakes the machine it finds on at connect, and the G474 refuses an Enable
     while the plate still settles from that ("the platform is moving", #378: a test that asked at a fixed moment was refused on a loaded
     computer). The frame's power_can.enable says when; a refusal that still lands (the frame is a moment old) asks again."""
-    loop = asyncio.get_running_loop()
-    end = loop.time() + timeout
+    budget = Budget(timeout)  # (awake wall time: tests/waiting.py)
     while True:
         await off_loop(lambda: cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, timeout))
         try:
             return await off_loop(cl.power, "enable", 30.0)
         except hc.Refused as e:
-            if "moving" not in str(e) or loop.time() > end:
+            if "moving" not in str(e) or budget.out():
                 raise
             await asyncio.sleep(0.2)
 

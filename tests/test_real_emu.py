@@ -37,6 +37,7 @@ def _pose(s):
         return s.host.measured().copy()
 
 
+@pytest.mark.usefixtures("patient_emulator")
 def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold):
     s = cold
     assert s.wait("off", 60), s.status()  # booting: the G474 finds its origins from its calibration, the drives read
@@ -62,13 +63,25 @@ def test_a_cold_machine_boots_enables_holds_where_it_lies_stops_and_resumes(cold
     assert s.wait("stopped", 10)
     enable_at_rest(s)  # resume from the brake
     assert s.wait("on", 10)
-    assert s.machine.stats["bad"] == 0 and s.machine.stats["losses"] == 0
+    assert s.machine.stats["losses"] == 0
     assert math.isfinite(s.host.sync.theta) and s.host.sync.theta != 0.0  # the G474's clock mapped (host/clock/model.py)
-    j = s.runner.jitter()
-    assert j["n"] > 100 and j["overruns"] < j["n"] * 0.05, j  # (the lateness is this computer's: reported, not bounded)
-    print("\nLINK-EVIDENCE tick", j, "link", s.machine.stats, "theta", s.host.sync.theta)  # pytest -s: numbers for the docs
+    print("\nLINK-EVIDENCE tick", s.runner.jitter(), "link", s.machine.stats, "theta", s.host.sync.theta)  # pytest -s: numbers for the docs
     kinds = [e["kind"] for e in s.log.events()]
     assert kinds.count("state") >= 4 and "release" not in [e.get("action") for e in s.log.events("power")]
+
+
+@pytest.mark.timing  # a speed claim: the host loop keeps its 800 Hz schedule and the emulator's uplink is read before its ring overwrites a frame; a loaded or paused computer breaks both (#411: 52 ticks, a bad frame): oscar's clock
+def test_the_host_loop_keeps_its_schedule_and_no_uplink_frame_is_cut(cold):
+    """What the cold test used to count over its whole run: a window of the link on a quiet computer. The host ticks (an 800 Hz loop in link
+    time) with under 5 % of them a period late, and no STATUS reaches the host cut or corrupt (a pause of the reader lets the emulated G474's
+    ring overwrite a frame: `bad`, the G474's own behaviour, not a link defect)."""
+    s = cold
+    assert s.wait(("off", "on", "stopped"), 60), s.status()
+    mark, bad = s.runner.mark(), s.machine.stats["bad"]
+    s.clock.sleep(2.0)
+    j = s.runner.since(mark)
+    assert j["ticks"] > 100 and j["overruns"] < j["ticks"] * 0.05, j  # (the lateness is this computer's: reported in j, not bounded)
+    assert s.machine.stats["bad"] == bad and s.machine.stats["losses"] == 0
 
 
 def test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash(booted):

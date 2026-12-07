@@ -12,11 +12,12 @@ from typing import Any
 
 from host.contract import verbs
 from tests.livestub import double_live
+from tests.waiting import Budget
 from host.link.linkcore import REPLY_TIMEOUT
 from host.served import reallive
 from host.served.realstops import StopQueue
 
-HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s, 15 times the two silent runs the batch needs
+HANG_GUARD_S = 60 * REPLY_TIMEOUT  # a stuck queue, not a speed claim: 30 s of awake wall time (tests/waiting.py), 15 times the two silent runs the batch needs
 STOP_SCRIPT = {"type": "stopScript"}
 POWER_STOP = {"type": "power", "action": "stop"}
 
@@ -53,8 +54,8 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
 
 def _drain(live, timeout: float = 5.0) -> None:
     """Waits until the stop calls have all run (the stop thread ends when nothing waits)."""
-    deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline and live.stops.queue.busy:
+    budget = Budget(timeout)
+    while not budget.out() and live.stops.queue.busy:
         time.sleep(0.005)
 
 
@@ -112,8 +113,8 @@ def test_a_stop_that_lands_while_a_stop_of_its_kind_runs_gets_a_call_of_its_own(
     assert a_checked.wait(2)
     state["moving"] = True  # a drive is admitted after A's check
     q.submit(("power", "stop"), 2, POWER_STOP)
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and q.busy:
+    budget = Budget(5)
+    while not budget.out() and q.busy:
         time.sleep(0.005)
     assert len(calls) == 2, "B has its own call"
     assert state["moving"] is False, "B's call ran after the drive started and stopped it"
@@ -135,8 +136,8 @@ def test_a_start_admitted_after_a_power_stop_is_held_by_its_trailing_hold():
     q.submit(("power", "stop"), 1, POWER_STOP)
     assert started.wait(2)
     state["mode"] = "move"  # admitted after the stop: not refused by it
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and q.busy:
+    budget = Budget(5)
+    while not budget.out() and q.busy:
         time.sleep(0.005)
     assert state["mode"] == "hold"
 
@@ -183,8 +184,8 @@ def test_a_stop_now_message_in_the_urgent_queue_runs_exactly_once(monkeypatch):
     assert not live.inbox.empty()
     t = threading.Thread(target=live.commands_body, daemon=True)
     t.start()
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline and not (live.inbox.empty() and not live.stops.queue.busy):
+    budget = Budget(5)
+    while not budget.out() and not (live.inbox.empty() and not live.stops.queue.busy):
         time.sleep(0.01)
     live.stop_loops()
     t.join(2)
@@ -205,12 +206,12 @@ def test_a_stop_whose_run_raises_is_answered_and_the_queue_goes_on():
 
     q = StopQueue(run=run, answer=lambda p, m, why: answered.append((p, why)), start=lambda fn: threading.Thread(target=fn, daemon=True).start())
     q.submit(("power", "stop"), 1, POWER_STOP)
-    deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and q.busy:
+    budget = Budget(2)
+    while not budget.out() and q.busy:
         time.sleep(0.005)
     q.submit(("power", "stop"), 2, POWER_STOP)
-    deadline = time.monotonic() + 2
-    while time.monotonic() < deadline and (q.busy or len(calls) < 2):
+    budget = Budget(2)
+    while not budget.out() and (q.busy or len(calls) < 2):
         time.sleep(0.005)
     assert len(calls) == 2, "the next Stop ran"
     assert answered == [(1, "RuntimeError: a bug in the run")]
@@ -223,8 +224,8 @@ def test_a_flood_then_an_e_stop_is_answered_within_the_flood_bound(monkeypatch):
     for page in range(1, 101):
         live.command(POWER_STOP, page)
     live.command(STOP_SCRIPT, 500)
-    deadline = time.monotonic() + HANG_GUARD_S
-    while time.monotonic() < deadline and not any(r[1] == "stopScript" for r in ran):
+    budget = Budget(HANG_GUARD_S)
+    while not budget.out() and not any(r[1] == "stopScript" for r in ran):
         time.sleep(0.01)
     with_it = [r[1] for r in ran]
     assert "stopScript" in with_it, "the script Stop ran inside the hang guard"

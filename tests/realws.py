@@ -19,6 +19,8 @@ from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
+from tests.waiting import Budget, patient
+
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "0.25"))  # link s per wall s (the emulator keeps up on a loaded computer)
 
 
@@ -46,7 +48,7 @@ async def next_msg(ws, kind, timeout=30.0, has=None, **want):
             reason = m.get("message", m.get("type"))
 
     try:
-        return await asyncio.wait_for(read(), loaded(timeout))
+        return await patient(read(), loaded(timeout))
     except TimeoutError:
         raise AssertionError(f"no {kind} {want or ''}{has or ''} within {loaded(timeout):g} s") from None
 
@@ -72,7 +74,7 @@ async def frame_where(ws, pred, timeout=30.0) -> dict:
                 said = json.dumps(m)[:300]
 
     try:
-        return await asyncio.wait_for(read(), timeout)
+        return await patient(read(), timeout)
     except TimeoutError:
         raise AssertionError(f"no frame where {getattr(pred, '__name__', pred)} within {timeout:g} s; the last other message: {said}") from None
 
@@ -86,28 +88,28 @@ def run(coro, timeout=150.0):
     """A test's coroutine to its end, or a failure after `timeout` s (a hang in the server's cleanup is a failure, not a stuck lane)."""
 
     async def bounded():
-        return await asyncio.wait_for(coro, loaded(timeout))
+        return await patient(coro, loaded(timeout))
 
     return asyncio.run(bounded())
 
 
 async def until(pred, timeout=10.0):
-    end = asyncio.get_running_loop().time() + timeout
+    """Until `pred()`; AssertionError after `timeout` awake wall s (tests/waiting.py: a paused or starved process does not spend it)."""
+    budget = Budget(timeout)
     while not pred():
-        assert asyncio.get_running_loop().time() < end, "timed out"
+        assert not budget.out(), "timed out"
         await asyncio.sleep(0.02)
 
 
 async def enable_on(ws, live, timeout: float = 30.0) -> None:
     """Enable over the hub until the machine is on, asked again each second it is still braked: the hub brakes a booted machine it finds
     on at connect, and the G474 refuses an Enable while the platform still settles from that ('moving': enable_at_rest's, through a page)."""
-    loop = asyncio.get_running_loop()
-    end, asked = loop.time() + timeout, -1e9
+    budget, asked = Budget(timeout), None
     while (state := live.session.status().state) != "on":
-        assert loop.time() < end, f"not on within {timeout:g} s (it is {state})"
-        if state in ("stopped", "off") and loop.time() - asked > 1.0:
+        assert not budget.out(), f"not on within {timeout:g} s (it is {state})"
+        if state in ("stopped", "off") and (asked is None or asked.out()):
             await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
-            asked = loop.time()
+            asked = Budget(1.0)
         await asyncio.sleep(0.05)
 
 
@@ -175,15 +177,22 @@ class Pumped:
         return getattr(self.ws, name)
 
 
+def pumping(c: TestClient) -> TestClient:
+    """Every page `c` opens is read all the time (Pumped), so it answers the hub's pings: a page a test leaves unread through a pause or a slow
+    computer is closed by the hub (hwc.serve.app HEARTBEAT) and loses its lease (#411)."""
+    connect = c.ws_connect
+
+    async def pumped(*a, **k):
+        return Pumped(await connect(*a, **k))
+
+    c.ws_connect = pumped  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the client
+    return c
+
+
 @contextlib.asynccontextmanager
 async def _served(app):
     async with TestClient(TestServer(app)) as c:
-        connect = c.ws_connect
-
-        async def pumped(*a, **k):
-            return Pumped(await connect(*a, **k))
-
-        c.ws_connect = pumped  # pyright: ignore[reportAttributeAccessIssue] -- every page of the test answers the hub's pings
+        pumping(c)
         hub = app[HUB]
         ws = await c.ws_connect("/ws")  # the first page waits for the build; it is the caller's `warm`
         await next_msg(ws, "hello", 120)

@@ -196,6 +196,7 @@ strict = [
     "tests/test_real_no_sim_imports.py",
     "tests/test_selection_lane_declaration.py",
     "tests/test_suite_hosted_timeout.py",
+    "tests/test_waiting_awake.py",
     "tests/test_wall_replies.py",
     "tests/waiting.py",
     "tools/baseline_guard.py",

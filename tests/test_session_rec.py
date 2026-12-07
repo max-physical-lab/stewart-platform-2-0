@@ -56,6 +56,7 @@ def test_the_length_limit_is_what_the_memory_holds():
     assert realsessionrec.MAX_S * HOST_HZ * realrecord.TICK_BYTES + EVENTS_MAX * realrecord.EVENT_BYTES <= realrecord.TAP_BUDGET
 
 
+@pytest.mark.usefixtures("patient_emulator")
 def test_a_session_recording_holds_a_run_the_event_log_and_refuses_a_second_tap(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
 
