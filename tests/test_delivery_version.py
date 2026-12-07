@@ -29,7 +29,9 @@ from source.closure import code_fingerprint, imports
 # 12-07: the host's source switch (host/session/switch.py, #384/#361; its bound derived from the held tracking error, each switch logged) and
 # host/base/rigdata.py WAY_SPEED: a delivery run (seed 0, phase 0) calls the switch 3601 times and takes out no offset, so it sends the same
 # angles; the way home is not planned there: VERSION kept
-PIN = (1, "9f2f0d59fbaa19c2")
+# 12-07: the power-off wait (an emulator --unpowered flag off by default, an Unanswered reboot, accessors, core/owner.py's lsof): a delivery run
+# has the drives powered and its link up, so none of it runs: VERSION kept
+PIN = (1, "021d52b5d97beecf")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():
