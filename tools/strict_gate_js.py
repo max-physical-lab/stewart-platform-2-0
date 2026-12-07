@@ -18,11 +18,11 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = "tsconfig.strict.json"
-TMP_CONFIG = ROOT / "tsconfig.strict.tmp.json"  # written and removed by this script (candidates run)
 ERROR_HEAD = re.compile(r"^(\S.*?)\(\d+,\d+\): error ")  # tsc --pretty false: "<file>(12,3): error TS…"
 
 
@@ -70,13 +70,11 @@ def check_candidates(candidates: list[str], files: list[str]) -> bool:
     """2: a candidate that passes strict must be listed. -> True when one does."""
     if not candidates:
         return False
-    TMP_CONFIG.write_text(
-        json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"strict": True}, "files": sorted({*files, *candidates})}, indent=2), encoding="utf-8"
-    )
-    try:
-        lines = tsc(TMP_CONFIG.name)
-    finally:
-        TMP_CONFIG.unlink(missing_ok=True)
+    # A per-run file in ROOT ("extends" and "files" resolve against it): two lint runs at once must not share a name (#473).
+    with tempfile.NamedTemporaryFile("w", dir=ROOT, prefix="tsconfig.strict.", suffix=".tmp.json", encoding="utf-8") as cfgfile:
+        cfgfile.write(json.dumps({"extends": "./tsconfig.json", "compilerOptions": {"strict": True}, "files": sorted({*files, *candidates})}, indent=2))
+        cfgfile.flush()
+        lines = tsc(cfgfile.name)  # the file is removed when the block exits, on every path
     bad = errors_in(lines, set(candidates))
     if "(tsc)" in errors_in(lines, set()):
         sys.exit("strict: tsc reported a config-level error:\n" + "\n".join(lines[:20]))

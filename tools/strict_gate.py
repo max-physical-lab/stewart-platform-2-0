@@ -15,11 +15,11 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
+import tempfile
 import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TMP_CONFIG = ROOT / "pyrightconfig.strict.tmp.json"  # written and removed by this script; relative paths resolve against ROOT
 # repo folders that are not Python source (basedpyright excludes them too: pyproject [tool.basedpyright] exclude)
 NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
 
@@ -40,16 +40,16 @@ def tracked_python() -> list[str]:
 def check(strict: list[str], targets: list[str], cfg: dict) -> dict[str, list[str]]:
     """basedpyright over `targets` with `strict` as the strict set; -> {file: [messages]} for each file with a diagnostic."""
     base = {k: v for k, v in cfg["tool"]["basedpyright"].items() if k not in ("strict", "typeCheckingMode")}
-    TMP_CONFIG.write_text(json.dumps({**base, "typeCheckingMode": "basic", "strict": strict}, indent=2), encoding="utf-8")
-    try:
+    # A per-run file in ROOT (relative paths in the config resolve against ROOT): two lint runs at once must not share a name (#473).
+    with tempfile.NamedTemporaryFile("w", dir=ROOT, prefix="pyrightconfig.strict.", suffix=".tmp.json", encoding="utf-8") as cfgfile:
+        cfgfile.write(json.dumps({**base, "typeCheckingMode": "basic", "strict": strict}, indent=2))
+        cfgfile.flush()
         proc = subprocess.run(
-            ["uv", "run", "basedpyright", "-p", TMP_CONFIG.name, "--outputjson", *targets],
+            ["uv", "run", "basedpyright", "-p", cfgfile.name, "--outputjson", *targets],
             cwd=ROOT,
             capture_output=True,
             text=True,
-        )
-    finally:
-        TMP_CONFIG.unlink(missing_ok=True)
+        )  # the file is removed when the block exits, on every path
     try:
         report = json.loads(proc.stdout)
     except json.JSONDecodeError:
