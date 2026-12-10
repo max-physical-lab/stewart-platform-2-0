@@ -10,6 +10,8 @@ follows are Run's methods (host/link/reads.py holds the definitions once).
 
 from __future__ import annotations
 
+import dataclasses
+from array import array
 from dataclasses import dataclass, field
 
 import json
@@ -69,7 +71,7 @@ class RunLog:
     )  # the exposure time (host s): the simulated camera's true one; REAL's, arrival − τ (meta.camera.tau_s)
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
-    sent_log: list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
+    sent_log: SentLog | list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
     trim: np.ndarray | None = None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
     frame_pose: list = field(
         default_factory=list
@@ -148,41 +150,49 @@ class RunLog:
             exact,
         )
 
+    def wire(self) -> RunLog:
+        """This run with its per-frame lists packed (PackedList), for the trip to the run-files child: the hub pickles the arguments on its own thread."""
+        return dataclasses.replace(
+            self,
+            frame_px=PackedList(self.frame_px),
+            frame_pose=PackedList(self.frame_pose) if self.frame_pose else [],
+        )
+
+    def unwire(self) -> RunLog:
+        """The run `wire` packed, as it was (a run that was not packed is returned as it is)."""
+        if not isinstance(self.frame_px, PackedList):
+            return self
+        pose = self.frame_pose.unpack() if isinstance(self.frame_pose, PackedList) else self.frame_pose
+        return dataclasses.replace(self, frame_px=self.frame_px.unpack(), frame_pose=pose)
+
     @classmethod
-    def from_tape(cls, path) -> RunLog:
+    def from_tape(cls, path, *, frames: bool = True) -> RunLog:
         """A tape (host/tapes/tape.py, sp2.tape/1; a script recording: host/tapes/tapeout.py write_run) read back as the Run it was written from:
-        the tick arrays, the frames, the HEALTH frames (none: Health.absent, as the header says), the runner's sent samples."""
-        rec = _tape.read(str(path))
-        ticks = rec.ticks
+        the tick arrays, the frames (`frames=False`: none kept), the HEALTH frames (none: Health.absent, as the header says), the runner's sent samples."""
+        return cls.read_tape(path, frames=frames)[0]
 
-        def arr(key: str, width: int | None = None) -> np.ndarray:
-            rows = [[np.nan if c is None else c for c in (x[key] if width else [x[key]])] for x in ticks]
-            a = np.array(rows, float)
-            return a if width else a[:, 0]
-
-        frames = [e for e in rec.events if e.get("type") == "frame"]
-        truth = [e["t_exp"] for e in frames]
+    @classmethod
+    def read_tape(cls, path, *, frames: bool = True) -> tuple[RunLog, _tape.TapeFile]:
+        """`from_tape` and the tape it was read from, in one pass over the file: the tick columns fill as the lines come (`_Columns`: no dict per
+        tick is kept, so a long run costs its arrays, not its objects). The tape's `ticks` is left empty; its header, end line and events are whole."""
+        cols = _Columns()
+        rec = _tape.read(str(path), frames=frames, on_tick=cols.add)
         sent = [(e["t"], np.array(e["q"], float)) for e in rec.events if e.get("type") == "sent"]
-        px = [None if e["px"] is None else _nan(e["px"]) for e in frames]
-        pose = [None if e.get("pose") is None else _nan(e["pose"]) for e in frames]  # (a tape from before #423 has none)
-        return cls(
-            tick_t=arr("t"),
-            sent=arr("sent", 6),
-            setpoint=arr("setpoint", 6),
-            stamp=arr("stamp", 6),
-            theta=arr("theta"),
-            read_q=arr("read_q", 6),
-            frame_t=np.array([e["t_ready"] for e in frames], float),
-            frame_px=px,
+        run = cls(
+            tick_t=cols.col("t"),
+            sent=cols.wide("sent"),
+            setpoint=cols.wide("setpoint"),
+            stamp=cols.wide("stamp"),
+            theta=cols.col("theta"),
+            read_q=cols.wide("read_q"),
             health=_health_of(rec),
-            frame_truth_t=np.array(truth, float) if frames and all(t is not None for t in truth) else np.zeros(0),
             meta={k: v for k, v in rec.header.items() if k != "kind"},
             exact=True,
             sent_log=sent or None,
             trim=_trim(rec.end),
-            frame_pose=pose if any(p is not None for p in pose) else [],
-            frame_simulated=bool(frames) and all(e.get("simulated") for e in frames),
+            **_frame_fields([e for e in rec.events if e.get("type") == "frame"]),
         )
+        return run, rec
 
     def reads(self, leg: int) -> tuple[np.ndarray, np.ndarray]:
         """(host s, rad) of leg's distinct reads: each once, at the host time its stamp maps to when it first came."""
@@ -210,10 +220,75 @@ class RunLog:
         return rd.follow_stalls(t[k], q[k], self.tick_t, self.sent[:, leg])
 
 
+class PackedList:
+    """A list of arrays (or None) as one flat buffer and the shapes: the form a save's run takes on its way to the run-files child
+    (host/served/realrecord.py RunFiles). Pickled as a list it is an object per frame: 46 ms of the hub's GIL for a 120 s run's 15,000 camera frames; as this,
+    two buffers and a list of shape tuples."""
+
+    def __init__(self, items: list) -> None:
+        arrs = [None if x is None else np.asarray(x) for x in items]
+        self.mask = [x is not None for x in arrs]
+        self.dtypes = [x.dtype.str for x in arrs if x is not None]
+        self.shapes = [x.shape for x in arrs if x is not None]
+        self.flat = np.concatenate([x.reshape(-1) for x in arrs if x is not None]) if any(self.mask) else np.zeros(0)
+
+    def unpack(self) -> list:
+        out, at, k = [], 0, 0
+        for present in self.mask:
+            if not present:
+                out.append(None)
+                continue
+            shape = self.shapes[k]
+            size = int(np.prod(shape, dtype=np.int64))
+            out.append(self.flat[at : at + size].reshape(shape).astype(self.dtypes[k]))
+            at += size
+            k += 1
+        return out
+
+
+class _Floats:
+    """Numbers filled as they come, in an `array` ('d': 8 bytes each): a row is its bytes, appended whole. A Recorder tick was a tuple and five
+    arrays (~1 KB a tick: ~100 MB for a 120 s run at 800 Hz, and the collector walks every one of its objects); an `array` is one buffer the
+    collector never walks. `arr(width)` is the run's copy, shaped (n, width) for a row column (width 0: flat)."""
+
+    def __init__(self) -> None:
+        self.a = array("d")
+
+    def add(self, x) -> None:
+        self.a.frombytes(np.asarray(x, float).tobytes())  # (one number, or a row: the caller's column width)
+
+    def arr(self, width: int = 0) -> np.ndarray:
+        out = np.array(self.a, float)
+        return out.reshape(-1, width) if width else out
+
+
+class SentLog:
+    """The runner's sent samples of one recording (link s, crank angles sent, per tick), columnar: `append((t, q))` is the list it replaces
+    (host/served/realrun.py), so a save's `sent` pickles as two buffers, not 96,000 tuples."""
+
+    def __init__(self) -> None:
+        self.t, self.q = _Floats(), _Floats()
+
+    def append(self, item) -> None:
+        t, q = item
+        self.t.add(t)
+        self.q.add(q)
+
+    def __len__(self) -> int:
+        return len(self.t.a)
+
+    def __iter__(self):
+        return zip(self.t.a, self.q.arr(6), strict=True)
+
+
 class Recorder:
     def __init__(self) -> None:
-        self.tick: list = []
+        self._t, self._theta = _Floats(), _Floats()  # per tick: host s, the clock fit's theta
+        self._cols = {k: _Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
         self.frames: list = []
+
+    def ticks(self) -> int:
+        return len(self._t.a)
 
     def attach(self, host, machine: MachineView) -> Recorder:
         tick, frame = host.tick, host.frame
@@ -221,7 +296,12 @@ class Recorder:
 
         def tick_(t, status):
             q = tick(t, status)
-            self.tick.append((t, np.array(q), host.setpoint.copy(), status.t.copy(), host.sync.theta, status.q.copy()))
+            self._t.add(t)
+            self._theta.add(host.sync.theta)
+            self._cols["sent"].add(q)
+            self._cols["setpoint"].add(host.setpoint)
+            self._cols["stamp"].add(status.t)
+            self._cols["read_q"].add(status.q)
             return q
 
         def frame_(f):
@@ -243,15 +323,15 @@ class Recorder:
         self.frames.append((ready, px, t_exp, pose))
 
     def run(self, **meta) -> RunLog:
-        t, sent, sp, st, th, rq = (np.array(c) for c in zip(*self.tick, strict=True))
+        t = self._t.arr()
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
         return RunLog(
             t,
-            sent,
-            sp,
-            st,
-            th,
-            rq,
+            self._cols["sent"].arr(6),
+            self._cols["setpoint"].arr(6),
+            self._cols["stamp"].arr(6),
+            self._theta.arr(),
+            self._cols["read_q"].arr(6),
             np.array([f[0] for f in self.frames]),
             [f[1] for f in self.frames],
             health,
@@ -259,6 +339,46 @@ class Recorder:
             meta=meta,
             frame_pose=[f[3] for f in self.frames] if any(f[3] is not None for f in self.frames) else [],
         )
+
+
+class _Columns:
+    """A tape's tick lines as flat float columns, filled as the lines come (`add` is the tape reader's `on_tick`): 8 bytes a number in an
+    `array`, where a dict per tick held ~1.5 KB; a null (a NaN the tape kept as null) is NaN."""
+
+    WIDE = ("sent", "setpoint", "stamp", "read_q")  # the six-vector fields of a tick line
+
+    def __init__(self) -> None:
+        self.t, self.theta = array("d"), array("d")
+        self.vec = {k: array("d") for k in self.WIDE}
+
+    def add(self, x: dict) -> None:
+        self.t.append(_num(x["t"]))
+        self.theta.append(_num(x["theta"]))
+        for k, a in self.vec.items():
+            a.extend(_num(c) for c in x[k])
+
+    def col(self, key: str) -> np.ndarray:
+        return np.array(getattr(self, key), float)
+
+    def wide(self, key: str) -> np.ndarray:
+        return np.array(self.vec[key], float).reshape(-1, 6)
+
+
+def _frame_fields(frame_events: list[dict]) -> dict:
+    """The camera frames of a read tape as RunLog's fields: arrival, exposure, pixels, pose (none kept: an empty list), simulated."""
+    truth = [e["t_exp"] for e in frame_events]
+    pose = [None if e.get("pose") is None else _nan(e["pose"]) for e in frame_events]  # (a tape from before #423 has none)
+    return {
+        "frame_t": np.array([e["t_ready"] for e in frame_events], float),
+        "frame_px": [None if e["px"] is None else _nan(e["px"]) for e in frame_events],
+        "frame_truth_t": np.array(truth, float) if frame_events and all(t is not None for t in truth) else np.zeros(0),
+        "frame_pose": pose if any(p is not None for p in pose) else [],
+        "frame_simulated": bool(frame_events) and all(e.get("simulated") for e in frame_events),
+    }
+
+
+def _num(c) -> float:
+    return float("nan") if c is None else c
 
 
 def _nan(rows) -> np.ndarray:

@@ -105,10 +105,10 @@ def test_a_queued_call_the_cancel_mark_passes_is_skipped_unless_its_state_keeps_
         later.result(10)
 
 
-def test_the_certify_workers_state_keeps_the_calls_that_write_a_runs_files():
-    from host.served.certjobs import Walks
+def test_the_run_files_child_keeps_the_calls_that_write_a_runs_files():
+    from host.served.realrecord import RunFiles
 
-    assert Walks.uncancellable == {"save_run", "reindex"}
+    assert RunFiles.uncancellable == {"make", "reindex"}
 
 
 def test_a_closed_gate_holds_a_call_between_samples(worker):

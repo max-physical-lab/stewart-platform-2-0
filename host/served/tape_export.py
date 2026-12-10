@@ -19,6 +19,7 @@ import argparse
 import hashlib
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 from hwc import run as hwcrun
@@ -32,6 +33,9 @@ from host.tapes import imutape, tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
 from hw.drop import judge_table
+
+if TYPE_CHECKING:
+    from host.tapes.runlog import RunLog
 
 FPS = 200  # a sample every 5 ms
 KINDS = ("legs-run", "script", "session")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)
@@ -257,14 +261,13 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     return doc
 
 
-def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
-    """A script tape's document: script_document of the tape's RunLog, with the meta its recording made (tape.run_meta: the header's
-    `meta`, or the run keys of a tape written before it), the provenance keys from the header, `ended` and `loop` from the end line, and
-    the tape's identity. The sent samples are the tape's sent events when the run had a sender (the end line's `sent_samples` is null
-    otherwise), so an empty sender is still a mismatch, as it was before the tape."""
-    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
-
+def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, label: str) -> dict:
+    """A script tape's document: script_document of the tape's RunLog `run` (RunLog.read_tape: the same pass as `rec`, so the tape is read once),
+    with the meta its recording made (tape.run_meta: the header's `meta`, or the run keys of a tape written before it), the provenance keys
+    from the header, `ended` and `loop` from the end line, and the tape's identity. The sent samples are the tape's sent events when the run
+    had a sender (the end line's `sent_samples` is null otherwise), so an empty sender is still a mismatch, as it was before the tape."""
     h, end = rec.header, rec.end or {}
+    t0 = float(run.tick_t[0])  # (the tape's first tick: the document's t starts there)
     prov = {k: h[k] for k in tape.PROVENANCE_KEYS if k in h}
     rate = {} if h.get("hz") is None else {"rate": h["hz"]}  # (no sender, no rate: the key is absent, not null)
     meta = {**prov, **rate, **run_meta(h), "ended": end.get("ended"), "tape": _tape_meta(rec, path)}
@@ -272,34 +275,40 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
         meta["loop"] = end["loop"]
     logged = [e for e in rec.events if e.get("type") == "log"]
     if end.get("log_events") is not None:  # a session recording: its event log's lines, in the document's time (s from the first tick)
-        t0 = rec.ticks[0]["t"]
         meta["events"] = [{"t": round(e["t"] - t0, 5), "kind": e["what"], **e["fields"]} for e in logged]
         meta["events_dropped"] = end.get("log_events_dropped", 0)
     sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
-    doc = script_document(rig, RunLog.from_tape(path), end.get("trim"), name, label, meta, sent)
-    doc["meta"].update(imu_streams(rec, rec.ticks[0]["t"], doc["t"][-1]))  # (the document's t starts at the first tick)
+    doc = script_document(rig, run, end.get("trim"), name, label, meta, sent)
+    doc["meta"].update(imu_streams(rec, t0, doc["t"][-1]))  # (the document's t starts at the first tick)
     return doc
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
-    """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}."""
+    """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, problems}. The tape is read once
+    (a script's by RunLog.read_tape, without its camera frames: the document has none). `problems` is always [] here: write_doc refuses a
+    document hwc.run/1 does not accept (ConfigError), and nothing is written then."""
+    from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     p = Path(path)
-    rec = tape.read(str(p))
-    kind = rec.header.get("run_kind") or "legs-run"  # (a tape/0 file has no run_kind: a legs run)
+    header = tape.header_of(str(p))
+    kind = header.get("run_kind") or "legs-run"  # (a tape/0 file has no run_kind: a legs run)
     if kind not in KINDS:
         raise ValueError(f"run_kind {kind!r}: one of {list(KINDS)}")
-    stem = name or str(rec.header.get("name") or p.name.removesuffix(".gz").removesuffix(".jsonl").removesuffix(".tape"))
+    stem = name or str(header.get("name") or p.name.removesuffix(".gz").removesuffix(".jsonl").removesuffix(".tape"))
     rig = rig_of()
-    label = rec.header.get("label")
+    label = header.get("label")
     label = f"tape {p.name}" if label is None else str(label)  # (an empty label stays empty)
-    doc = legs_doc(rec, p, rig, stem, label) if kind == "legs-run" else script_doc(rec, p, rig, stem, label)
+    if kind == "legs-run":
+        rec = tape.read(str(p))
+        doc = legs_doc(rec, p, rig, stem, label)
+    else:
+        run, rec = RunLog.read_tape(p, frames=False)
+        doc = script_doc(rec, run, p, rig, stem, label)
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
-    problems = hwcrun.check(doc, robotjson.robot_of(rig))
     written = write_doc(out, doc, rig)
     runbundle.write_manifest(p, written, doc, rec.end)
-    return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": [str(x) for x in problems]}
+    return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "problems": []}
 
 
 def main(argv=None) -> int:

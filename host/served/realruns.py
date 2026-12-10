@@ -1,6 +1,6 @@
 """The `runs` verb: the recorded runs' catalogue on the served machine (`{type: runs, action: list|delete}`). `list` is told to the asking page
 (`{type: runs, to, runs, routines}`: the routines' catalogue rides with it, host/served/routinebook.py); `delete` moves a bundle to the trash (host/served/runbundle.py: nothing is unlinked), has the replay page's list made again in
-the certify worker (hwc parses every document of the folder: not on this thread) and tells every page the new catalogue. A run being recorded or written
+the run-files child (hwc parses every document of the folder: not on this thread) and tells every page the new catalogue. A run being recorded or written
 is refused."""
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ def verb(live, page, msg: dict) -> None:
 
 
 def delete(live, name) -> None:
-    from ..safety import certify  # lazy: registers an atexit hook on import
+    from . import realrecord  # lazy: the run-files child's worker
 
     if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name):
         raise ValueError(f"runs delete: name {name!r}: a recording's name (letters, digits, '_', '.', '-')")
@@ -36,7 +36,7 @@ def delete(live, name) -> None:
             live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(err).__name__}: {err})"})
 
     try:
-        certify.planner(live.session.ready()[0].signature).call("reindex", str(paths.runs_dir())).add_done_callback(told)
+        realrecord.runfiles_worker().call("reindex", str(paths.runs_dir())).add_done_callback(told)
     except Exception as e:  # noqa: BLE001 told with the run's name; the files have moved
         live._out({**routinebook.message(), "deleted": name})
         live._out({"type": "error", "message": f"runs delete {name}: the replay page's list could not be made again ({type(e).__name__}: {e})"})
