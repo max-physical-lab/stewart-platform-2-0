@@ -3,7 +3,9 @@
 camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
-detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. Recordings: <board_dir>/<name>/.
+detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
+consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491).
+Recordings: <board_dir>/<name>/.
 """
 
 from __future__ import annotations
@@ -41,6 +43,7 @@ MAX_FPS = 15.0  # frames detected per second while recording or watched (1 other
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
+SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
 NICE = 10  # below the host
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
@@ -66,8 +69,9 @@ def gray(img: np.ndarray) -> np.ndarray:
 
 
 def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
-    """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`: every
-    grabbed frame is decoded (120 fps cost 1.3 cores on felix, 2026-11-28) and the USB hub is shared with the G474."""
+    """The first camera that gives 1280 × 960 MJPG (the DECXIN; felix's own FaceTime camera does not), asked for `fps`. Frames are
+    decoded only when wanted (Camd._want): decoding every grabbed frame cost 1.3 cores at 120 fps on felix (2026-11-28), and the USB
+    hub is shared with the G474."""
     errs = []
     for i in range(4):
         try:
@@ -94,6 +98,8 @@ class Camd:
         self.lock = threading.Lock()  # guards everything below that is written by more than one thread
         self.src = open_src(profile)
         self.frame, self.t, self.n, self.t0 = None, 0.0, 0, time.monotonic()
+        self.frame_seq, self.frame_cv = 0, threading.Condition(self.lock)  # frames decoded; snap() waits for a new one
+        self.next_due, self.snap_until = 0.0, 0.0  # monotonic: the head's next detection is due; a snap is asked until (read lock-free)
         self.rec: dict | None = None
         self.seq = 0  # the last detection's number (consumers ask for the ones after theirs)
         self.dets: deque[dict] = deque(maxlen=DET_KEEP)  # {seq, mono (the grab's arrival, host monotonic), wall, ids, px}
@@ -124,22 +130,32 @@ class Camd:
     def _start_grab(self) -> None:
         threading.Thread(target=self._grab, args=(self.src, self.gen), daemon=True, name="grab").start()
 
-    def _grab(self, src: UsbSource, gen: int) -> None:
+    def _want(self) -> bool:
+        """Is the frame in hand to be decoded? Yes when the head's next detection falls within a frame's time (the frame it will
+        use), a wake or a snap asks, or a stream tap reads every frame. Plain attribute reads only: the source calls this with its
+        lock held, and that lock must never be taken under this one (#491)."""
+        now = time.monotonic()
+        return now + self.period >= self.next_due or self.wake.is_set() or now < self.snap_until or any(t is not self.board_tap for t in self.taps)
+
+    def _grab(self, src: Source, gen: int) -> None:
         nones = 0
         try:
             while True:
-                g = src.read()
+                g = src.read(self._want)
                 if g is None:
                     nones += 1
                     if nones >= DEATH_NONES:
                         return self._die(gen, "camera stream ended")
                     continue
                 nones = 0
-                img = gray(g.image)
+                img = None if g.image is None else gray(g.image)
                 with self.lock:
                     if gen != self.gen:
                         return
-                    self.frame, self.t, self.n = img, g.t_recv, self.n + 1
+                    self.t, self.n = g.t_recv, self.n + 1
+                    if img is not None:
+                        self.frame, self.frame_seq = img, self.frame_seq + 1
+                        self.frame_cv.notify_all()
                     taps = list(self.taps)
                 for t in taps:
                     t.put(Grab(img, g.t_recv, g.t_capture, g.index))
@@ -162,11 +178,13 @@ class Camd:
             if self.wake.is_set():  # asked since the last frame: the 1 s idle wait ends, the rate's spacing holds (a consumer that
                 self.wake.clear()  # asks without pause made every frame detected, 25/s at 15 asked, 11-30: the CPU budget gone)
                 due = min(due, last + self.period)
-            if now < due:
+                self.next_due = due
+            if now < due or g.image is None:  # (not decoded: it came while nothing was due; the grab thread decodes from `due` on)
                 continue
             with self.lock:
                 busy = self.rec is not None or now < self.watched
             last, due = now, now + (self.period if busy else 1.0)
+            self.next_due = due
             try:
                 img = gray(g.image)
                 ids, px = detect(self.target, img, self.det)
@@ -326,6 +344,11 @@ class Camd:
 
     def snap(self) -> bytes:
         with self.lock:
+            if self.dead:
+                raise Unavailable(self.dead)
+            self.snap_until = time.monotonic() + SNAP_WAIT_S  # the frames that come now are decoded: the next one is the snap's
+            seq = self.frame_seq
+            self.frame_cv.wait_for(lambda: self.frame_seq != seq or self.dead, SNAP_WAIT_S)
             if self.dead:
                 raise Unavailable(self.dead)
             img = None if self.frame is None else self.frame.copy()

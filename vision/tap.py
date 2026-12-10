@@ -9,7 +9,7 @@ from __future__ import annotations
 import threading
 import time
 
-from .source import Grab, Source
+from .source import Grab, Source, Want, always
 
 
 class TapSource(Source):
@@ -29,7 +29,7 @@ class TapSource(Source):
                 self._newest, self._put = g, self._put + 1
                 self._cv.notify_all()
 
-    def read(self) -> Grab | None:
+    def read(self, want: Want = always) -> Grab | None:  # (camd decodes before a put: `want` is not asked here)
         with self._cv:
             while self._put == self._read and not self._closed:
                 self._cv.wait()

@@ -14,7 +14,7 @@ import time
 
 import numpy as np
 
-from .source import Grab, Source
+from .source import Grab, Source, Want, always
 
 DARK, LIT = 40, 200
 
@@ -67,7 +67,7 @@ class LedSource(Source):
         self.k, self.closed = 0, False
         self.info = {"source": "fake:led", "fps": fps, "size": size, "tau_true": tau}
 
-    def read(self) -> Grab | None:
+    def read(self, want: Want = always) -> Grab | None:  # (it makes every frame: `want` is not asked)
         mid = self.t0 + self.k / self.fps
         recv = mid + self.tau + float(self.rng.normal(0, self.jitter))
         while not self.closed and time.monotonic() < recv:

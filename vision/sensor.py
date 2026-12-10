@@ -35,6 +35,12 @@ NO_TRUTH = np.full(2, np.nan)  # Frame.truth: the real machine has none
 MAX_GAP = 0.06  # s: a ball last seen longer ago than this is searched for, not tracked
 
 
+def _gray(g: Grab) -> np.ndarray:
+    """The frame's gray image. The sensor reads with the default `want` of `Source.read`, so every frame arrives decoded."""
+    assert g.image is not None
+    return g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
+
+
 class VisionSensor:
     def __init__(
         self,
@@ -166,7 +172,7 @@ class VisionSensor:
                     self.n["dropped_driver"] += max(int(round(dt / float(np.median(self.period)))) - 1, 1)
         self.last_cap = t_src
         t0 = time.perf_counter()
-        gray = self.last_image = g.image if g.image.ndim == 2 else cv2.cvtColor(g.image, cv2.COLOR_BGR2GRAY)
+        gray = self.last_image = _gray(g)
         dec = self.decoys(t) if self.decoys is not None else None
         det = self.detector.detect(gray, self._prior(t), dec)
         with self.lock:

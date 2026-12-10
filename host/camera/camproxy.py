@@ -13,6 +13,7 @@ import json
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 
@@ -38,13 +39,51 @@ def streams_free() -> int:
     return _streams._value  # (the stdlib semaphore keeps its count private)
 
 
+_conn = threading.local()  # (CAMD, connection) of this thread: one keep-alive connection a thread (#491: a TCP connection per poll was ~90 a s)
+
+
+def _drop() -> None:
+    held = getattr(_conn, "held", None)
+    _conn.held = None
+    if held is not None:
+        held[1].close()
+
+
+def _connection(timeout: float) -> tuple[http.client.HTTPConnection, bool]:
+    """This thread's connection to camd (CAMD as it is now: a test or a rebuilt table moves it), and whether it was opened before."""
+    held = getattr(_conn, "held", None)
+    if held is not None and held[0] == CAMD:
+        held[1].timeout = timeout
+        if held[1].sock is not None:
+            held[1].sock.settimeout(timeout)
+        return held[1], True
+    _drop()
+    addr = urllib.parse.urlsplit(CAMD)
+    assert addr.hostname is not None  # paths.url("camd") is an http URL with a host
+    c = http.client.HTTPConnection(addr.hostname, addr.port, timeout=timeout)
+    _conn.held = (CAMD, c)
+    return c, False
+
+
 def _get(path: str, timeout: float = 3.0):
-    """(status, body bytes, content type) from camd; raises OSError when camd is not answering."""
-    try:
-        with urllib.request.urlopen(CAMD + path, timeout=timeout) as r:
-            return r.status, r.read(), r.headers.get("Content-Type", "")
-    except urllib.error.HTTPError as e:  # camd answered with an error status (its body says why)
-        return e.code, e.read(), e.headers.get("Content-Type", "")
+    """(status, body bytes, content type) from camd; raises OSError when camd is not answering (as urllib did: a camd error status
+    is an answer, not an exception). A connection camd closed while idle is replaced once; a timeout is not retried."""
+    for attempt in (0, 1):
+        c, reused = _connection(timeout)
+        try:
+            c.request("GET", path)
+            r = c.getresponse()
+            body = r.read()
+        except OSError as e:
+            _drop()
+            if reused and attempt == 0 and not isinstance(e, TimeoutError):
+                continue
+            raise
+        except http.client.HTTPException as e:  # a malformed answer: not camd's protocol
+            _drop()
+            raise OSError(f"camd {path}: {e!r}") from e
+        return r.status, body, r.getheader("Content-Type", "")
+    raise AssertionError("unreachable: the second attempt returns or raises")
 
 
 def health() -> dict:

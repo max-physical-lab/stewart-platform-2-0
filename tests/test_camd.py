@@ -28,7 +28,7 @@ class FakeSrc(Source):
     def __init__(self, script=(), pace: float = 0.0):
         self.script, self.pace, self.stop = list(script), pace, threading.Event()
 
-    def read(self):
+    def read(self, want=None):  # (every frame is decoded: `want` is not asked)
         if self.script:
             item = self.script.pop(0)
             if isinstance(item, Exception):
@@ -45,7 +45,7 @@ class FakeSrc(Source):
 class LiveSrc(FakeSrc):
     """A camera at 50 fps: each frame's arrival is stamped when it is read (FakeSrc's frames carry their construction time)."""
 
-    def read(self):
+    def read(self, want=None):
         if self.stop.wait(0.02):
             return None
         return Grab(np.zeros((960, 1280), np.uint8), time.monotonic(), None, 0)

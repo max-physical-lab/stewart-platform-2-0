@@ -94,7 +94,7 @@ class ListSource(Source):
     def __init__(self, grabs):
         self.grabs, self.info = list(grabs), {}
 
-    def read(self):
+    def read(self, want=None):
         return self.grabs.pop(0) if self.grabs else None
 
 
@@ -111,7 +111,7 @@ def test_a_frame_without_a_ball_is_a_frame_without_a_pixel(cam):
 
 def test_a_dead_camera_is_an_error_not_a_ball_never_seen(cam):
     class Dying(Source):
-        def read(self):
+        def read(self, want=None):
             raise OSError("USB device unplugged")
 
     s = VisionSensor(Dying(), cam)
@@ -136,7 +136,7 @@ class Stepper(Source):
     def now(self):
         return self.s
 
-    def read(self):
+    def read(self, want=None):
         self.s += 1 / 120
         self.k += 1
         return Grab(blank(), self.s, self.s - 0.010, self.k - 1)

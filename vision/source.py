@@ -30,9 +30,16 @@ class CameraError(RuntimeError):
     pass
 
 
+Want = Callable[[], bool]  # asked once a frame is in hand: True means its image is decoded (see `Source.read`)
+
+
+def always() -> bool:
+    return True
+
+
 @dataclass
 class Grab:
-    image: np.ndarray  # (h, w) gray or (h, w, 3) BGR, uint8
+    image: np.ndarray | None  # (h, w) gray or (h, w, 3) BGR, uint8; None: not decoded (the `want` of `read` said no)
     t_recv: float  # source clock, s: the driver handed the buffer over
     t_capture: float | None  # source clock, s: the driver's capture stamp mapped onto it; None: the driver gave none
     index: int  # frames since open (a gap in the driver's own counter is a dropped frame)
@@ -58,8 +65,9 @@ class Source:
     def now(self) -> float:
         return time.monotonic()
 
-    def read(self) -> Grab | None:
-        """The next frame, blocking; None: the source is closed or ended."""
+    def read(self, want: Want = always) -> Grab | None:
+        """The next frame, blocking; None: the source is closed or ended. `want()` is asked once the frame is in hand: when it says no
+        the frame is not decoded (`image` None), so a consumer that needs only some frames pays only for those (#491)."""
         raise NotImplementedError
 
     def close(self) -> None:
@@ -128,17 +136,21 @@ class UsbSource(Source):
     def now(self) -> float:
         return self.clock()
 
-    def read(self) -> Grab | None:
+    def read(self, want: Want = always) -> Grab | None:
         """The next frame, blocking; None: closed. A camera that stops delivering (unplugged, the driver gave up: `MAX_BAD`
-        grabs or decodes in a row fail) is a `CameraError`, which `VisionSensor.update` raises: not a ball never seen."""
+        grabs or decodes in a row fail) is a `CameraError`, which `VisionSensor.update` raises: not a ball never seen. The JPEG
+        decode (`retrieve`, 2–4 ms at 1280×960) runs only when `want()` says so; `want` is asked with the source lock held, so it
+        reads state and nothing that takes that lock."""
         while True:
             with self.lock:  # close() waits for a read in flight: releasing the device under it is a segfault
                 if self.closed:
                     return None
-                img = self.cap.retrieve()[1] if self.cap.grab() else None  # (the JPEG's decode, ~2–4 ms, is part of the way to the host)
+                ok = self.cap.grab()
+                wanted = ok and want()
+                img = self.cap.retrieve()[1] if wanted else None
                 t = self.clock()
                 ms = self.cap.get(cv2.CAP_PROP_POS_MSEC)
-            if img is not None:
+            if ok and (not wanted or img is not None):
                 break
             self.bad += 1
             if self.bad >= MAX_BAD and not self.closed:
@@ -196,15 +208,17 @@ class VideoSource(Source):
     def now(self) -> float:
         return self.clock()
 
-    def read(self) -> Grab | None:
+    def read(self, want: Want = always) -> Grab | None:
         with self.lock:
             if self.closed:
                 return None
-            ok, img = self.cap.read()
+            ok = self.cap.grab()
             if not ok and self.loop:
                 self.cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
-                ok, img = self.cap.read()
-        if not ok or img is None:
+                ok = self.cap.grab()
+            wanted = ok and want()
+            img = self.cap.retrieve()[1] if wanted else None
+        if not ok or (wanted and img is None):
             return None
         if self.t0 is None:
             self.t0 = self.clock()

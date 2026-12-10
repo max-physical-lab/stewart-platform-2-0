@@ -24,6 +24,7 @@ POST_PATHS = ("/record", "/stop", "/profile")
 STREAM_MAX = 3  # concurrent /stream clients (§6.5): a fourth gets 503
 STREAM_FPS = 5.0  # the most a stream client gets a second (§6.5); a request above it is capped
 STREAM_W, STREAM_H, STREAM_Q = 640, 480, 70  # the frame size and JPEG quality (§6.5)
+KEEPALIVE_IDLE_S = 30.0  # s: an idle keep-alive connection is closed, and its thread with it (#491: the hub polls on one connection)
 
 
 def _num(q: dict, key: str, default: float) -> float:
@@ -60,14 +61,22 @@ def refusal(host: str | None, origin: str | None) -> str | None:
 
 
 class _Base(BaseHTTPRequestHandler):
-    """Every request passes the host rule in parse_request, before any do_GET/do_POST (a 403 names the refusal)."""
+    """Every request passes the host rule in parse_request, before any do_GET/do_POST (a 403 names the refusal). Connections are kept
+    alive (HTTP/1.1): every answer carries its Content-Length (_send), and a stream or a refusal ends its connection."""
+
+    protocol_version = "HTTP/1.1"
+    timeout = KEEPALIVE_IDLE_S
 
     def parse_request(self) -> bool:
         if not super().parse_request():
             return False
         if why := refusal(self.headers.get("Host"), self.headers.get("Origin")):
+            self.close_connection = True  # (a refused request's body, if any, is not read: the connection does not go on)
             self._send(403, {"ok": False, "msg": why})
             return False
+        body = self.headers.get("Content-Length", "")
+        if body.isdigit() and int(body):  # no handler reads a request's body: read it, or the next request on this connection is wrong
+            self.rfile.read(int(body))
         return True
 
     def _send(self, code: int, body, ctype: str = "application/json") -> None:
@@ -79,18 +88,20 @@ class _Base(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-def _frames(wfile, camd: Camd, fps: float) -> None:
-    """multipart/x-mixed-replace frames of the newest image to `wfile`, at most `fps` a second, until the camera ends or the client goes
-    (the write raises): one tap for this client only, untapped however it ends."""
+def _frames(handler: BaseHTTPRequestHandler, camd: Camd, fps: float) -> None:
+    """multipart/x-mixed-replace frames of the newest image to the handler's wfile, at most `fps` a second, until the camera ends or
+    the client goes (the write raises): one tap for this client only, untapped however it ends. A stream has no length: it ends its
+    connection (HTTP/1.1 keep-alive is for the answers that have one)."""
+    handler.close_connection = True
     tap = camd.tap()
     try:
         due = 0.0
         while (g := tap.read()) is not None:
-            if time.monotonic() < due:
+            if time.monotonic() < due or g.image is None:  # (not decoded: it came before this client's tap; the next one is)
                 continue
             due = time.monotonic() + 1.0 / fps
             body = _jpeg(g.image)
-            wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n")
+            handler.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n" % len(body) + body + b"\r\n")
     finally:
         camd.untap(tap)
 
@@ -153,7 +164,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                 self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
-                _frames(self.wfile, camd, min(fps, STREAM_FPS))
+                _frames(self, camd, min(fps, STREAM_FPS))
             except (BrokenPipeError, ConnectionResetError):
                 pass
             finally:

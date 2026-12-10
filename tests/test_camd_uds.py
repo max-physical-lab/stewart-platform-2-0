@@ -24,7 +24,7 @@ class Endless(FakeSrc):
         super().__init__()
         self.i = 0
 
-    def read(self):
+    def read(self, want=None):
         if self.stop.is_set():
             return None
         time.sleep(0.01)
