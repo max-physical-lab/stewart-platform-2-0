@@ -182,23 +182,40 @@ def _grow1(A, n):
 
 
 @njit()
+def _slot(PC, NV, PJ, FREE, nfree, top):
+    """A piece's slot: the most recently freed one, else a new one (PC and its columns double when every slot is in use). Returns the slot and
+    the arrays, the free count and the number of slots ever used."""
+    if nfree > 0:
+        return FREE[nfree - 1], PC, NV, PJ, FREE, nfree - 1, top
+    if top == len(PC):
+        PC, NV, PJ, FREE = _grow3(PC, top + 1), _grow1(NV, top + 1), _grow1(PJ, top + 1), _grow1(FREE, top + 1)
+    return top, PC, NV, PJ, FREE, nfree, top + 1
+
+
+@njit()
 def refine(F0, FJ, G, res, budget, fade, coarse):
     """Facets F0 (n×3×3) of jobs FJ -> (facets m×3×3, their jobs): at most
-    budget in all, unless the parts' own kept facets are more."""
-    PC, NV, PJ = np.empty((4 * len(F0) + 64, 4, 3)), np.empty(4 * len(F0) + 64, np.int64), np.empty(4 * len(F0) + 64, np.int64)
+    budget in all, unless the parts' own kept facets are more. A piece's slot is
+    freed when it is split, output or dropped, and the next piece takes it: PC
+    holds the live pieces, not every piece made (the order of work is unchanged)."""
+    n = len(F0) + 64
+    PC, NV, PJ, FREE = np.empty((n, 4, 3)), np.empty(n, np.int64), np.empty(n, np.int64), np.empty(n, np.int64)
     OUT, OJ = np.empty((1024, 3, 3)), np.empty(1024, np.int64)
     T, S, m, w, out = np.empty((3, 3)), np.empty((8, 3)), np.empty(3), np.empty(3), np.empty((2, 3))
+    CH, CNV = np.empty((4, 4, 3)), np.empty(4, np.int64)  # a split's pieces, before they take slots
     stack = np.empty(256, np.int64)
     heap = [(0.0, 0, 0)]
     heap.pop()
-    final, pending, tie, count, nout = 0, 0, 0, 0, 0
+    final, pending, tie, nout, top, nfree = 0, 0, 0, 0, 0, 0
     for i in range(len(F0)):
-        PC[count, :3], NV[count], PJ[count] = F0[i], 3, FJ[i]
-        kept, e = _look(G, PC, NV, count, FJ[i], T, fade, coarse, m, w, stack, out)
+        s, PC, NV, PJ, FREE, nfree, top = _slot(PC, NV, PJ, FREE, nfree, top)
+        PC[s, :3], NV[s], PJ[s] = F0[i], 3, FJ[i]
+        kept, e = _look(G, PC, NV, s, FJ[i], T, fade, coarse, m, w, stack, out)
         if kept:
-            heapq.heappush(heap, (-e, tie, count))
+            heapq.heappush(heap, (-e, tie, s))
             pending, tie = pending + 1, tie + 1
-        count += 1
+        else:
+            FREE[nfree], nfree = s, nfree + 1
     while heap:
         neg, _, idx = heapq.heappop(heap)
         edge, nv, j = -neg, NV[idx], PJ[idx]
@@ -211,18 +228,20 @@ def refine(F0, FJ, G, res, budget, fade, coarse):
                     OUT[nout, r] = PC[idx, _S3[s][r]]
                 OJ[nout], nout = j, nout + 1
             final += nv - 2
+            FREE[nfree], nfree = idx, nfree + 1
             continue
         S[:4] = PC[idx]
-        if count + 4 > len(PC):
-            PC, NV, PJ = _grow3(PC, count + 4), _grow1(NV, count + 4), _grow1(PJ, count + 4)
-        k = _split(S, nv, edge, PC, NV, count)
-        for c in range(count, count + k):
-            PJ[c] = j
-            kept, e = _look(G, PC, NV, c, j, T, fade, coarse, m, w, stack, out)
+        FREE[nfree], nfree = idx, nfree + 1  # its piece is in S now
+        k = _split(S, nv, edge, CH, CNV, 0)
+        for c in range(k):
+            s, PC, NV, PJ, FREE, nfree, top = _slot(PC, NV, PJ, FREE, nfree, top)
+            PC[s], NV[s], PJ[s] = CH[c], CNV[c], j
+            kept, e = _look(G, PC, NV, s, j, T, fade, coarse, m, w, stack, out)
             if kept:
-                heapq.heappush(heap, (-e, tie, c))
-                pending, tie = pending + NV[c] - 2, tie + 1
-        count += k
+                heapq.heappush(heap, (-e, tie, s))
+                pending, tie = pending + NV[s] - 2, tie + 1
+            else:
+                FREE[nfree], nfree = s, nfree + 1
     return OUT[:nout], OJ[:nout]
 
 

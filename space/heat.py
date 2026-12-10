@@ -20,6 +20,8 @@ import time
 
 import numpy as np
 
+from source.arrays import shared
+
 from . import nbnear, nbrefine
 from .terms import CLEAR
 
@@ -39,15 +41,15 @@ def _b64(a) -> str:
     return "".join(base64.b64encode(np.ascontiguousarray(a[i : i + B64_ROWS], np.float32).tobytes()).decode() for i in range(0, len(a), B64_ROWS))
 
 
-def geometry(jobs: list, surfaces: list) -> tuple:
-    """jobs [(partners [(surface index, R, t: the job's frame -> the
+def geometry(jobs: list, packed: tuple) -> tuple:
+    """jobs [(partners [(part index, R, t: the job's frame -> the
     partner's, zone dict or None)], R, t: the job's frame -> world)],
-    surfaces [nbnear.surface] -> the kernels' G (space/nbrefine.py)."""
+    packed: Heat.packed() (nbnear.pack's nine arrays over the collider's parts) -> the kernels' G (space/nbrefine.py)."""
     rows = [q for partners, _, _ in jobs for q in partners]
     f = lambda x, *shape: np.ascontiguousarray(np.asarray(x, float).reshape(-1, *shape))
     z = lambda k, none: [q[3][k] if q[3] else none for q in rows]
     return (
-        *nbnear.pack(surfaces),
+        *packed,
         np.array([q[0] for q in rows], np.int64),
         f([q[1] for q in rows], 3, 3),
         f([q[2] for q in rows], 3),
@@ -85,12 +87,19 @@ class Heat:
     def __init__(self, inspector):
         self.ins, self.C = inspector, inspector.C
         self.by_name = {p["name"]: n for n, p in enumerate(self.C.parts)}
-        self._surface = {}
+        self._packed: tuple | None = None
 
-    def surface(self, n: int) -> tuple:
-        if n not in self._surface:
-            self._surface[n] = nbnear.surface(self.C.parts[n]["V"], self.C.parts[n]["F"])
-        return self._surface[n]
+    def packed(self) -> tuple:
+        """The parts' surfaces, nbnear.pack's nine arrays over all the collider's parts in their order (a partner is its index there).
+        The trees are the collider's own: `C.T` is nbtree.pack of the same meshes the surfaces are built from (space/bvh.py, read-only
+        mapped). The pseudo-normals are one read-only set per machine and meshes (source/arrays.py), built at the first partner.
+        No surface is built or packed privately per heat (measured 12-11: the private copies were 29 MB kept and 21 MB packed a clash)."""
+        if self._packed is None:
+            meshes = [(p["V"], p["F"]) for p in self.C.parts]
+            normals = lambda: (np.concatenate([nbnear.surface(V, F)[1] for V, F in meshes]),)
+            (NT,) = shared("heat-normals", __file__, [a for V, F in meshes for a in (V, F)], normals)
+            self._packed = (*self.C.T, NT)
+        return self._packed
 
     def field(self, pose) -> dict:
         t0 = time.perf_counter()
@@ -105,11 +114,9 @@ class Heat:
                 if x in self.by_name and y in self.by_name:
                     partners.setdefault(self.by_name[x], []).append((self.by_name[y], c.get("zone")))
         xs = list(partners)
-        ys = sorted({y for x in xs for y, _ in partners[x]})
-        slot = {y: i for i, y in enumerate(ys)}
         parts, n = [], 0
         if xs:
-            G = geometry([([(slot[y], *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs], [self.surface(y) for y in ys])
+            G = geometry([([(y, *_rel(R, t, x, y), z) for y, z in partners[x]], R[x], t[x]) for x in xs], self.packed())
             kept = facets([self.C.parts[x]["V"][self.C.parts[x]["F"]] for x in xs], G)
             for j, (x, f) in enumerate(zip(xs, kept, strict=True)):
                 if len(f):

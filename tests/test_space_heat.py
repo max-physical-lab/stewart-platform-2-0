@@ -6,7 +6,7 @@ import pytest
 
 from space import nbrefine
 from space.heat import COARSE, FADE, FAR, facets, geometry, signed
-from space.nbnear import surface
+from space.nbnear import pack, surface
 
 V = lambda *x: np.array([*x, 0][:3] if len(x) == 2 else x, float)
 I, O = np.eye(3), np.zeros(3)
@@ -37,7 +37,7 @@ def wedge():
 
 def one(mesh, zone=None, jobs=1):
     """G: each of `jobs` parts (world frame) against the mesh."""
-    return geometry([([(0, I, O, zone)], I, O)] * jobs, [surface(*mesh)])
+    return geometry([([(0, I, O, zone)], I, O)] * jobs, pack([surface(*mesh)]))
 
 
 FLOOR = box((-10, -10, -1.5), (110, 110, -0.5))  # every point of z = 0 over [0, 100]² within 0.5 mm: all kept

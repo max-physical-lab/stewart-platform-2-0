@@ -9,7 +9,8 @@ pages render), so the browser runs no collider.
   POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
 
 One Inspector (its collider's meshes) serves every page, its
-questions one at a time in a worker process (host/base/worker.py). The process
+questions one at a time in a worker process (host/base/worker.py; its side is
+host/tools/inspectchild.py, which imports nothing of this server). The process
 is for the heat field: space/heat.py holds the GIL ~16 ms a call (beside the live
 tick on a thread of the server its p99.9 went from 0.2 to 16 ms, measured on oscar
 12-10; a report alone stays at 0.7 ms). The event loop never waits on a query either.
@@ -27,90 +28,27 @@ from __future__ import annotations
 
 import asyncio
 import json
-import threading
 import traceback
 from collections.abc import Callable
-from typing import TYPE_CHECKING
 
 from aiohttp import web
-from host.base.poseio import body_pose, number
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 from host.base.worker import Worker, idle_after  # (host.base is a leaf: the worker's process is started on the first question, not at this import)
 
 START_S = 5.0  # s: the first question's latency on a cold child (spawn, imports, the collider's meshes, the first report): 4.85 s measured (oscar, 12-07)
 IDLE_S = idle_after(START_S)  # s: a child is kept this long after its last question (host/base/worker.py idle_after)
-
-if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
-    from space.heat import Heat
-    from space.report import Inspector
+CHILD = "host.tools.inspectchild:Served"  # the child's factory: its state answers the questions (Answers)
 
 
 class Failed(RuntimeError):
     """The host's failure, said in the worker (its traceback in the server's log): 500."""
 
 
-class Answers:
-    def __init__(self):
-        self._inspector: Inspector | None = None
-        self._heat: Heat | None = None
-        self._built: tuple | None = None
-        self._lock = threading.Lock()
-
-    def _get(self) -> tuple[Inspector, Heat]:
-        from space.scene import read_scene, stamp  # the meshes load on the first question
-
-        now = stamp()
-        if self._inspector is None or self._heat is None or now != self._built:
-            from space.heat import Heat  # lazy: defers numba
-            from space.report import Inspector  # lazy: defers coal/numba
-
-            self._inspector = Inspector(read_scene())  # read anew: the process's cache may hold the old
-            self._heat, self._built = Heat(self._inspector), now
-        return self._inspector, self._heat
-
-    def ask(self, what: str, body: dict):
-        pose = body_pose(body) if what in ("report", "heat") else None  # refused before an Inspector is built
-        q = number(body.get("qDeg"), "qDeg") if what == "joint" else None
-        with self._lock:
-            ins, heat = self._get()
-            if what == "inspect":
-                return ins.hello()
-            if what == "report":
-                return ins.report(pose)
-            if what == "joint":
-                leg, joint = body.get("leg"), body.get("joint")
-                if isinstance(leg, bool) or not isinstance(leg, int) or not 0 <= leg < len(ins.rig["legs"]):
-                    raise Refused(f"leg {leg!r}: an integer 0..{len(ins.rig['legs']) - 1}")
-                if not isinstance(joint, str) or joint not in ins.rig["chain"]:
-                    raise Refused(f"joint {joint!r}: one of {ins.rig['chain']}")
-                assert q is not None  # number above
-                return ins.joint(leg, joint, q)
-            if what == "heat":
-                return heat.field(pose)
-            raise Refused(f"no question {what}")
-
-
-class Served:
-    """The worker's state: the Answers, in their own process."""
-
-    def __init__(self):
-        self.answers = Answers()
-
-    def ask(self, call, what: str, body: dict) -> dict:
-        try:
-            return {"ok": self.answers.ask(what, body)}
-        except Refused as e:
-            return {"refused": str(e)}
-        except Exception as e:  # noqa: BLE001 the host's: said to the page, traced in the log
-            traceback.print_exc()
-            return {"failed": f"{type(e).__name__}: {e}"}
-
-
 class Remote:
     """The server's side: questions to the Answers' worker (a lazy one: its process starts at the first)."""
 
     def __init__(self):
-        self.worker = Worker("host.tools.inspect:Served", idle=IDLE_S)
+        self.worker = Worker(CHILD, idle=IDLE_S)
 
     def ask(self, what: str, body: dict):
         out = self.worker.call("ask", what, body).result()
