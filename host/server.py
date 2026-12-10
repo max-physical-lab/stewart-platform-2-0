@@ -152,7 +152,7 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
 }
 # a mount that serves a folder (its files are not table rows: the rows name the prefix's routes, host/tools/routetable.py)
 STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
-    "runs": lambda c: c.app.router.add_static("/runs/", c.runs)  # /runs/: the recorded runs' folder
+    "runs": lambda c: c.app.router.add_get("/runs/{name:.+}", gzipped.handler(c.runs, keep=2))  # /runs/: the recorded runs' folder, gzipped (a 21 MB run is 7 MB); two kept compressed
 }
 
 
@@ -192,7 +192,7 @@ def make_app(
             _register(app, routetable.rows(machine.kind, name), MOUNTS[name](ctx))
     app.router.add_get("/", index)
     app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
-    app.router.add_static("/", WEB)
+    app.router.add_get("/{name:.+}", gzipped.handler(WEB, min_size=1024, keep=16))  # the page's JS/CSS/vendor, gzipped (three: 2.3 MB → 0.47 MB)
     return app
 
 
