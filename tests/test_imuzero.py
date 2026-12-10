@@ -1,10 +1,9 @@
 """host/cal/imuzero.py: the encoders' zero error and the base's level from the plate IMU alone, at rest (synthetic: a hidden z and level,
-the stored IMU calibration's values, the CAD kinematics). The recovery is read at the calibration's own test poses (host/cal/calibrate.py
-TESTS' kind: the plate's pose the host would command, FK(IK(sp) + z) against the truth's), not only in z."""
+an IMU map with a cross-axis term the stored diagonal form lacks, the CAD kinematics). The recovery is read at the calibration's own test
+poses (host/cal/calibrate.py TESTS' kind: the plate's pose the host would command, FK(IK(sp) + z) against the truth's), not only in z."""
 
 import numpy as np
 import pytest
-from scipy.spatial.transform import Rotation
 
 from core.rot import rotvec
 from host.cal import imuzero as IZ
@@ -14,6 +13,8 @@ from tests.built import fresh_rig
 A = rotvec(np.radians([1.0, -1.5, 0.8])) @ np.array([[-0.03, -0.49, 0.87], [0.01, -0.87, -0.49], [0.999, -0.006, 0.034]])
 K = np.array([1.002, 0.989, 1.019])
 BA = np.array([0.031, 0.0, 0.146])  # g: the stored accelerometer's bias (host/cal/imucal.py)
+CROSS = np.array([[0.0, 3e-3, 0.0], [-2e-3, 0.0, 0.0], [0.0, 0.0, 0.0]])  # g per unit: cross-axis terms the stored diagonal form lacks
+M_TRUE = np.diag(K) @ A.T + CROSS
 Z_TRUE = np.radians([0.6, -0.4, 0.8, -1.1, 0.5, -0.3])  # rad: a hidden zero error of about 1° a crank
 LEVEL_TRUE = np.radians([0.17, -0.85])
 TOL_Z_DEG = 0.2  # the recovery bound the z of a 0.3 mg IMU must meet
@@ -21,7 +22,7 @@ COARSE_POSE_MM = 1.0
 
 
 def cal() -> IZ.IMUCal:
-    return IZ.IMUCal(A, K, BA)
+    return IZ.IMUCal(M_TRUE, BA)
 
 
 def poses(ik: CrankIK, n: int = 24, seed: int = 3) -> list[np.ndarray]:
@@ -97,17 +98,18 @@ def test_broken_fk_fails_the_recovery(ik):
     assert np.degrees(np.sqrt(((sol.z - Z_TRUE) ** 2).mean())) > TOL_Z_DEG
 
 
-def test_fit_imu_recovers_the_mount_and_bias_with_z_held(ik):
-    """The other use: with z known (the camera's), the IMU's mount, gain, bias and level refit from the same stills."""
+def test_fit_imu_recovers_the_general_map_and_bias_with_z_held(ik):
+    """The other use: with z known (the camera's), the general map M, the bias and the level refit from the same stills. The start is the
+    stored diagonal form (no cross-axis terms), so the cross terms must come from the data. The vertical axis sees gain and bias nearly as
+    one parameter (host/sense/imu.py), so their bound is the same 1e-3 but the fit needs the tilted stills to separate them."""
     sps = poses(ik)
     st = stills(ik, sps, Z_TRUE, LEVEL_TRUE, 0.0)
-    near = IZ.IMUCal(A @ rotvec(np.radians([0.5, -0.4, 0.3])), K * 1.005, BA + 0.005)  # the stored calibration starts near the truth
-    c, lev, cov = IZ.fit_imu(ik, near, st, Z_TRUE, sd_g=1e-4, level0=(0.0, 0.0))
+    start = IZ.IMUCal(np.diag(K) @ A.T, BA + 0.005)  # the stored diagonal, a little off in bias
+    c, lev, cov = IZ.fit_imu(ik, start, st, Z_TRUE, sd_g=1e-4)
     assert np.degrees(np.abs(lev - LEVEL_TRUE)).max() < 1e-2
-    assert np.degrees(Rotation.from_matrix(c.A.T @ A).magnitude()) < 1e-2
-    # the vertical axis sees gain and bias nearly as one parameter (host/sense/imu.py): their bound is wider than the mount's
-    assert np.abs(c.k - K).max() < 1e-3 and np.abs(c.ba - BA).max() < 1e-3
-    assert cov.shape == (11, 11)
+    assert np.abs(c.M - M_TRUE).max() < 1e-3
+    assert np.abs(c.ba - BA).max() < 1e-3
+    assert cov.shape == (14, 14)
 
 
 def test_no_stills_refused(ik):

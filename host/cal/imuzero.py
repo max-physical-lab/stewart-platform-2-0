@@ -2,14 +2,15 @@
 
 A still is a hold at rest: its encoders read q, the crank sits at q + z (host/cal/homing.py: the encoder zero error), so the plate
 stands at FK(q + z) (kin/crank.py CrankIK, the one FK). The plate IMU reads its specific force in its own frame,
-f = k ⊙ (Aᵀ Rᵀ v) + b, with v = rotvec([lx, ly, 0]) e_z the true vertical in the base's frame and R the plate's attitude
-(host/cal/imucal.py: A, k, b are the stored calibration and stay fixed here). Gravity sees roll and pitch only, so the six zeros
-are seen through the tilt they make at each still, and the level is the base's tilt against gravity: the same two numbers a
-still gives, which is why the solve takes several stills at different poses (docs/bringup.md §2, §4.2).
+f = M u + b, with u = Rᵀ v the true vertical in the plate's frame (v = rotvec([lx, ly, 0]) e_z the base's tilt, R the plate's attitude),
+M a 3×3 map and b the bias. The stored calibration of host/cal/imucal.py, k ⊙ (Aᵀ u) + b, is the diagonal case M = diag(k) Aᵀ.
+Gravity sees roll and pitch only, so the six zeros are seen through the tilt they make at each still, and the level is the base's tilt
+against gravity: the same two numbers a still gives, which is why the solve takes several stills at different poses
+(docs/bringup.md §2, §4.2).
 
-Gauss–Newton on θ = (z, level) with a Gaussian prior on each (z: the prior of host/cal/homing.py; level: 2°, as
-host/sense/imu.py SD), the same shape as Homing.solve. `fit_imu` is the other use: with z held (the camera's truth), refit the
-IMU's own mount, gains, bias and level (11 values) from the same stills.
+Gauss–Newton on θ = (z, level) with a Gaussian prior on each (z: the prior of host/cal/homing.py; level: 2°, as host/sense/imu.py SD),
+the same shape as Homing.solve. `fit_imu` is the other use: with z held (the camera's truth), refit the IMU's general map M (9), bias (3)
+and level (2) from the same stills, least squares under priors centred on the stored calibration.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
+from scipy.optimize import least_squares
 
 from core.rot import rotvec
 from host.cal.homing import central_jacobian
@@ -24,7 +26,7 @@ from kin.crank import ZERO, pose_rotation
 
 PRIOR_Z = 0.03  # rad per crank: the same reach as host/cal/homing.py PRIOR (the fixture's and magnet's, 1.7°)
 PRIOR_LEVEL = float(np.radians(2.0))  # rad: host/sense/imu.py SD["level"]
-PRIOR_MOUNT, PRIOR_BIAS, PRIOR_SCALE = float(np.radians(3.0)), 0.05, 0.15  # rad, g, gain: host/sense/imu.py SD
+PRIOR_M, PRIOR_BIAS = 0.15, 0.05  # each entry of M (host/sense/imu.py SD["scale"]) and the bias (g, SD["bias"])
 H = 1e-5  # rad: finite-difference step (the model's own precision is ~1e-9 with the Newton tolerance of CrankIK.forward)
 EZ = np.array([0.0, 0.0, 1.0])
 
@@ -38,17 +40,16 @@ class Still:
 
 
 class IMUCal:
-    """The IMU's fixed calibration: `A` (3×3 sensor axes in the plate's frame, columns), gains `k` (3), biases `ba` (3, g).
-    Built from host/cal/imucal.Cal (its `A`, `ka`, `ba`) or directly from numbers."""
+    """The IMU's fixed calibration: the map `M` (3×3, g per unit of the plate-frame vertical) and the bias `ba` (3, g). The stored form of
+    host/cal/imucal.Cal is the diagonal M = diag(k) Aᵀ (`of`); a general M also carries the cross-axis terms that form lacks."""
 
-    def __init__(self, A, k, ba):
-        self.A = np.asarray(A, float).reshape(3, 3)
-        self.k = np.asarray(k, float).reshape(3)
+    def __init__(self, M, ba):
+        self.M = np.asarray(M, float).reshape(3, 3)
         self.ba = np.asarray(ba, float).reshape(3)
 
     @classmethod
     def of(cls, cal) -> IMUCal:
-        return cls(cal.A, cal.ka, cal.ba)
+        return cls(np.diag(cal.ka) @ cal.A.T, cal.ba)
 
 
 def vertical(level) -> np.ndarray:
@@ -61,7 +62,7 @@ def predict(ik, cal: IMUCal, q, z, level, guess) -> np.ndarray:
     for CrankIK.forward (the plate's FK at z = 0 is close)."""
     pose = ik.forward(np.asarray(q, float) + np.asarray(z, float), guess)
     up = pose_rotation(*pose[3:6]).T @ vertical(level)  # the vertical in the plate's frame
-    return cal.k * (cal.A.T @ up) + cal.ba
+    return cal.M @ up + cal.ba
 
 
 @dataclass
@@ -137,36 +138,35 @@ def pose_sd(ik, sol: Solution, sp) -> np.ndarray:
     return np.sqrt(np.diag(J @ sol.cov[:6, :6] @ J.T))
 
 
-def fit_imu(ik, cal: IMUCal, stills, z, sd_g=2e-3, level0=(0.0, 0.0), iters: int = 12) -> tuple[IMUCal, np.ndarray, np.ndarray]:
-    """The IMU's own calibration refit with the zero error `z` held (the camera's truth): A = A0·rotvec(mount), k = 1 + s, ba, and the
-    level. Returns (IMUCal, level (2,), the 11×11 covariance over (mount, scale, bias, level)). Priors: host/sense/imu.py SD (mount 3°,
-    scale 0.15, bias 0.05 g, level 2°)."""
+def _unpack(p) -> tuple[IMUCal, np.ndarray]:
+    return IMUCal(p[:9], p[9:12]), p[12:14]
+
+
+def fit_imu(ik, cal: IMUCal, stills, z, sd_g=2e-3, level0=(0.0, 0.0)) -> tuple[IMUCal, np.ndarray, np.ndarray]:
+    """The IMU's own calibration refit with the zero error `z` held (the camera's truth): the 3×3 map M (9), the bias (3, g) and the level
+    (2) from the same stills, least squares under Gaussian priors centred on `cal` (M 0.15, bias 0.05 g, level 2°). Returns (IMUCal,
+    level (2,), the 14×14 covariance over (M, ba, level)). Gauss–Newton stalls at a saddle of this model; Levenberg–Marquardt does not."""
     z = np.asarray(z, float)
     guesses = _guesses(ik, stills)
     y = _stack(stills)
     w = _weights(sd_g, len(stills))
-    A0 = cal.A
-    P0 = np.diag(np.r_[np.full(3, 1 / PRIOR_MOUNT**2), np.full(3, 1 / PRIOR_SCALE**2), np.full(3, 1 / PRIOR_BIAS**2), np.full(2, 1 / PRIOR_LEVEL**2)])
-
-    def unpack(p):
-        return IMUCal(A0 @ rotvec(p[0:3]), 1.0 + p[3:6], p[6:9]), p[9:11]
+    p0 = np.r_[cal.M.ravel(), cal.ba, np.asarray(level0, float)]
+    sdp = np.r_[np.full(9, PRIOR_M), np.full(3, PRIOR_BIAS), np.full(2, PRIOR_LEVEL)]
 
     def model(p):
-        c, lev = unpack(p)
+        c, lev = _unpack(p)
         return np.concatenate([predict(ik, c, s.q, z, lev, g) for s, g in zip(stills, guesses, strict=True)])
 
-    p = np.zeros(11)
-    p[9:11] = level0
-    for _ in range(iters):
-        r = w * (y - model(p))
-        J = central_jacobian(model, p, H) * w[:, None]
-        step = np.linalg.solve(J.T @ J + P0, J.T @ r - P0 @ p)
-        p = p + step
-        if np.abs(step).max() < 1e-10:
-            break
-    J = central_jacobian(model, p, H) * w[:, None]
-    c, lev = unpack(p)
-    return c, lev, np.linalg.inv(J.T @ J + P0)
+    def res(p):
+        return np.r_[w * (y - model(p)), (p - p0) / sdp]
+
+    def jac(p):
+        return np.vstack([-w[:, None] * central_jacobian(model, p, H), np.diag(1 / sdp)])
+
+    p = least_squares(res, p0, jac=jac, method="lm", xtol=1e-12, ftol=1e-12, gtol=1e-12).x
+    J = jac(p)
+    c, lev = _unpack(p)
+    return c, lev.copy(), np.linalg.inv(J.T @ J)
 
 
 def tilt_deg(ik, q_a, z_a, q_b, z_b, guess=ZERO) -> float:
