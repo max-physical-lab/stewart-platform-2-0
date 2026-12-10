@@ -53,3 +53,15 @@ def test_a_reading_whole_turns_off_is_judged_from_the_cameras_pose():
     e, rms = m.crank_error(np.array(s["q"]) - k * TURN, np.array(s["ids"]), np.array(s["px"]))
     assert np.allclose(e, np.asarray(c["expect"]["e"]) + np.degrees(k * TURN), atol=1e-6), e
     assert abs(rms - c["expect"]["rms"]) < 1e-6
+
+
+def test_the_judge_child_does_not_load_the_path_cli():
+    """#482 (12-11): core/paths.py imports its CLI (hwc.ops.ops_cli, ~1 MB of the judge child's footprint) in main() only. A top-level
+    import brings it back into the judge's process, for nothing. Checked in a fresh interpreter, as the spawned child imports its target."""
+    import subprocess
+    import sys
+
+    root = Path(__file__).resolve().parent.parent
+    code = "import sys, host.camera.visionwork; sys.exit(3 if 'hwc.ops.ops_cli' in sys.modules else 0)"
+    r = subprocess.run([sys.executable, "-c", code], cwd=root, capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0, "the judge's imports load hwc.ops.ops_cli: core/paths.py imports the CLI in main() only"

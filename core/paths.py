@@ -12,7 +12,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from hwc import ops
-from hwc.ops import config, endpoints as ep, ops_cli
+from hwc.ops import config, endpoints as ep
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "web" / "assets"  # the built assets: the plant, the hub and the judge read them
@@ -145,6 +145,8 @@ def table() -> str:
 
 def main(argv: list[str]) -> int:
     """python -m core.paths url sim | port camd | bind camd | ssh felix | state | table (hwc.ops.ops_cli.run: exit 2 on a bad name or table)"""
+    from hwc.ops import ops_cli  # lazy: only the CLI uses it; a process that reads paths alone (the judge child) saves ~1 MB (#482, 12-11)
+
     try:
         # `state` needs no table (a shell tool asks it before any deploy file exists): the one answer, with an empty one
         return ops_cli.run(argv, {} if argv == ["state"] else endpoints(), ROOT, PREFIX, usage=main.__doc__ or "")
