@@ -28,7 +28,7 @@ from core.rig import rig_of
 from host.rules import robotjson
 from host.served import runbundle
 from host.rules.rigmap import to_target
-from host.tapes import tape, tapestat
+from host.tapes import imutape, tape, tapestat
 from host.tapes.tape import TapeFile, json_safe, run_meta
 from plant import joints
 from hw.drop import judge_table
@@ -123,6 +123,20 @@ def _tape_meta(rec: TapeFile, path: Path) -> dict:
     return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "schema": rec.schema}
 
 
+def imu_streams(rec: TapeFile, origin: float, end: float) -> dict:
+    """The document's `meta.streams`: the plate IMU's samples of the tape (host/tapes/imutape.py) on the document's own time (s from `origin`,
+    the tape time its t starts at), the samples within [0, end] only. {} when none is in that span (a tape from before #423, or no ESP), so the
+    key is absent and the page draws no strip. hwc.run/1 has no streams key of its own (its schema is closed), so the series rides in meta under
+    the name the schema will take; its time base is its own (200 Hz, not the frames'), so it is not a per-frame array."""
+    im = imutape.of(rec)
+    t = np.round(im.t - origin, 5)  # (the document's own grid: its t is rounded to 5 digits, so the span is tested on that grid too)
+    keep = (t >= 0) & (t <= round(end, 5))
+    if not keep.any():
+        return {}
+    imu = {"t": t[keep].tolist(), "f": rows(im.f[keep], 4), "w": rows(im.w[keep], 5)}  # (g; rad/s)
+    return {"streams": {"imu": imu}}
+
+
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
     # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool
@@ -156,6 +170,7 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
         "drawn": drawn,
         "crank_check_deg": check,
         "header": {k: rec.header.get(k) for k in (*tape.PROVENANCE_KEYS, "mode", "dur", "to", "zero_deg", "turns", "scale", "hz", "gate")},
+        **imu_streams(rec, float(t[0]), float(t[-1] - t[0])),  # (the document's t starts at t[0])
     }
     doc = run_doc(
         rig,
@@ -261,7 +276,9 @@ def script_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> d
         meta["events"] = [{"t": round(e["t"] - t0, 5), "kind": e["what"], **e["fields"]} for e in logged]
         meta["events_dropped"] = end.get("log_events_dropped", 0)
     sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
-    return script_document(rig, RunLog.from_tape(path), end.get("trim"), name, label, meta, sent)
+    doc = script_document(rig, RunLog.from_tape(path), end.get("trim"), name, label, meta, sent)
+    doc["meta"].update(imu_streams(rec, rec.ticks[0]["t"], doc["t"][-1]))  # (the document's t starts at the first tick)
+    return doc
 
 
 def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:

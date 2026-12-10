@@ -53,7 +53,7 @@ startReplay({
     P.right = document.getElementById('right');
     P.right.append(ui.el('section', { class: 'panel' }, ui.el('h2', {}, 'What happened',
       ui.el('small', {}, ui.el('span', { class: 'cool' }, '— ball '), ui.el('span', { class: 'hot' }, '— host’s estimate'))),
-    P.word, P.say, P.now, P.plot.root, P.facts));
+    P.word, P.say, P.now, P.plot.root, P.plot.imuRoot, P.facts));
   },
 
   controls(ctx) {

@@ -2,12 +2,15 @@
 // against time, the truth (sky) and the host's estimate (amber), the settle
 // band, a tick per camera frame the host read, and a cursor at the playback
 // time. Click or drag on it to seek. Colors are hwc/web/look/tokens.css tokens.
+// The plate IMU's strips (web/replay/imu.js) are a canvas of their own under it (`imuRoot`), on the same time axis and cursor.
 import { nice } from '../control/chart/timeaxis.js';
+import { imuPlot } from './imu.js';
 
 // The settle band is the run's own meta.settle_mm (host/served/tape_export.py run_doc). A run recorded before that has none, and draws no
 // band: the number is not copied into the page. The axis floor (10 mm) does not depend on the band.
 // onSeek(t): a click or drag at time t (s).
 export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
+  const imu = imuPlot({ onSeek });
   const canvas = document.createElement('canvas');
   canvas.style.height = `${height}px`;
   canvas.style.cursor = 'ew-resize';
@@ -77,14 +80,15 @@ export function runPlot({ height = 150, onSeek = (..._a) => {} } = {}) {
 
   return {
     root: canvas,
-    load: (r) => { run = r; redraw(); },
-    at: (s) => { now = s; redraw(); },
+    imuRoot: imu.root, load: (r) => { run = r; redraw(); }, loadImu: (r) => imu.load(r), // (the IMU's strips: shown for a run with its series)
+    at: (s) => { now = s; redraw(); imu.at(s); },
     dispose() { // the observers go; a frame not yet drawn is dropped
       sizing.disconnect();
       theme.disconnect();
       system?.removeEventListener('change', redraw);
       cancelAnimationFrame(pending);
       pending = 0;
+      imu.dispose();
     },
   };
 }

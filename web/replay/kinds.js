@@ -30,7 +30,6 @@ const simBall = {
     if (!p.state.ball) return;
     p.state.ball.set({ pos, quat }, kind.kind, kind.radius);
     p.state.ball.estimate(est[0] === null ? null : { pos: est }, s.base.pose);
-    p.plot.at(s.t);
     const r = Math.hypot(truth[0] - target[0], truth[1] - target[1]);
     const tilt = Math.hypot(setpoint[3], setpoint[4]);
     put(p.word, s.ended ? 'done' : m.settle !== null && s.t >= m.settle ? 'settled' : 'balancing');
@@ -164,6 +163,7 @@ const kindFor = (run) => (Object.hasOwn(KINDS, kindOf(run)) ? KINDS[kindOf(run)]
 export function loadRun(run, ctx, p) {
   p.state.events?.box.remove(); // the session kind's event list belongs to its run: another run (of any kind) starts without it
   p.state.events = null;
+  p.plot.loadImu(run); // the plate IMU's strips (plot.js): any kind, when the run carries its series (meta.streams.imu)
   try {
     return kindFor(run).load(run, ctx, p);
   } catch (e) {
@@ -175,6 +175,7 @@ export function loadRun(run, ctx, p) {
 
 export function frameRun(s, run, p) {
   try {
+    p.plot.at(s.t); // the playhead on the ball plot and the IMU strips, whatever the kind
     kindFor(run).frame(s, run, p);
   } catch (e) {
     if (p.state.frameError !== e.message) { p.state.frameError = e.message; console.error(e); }

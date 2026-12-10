@@ -12,7 +12,7 @@ const text = (n) => n.textContent;
 function parts(extra = {}) {
   const box = ui.el('div', {});
   return {
-    ghost: { place() {}, visible() {} }, plot: { root: { hidden: false }, load() {}, at() {} }, showEst: { get: () => true },
+    ghost: { place() {}, visible() {} }, plot: { root: { hidden: false }, load() {}, at() {}, loadImu() {} }, showEst: { get: () => true },
     word: ui.el('div', {}), say: ui.el('div', {}), now: ui.el('div', {}), facts: ui.el('div', {}), right: box,
     state: {}, makeBall: () => ({ showEstimate() {}, set() {}, estimate() {}, dispose() {} }), showWall: () => null, ...extra,
   };
