@@ -34,14 +34,11 @@ from host import jsonlog
 from host.base import worker
 
 MB = 1024 * 1024
-BUDGET_MB = 1000.0  # MB: the SIM and REAL hubs' process trees together at rest (the user, 12-07: "under 1 GB steady", camd not included)
+BUDGET_MB = 1000.0  # MB: the SIM and REAL hubs' process trees together idle (the user, 12-11: "閒置1GB以下"; camd not included)
+HEAVY_MB = 1500.0  # MB: the two trees together under heavy use (the user, 12-11: "高度使用1.5GB以下"): a recorded run, a compile, an inspect, the judge
 HUBS = 2
-HUB_BUDGET_MB = BUDGET_MB / HUBS  # MB: one hub's share; equal, since both hubs run the same program and the SIM hub's emulator is the only part only one has
-# What may be held above the steady share for a while without being a fault: the lazy workers (host/base/worker.py idle=) alive at once, at their
-# measured footprints (inspect: the child ~295 MB, oscar 12-10, and ~475 MB felix 12-07; the vision judge ~148 MB, 12-07 felix), each ended
-# after its idle bound. The larger inspect figure is kept: a ceiling above the measured one, not a tight budget.
-TRANSIENT_MB = 475.0 + 148.0
-CEILING_MB = HUB_BUDGET_MB + TRANSIENT_MB  # MB: a tree above this is not steady plus its transients: a leak, or a worker that does not end (about 1.1 GB)
+HUB_BUDGET_MB = BUDGET_MB / HUBS  # MB: one hub's idle share; equal, since both hubs run the same program and the SIM hub's emulator is the only part only one has
+CEILING_MB = HEAVY_MB / HUBS  # MB: one hub's share of the heavy-use limit (750): a tree above it is more than its share of the lazy workers' transients (inspect child, judge, a compile): a leak, or a worker that does not end
 PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample is a few ms)
 REPEAT_S = 600.0  # s: a tree that stays over the ceiling is said again this often
 WINDOW_S = 1800.0  # s: the floor is the lowest total over this long (a lazy worker's transient never lowers it, a leak only raises it)

@@ -16,7 +16,7 @@ CHILD = "import sys, time; b = bytearray(200 << 20); b[::4096] = b'x' * len(b[::
 
 
 def test_the_budget_is_the_users_split_and_the_ceiling_adds_only_the_lazy_workers():
-    assert footprint.BUDGET_MB == 1000 and HUB_BUDGET_MB == 500 and HUB_BUDGET_MB < CEILING_MB <= HUB_BUDGET_MB + 700
+    assert footprint.BUDGET_MB == 1000 and footprint.HEAVY_MB == 1500 and HUB_BUDGET_MB == 500 and CEILING_MB == 750
 
 
 def test_the_rusage_struct_is_the_systems():
