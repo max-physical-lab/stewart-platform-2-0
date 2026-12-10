@@ -12,6 +12,7 @@ import time
 import numpy as np
 import pytest
 
+from host.base.rate import HOST_HZ
 from host.session import machsel
 from host.served.realsession import Session
 from tests.emufix import SCALE, booted_session
@@ -205,3 +206,23 @@ def test_config_under_power_is_refused_end_to_end_and_a_deaf_g474_is_caught():
             m.close()
     finally:
         emu.close()
+
+
+@pytest.mark.timing  # a speed claim (#406): at the wall clock (scale 1, the SIM hub's) the emulated machine keeps real time with the host's 800 Hz loop
+def test_at_the_wall_clock_the_emulated_machine_keeps_real_time_and_the_host_keeps_800_hz():
+    """The SIM hub runs at scale 1: the emulator keeps up with the wall clock (link s per wall s ≥ 0.98), and the host ticks 800 times per link s,
+    with under 5 % of them a period late. Over 4 link s of an enabled machine. Measured on
+    felix, 381092c32: 800 ticks per link s, 0 overruns, the emulator's rt 1.00; at 8ba396fe the host spent 1.4 ms a tick (113 % of a core)."""
+    s = booted_session(scale=1.0)
+    try:
+        assert s.wait(("off", "on", "stopped"), 120), s.status()
+        enable_at_rest(s)
+        assert s.wait("on", 60), s.status()
+        s.clock.sleep(1.0)
+        t0, mark, l0 = time.perf_counter(), s.runner.mark(), s.clock.now()
+        s.clock.sleep(4.0)
+        link, wall = s.clock.now() - l0, time.perf_counter() - t0
+        j = s.runner.since(mark)
+        assert link >= 0.98 * wall and j["ticks"] >= 0.95 * HOST_HZ * link and j["overruns"] < j["ticks"] * 0.05, (link, wall, j)
+    finally:
+        s.close()
