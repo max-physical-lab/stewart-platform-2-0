@@ -1,10 +1,7 @@
-"""A persistent child process for work the live session must not do on its own
-threads (host/safety/certify.py: a way out's walk, 10–20 s of coal queries).
-
-coal holds the GIL through every query, so a walk on a thread of the server
-slowed the live plant to ~40 % of its speed (0.285 vs 0.679 sim s per wall s
-on felix) for as long as it ran. In a process of its own it shares nothing
-with the session but a core. The child is spawned (no fork of the server's
+"""A persistent child process for work the live session must not share a GIL with on its own threads: the vision judge
+(host/camera/visionwork.py), the simulation runs (host/session/simulate.py), and the pages' heat field (host/tools/inspect.py:
+space/heat.py holds the GIL ~16 ms a call; beside the live tick on a thread its p99.9 went from 0.2 to 16 ms, measured on oscar 12-10;
+a report alone stays at 0.7 ms). In a process of its own it shares nothing with the session but a core. The child is spawned (no fork of the server's
 threads), builds its state once (`factory(*args)`, e.g. its own Safety and
 collider, the numba kernels compiled: host/safety/guard.py), and serves calls one
 at a time, in order, at a QoS class below the live threads' (hwc.serve.qos),
@@ -12,15 +9,15 @@ so on a loaded machine the live twin keeps its share. A second busy process
 still costs the plant some speed (cores, clocks, memory shared), so `qos` is
 the caller's to choose: host/safety/certify.py measured it.
 
-    w = Worker("host.served.certjobs:Walks", signature)
-    f = w.call("move", start, target, progress=lambda stage, fraction: ...)
+    w = Worker("host.camera.visionwork:VisionWork", rig, idle=IDLE_S)
+    f = w.call("<method>", *args, progress=lambda stage, fraction: ...)
     f.result()       # concurrent.futures.Future: the method's return, or its
                      # ValueError (a refusal), or RuntimeError (anything else)
     w.cancel(f)      # the call's `cancelled()` turns true (checked between samples)
     w.close()
 
 `Worker(factory, *args, idle=s)` is a lazy worker, the one lifecycle of every worker that must not cost memory while nobody asks (the inspect
-and vision judge children, ~475 and ~148 MB: host/tools/inspect.py, host/camera/visionwork.py): no child until the first call, and the child
+child ~295 MB, oscar 12-10, and the vision judge child ~148 MB, felix 12-07: host/tools/inspect.py, host/camera/visionwork.py): no child until the first call, and the child
 ends once it has no call pending and said nothing for `idle` s; the next call starts a new one (its build costs seconds again: `idle_after`
 says how long to keep it for that cost). The server's side decides when to end it (under the lock a call is sent under), so a call is never
 sent to a child that is ending. Without `idle` the child starts with the worker and lives until `close()`.

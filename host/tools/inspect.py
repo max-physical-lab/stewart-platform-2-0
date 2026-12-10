@@ -9,13 +9,14 @@ pages render), so the browser runs no collider.
   POST /api/heat    {pose}   space/heat.py: the parts' signed distances near what they meet
 
 One Inspector (its collider's meshes) serves every page, its
-questions one at a time in a worker process (host/base/worker.py): coal holds
-the GIL through every query (30–115 ms a report), and on a thread of the server
-it slowed the live session's thread on every slider release (the Collision
-card checks each by default); the event loop never waits on a query either.
+questions one at a time in a worker process (host/base/worker.py). The process
+is for the heat field: space/heat.py holds the GIL ~16 ms a call (beside the live
+tick on a thread of the server its p99.9 went from 0.2 to 16 ms, measured on oscar
+12-10; a report alone stays at 0.7 ms). The event loop never waits on a query either.
 The worker is lazy: no process until the first question, and it ends after
-IDLE_S with none (~475 MB held while it lives, 12-07 felix); the next question
-starts it again and pays START_S. It is built anew when the assets it read
+IDLE_S with none (~295 MB held while it lives, oscar 12-10; the same Inspector
+in-process held ~98 MB more than the hub alone); the next question starts it again
+and pays START_S. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
 Who may ask is the server's (hwc.serve.access: every request). A malformed
 question is refused (400 {error}); anything else that fails is the host's

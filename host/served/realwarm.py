@@ -11,7 +11,7 @@ a process or a model built on first use; each is built here instead:
 The first two run in this process before the link opens: the tick starts with the link, and compute here would starve it (the twin is
 built there for the same reason). The planner builds in its own process meanwhile; the build waits for its first plan at the end. The
 target check's worker is not built here: it is lazy and ends when idle (host/tools/inspect.py), so its first question after a quiet spell
-pays its start (5.80 s cold, 11-30) for the ~475 MB it does not hold meanwhile (12-07). A warm-up that fails is said and skipped: the first
+pays its start (5.80 s cold, 11-30) for the ~295 MB it does not hold meanwhile (oscar 12-10). A warm-up that fails is said and skipped: the first
 use retries it then, as before."""
 
 from __future__ import annotations

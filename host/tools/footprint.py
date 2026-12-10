@@ -34,7 +34,8 @@ BUDGET_MB = 1000.0  # MB: the SIM and REAL hubs' process trees together at rest 
 HUBS = 2
 HUB_BUDGET_MB = BUDGET_MB / HUBS  # MB: one hub's share; equal, since both hubs run the same program and the SIM hub's emulator is the only part only one has
 # What may be held above the steady share for a while without being a fault: the lazy workers (host/base/worker.py idle=) alive at once, at their
-# measured footprints (inspect: the collider's meshes ~475 MB; the vision judge ~148 MB, 12-07 felix), each ended after its idle bound.
+# measured footprints (inspect: the child ~295 MB, oscar 12-10, and ~475 MB felix 12-07; the vision judge ~148 MB, 12-07 felix), each ended
+# after its idle bound. The larger inspect figure is kept: a ceiling above the measured one, not a tight budget.
 TRANSIENT_MB = 475.0 + 148.0
 CEILING_MB = HUB_BUDGET_MB + TRANSIENT_MB  # MB: a tree above this is not steady plus its transients: a leak, or a worker that does not end (about 1.1 GB)
 PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample is a few ms)
