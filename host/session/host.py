@@ -30,7 +30,9 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass, replace
+from typing import Any, Protocol
 
 import numpy as np
 
@@ -42,7 +44,7 @@ from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.link.fwcfg import const
 from host.rules.level import ramp, settle
-from host.session.basicmodes import Follow as Follow, Hold, Mode  # (Follow: re-exported, its importers name it here)
+from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
 from host.link.wiremsg import Status
 from host.base.rate import HOST_HZ
@@ -90,6 +92,16 @@ class FreezeCell:
 
     def __init__(self) -> None:
         self.value = False
+
+
+class Mode(Protocol):
+    """What the host asks its mode each tick (host/session/basicmodes.py Hold and Follow, modes.py Balance, the rest). `frame`: the camera
+    frames it takes (host/session/modes.py Balance), None for a mode that takes none."""
+
+    @property
+    def frame(self) -> Callable[[Any, Host], None] | None: ...
+
+    def pose(self, t: float, host: Host) -> np.ndarray: ...
 
 
 class Host:

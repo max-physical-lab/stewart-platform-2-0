@@ -1,27 +1,13 @@
 """The modes a `Host` runs, asked each tick (`Host.mode`): Hold(pose) and Follow(f), a scripted trajectory. host/session/host.py
-re-exports them, so `from host.session.host import Hold` keeps working."""
+re-exports them, so `from host.session.host import Hold` keeps working. The protocol they meet, `Mode`, is host.py's: it names Host, and
+a mode that names Host here would close a cycle (host.py imports this module)."""
 
 from __future__ import annotations
-
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, Protocol
 
 import numpy as np
 from numpy.typing import ArrayLike
 
 from kin.crank import ZERO
-
-if TYPE_CHECKING:
-    from host.session.host import Host
-
-
-class Mode(Protocol):
-    """What the host asks its mode each tick. `frame`: the camera frames it takes (host/session/modes.py Balance), None for a mode that takes none."""
-
-    @property
-    def frame(self) -> Callable[[Any, Host], None] | None: ...
-
-    def pose(self, t: float, host: Host) -> np.ndarray: ...
 
 
 class Hold:
@@ -32,7 +18,7 @@ class Hold:
     def __init__(self, pose: ArrayLike = ZERO):
         self.target = np.array(pose, float)
 
-    def pose(self, t: float, host: Host) -> np.ndarray:
+    def pose(self, t: float, host: object) -> np.ndarray:
         return self.target
 
 
@@ -44,6 +30,6 @@ class Follow:
     def __init__(self, f, duration: float = np.inf):
         self.f, self.duration, self.t0 = f, duration, None
 
-    def pose(self, t: float, host: Host) -> np.ndarray:
+    def pose(self, t: float, host: object) -> np.ndarray:
         self.t0 = t if self.t0 is None else self.t0
         return np.asarray(self.f(min(t - self.t0, self.duration)), float)

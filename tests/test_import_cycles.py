@@ -113,7 +113,7 @@ def dynamic_imports() -> dict[str, int]:
 DYNAMIC_IMPORTS: dict[str, int] = {
     "host/base/worker.py": 1,  # the worker's factory "module:name" (the worker process loads its own class)
     "host/contract/verbs.py": 1,  # a verb's choices source "module:name" (the verb table names it)
-    "host/tools/preflight.py": 1,  # reallive is imported to check it imports (a failure is the answer)
+    "host/safety/planner.py": 1,  # the planner's state "module:name" (certjobs.Walks, served: above safety in the layers contract, so it is named as data, as the worker's factory is; loaded on the planner's thread)
     "ident/steps.py": 1,  # the identification step's module, by its step name (MODULE)
     "source/provenance.py": 1,  # the product's terms "module:fn" (TERMS)
 }
