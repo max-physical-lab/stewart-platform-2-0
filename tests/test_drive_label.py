@@ -72,7 +72,7 @@ def test_move_does_not_write_its_own_label_after_the_drive(monkeypatch):
     live.wall = None
     seen: list = []
     monkeypatch.setattr(realmove.zerogate, "gate", lambda live_: None)
-    monkeypatch.setattr(realmove.certify, "worker", lambda sig: SimpleNamespace())
+    monkeypatch.setattr(realmove.certify, "planner", lambda sig: SimpleNamespace())
     monkeypatch.setattr(realmove, "ask", lambda *a, **k: SimpleNamespace(T=1.0, Tmin=1.0, binding=None))
     monkeypatch.setattr(realmove.certify, "Watch", lambda info: SimpleNamespace(cancel=lambda: None, worker=None))
 

@@ -65,7 +65,7 @@ def reg(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_ROUTINES_DIR", str(tmp_path / "routines"))
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     w = FakeWorker()
-    monkeypatch.setattr(realroutines.certify, "worker", lambda sig: w)
+    monkeypatch.setattr(realroutines.certify, "planner", lambda sig: w)
     out = []
     session = session_stub(ready=lambda: (SimpleNamespace(signature="s", home=[0, 0, 100, 0, 0, 0]),))
     session.runner.rate = 800.0  # (a compile is certified at the runner's rate)
