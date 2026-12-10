@@ -88,7 +88,7 @@ def test_the_routes_answer_this_computers_pages_and_refuse_bad_questions():
 
 def test_the_inspector_is_built_anew_from_new_build_products(monkeypatch):
     import space.scene
-    from host.tools.inspect import Answers
+    from host.tools.inspectchild import Answers
 
     a = Answers()
     monkeypatch.setattr(space.scene, "stamp", lambda: ("a",))

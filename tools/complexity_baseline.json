@@ -252,7 +252,7 @@
   "stmts": 0
  },
  "space/collide.py::Collider.__init__": {
-  "cc": 42,
+  "cc": 41,
   "stmts": 0
  },
  "space/drift.py::Drift.__init__": {
@@ -262,10 +262,6 @@
  "space/extent.py::climb": {
   "cc": 19,
   "stmts": 56
- },
- "space/heat.py::Heat.field": {
-  "cc": 16,
-  "stmts": 0
  },
  "space/jsjson.py::number": {
   "cc": 18,
