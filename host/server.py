@@ -152,7 +152,9 @@ MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
 }
 # a mount that serves a folder (its files are not table rows: the rows name the prefix's routes, host/tools/routetable.py)
 STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
-    "runs": lambda c: c.app.router.add_get("/runs/{name:.+}", gzipped.handler(c.runs, keep=2))  # /runs/: the recorded runs' folder, gzipped (a 21 MB run is 7 MB); two kept compressed
+    "runs": lambda c: c.app.router.add_get(
+        "/runs/{name:.+}", gzipped.handler(c.runs, keep=2)
+    )  # /runs/: the recorded runs' folder, gzipped (a 21 MB run is 7 MB); two kept compressed
 }
 
 
