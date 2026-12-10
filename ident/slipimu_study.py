@@ -1,9 +1,9 @@
 """The feasibility study of the plate IMU as a resident tripwire for a crank slipping against its motor (#487): offline, on recorded tapes.
 
-    uv run python -I ident/slipimu_study.py --data DIR [--out result.json] [--quick]
+    uv run python -I ident/slipimu_study.py --data DIR [--out OUT] [--quick]
 
 DIR holds tapes/sweep6-1211-real.tape.jsonl.gz, tapes/sweep6-2hz-1207134018.tape.jsonl.gz, tapes/imu-follow-1205c-0.tape.jsonl.gz,
-calibration.json (its `imu` section is the stored calibration used) and follow/follow-1205c/{header,clock,vision-before}.json.
+the calibration file (its `imu` section is the stored calibration used) and follow/follow-1205c/{header,clock,vision-before}.json.
 Q1 sensitivity by FK; Q2 the slip-free noise floor (each half fitted, the other evaluated); Q3-Q4 detection and localisation of injected
 slips at the stored calibration; Q5 the real slip against the IMU records. The model is ident/slipimu.py; its tests are tests/test_slipimu.py."""
 
