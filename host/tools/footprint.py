@@ -37,8 +37,12 @@ MB = 1024 * 1024
 BUDGET_MB = 1000.0  # MB: the SIM and REAL hubs' process trees together idle (the user, 12-11: "閒置1GB以下"; camd not included)
 HEAVY_MB = 1500.0  # MB: the two trees together under heavy use (the user, 12-11: "高度使用1.5GB以下"): a recorded run, a compile, an inspect, the judge
 HUBS = 2
-HUB_BUDGET_MB = BUDGET_MB / HUBS  # MB: one hub's idle share; equal, since both hubs run the same program and the SIM hub's emulator is the only part only one has
-CEILING_MB = HEAVY_MB / HUBS  # MB: one hub's share of the heavy-use limit (750): a tree above it is more than its share of the lazy workers' transients (inspect child, judge, a compile): a leak, or a worker that does not end
+HUB_BUDGET_MB = (
+    BUDGET_MB / HUBS
+)  # MB: one hub's idle share; equal, since both hubs run the same program and the SIM hub's emulator is the only part only one has
+CEILING_MB = (
+    HEAVY_MB / HUBS
+)  # MB: one hub's share of the heavy-use limit (750): a tree above it is more than its share of the lazy workers' transients (inspect child, judge, a compile): a leak, or a worker that does not end
 PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample is a few ms)
 REPEAT_S = 600.0  # s: a tree that stays over the ceiling is said again this often
 WINDOW_S = 1800.0  # s: the floor is the lowest total over this long (a lazy worker's transient never lowers it, a leak only raises it)
