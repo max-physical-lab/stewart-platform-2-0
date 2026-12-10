@@ -86,6 +86,7 @@ class RealMachine:
         except BaseException as e:
             self.supervisor.closing = True
             link.drop_pipe()
+            link.slow.flush()  # (#495: the window still open is written before the log closes)
             link.log.add("open_failed", why=str(e))
             link.log.close()
             raise
@@ -108,6 +109,7 @@ class RealMachine:
         if self.thread is not None:
             self.thread.join(2.0)
         link.drop_pipe()
+        link.slow.flush()  # (#495: the window still open is written before the log closes)
         link.log.add("closed", **{**link.stats_snapshot(), **link.log.health()})
         link.log.close()
 

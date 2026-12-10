@@ -21,6 +21,7 @@ from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, Li
 from .linkwatch import LinkWatch
 from .fwcfg import const
 from .rtt import Rtt
+from .slowwrite import SlowWrites
 from .turnjump import TurnJumps
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
@@ -42,7 +43,8 @@ RISE = const("RISE")  # s per s a least latency may rise (the crystals drift eit
 HEALTH_KEEP = 4096  # HEALTH frames kept (10 Hz)
 AUX_KEEP = 16384  # ESP32-C3 lines kept (AUXLINE: host/machine/realesp.py reads them): an answer's WAIT_MAX (5 s) of lines at the
 # link's most (~2200/s: 45-byte lines at 1 Mbaud) fits, so a stream listened to for `wait` is whole
-SLOW_WRITE = 0.002  # s: a write that took longer is logged (`slow_write`), whatever it was
+SLOW_WRITE = 0.002  # s: a write that took longer is counted (`slow_writes`, one line a window: host/link/slowwrite.py)
+SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write` line (#495: the rest are counted only)
 
 
 def aux_lost(prev: int | None, seq: int) -> int:
@@ -114,6 +116,7 @@ class LinkCore:
             "log_errors": 0,
             "raw_dropped": 0,
         }  # write stalls past WRITE_STALL_S: counted, never a fault
+        self.slow = SlowWrites(self.log, self.clock, SLOW_WRITE, SLOW_WRITE_LINE)  # (#495: counted per second, not a line each)
         self.watch = LinkWatch(self.log, self.health, self.stats_snapshot)  # what explains a fault afterwards (host/link/linkwatch.py)
         self.rtt = Rtt()  # X47b: the USB round trip from STATUS.ack of POWER/CONFIG/ORIGIN, probes included (host/link/rtt.py)
         self._bad_crc: int | None = None  # the G474's rejected-frame count at the last health frame (X47b: corroboration)
@@ -272,8 +275,7 @@ class LinkCore:
                     self.stats["write_stall_n"] += 1
                     self.stats["write_stall_max_ms"] = max(self.stats["write_stall_max_ms"], ms)
                 self.log.add("write_stall", ms=ms, msg=type(msg).__name__)
-            if slow > SLOW_WRITE:  # (a record of the time only: what stalled a write is for the reader of the log to place)
-                self.log.add("slow_write", ms=round(slow * 1e3, 2), msg=type(msg).__name__)
+            self.slow.note(slow, type(msg).__name__, t_rtt)  # (counted per window; over SLOW_WRITE_LINE also its own line: host/link/slowwrite.py)
             if self.log.raw is not None:  # (also a write that failed: what was tried is data; `down` never raises)
                 self.log.raw.down(data)
 
@@ -328,6 +330,7 @@ class LinkCore:
             for m in self.dec.feed(data):
                 got = self.on_frame(m, now) or got
             data = tp.read(0.0)
+        self.slow.due()  # (#495: a window of slow writes is written when it is over, even if no write comes after it)
         health = self.log.health()  # (#325: what the logs lost, in the frame as it happens, not only at close)
         with self._stats_lock:
             self.stats["bad"] = self.bad_done + self.dec.bad
