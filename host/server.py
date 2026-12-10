@@ -196,7 +196,20 @@ def make_app(
     return app
 
 
+def _spawn_children_skip_this_main() -> None:
+    """A spawn child (host/base/worker.py's workers, core/procpool.py's pools) re-imports its parent's __main__ by name before it runs its target.
+    For `python -m host.server` that is this module, so every such child loaded the whole hub: the inspect child measured 195 MB where its own
+    work is ~118 MB (12-10). The entry point is `main()`, nothing a child needs: clear what names __main__ to the spawn, so it imports its
+    target alone (tests/test_spawn_main.py)."""
+    m = sys.modules.get("__main__")
+    if m is not None and getattr(m, "__spec__", None) is not None:
+        m.__spec__ = None
+        if hasattr(m, "__file__"):
+            del m.__file__
+
+
 def main() -> None:
+    _spawn_children_skip_this_main()  # first: a child spawned from here on imports its own target, not this module
     jsonlog.configure()  # the host's one log format (host/jsonlog.py): every log line from here on is a JSON object on stderr
     check = "--check" in sys.argv  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit
     port, host, spec, opening = machsel.server_cli([a for a in sys.argv[1:] if a != "--check"])  # felix's deploy binds its Tailscale address
