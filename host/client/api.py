@@ -29,6 +29,9 @@ from host.session.policy import CERTIFY_S
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
 
 RENEW = 1.0  # s between claims that keep the lease, when the hello does not say (hello.leaseRenewS)
+KEEPALIVE = 1.0  # s between this client's unsolicited pongs: the hub counts any received frame as a sign of life (aiohttp: a received
+# chunk resets its ping timer and cancels the pending pong deadline), and ignores a pong (no reply). The hub pings after 10 s of silence
+# (hwc.serve.app.HEARTBEAT), so 1 s is a tenth of that: a live client is never pinged, and a relayed link's late pong never closes it
 START = (
     2 * CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
@@ -75,6 +78,7 @@ class Client:
         self.who = who  # what a claim calls this client (shown to the pages, never trusted)
         self._closed = False
         self._renewing = None
+        self._keeper = None  # the keepalive task (_keep), once connected
 
     @classmethod
     def offline(cls) -> Client:
@@ -91,6 +95,16 @@ class Client:
         self._session = aiohttp.ClientSession()
         self._ws = await self._session.ws_connect(url, max_msg_size=0)
         self._reader = asyncio.ensure_future(self._read())
+        self._keeper = asyncio.ensure_future(self._keep())
+
+    async def _keep(self) -> None:
+        """An unsolicited pong every KEEPALIVE s, while the socket is open (see KEEPALIVE): the hub's silence timer restarts on each."""
+        while not self._ws.closed:
+            await asyncio.sleep(KEEPALIVE)
+            try:
+                await self._ws.pong()
+            except ConnectionError:  # the socket went: the reader says so
+                return
 
     async def _read(self) -> None:
         try:
@@ -322,6 +336,8 @@ class Client:
             return
         if self._renewing is not None:
             self._renewing.cancel()
+        if self._keeper is not None:
+            self._keeper.cancel()
         ws = self._ws
         try:
             if ws is not None and not ws.closed:
