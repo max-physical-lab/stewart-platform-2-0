@@ -12,12 +12,16 @@ The tree is this process and its descendants (psutil's `children(recursive=True)
 emulator, a calibration job. camd is a service of its own, not in it. A role names each pid: "hub", "worker <factory>", "emulator", else the
 program's name; a command line is read only to tell the emulator from the rest and is never served.
 
+Growth: the lowest total over the last WINDOW_S (the "floor") is kept, and the lowest floor seen so far is the baseline; a floor GROWTH_MB above
+it is logged as `footprint_growth` (again every REPEAT_S while it holds), long before the ceiling would be reached.
+
 The ceiling (CEILING_MB) is logged when crossed, once per crossing and again every REPEAT_S while it stays crossed; nothing exits or
 restarts on it yet (the budget is still being met: plan stateless-riding-goose, tier A item 8)."""
 
 from __future__ import annotations
 
 import ctypes
+import collections
 import logging
 import sys
 import threading
@@ -40,6 +44,8 @@ TRANSIENT_MB = 475.0 + 148.0
 CEILING_MB = HUB_BUDGET_MB + TRANSIENT_MB  # MB: a tree above this is not steady plus its transients: a leak, or a worker that does not end (about 1.1 GB)
 PERIOD_S = 10.0  # s between the watch's samples (the soak test's rate; a sample is a few ms)
 REPEAT_S = 600.0  # s: a tree that stays over the ceiling is said again this often
+WINDOW_S = 1800.0  # s: the floor is the lowest total over this long (a lazy worker's transient never lowers it, a leak only raises it)
+GROWTH_MB = 100.0  # MB: the floor rising this far above the lowest floor seen is growth (a leak ends up above the ceiling in hours; this says so in one window)
 REARM = 0.9  # a tree is "back under" below this fraction of the ceiling (one that hovers at it does not say it every sample)
 
 RUSAGE_INFO_V2 = 2  # the macOS SDK resource header
@@ -138,10 +144,23 @@ def sample(root: psutil.Process | None = None) -> dict:
 class Watch:
     """A thread sampling the tree every PERIOD_S (`last` is the newest) and saying so (jsonlog event `footprint_over_ceiling`) when it crosses the ceiling."""
 
-    def __init__(self, period_s: float = PERIOD_S, ceiling_mb: float = CEILING_MB, repeat_s: float = REPEAT_S, take=sample):
+    def __init__(
+        self,
+        period_s: float = PERIOD_S,
+        ceiling_mb: float = CEILING_MB,
+        repeat_s: float = REPEAT_S,
+        take=sample,
+        window_s: float = WINDOW_S,
+        growth_mb: float = GROWTH_MB,
+    ):
         self.period_s, self.ceiling_mb, self.repeat_s, self.take = period_s, ceiling_mb, repeat_s, take
+        self.window_s, self.growth_mb = window_s, growth_mb
         self.last: dict | None = None
         self._over_since: float | None = None  # monotonic: when the tree went over and was last said (None: it is under)
+        self._recent: collections.deque[tuple[float, float]] = collections.deque()  # (monotonic, total_mb) over the last WINDOW_S
+        self._since = 0.0  # monotonic of the first sample: a floor is judged only over a full window
+        self.baseline: float | None = None  # the lowest floor seen
+        self._grown_at: float | None = None  # monotonic: when growth was last said (None: not growing)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="footprint", daemon=True)
 
@@ -181,4 +200,31 @@ class Watch:
                 )
         elif total < REARM * self.ceiling_mb:
             self._over_since = None
+        self._judge_growth(now, total, s)
         return s
+
+    def _judge_growth(self, now: float, total: float, s: dict) -> None:
+        if not self._recent:
+            self._since = now
+        self._recent.append((now, total))
+        while self._recent[0][0] < now - self.window_s:
+            self._recent.popleft()
+        if now - self._since < self.window_s:
+            return  # (not a full window yet: the start-up climb is not growth)
+        floor = min(t for _, t in self._recent)
+        self.baseline = floor if self.baseline is None else min(self.baseline, floor)
+        if floor - self.baseline < self.growth_mb:
+            self._grown_at = None
+        elif self._grown_at is None or now - self._grown_at >= self.repeat_s:
+            self._grown_at = now
+            top = sorted(s["processes"], key=lambda r: -r["mb"])
+            jsonlog.event(
+                _LOG,
+                logging.WARNING,
+                "footprint_growth",
+                f"footprint: the hub's lowest memory over {self.window_s / 60:.0f} min is {floor:.0f} MB, {floor - self.baseline:.0f} MB above the lowest seen "
+                f"({self.baseline:.0f} MB): it is growing ({', '.join(f'{r["role"]} {r["mb"]:.0f}' for r in top[:5])})",
+                floor_mb=floor,
+                baseline_mb=self.baseline,
+                processes=s["processes"],
+            )

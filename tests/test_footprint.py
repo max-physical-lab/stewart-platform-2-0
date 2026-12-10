@@ -104,3 +104,26 @@ def test_the_watch_thread_samples_and_survives_a_failed_sample(caplog):
     finally:
         w.stop()
     assert any("not sampled" in r.getMessage() for r in caplog.records)
+
+
+def _growth(caplog):
+    return [r for r in caplog.records if "it is growing" in r.getMessage()]
+
+
+def test_a_rising_floor_is_growth_and_a_transient_is_not(caplog):
+    caplog.set_level(logging.WARNING)
+    w = Watch(ceiling_mb=10_000, repeat_s=100, window_s=100, growth_mb=50, take=_fake([200, 200, 600, 200] * 3 + [260] * 3 + [265] * 14))
+    for i in range(12):  # (three windows' worth of 200 with a 600 MB transient in each: the floor stays 200)
+        w.step(now=i * 25)
+    assert w.baseline == 200 and _growth(caplog) == []
+    for i in range(12, 29):  # the floor climbs to 260, then holds
+        w.step(now=i * 25)
+    assert len(_growth(caplog)) >= 1 and "60 MB above" in _growth(caplog)[0].getMessage()
+
+
+def test_the_start_up_climb_before_a_full_window_is_not_growth(caplog):
+    caplog.set_level(logging.WARNING)
+    w = Watch(ceiling_mb=10_000, window_s=100, growth_mb=50, take=_fake([100, 300, 500, 500]))
+    for i in range(4):
+        w.step(now=i * 10)
+    assert w.baseline is None and _growth(caplog) == []
