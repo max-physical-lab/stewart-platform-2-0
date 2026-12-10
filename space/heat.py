@@ -30,8 +30,13 @@ BUDGET = 80000  # facets in all
 FAR = nbrefine.FAR
 
 
+B64_ROWS = 6144  # rows a piece: 12 bytes (pos) or 4 (d) a row, so each piece is a multiple of 3 bytes and the pieces' base64 is the whole's
+
+
 def _b64(a) -> str:
-    return base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()
+    """The array as base64 of its float32 bytes, encoded in pieces: one call on a few MB holds the GIL for ms (measured 12-10)."""
+    a = np.asarray(a)
+    return "".join(base64.b64encode(np.ascontiguousarray(a[i : i + B64_ROWS], np.float32).tobytes()).decode() for i in range(0, len(a), B64_ROWS))
 
 
 def geometry(jobs: list, surfaces: list) -> tuple:
@@ -67,7 +72,7 @@ def facets(F: list, G: tuple, res: float = RES, budget: int = BUDGET) -> list:
 
 def signed(X, j: int, G: tuple) -> np.ndarray:
     """Signed distance at points X (job j's frame) to the nearest partner its zone does not hold."""
-    uniq, inv = np.unique(np.round(np.asarray(X, float), 4), axis=0, return_inverse=True)
+    uniq, inv = nbnear.unique_rows(np.round(np.asarray(X, float), 4))
     return nbrefine.signed(np.ascontiguousarray(uniq), j, G)[inv.ravel()]
 
 

@@ -135,3 +135,27 @@ def test_a_facet_reaching_out_of_a_bearing_zone_is_kept_one_wholly_inside_is_not
     assert keep(one(m), small)
     everything = {"center": [0, 0, 0], "dir": [0, 0, 1], "radial": 1e3, "axial": 1e3}
     assert not keep(one(m, everything), small)
+
+
+def test_unique_rows_groups_the_bit_equal_rows_and_maps_each_row_to_its_group():
+    from space.nbnear import unique_rows
+
+    X = np.random.default_rng(0).integers(0, 5, size=(400, 3)).astype(np.int64)
+    U, inv = unique_rows(X)
+    assert U[inv.ravel()].tobytes() == X.tobytes()
+    assert len(U) == len(np.unique(X, axis=0))
+    F = np.round(np.random.default_rng(1).normal(size=(300, 3)), 1)
+    F[::7] = F[0]
+    F[1], F[2] = [0.0, -0.0, 0.0], [0.0, 0.0, 0.0]  # -0.0 and 0.0 are two groups by bits (np.unique merges them): the docstring's claim
+    U, inv = unique_rows(F)
+    assert U[inv.ravel()].tobytes() == F.tobytes()
+    assert len(U) == len({r.tobytes() for r in F})
+
+
+def test_the_base64_in_pieces_is_the_base64_of_the_whole_array():
+    import base64
+
+    from space.heat import B64_ROWS, _b64
+
+    for a in (np.random.default_rng(2).normal(size=(2 * B64_ROWS + 5, 3)), np.random.default_rng(3).normal(size=2 * B64_ROWS + 1)):
+        assert _b64(a) == base64.b64encode(np.ascontiguousarray(a, np.float32).tobytes()).decode()

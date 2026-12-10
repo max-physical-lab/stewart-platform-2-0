@@ -167,3 +167,13 @@ def test_a_geometry_question_reaches_the_worker_through_the_module_name(monkeypa
 
     monkeypatch.setattr(mod, "Worker", FakeWorker, raising=True)
     assert mod.Remote().ask("joint", {"x": 1}) == {"asked": "joint", "body": {"x": 1}}
+
+
+def test_the_answer_body_is_json_dumps_byte_for_byte_though_written_in_pieces():
+    """The handler's body (host/tools/inspect.py encode) equals json.dumps's, byte for byte: a heat answer's base64 is megabytes, written BIG
+    characters at a time, and the escapes that fall on a piece's edge are the whole's."""
+    from host.tools import inspect as I
+
+    big = 'a"\\é+/=' * I.BIG  # escapes at every piece edge (the unit is 7 characters; BIG is not a multiple of it)
+    for case in ({"pos": big, "d": "", "n": [1, "q", big]}, [big], {"k": {"n": 1}, "m": [1, "q"]}, {"x": None, "y": True, 3: "z"}):
+        assert I.encode(case) == json.dumps(case, allow_nan=False).encode()

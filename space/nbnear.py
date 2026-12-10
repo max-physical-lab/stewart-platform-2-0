@@ -27,10 +27,26 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 WELD = 1e-5  # mm: corners this close are one
 
 
+def unique_rows(X) -> tuple:
+    """np.unique(X, axis=0, return_inverse=True) with its sort on the numbers: np.unique's sort of the rows holds the GIL (13–14 ms at 53k
+    rows, scratchpad measure); np.lexsort sorts the numbers and releases it. Rows are grouped by their bits, so every row maps to a row
+    equal to it bit for bit: -0.0 and 0.0 are two groups here (np.unique merges them), each answered at its own bits. The groups' order
+    differs from np.unique's, and no caller's value depends on it."""
+    X = np.ascontiguousarray(X)
+    o = np.lexsort(X.T[::-1])
+    S = X[o]
+    B = S.view(f"u{S.dtype.itemsize}")
+    new = np.ones(len(S), np.bool_)
+    new[1:] = (B[1:] != B[:-1]).any(axis=1)
+    inv = np.empty(len(X), np.intp)
+    inv[o] = np.cumsum(new) - 1
+    return S[new], inv
+
+
 def surface(V, F) -> tuple:
     """A part's mesh -> (its tree, NT m×7×3 pseudo-normals in the tree's order)."""
     V, F = np.asarray(V, float), np.asarray(F, np.int64)
-    _, w = np.unique(np.round(V / WELD).astype(np.int64), axis=0, return_inverse=True)
+    _, w = unique_rows(np.round(V / WELD).astype(np.int64))
     W = w.ravel()[F]  # welded corners
     T = V[F]
     n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
@@ -45,7 +61,7 @@ def surface(V, F) -> tuple:
         np.add.at(vn, W[:, k], np.arccos(np.clip(cos, -1, 1))[:, None] * N)
     NT[:, 1:4] = vn[W]
     e = np.sort(np.stack([W, np.roll(W, -1, axis=1)], 2), 2).reshape(-1, 2)  # edges ab bc ca
-    _, ei = np.unique(e, axis=0, return_inverse=True)
+    _, ei = unique_rows(e)
     en = np.zeros((ei.max() + 1, 3))
     np.add.at(en, ei.ravel(), np.repeat(N, 3, axis=0))
     NT[:, 4:7] = en[ei.ravel()].reshape(-1, 3, 3)

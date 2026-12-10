@@ -127,6 +127,49 @@ class Remote:
 INSPECTOR = web.AppKey("inspector", Remote)
 
 
+BIG = 1 << 16  # chars: a longer string is escaped in pieces (json.dumps scans all of it under the GIL: ~6-7 ms for the heat's 5 MB answer, measured 12-10)
+
+
+def encode(out) -> bytes:
+    """json.dumps(out, allow_nan=False).encode(), byte for byte, built in pieces: a long string (the heat's base64) is escaped BIG characters
+    at a time and the containers around it piece by piece, so no call holds the GIL for ms beside the live tick."""
+    return b"".join(p.encode() for p in _pieces(out))
+
+
+def _pieces(x):
+    if isinstance(x, str) and len(x) > BIG:
+        yield '"'
+        for i in range(0, len(x), BIG):
+            yield json.dumps(x[i : i + BIG], allow_nan=False)[1:-1]  # escapes are per character: the pieces' escapes join to the whole's
+        yield '"'
+    elif isinstance(x, dict) and _long(x) and all(isinstance(k, str) for k in x):
+        yield "{"
+        for n, (k, v) in enumerate(x.items()):
+            yield (", " if n else "") + json.dumps(k) + ": "
+            yield from _pieces(v)
+        yield "}"
+    elif isinstance(x, list) and _long(x):
+        yield "["
+        for n, v in enumerate(x):
+            if n:
+                yield ", "
+            yield from _pieces(v)
+        yield "]"
+    else:
+        yield json.dumps(x, allow_nan=False)
+
+
+def _long(x) -> bool:
+    """Does x hold a string of more than BIG characters, at any depth?"""
+    if isinstance(x, str):
+        return len(x) > BIG
+    if isinstance(x, dict):
+        return any(_long(v) for v in x.values())
+    if isinstance(x, list):
+        return any(_long(v) for v in x)
+    return False
+
+
 def handler(what: str, answer):
     """/api/<what>: answer(app, body) on a worker thread, as JSON; a refused
     question (not JSON, not an object, Refused) is the page's: 400 {error}."""
@@ -147,7 +190,7 @@ def handler(what: str, answer):
         except Exception as e:  # noqa: BLE001 the host's: the page is told why, the log gets the trace
             traceback.print_exc()
             return web.json_response({"error": str(e) if isinstance(e, Failed) else f"{type(e).__name__}: {e}"}, status=500)
-        return web.Response(text=json.dumps(out, allow_nan=False), content_type="application/json")
+        return web.Response(body=encode(out), content_type="application/json", charset="utf-8")  # encode: json.dumps, in pieces (the GIL)
 
     return handle
 
