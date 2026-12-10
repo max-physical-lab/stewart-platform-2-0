@@ -189,6 +189,7 @@ strict = [
     "tests/test_g474c_canbits.py",
     "tests/test_getattr_ratchet.py",
     "tests/test_host_server.py",
+    "tests/test_hub_startup_heavy_imports.py",
     "tests/test_hwc_mount.py",
     "tests/test_monitor_page.py",
     "tests/test_occlusion_geometry.py",
