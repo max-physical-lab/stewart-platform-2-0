@@ -103,6 +103,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 strict = [
     "bench/__init__.py",
     "control/__init__.py",
+    "control/reference.py",
     "core/__init__.py",
     "core/durable.py",
     "core/envvars.py",

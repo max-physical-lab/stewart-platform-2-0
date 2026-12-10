@@ -107,11 +107,14 @@ def step(
     w_out,
     hold_out,
     pose,
+    ff,
+    use_ff,
 ):
     """Balancer.__call__ with an estimate: the state (a, ie, w, hold, capped) on by dt into the *_out (hold_out: [hold, capped]), the
     pose into pose (6,). `capped`: the tilt cap's brake held w last tick (the integral waits). dt_prev: the tick before (s), so a step's
     change of w is held over the runtime guard's own Δt, (dt + dt_prev)/2 (host/safety/accel.py guard_reading). dw_crank (mm/s⁴): the
-    crank's bound on ẇ (control/feasible.py; inf: none)."""
+    crank's bound on ẇ (control/feasible.py; inf: none). ff (mm/s³, 2): the feedforward added to the LQR's w when use_ff (a reference's
+    jerk, control/balancer.py set_reference); with use_ff False nothing is added, so the fixed-target law is unchanged bit for bit."""
     e0, e1 = pos[0] - r[0], pos[1] - r[1]
     i0, i1 = ie[0], ie[1]
     open_s = 0.0
@@ -123,6 +126,9 @@ def step(
     k0, k1, k2, k3 = -K[0], -K[1], -K[2], -K[3]
     wx = fma(k3, z0, fma(k2, vel[0], fma(k1, e0, k0 * i0)))
     wy = fma(k3, z1, fma(k2, vel[1], fma(k1, e1, k0 * i1)))
+    if use_ff:
+        wx = wx + ff[0]
+        wy = wy + ff[1]
     h = math.hypot(pos[0], pos[1])
     theta_dd = lift * G_MM / (h if h > s_min else s_min)
     dw_ball = G_MM / (1 + k) * theta_dd

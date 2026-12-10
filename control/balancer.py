@@ -52,6 +52,11 @@ at 10° roll: ~15 mm/s on a ball 60 mm out, vs 2.9 at 0° and 94 about the
 pose origin). A torsion-free tilt would make it second-order; not needed
 yet. The pivot costs a translation (I − R)·c: ~15 mm at 12°.
 
+Following a path (set_reference, control/reference.py): with e = p − r(t) and the velocity and acceleration errors v − ṙ, a + b − r̈, the
+chain is the same one in the errors, ė = v − ṙ, (v − ṙ)˙ = a + b − r̈, (a + b − r̈)˙ = w − r⃛, so the same K acts on them, and w = −K·z + r⃛ is the
+exact feedforward: the plate then gives the ball the path's acceleration (through the tilt model) and changes it at the path's jerk. Without
+r⃛ the error of a sinusoid is what the feedback's lag leaves (ideal plate, 40 mm circle at 2.5 s: 20.6 mm rms; with it 0.08 mm).
+
 Units: mm, s, deg (poses).
 """
 
@@ -63,6 +68,7 @@ import numpy as np
 from scipy.linalg import solve_continuous_are
 
 from control import ctlkernel
+from control.reference import check
 from control.feasible import crank_limits
 from core.units import G_MM
 from kin.tilt import about, normal_tilt
@@ -152,6 +158,8 @@ class Balancer:
         self.w_cap = G_MM / (1 + k) * spec.slew * DEG  # at small tilts
         self.dw_crank = np.inf  # mm/s⁴: the crank's bound on ẇ (`bound`; inf: none, the ball's limit alone)
         self.limits = None  # control/feasible.py CrankLimits, once bound
+        self.ref, self.ref_t0, self.ref_ff = None, 0.0, True  # the path followed (set_reference), its host time t0, its feedforward
+        self._zero = np.zeros(2)  # the feedforward of the fixed target (none)
         self.reset()
 
     def bound(self, ik, base, budget: float, v_max: float) -> None:
@@ -165,11 +173,22 @@ class Balancer:
 
     def set_target(self, xy) -> None:
         """Rest the ball at `xy` (mm, plate) from the next tick: the error p − r jumps as an offset start does (the approach brake and
-        the step's Δw bound hold the motion: control/ctlkernel.py step). The integral stays: it carries the level error, the same at any target."""
+        the step's Δw bound hold the motion: control/ctlkernel.py step). The integral stays: it carries the level error, the same at any target.
+        A new target replaces a path being followed (set_reference)."""
         r = np.asarray(xy, float)
         if r.shape != (2,) or not np.isfinite(r).all():
             raise ValueError(f"target {xy!r}: two finite mm")
-        self.r = r
+        self.r, self.ref = r, None
+
+    def set_reference(self, path, t0: float, feedforward: bool = True) -> None:
+        """Follow `path` (control/reference.py Path: r(τ), ṙ, r̈, r⃛ at τ = t − t0) from host time t0 on, instead of the target. The ball's error
+        is p − r(τ); the law sees its velocity relative to ṙ and its acceleration relative to r̈ (so the LQR is the same chain of integrators,
+        on the error), and with `feedforward` the path's jerk r⃛ is added to w: the path's acceleration is what the tilt gives, by the tilt
+        model (a = g/(1+k)·tilt), and ẇ follows r⃛ — without it the error of a sinusoid is the feedback's lag alone. feedforward False is the
+        fixed-target law as it is, chasing the moving point (the same error, no ṙ, r̈, r⃛: the baseline). ValueError where the path asks
+        more than the plate gives: |r̈| > a_cap, |r⃛| > w_cap, |r⁗| > the crank's dw (after `bound`); control/reference.py check."""
+        check(path, self.a_cap, self.w_cap, self.dw_crank)
+        self.ref, self.ref_t0, self.ref_ff = path, float(t0), bool(feedforward)
 
     def reset(self, t: float | None = None) -> None:
         """Level, at rest, nothing integrated, its clock at t (None: from its next call)."""
@@ -193,12 +212,16 @@ class Balancer:
         dt = 0.0 if self.t is None else t - self.t
         self.t = t
         s, a, ie, w, hold, pose = self.spec, np.empty(2), np.empty(2), np.empty(2), np.empty(2), np.empty(6)
-        bias = self._bias(est)
+        r, vel, bias, ff, use_ff = self.r, est["vel"], self._bias(est), self._zero, False
+        if self.ref is not None and t >= self.ref_t0:  # following a path: the error is p − r(τ), the law's chain is relative to it
+            r, rd, rdd, rddd = self.ref.at(t - self.ref_t0)
+            if self.ref_ff:
+                vel, bias, ff, use_ff = vel - rd, bias - rdd, rddd, True
         ctlkernel.step(
             self.K,
-            self.r,
+            r,
             est["pos"],
-            est["vel"],
+            vel,
             bias,
             self.a,
             self.ie,
@@ -225,6 +248,8 @@ class Balancer:
             w,
             hold,
             pose,
+            ff,
+            use_ff,
         )
         self.a, self.ie, self.w, self.hold, self.capped = a, ie, w, float(hold[0]), float(hold[1])
         if dt > 0:

@@ -41,6 +41,7 @@ from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
 from hw.camera import Camera
 from control.balancer import Balancer, ControlSpec
+from control.reference import Path as RefPath
 from plant.ballbody import pivot
 from control.estimator import KFSpec
 from host.session.simtrial import Trial, lag
@@ -72,6 +73,21 @@ TRANSITIONS = {
 }
 
 
+def track(shape: str, radius: float, period: float, ff: bool = True) -> dict:
+    """A tracking case (evals/tracking.py): the ball at rest on the centre, the path (control/reference.py) from t0 for its ramp (one period) and
+    two periods after it, judged on those two (tracking())."""
+    return {"kind": "track", "shape": shape, "radius": radius, "period": period, "ramp": period, "ff": ff, "duration": 3 * period}
+
+
+def tracking(log: dict, path: RefPath) -> dict:
+    """The ball's error from the path over the two periods after its ramp: `track_rms` mm (root mean square of |p − r(τ)|) and `track_max` mm.
+    The log's time is from the path's start (run's t0 shift)."""
+    after = log["t"] >= path.ramp
+    r = np.array([path.at(float(x))[0] for x in log["t"][after]])
+    e = np.hypot(*(log["pos"][after] - r).T)
+    return {"track_rms": float(np.sqrt(np.mean(e**2))), "track_max": float(e.max())}
+
+
 def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
     """The case's ball and disturbance on the warmed-up trial (flick, push scheduled from t0); the time it starts at, s."""
     kind = case["kind"]
@@ -85,6 +101,9 @@ def _stage(trial, p: Plant, truth: Ball, case: dict, t0: float) -> float:
         start = case["back"]
     elif kind == "drop":
         p.place_ball(case["xy"], case["height"], [*case["v"], 0])
+    elif kind == "track":
+        p.place_ball((0, 0))
+        trial.policy.set_reference(RefPath(case["shape"], case["radius"], case["period"], case["ramp"]), t0, case["ff"])
     elif kind == "retarget":
         trial.policy.set_target(case["xy"])
         p.place_ball(case["xy"])
@@ -159,7 +178,10 @@ def run(
     log = trial.run(case.get("duration", duration))
     log["t"], log["crank_t"], log["t0"] = log["t"] - t0, log["crank_t"] - t0, t0
     target = case["to"] if case["kind"] == "retarget" else control.target
-    return metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target), log
+    m = metrics(log, p, start, landing=LAND if case["kind"] == "drop" else 0.0, target=target)
+    if case["kind"] == "track":
+        m.update(tracking(log, RefPath(case["shape"], case["radius"], case["period"], case["ramp"])))
+    return m, log
 
 
 def metrics(log: dict, p: Plant, start: float, landing: float = 0.0, target=(0.0, 0.0)) -> dict:

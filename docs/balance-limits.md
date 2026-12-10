@@ -168,6 +168,23 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 **雜訊失敗不是丟球，是濾波器的信任度**：固定 `meas_mm` 0.5 mm 太信任量測，球抖 2.5–3 mm rms，過不了 5 mm 的沉降判準。前 300 個 trial 的探測：`--kf meas_mm=3` 把 2–4 px 的成功從 21 % 變 100 %（沉降中位 1.63 → 0.87 s）。固定的大值會拖慢標稱，所以做了自適應：`KFSpec.adapt` 0.02／`adapt_scale` 2（預設）——濾波器自己從相鄰四幀的散布（一幀對前三幀拋物線的偏差；等加速度，含桌搖，抵消）估 R，增益用 `max(meas_mm², 2²·R̂)`；R̂ 從 `meas_mm²/2²` 起算（所以一開始的增益就是 meas_mm 的），每幀的貢獻夾在目前 R̂ 的 4 倍（一個誤偵測的 100 mm 讓增益的 R 升 ~1.3×，不是 ×1000），幀間隔 > 0.1 s 就重新開始。標稱時 R̂ 低於 meas_mm，所以不變。試過的見〈試過但沒進的〉。
 
+## 軌跡跟隨（#460，`evals.tracking`）
+
+球的目標改為時變軌跡 r(τ)（圓與 8 字，半徑 20–60 mm，周期 2–4 s；起點靜止在中心，septic smoother-step 長大，r⃛ 全程連續）。前饋把 ṙ、r̈ 放進法則的鏈、r⃛ 加進 w（`control/balancer.py` `set_reference`，推導見 `control/balancer.py` 模組說明）。同一抽樣兩模式成對：before＝固定目標法則追移動點（無前饋）；after＝有前饋。
+
+種子 0，n=60，兩模式各 60 筆全部可飛（refused 0/0），取 2 個週期（ramp 後）的 track_rms（球位置與 r(τ) 的均方根誤差）：
+
+| 模式 | 中位數 | p90 | 成對 after−before 中位數 |
+|---|---|---|---|
+| before（固定目標法則） | 19.44 mm | 26.10 mm | |
+| after（前饋） | 1.84 mm | 2.40 mm | −17.52 mm |
+
+圓 29 筆：20.61 → 1.76 mm；8 字 31 筆：18.73 → 1.91 mm。
+
+固定目標不變：`evals.montecarlo -n 40 --seed 0` 的 `montecarlo.json` 在 base（c228db554）與新樹 byte-identical；固定目標的 digest（16 組：球與情境組合 × 2 種子，各為記錄陣列的 sha256）兩棵樹全部相同。
+
+重現：`sh tools/lane.sh -m 1 4 env PYTHONPATH=. uv run python -m evals.tracking -n 60 --seed 0 -j 4 -o DIR`（felix；felix 可用記憶體約 6 GB，-m 1 4 是當下能放行的最大值）
+
 ## 校準需求：Balance 對真機的哪些量敏感
 
 每次只把真值的**一個量**移離主機規劃用的名義值（`evals/perturb.py`），400 個 trial 與未擾動的同一組成對。容忍＝沒有新增不收斂、沉降成對中位數升 ≤ 0.05 s、p90 升 ≤ 0.10 s；辨識要做到容忍步階的**約一半**（掃描的階距粗）。基準沉降中位 0.79 s、p90 1.20 s、0 不收斂。
