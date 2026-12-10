@@ -97,8 +97,9 @@ def test_a_one_axis_motion_leaves_the_other_turns_at_the_prior_and_says_so(mount
     assert np.abs(g.k - 1).max() < 2 * D.KG_TOL and D.angle(g.A, A0) < 2 * D.ROT_TOL
     pinned = np.asarray(g.sd["rot"]) < 0.5 * D.ROT_TOL
     assert pinned.sum() == 2  # (a roll pins the two turns that would tilt the roll axis in the sensor's frame; the turn about it stays free)
-    u = np.array([1.0, 0, 0])  # (what one axis's turning does fix: the gyro's reading of it, k ⊙ Aᵀu, the roll axis lying between the sensor's y and z)
-    assert g.k * (g.A.T @ u) == pytest.approx(tr.kg * (tr.A.T @ u), abs=3e-3)
+    assert (
+        g.gains_held and (g.k == 1).all()
+    )  # (a roll cannot separate the gains from the encoders' own error: held at the datasheet, #364; tests/test_imudyn_gains.py)
 
 
 def test_single_axis_motions_fitted_as_one_pin_the_whole_mount(mount):

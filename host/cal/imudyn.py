@@ -19,7 +19,11 @@ the plate (mm) and v the true vertical in the base's frame. The gyro fixes A_g o
 record that turns about one axis (12-05 c1205h, c1205i: rates 25 : 1.4 : 0.9 °/s rms) leaves the turn about that axis and the other
 axes' k free, and a free fit took them to 0.19 and 2.09 and the mount 34-42° off the CAD's. So the fit starts from what is known: the
 CAD's frame within ROT_TOL and the datasheet's k within KG_TOL, each a prior term (MAP), the data weighed by its own residual; what the
-motion does not excite stays at the prior, and its posterior sd says so (`GyroFit.sd`, against the tolerance). A_a = A_g (one die).
+motion does not excite stays at the prior, and its posterior sd says so (`GyroFit.sd`, against the tolerance). The gains are fitted
+only when every turn is pinned to a quarter of its prior (GAIN_TURN_SD); otherwise they stay at the datasheet's centre
+(`GyroFit.gains_held`): a gain on an axis the record turns trades with the encoders' own gain error, and a one-axis record cannot
+separate the two (12-05 h: gains 0.91 and 0.79 against 0.99 and 1.00 from the every-leg record g; synthetic, a 25 % encoder error on
+the roll: the free mount 5.8° off, the held one 2.0°, clean 1.9°). A_a = A_g (one die).
 
 The encoders' side is differentiated: it is smoothed (a Savitzky-Golay window `win`), and the IMU's side by the same window so that
 both carry the same low-pass. Times: the IMU's stamps are the ESP's clock (unwrapped: `unwrap`), mapped to the host's by the least
@@ -160,6 +164,7 @@ class GyroFit:
     corr: float  # the |rate| cross-correlation's peak (how alike the two are, before any fit)
     n: int
     sd: dict  # posterior sd: tau s, rot rad (about the CAD frame's axes: near ROT_TOL = not excited), k (near KG_TOL = not excited), b rad/s
+    gains_held: bool = False  # the gains are the datasheet's centre, not fitted: not every turn is pinned (GAIN_TURN_SD, #364)
 
 
 def _inner(m: Motion, t: np.ndarray, span: float) -> np.ndarray:
@@ -187,6 +192,28 @@ def corr_len(e: np.ndarray) -> float:
 
 ROT_TOL = np.radians(5.0)  # the module on the plate, placed and screwed by hand: the CAD's frame within this (1 σ)
 KG_TOL = 0.03  # the gyro's sensitivity, its tolerance (MPU-6500 datasheet: ±3%)
+GAIN_TURN_SD = ROT_TOL / 4  # a gain is fitted only when every turn's posterior sd is under this (the record excites every axis); else the
+# gains are held at the datasheet's centre (#364). Measured: 12-05 imu-1205h (one chirp; turns 1.8°, 0.13°, 0.11°) gave gains 0.91 and 0.79
+# on sensor y, z, against 0.993 and 0.999 from 12-05 g (every leg) and 0.993 and 0.986 from the 12-07 sweep (turns ≤ 0.15°)
+
+
+def _lag(fw: np.ndarray, seen, b0: np.ndarray, span: float) -> tuple[float, float]:
+    """(τ s, the peak correlation): the lag at which the two |rates| (the gyro's about its bias `b0`, `seen(τ)`; the encoders' `fw`) correlate
+    best within ±span, the mount-invariant estimate (a parabola through the peak: sub-ms)."""
+    xn = np.linalg.norm(fw, axis=1)
+    xc = xn - xn.mean()
+    grid = np.arange(-span, span, 1e-3)
+    c = np.empty(len(grid))
+    for i, tau in enumerate(grid):
+        y = np.linalg.norm(seen(tau) - b0, axis=1)
+        yc = y - y.mean()
+        c[i] = float(xc @ yc / np.sqrt((xc @ xc) * (yc @ yc) + 1e-300))
+    i = int(np.argmax(c))
+    tau0 = float(grid[i])
+    if 0 < i < len(c) - 1:
+        den = c[i - 1] - 2 * c[i] + c[i + 1]
+        tau0 += 0.5 * 1e-3 * (c[i - 1] - c[i + 1]) / den if den < 0 else 0.0
+    return tau0, float(c[i])
 
 
 def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np.ndarray, span: float = 0.5) -> GyroFit:
@@ -204,19 +231,7 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
         return np.concatenate([m.data(t, w, tau)[k] for m, k in zip(ms, keeps, strict=True)])
 
     b0 = seen(0.0).mean(axis=0)  # (the rates' mean over records that return to where they began is the bias: ∫ω is the net turn)
-    xn = np.linalg.norm(fw, axis=1)
-    xc = xn - xn.mean()
-    grid = np.arange(-span, span, 1e-3)
-    c = np.empty(len(grid))
-    for i, tau in enumerate(grid):
-        y = np.linalg.norm(seen(tau) - b0, axis=1)
-        yc = y - y.mean()
-        c[i] = float(xc @ yc / np.sqrt((xc @ xc) * (yc @ yc) + 1e-300))
-    i = int(np.argmax(c))
-    tau0 = float(grid[i])
-    if 0 < i < len(c) - 1:  # (a parabola through the peak: sub-ms)
-        den = c[i - 1] - 2 * c[i] + c[i + 1]
-        tau0 += 0.5 * 1e-3 * (c[i - 1] - c[i + 1]) / den if den < 0 else 0.0
+    tau0, corr0 = _lag(fw, seen, b0, span)
     A0 = np.asarray(A0, float)
 
     def data(p):
@@ -228,20 +243,55 @@ def fit_gyro(ms: Motion | Sequence[Motion], t: np.ndarray, w: np.ndarray, A0: np
 
     p0 = np.concatenate([[tau0], np.zeros(3), np.ones(3), b0])
     xs = np.concatenate([[1e-3], [1e-2] * 3, [1e-2] * 3, [1e-2] * 3])
-    r = least_squares(lambda p: resid(p, 1.0), p0, x_scale=xs)  # (a first pass, the priors near weightless: what the data alone leaves)
-    for _ in range(
-        2
-    ):  # (then the data weighed by the residual it leaves, counted by its correlation: a weight from a fit that held the mount would carry the mount's error)
-        e = data(r.x)
-        s = float(np.sqrt(np.mean(e**2)) * np.sqrt(max(ms[0].win / ms[0].dt, corr_len(e.reshape(-1, 3)))))
-        r = least_squares(lambda p, s=s: resid(p, s), r.x, x_scale=xs)
+    centre = np.concatenate([[0.0], np.zeros(3), np.ones(3), np.zeros(3)])  # (the prior's centre: the CAD's frame, k = 1, rate bias free)
+
+    def solve(pin: np.ndarray, x0: np.ndarray, s: float):
+        """The least squares over the unpinned parameters, the pinned ones held at the prior's centre: (all ten, the solver's result)."""
+        free = np.flatnonzero(~pin)
+
+        def full(z):
+            p = np.where(pin, centre, x0)
+            p[free] = z
+            return p
+
+        def res(z):
+            p = full(z)
+            return np.concatenate([data(p) / s, p[1:4] / ROT_TOL, (p[4:7] - 1.0) / KG_TOL])
+
+        out = least_squares(res, np.asarray(x0, float)[free], x_scale=xs[free])
+        return full(out.x), out
+
+    def weight(p) -> float:  # the data weighed by the residual it leaves, counted by its correlation (a weight from a fit that held the mount
+        # would carry the mount's error)
+        e = data(p)
+        return float(np.sqrt(np.mean(e**2)) * np.sqrt(max(ms[0].win / ms[0].dt, corr_len(e.reshape(-1, 3)))))
+
+    pin = np.zeros(10, bool)
+    p, r = solve(pin, p0, 1.0)  # (a first pass, the priors near weightless: what the data alone leaves)
+    for _ in range(2):
+        p, r = solve(pin, p, weight(p))
+    sd = _sd(r, pin)
+    gains_held = not bool(np.all(sd[1:4] < GAIN_TURN_SD))  # (a gain is fitted only when every turn is pinned: #364)
+    if gains_held:
+        pin[4:7] = True
+        for _ in range(2):
+            p, r = solve(pin, p, weight(p))
+        sd = _sd(r, pin)
+    Af = A0 @ Rotation.from_rotvec(p[1:4]).as_matrix()
+    rms = float(np.sqrt(np.mean(data(p) ** 2)))
+    return GyroFit(float(p[0]), Af, p[4:7], p[7:10], rms, corr0, len(fw), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]}, gains_held)
+
+
+def _sd(res, pin: np.ndarray) -> np.ndarray:
+    """Each parameter's posterior sd from the solver's Jacobian (the unpinned ones; NaN when singular); a pinned gain reports its prior's sd."""
+    sd = np.full(10, np.nan)
     try:
-        sd = np.sqrt(np.clip(np.diag(np.linalg.inv(np.asarray(r.jac).T @ np.asarray(r.jac))), 0, None))
+        j = np.asarray(res.jac)
+        sd[~pin] = np.sqrt(np.clip(np.diag(np.linalg.inv(j.T @ j)), 0, None))
     except np.linalg.LinAlgError:
-        sd = np.full(10, np.nan)
-    Af = A0 @ Rotation.from_rotvec(r.x[1:4]).as_matrix()
-    rms = float(np.sqrt(np.mean(data(r.x) ** 2)))
-    return GyroFit(float(r.x[0]), Af, r.x[4:7], r.x[7:10], rms, float(c[i]), len(fw), {"tau": sd[0], "rot": sd[1:4], "k": sd[4:7], "b": sd[7:10]})
+        pass
+    sd[4:7] = np.where(pin[4:7], KG_TOL, sd[4:7])
+    return sd
 
 
 @dataclass(frozen=True)

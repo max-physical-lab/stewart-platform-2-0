@@ -95,6 +95,7 @@ def _fits(m: D.Motion | list[D.Motion], t, w, A0) -> tuple[D.GyroFit, dict]:
         "k_sd": np.asarray(sd["k"]).tolist(),
         "rot_sd_deg": np.degrees(sd["rot"]).tolist(),
         "excited": [bool(x) for x in (np.asarray(sd["rot"]) < 0.5 * D.ROT_TOL)],  # (a turn the data pins to under half its prior)
+        "gains_held": bool(g.gains_held),  # (not every turn pinned to GAIN_TURN_SD: the gains are the datasheet's, not fitted, #364)
         "bias_dps": np.degrees(g.b).tolist(),
         "rms_dps": float(np.degrees(g.rms)),
         "n": g.n,
