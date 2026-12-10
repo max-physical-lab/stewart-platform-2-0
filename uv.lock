@@ -572,6 +572,20 @@ wheels = [
 ]
 
 [[package]]
+name = "cobs"
+version = "1.2.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/6b/0d/c072d0ca759ea1fb7d17caa74ee1d57f053fff772b504f203a87c7f3f902/cobs-1.2.3.tar.gz", hash = "sha256:d2e0c1c99ad105d33f186cd4ea06b25e3be130f6a9100c0a10f87fc0c10ff29b", size = 15040, upload-time = "2026-12-04T04:15:39.354Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f2/c9/a90223c6b224756fc0b1e42e61263daae1ffc694f2030c9de8d01c9881cc/cobs-1.2.3-cp313-cp313-win32.whl", hash = "sha256:ea4bec83ac5868b0bb3f5b00a4a076583a9c8dcbcddb5137b98370cd4821b3a0", size = 26476, upload-time = "2026-12-04T04:15:33.735Z" },
+    { url = "https://files.pythonhosted.org/packages/0f/4a/2d845a292a34ef0ede297c9972467e804f22fe93bf38672d82cce3e42d2f/cobs-1.2.3-cp313-cp313-win_amd64.whl", hash = "sha256:28cea99eac2ca4409c6b5d8b9ebc3f4b813adfeed004f85cebbba2a6be21880c", size = 27853, upload-time = "2026-12-04T04:15:34.736Z" },
+    { url = "https://files.pythonhosted.org/packages/0b/aa/ee00b77dc47e57af92326b07fd39181b344311384afef0f39ee08d317055/cobs-1.2.3-cp314-cp314-win32.whl", hash = "sha256:148fb1f3dff4404849440a438ca85ff649b3564cd17f42d2b3e888cc2259c46a", size = 26854, upload-time = "2026-12-04T04:15:35.697Z" },
+    { url = "https://files.pythonhosted.org/packages/b3/ce/7f0ff082b96ef65c74044cb022f12fea900ddeb99409e42ae603c9932475/cobs-1.2.3-cp314-cp314-win_amd64.whl", hash = "sha256:b5833f1391ee18f549d6f7c9ca30eaa4196be017ac9b4ec2bf45278420763f7b", size = 28281, upload-time = "2026-12-04T04:15:36.663Z" },
+    { url = "https://files.pythonhosted.org/packages/c6/30/d9033e3faef5c8c404c5150c0b771a148022af889eb687318a02e5548eaf/cobs-1.2.3-cp315-cp315-win32.whl", hash = "sha256:f6c243b419840aa8da01cfbf5e7001e744b4db1db6d5ec4e48febf369a094756", size = 26844, upload-time = "2026-12-04T04:15:37.578Z" },
+    { url = "https://files.pythonhosted.org/packages/3b/7d/cf91aed3150fd6cdaf2dafefa3f579cd8167319beee7724fe1b88f58b4ed/cobs-1.2.3-cp315-cp315-win_amd64.whl", hash = "sha256:50f1dee11d395963cf242022074fbf71596cfb9acc5d5806889005f29b5160e1", size = 28277, upload-time = "2026-12-04T04:15:38.488Z" },
+]
+
+[[package]]
 name = "colorama"
 version = "0.4.6"
 source = { registry = "https://pypi.org/simple" }
@@ -2629,6 +2643,7 @@ dependencies = [
     { name = "build123d" },
     { name = "coacd" },
     { name = "coal" },
+    { name = "cobs" },
     { name = "hwc" },
     { name = "manifold3d" },
     { name = "mapbox-earcut" },
@@ -2672,6 +2687,7 @@ requires-dist = [
     { name = "build123d", specifier = ">=0.13.0" },
     { name = "coacd", specifier = "==1.0.14" },
     { name = "coal", specifier = ">=3.0.3" },
+    { name = "cobs", specifier = "==1.2.3" },
     { name = "hwc", git = "https://github.com/max-physical-lab/hw-console?rev=29e554e0bbbb955ec4919f7bd0d94e01a49b8461" },
     { name = "manifold3d", specifier = ">=3.5.5" },
     { name = "mapbox-earcut", specifier = ">=2.1.0" },

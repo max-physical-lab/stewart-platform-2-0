@@ -5,6 +5,8 @@ from __future__ import annotations
 import struct
 from binascii import crc_hqx
 
+from cobs import cobs as _cobs  # the C codec (pinned in pyproject.toml, #494): 0.12-0.22 us a frame; the pure-Python walk took 2.5-6 us
+
 MAX_FRAME = 512  # bytes of a frame before COBS
 
 
@@ -18,29 +20,21 @@ def crc16(data: bytes) -> int:
 
 
 def cobs_encode(data: bytes) -> bytes:
-    out, block, start, full = bytearray(), bytearray(), 1, False
-    for b in data:
-        full = False
-        if b == 0:
-            out.append(start)
-            out += block
-            block.clear()
-            start = 1
-        else:
-            block.append(b)
-            start += 1
-            if start == 0xFF:  # a full run of 254 non-zero bytes
-                out.append(start)
-                out += block
-                block.clear()
-                start, full = 1, True
-    if not full:  # (data that ends on a full run has no short block after it: the canonical COBS, as a C encoder writes it)
-        out.append(start)
-        out += block
-    return bytes(out)
+    """Canonical COBS: a full run of 254 non-zero bytes is 0xFF + the run, with no 0x01 after it (data that ends on a full run has no
+    short block after it, as a C encoder writes it)."""
+    return _cobs.encode(data)
 
 
 def cobs_decode(data: bytes) -> bytes:
+    """The body of one COBS frame -> its bytes. WireError on a block past the end (or a 0x00 code). The C codec refuses those and also a
+    0x00 inside a block; that one is read as data, as it always was, by the walk below (which is the old pure-Python codec)."""
+    try:
+        return _cobs.decode(data)
+    except _cobs.DecodeError:
+        return _cobs_walk(data)
+
+
+def _cobs_walk(data: bytes) -> bytes:
     out, i, n = bytearray(), 0, len(data)
     while i < n:
         code = data[i]

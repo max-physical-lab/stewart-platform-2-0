@@ -126,6 +126,67 @@ def test_cobs_round_trips_every_awkward_length_and_zeros():
         assert wire.cobs_decode(wire.cobs_encode(data)) == data
 
 
+def _old_cobs_encode(data: bytes) -> bytes:  # the pure-Python codec host/link/wireframe.py had until #494: the oracle, kept only here
+    out, block, start, full = bytearray(), bytearray(), 1, False
+    for b in data:
+        full = False
+        if b == 0:
+            out.append(start)
+            out += block
+            block.clear()
+            start = 1
+        else:
+            block.append(b)
+            start += 1
+            if start == 0xFF:
+                out.append(start)
+                out += block
+                block.clear()
+                start, full = 1, True
+    if not full:
+        out.append(start)
+        out += block
+    return bytes(out)
+
+
+def _old_cobs_decode(data: bytes) -> bytes:
+    out, i, n = bytearray(), 0, len(data)
+    while i < n:
+        code = data[i]
+        if code == 0 or i + code > n:
+            raise wire.WireError("bad COBS block")
+        out += data[i + 1 : i + code]
+        i += code
+        if code != 0xFF and i < n:
+            out.append(0)
+    return bytes(out)
+
+
+def _outcome(fn, x):
+    try:
+        return ("ok", fn(x))
+    except wire.WireError as e:
+        return ("WireError", str(e))
+
+
+def test_the_c_cobs_is_bit_equal_to_the_pure_python_codec_it_replaced():
+    """#494: the C codec (the cobs package) answers what the pure-Python one did on random bodies (runs of 252..256 and 507..509 non-zero
+    bytes between zeros, random and zero-heavy bytes): the encodings, the decodings of those, and arbitrary bytes a reader may be handed
+    (a 0x00 inside a block is data, a bad block is WireError, a 0x01 after a full run is read)."""
+    rng = random.Random(494)
+    for _ in range(4000):
+        if rng.random() < 0.3:
+            runs = [bytes([rng.randrange(1, 256)]) * rng.choice([252, 253, 254, 255, 256, 507, 508, 509]) for _ in range(rng.randrange(1, 4))]
+            data = b"\x00".join(runs) if rng.random() < 0.7 else b"".join(runs)
+        else:
+            data = bytes(rng.choice([0, 0, 0, 1, 255, 254, 253]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(rng.randrange(0, 700)))
+        enc = _old_cobs_encode(data)
+        assert wire.cobs_encode(data) == enc and wire.cobs_decode(enc) == _old_cobs_decode(enc) == data
+        raw = bytes(rng.randrange(256) if rng.random() < 0.7 else rng.choice([0, 1, 2, 254, 255]) for _ in range(rng.randrange(0, 40)))
+        assert _outcome(wire.cobs_decode, raw) == _outcome(_old_cobs_decode, raw)
+        assert _outcome(wire.cobs_decode, enc + b"\x01") == _outcome(_old_cobs_decode, enc + b"\x01")
+
+
 def test_a_stream_split_anywhere_gives_the_same_frames():
     msgs = [wire.Target(i * 1.25e-3, np.full(6, 0.01 * i)) for i in range(20)] + [wire.StatusMsg(1, _status(), 5, 6), wire.PowerCmd(1, "stop")]
     blob = b"".join(wire.encode(m) for m in msgs)
