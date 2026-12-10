@@ -4,7 +4,6 @@ each axis's peak `amp`. The noise is sampled every NOISE_DT and the path between
 from __future__ import annotations
 
 import numpy as np
-from scipy import signal
 from scipy.interpolate import CubicSpline
 
 from host.routines.generators.shape import check_ramp, fade, six
@@ -43,6 +42,8 @@ def _sampled(x: np.ndarray, secs: float):
 
 
 def brown(amp, fc: float, secs: float, seed: int = 0, ramp: float = 2.0) -> Script:
+    from scipy import signal  # lazy: scipy.signal (+ scipy.stats, ~64 MB) stays off the hub's startup; only a brown-noise routine needs it
+
     check_ramp(secs, ramp)
     if not 0 < fc < 0.5 / NOISE_DT:
         raise ValueError(f"brown fc {fc!r}: want 0 < fc < {0.5 / NOISE_DT:g} Hz")
