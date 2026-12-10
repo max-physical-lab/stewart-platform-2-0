@@ -1,12 +1,10 @@
 """The certify planner's jobs on the served side: Walks is the planner thread's state (its own Safety for one motion space, the
-planner's drive model warm), and its jobs judge a routine, plan the way home and make a recording's file. The planner is started by its
+planner's drive model warm), and its jobs judge a routine and plan the way home (a recording's files: host/served/realrecord.py RunFiles). The planner is started by its
 factory name (host/safety/certify.py planner: "host.served.certjobs:Walks"), so the safety layer never imports this module."""
 
 from __future__ import annotations
 
 import warnings
-from pathlib import Path
-from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -17,16 +15,9 @@ from host.session.homeplan import home_plan  # the certified, planned way home (
 from ..safety import admission
 from core.rig import rig_of
 
-if TYPE_CHECKING:
-    from ..tapes.runlog import RunLog
-
 
 class Walks:
     """The worker's state (host/base/worker.py): its own Safety for the space `signature`."""
-
-    uncancellable = frozenset(
-        {"save_run", "reindex"}
-    )  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
 
     def __init__(self, signature: str):
         from ..safety.guard import Safety  # in the worker only: its collider, its kernels compiled  # lazy: defers numba/scipy
@@ -64,30 +55,6 @@ class Walks:
         """The way home, planned and judged on `rig`: the session's twin's rig (its identified legs, when calibrated), not the served rig JSON
         (host/session policy: plant/plant.py builds the twin's rig from the calibration; `rig_of()` is the uncalibrated one)."""
         return home_plan(self.safety, rig, rate, start, home, speed, call.cancelled, call.progress)
-
-    def save_run(
-        self,
-        call: Call,
-        run: RunLog,
-        trim: object,
-        name: str,
-        label: str,
-        meta: dict[str, object],
-        out: str,
-        sent: list[object] | None = None,
-        tapes: str | None = None,
-        events: list[dict] | None = None,
-        events_dropped: int = 0,
-    ) -> dict[str, object]:
-        from . import realrecord  # a recorded run's file, made here (host/served/realrecord.py make), in the session's folders  # lazy: defers cv2/numba
-
-        return realrecord.make(run, trim, name, label, meta, out, sent, tapes, events, events_dropped)
-
-    def reindex(self, call: Call, out: str) -> None:
-        """The replay page's list of the runs folder made again (hwc parses every document of it: off the session's GIL)."""
-        from .tape_export import reindex  # lazy: its IK and FK load in the worker
-
-        reindex(Path(out))
 
     def move(self, call: Call, start: ArrayLike, target: ArrayLike, enter: bool = False) -> list[NDArray[np.float64]]:
         return self.safety.move(np.asarray(start, float), np.asarray(target, float), call.cancelled, call.progress, enter)

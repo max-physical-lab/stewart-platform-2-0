@@ -20,7 +20,7 @@ import logging
 import sys
 import threading
 import time
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from host import jsonlog
 import numpy as np
@@ -35,6 +35,9 @@ from ..link.fwcfg import const
 from ..link.linkio import Clock, LinkError
 from host.base.rate import HOST_HZ
 from host.session.brake import stop_mode
+
+if TYPE_CHECKING:
+    from host.tapes.runlog import SentLog
 
 KEEP = 8192  # tick latenesses kept
 JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
@@ -136,7 +139,7 @@ class RealRunner:
         self._roles_of: object | None = None  # the host the two protocol checks below were made on (attach replaces it)
         self._is_switch = self._is_step = False
         self.accel = AccelGuard()  # X68: the commanded crank's acceleration while the drives are on (host/safety/accel.py)
-        self.sent_log: list | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
+        self.sent_log: SentLog | None = None  # while a recording runs: (link s, crank angles sent) per tick (host/served/realrecord.py ServedRecording)
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         self.stalls = StallWatch(self._stalled)  # the process's run gaps (#342): who held it, or whether it was run at all

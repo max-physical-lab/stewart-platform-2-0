@@ -17,7 +17,7 @@ import queue
 import re
 import socket
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from functools import cache
 from typing import Any
@@ -169,25 +169,43 @@ class TapeFile:
     schema: str = SCHEMA  # what the file says it is (LEGACY for a tape/0 file, read through `_tape0`)
 
 
-def read(path: str) -> TapeFile:
-    rec = TapeFile(path)
+def _lines(path: str) -> Iterator[dict]:
+    """The tape's lines as dicts, one at a time (the file is open while they are read)."""
     opener = gzip.open if str(path).endswith(".gz") else open
     with opener(path, "rt") as f:
         for ln in f:
-            if not ln.strip():
-                continue
-            d = json.loads(ln)
-            kind = d.get("kind")
-            if kind == "tick":
+            if ln.strip():
+                yield json.loads(ln)
+
+
+def header_of(path: str) -> dict:
+    """The tape's header line alone (the first line that is one; {} if there is none): a reader that needs only what the run is, not its samples."""
+    for d in _lines(path):
+        if d.get("kind") == "header":
+            return d
+    return {}
+
+
+def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | None = None) -> TapeFile:
+    """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
+    its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
+    lists are most of a long run's objects; a reader that does not need them skips them)."""
+    rec = TapeFile(path)
+    for d in _lines(path):
+        kind = d.get("kind")
+        if kind == "tick":
+            if on_tick is None:
                 rec.ticks.append(d)
-            elif kind == "header":
-                rec.header = d
-            elif kind == "end":
-                rec.end = d
-            elif kind == "stat":
-                rec.stat = {k: v for k, v in d.items() if k != "kind"}
-            elif kind == "event":
-                rec.events.append(d)
+            else:
+                on_tick(d)
+        elif kind == "header":
+            rec.header = d
+        elif kind == "end":
+            rec.end = d
+        elif kind == "stat":
+            rec.stat = {k: v for k, v in d.items() if k != "kind"}
+        elif kind == "event" and (frames or d.get("type") != "frame"):
+            rec.events.append(d)
     rec.schema = rec.header.get("schema", LEGACY)
     if rec.schema == LEGACY:
         _tape0(rec)

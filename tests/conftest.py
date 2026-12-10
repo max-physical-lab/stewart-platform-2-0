@@ -189,6 +189,9 @@ def _no_child_left_running():
     closed with the fixture.)"""
     before = set(_spawned())
     yield
+    from host.served import realrecord  # the run-files child a save of this module started (host/served/realrecord.py: ends IDLE_S after its last word)
+
+    realrecord.close_runfiles()
     deadline = time.monotonic() + 5  # a close may still be reaping it
 
     def left() -> list:

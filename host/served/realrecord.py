@@ -2,14 +2,15 @@
 
 `{type: record, script, name, …}` (host/served/realscripts.py) runs a script and taps the host while it does: host/tapes/runlog.py's Recorder, the
 host's own per-tick record, the same on the real, the emulated and the simulated machine. When the script is over (or a Stop, the page
-leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made on the planner thread (host/safety/planner.py)
-(`make`: its IK and its writes are no work for the tick's GIL; the tick's process takes only the run's arrays and sends them).
+leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in a child process of their own (`RunFiles.make` below: its
+export's peak and its writes are no work for the hub's heap or GIL; the hub sends the run's arrays, as buffers, and waits for the answer).
 
 The tape (`<tapes>/<name>.tape.jsonl.gz`, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
 from that tape by host/served/tape_export.py, the one builder of hwc.run/1 documents, so a recording and its export are one code path."""
 
 from __future__ import annotations
 
+import atexit
 import math
 import threading
 import time
@@ -20,18 +21,19 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
+from host.base.worker import MIN_IDLE_S, Worker
 from host.machine.realesp import is_beat
 from host.served import recimu
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
-from host.tapes.runlog import Recorder, RunLog
+from host.tapes.runlog import Recorder, RunLog, SentLog
 from host.tapes.tape import json_safe
 
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
 
-TICK_BYTES = 1100  # bytes the tap holds per host tick (a Recorder row and the runner's sent-log tuple; measured 1008, tests/test_session_rec.py)
+TICK_BYTES = 1100  # a bound on the bytes the tap holds per host tick (the limits derive from it: routinerun.MAX_S). Measured 266 B since the columnar Recorder (#486; tests/test_session_rec.py); the bound is kept so no recording's length limit moves with the fix
 EVENT_BYTES = 700  # bytes one logged event holds (measured, the same test)
 TAP_BUDGET = 150e6  # bytes a recording may hold until its files are made
 
@@ -86,7 +88,7 @@ class ServedRecording:
         self.name, self.label, self.meta, self.trim = name, label, meta, None
         self.t0 = 0.0  # host s the tap began (the frame's elapsed time)
         self._tap, self._host = Recorder(), None
-        self.sent: list = []  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
+        self.sent = SentLog()  # (link s, crank angles sent) per tick, while the run is on (host/served/realrun.py sent_log)
         self.events: list[dict] = []  # the session's event-log lines while tapped (attach(log=)): what the machine was asked and said, in link s
         self.events_dropped = 0  # lines past EVENTS_MAX (counted, never silent)
         self.arrivals: list[dict] = []  # the stream targets as they arrived (`arrived`); written to the tape only, never the document's events
@@ -101,7 +103,7 @@ class ServedRecording:
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
 
     def ticks(self) -> int:
-        return len(self._tap.tick)
+        return self._tap.ticks()
 
     def _tee(self, ev: dict) -> None:
         """One event-log line, kept (the log's observer)."""
@@ -264,11 +266,11 @@ def make(
     events: Sequence[dict] | None = None,
     events_dropped: int = 0,
 ) -> dict[str, object]:
-    """The recording's files, made on the planner thread (host/served/certjobs.py Walks.save_run; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
+    """The recording's files, made in the run-files child (RunFiles.make; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
     taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index JSON,
     made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
     is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
-    session's folders, passed in: the planner is started once per motion space, its environment the first session's (2026-11-30: a test's
+    session's folders, passed in: the child's environment is the hub's at its start, not the session's (2026-11-30: a test's
     SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
     from host.served.tape_export import export  # lazy: keeps host.server startup unchanged
 
@@ -304,10 +306,64 @@ def make(
     return {"name": name, "path": res["path"], "samples": res["samples"]}
 
 
+# The run-files child (#486): a save and a replay-list remake run in a child process of their own, not on the hub's heap. Lazy: no child until a save.
+IDLE_S = MIN_IDLE_S  # s a child waits for its next call after its last word: nobody waits on a save, so the least the worker allows
+_RUNFILES_LOCK = threading.Lock()
+_RUNFILES: Worker | None = None
+
+
+def runfiles_worker() -> Worker:
+    """The process's one run-files worker (lazy: created on the first save, which starts no child until its call)."""
+    global _RUNFILES
+    with _RUNFILES_LOCK:
+        if _RUNFILES is None:
+            _RUNFILES = Worker("host.served.realrecord:RunFiles", idle=IDLE_S)
+            atexit.register(close_runfiles)
+        return _RUNFILES
+
+
+def close_runfiles() -> None:
+    """Ends the worker and its child (the process's exit; a test module's end). The next save makes another."""
+    global _RUNFILES
+    with _RUNFILES_LOCK:
+        w, _RUNFILES = _RUNFILES, None
+    if w is not None:
+        w.close()
+
+
+class RunFiles:
+    """The run-files child's state (host/base/worker.py): the methods a save and a replay-list remake call."""
+
+    uncancellable = frozenset(
+        {"make", "reindex"}
+    )  # a Stop's cancel mark (an id high-water mark) must not skip these when they queue behind a longer call: a run's files would be lost
+
+    def make(
+        self,
+        call,
+        run,
+        trim: object,
+        name: str,
+        label: str,
+        meta: dict[str, object],
+        out: str,
+        sent: Sequence[object] | None = None,
+        tapes: str | None = None,
+        events: list[dict] | None = None,
+        events_dropped: int = 0,
+    ) -> dict[str, object]:
+        return make(run.unwire(), trim, name, label, meta, out, sent, tapes, events, events_dropped)
+
+    def reindex(self, call, out: str) -> None:
+        """The replay page's list of the runs folder made again (hwc parses every document of it)."""
+        from host.served.tape_export import reindex  # lazy: its IK and FK load in the child
+
+        reindex(Path(out))
+
+
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
-    """The file is made on the planner thread (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
+    """The file is made in the run-files child (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
     told, not the session's end). Here only the run's arrays are taken from the tap."""
-    from ..safety import certify  # lazy: registers an atexit hook on import
 
     def told(f) -> None:
         live.saving.discard(rec.name)
@@ -318,11 +374,10 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
 
     live.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
-        walks = certify.planner(live.session.ready()[0].signature)
         rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
-        walks.call(
-            "save_run",
-            rec.run(),
+        runfiles_worker().call(
+            "make",
+            rec.run().wire(),  # (its frame lists packed: the arguments are pickled on this thread)
             rec.trim,
             rec.name,
             rec.label,

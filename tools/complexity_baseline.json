@@ -143,10 +143,6 @@
   "cc": 18,
   "stmts": 0
  },
- "host/tapes/runlog.py::RunLog.from_tape": {
-  "cc": 21,
-  "stmts": 0
- },
  "host/world/dstream.py::stream": {
   "cc": 24,
   "stmts": 0
