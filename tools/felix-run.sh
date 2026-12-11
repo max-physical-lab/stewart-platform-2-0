@@ -128,7 +128,7 @@ main() {
   case $venv in /*) ;; *) echo "felix-run: no venv path from $target_name: got '$venv'" >&2; exit 1 ;; esac
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv" >&2 || :  # the venvs no run has used for 2 days (#349)
   # node_modules the same way, keyed by package-lock.json (#367: a run linked felix main's, whatever three it held, and web_imports went red)
-  ssh_ "$target" "cd $run && d=\$(sh tools/felix-venv.sh ensure-node \$HOME/.cache/sp2-node | tail -n 1) && case \$d in /*) ln -sfn \"\$d/node_modules\" node_modules ;; *) exit 1 ;; esac" || {
+  ssh_ "$target" "cd $run && sh tools/felix-venv.sh link-node \$HOME/.cache/sp2-node" || {
     echo "felix-run: node_modules for this package-lock.json are not ready on $target_name (see the lines above)" >&2
     exit 1
   }

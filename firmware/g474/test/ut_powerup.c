@@ -7,6 +7,7 @@
 #include <math.h>
 #include <string.h>
 
+#include "fw_log.h"
 #include "ut.h"
 #include "ut_drive.h"
 
@@ -23,7 +24,8 @@ static bool said_en[FW_N], up_done[FW_N];
 static bool powering[FW_N];  /* drive i is between its supply's on and its power-up's end */
 static int wrote_enabled;    /* settings, zeroes or F5s that reached a drive while it was enabled */
 static int wrote_early;      /* settings, zeroes, F5s or F3s that reached a drive before its power-up ended (each is undone or not taken) */
-#define UP_END 1.45          /* s from a drive's saying enabled to its power-up's end (the bench: 1.44-1.46) */
+#define UP_END 1.46          /* s from a drive's saying enabled to its power-up's end (the bench: 1.44-1.46; the longest) */
+#define UP_END_0 1.70        /* s from the first answer of a drive that does not say enabled to its power-up's end (the bench: first acknowledge 0.79 s, end 2.4925 s) */
 #define BOOTED (FW_UP_READY + 0.4) /* s after the last drive said enabled by which every leg has its origin (the wait, the F3 0 and its settle, the boot) */
 
 static bool acts(uint8_t c) { /* a frame that writes a setting, zeroes or moves */
@@ -94,7 +96,7 @@ static void switch_on(void) {
         b.d[i].pos = b.d[i].tgt = 4000 + 700 * i;
         up_done[i] = said_en[i] = false;
         powering[i] = true;
-        if (rdy[i] < 0) rdy[i] = (en[i] >= 0 ? en[i] : ans[i]) + UP_END;
+        if (rdy[i] < 0) rdy[i] = en[i] >= 0 ? en[i] + UP_END : ans[i] + UP_END_0;
     }
     fw_supply(&w.f, w.now, true);
 }
@@ -154,13 +156,128 @@ static void a_drive_that_powers_up_disabled_is_booted_as_it_stands_when_the_wait
     unpowered_machine();
     for (int i = 0; i < FW_N; i++) ans[i] = 0.5; /* (en < 0: never enabled by itself) */
     switch_on();
-    run(t_on + FW_MPWR_UP_S - 0.1);
+    run(t_on + 0.5 + FW_UP_HEARD - 0.05);
     CHECK(w.f.state == FW_BOOTING && w.f.qok_mask == 0); /* still waiting for a power-up state none of them will reach */
     for (int i = 0; i < FW_N; i++) CHECK(sent(i, 0x92) == 0 && sent(i, 0x8C) + sent(i, 0x82) == 0); /* and nothing was written meanwhile */
-    run(t_on + FW_MPWR_UP_S + 0.5);
+    run(t_on + 0.5 + FW_UP_HEARD + 0.5); /* each one's wait is FW_UP_HEARD from its own first answer */
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
     for (int i = 0; i < FW_N; i++) CHECK(sent(i, 0xF3) == 0); /* nothing to disable */
     CHECK(wrote_early == 0);
+}
+
+/* leg 3's drive gets its supply after the others (its own connector): it first answers `first` s after the switch and says enabled at `enabled`.
+ * Until 12-11 evening the wait was cut FW_MPWR_UP_S after the switch for a drive that still said 0 there, and that drive was written inside its power-up */
+static void late(double first, double enabled) {
+    unpowered_machine();
+    staggered();
+    ans[3] = first, en[3] = enabled;
+    switch_on();
+    run(t_on + enabled + 1.0);
+    CHECK(sent(3, 0xF3) + sent(3, 0x92) == 0 && (w.f.qok_mask >> 3 & 1) == 0 && wrote_early == 0); /* a second into its power-up nothing was written to it */
+    run(t_on + enabled + BOOTED);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && w.f.qok_mask == FW_ALL_LEGS && w.f.adopted_mask == 0 && w.f.fresh_mask == 0);
+    CHECK(wrote_early == 0 && wrote_enabled == 0 && !b.d[3].enabled && !w.f.leg[3].enabled && sent(3, 0xF3) == 1 && sent(3, 0x92) == 1);
+    double q = w.f.leg[3].q;
+    run(w.now + 2.0);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && fabs(w.f.leg[3].q - q) < 1e-9); /* and its origin stands */
+}
+
+static void a_drive_whose_supply_comes_late_is_waited_out_from_its_own_answers(void) {
+    late(2.77, 3.01); /* first heard inside the wait for an answer, enabled just after it */
+    late(2.96, 3.20);
+    late(2.98, 3.50);
+    late(3.20, 3.44); /* first heard by its boot's own 0x3A, after the wait for an answer had ended: waited out from there all the same */
+    late(3.30, 3.30); /* (and one whose first answer already says enabled; a drive later still is the no-reply fault's, booted when the host says: the next test but one) */
+}
+
+static void the_waits_cover_the_measured_power_up_with_a_margin_and_are_not_longer_than_they_need_be(void) {
+    /* the bench's numbers as literals (12-11: enabled to the power-up's end 1.44-1.46 s; first acknowledge to the end at most 1.70 s), not the core's own
+     * constants: a wait shortened to the measured time, or grown to seconds, is seen here */
+    CHECK(FW_UP_READY >= 1.46 + 0.3 && FW_UP_READY <= 2.5);
+    CHECK(FW_UP_HEARD >= 1.70 + 0.3 && FW_UP_HEARD <= 2.75);
+    CHECK(FW_MPWR_UP_S >= 0.95 + 1.0 && FW_MPWR_UP_S <= 4.0); /* (a drive's first answer: 0.91-0.95 s after the switch) */
+}
+
+static void a_fresh_drive_first_heard_by_its_boot_that_does_not_say_enabled_is_waited_out_too(void) {
+    unpowered_machine();
+    staggered();
+    ans[3] = 3.2, en[3] = -1; /* (rdy: 3.2 + UP_END_0) */
+    switch_on();
+    run(t_on + 3.2 + UP_END_0);
+    CHECK(sent(3, 0x92) == 0 && sent(3, 0x8C) + sent(3, 0x82) == 0 && wrote_early == 0 && w.f.leg[3].up);
+    run(t_on + 3.2 + FW_UP_HEARD + 0.5);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && w.f.qok_mask == FW_ALL_LEGS && wrote_early == 0 && sent(3, 0xF3) == 0);
+}
+
+/* the wiring the host tells (fw_config: the origin is the whole turn nearest the leg's reference, else the CONFIG's window) */
+static void wired(const int16_t *turns, int sign0, bool want) {
+    uint8_t addr[FW_N];
+    int8_t sign[FW_N];
+    uint16_t cur[FW_N];
+    for (int i = 0; i < FW_N; i++) addr[i] = (uint8_t)(i + 1), sign[i] = 1, cur[i] = FW_CURRENT_MA_DEFAULT;
+    sign[0] = (int8_t)sign0;
+    CHECK(fw_config(&w.f, w.now, addr, sign, turns, cur) == want);
+}
+
+static void another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angle_it_had(void) {
+    static const int16_t T0[FW_N], T2[FW_N] = {2, 2, 2, 2, 2, 2};
+    memset(&b, 0, sizeof b);
+    memset(up_done, 0, sizeof up_done);
+    memset(said_en, 0, sizeof said_en);
+    memset(powering, 0, sizeof powering);
+    memset(gone, 0, sizeof gone);
+    hush_leg = -1;
+    wrote_enabled = wrote_early = 0;
+    for (int i = 0; i < FW_N; i++) b.d[i].pos = 12345 + 100 * i, b.d[i].abs = 1000 + 50 * i, rdy[i] = -1;
+    uw_init_cfg(&w, true);
+    b.done = 0;
+    w.now = 0.0;
+    wired(T0, 1, true);
+    staggered();
+    switch_on();
+    run(t_on + last_en() + BOOTED);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
+    double q[FW_N];
+    for (int i = 0; i < FW_N; i++) q[i] = w.f.leg[i].q;
+    fw_supply(&w.f, w.now, false);
+    for (int i = 0; i < FW_N; i++) b.d[i].enabled = false, rdy[i] = -1;
+    t_on = INFINITY;
+    run(w.now + 3.2);
+    switch_on();
+    run(t_on + last_en() + 0.1);
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].enabled && w.f.leg[i].up); /* every drive says enabled (its power-up state) and is waited out */
+    /* the host's calibration changed meanwhile: a window two turns from where each leg stands. It is taken (a fresh drive's enabled is not a drive
+     * held: until 12-11 evening this was refused with "Release it", which a boot does not take), and each leg's origin is still the whole turn
+     * nearest the angle it had before its supply went off (until 12-11 evening the new wiring forgot that angle: the origin took the window, two
+     * whole turns off, with no fault) */
+    wired(T2, 1, true);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].q_ref - q[i]) < 1e-12 && w.f.leg[i].up);
+    run(t_on + last_en() + BOOTED);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS && wrote_early == 0 && wrote_enabled == 0);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].q - q[i]) < 2e-3 && !b.d[i].enabled && sent(i, 0x92) == 2);
+    CHECK(strstr(w.f.fault, "by continuity, window 2") != NULL); /* and the console says the window was not the one taken */
+    /* a wiring that reads a leg the other way is another frame: that leg's angle is not its reference any more */
+    fw_supply(&w.f, w.now, false);
+    for (int i = 0; i < FW_N; i++) b.d[i].enabled = false, rdy[i] = -1;
+    t_on = INFINITY;
+    run(w.now + 3.2);
+    switch_on();
+    run(t_on + 0.3);
+    CHECK(isfinite(w.f.leg[0].q_ref) && isfinite(w.f.leg[1].q_ref));
+    wired(T2, -1, true); /* (before any drive answered: each one's wait for an answer is the switch's still) */
+    CHECK(isnan(w.f.leg[0].q_ref) && isfinite(w.f.leg[1].q_ref));
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].up);
+    run(t_on + last_en() + BOOTED);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS && wrote_early == 0 && wrote_enabled == 0);
+    for (int i = 1; i < FW_N; i++) CHECK(fabs(w.f.leg[i].q - q[i]) < 2e-3);
+}
+
+static void the_console_line_of_a_power_up_holds_a_time_past_a_long(void) { /* (a long is 32 bits on the G474: 2^31 ms is 24.8 days of uptime) */
+    char line[64];
+    fw_log_up(line, sizeof line, 2, 0.79, NAN, 3.0e6, 1);
+    CHECK(strcmp(line, "U 2 790 -1 2147483647 1\n") == 0);
+    fw_log_up(line, sizeof line, 5, -3.0e6, 1.03, 3.03, 0);
+    CHECK(strcmp(line, "U 5 -2147483647 1030 3030 0\n") == 0);
 }
 
 static void a_leg_whose_drive_never_answers_fails_alone_and_is_booted_when_it_comes(void) {
@@ -341,6 +458,11 @@ void ut_powerup(void) {
     the_switch_on_boots_every_leg_whatever_order_the_drives_come_up_in_and_the_host_sends_nothing();
     a_drive_that_comes_up_enabled_in_the_middle_of_another_legs_boot_changes_nothing_for_that_leg();
     a_drive_that_powers_up_disabled_is_booted_as_it_stands_when_the_wait_is_over();
+    the_waits_cover_the_measured_power_up_with_a_margin_and_are_not_longer_than_they_need_be();
+    a_drive_whose_supply_comes_late_is_waited_out_from_its_own_answers();
+    a_fresh_drive_first_heard_by_its_boot_that_does_not_say_enabled_is_waited_out_too();
+    another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angle_it_had();
+    the_console_line_of_a_power_up_holds_a_time_past_a_long();
     a_leg_whose_drive_never_answers_fails_alone_and_is_booted_when_it_comes();
     a_fault_of_one_leg_does_not_end_the_boot_of_another();
     a_leg_that_falls_silent_in_its_boot_does_not_end_the_boots_of_legs_not_up_yet();

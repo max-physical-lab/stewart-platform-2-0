@@ -9,7 +9,7 @@ import pytest
 import numpy as np
 
 from host.link.linkio import Clock
-from host.link.readhist import machine_feed
+from host.link.readhist import BACK, ReadHistory, machine_feed
 
 THETA = 1234.5  # s: the G474's clock ahead of the link's (its boot, not the hub's)
 LEGS = 6
@@ -55,3 +55,22 @@ def test_link_time_at_a_monotonic_instant_is_link_time_then():
     m = time.monotonic()
     t = clock.now()
     assert abs(clock.at_monotonic(m + 1.0) - (t + 2.0)) < 1e-2
+
+
+def test_the_reads_of_a_g474_that_restarted_are_kept_and_those_of_its_clock_before_are_dropped():
+    """A G474 reset under a running hub (a flash, bench 12-11): its clock starts at 0 again. Every read was then older than the newest kept and
+    dropped, so no camera row found a read until the board's uptime passed its last one (`t -3826.489 s from the newest read`, 73 min to wait)."""
+    hist = ReadHistory()
+
+    def status(t, q):
+        return SimpleNamespace(t=np.full(LEGS, t), q=np.full(LEGS, q))
+
+    for k in range(5):
+        hist.feed(status(4100.0 + 0.01 * k, float(k)))
+    for k in range(5):  # the board restarted: 270 s on its new clock
+        assert hist.feed(status(270.0 + 0.01 * k, 10.0 + k)) == LEGS
+    np.testing.assert_allclose(hist.at([270.025])[0][0], 12.5, atol=1e-9)
+    assert np.isnan(hist.at([4100.02])[0]).all()  # the reads of the clock before are no longer anybody's
+    assert hist.feed(status(270.04, 14.0)) == 0  # a status seen again is still not a read
+    assert hist.feed(status(270.04 - BACK / 2, 99.0)) == 0  # and a stamp a little behind is an old read, not a restart
+    np.testing.assert_allclose(hist.at([270.035])[0][0], 13.5, atol=1e-9)

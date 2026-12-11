@@ -58,7 +58,9 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     if (f->cal_valid) { /* another wiring: start over, as a reset would (the USB link stays; the boot asks every drive 0x3A again) */
         bool held = false;
         for (int i = 0; i < FW_N; i++) held = held || f->leg[i].drive == DV_ON;
-        if (f->ndue || f->nctl || held || fw_legs_where(f, 2)) /* a Release still to finish, a frame waiting, a drive enabled or held: not the moment to forget them all */
+        if (f->ndue || f->nctl || held || (fw_legs_where(f, 2) & ~f->fresh_mask)) /* a Release still to finish, a frame waiting, a drive enabled or held: not the moment
+            * to forget them all. A fresh drive's enabled is its power-up state, which its own boot ends (fw_boot.c): the wiring is taken while it is waited out,
+            * as it is anywhere in a boot (until 12-11 evening it was refused with "Release it", which a boot does not take) */
             return refuse(f, "a command is still being carried out, or a drive is enabled or held: Release it, wait for off, then CONFIG");
         fw_cfg_t c = f->cfg;
         fw_port p = f->port;
@@ -66,8 +68,14 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         uint32_t offs = f->bus_fault_n;
         bool unpowered = f->unpowered;
         unsigned fresh = f->fresh_mask;
-        double up_at = f->up_at, heard[FW_N], en[FW_N], by[FW_N];
-        for (int i = 0; i < FW_N; i++) heard[i] = f->leg[i].up_heard, en[i] = f->leg[i].up_en, by[i] = f->leg[i].up_by;
+        double up_at = f->up_at, heard[FW_N], en[FW_N], by[FW_N], ref[FW_N];
+        bool amb[FW_N];
+        for (int i = 0; i < FW_N; i++) {
+            fw_leg *l = &f->leg[i];
+            heard[i] = l->up_heard, en[i] = l->up_en, by[i] = l->up_by;
+            bool same = f->addr[i] == addr[i] && f->cfg.sign[i] == sign[i]; /* the same drive read the same way: its angle before the gap is still its angle */
+            ref[i] = same ? l->q_ref : NAN, amb[i] = same && l->amb;
+        }
         memcpy(saved, f->bus, sizeof saved); /* the bus-off history (3 in 10 s) is the controller's, not the wiring's */
         fw_init(f, &c, &p, now);
         for (int k = 0; k < FW_NB; k++) {
@@ -82,6 +90,8 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
             fw_leg *l = &f->leg[i];
             l->up_heard = heard[i], l->up_en = en[i], l->up_by = by[i];
             l->up = (fresh >> i & 1) && now < fw_up_end(l);
+            l->q_ref = ref[i], l->amb = amb[i]; /* the reference of its next origin (the angle it had before its drive lost power, fw_turn.c) is the leg's, not the
+                                                 * wiring's: without it the origin takes the CONFIG's window, a whole turn off wherever the leg stands outside it */
         }
     }
     static const double zero[FW_N];

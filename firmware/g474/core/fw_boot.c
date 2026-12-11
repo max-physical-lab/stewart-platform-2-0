@@ -15,7 +15,7 @@
  *
  * A drive the G474's own switch powered (fw_run.c fw_supply: the leg is `fresh` until its boot is done) is another case, and the G474 knows it: nothing
  * has moved that drive since it had no power, so it is at rest in its power-up state, which for a SERVO42D is enabled, a moment after it first answers
- * (bench 12-04, 12-11). Its leg first waits for that (`up`: 0x3A asked until it says enabled, or FW_MPWR_UP_S is over), then disables it (F3 0, judged by
+ * (bench 12-04, 12-11). Its leg first waits its power-up out (`up`: only 0x3A asked, until fw_up_end, timed from its own answers), then disables it (F3 0, judged by
  * the boot's own 0x3A) and boots it as any drive found disabled. Each leg does this alone, on its own drive's answers: no leg waits for another, and the
  * host sends nothing (until 12-11 the host released and rebooted the legs one by one as they came back, and a Release was refused while any leg was
  * still unbooted: the legs that came back first were found disabled and booted, the later ones enabled and held, and nothing could release them). A fresh
@@ -117,17 +117,23 @@ void fw_boot_restart(fw_t *f, int i) {
     l->boot = 0;
     l->rewrites = l->misses = 0;
     l->offs = 0;
-    l->up = f->cfg.hardened && (f->fresh_mask & bit) && f->now < fw_up_end(l); /* a fresh drive still inside its power-up: waited out */
-    if (f->cfg.hardened && (f->fresh_mask & bit) && isnan(l->up_en) && f->now >= l->up_by) { /* one that came up after its wait (its connector, fw_ping.c back): when its power-up began is not known, so it is waited out from here */
-        l->up = true;
+    l->up = f->cfg.hardened && (f->fresh_mask & bit); /* a fresh drive: its power-up is waited out before anything is written to it */
+    if (l->up && f->now >= fw_up_end(l)) { /* its wait was over (a boot that failed after it, or a drive that came up later: its connector, fw_ping.c back): whether
+                                            * it restarted since is not known, so it is waited out again, timed from its first answer from here */
+        l->up_heard = l->up_en = NAN;
         l->up_by = f->now + FW_MPWR_UP_S;
     }
     l->drive = DV_OFF;
     boot_step(f, i);
 }
 
-/* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled (its power-up is over by then, fw_cfg.h); one that has not said so, at its up_by */
-double fw_up_end(const fw_leg *l) { return isnan(l->up_en) ? l->up_by : l->up_en + FW_UP_READY; }
+/* when a powering-up drive's wait ends (fw_cfg.h): FW_UP_READY after it first said enabled; one that answers and has not said so, FW_UP_HEARD after its
+ * first answer; one that has not answered, at its up_by (its boot then asks it: its misses are the no-reply fault, its first answer starts the wait) */
+double fw_up_end(const fw_leg *l) {
+    if (!isnan(l->up_en)) return l->up_en + FW_UP_READY;
+    if (!isnan(l->up_heard)) return l->up_heard + FW_UP_HEARD;
+    return l->up_by;
+}
 
 /* The wait for a fresh drive's power-up is over: the console says its times (every power-up measures them again) */
 static void up_over(fw_t *f, int i, bool enabled) {
@@ -146,6 +152,18 @@ static void drive_off(fw_t *f, int i) {
     l->offs++;
     fw_send_ctl(f, i, 0xF3, false);
     l->quiet = f->now + FW_SETTLE;
+}
+
+/* a fresh drive answered its 0x3A (`enabled`): its times are kept; true while its power-up is still waited out (asked again FW_UP_POLL later, nothing written) */
+static bool up_waits(fw_t *f, int i, bool enabled) {
+    fw_leg *l = &f->leg[i];
+    if (isnan(l->up_heard)) l->up_heard = f->now;
+    l->enabled = enabled;
+    if (enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
+    if (f->now >= fw_up_end(l)) return false;
+    l->up = true;
+    l->quiet = f->now + FW_UP_POLL;
+    return true;
 }
 
 void fw_up_given_up(fw_t *f, int i) {
@@ -255,13 +273,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     int s = step_of(f, i);
     if (kind == RQ_UP) { /* a powering-up drive's 0x3A */
         if (!l->up) return; /* (its wait ended while this was out) */
-        if (isnan(l->up_heard)) l->up_heard = f->now;
-        l->enabled = r->val != 0;
-        if (l->enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
-        if (f->now < fw_up_end(l)) { /* still powering up: asked again, nothing written */
-            l->quiet = f->now + FW_UP_POLL;
-            return;
-        }
+        if (up_waits(f, i, r->val != 0)) return; /* still powering up: asked again, nothing written */
         up_over(f, i, l->enabled);
         if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
         else next_step(f, i, 1); /* disabled at the end of the wait: this was its B_ENQ's answer */
@@ -299,6 +311,8 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
     } else if (kind == RQ_CFG && s == B_ENQ) {
+        if (f->cfg.hardened && (f->fresh_mask >> i & 1) && isnan(l->up_heard) && up_waits(f, i, r->val != 0)) return; /* a fresh drive's first answer, after its
+            * wait for one had ended (it came up later): its power-up runs from about here, and is waited out before anything is written (fw_cfg.h) */
         l->enabled = r->val != 0;
         if (!l->enabled) next_step(f, i, 1);
         else if ((f->fresh_mask >> i & 1) && l->offs < FW_UP_OFF_TRIES) drive_off(f, i); /* a fresh drive in its power-up state (or one whose F3 0 was lost): disabled, asked again */

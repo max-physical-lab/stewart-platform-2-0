@@ -119,13 +119,17 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * (16 readings), 1.44-1.46 s after it first said enabled. Until that end its 0x31 is its raw single-turn angle and a 0x92 is not taken; at the end it
  * loads its power-up state, whatever was written to it before: its count 0 where the shaft stands, and enabled (an F3 0 it had taken and answered 0 for
  * is undone: asked later, it said 0x3A = 1). So a drive's saying enabled is not the end of its power-up, and nothing may be written to it before that end.
- * Each fresh drive is asked 0x3A every FW_UP_POLL and nothing else; its wait ends FW_UP_READY after it first said enabled (the measured 1.46 s and a
- * margin: the end itself cannot be read on the bus when the raw angle is near 0). One that has not said enabled FW_MPWR_UP_S after the switch (or after
- * its reboot, for a drive that came up later) is taken as it is (silent: the boot's no-reply fault; disabled: booted as it stands). A drive found enabled
- * at the end of its wait is disabled (F3 0, judged by its 0x3A FW_SETTLE after, FW_UP_OFF_TRIES times at most) before anything else is written to it.
- * The console's U lines (fw_log.h) say each drive's times at every power-up */
+ * Each fresh drive is asked 0x3A every FW_UP_POLL and nothing else, and its wait is timed from its own answers, not from the switch (a drive whose
+ * supply came later, its connector, powers up later: until 12-11 evening one that still said 0 at FW_MPWR_UP_S after the switch was written at once,
+ * inside its power-up): the wait ends FW_UP_READY after it first said enabled (the measured 1.46 s and a margin: the end itself cannot be read on the
+ * bus when the raw angle is near 0); for one that answers and does not say enabled, FW_UP_HEARD after its first answer (the measured first
+ * acknowledge to the power-up's end is at most 2.493 - 0.79 = 1.70 s; the same margin), and it is then booted as it stands. One that has not answered
+ * at all FW_MPWR_UP_S after the switch (or after its boot was restarted) is asked by its boot, whose misses are the no-reply fault; its first
+ * answer, whenever it comes, starts its wait. A drive found enabled at the end of its wait is disabled (F3 0, judged by its 0x3A FW_SETTLE after,
+ * FW_UP_OFF_TRIES times at most) before anything else is written to it. The console's U lines (fw_log.h) say each drive's times at every power-up */
 #define FW_MPWR_UP_S 3.0
 #define FW_UP_READY 2.0
+#define FW_UP_HEARD 2.25
 #define FW_UP_POLL 0.02
 #define FW_UP_OFF_TRIES 3
 /* the power commands */

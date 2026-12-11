@@ -19,7 +19,10 @@ from twin import display, displayterms, glb
 from twin.step_parts import Part
 
 SELECTED_BY = ("twin/display.py", "twin/display.mjs", "twin/displayterms.py", "twin/glb.py")
-PIN = (1, "5bba68eece61e7b747befc08c775f003c96efa0fd80ac63090b8ca030c25e535")  # (displayterms.VERSION, sha256 of twin/display.mjs): VERSION 1 as decided 12-11; re-pinned 12-11 for a comment-only edit (bake output byte-identical, shasum of the 0.003 bake f636e69f99c7d789)
+PIN = (
+    1,
+    "5bba68eece61e7b747befc08c775f003c96efa0fd80ac63090b8ca030c25e535",
+)  # (displayterms.VERSION, sha256 of twin/display.mjs): VERSION 1 as decided 12-11; re-pinned 12-11 for a comment-only edit (bake output byte-identical, shasum of the 0.003 bake f636e69f99c7d789)
 
 
 def _parts(radius: float = 20.0) -> list[Part]:

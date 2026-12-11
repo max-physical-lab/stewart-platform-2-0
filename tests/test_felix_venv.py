@@ -3,6 +3,7 @@ partial or other-key stamp rebuilds; a failed build leaves no stamp; a second en
 
 from __future__ import annotations
 
+import json
 import os
 import stat
 import subprocess
@@ -150,6 +151,30 @@ def _node_checkout(tmp: Path, lock: str = '{"lockfileVersion": 3}\n') -> Path:
 def _npm_builds(tmp: Path) -> int:
     log = tmp / "npm.log"
     return len(log.read_text().splitlines()) if log.exists() else 0
+
+
+def test_link_node_points_a_checkout_at_the_keyed_node_modules_and_keeps_a_real_directory(tmp_path):
+    """A deploy's staged checkout has no node_modules, and its asset build runs node (twin/display.py): 12-11, the display bake failed there with
+    `Cannot find package 'three'`. link-node is what the run worktrees and the deploy's build_cmd (deploy/ops.json) call."""
+    co, cache, env = _node_checkout(tmp_path), tmp_path / "sp2-node", _node_env(tmp_path)
+    _run(["link-node", str(cache)], co, env)
+    key = _run(["key", "package-lock.json"], co, _env(tmp_path)).stdout.strip()
+    assert (co / "node_modules").is_symlink() and os.readlink(co / "node_modules") == str(cache / key / "node_modules")
+    _run(["link-node", str(cache)], co, env)  # again: the same link, no second install
+    assert _npm_builds(tmp_path) == 1 and (co / "node_modules" / ".package-lock.json").exists()
+    own = tmp_path / "own"
+    own.mkdir()
+    (own / "package.json").write_text("{}\n")
+    (own / "package-lock.json").write_text('{"lockfileVersion": 3}\n')
+    (own / "node_modules").mkdir()
+    _run(["link-node", str(cache)], own, env)
+    assert not (own / "node_modules").is_symlink() and not list((own / "node_modules").iterdir())  # its own directory: untouched, nothing linked inside
+
+
+def test_the_deploy_asset_build_links_node_modules_first():
+    """deploy/ops.json's build_cmd runs in a staged checkout (hwc ops deploy.sh, `sh -c`): node_modules must be there before `npm run assets`."""
+    cmd = json.loads((ROOT / "deploy" / "ops.json").read_text())["assets"]["build_cmd"]
+    assert cmd.index("tools/felix-venv.sh link-node") < cmd.index("npm run assets")
 
 
 def test_the_node_key_is_the_package_lock(tmp_path):
