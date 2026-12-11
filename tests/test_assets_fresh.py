@@ -21,6 +21,7 @@ def ok(monkeypatch):
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
     monkeypatch.setattr(assetsfresh, "lag_check", lambda path=None: {})
     monkeypatch.setattr(assetsfresh, "collision_check", lambda assets: None)
+    monkeypatch.setattr(assetsfresh, "display_check", lambda assets: None)
 
 
 def test_fresh_passes(ok):
@@ -43,6 +44,17 @@ def test_build_refusal_names_the_check_and_assets(ok, monkeypatch):
     monkeypatch.setattr(provenance, "check", refuse)
     line = assetsfresh.stale() or ""
     assert "build content hashes" in line and "npm run assets" in line and "\n" not in line
+
+
+def test_display_refusal_names_the_check_and_the_command(ok, monkeypatch):
+    """A display model baked from another model GLB, or under other terms, refuses the gate: the pages would draw what was never judged (#488)."""
+
+    def refuse(assets):
+        raise RuntimeError("model_display.glb is stale (the model GLB changed since it was baked): run `npm run display`")
+
+    monkeypatch.setattr(assetsfresh, "display_check", refuse)
+    line = assetsfresh.stale() or ""
+    assert line.startswith("stale assets (check: display model") and "npm run display" in line and "\n" not in line
 
 
 def test_delivery_refusal_names_the_check_and_the_command(ok, monkeypatch):

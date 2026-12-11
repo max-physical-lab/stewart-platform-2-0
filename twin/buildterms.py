@@ -11,7 +11,9 @@ Imports nothing heavy: the real hub's judge reads it (source/assetsfresh.py).
 
 from __future__ import annotations
 
-VERSION = 2  # 2: the rig JSON's `imu` section (twin/imu.py), read by the emulated IMU (host/emu/espwire.py): older builds lack it
+VERSION = 3  # 2: the rig JSON's `imu` section (twin/imu.py), read by the emulated IMU (host/emu/espwire.py): older builds lack it.
+# 3: model GLB's normals are normalized int8 (twin/glb.py quantize_normals, 12-07 21:45): a GLB written before it is a stale product that
+# the build record of VERSION 2 still read as fresh (#488). The display GLB (twin/display.py) is made from this one.
 
 
 def build_terms() -> dict[str, int]:

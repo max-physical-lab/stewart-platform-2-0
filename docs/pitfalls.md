@@ -11,6 +11,9 @@
 <a id="gltf-names"></a>
 - **GLTFLoader 會刪掉 node 名中的 `.` `[` `]` `:` `/` 和空白**。所以 part id 用 `-`/`#`；階層名不放進 GLB，只在 `catalog.json` 裡。
 
+<a id="interleaved-normals"></a>
+- **量化法線（int8、byteStride 4）被 GLTFLoader 做成 InterleavedBufferAttribute，hwc `simplifyGeometry` 靜默回傳未簡化的幾何**（#488）：頁面用的簡化改在 `npm run display` 烘成 float32 的 `model_display.glb`，頁面直接載入。量到：頁面原路徑（GLTFLoader＋simplifyMeshes，Node 離線重現）對量化 model.glb 596/596 零件法線交錯、1 330 808 面 → 1 330 808 面（未簡化）；同一幾何的 float32 法線副本 → 781 646 面，與 bake 逐零件位置＋索引 sha256 全數相同（596/596）；bake 0.012 → 523 240 面；gzip -9：model.glb 13.35 MB、model_display.glb 9.13 MB（0.003）。幽靈原本再以 0.012 粗化（又一次載入時的簡化），移除後幽靈每幀多約 0.26 M 面（近似：整機非逐剛體）；若 GPU 成本不可接受，改烘第二份粗化幾何，不回到載入時簡化。
+
 <a id="import-step"></a>
 - **build123d 的 `import_step` 會丟掉 Shapr3D 的顏色**（Shapr3D 把顏色掛在每個 solid 的子形狀樣式上），而且會把名稱弄亂（`曲柄 (3)` 變成 `曲柄__3_`）。改用 `twin/step_parts.py` 直讀 OCAF。
 
