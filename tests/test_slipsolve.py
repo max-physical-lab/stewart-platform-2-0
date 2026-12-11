@@ -1,0 +1,76 @@
+"""host/calrun/slipsolve.py: which legs slipped, and by how much, from gravity at rest poses (pure: noise-free poses off the nominal rig)."""
+
+import numpy as np
+import pytest
+
+from host.cal import imucal
+from host.calrun import slipsolve as S
+from kin.crank import CrankIK
+from tests.built import fresh_rig
+
+HOME = np.zeros(6)  # crank rad: the rest the slip is found at
+
+
+@pytest.fixture(scope="module")
+def setup():
+    ik = CrankIK(fresh_rig())
+    return ik, imucal.ideal(fresh_rig())
+
+
+def slipped(ik, cal, legs, deg, q):
+    """The encoders' reads (truth − delta on `legs`) and the gravity at the truth `q`."""
+    d = np.zeros(6)
+    d[list(legs)] = np.radians(deg)
+    return S.Obs(q - d, S._plate_vertical(ik, cal, q))
+
+
+def find(ik, cal, legs, deg, rounds=S.ROUNDS):
+    """The pipeline's loop, noise-free: solve, and while it is ambiguous, move by the planned probe (a relative move: the same physical one
+    whichever survivor is true) and add the pose."""
+    q, obs = HOME, [slipped(ik, cal, legs, deg, HOME)]
+    v = S.solve(ik, cal, obs)
+    for r in range(rounds):
+        if v.status != "ambiguous":
+            break
+        move, sep = S.plan_probe(ik, cal, obs[-1].q, v.survivors, home=obs[0].q, seed=r)
+        assert sep > 0
+        q = q + move
+        obs.append(slipped(ik, cal, legs, deg, q))
+        v = S.solve(ik, cal, obs)
+    return v, obs
+
+
+def test_reads_that_fit_gravity_are_clean(setup):
+    ik, cal = setup
+    v = S.solve(ik, cal, [slipped(ik, cal, (), [], HOME)])
+    assert v.status == "clean" and v.baseline < 0.01
+
+
+@pytest.mark.parametrize("legs,deg", [((1,), [25.0]), ((4,), [-12.0]), ((0, 3), [30.0, -18.0]), ((2,), [-38.0])])
+def test_probing_names_the_slip(setup, legs, deg):
+    ik, cal = setup
+    v, obs = find(ik, cal, legs, deg)
+    assert v.best is not None and v.status == "slip" and v.best.legs == legs and v.best.misfit < 0.1
+    assert np.allclose(np.degrees(v.best.delta), deg, atol=0.5)
+
+
+def test_one_pose_never_names_a_slip(setup):
+    ik, cal = setup
+    v = S.solve(ik, cal, [slipped(ik, cal, (2,), [20.0], HOME)])
+    assert v.best is not None and v.status == "ambiguous" and v.best.legs == (2,)
+
+
+def test_a_gravity_nothing_explains_is_unexplained(setup):
+    ik, cal = setup
+    g = np.array([np.sin(np.radians(40.0)), 0.0, np.cos(np.radians(40.0))])
+    assert S.solve(ik, cal, [S.Obs(HOME, g)], max_legs=1).status == "unexplained"
+
+
+def test_a_probe_tells_the_survivors_apart(setup):
+    ik, cal = setup
+    obs = [slipped(ik, cal, (1, 3), [30.0, 20.0], HOME)]
+    v = S.solve(ik, cal, obs)
+    assert v.status == "ambiguous" and len(v.survivors) > 1
+    move, sep = S.plan_probe(ik, cal, obs[0].q, v.survivors)
+    assert sep > 0 and np.abs(move).max() <= np.radians(S.PROBE_DEG) + 1e-9
+    assert S.separation(ik, cal, obs[0].q + move, v.survivors) == sep

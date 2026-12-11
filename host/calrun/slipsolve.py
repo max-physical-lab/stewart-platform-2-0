@@ -1,0 +1,194 @@
+"""Which legs slipped, and by how much, from gravity at one or more rest poses (the IMU's `slip` solver; pure: no hub, no link).
+
+A slip leaves the plate where it was and the encoders reading wrong on k legs: reads = truth − delta on those legs (`Hyp.delta` is what is
+ADDED to the reads to get the truth: crank rad, any size, whole turns and the fraction alike). Gravity sees the plate's tilt only, two numbers
+a pose, so one pose names a one-leg slip and no more: any two legs can be made to fit it (REAL-model sim, 12-11: 12/14 one-leg slips named from
+one pose, 0/16 two-leg). More poses (relative encoder moves, host/calrun/imuturn.py's Nudge) tell the choices apart: `plan_probe` picks the
+move that separates the surviving ones most.
+
+`solve` searches by number of slipped legs, fewest first (a k-leg explanation that fits is never traded for a (k+1)-leg one that fits better
+by having more freedom): a coarse grid of offsets in one compiled loop (host/calrun/imusearch.py `misfits`, the whole-turn search's kernel),
+the best few refined by least squares. Out: `clean` (the reads fit gravity as they are), `slip` (one hypothesis fits and every other is
+APART× worse), `ambiguous` (several fit: probe, `plan_probe`), `unexplained` (nothing up to MAX_LEGS fits: not a slip gravity can name, the
+camera's)."""
+
+from __future__ import annotations
+
+import itertools
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from scipy.optimize import least_squares
+
+from host.calrun import imusearch
+from host.cal import imucal
+
+MAX_LEGS = 3  # the most legs one slip may span (the user's: one, two or three)
+# grid per leg count: (span deg, step deg); the compiled search costs len**k choices per leg subset per pose (k=3: 13**3 × 20 subsets ≈ 44k)
+GRIDS = {1: (180.0, 2.5), 2: (90.0, 5.0), 3: (45.0, 7.5)}
+CLEAN_DEG = 1.0  # the reads fit as they are: rms tilt at most this (the holds' floor: median 0.33°, p99 0.77°, max 0.88° over 370 holds, 12-05 and 12-11, stored imu calibration)
+COARSE_DEG = 3.0  # a grid choice is refined when its rms tilt is under this (a grid step of 7.5° is ≤ 1.3° of tilt off the true offset)
+ACCEPT_DEG = 1.0  # a refined hypothesis fits when its rms tilt is under this (the same floor)
+APART = 2.0  # the best hypothesis is the answer when every other (distinct) one is this many times worse (and DISTINCT_DEG off)
+DISTINCT_DEG = 6.0  # two hypotheses on the same legs are the same one within this (crank deg, each leg): one pose pins an offset to ~1.2° of crank per 0.4° of tilt, and the least-squares stops anywhere on that flat floor (sim 12-11: at 2° one slip made several "distinct" survivors)
+KEEP = 12  # grid choices refined per leg subset
+TRIM_DEG = 3.0  # an offset under this on a leg is no slip (3° of crank is ~1° of tilt: the noise): a hypothesis is its legs past it
+SIGMA_DEG = 0.4  # one pose's tilt noise (rms; the holds' floor: median 0.33°)
+PENALTY = 6.0  # chi² charged per slipped leg (its offset, and which leg of six): a leg is claimed only when it pays
+LIKELY = 9.0  # a hypothesis is out when its score is this much (3σ) over the best's
+REFINE = 30  # grid choices refined in all, the best by coarse tilt
+MIN_POSES = 2  # a slip is named only from this many rest poses (the second is the first's verification)
+SURVIVORS = 8  # hypotheses kept for the probe planner
+PROBE_DEG = 20.0  # a probe move stays within this (crank deg, each leg) of the first reads (sim 12-11, 16 slips each: ±10° left two legs 2/16 and three legs 2/16 named, ±20° 16/16 and 13/16, no wrong leg)
+ROUNDS = 6  # probe rounds before the camera (same sim: two legs 2–5 rounds, three legs 2–6)
+SEP_CAP_DEG = 2.0  # a probe's gain per pair of survivors saturates here (≈ 3× the noise): many pairs apart beat one pair far apart
+
+
+@dataclass(frozen=True)
+class Obs:
+    """One rest pose: the encoders' reads (crank rad, calibrated) and the IMU's gravity in the plate's frame (`imucal.Cal.A @ f`, unit)."""
+
+    q: np.ndarray
+    g: np.ndarray
+
+    @staticmethod
+    def of(cal: imucal.Cal, q, f) -> Obs:
+        """From the sensor-frame unit gravity `f` (host/calrun/imuturn.py `gravity`)."""
+        return Obs(np.asarray(q, float), cal.A @ np.asarray(f, float))
+
+
+@dataclass(frozen=True)
+class Hyp:
+    legs: tuple[int, ...]
+    delta: tuple[float, ...]  # crank rad added to the reads of `legs` for the truth
+    misfit: float  # rms tilt over the poses (deg)
+
+    def corrected(self, q) -> np.ndarray:
+        out = np.asarray(q, float).copy()
+        out[list(self.legs)] += np.asarray(self.delta)
+        return out
+
+    def same(self, other: Hyp) -> bool:
+        return self.legs == other.legs and bool(np.all(np.abs(np.degrees(np.subtract(self.delta, other.delta))) < DISTINCT_DEG))
+
+
+@dataclass(frozen=True)
+class Verdict:
+    status: str  # clean | slip | ambiguous | unexplained
+    baseline: float  # the reads' own rms tilt (deg)
+    best: Hyp | None = None
+    survivors: tuple[Hyp, ...] = ()
+
+
+def _plate_vertical(ik, cal: imucal.Cal, q) -> np.ndarray:
+    """The unit vertical the FK of the reads `q` puts in the plate's frame (ValueError: no pose closes)."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    pose = ik.forward(np.asarray(q, float), np.zeros(6))
+    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
+    return R.T @ cal.up
+
+
+def _corrected(q, legs: tuple[int, ...], d) -> np.ndarray:
+    out = np.asarray(q, float).copy()
+    out[list(legs)] += d
+    return out
+
+
+def tilt_rms(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...] = (), d=()) -> float:
+    """The rms (deg) over `obs` of the angle between the vertical the FK of the reads (legs `legs` moved by `d`) gives and gravity; inf: a pose does not close."""
+    acc = 0.0
+    for o in obs:
+        try:
+            v = _plate_vertical(ik, cal, _corrected(o.q, legs, d))
+        except ValueError:
+            return math.inf
+        acc += math.degrees(math.acos(float(np.clip(v @ o.g, -1.0, 1.0)))) ** 2
+    return math.sqrt(acc / len(obs))
+
+
+def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.ndarray) -> np.ndarray:
+    out = []
+    for o in obs:
+        try:
+            out.append(np.degrees(_plate_vertical(ik, cal, _corrected(o.q, legs, d)) - o.g))
+        except ValueError:
+            out.append(np.full(3, 90.0))  # (a pose that does not close: far off, the fit steps back)
+    return np.concatenate(out)
+
+
+def _refine(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d0: np.ndarray) -> Hyp:
+    r = least_squares(lambda d: _residual(ik, cal, obs, legs, d), d0, x_scale=0.1, diff_step=np.full(len(d0), 1e-4))
+    return Hyp(legs, tuple(float(x) for x in r.x), tilt_rms(ik, cal, obs, legs, r.x))
+
+
+def _coarse(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], k: int) -> list[tuple[float, tuple[int, ...], np.ndarray]]:
+    """(rms tilt, legs, offsets) of the best grid choices of `legs` under COARSE_DEG."""
+    span, step = GRIDS[k]
+    grid = np.radians(np.arange(-span, span + step / 2, step))
+    t = imusearch.misfits(ik, np.array([o.q for o in obs]), legs, grid, np.array([o.g for o in obs]), cal.up)
+    best = np.argsort(t)[:KEEP]
+    return [(float(t[c]), legs, np.array([grid[(c // len(grid) ** j) % len(grid)] for j in range(k)])) for c in best if t[c] < COARSE_DEG]
+
+
+def _trim(h: Hyp) -> Hyp:
+    """`h` without the legs whose offset is under DISTINCT_DEG (a (k+1)-leg fit with one leg near 0 is the k-leg one)."""
+    keep = [i for i, d in enumerate(h.delta) if abs(math.degrees(d)) >= TRIM_DEG]
+    return Hyp(tuple(h.legs[i] for i in keep), tuple(h.delta[i] for i in keep), h.misfit)
+
+
+def _distinct(found: list[Hyp]) -> list[Hyp]:
+    out: list[Hyp] = []
+    for h in sorted((_trim(h) for h in found), key=lambda h: (len(h.legs), h.misfit)):
+        if not any(h.same(o) for o in out):
+            out.append(h)
+    return out
+
+
+def solve(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int = MAX_LEGS, pool=range(6), min_poses: int = MIN_POSES) -> Verdict:
+    """The explanation of `obs` (≥1 rest pose) with the fewest slipped legs. `pool`: the legs that may have slipped (all six; the continuity
+    check's doubted ones). `slip` only when it is the one hypothesis left (every other, of any leg count, misfits past ACCEPT_DEG) and the reads
+    were taken at `min_poses` poses or more: one pose cannot rule out a (k+1)-leg slip that looks like a k-leg one (sim, 12-11)."""
+    base = tilt_rms(ik, cal, obs)
+    if base <= CLEAN_DEG:
+        return Verdict("clean", base)
+    grid = [c for k in range(1, max_legs + 1) for legs in itertools.combinations(sorted(pool), k) for c in _coarse(ik, cal, obs, legs, k)]
+    found = [_refine(ik, cal, obs, legs, d0) for _, legs, d0 in sorted(grid, key=lambda c: c[0])[:REFINE]]
+    fit = _distinct([h for h in found if h.misfit <= ACCEPT_DEG])
+    if not fit:
+        return Verdict("unexplained", base)
+    score = {h: len(obs) * h.misfit**2 / SIGMA_DEG**2 + PENALTY * len(h.legs) for h in fit}
+    top = min(score.values())
+    alive = sorted((h for h in fit if score[h] < top + LIKELY), key=lambda h: (score[h], len(h.legs)))
+    survivors = tuple(alive[:SURVIVORS])
+    return Verdict("slip" if len(alive) == 1 and len(obs) >= min_poses else "ambiguous", base, alive[0], survivors)
+
+
+def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...]) -> float:
+    """How well a pose at the reads `q` tells the survivors apart: the sum over pairs of their predicted gravity's distance (deg), each capped at
+    SEP_CAP_DEG; 0 when one cannot be asked (its pose does not close)."""
+    try:
+        v = [_plate_vertical(ik, cal, h.corrected(q)) for h in survivors]
+    except ValueError:
+        return 0.0
+    return sum(min(math.degrees(float(np.linalg.norm(a - b))), SEP_CAP_DEG) for a, b in itertools.combinations(v, 2))
+
+
+def plan_probe(
+    ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...], home=None, max_deg: float = PROBE_DEG, tries: int = 300, seed: int = 0
+) -> tuple[np.ndarray, float]:
+    """(the relative move of the reads (crank rad, six legs), the separation it buys): of `tries` random poses within `max_deg` a leg of `home`
+    (the first reads: the moves never wander off the workspace; default `q`), the one every survivor closes and whose survivors' predicted
+    gravity is furthest apart. The move is relative in the encoder frame, so it is the same physical move whichever survivor is true
+    (host/calrun/imuturn.py `Nudge`)."""
+    rng = np.random.default_rng(seed)
+    q = np.asarray(q, float)
+    home = q if home is None else np.asarray(home, float)
+    best = (np.zeros(6), 0.0)
+    for _ in range(tries):
+        move = home + np.radians(rng.uniform(-max_deg, max_deg, 6)) - q
+        s = separation(ik, cal, q + move, survivors)
+        if s > best[1]:
+            best = (move, s)
+    return best
