@@ -62,6 +62,7 @@ static void health_golden(void) {
     h.turns_crc = 0xDEADBEEF;
     h.aux_bytes = 61; h.aux_good = 62; h.aux_bad = 63; h.aux_uart_err = 64; h.aux_gaps = 65; h.aux_last_seq = 66; h.aux_age_ms = 0xFFFFFFFFU;
     h.fan.level = 500; h.fan.pm = 145; h.fan.duty = 160; h.fan.kick = 1;
+    h.mpwr.on = 0; h.mpwr.ms = 4000000000U; h.mpwr.dwell_ms = 2500; /* the motor tail: off, saturated below u32 max, 2.5 s of dwell left */
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_health(out, 9, &h);
     CHECK(n == sizeof V_HEALTH && memcmp(out, V_HEALTH, n) == 0);
@@ -158,7 +159,26 @@ static void the_longest_status_fits_the_output_buffer(void) {
     CHECK(n <= FW_WIRE_OUT && out[n - 1] == 0);
 }
 
+/* the motor supply's frames (fw_mpwr.c's levels, fw_wire.c's MPWR down and MPWRST up): what the PC sends is read to the same fields, the answer is those bytes */
+static void motor_supply_frames(void) {
+    fw_deframer d;
+    fw_down m;
+    fw_deframer_init(&d);
+    CHECK(feed(&d, V_MPWR, sizeof V_MPWR, &m) == WT_MPWR && m.seq == 21 && m.mpwr_level == FW_MPWR_ON);
+    CHECK(feed(&d, V_MPWR_OFF, sizeof V_MPWR_OFF, &m) == WT_MPWR && m.seq == 22 && m.mpwr_level == FW_MPWR_OFF);
+    CHECK(feed(&d, V_MPWR_QUERY, sizeof V_MPWR_QUERY, &m) == WT_MPWR && m.seq == 23 && m.mpwr_level == FW_MPWR_QUERY);
+    CHECK(d.frames == 3 && d.bad == 0);
+    uint8_t out[FW_WIRE_OUT];
+    fw_mpwr_state s = {1, 1500, 0};
+    size_t n = fw_wire_mpwrst(out, 21, &s);
+    CHECK(n == sizeof V_MPWRSTATE && memcmp(out, V_MPWRSTATE, n) == 0);
+    s = (fw_mpwr_state){0, 4294967295U, 2500};
+    n = fw_wire_mpwrst(out, 22, &s);
+    CHECK(n == sizeof V_MPWRSTATE_OFF && memcmp(out, V_MPWRSTATE_OFF, n) == 0);
+}
+
 void ut_wire(void) {
+    motor_supply_frames();
     status_full();
     status_booting_nothing_read();
     health_golden();

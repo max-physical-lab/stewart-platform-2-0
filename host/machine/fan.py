@@ -48,6 +48,8 @@ def ask(link: LinkCore, level: int) -> wire.FanState:
         raise ValueError(f"fan: {NO_FAN}" if health and health[-1][1].fan is None else f"fan: the G474 did not answer ({e})") from e
     if isinstance(rep, wire.Reply):
         raise ValueError(rep.text if rep.text.startswith("fan:") else f"fan: {rep.text}")
+    if not isinstance(rep, wire.FanState):
+        raise ValueError(f"fan: the G474 answered a FAN with {type(rep).__name__}")
     return rep
 
 

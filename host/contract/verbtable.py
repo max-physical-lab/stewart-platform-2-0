@@ -88,6 +88,15 @@ _ROWS: tuple[Verb, ...] = (
         cli="power reboot LEG",
         summary="boot one leg's drive again (its crank angle unknown, its drive off)",
     ),
+    Verb(  # the 24 V to the drives through the G474's PE4 (host/machine/mpwr.py): off always; on only idle with every drive off and past the off-dwell
+        "power",
+        "motor",
+        rigs=BOTH,
+        drives=True,
+        args=args("state:enum(host.machine.mpwr:STATES)@"),
+        cli="power motor on|off|ask",
+        summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state",
+    ),
     # ---- motion and modes ----
     Verb(
         "mode",

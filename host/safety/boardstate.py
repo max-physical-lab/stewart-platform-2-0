@@ -173,6 +173,7 @@ class Facts:
     held: str | None = None  # the machine's Enable hold (`turn_doubt: …` or `cal_pending: …`)
     mode: str = "idle"  # the host's mode
     tripped: str | None = None  # the runner's last guard trip, until the drives are on again (host/served/realrun.py _trip)
+    motor: str | None = None  # the G474's motor supply switch as its last HEALTH said: 'on' / 'off' (None: no switch to tell, e.g. an older firmware)
 
 
 Board = dict[str, str | list[int] | None]  # frame.board: {state, why, legs}
@@ -191,12 +192,19 @@ def classify(f: Facts) -> Board:
     if f.link_lost:
         return _out("link_down", f.link_lost)
     if f.unread and f.state != "booting":  # (booting: no reads yet, by design) the drives' layer comes before the firmware's word for it
-        return _drives(f.unread, f.fault)
+        return _drives(f.unread, f.fault, f.motor)
     return _firmware(f) or _position(f) or _ready(f)
 
 
-def _drives(unread: tuple[int, ...], why: str | None) -> Board:
-    return _out("no_motor_power" if len(unread) == 6 or not unread else "legs_unread", why, unread)
+MOTOR_OFF_WHY = "the host switched the motor power off (power motor on brings it back)"  # the switch said off: not a supply that is missing
+NO_SUPPLY_WHY = "no supply seen: the motor power is on and no drive answers"  # the switch said on: the supply or the drives are not there
+
+
+def _drives(unread: tuple[int, ...], why: str | None, motor: str | None = None) -> Board:
+    state = "no_motor_power" if len(unread) == 6 or not unread else "legs_unread"
+    if state == "no_motor_power" and motor in ("on", "off"):
+        why = MOTOR_OFF_WHY if motor == "off" else NO_SUPPLY_WHY
+    return _out(state, why, unread)
 
 
 def _absent(f: Facts) -> Board:

@@ -35,7 +35,7 @@ static void start(bool with_fan_port) {
     memset(&r, 0, sizeof r);
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
-    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, with_fan_port ? fan_pwm : NULL};
+    fw_app_port io = {&r, can_tx, usb_write, NULL, can_ec, NULL, with_fan_port ? fan_pwm : NULL, NULL};
     fw_app_init(&r.a, &cfg, &io, FW_RESET_POWER, 10.0);
 }
 
@@ -143,7 +143,7 @@ static void health_carries_the_fan_as_its_last_tail(void) {
     for (int i = 0; i < r.nout; i++)
         if (up(i, b, &n) && b[0] == WT_HEALTH) {
             found = true;
-            CHECK(n >= 7 && rd16(b + n - 7) == 500 && rd16(b + n - 5) == 145 && rd16(b + n - 3) == FW_FAN_KICK_PM && b[n - 1] == 1); /* level, pm, duty (the kick runs), kick */
+            CHECK(n >= 14 && rd16(b + n - 14) == 500 && rd16(b + n - 12) == 145 && rd16(b + n - 10) == FW_FAN_KICK_PM && b[n - 8] == 1); /* level, pm, duty (the kick runs), kick: before the motor's 7 bytes */
         }
     CHECK(found);
 }

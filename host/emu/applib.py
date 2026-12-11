@@ -35,6 +35,7 @@ class Msg(C.Structure):
         ("q_ref", C.c_float * N),
         ("aux", C.c_char * (wire.AUX_TEXT + 1)),
         ("fan_level", C.c_uint16),
+        ("mpwr_level", C.c_uint8),
     ]
 
 
@@ -74,9 +75,22 @@ _SIG = {
     "sw_reply": (C.c_size_t, [u8p, C.c_int, C.c_int, u8p]),
     "sw_auxline": (C.c_size_t, [u8p, C.c_int, u8p]),
     "sw_fanst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
+    "sw_mpwrst": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_uint32)]),
     "sw_health": (
         C.c_size_t,
-        [u8p, C.c_int, C.POINTER(C.c_uint32), u8p, C.c_int, C.c_uint32, C.POINTER(C.c_int16), C.c_uint32, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)],
+        [
+            u8p,
+            C.c_int,
+            C.POINTER(C.c_uint32),
+            u8p,
+            C.c_int,
+            C.c_uint32,
+            C.POINTER(C.c_int16),
+            C.c_uint32,
+            C.POINTER(C.c_uint32),
+            C.POINTER(C.c_uint32),
+            C.POINTER(C.c_uint32),
+        ],
     ),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
     "sw_decode": (C.c_int, [u8p, C.c_size_t, C.POINTER(Msg), C.c_int, C.POINTER(C.c_uint32), C.POINTER(C.c_uint32)]),
@@ -190,6 +204,7 @@ def health_bytes(m) -> bytes:
         m.turns_crc or 0,
         (C.c_uint32 * 7)(*(m.aux or (0,) * 7)),
         (C.c_uint32 * 4)(*_fan_fields(m.fan)),
+        (C.c_uint32 * 3)(*_mpwr_fields(m.mpwr)),
     )
     return out.raw[:n]
 
@@ -198,10 +213,21 @@ def _fan_fields(f) -> tuple:
     return (0, 0, 0, 0) if f is None else (f.level, f.pm, f.duty, int(f.kick))
 
 
+def _mpwr_fields(s) -> tuple:
+    return (0, 0, 0) if s is None else (int(s.on), s.ms, s.dwell_ms)
+
+
 def fanst_bytes(f) -> bytes:
     """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/link/wiremsg.py FanState `f` (its `seq` the FAN it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_fanst(out, f.seq, (C.c_uint32 * 4)(*_fan_fields(f)))
+    return out.raw[:n]
+
+
+def mpwrst_bytes(s) -> bytes:
+    """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from host/link/wiremsg.py MpwrState `s` (its `seq` the MPWR it answers)."""
+    out = C.create_string_buffer(wire.MAX_FRAME)
+    n = L.sw_mpwrst(out, s.seq, (C.c_uint32 * 3)(*_mpwr_fields(s)))
     return out.raw[:n]
 
 
@@ -355,6 +381,10 @@ class AppC:
 
     def count(self, what: int, i: int = 0) -> float:
         return self.L.sa_get(self.h, what, i)
+
+    def motor_on(self) -> bool:
+        """The motor supply's pin as the core last gave the port (sa_get 23: fw_app_port.mpwr_set): what the gate does."""
+        return bool(self.L.sa_get(self.h, 23, 0))
 
     next_wake = property(lambda s: s.L.sa_next_wake(s.h))
     ack = property(lambda s: int(s.L.sa_get(s.h, 14, 0)))

@@ -44,4 +44,6 @@ void ut_ping(void);
 void ut_fan(void);
 void ut_fan_hal(void);
 void ut_dblops(void);
+void ut_mpwr(void);
+void ut_mpwr_hal(void);
 #endif

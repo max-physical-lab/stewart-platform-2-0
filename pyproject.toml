@@ -142,6 +142,7 @@ strict = [
     "host/link/turnjump.py",
     "host/link/wireframe.py",
     "host/link/wirefan.py",
+    "host/link/wirempwr.py",
     "host/machine/__init__.py",
     "host/machine/realdiag.py",
     "host/rules/__init__.py",

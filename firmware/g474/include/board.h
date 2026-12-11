@@ -65,6 +65,17 @@
 #define BOARD_FAN_PWM_HZ 25000UL
 #define BOARD_FAN_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
 
+/* ---- the motor supply's switch (firmware/g474/core/fw_mpwr.c, firmware/g474/src/hal_mpwr.c): PE4 -> the MOSFET gate that switches the 24 V to the drives (user, 2026-12-11).
+ * The board has an external 10 kOhm gate-source pull-down and a series gate resistor: the gate is low from reset whatever the firmware does, so the supply is
+ * off from power-up until the core says ON (docs/hardware/controller-g474.md, the motor supply). BOARD_MPWR_ON_LEVEL is an ASSUMPTION, not measured: 1 = gate
+ * high powers the motors (the fan's convention; with a pull-down to OFF this is the polarity of an N-channel MOSFET, the only one a pull-down holds off).
+ * Prove it on the bench by the board's own telemetry: after `power motor on` the drives answer (STATUS back, no_motor_power clears); if they do not, flip this
+ * one constant and nothing else. */
+#define BOARD_MPWR_PORT GPIOE
+#define BOARD_MPWR_PIN GPIO_PIN_4
+#define BOARD_MPWR_ON_LEVEL 1U /* ASSUMED, bench-unverified: gate high = motor supply on */
+#define BOARD_MPWR_CLK_ENABLE() __HAL_RCC_GPIOE_CLK_ENABLE()
+
 /* ---- the IMU (GY-9255 = MPU-9255 on I2C3, header C8 SCL / C9 SDA, 3V3; the module has its own pull-ups, AD0 low = 0x68) ---- */
 #define BOARD_IMU_I2C I2C3
 #define BOARD_IMU_PORT GPIOC

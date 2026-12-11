@@ -210,6 +210,7 @@ bool fw_fresh(fw_t *f, unsigned legs);
 void fw_boot_start(fw_t *f);
 void fw_boot_retry(fw_t *f, int leg);
 void fw_boot_restart(fw_t *f, int leg);            /* POWER reboot of one leg: its boot again, nothing sent to any other (fw_boot.c) */
+void fw_drives_silent(fw_t *f, unsigned mask, const char *m); /* the drives of `mask` gave no reply (fw_run.c): fw_q_forget and the fault `m` */
 void fw_q_forget(fw_t *f, unsigned mask);          /* the drives of `mask` were silent (may have restarted): their angles are taken away (qok 0), the q before the silence kept as the next origin's reference (fw_turn.c) */
 void fw_q_giveup(fw_t *f, int leg, double t);      /* a request to `leg` was given up on (before misses counts it): fw_turn.c */
 void fw_q_settle(fw_t *f, double t);               /* lets go of the q_pre of legs well again (fw_turn.c) */
