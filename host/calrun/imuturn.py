@@ -288,7 +288,7 @@ def probe_enable(s) -> None:
             m.zeros_unverified = why
 
 
-def step(s, dq, voided: Callable[[], bool]) -> None:
+def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S) -> None:
     """One Nudge of the cranks by `dq` (rad, six legs), run to rest (T from the peak acceleration the 8° in 1 s step was proven at: ACC_DEG_S2);
     Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose."""
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
@@ -299,7 +299,7 @@ def step(s, dq, voided: Callable[[], bool]) -> None:
             s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
     except ValueError as e:
         raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
-    s.clock.sleep(T + SETTLE_S)
+    s.clock.sleep(T + settle)
     if voided() or s.runner.failed is not None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
 

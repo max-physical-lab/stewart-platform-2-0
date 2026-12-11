@@ -24,6 +24,9 @@ TASK_BOX = np.array(
 )  # mm, deg about home: the task space (CLAUDE.md: ±25 mm, ±15°, yaw ±20°); a probe keeps every explanation's true pose in it
 
 
+SETTLE_S = (
+    1.5  # s at rest after a probe move before gravity is read (the holds' 1.0 s; a ±20° move rings the plate on its rods longer than the whole-turn probe's 8°)
+)
 APPLY_MAX_LEGS = 1  # a re-zero is written for at most this many legs; more are named in the refusal for the camera (sim 12-11, REAL-like model error: one leg 11/12 right and none wrong, two legs 4/12 right and 3/12 wrong, three 1/12 and 6/12)
 
 
@@ -81,7 +84,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
             with s.runner.lock:
                 s.host.trim_frozen = True
             state["driving"] = True
-        imuturn.step(s, move, voided)
+        imuturn.step(s, move, voided, SETTLE_S)
         return _observe(s, cal)
 
     t0 = time.time()
@@ -89,7 +92,7 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
         with imuturn.held_lifted(s):
             v, obs = find(s.host.ik, cal, obs0, legs, probe)
             if state["driving"]:  # (back where it was found, the drives stopped)
-                imuturn.step(s, obs0.q - obs[-1].q, voided)
+                imuturn.step(s, obs0.q - obs[-1].q, voided, 0.0)
     finally:
         if state["driving"]:
             s.drive_power("stop")
@@ -102,7 +105,17 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
             q=[o.q.tolist() for o in obs],
             g=[o.g.tolist() for o in obs],
             best=None if v.best is None else {"legs": list(v.best.legs), "delta_deg": np.degrees(v.best.delta).round(3).tolist()},
-            survivors=[{"legs": list(h.legs), "delta_deg": np.degrees(h.delta).round(2).tolist(), "misfit": round(h.misfit, 3)} for h in v.survivors],
+            survivors=[
+                {
+                    "legs": list(h.legs),
+                    "delta_deg": np.degrees(h.delta).round(2).tolist(),
+                    "misfit": round(h.misfit, 3),
+                    "per_pose_deg": [
+                        round(slipsolve.tilt_rms(s.host.ik, cal, [o], h.legs, h.delta) * o.weight, 3) for o in obs
+                    ],  # (unweighted: each pose's own angle)
+                }
+                for h in v.survivors
+            ],
             imu_rev=cal.rev,
             took=round(time.time() - t0, 2),
         )
