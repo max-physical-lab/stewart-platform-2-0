@@ -21,7 +21,17 @@ from . import wire
 BASELINE, MIN_GAP = 60.0, 1.0  # s between `health` lines at least / at most
 TAIL_S, TREND_S = 10.0, 300.0  # s of HEALTH kept at full rate / at 1 Hz in a snapshot
 SNAP_GAP = 5.0  # s: snapshots closer than this to the last are one event (a flapping link would write a hundred)
-CUMULATIVE = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused", "skips", "slips", "giveups")  # asks / misses move all the time
+CUMULATIVE = (
+    "f5_deferred",
+    "f5_clipped",
+    "stray",
+    "bad_crc",
+    "tx_refused",
+    "skips",
+    "slips",
+    "giveups",
+    "down",
+)  # asks / misses move all the time; down: None on an older layout (#519)
 
 
 def row(t: float, m: wire.HealthMsg) -> dict:
@@ -43,11 +53,12 @@ def row(t: float, m: wire.HealthMsg) -> dict:
         "giveups": list(m.giveups),
         "reset": None if m.reset is None else wire.RESETS[m.reset],
         "up_ms": m.up_ms,
+        "down": None if m.down is None else list(m.down),
     }
 
 
 def _key(m: wire.HealthMsg) -> tuple:
-    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f)) for f in CUMULATIVE) + (
+    return tuple(getattr(m, f) if f in ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused") else tuple(getattr(m, f) or ()) for f in CUMULATIVE) + (
         tuple(m.tec),
         tuple(m.rec),
     )

@@ -73,6 +73,7 @@ void fw_app_report(fw_app *a) {
             h.amb_mask |= (uint8_t)(1u << i);
             h.amb_tenths[i] = a->core.leg[i].amb_tenths;
         }
+        h.down_cobs = a->de.cobs; h.down_crc = a->de.crc; h.down_overrun = a->de.overrun; h.down_other = a->de.other;
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }
@@ -203,10 +204,7 @@ void fw_app_rx(fw_app *a, double now, const uint8_t *p, size_t n) {
     fw_down m;
     /* a host session that ended mid-frame leaves its half in the deframer, and the next session's first command would be glued to it and
      * lost ("never processed"): a stream pauses this long only when somebody closed it (TARGETs run at 100 Hz or more) */
-    if (a->de.n && now - a->last_rx > 0.05) {
-        a->de.n = 0;
-        a->de.bad++;
-    }
+    if (a->de.n && now - a->last_rx > 0.05) fw_deframer_cut(&a->de);
     a->last_rx = now;
     for (size_t i = 0; i < n; i++)
         if (fw_deframer_push(&a->de, p[i], &m)) handle(a, now, &m);

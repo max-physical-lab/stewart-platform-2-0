@@ -50,10 +50,14 @@ typedef struct {
 typedef struct {
     uint8_t buf[2 * FW_MAX_FRAME + 8];
     size_t n;
-    uint32_t frames, bad;        /* good frames / frames dropped */
+    uint32_t frames, bad;        /* good frames / frames dropped: bad is the sum of the four causes below */
+    uint32_t cobs, crc, overrun, other; /* (#519) a dropped frame by its cause: COBS does not decode; the CRC is wrong; longer than a frame (noise, a missing delimiter);
+                                         * a body too short or of no type, or a session that ended inside a frame (fw_deframer_cut) */
 } fw_deframer;
 
 void fw_deframer_init(fw_deframer *d);
+/* the stream was cut inside a frame (the session that sent it closed): the half frame is dropped and counted as `other` */
+void fw_deframer_cut(fw_deframer *d);
 /* one byte of the stream: the message type when it completed a good frame (parsed into *m), else WT_NONE */
 int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m);
 
@@ -75,6 +79,7 @@ typedef struct {
     fw_mpwr_state mpwr; /* the motor supply now (fw_mpwr.h): the tail after the fan's, whose presence is the motor supply's capability */
     uint8_t amb_mask;   /* the whole-turn ambiguity (wire rev 3, the tail after the motor's): bit i = leg i's last origin was refused as ambiguous */
     int16_t amb_tenths[FW_N]; /* with its bit: that refusal's Δ in tenths of a degree (the fault text's number); 0 where the bit is clear */
+    uint32_t down_cobs, down_crc, down_overrun, down_other; /* the downlink frames the G474 dropped, by cause (fw_deframer: the tail after the ambiguity's, #519) */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

@@ -64,6 +64,7 @@ static void health_golden(void) {
     h.fan.level = 500; h.fan.pm = 145; h.fan.duty = 160; h.fan.kick = 1;
     h.mpwr.on = 0; h.mpwr.ms = 4000000000U; h.mpwr.dwell_ms = 2500; /* the motor tail: off, saturated below u32 max, 2.5 s of dwell left */
     h.amb_mask = 0x12; h.amb_tenths[1] = -90; h.amb_tenths[4] = 80; /* the ambiguity tail (wire rev 3): legs 1 and 4 refused, Δ -9.0 and +8.0 deg */
+    h.down_cobs = 7; h.down_crc = 8; h.down_overrun = 9; h.down_other = 10; /* the downlink tail: the frames dropped, by cause */
     uint8_t out[FW_WIRE_OUT];
     size_t n = fw_wire_health(out, 9, &h);
     CHECK(n == sizeof V_HEALTH && memcmp(out, V_HEALTH, n) == 0);
@@ -178,6 +179,36 @@ static void motor_supply_frames(void) {
     CHECK(n == sizeof V_MPWRSTATE_OFF && memcmp(out, V_MPWRSTATE_OFF, n) == 0);
 }
 
+/* the downlink drops by cause (#519): one frame per cause, each on a deframer of its own so the counts are exact; bad is their sum */
+static void downlink_drops_are_counted_by_their_cause(void) {
+    fw_down m;
+    fw_deframer d;
+    fw_deframer_init(&d);
+    const uint8_t not_cobs[] = {0x09, 0x01, 0x02, 0x00}; /* a code byte that runs past the frame */
+    CHECK(feed(&d, not_cobs, sizeof not_cobs, &m) == WT_NONE && d.cobs == 1 && d.crc + d.overrun + d.other == 0 && d.bad == 1);
+    fw_deframer_init(&d);
+    uint8_t flipped[sizeof V_TARGET];
+    memcpy(flipped, V_TARGET, sizeof flipped);
+    flipped[9] ^= 0x10; /* one bit in a TARGET */
+    CHECK(feed(&d, flipped, sizeof flipped, &m) == WT_NONE && d.crc == 1 && d.cobs + d.overrun + d.other == 0 && d.bad == 1);
+    fw_deframer_init(&d);
+    for (int i = 0; i < 2 * FW_MAX_FRAME + 9; i++) fw_deframer_push(&d, 0x11, &m); /* one byte more than the buffer, no delimiter: the frame is too long */
+    CHECK(d.overrun == 1 && d.cobs + d.crc + d.other == 0 && d.bad == 1 && d.n == 0);
+    fw_deframer_init(&d);
+    const uint8_t one_byte_body[] = {0xEE}; /* a type no frame has: the CRC is right, the parse is not */
+    uint16_t crc = fw_crc16(one_byte_body, 1);
+    uint8_t raw[3] = {0xEE, (uint8_t)crc, (uint8_t)(crc >> 8)}, enc[8];
+    size_t k = fw_cobs_encode(raw, 3, enc);
+    enc[k++] = 0;
+    CHECK(feed(&d, enc, k, &m) == WT_NONE && d.other == 1 && d.cobs + d.crc + d.overrun == 0 && d.bad == 1);
+    fw_deframer_init(&d);
+    const uint8_t half[] = {0x13, 0x37}; /* a session's frame, cut before its delimiter */
+    CHECK(feed(&d, half, sizeof half, &m) == WT_NONE);
+    fw_deframer_cut(&d);
+    CHECK(d.other == 1 && d.n == 0 && d.bad == 1 && d.frames == 0);
+}
+
+
 void ut_wire(void) {
     motor_supply_frames();
     status_full();
@@ -188,4 +219,5 @@ void ut_wire(void) {
     a_damaged_stream();
     long_text_is_cut_on_a_character();
     the_longest_status_fits_the_output_buffer();
+    downlink_drops_are_counted_by_their_cause();
 }

@@ -143,6 +143,16 @@ def test_row_is_plain_numbers_and_names_the_cause():
     assert r["reset"] == "software" and r["giveups"] == [0] * 6 and r["t"] == 2.0 and r["up_ms"] == 10
 
 
+def test_the_downlink_drops_by_cause_are_in_the_row_and_a_drop_is_logged_once_a_second():
+    assert row(2.0, health(5, down=(7, 8, 9, 10)))["down"] == [7, 8, 9, 10]
+    assert row(2.0, health(5))["down"] is None  # (a frame of the layout before the downlink tail)
+    clk, log, rows, w = watch()
+    feed(clk, w, rows, 0.0, health(1, down=(0, 0, 0, 0)))
+    n = len(log.events("health"))
+    feed(clk, w, rows, 1.5, health(2, down=(0, 1, 0, 0)))  # a bad CRC on the downlink: a change, past MIN_GAP
+    assert len(log.events("health")) == n + 1 and log.events("health")[-1]["down"] == [0, 1, 0, 0]
+
+
 # ---- the raw bytes ----
 def test_pinned_segments_survive_the_rotation_that_deletes_the_raw_names(tmp_path):
     log = EventLog(tmp_path / "link.jsonl", Clk(), raw=True, raw_segment=300, raw_keep=2)

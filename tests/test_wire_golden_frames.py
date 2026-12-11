@@ -86,6 +86,7 @@ def _health(f: dict):
         wire.FanState(**f["fan"]) if "fan" in f else None,
         wire.MpwrState(**f["mpwr"]) if "mpwr" in f else None,
         tuple(None if t is None else math.radians(t / 10) for t in f["ambiguous"]) if "ambiguous" in f else None,
+        tuple(f["down"]) if "down" in f else None,
     )
 
 
@@ -152,7 +153,7 @@ def test_health_decodes_field_by_field_to_the_golden_fields():
     (m,) = wire.Decoder().feed(raw)
     scalars = ("seq", "f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused", "reset", "up_ms", "turns_crc")
     assert {k: getattr(m, k) for k in scalars} == {k: f[k] for k in scalars}
-    tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns", "aux")
+    tuples = ("asks", "misses", "skips", "slips", "giveups", "tec", "rec", "turns", "aux", "down")
     assert {k: getattr(m, k) for k in tuples} == {k: tuple(f[k]) for k in tuples}
     assert m.fan == wire.FanState(**f["fan"]) and m.fan.kick is True
 
@@ -178,9 +179,9 @@ def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
     assert (
-        replace(mf, fan=None, mpwr=None, ambiguous=None) == m
-        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size
-    )  # (additive: the same fields, the fan's 7 bytes, the motor's 7 and the ambiguity's 13 more)
+        replace(mf, fan=None, mpwr=None, ambiguous=None, down=None) == m
+        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16
+    )  # (additive: the same fields, the fan's 7 bytes, the motor's 7, the ambiguity's 13 and the downlink's 16 more)
 
 
 def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_the_motor_tail_is_the_only_difference():
@@ -189,8 +190,10 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
     assert m.mpwr is None and m.fan == wire.FanState(**f["fan"])
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
-    assert replace(mf, mpwr=None, ambiguous=None) == m  # (additive: the same fields, the motor tail's 7 bytes and the ambiguity's 13 more)
-    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size
+    assert (
+        replace(mf, mpwr=None, ambiguous=None, down=None) == m
+    )  # (additive: the same fields, the motor tail's 7 bytes, the ambiguity's 13 and the downlink's 16 more)
+    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size + 16
     assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
 
 

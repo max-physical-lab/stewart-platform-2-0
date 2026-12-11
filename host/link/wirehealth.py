@@ -1,0 +1,99 @@
+"""The HEALTH frame (firmware/g474/core/fw_wire.c fw_wire_health): the fixed part, then each tail a newer firmware added, in order: reset and
+uptime, the turns, the ESP link, the fan, the motor supply (wirempwr), the ambiguity (wireamb), the downlink drops (here). Every tail is
+additive: an older board's frame stops after the last tail it has, and the decode reads None for each tail it lacks. host/link/wire.py
+frames it (T_HEALTH) and dispatches here."""
+
+from __future__ import annotations
+
+import struct
+
+from . import wirefan, wireamb, wirempwr
+from .wireframe import WireError
+from .wiremsg import RESETS, HealthMsg
+
+_HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
+_HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
+_HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
+_HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
+_HEALTH_DOWN = struct.Struct("<4I")  # HEALTH tail (last): the downlink frames dropped by cause (fw_wire.c): bad COBS, bad CRC, overrun, other
+
+
+def encode_body(msg: HealthMsg) -> bytes:
+    body = _HEALTH.pack(
+        msg.seq,
+        msg.f5_deferred,
+        msg.f5_clipped,
+        msg.stray,
+        msg.bad_crc,
+        msg.tx_refused,
+        *msg.asks,
+        *msg.misses,
+        *msg.skips,
+        *msg.slips,
+        *msg.giveups,
+        *msg.tec,
+        *msg.rec,
+    )
+    if msg.reset is not None and msg.up_ms is not None:
+        body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
+        if msg.turns is not None and msg.turns_crc is not None:
+            body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
+            if msg.aux is not None:
+                body += _HEALTH_AUX.pack(*msg.aux)
+                if msg.fan is not None:
+                    body += wirefan.tail(msg.fan)
+                    if msg.mpwr is not None:  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
+                        body += wirempwr.tail(msg.mpwr)
+                        if msg.ambiguous is not None:  # (the ambiguity tail follows the motor's: no layout without the one before it)
+                            body += wireamb.tail(msg.ambiguous)
+                            if msg.down is not None:  # (the downlink tail follows the ambiguity's: no layout without the one before it)
+                                body += _HEALTH_DOWN.pack(*msg.down)
+    return body
+
+
+def decode_body(p: bytes) -> HealthMsg:
+    base = _HEALTH.size
+    tail_reset = base + _HEALTH_RESET.size
+    tail_turns = tail_reset + _HEALTH_TURNS.size
+    tail_aux = tail_turns + _HEALTH_AUX.size
+    tail_fan = tail_aux + wirefan.TAIL.size
+    tail_mpwr = tail_fan + wirempwr.TAIL.size
+    tail_amb = tail_mpwr + wireamb.TAIL.size
+    tail_down = tail_amb + _HEALTH_DOWN.size
+    # (older layouts: base, then + each tail in order; each reads None for what it lacks)
+    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_mpwr, tail_amb, tail_down):
+        raise WireError("health: wrong length")
+    v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
+    reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
+    tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
+    aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
+    fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
+    mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
+    ambiguous = wireamb.decode_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
+    down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) == tail_down else None
+    if reset is not None and reset >= len(RESETS):
+        raise WireError("health: reset cause out of range")
+    return HealthMsg(
+        v[0],
+        v[1],
+        v[2],
+        v[3],
+        v[4],
+        v[5],
+        v[36:38],
+        v[38:40],
+        v[6:12],
+        v[12:18],
+        v[18:24],
+        v[24:30],
+        v[30:36],
+        reset,
+        up_ms,
+        None if tail is None else tail[:6],
+        None if tail is None else tail[6],
+        aux,
+        fan,
+        mpwr,
+        ambiguous,
+        down,
+    )

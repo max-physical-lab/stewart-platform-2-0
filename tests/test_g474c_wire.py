@@ -301,9 +301,12 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
         fan=wire.FanState(1000, 180, 160, True),
         mpwr=wire.MpwrState(True, 1500, 0),
         ambiguous=(None, math.radians(-9.0), None, None, math.radians(8.0), None),
+        down=(7, 8, 9, 10),
     )
-    assert wire.decode(wire.encode(f)[:-1]) == f  # the cooling fan (fw_fan.h, 2026-12-07) and the motor supply's tail after it
+    # the cooling fan (fw_fan.h, 2026-12-07), the motor supply's tail after it, the ambiguity (wire rev 3) and the downlink drops (#519)
+    assert wire.decode(wire.encode(f)[:-1]) == f
     assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
+    assert wire.decode(wire.encode(replace(f, down=None))[:-1]).down is None  # the layout before the downlink tail: no tail, None
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():

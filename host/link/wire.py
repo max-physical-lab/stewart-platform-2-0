@@ -91,7 +91,7 @@ import struct
 
 import numpy as np
 
-from . import wireamb, wirefan, wirempwr
+from . import wirefan, wirehealth, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS,
@@ -159,10 +159,6 @@ _CONFIG_REF = struct.Struct("<B6f")  # the CONFIG tail (wire rev 2): mask, q_ref
 _ORIGIN = struct.Struct("<H6h")  # seq, turns
 _STATUS_HEAD = struct.Struct("<HBBIIqq")  # seq, state, flags, fw, cfg, now, off
 _STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
-_HEALTH = struct.Struct("<H5I30I4B")  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
-_HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
-_HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
-_HEALTH_AUX = struct.Struct("<7I")  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
 _REPLY = struct.Struct("<HB")  # seq, ok
 _AUX = struct.Struct("<HB")  # AUX / AUXLINE: seq, the body's length
 
@@ -221,34 +217,7 @@ def _encode(msg) -> bytes:
 
 
 def _encode_health(msg: HealthMsg) -> bytes:
-    body = _HEALTH.pack(
-        msg.seq,
-        msg.f5_deferred,
-        msg.f5_clipped,
-        msg.stray,
-        msg.bad_crc,
-        msg.tx_refused,
-        *msg.asks,
-        *msg.misses,
-        *msg.skips,
-        *msg.slips,
-        *msg.giveups,
-        *msg.tec,
-        *msg.rec,
-    )
-    if msg.reset is not None and msg.up_ms is not None:
-        body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
-        if msg.turns is not None and msg.turns_crc is not None:
-            body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
-            if msg.aux is not None:
-                body += _HEALTH_AUX.pack(*msg.aux)
-                if msg.fan is not None:
-                    body += wirefan.tail(msg.fan)
-                    if msg.mpwr is not None:  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
-                        body += wirempwr.tail(msg.mpwr)
-                        if msg.ambiguous is not None:  # (the ambiguity tail follows the motor's: no layout without the one before it)
-                            body += wireamb.tail(msg.ambiguous)
-    return frame(T_HEALTH, body)
+    return frame(T_HEALTH, wirehealth.encode_body(msg))
 
 
 def _encode_target(msg: Target) -> bytes:
@@ -387,47 +356,7 @@ def _decode_status(p: bytes) -> StatusMsg:
 
 
 def _decode_health(p: bytes) -> HealthMsg:
-    base = _HEALTH.size
-    tail_reset = base + _HEALTH_RESET.size
-    tail_turns = tail_reset + _HEALTH_TURNS.size
-    tail_aux = tail_turns + _HEALTH_AUX.size
-    tail_fan = tail_aux + wirefan.TAIL.size
-    tail_mpwr = tail_fan + wirempwr.TAIL.size
-    tail_amb = tail_mpwr + wireamb.TAIL.size
-    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_mpwr, tail_amb):
-        raise WireError("health: wrong length")  # (older layouts: base, then + each tail in order; each read with None for what it lacks)
-    v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-    reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
-    tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
-    aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
-    fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
-    mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
-    ambiguous = wireamb.decode_tail(p[tail_mpwr:tail_amb]) if len(p) == tail_amb else None
-    if reset is not None and reset >= len(RESETS):
-        raise WireError("health: reset cause out of range")
-    return HealthMsg(
-        v[0],
-        v[1],
-        v[2],
-        v[3],
-        v[4],
-        v[5],
-        v[36:38],
-        v[38:40],
-        v[6:12],
-        v[12:18],
-        v[18:24],
-        v[24:30],
-        v[30:36],
-        reset,
-        up_ms,
-        None if tail is None else tail[:6],
-        None if tail is None else tail[6],
-        aux,
-        fan,
-        mpwr,
-        ambiguous,
-    )
+    return wirehealth.decode_body(p)
 
 
 def _encode_aux(msg: AuxCmd | AuxLine) -> bytes:

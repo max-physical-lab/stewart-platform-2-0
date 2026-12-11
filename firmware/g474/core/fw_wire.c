@@ -181,6 +181,10 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u16(p, h->mpwr.dwell_ms);
     p = u8(p, h->amb_mask); /* the ambiguity tail (wire rev 3): after the motor's, so each older layout still decodes; the host names the legs from it, not from the text */
     for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->amb_tenths[i]);
+    p = u32(p, h->down_cobs); /* the downlink tail: the frames the G474 dropped, by cause (#519): after the ambiguity tail, so each older layout still decodes */
+    p = u32(p, h->down_crc);
+    p = u32(p, h->down_overrun);
+    p = u32(p, h->down_other);
     return frame(body, (size_t)(p - body), out);
 }
 
@@ -273,13 +277,24 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     return m->type;
 }
 
+/* a frame dropped for `cause` (the counters are lifetime; `bad` is their sum) */
+static void drop(fw_deframer *d, uint32_t *cause) {
+    (*cause)++;
+    d->bad++;
+}
+
+void fw_deframer_cut(fw_deframer *d) {
+    d->n = 0;
+    drop(d, &d->other);
+}
+
 int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m) {
     if (b) {
         if (d->n < sizeof d->buf) {
             d->buf[d->n++] = b;
         } else { /* no delimiter in a frame's length: noise, dropped */
             d->n = 0;
-            d->bad++;
+            drop(d, &d->overrun);
         }
         return WT_NONE;
     }
@@ -289,13 +304,24 @@ int fw_deframer_push(fw_deframer *d, uint8_t b, fw_down *m) {
     uint8_t raw[2 * FW_MAX_FRAME + 8];
     bool ok;
     size_t m_len = fw_cobs_decode(d->buf, n, raw, &ok);
-    if (!ok || m_len < 3 || m_len > FW_MAX_FRAME ||
-        fw_crc16(raw, m_len - 2) != (uint16_t)(raw[m_len - 2] | raw[m_len - 1] << 8)) {
-        d->bad++;
+    if (!ok) {
+        drop(d, &d->cobs);
+        return WT_NONE;
+    }
+    if (m_len > FW_MAX_FRAME) {
+        drop(d, &d->overrun);
+        return WT_NONE;
+    }
+    if (m_len < 3) {
+        drop(d, &d->other);
+        return WT_NONE;
+    }
+    if (fw_crc16(raw, m_len - 2) != (uint16_t)(raw[m_len - 2] | raw[m_len - 1] << 8)) {
+        drop(d, &d->crc);
         return WT_NONE;
     }
     int t = parse(raw, m_len - 2, m);
-    if (t == WT_NONE) d->bad++;
+    if (t == WT_NONE) drop(d, &d->other);
     else d->frames++;
     return t;
 }
