@@ -90,6 +90,12 @@ class Machine:
         elif action in ("release", "stop"):
             self.state, self.drives = ("off" if action == "release" else "stopped"), ["off"] * 6
 
+    def motor_power(self, level: int):  # the crank rig never switches the motor supply (the power motor verb does): a call is a bug
+        raise AssertionError("the crank-level rig does not switch the motor supply")
+
+    def motor_supply(self) -> None:  # no switch on the stub: None, as AbsentMachine answers
+        return None
+
 
 def session(machine: Machine, rev: int | None = 3):
     calib = SimpleNamespace(zero_error=np.zeros(6), turns=(0,) * 6, current_ma=(1000,) * 6, rev=rev)
