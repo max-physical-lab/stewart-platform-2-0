@@ -219,6 +219,57 @@ static void wired(const int16_t *turns, int sign0, bool want) {
     CHECK(fw_config(&w.f, w.now, addr, sign, turns, cur) == want);
 }
 
+/* the wiring with legs 0 and 4 exchanging their drives' addresses: the physical drives stay, the legs that read them change */
+static void swapped(bool want) {
+    static const int16_t T0[FW_N];
+    uint8_t addr[FW_N] = {5, 2, 3, 4, 1, 6};
+    int8_t sign[FW_N] = {1, 1, 1, 1, 1, 1};
+    uint16_t cur[FW_N];
+    for (int i = 0; i < FW_N; i++) cur[i] = FW_CURRENT_MA_DEFAULT;
+    CHECK(fw_config(&w.f, w.now, addr, sign, T0, cur) == want);
+}
+
+static void a_wiring_that_gives_a_drives_address_to_another_leg_takes_that_drives_wait_with_it(void) {
+    /* drive 5 (address 5) powers up late, drive 1 early: when the CONFIG moves them between legs, the wait of each stays with its drive. Until
+     * 12-11 night the times and the fresh mark went by leg number: the leg now reading drive 5 inherited drive 1's finished wait and wrote to it
+     * (10 frames) 1.5 s inside its power-up. */
+    unpowered_machine();
+    staggered();
+    ans[4] = 2.0, en[4] = 2.3;
+    switch_on();
+    run(t_on + 2.9); /* drive 1's wait is over (its leg is disabling it or booting), drive 5's has 1.4 s to go */
+    swapped(true);
+    CHECK(w.f.leg[0].up && (w.f.fresh_mask & 1u)); /* the leg that reads drive 5 now waits for it */
+    run(t_on + 2.3 + BOOTED);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && w.f.qok_mask == FW_ALL_LEGS && w.f.adopted_mask == 0);
+    CHECK(wrote_early == 0 && wrote_enabled == 0);
+    for (int i = 0; i < FW_N; i++) CHECK(!b.d[i].enabled);
+}
+
+static void a_reboot_of_a_fresh_leg_whose_wait_had_ended_waits_again_for_the_drive_that_restarted(void) {
+    /* leg 2's boot fails after its wait (a setting refused), its connector then makes the drive power up again, and the host reboots the leg:
+     * the times of the first wait are over, so without a new wait the reboot would write to the drive inside its second power-up */
+    unpowered_machine();
+    staggered();
+    b.d[2].refuse = 0x82;
+    switch_on();
+    run(t_on + last_en() + BOOTED);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 2: setting 0x82 refused") != NULL && (w.f.fresh_mask >> 2 & 1) && !(w.f.qok_mask >> 2 & 1));
+    b.d[2].refuse = 0;
+    double now_s = w.now - t_on;
+    ans[2] = now_s, en[2] = now_s + 0.05, rdy[2] = en[2] + UP_END; /* it powers up again */
+    b.d[2].enabled = false;
+    b.d[2].pos = b.d[2].tgt = 4700;
+    up_done[2] = said_en[2] = false;
+    powering[2] = true;
+    int early = wrote_early, f3 = sent(2, 0xF3); /* (its first wait ended with the F3 0 that comes before the refused setting) */
+    CHECK(fw_reboot(&w.f, w.now, 2));
+    run(w.now + 0.1 + UP_END);
+    CHECK((w.f.qok_mask >> 2 & 1) == 0 && wrote_early == early && sent(2, 0xF3) == f3); /* nothing written while it powers up */
+    run(w.now + 2.0 + BOOTED);
+    CHECK(w.f.qok_mask == FW_ALL_LEGS && wrote_early == early && !b.d[2].enabled && sent(2, 0xF3) == f3 + 1); /* then disabled once, as a fresh drive is */
+}
+
 static void another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angle_it_had(void) {
     static const int16_t T0[FW_N], T2[FW_N] = {2, 2, 2, 2, 2, 2};
     memset(&b, 0, sizeof b);
@@ -391,6 +442,30 @@ static void with_the_switch_off_nothing_is_asked_of_a_drive_and_no_power_command
     for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].q - q[i]) < 2e-3); /* (the scripted shaft stood where its F5 left it) */
 }
 
+static void a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_anew(void) {
+    unpowered_machine();
+    staggered();
+    switch_on();
+    run(t_on + last_en() + 0.6); /* every drive has said enabled, none's power-up is over */
+    CHECK(w.f.state == FW_BOOTING && w.f.qok_mask == 0);
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].up && !isnan(w.f.leg[i].up_en));
+    fw_supply(&w.f, w.now, false);
+    t_on = INFINITY;
+    for (int i = 0; i < FW_N; i++) b.d[i].enabled = false, powering[i] = false, rdy[i] = -1;
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "motor power off") != NULL && w.f.fresh_mask == 0);
+    int at = w.n;
+    run(w.now + 3.2);
+    CHECK(w.n == at); /* nothing is asked of a drive that was in its wait when its supply went */
+    staggered();
+    switch_on();
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].up && isnan(w.f.leg[i].up_en) && isnan(w.f.leg[i].up_heard)); /* the times of the power-up before are not this one's */
+    run(t_on + last_en() + 1.0);
+    CHECK(w.f.state == FW_BOOTING && w.f.qok_mask == 0 && wrote_early == 0);
+    run(t_on + last_en() + BOOTED);
+    CHECK(w.f.state == FW_OFF && !w.f.has_fault && w.f.qok_mask == FW_ALL_LEGS && wrote_early == 0 && wrote_enabled == 0);
+    for (int i = 0; i < FW_N; i++) CHECK(!b.d[i].enabled && sent(i, 0xF3) == 1 && sent(i, 0x92) == 1);
+}
+
 static void a_switch_on_before_the_wiring_is_known_boots_when_the_config_comes(void) {
     memset(&b, 0, sizeof b);
     memset(up_done, 0, sizeof up_done);
@@ -461,6 +536,8 @@ void ut_powerup(void) {
     the_waits_cover_the_measured_power_up_with_a_margin_and_are_not_longer_than_they_need_be();
     a_drive_whose_supply_comes_late_is_waited_out_from_its_own_answers();
     a_fresh_drive_first_heard_by_its_boot_that_does_not_say_enabled_is_waited_out_too();
+    a_wiring_that_gives_a_drives_address_to_another_leg_takes_that_drives_wait_with_it();
+    a_reboot_of_a_fresh_leg_whose_wait_had_ended_waits_again_for_the_drive_that_restarted();
     another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angle_it_had();
     the_console_line_of_a_power_up_holds_a_time_past_a_long();
     a_leg_whose_drive_never_answers_fails_alone_and_is_booted_when_it_comes();
@@ -469,6 +546,7 @@ void ut_powerup(void) {
     a_drive_that_misses_a_question_late_in_its_power_up_is_still_waited_out();
     a_fresh_drive_that_stays_enabled_is_held_as_one_found_running();
     with_the_switch_off_nothing_is_asked_of_a_drive_and_no_power_command_but_stop_is_taken();
+    a_supply_switched_off_in_the_wait_and_on_again_starts_every_wait_anew();
     a_switch_on_before_the_wiring_is_known_boots_when_the_config_comes();
     a_config_that_comes_while_the_switch_is_off_boots_nothing();
     the_unhardened_core_boots_again_at_once();

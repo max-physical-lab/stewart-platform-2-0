@@ -51,11 +51,11 @@ typedef struct {
     uint8_t diag;     /* a follow fault reads the drive's 0x35 (1), 0x39 (2), 0x32 (3) one after another; dg_q, dg_e keep the first two until the line is logged (fw_boot.c). */
     double dg_q, dg_e;
     bool adopted;      /* its drive was enabled at power-up: held where it stands, q relative to that pose, nothing written to it */
-    bool up;           /* its drive is powering up (the supply's switch went on: fw_supply): asked 0x3A until it says enabled or FW_MPWR_UP_S is over, nothing else (fw_boot.c) */
+    bool up;           /* its drive is powering up (the supply's switch went on: fw_supply): asked 0x3A until its wait is over (fw_up_end), nothing else (fw_boot.c) */
     uint8_t offs;      /* F3 0 sent to it this boot: a drive that powered up enabled is disabled before its boot (FW_UP_OFF_TRIES at most) */
     double up_heard;   /* when it first answered since the switch went on (NaN: not yet): the console's U line */
     double up_en;      /* when it first said enabled since then (NaN: not yet): its power-up ends FW_UP_READY after (fw_boot.c fw_up_end) */
-    double up_by;      /* until when it is waited for to say so: after that it is taken as it is */
+    double up_by;      /* until when it is waited for to answer at all (FW_MPWR_UP_S after the switch): after that its boot asks it, and its first answer starts its wait */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
     double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
@@ -253,7 +253,7 @@ void fw_slots(fw_t *f);
 void fw_ping(fw_t *f);                                /* the drive heartbeat: each silent leg asked its version at a low rate (fw_ping.c) */
 void fw_ping_given_up(fw_t *f, int leg);              /* a heartbeat ping went unanswered FW_NO_REPLY: not a miss, not a fault */
 void fw_up_given_up(fw_t *f, int leg);                /* a powering-up drive's 0x3A went unanswered FW_NO_REPLY: not a miss; past its wait's end the wait is over (fw_boot.c) */
-double fw_up_end(const fw_leg *l);                    /* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled, else its up_by (fw_boot.c) */
+double fw_up_end(const fw_leg *l);                    /* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled, else FW_UP_HEARD after its first answer, else its up_by (fw_boot.c) */
 unsigned fw_back(const fw_t *f, double now);          /* the legs that are back (fw_status_t.back) */
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);

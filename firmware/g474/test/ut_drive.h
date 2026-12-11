@@ -31,9 +31,12 @@ typedef struct {
 
 typedef struct { udrive d[FW_N]; int done; } ubus;
 
-static inline void ud_reply(uw *w, int leg, const uint8_t *p, int n) {
+static inline void ud_reply(uw *w, int drive, const uint8_t *p, int n) { /* drive: the physical drive (its address - 1); the leg that reads it is the one wired to that address */
     fw_frame r;
-    can42d_make(&r, (uint8_t)(leg + 1), p, (uint8_t)n);
+    int leg = drive;
+    for (int k = 0; k < FW_N; k++)
+        if (w->f.addr[k] == drive + 1) leg = k;
+    can42d_make(&r, (uint8_t)(drive + 1), p, (uint8_t)n);
     fw_can_rx(&w->f, w->now, leg, r.d, r.dlc, w->now);
 }
 

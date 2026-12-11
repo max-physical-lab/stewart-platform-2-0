@@ -67,13 +67,21 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         fw_bus saved[FW_NB];
         uint32_t offs = f->bus_fault_n;
         bool unpowered = f->unpowered;
-        unsigned fresh = f->fresh_mask;
+        unsigned fresh = 0; /* by the new leg numbers: what is waited out is a physical drive (its address), and a CONFIG may give its address to another leg */
         double up_at = f->up_at, heard[FW_N], en[FW_N], by[FW_N], ref[FW_N];
         bool amb[FW_N];
         for (int i = 0; i < FW_N; i++) {
-            fw_leg *l = &f->leg[i];
+            int j = -1; /* the leg that held this address (every address 1-6 is held once, above: always found once a wiring is known) */
+            for (int k = 0; k < FW_N; k++)
+                if (f->addr[k] == addr[i]) j = k;
+            if (j < 0) { /* not known before: a drive nobody waited for */
+                heard[i] = en[i] = NAN, by[i] = now + FW_MPWR_UP_S, ref[i] = NAN, amb[i] = false;
+                continue;
+            }
+            fw_leg *l = &f->leg[j];
+            if (f->fresh_mask >> j & 1) fresh |= 1u << i;
             heard[i] = l->up_heard, en[i] = l->up_en, by[i] = l->up_by;
-            bool same = f->addr[i] == addr[i] && f->cfg.sign[i] == sign[i]; /* the same drive read the same way: its angle before the gap is still its angle */
+            bool same = f->cfg.sign[j] == sign[i]; /* the same drive read the same way: its angle before the gap is still its angle */
             ref[i] = same ? l->q_ref : NAN, amb[i] = same && l->amb;
         }
         memcpy(saved, f->bus, sizeof saved); /* the bus-off history (3 in 10 s) is the controller's, not the wiring's */
