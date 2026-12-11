@@ -104,7 +104,7 @@ static void another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angl
     pu_run(pu_t_on + pu_last_en() + BOOTED);
     CHECK(pu_w.f.state == FW_OFF && pu_w.f.qok_mask == FW_ALL_LEGS && pu_wrote_early == 0 && pu_wrote_enabled == 0);
     for (int i = 0; i < FW_N; i++) CHECK(fabs(pu_w.f.leg[i].q - q[i]) < 2e-3 && !pu_b.d[i].enabled && pu_sent(i, 0x92) == 2);
-    CHECK(strstr(pu_w.f.fault, "by continuity, window 2") != NULL); /* and the console says the window was not the one taken */
+    CHECK(strstr(pu_w.log, " 2\n") != NULL && strstr(pu_w.f.fault, "by continuity") == NULL); /* the console says the window (2) was not the one taken; the fault does not (#517) */
     /* a wiring that reads a leg the other way is another frame: that leg's angle is not its reference any more */
     fw_supply(&pu_w.f, pu_w.now, false);
     for (int i = 0; i < FW_N; i++) pu_b.d[i].enabled = false, pu_rdy[i] = -1;

@@ -60,6 +60,8 @@ class LinkCore:
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
         self.relabel: tuple[int, ...] | None = None  # the whole turns the G474 still owes (its ORIGIN's fate unknown, or a restored calibration's):
         # an ORIGIN once it is off with every angle (linksup._relabel); a CONFIG never moves a leg that has its angle (fw_config.c, #524)
+        # the CONFIG's q_ref (#517): the keeper's last pose; None: home (calib.home_crank)
+        self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = None
         self.adoptable: frozenset[int] = (
             frozenset()
         )  # CRCs a calibration journal says the G474 may hold (host/calrun/rezero.py journal_crcs): taken as they are, reconcile decides
@@ -287,7 +289,8 @@ class LinkCore:
         self.cfg_sent, self.cfg_seq = self.clock.now(), seq
         if wait:
             self.waiting.add(seq)
-        self.write(self.calib.config(seq))
+        ref = self.boot_ref(self.calib) if self.boot_ref is not None else None  # every CONFIG carries a reference (#517)
+        self.write(self.calib.config(seq, ref or self.calib.home_crank()))
         self.log.add("config", seq=seq, cfg=self.expect, legmap=list(self.calib.legmap), sign=list(self.calib.sign), turns=list(self.calib.turns))
         return seq
 

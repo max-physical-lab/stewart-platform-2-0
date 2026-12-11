@@ -11,6 +11,8 @@
  *                                                                          it first answered and first said enabled (-1: never) and its wait ended, and the
  *                                                                          0x3A that ended it (1: it powered up enabled and is disabled now; 0: it did not
  *                                                                          say enabled, or was silent). A time is held to +-2^31 ms
+ *   T <leg> <turn> <window>                                                 a leg's whole turn picked by continuity (fw_turn.c), not the window's:
+ *                                                                          a note, not a fault (the window was the wrong turn at that boot)
  * Each returns the length written (snprintf: truncated to `n`). */
 #ifndef FW_LOG_H
 #define FW_LOG_H
@@ -23,4 +25,5 @@ int fw_log_status(char *out, size_t n, int bus, const char *state, int tec, int 
                   uint32_t arb_lost, uint32_t tx_failed);
 int fw_log_error(char *out, size_t n, const char *msg);
 int fw_log_up(char *out, size_t n, int leg, double heard_s, double en_s, double over_s, int enabled); /* "U leg heard en over enabled", ms after the switch-on; heard_s / en_s NaN (-1): never answered / never said enabled */
+int fw_log_turn(char *out, size_t n, int leg, int turn, int window); /* "T leg turn window", the note of a continuity pick */
 #endif

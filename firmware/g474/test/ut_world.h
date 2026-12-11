@@ -2,9 +2,12 @@
  * behaviour is tests/test_g474c_scenarios.py's job). */
 #ifndef UT_WORLD_H
 #define UT_WORLD_H
+#include <string.h>
+
 #include "fw_core.h"
 
 #define UW_MAX 65536 /* frames kept: a held machine sends ~5000 a second; a full log refuses the port's frames, as a full FIFO does */
+#define UW_LOG 4096 /* the console's text kept for the tests that read it (fw_log_*: lines; a full buffer drops the rest) */
 
 typedef struct {
     fw_t f;
@@ -12,6 +15,8 @@ typedef struct {
     int bus[UW_MAX];
     double t[UW_MAX];
     int n, reports;
+    char log[UW_LOG]; /* the console lines, as text */
+    int nlog;
     double now;
     bool refuse;   /* the port's TX FIFO is full: can_tx says so and the frame is not queued */
 } uw;
@@ -27,10 +32,21 @@ static inline bool uw_tx(void *c, int bus, const fw_frame *fr) {
 
 static inline void uw_report(void *c) { ((uw *)c)->reports++; }
 
+static inline void uw_log(void *c, const char *line) {
+    uw *w = c;
+    size_t n = strlen(line);
+    if (w->nlog + n < UW_LOG) {
+        memcpy(w->log + w->nlog, line, n);
+        w->nlog += (int)n;
+        w->log[w->nlog] = 0;
+    }
+}
+
 static inline void uw_init_cfg(uw *w, bool hardened) {
     fw_cfg_t cfg;
-    fw_port p = {w, uw_tx, uw_report, NULL};
-    w->n = w->reports = 0;
+    fw_port p = {w, uw_tx, uw_report, uw_log};
+    w->n = w->reports = w->nlog = 0;
+    w->log[0] = 0;
     w->now = 0.0;
     w->refuse = false;
     fw_cfg_default(&cfg);

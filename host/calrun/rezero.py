@@ -51,7 +51,9 @@ SETTLED = ("off", "stopped")  # the states an ORIGIN is taken in (firmware/g474/
 
 def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
     """(`turns`: leg -> whole turn for ORIGIN, the calibration that holds it) such that each of `legs`, read as `q`, would read `truth`
-    (crank rad, the angle it truly stands at). q is the G474's reading; the nearest whole turn is taken, and the fraction left is the zero."""
+    (crank rad, the angle it truly stands at). q is the G474's reading; the nearest whole turn is taken, and the fraction left is the zero.
+    The window (`turns`) is the one of the pose this is made at, and it decides a cold boot only when a CONFIG names no reference: the host
+    always names one (home, or the keeper's last pose: #517, LinkCore._send_config), so a re-zero made off home boots right at home."""
     q, truth = np.asarray(q, float), np.asarray(truth, float)
     turns, zero, k_of = list(calib.turns), list(calib.zero), {}
     for i in legs:

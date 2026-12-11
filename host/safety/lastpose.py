@@ -48,6 +48,7 @@ class GateMachine(Protocol):
 
     enable_check: Callable[[], None] | None
     hold_enable: str | None
+    boot_ref: Callable[[Calib], tuple[float, ...] | None] | None  # the CONFIG reference the keeper names (Keeper.boot_ref; #517)
 
     @property
     def clock(self) -> Clock: ...
@@ -116,10 +117,19 @@ class Keeper:
         self._stop = threading.Event()
         self.thread: threading.Thread | None = None
         machine.enable_check = self.check  # (host/machine/realmachine.py power: called before the hold check, at each Enable)
+        machine.boot_ref = self.boot_ref  # the CONFIG's reference while the file holds the frame (#517)
 
     def frame(self, calib: Calib | None = None) -> c.Frame:
         cal = self.machine.calib if calib is None else calib
         return {"sign": list(cal.sign), "turns": list(cal.turns), "cal_rev": cal.rev}
+
+    def boot_ref(self, calib: Calib) -> tuple[float, ...] | None:
+        """The G474 angles at the last rest, as a CONFIG's reference (#517: every CONFIG carries one), while the file holds `calib`'s frame
+        and every angle is within the CONFIG's range. None: the caller sends home instead."""
+        last = c.read_last_pose(self.path, self.frame(calib))
+        if last is None or any(abs(x) > wire.QREF_MAX for x in last.q):
+            return None
+        return last.q
 
     # ---- the check ----
     def check(self) -> None:

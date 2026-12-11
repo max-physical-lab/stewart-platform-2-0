@@ -51,6 +51,8 @@ class RealMachine:
     ):
         self.link = LinkCore(connect, calib, clock, log, link_timeout)
         self.supervisor = Supervisor(self.link)
+        self.boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = None  # the CONFIG's reference (#517): the keeper's (lastpose.py); None: home
+        self.link.boot_ref = lambda calib: self.boot_ref(calib) if self.boot_ref is not None else None
         self.thread: threading.Thread | None = None  # the reader: the supervisor's loop, started by open()
         self.silent_reboots = (
             0  # consecutive reboots the G474 did not answer (a reboot of a leg whose drive has no power): the event log says the 1st, 2nd, 4th ...

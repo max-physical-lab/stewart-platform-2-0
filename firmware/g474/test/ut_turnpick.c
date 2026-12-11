@@ -51,13 +51,14 @@ static bool run_until(int leg, int misses, double limit) { /* until leg's misses
     return false;
 }
 
-static void boot(const double *q, unsigned ref_mask, const float *ref) { /* a G474 that just reset, the drives powered at q (0x31 0 there) */
+static void boot_win(const int16_t *win, const double *q, unsigned ref_mask, const float *ref) { /* a G474 that just reset, the drives powered at q (0x31 0 there) */
     memset(&b, 0, sizeof b);
     for (int i = 0; i < FW_N; i++) { place(i, q[i]); restart(i); }
     uw_init_cfg(&w, true);
-    CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, TURNS, CURRENT, ref_mask, ref));
+    CHECK(fw_config_ref(&w.f, 0.0, ADDR, SIGN, win, CURRENT, ref_mask, ref));
     run_to(1.0);
 }
+static void boot(const double *q, unsigned ref_mask, const float *ref) { boot_win(TURNS, q, ref_mask, ref); }
 
 static void mute(unsigned mask, bool on) {
     for (int i = 0; i < FW_N; i++)
@@ -107,7 +108,7 @@ static void only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn(
     reboot(1);
     reboot(3);
     CHECK(w.f.qok_mask == 63 && fabs(q_deg(1) + 2.0) < 0.01 && fabs(q_deg(3) - 1.4) < 0.01); /* not -21.1 (the window), not -3.34 (the old 0x92) */
-    CHECK(strstr(w.f.fault, "leg 3: turn 0 by continuity, window -1") != NULL && strstr(w.f.fault, "leg 1: turn") == NULL);
+    CHECK(strstr(w.log, "T 3 0 -1\n") != NULL && strstr(w.log, "T 1 ") == NULL && strstr(w.f.fault, "by continuity") == NULL); /* the note is on the console, not in the fault (#517) */
     CHECK(w.f.picked[3] == 0 && w.f.turns[3] == -1 && w.f.picked[1] == -1 && fw_picked_crc(&w.f) != w.f.cfg_crc); /* HEALTH reports it; CONFIG's CRC stands */
     place(3, 2.4);
     run_to(w.now + 0.3);
@@ -237,7 +238,7 @@ static void a_reference_below_the_window(void) {
     const float ref[FW_N] = {0, (float)(-29.0 * M_PI / 180.0), 0, 0, 0, 0};
     boot(at, 1u << 1, ref);
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63 && fabs(q_deg(1) + 30.0) < 0.01 && w.f.picked[1] == -2);
-    CHECK(strstr(w.f.fault, "leg 1: turn -2 by continuity, window -1") != NULL);
+    CHECK(strstr(w.log, "T 1 -2 -1\n") != NULL && strstr(w.f.fault, "by continuity") == NULL);
 }
 
 /* leg 3 (sign -1) silent at 1.4 deg, then found `frac` of a turn away: within a quarter turn the nearest whole turn; past it no angle, the
@@ -325,8 +326,71 @@ static void a_drive_moved_to_another_leg_keeps_its_angle(void) {
     for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - LANDING[order[i]]) < 0.01);
 }
 
+/* #517: a cold boot takes each leg's whole turn from the reference the host sends (its home, or its last pose), not from the calibration's window
+ * alone. A window made at another pose is a whole turn off at home, and the window's edge can be next to home. Each boot is checked with the
+ * reference and then with the window alone (the reference is what makes the difference). */
+static void a_cold_boot_at_home_takes_the_home_turn_from_its_reference(void) {
+    const double home[FW_N] = {-2.0, 0.5, -3.0, 4.0, -1.0, 2.0};
+    int16_t win[FW_N];
+    float ref[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        win[i] = (int16_t)(floor(home[i] / TURN) + 1); /* the window one turn above home's own */
+        ref[i] = (float)(home[i] * M_PI / 180.0);
+    }
+    boot_win(win, home, 0x3Fu, ref);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - home[i]) < 0.01); /* the home turn */
+    boot_win(win, home, 0, NULL);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - home[i] - TURN) < 0.01); /* the window alone: a whole turn off */
+}
+
+static void a_cold_boot_near_the_window_edge_takes_its_reference(void) {
+    const double home[FW_N] = {22.4, 22.4, 22.4, 22.4, 22.4, 22.4}; /* 0.1 deg below the window [1, 2) turns, which starts at 22.5 deg */
+    const int16_t win[FW_N] = {1, 1, 1, 1, 1, 1};
+    float ref[FW_N];
+    for (int i = 0; i < FW_N; i++) ref[i] = (float)(home[i] * M_PI / 180.0);
+    boot_win(win, home, 0x3Fu, ref);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - 22.4) < 0.01);
+    boot_win(win, home, 0, NULL);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - 44.9) < 0.01); /* the window's turn: 22.5 deg up */
+}
+
+static void a_reset_takes_the_turn_of_the_last_pose(void) {
+    const double at[FW_N] = {-5.0, 3.0, 7.0, -12.0, 14.0, -20.0};
+    int16_t win[FW_N];
+    float last[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        win[i] = (int16_t)(floor(at[i] / TURN) + 1);
+        last[i] = (float)((at[i] + 0.5) * M_PI / 180.0); /* the keeper's last pose: a little before the reset */
+    }
+    boot_win(win, at, 0x3Fu, last);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - at[i]) < 0.01);
+}
+
+static void a_re_zero_off_home_boots_at_home_with_the_home_reference(void) {
+    const double off[FW_N] = {30.0, 30.0, 30.0, 30.0, 30.0, 30.0}; /* the pose the re-zero was made at */
+    const double home[FW_N] = {-2.0, 0.5, -3.0, 4.0, -1.0, 2.0};
+    int16_t win[FW_N];
+    float ref[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        win[i] = (int16_t)floor(off[i] / TURN); /* rezero.plan: turns = floor(frame / TURN) */
+        ref[i] = (float)(home[i] * M_PI / 180.0);
+    }
+    boot_win(win, home, 0x3Fu, ref);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - home[i]) < 0.01);
+    boot_win(win, home, 0, NULL);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - (home[i] + (1 - floor(home[i] / TURN)) * TURN)) < 0.01); /* the window's turn at home */
+}
+
 void ut_turnpick(void) {
     three_ambiguous_legs_are_all_named_by_the_field_though_the_text_cannot_hold_them();
+    a_cold_boot_at_home_takes_the_home_turn_from_its_reference();
+    a_cold_boot_near_the_window_edge_takes_its_reference();
+    a_reset_takes_the_turn_of_the_last_pose();
+    a_re_zero_off_home_boots_at_home_with_the_home_reference();
     a_config_while_off_keeps_every_angle_it_does_not_rewire();
     a_drive_moved_to_another_leg_keeps_its_angle();
     only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn();

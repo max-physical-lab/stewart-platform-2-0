@@ -42,6 +42,11 @@ class Calib:
         leg picks its whole turn from (host/safety/turnres.py). Not in the CRC: the wiring is the same frame with or without it."""
         return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma, q_ref)
 
+    def home_crank(self) -> tuple[float, ...]:
+        """Each leg's crank angle at this calibration's home, in the G474's frame: -zero (rezero.plan writes zero = truth - frame, with the truth
+        0 at home). The CONFIG's reference when the host knows nothing better (#517)."""
+        return tuple(-z for z in self.zero)
+
     @property
     def zero_error(self) -> np.ndarray:
         return np.array(self.zero, float)

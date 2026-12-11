@@ -30,6 +30,7 @@ class FakeG474:
         tty.setraw(self.slave)
         os.set_blocking(self.master, False)
         self.device, self.tp = os.ttyname(self.slave), FdTransport(self.master, own=False, drop_when_full=True)
+        self._out = bytearray()  # the bytes the pty has not taken yet: a REPLY, or the rest of a frame it took part of (a frame is never cut)
         self.hz, self.state, self.fw, self.cfg, self.usb_fault = hz, state, fw, cfg, usb_fault
         self.fault: str | None = None
         self.tgt = self.ack = 0
@@ -57,10 +58,31 @@ class FakeG474:
             raise LinkClosed(str(e)) from e
 
     def _put(self, msg) -> None:
+        """A frame goes whole or not at all, as a USB packet does. A STATUS the pty takes none of is dropped (a G474 does not wait for a PC that
+        does not read). A REPLY is never dropped: it queues behind what the pty has not taken, and a frame the pty takes part of keeps its rest
+        queued, so nothing is written past a cut frame (a cut frame desyncs the host's decoder and swallows the frames behind it: a full pty lost
+        a REPLY in test_config_reference's keeper case). The queue drains in `_run`, so the fake keeps reading the host meanwhile."""
+        data = bytes(wire.encode(msg))
+        if isinstance(msg, wire.Reply):
+            self._out += data
+            self._flush()
+        elif not self._out:  # (a status while a REPLY or a cut frame waits is dropped; one the pty takes none of is dropped too)
+            done = self._write(data)
+            if 0 < done:
+                self._out += data[done:]
+
+    def _flush(self) -> None:
+        if self._out:
+            del self._out[: self._write(bytes(self._out))]
+
+    def _write(self, data: bytes) -> int:
+        """As much of `data` as the pty takes now (0 when full). A closed pipe takes all of it: nothing more is kept."""
         try:
-            self.tp.write(wire.encode(msg))
+            return os.write(self.master, data)
+        except BlockingIOError:
+            return 0
         except OSError:
-            pass
+            return len(data)
 
     def _status(self) -> wire.StatusMsg:
         now = time.monotonic()
@@ -104,6 +126,7 @@ class FakeG474:
     def _run(self) -> None:
         dec, due = wire.Decoder(), time.monotonic()
         while not self._stop.is_set():
+            self._flush()  # (what the pty did not take before: a REPLY, the rest of a frame, goes as soon as it has room)
             try:
                 data = self.tp.read(max(0.0, min(due - time.monotonic(), 0.02)))
             except OSError:

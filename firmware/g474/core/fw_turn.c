@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "fw_core.h"
+#include "fw_log.h"
 
 #define AMBIGUOUS 0.25   /* of a turn (host/safety/continuity.py AMBIGUOUS): past it the two nearest whole turns are almost equally far */
 #define PRE_KEEP 1.0     /* s with no give-up before a leg's q_pre is let go (a run of misses is FW_MISSES x FW_NO_REPLY = 0.45 s) */
@@ -96,9 +97,10 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
             fw_fail(f, m, false, false);
             return false;
         }
-        if ((int)kk != k) {
-            snprintf(m, sizeof m, "leg %d: turn %d by continuity, window %d", i, (int)kk, k);
-            fw_say(f, m);
+        if ((int)kk != k && f->port.log) { /* the console, not the fault: the window was the wrong turn at this boot, and the leg is taken (#517) */
+            char line[32];
+            fw_log_turn(line, sizeof line, i, (int)kk, k);
+            f->port.log(f->port.ctx, line);
         }
         k = (int)kk;
     }

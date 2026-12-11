@@ -44,3 +44,7 @@ static long ms_or_none(double s) { /* -1: none; held to +-2^31 ms (a long is 32 
 int fw_log_up(char *out, size_t n, int leg, double heard_s, double en_s, double over_s, int enabled) {
     return snprintf(out, n, "U %d %ld %ld %ld %d\n", leg, ms_or_none(heard_s), ms_or_none(en_s), ms_or_none(over_s), enabled);
 }
+
+int fw_log_turn(char *out, size_t n, int leg, int turn, int window) {
+    return snprintf(out, n, "T %d %d %d\n", leg, turn, window);
+}

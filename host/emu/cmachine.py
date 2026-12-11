@@ -57,6 +57,9 @@ class CMachine:
     has_firmware = True  # the C firmware writes its HEALTH frames (fw_app.c, 10 Hz); health() hands them over as the link does
     hold_enable: str | None = None  # the Enable hold (host/machine/machine.py check_enable): the whole-turn check's, or a caller's; None: nothing holds it
     enable_check: Callable[[], None] | None = None  # the whole-turn check: the Keeper (host/safety/lastpose.py) built on this machine sets it
+    boot_ref: Callable[[Calib], tuple[float, ...] | None] | None = (
+        None  # the CONFIG reference the Keeper names (the simulated G474 sends no CONFIG: unused here)
+    )
     gate: BootReference | None = None  # that same Keeper, for the boot's seed (attach_gate; None: no gate, as before #343)
 
     def __init__(
