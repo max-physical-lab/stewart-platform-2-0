@@ -5,6 +5,7 @@
 #include "fw_core.h"
 #include "fw_aux.h"
 #include "fw_fan.h"
+#include "fw_mpwr.h"
 #include "fw_wire.h"
 
 typedef enum { FW_RESET_POWER, FW_RESET_PIN, FW_RESET_SOFTWARE, FW_RESET_WATCHDOG, FW_RESET_LOWPOWER } fw_reset;
@@ -24,6 +25,8 @@ typedef struct {
     /* the cooling fan's PWM duty, per mille of the period (0 = the gate low): called when the duty on the pin changes (a FAN, the start-up kick's end); may be NULL (no fan
      * on this machine: a FAN is still answered) */
     void (*fan_pwm)(void *ctx, int pm);
+    /* the motor supply's switch (fw_mpwr.h): the pin's level, called when the state changes (an MPWR); may be NULL (no switch on this machine: an MPWR is still answered) */
+    void (*mpwr_set)(void *ctx, bool on);
 } fw_app_port;
 
 typedef struct {
@@ -44,6 +47,8 @@ typedef struct {
     uint32_t aux_div;                     /* STATUS ticks since the last `$G474` line */
     fw_fan fan;                           /* the cooling fan's level and start-up kick (fw_fan.h) */
     int fan_pin;                          /* the duty per mille last given to the port (the pin starts low: 0) */
+    fw_mpwr mpwr;                         /* the motor supply's switch (fw_mpwr.h): OFF at the boot */
+    bool mpwr_pin;                        /* the state last given to the port (the pin starts low: off) */
 } fw_app;
 
 #define FW_AUX_TICKS 800 /* STATUS ticks per `$G474` line: 1 Hz (fw_aux.h) */

@@ -175,6 +175,17 @@ class World:
         self._emit()
         return "" if ok else self.fw.err
 
+    def motor(self, on: bool) -> None:
+        """The motor supply switched (host/emu/cmachine.py motor_power). Off: every drive is unpowered, not enabled, its reads unanswered (a supply cut, the
+        G474's no-reply path). On: each restarts where its shaft stands (its 0x31 count begins at 0) and answers again."""
+        for leg in range(len(self.p.drives)):
+            if on:
+                self.fault(leg, "restart")
+                self.fault(leg, "mute", False)
+            else:
+                self.fault(leg, "lose_enable")
+                self.fault(leg, "mute", True)
+
     def step(self):
         t = self.now = self.p.t
         for b in self.buses:

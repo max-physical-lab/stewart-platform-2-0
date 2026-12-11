@@ -32,7 +32,7 @@ from hw.drive import DRIVE_TICK
 
 from host.link.fwcfg import const
 from host.link.calmodel import Calib
-from host.link.wiremsg import Status
+from host.link.wiremsg import MpwrState, Status
 
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
@@ -87,6 +87,10 @@ class MachineView(Protocol):
     def status(self) -> Status: ...
 
     def power(self, action: str, leg: int | None = None) -> None: ...
+
+    def motor_power(self, level: int) -> MpwrState: ...  # the motor supply's switch (host/machine/mpwr.py)
+
+    def motor_supply(self) -> str | None: ...  # 'on' / 'off' as the board last said it; None: no switch
 
     @property
     def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid

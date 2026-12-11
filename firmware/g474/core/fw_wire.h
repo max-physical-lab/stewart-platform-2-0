@@ -3,12 +3,13 @@
  *
  * A frame is COBS(type u8, payload, crc16 u16) 0x00, little-endian, crc16 = CRC-16/CCITT-FALSE over type +
  * payload. A frame that is too long, mis-coded, mis-sized or fails its CRC is dropped and counted (`bad`),
- * never half-parsed. Down (PC -> G474): TARGET (host tag, six crank angles), POWER, CONFIG, ORIGIN, AUX (a line for the ESP32-C3), FAN (the cooling fan's level).
- * Up: STATUS (one per F5 timer tick), REPLY (to a POWER, CONFIG, ORIGIN or AUX; a refused FAN), HEALTH, AUXLINE (a line from the ESP32-C3), FANST (the answer to a FAN). */
+ * never half-parsed. Down (PC -> G474): TARGET (host tag, six crank angles), POWER, CONFIG, ORIGIN, AUX (a line for the ESP32-C3), FAN (the cooling fan's level), MPWR (the motor supply).
+ * Up: STATUS (one per F5 timer tick), REPLY (to a POWER, CONFIG, ORIGIN or AUX; a refused FAN), HEALTH, AUXLINE (a line from the ESP32-C3), FANST (the answer to a FAN), MPWRST (the answer to an MPWR). */
 #ifndef FW_WIRE_H
 #define FW_WIRE_H
 #include "fw_core.h"
 #include "fw_fan.h"
+#include "fw_mpwr.h"
 
 #define FW_MAX_FRAME 512         /* host/link/wire.py MAX_FRAME: a frame's bytes before COBS */
 #define FW_MAX_TEXT 200          /* host/link/wire.py MAX_TEXT */
@@ -22,7 +23,7 @@
 #define FW_ST_PINGS 0x02
 #define FW_ST_BACK_SHIFT 2
 
-enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85 };
+enum { WT_NONE = 0, WT_TARGET = 0x01, WT_POWER = 0x02, WT_CONFIG = 0x03, WT_ORIGIN = 0x04, WT_AUX = 0x05, WT_FAN = 0x06, WT_MPWR = 0x07, WT_STATUS = 0x81, WT_REPLY = 0x82, WT_HEALTH = 0x83, WT_AUXLINE = 0x84, WT_FANST = 0x85, WT_MPWRST = 0x86 };
 
 uint16_t fw_crc16(const uint8_t *p, size_t n);
 size_t fw_cobs_encode(const uint8_t *in, size_t n, uint8_t *out); /* out: at most n + n/254 + 1 */
@@ -43,6 +44,7 @@ typedef struct {
     float q_ref[FW_N];           /* CONFIG tail: where the host last saw each crank at rest, in the frame we report (crank rad) */
     char aux[FW_AUX_TEXT + 1];   /* AUX: the line body for the ESP (NUL-terminated; the G474 adds $, the checksum and CRLF) */
     uint16_t fan_level;          /* FAN: the fan's level per mille of its window, FW_FAN_QUERY to only ask (any other value above FW_FAN_LEVEL_MAX is refused by the app) */
+    uint8_t mpwr_level;          /* MPWR: the motor supply's level, FW_MPWR_OFF / FW_MPWR_ON / FW_MPWR_QUERY (fw_mpwr.h; any other value is refused by the app) */
 } fw_down;
 
 typedef struct {
@@ -70,6 +72,7 @@ typedef struct {
      * ms since its last good line (FW_AUX_NEVER: none since boot) */
     uint32_t aux_bytes, aux_good, aux_bad, aux_uart_err, aux_gaps, aux_last_seq, aux_age_ms;
     fw_fan_state fan; /* the cooling fan now (fw_fan.h): the tail whose presence is the fan capability (host/link/wire.py HEALTH) */
+    fw_mpwr_state mpwr; /* the motor supply now (fw_mpwr.h): the tail after the fan's, whose presence is the motor supply's capability */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);
@@ -79,4 +82,6 @@ size_t fw_wire_reply(uint8_t *out, uint16_t seq, bool ok, const char *text);
 size_t fw_wire_auxline(uint8_t *out, uint16_t seq, const char *body);
 /* the answer to a FAN (seq: the FAN's): the fan as the board has it now */
 size_t fw_wire_fanst(uint8_t *out, uint16_t seq, const fw_fan_state *s);
+/* the answer to an MPWR (seq: the MPWR's): the motor supply as the board has it now */
+size_t fw_wire_mpwrst(uint8_t *out, uint16_t seq, const fw_mpwr_state *s);
 #endif
