@@ -1,26 +1,28 @@
-"""host/analysis/imurec.py --hops: a random walk of small fast hops, home every tenth, never past the hold span, reproducible by seed."""
+"""host/analysis/imurec.py --hops: hops are waypoints routines through the motions' own path (a run of at most HOP_RUN hops from home, within the hold span,
+reproducible by seed); --pingpong alternates home and one other pose."""
 
 import numpy as np
 
 from host.analysis import imurec as IR
-from space.scene import home_pose
+from host.routines.generators import waypoints as W
+from host.session.posehold import MIN_MOVE
 
 
-def test_walk_is_bounded_reproducible_and_closes_on_home():
-    rows = IR.plan_hops(60, seed=4)
-    assert rows == IR.plan_hops(60, seed=4) and rows != IR.plan_hops(60, seed=5)
-    h = home_pose()
-    pts = np.array([r["target"] for r in rows])
-    assert np.all(np.abs(pts - h) <= IR.HOLD_SPAN + 1e-9)
-    assert [r["k"] for r in rows if r["home"]] == [0, 10, 20, 30, 40, 50]
-    assert all(np.allclose(pts[k], h) for k in (0, 10, 20))
-    assert all(r["hop"] for r in rows)
-    steps = np.abs(np.diff(pts, axis=0))[[k for k in range(59) if (k + 1) % 10 and k % 10 != 9]]
-    assert np.all(steps <= IR.HOP_STEP + 1e-9)  # (a hop is no farther than its step, except into and out of home)
+def _pts(run):
+    return np.array([[r[a] for a in IR.AXIS_NAMES] for r in run[1]["points"]])
 
 
-def test_pingpong_alternates_home_and_one_pose():
-    rows = IR.plan_pingpong(10, seed=3)
-    pts = np.array([r["target"] for r in rows])
-    assert np.allclose(pts[0::2], home_pose()) and np.allclose(pts[1::2], pts[1]) and not np.allclose(pts[1], home_pose())
-    assert np.all(np.abs(pts - home_pose()) <= IR.HOLD_SPAN + 1e-9)
+def test_walk_is_split_into_runs_bounded_and_reproducible():
+    runs = IR.hop_motions(100, seed=4)
+    assert runs == IR.hop_motions(100, seed=4) and runs != IR.hop_motions(100, seed=5)
+    assert [len(r[1]["points"]) for r in runs] == [40, 40, 20] and {r[0] for r in runs} == {"waypoints"}
+    for run in runs:
+        assert np.all(np.abs(_pts(run)) <= IR.HOLD_SPAN + 1e-9)
+        assert all(r["move"] >= MIN_MOVE for r in run[1]["points"])
+        assert IR.secs_of(*run) <= 120.0
+        W.build(run[1])  # (the routine's own schema and builder accept it)
+
+
+def test_pingpong_alternates_one_pose_and_home():
+    pts = _pts(IR.hop_motions(10, seed=3, pingpong=True)[0])
+    assert np.allclose(pts[1::2], 0.0) and np.allclose(pts[0::2], pts[0]) and not np.allclose(pts[0], 0.0)

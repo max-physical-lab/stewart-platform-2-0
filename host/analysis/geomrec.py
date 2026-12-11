@@ -260,12 +260,12 @@ def _retryable(e: Exception) -> bool:
     return isinstance(e, Refused) and "while it was certified" in str(e)
 
 
-def _go(c, pose, speed: float = SPEED) -> None:
-    """A certified move at `speed` (a share of the fastest), returned once the hub's Go is over (the frame's host.move gone: a next move sent
-    at T would still find it). Refused for the moment (`_retryable`): asked again, up to MOVE_TRIES in all."""
+def _go(c, pose) -> None:
+    """A certified move, returned once the hub's Go is over (the frame's host.move gone: a next move sent at T would still find it).
+    Refused for the moment (`_retryable`): asked again, up to MOVE_TRIES in all."""
     for k in range(MOVE_TRIES):
         try:
-            plan_ = c.move([float(x) for x in pose], speed)
+            plan_ = c.move([float(x) for x in pose], SPEED)
             break
         except Exception as e:
             if not _retryable(e) or k == MOVE_TRIES - 1:
