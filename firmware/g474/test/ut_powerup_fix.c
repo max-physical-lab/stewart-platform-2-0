@@ -1,6 +1,6 @@
 /* The scripted power-up of the six drives, shared by the power-up tests (ut_powerup.c, ut_powerup_legs.c). The tests set when each drive answers,
  * says enabled, ends its power-up, stops answering or is mute (pu_ans, pu_en, pu_rdy, pu_gone, pu_hush); pu_run steps the core and answers
- * its frames. This file has no checks of its own (it is linked, not run: ut_main.c calls the tests). */
+ * its frames. Its one check is of the setup itself: with no drive powered the core is in fault and none is booted. */
 #include <math.h>
 #include <string.h>
 

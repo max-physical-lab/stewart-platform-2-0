@@ -1,5 +1,5 @@
 /* A few lines of unit-test framework: CHECK counts a failure and says where; each ut_*.c with checks has one function that
- * runs them (ut_powerup_fix.c is the power-up fixture: no checks of its own); ut_main.c calls them all and exits non-zero on any failure. */
+ * runs them (ut_powerup_fix.c is the power-up fixture: its check runs inside the tests that call it); ut_main.c calls them all and exits non-zero on any failure. */
 #ifndef UT_H
 #define UT_H
 #include <stdio.h>
