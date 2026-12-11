@@ -71,7 +71,7 @@ def _spacing(t: np.ndarray, q: tuple[float, ...]) -> list[float | None]:
 
 def analyse(path: str | Path) -> dict:
     """The tape's numbers (module docstring)."""
-    rec, run = _tape.read(str(path)), RunLog.from_tape(path)
+    run, rec = RunLog.read_tape(path)  # (one pass over the tape: the run and its header, end line and events)
     # a tick whose time does not advance past the next one's is dropped (the guard reads nothing there and keeps the later angle,
     # host/safety/accel.py AccelGuard.push): on a loaded emulator 9 of 6,801 ticks repeated a time, and a zero spacing reads infinite
     keep = np.r_[np.diff(run.tick_t) > 0, True]
@@ -112,7 +112,7 @@ def plot(path: str | Path, out: str | Path, leg: int = 0) -> Path:
     from kin.crank import CrankIK  # lazy: numba (the plot only)
     from space.scene import ASSETS  # lazy: the scene's imports (the plot only)
 
-    rec, run = _tape.read(str(path)), RunLog.from_tape(path)
+    run, rec = RunLog.read_tape(path)  # (one pass over the tape: the run and its header, end line and events)
     ik = CrankIK(json.loads((ASSETS / "rig.json").read_text()))
     t = run.tick_t
     at, _, tgt = arrivals(rec)

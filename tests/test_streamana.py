@@ -118,3 +118,17 @@ def test_a_tick_that_repeats_a_time_is_dropped_and_counted_not_read_as_infinite(
     out = streamana.analyse(_tape(tmp_path, sent, [(100.0 + k / 60, k, 0.0) for k in range(120)], t))
     assert out["ticks"]["repeated"] == 2
     assert np.isfinite(out["sent"]["acc_max"]) and out["sent"]["ripple"] < 1.0
+
+
+def test_analyse_reads_the_tape_once(tmp_path, monkeypatch):
+    """#493: the run and the header come from one pass over the tape (RunLog.read_tape); analyse parsed the tape twice before."""
+    p = _tape(tmp_path, np.zeros((int(2 * HZ), 6)), [(100.0 + k / 60, k, 0.0) for k in range(3)])
+    reads, real = [], tape.read
+
+    def counting(path, **kw):
+        reads.append(path)
+        return real(path, **kw)
+
+    monkeypatch.setattr(tape, "read", counting)
+    streamana.analyse(p)
+    assert len(reads) == 1
