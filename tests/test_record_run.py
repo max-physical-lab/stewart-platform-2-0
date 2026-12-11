@@ -144,3 +144,23 @@ def test_a_run_that_cannot_be_recorded_does_not_stop_the_others(tmp_path, monkey
     assert "golf-bad: NOT recorded" in err and "NaN" in err and "does not close" in err
     assert [e["name"] for e in json.loads((tmp_path / "index.json").read_text())] == ["golf-flick"]
     assert not (tmp_path / "bad-run.json").exists()
+
+
+def test_a_stale_manifest_is_not_read_by_the_catalogue(tmp_path, monkeypatch):
+    """#493: a manifest is written after its document (tape_export.export): one whose `doc.bytes` is not the document's size is an earlier
+    export's, and the catalogue reads what the document says (a legacy line), not the stale manifest's label."""
+    from host.served import runbundle
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    runs, tapes = tmp_path / "state" / "runs", tmp_path / "state" / "tapes"
+    runs.mkdir(parents=True)
+    tapes.mkdir(parents=True)
+    rig, _, d = doc()
+    robot = robotjson.robot_of(rig)
+    hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "first"}, robot)
+    tape_path = tapes / "x.tape.jsonl.gz"
+    tape_path.write_bytes(b"x")
+    runbundle.write_manifest(tape_path, runs / "x.json", {**d, "name": "x", "label": "first"}, None)
+    hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "a second, longer label"}, robot)  # a later export wrote the document, not its manifest
+    (got,) = [e for e in runbundle.listing() if e["name"] == "x"]
+    assert got.get("legacy") is True and got["label"] == "x"

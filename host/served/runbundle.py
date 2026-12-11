@@ -73,12 +73,18 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
     return out
 
 
-def _manifest(name: str) -> dict | None:
+def manifest_fields(doc: Path) -> dict | None:
+    """The manifest of the run document `doc` (<runs>/<name>.json; its manifest is `manifest_file(doc.stem)`), or None. The manifest is written
+    after its document (tape_export.export), so one whose `doc.bytes` is not the document's size is an earlier export's and is not used: the
+    catalogue and the replay list then read what the document says."""
     try:
-        m = json.loads(manifest_file(name).read_text())
+        m = json.loads(manifest_file(doc.stem).read_text())
+        size = doc.stat().st_size
     except (OSError, ValueError):
         return None
-    return m if isinstance(m, dict) and m.get("schema") == SCHEMA else None
+    if not isinstance(m, dict) or m.get("schema") != SCHEMA or not isinstance(m.get("doc"), dict) or m["doc"].get("bytes") != size:
+        return None
+    return m
 
 
 def _entry(doc: Path) -> dict | None:
@@ -88,7 +94,7 @@ def _entry(doc: Path) -> dict | None:
         at, size = doc.stat().st_mtime, doc.stat().st_size
     except FileNotFoundError:
         return None
-    m = _manifest(name)
+    m = manifest_fields(doc)
     if m is not None:
         return {**m, "at": at, "tape_present": tape_file(name).exists()}
     return {
@@ -119,7 +125,7 @@ def trash(name: str) -> list[str]:
     one raises and puts back what it moved): a run is never half in the catalogue, and nothing is unlinked."""
     if not paths.RECORD_NAME.fullmatch(name) or not doc_file(name).is_file():
         raise FileNotFoundError(f"run {name!r}: there is no such recording")
-    m = _manifest(name)
+    m = manifest_fields(doc_file(name))
     tape = paths.tapes_dir() / m["tape"]["file"] if m is not None else tape_file(name)  # (a tape exported under another stem is still the bundle's)
     parts = [f for f in (tape, manifest_file(name), doc_file(name)) if f.exists()]
     dest = durable.free_name(trash_dir() / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
