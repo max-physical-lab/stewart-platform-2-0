@@ -243,4 +243,13 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal skip-watch --on|--no-on [--apply]",
         summary="the skip monitor: each landing at pose 0 is checked with two stills; with apply, an agreeing skip waits for zero.apply source skip (never automatic). No page control sends it (the CLI: cal skip-watch)",
     ),
+    Verb(
+        "calrun",
+        "slip.watch",
+        drives=True,
+        lease="lease",
+        args=args("on:bool"),
+        cli="cal slip-watch --on|--no-on",
+        summary="the slip sentinel: every 30 s at rest the plate IMU's gravity is held against the encoders' reads; K holds in a row off by more than the floor are a slip (detect only; logged whole to slipwatch.jsonl). No page control sends it (the CLI: cal slip-watch)",
+    ),
 )

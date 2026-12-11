@@ -90,6 +90,7 @@ class RealLive:
         self.board = None  # the board record running or last run (host/calrun/boardrec.py; calhandlers.board_record)
         self.rig_kind = "platform"  # the served rig (host/served/realbuild.attach sets it); crank: self.crank is its Engine (host/cranklevel/rigengine.py)
         self.crank = None
+        self.slip = None  # the slip sentinel (host/calrun/slipwatch.py): the platform rig's (host/served/realbuild.py attach)
         self.skip = None  # the skip monitor (host/calrun/skipmonitor.py): the crank rig's only (host/served/realbuild.py attach); None on a platform rig
         self.wall: RealWall | None = (
             None  # the collision wall a non-crank rig's Stream and ranges walk (host/served/realwall.py RealWall, host/served/realbuild.py attach): None on a crank rig

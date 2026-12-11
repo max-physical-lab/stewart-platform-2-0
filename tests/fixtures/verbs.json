@@ -732,5 +732,14 @@
     "type": "bool"
    }
   }
+ },
+ {
+  "verb": "calrun.slip.watch",
+  "widget": null,
+  "args": {
+   "on": {
+    "type": "bool"
+   }
+  }
  }
 ]

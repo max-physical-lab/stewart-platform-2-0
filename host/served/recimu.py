@@ -13,7 +13,6 @@ import threading
 from host.machine import realesp
 
 IMU_HZ = 200  # the rate a recording asks: the campaigns' STREAM_HZ (host/analysis/imurec.py); 200 Hz reads as the stream off on the G474 (#333)
-LIVE_S = 1.0  # s: a sample heard this recently means a stream is running, not this recording's to start or stop
 ANSWER_S = 0.5  # s an answer is listened for (realesp.send's wait)
 
 
@@ -65,9 +64,5 @@ class ImuStream:
 def begin(machine) -> ImuStream | None:
     """The stream hold for a recording on `machine`: None when the machine has no ESP link (the in-process simulator). Its `was` is read
     from the samples heard just now: a stream running is left as it is."""
-    link = getattr(machine, "link", None)
-    heard = None if link is None else getattr(link, "on_aux", None)
-    clock = getattr(link, "clock", None)  # (a link without a clock cannot be asked anything: a LinkCore has one)
-    if heard is None or clock is None or not hasattr(heard, "imu_at"):
-        return None
-    return ImuStream(link, was_on=clock.now() - heard.imu_at < LIVE_S)
+    on = realesp.streaming(machine)
+    return None if on is None else ImuStream(machine.link, was_on=on)

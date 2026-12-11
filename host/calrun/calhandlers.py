@@ -148,6 +148,12 @@ def skip_watch(live, page, msg: dict) -> None:
     calreads.answer(live, page, msg, skipmonitor.verb(live, msg))
 
 
+def slip_watch(live, page, msg: dict) -> None:
+    from host.calrun import slipwatch  # the slip sentinel's arming; the watcher is the platform rig's companion  # lazy: defers scipy
+
+    calreads.answer(live, page, msg, slipwatch.verb(live, msg))
+
+
 # the registry's rows (name -> handler) for the calibration verbs, read by host/served/realcmd.py REAL_HANDLERS
 REAL = {
     "cal": read,
@@ -163,6 +169,7 @@ REAL = {
     "calrun.step.run": step_run,
     "calrun.board.record": board_record,
     "calrun.skip.watch": skip_watch,
+    "calrun.slip.watch": slip_watch,
     "cal.vision": read,
     "cal.vision.live": read,
     "cal.vision.measure": read,

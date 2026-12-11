@@ -24,6 +24,7 @@ from host.sense.imumount import parse_cfg
 if TYPE_CHECKING:
     from host.link.linkcore import LinkCore
 
+STREAM_LIVE_S = 1.0  # s: a sample heard this recently means a stream is running (a recording's or the sentinel's to leave alone)
 QUIET = 0.05  # s of silence after a line that ends an answer (the ESP's one-line answer is back within ~1 ms at 1 Mbaud)
 WAIT_MAX = 5.0  # s an answer may be listened for (the verb's `wait`)
 IMU_RATE_MAX = 200  # Hz an `imu <hz>` stream may ask (#333): the G474 forwards each ESP line as its own AUXLINE, and at 1 kHz that raised
@@ -112,6 +113,16 @@ def _listen(link: LinkCore, t0: float, wait: float) -> list:
             if now >= stop:
                 return got
             link.cond.wait(link.clock.wall(min(stop - now, 0.05)))
+
+
+def streaming(machine) -> bool | None:
+    """Whether the ESP's IMU stream is running on `machine` (a sample heard within STREAM_LIVE_S); None: no ESP link (the in-process simulator)."""
+    link = getattr(machine, "link", None)
+    heard = None if link is None else getattr(link, "on_aux", None)
+    clock = getattr(link, "clock", None)  # (a link without a clock cannot be asked anything: a LinkCore has one)
+    if heard is None or clock is None or not hasattr(heard, "imu_at"):
+        return None
+    return clock.now() - heard.imu_at < STREAM_LIVE_S
 
 
 def recent(link: LinkCore, n: int) -> list[dict]:

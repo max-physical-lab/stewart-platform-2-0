@@ -159,8 +159,14 @@ def frame(live) -> dict:
         },
         **({"legs": live.crank.snap} if live.crank is not None else {}),
         **({"sim": sim} if (sim := emuworld.sim_block(live, time_)) is not None else {}),
-        **({"cal": {"skip": live.skip.snapshot()}} if live.skip is not None else {}),
+        **_cal_block(live),
     )
+
+
+def _cal_block(live) -> dict:
+    """The frame's `cal` block: the skip monitor's and the slip sentinel's snapshots, whichever the rig has (none: no block)."""
+    parts = {k: w.snapshot() for k, w in (("skip", live.skip), ("slip", live.slip)) if w is not None}
+    return {"cal": parts} if parts else {}
 
 
 def facts(

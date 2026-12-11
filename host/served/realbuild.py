@@ -77,6 +77,10 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
 
             live.wall = RealWall(live)
             live.companions.append(live.wall)
+            from host.calrun.slipwatch import SlipWatch  # lazy: defers scipy
+
+            live.slip = SlipWatch(live)
+            live.companions.append(live.slip)
         else:
             from host.cranklevel.rigengine import Engine  # (the platform's processes do not need the crank rig)  # lazy: defers numba
             from host.calrun import calwrites, trimsettle  # the crank rig's zero writer (its whole-turn fold)  # lazy: defers numba

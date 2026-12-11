@@ -1,0 +1,131 @@
+"""The slip sentinel: the plate IMU's gravity against the encoders' reads, at rest, all the time (layer 1 of the slip pipeline; detect only).
+
+A slip leaves the plate where it was and the encoders reading wrong on some legs, so the vertical the FK of the reads gives parts from the
+vertical the IMU feels: the tilt residual. At rest it is 0.33° median, 0.88° at worst (370 holds, host/calrun/slipsolve.py CLEAN_DEG); a 5° slip
+of one leg is ≥1.7°. A hold counts when it is over CLEAN_DEG; K holds in a row are a `slip` (a blip, one gravity window disturbed, is only
+`suspect`). Tilt-blind slips (the plate's yaw and height) are not seen here: the solver's `unexplained` and the camera's checks are theirs.
+
+Each period (POLL_S) the thread reads one gravity window when nothing else owns the plate or the ESP's stream: a mode (run, script, follow), a
+fault, a recording's stream, or crank movement over STILL_DEG across the window. Every sample is logged whole (`slipwatch.jsonl`: reads,
+gravity, tilt, status). Arming is not persisted: a restart is off. Naming the legs and the correction are host/calrun/slipsolve.py's."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from core import paths
+from host.base.stopthread import join as join_thread
+from host.cal import imucal
+from host.calrun import imuturn, slipsolve
+from host.calrun.calreads import store
+from host.machine import realesp
+
+POLL_S = 30.0  # s between samples (1 s of the IMU stream each: 3 % of the ESP's time; the REAL smoke measures what it costs the CAN)
+STILL_DEG = 0.1  # crank deg: the reads may not move more than this across the gravity window
+K = 3  # holds over CLEAN_DEG in a row make a slip (slipguard's K)
+LOG = "slipwatch.jsonl"
+
+
+def judge(tilt: float, streak: int) -> tuple[str, int]:
+    """(status, the streak) after a hold of `tilt` deg (inf: the reads close no pose) given `streak` holds over before: ok | suspect | slip."""
+    streak = streak + 1 if tilt > slipsolve.CLEAN_DEG else 0
+    return ("slip" if streak >= K else "suspect" if streak else "ok"), streak
+
+
+def due(live, st) -> str | None:
+    """Why a sample cannot be taken now (None: it can): the plate or the ESP's stream belongs to something else."""
+    s = live.session
+    if s.mode != "idle" or st.fault:
+        return f"busy: {s.mode}" if s.mode != "idle" else f"fault: {st.fault}"
+    on = realesp.streaming(s.machine)
+    if on is not False:
+        return "no ESP" if on is None else "stream"
+    return None
+
+
+class SlipWatch:
+    def __init__(self, live, log_dir: Path | None = None):
+        self.live = live
+        self.log = (log_dir or paths.board_dir()) / LOG
+        self.on = False
+        self.status, self.streak = "ok", 0
+        self.last: dict | None = None
+        self.error: str | None = None
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="real-slip", daemon=True)
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def stop(self) -> bool:
+        """True when the thread has ended."""
+        self._stop.set()
+        return join_thread(self._thread, "slip watch")
+
+    def ended(self) -> bool:
+        return not self._thread.is_alive()
+
+    def set(self, on: bool) -> None:
+        self.on = bool(on)
+        if not self.on:
+            self.status, self.streak = "ok", 0
+
+    def snapshot(self) -> dict:
+        return {"on": self.on, "status": self.status, "streak": self.streak, "error": self.error, "last": self.last}
+
+    def _run(self) -> None:
+        while not self._stop.wait(POLL_S):
+            if not self.on:
+                continue
+            try:
+                self.sample()
+                self.error = None
+            except Exception as e:  # noqa: BLE001 a failed sample is reported; the watcher lives
+                self.error = f"{type(e).__name__}: {e}"
+
+    def sample(self) -> dict | None:
+        """One hold: None when it cannot be taken (the row's `skipped` says why, in `last`), else the logged row."""
+        s = self.live.session
+        st = s.machine.status()
+        if (why := due(self.live, st)) is not None:
+            self.last = {"at": time.time(), "skipped": why}
+            return None
+        cal = imucal.of(store(s).read())
+        q0 = np.asarray(st.q, float) + s.calib.zero_error
+        f = imuturn.gravity(s.machine, cal)
+        q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
+        if np.degrees(np.abs(q1 - q0)).max() > STILL_DEG:
+            self.last = {"at": time.time(), "skipped": "moved"}
+            return None
+        obs = slipsolve.Obs.of(cal, q1, f)
+        tilt = slipsolve.tilt_rms(s.host.ik, cal, [obs])
+        self.status, self.streak = judge(tilt, self.streak)
+        row = {
+            "at": time.time(),
+            "state": st.state,
+            "q": q1.tolist(),
+            "g": obs.g.tolist(),
+            "tilt_deg": None if tilt == float("inf") else round(tilt, 4),
+            "status": self.status,
+            "streak": self.streak,
+            "imu_rev": cal.rev,
+        }
+        self.last = row
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("a") as fh:
+            fh.write(json.dumps(row) + "\n")
+        return row
+
+
+def verb(live, msg: dict) -> dict:
+    """calrun.slip.watch{on}: arm (or disarm) the sentinel; the answer is its snapshot."""
+    w = live.slip
+    if w is None:
+        raise ValueError("calrun.slip.watch: this machine has no ESP IMU watcher")
+    w.set(bool(msg["on"]))
+    return w.snapshot()
