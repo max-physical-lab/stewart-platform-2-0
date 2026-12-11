@@ -422,8 +422,9 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         sess = live.session
         sess.calib = calibio.adopt(sess.calib, doc, sess.calib.zero)  # (the running zero stays; the rev and the host keys are the file's)
         m = sess.machine
-        if m is not None and hasattr(m, "calib"):  # (as caltrim's publish: a machine that holds a calibration takes the file's)
-            m.calib = sess.calib
+        # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525)
+        if m is not None and hasattr(m, "set_calib"):
+            m.set_calib(sess.calib)
         return doc
 
     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)

@@ -184,8 +184,12 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
     ("host/machine/realmachine.py", "set_calib"): (
-        "the G474's calibration expectation (the link's CONFIG check): its only caller is calwrites.current's publish, which runs under the Stop check (stops.commit)",
-        (("host/machine/realmachine.py", "set_calib", "def set_calib("), ("host/calrun/calwrites.py", "current", "m.set_calib(new)")),
+        "the G474's calibration expectation (the link's CONFIG check): its callers are calwrites.current's publish (under the Stop check: stops.commit) and calwrites.restore (under the runner lock, #525)",
+        (
+            ("host/machine/realmachine.py", "set_calib", "def set_calib("),
+            ("host/calrun/calwrites.py", "current", "m.set_calib(new)"),
+            ("host/calrun/calwrites.py", "restore", "m.set_calib(sess.calib)"),
+        ),
     ),
     ("host/rules/applied.py", "trim"): (
         "the build-time application of the homing offsets to the host (applied.apply at construction): no verb and no Stop reaches it",

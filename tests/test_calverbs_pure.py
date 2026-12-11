@@ -71,6 +71,32 @@ def test_restore_is_off_only_and_at_the_rev_the_page_saw(cal_file):
     assert CalStore(cal_file).rev() == 3 and CalStore(cal_file).read()["current_ma"] == [1000] * 6
 
 
+class _OffMachine:
+    """RealMachine's calibration surface with the drives off: `set_calib` is the one owner of the file's keys and of the CONFIG the link expects (#525)."""
+
+    def __init__(self, cal):
+        self.calib, self.expect = cal, cal.config().crc
+
+    def status(self):
+        return SimpleNamespace(state="off")
+
+    def set_calib(self, new):
+        self.calib, self.expect = new, new.config().crc
+
+
+def test_restore_sends_the_restored_config_to_the_off_board(cal_file):
+    """#525: a restore that changes current_ma must move the CRC the link expects, as current's publish does; a second copy of the memory is not enough."""
+    CalStore(cal_file).update("host:save", "a second rev", lambda d: d.update(current_ma=[1100] * 6))
+    held = calibio.load(cal_file)
+    board = _OffMachine(held)
+    live = live_in("off", [], held)
+    live.session.machine = board
+    before = board.expect
+    calwrites.restore(live, {"rev": 1, "expect_rev": 2})
+    assert board.expect == calibio.load(cal_file).config().crc != before
+    assert board.calib.config().crc == board.expect
+
+
 def test_the_reads_are_free_and_there_is_no_sign_off():
     rows = {v.name: v for v in verbs.rows()}
     assert "calrun.signoff" not in rows
