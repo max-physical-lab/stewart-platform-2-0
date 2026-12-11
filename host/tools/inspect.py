@@ -11,12 +11,11 @@ pages render), so the browser runs no collider.
 One Inspector (its collider's meshes) serves every page, its
 questions one at a time in a worker process (host/base/worker.py; its side is
 host/tools/inspectchild.py, which imports nothing of this server). The process
-is for the heat field: space/heat.py holds the GIL ~16 ms a call (beside the live
-tick on a thread of the server its p99.9 went from 0.2 to 16 ms, measured on oscar
-12-10; a report alone stays at 0.7 ms). The event loop never waits on a query either.
+is for the heat field: its GIL hold (~16 ms a call, oscar 12-10, before the one
+collider of 2026-12-07; not re-measured) is why it was moved out. The event loop never waits on a query either.
 The worker is lazy: no process until the first question, and it ends after
-IDLE_S with none (~295 MB held while it lives, oscar 12-10; the same Inspector
-in-process held ~98 MB more than the hub alone); the next question starts it again
+IDLE_S with none (child RSS 165 MB after the first answer, 191 MB warmed, felix 12-12, measured; the
+in-process figure of ~98 MB more than the hub alone is oscar 12-10, not re-measured); the next question starts it again
 and pays START_S. It is built anew when the assets it read
 change (space/scene.py stamp: npm run build, limits, space while serving).
 Who may ask is the server's (hwc.serve.access: every request). A malformed

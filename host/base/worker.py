@@ -1,7 +1,8 @@
 """A persistent child process for work the live session must not share a GIL with on its own threads: the vision judge
 (host/camera/visionwork.py), the simulation runs (host/session/simulate.py), and the pages' heat field (host/tools/inspect.py:
-space/heat.py holds the GIL ~16 ms a call; beside the live tick on a thread its p99.9 went from 0.2 to 16 ms, measured on oscar 12-10;
-a report alone stays at 0.7 ms). In a process of its own it shares nothing with the session but a core. The child is spawned (no fork of the server's
+the heat field's GIL hold was measured on oscar 12-10 (beside the live tick on a thread its p99.9 went from 0.2 to 16 ms; a report alone
+0.7 ms). That was before the one collider (2026-12-07): its mesh kernels are nogil numba (space/nbjit.py), so the hold is not re-measured
+and the reason stands as measured, not as current. In a process of its own it shares nothing with the session but a core. The child is spawned (no fork of the server's
 threads), builds its state once (`factory(*args)`, e.g. its own Safety and
 collider, the numba kernels compiled: host/safety/guard.py), and serves calls one
 at a time, in order, at a QoS class below the live threads' (hwc.serve.qos),
