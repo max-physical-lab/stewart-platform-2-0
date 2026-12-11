@@ -11,11 +11,14 @@ Recordings: <board_dir>/<name>/.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import json
+import logging
 import math
 import os
 import re
+import sys
 import threading
 import time
 from collections import deque
@@ -26,6 +29,7 @@ import cv2
 import numpy as np
 
 from core import durable, paths
+from hwc.ops.jsonlog import configure, event  # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
 
 from . import camowner
 from .source import CameraError, Grab, Source, UsbSource
@@ -47,6 +51,8 @@ SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab t
 NICE = 10  # below the host
 PROFILES = {"board": dict(fps=30.0), "ball": dict(fps=120.0)}  # the camera's rate per profile (main: --cam-fps, --ball-fps)
 EXIT_DEAD = 3  # the exit when the camera died (launchd KeepAlive restarts it)
+CAMERA_RETRY_S = 5.0  # s between tries while no camera is there: a waiting state, not an exit (#527)
+_LOG = logging.getLogger("vision.camd")
 DEATH_NONES = 5  # consecutive empty reads before the stream counts as ended
 REC_MAX_S = 600.0
 NAME = re.compile(r"^[a-z0-9_-]{1,40}$")
@@ -66,6 +72,49 @@ class Unavailable(RuntimeError):
 
 def gray(img: np.ndarray) -> np.ndarray:
     return img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+
+
+@contextlib.contextmanager
+def _stderr_quiet():
+    """fd 2 to /dev/null for the block: OpenCV prints its failed-open lines to the C-level stderr, which redirect_stderr does not reach."""
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with open(os.devnull, "wb") as null:
+        os.dup2(null.fileno(), 2)
+    try:
+        yield
+    finally:
+        os.dup2(saved, 2)
+        os.close(saved)
+
+
+def open_camera_quiet(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
+    """open_camera with OpenCV's per-try stderr lines silenced: a camera that is not there is retried every CAMERA_RETRY_S, and the
+    reasons are said once, by wait_for_camera (the CameraError text)."""
+    with _stderr_quiet():
+        return open_camera(exposure_ms, fps)
+
+
+def wait_for_camera(make: Callable[[], Camd], retry_s: float = CAMERA_RETRY_S) -> Camd:
+    """The first Camd whose camera opens. A missing camera (CameraError from its open) is a waiting state, not an exit: camd stays up and
+    tries again every `retry_s`. One line says the wait began (with the reasons) and one that it ended; the tries in between log nothing.
+    Before this, the exit was a crash every 10 s with a traceback each time (#527-#531)."""
+    began = None
+    while True:
+        try:
+            return _found(make, began)
+        except CameraError as e:
+            if began is None:
+                began = time.monotonic()
+                event(_LOG, logging.WARNING, "camera_wait", f"no camera, waiting (a retry every {retry_s:g} s): {e}")
+            time.sleep(retry_s)
+
+
+def _found(make: Callable[[], Camd], began: float | None) -> Camd:
+    camd = make()
+    if began is not None:
+        event(_LOG, logging.INFO, "camera_found", f"camera found after {time.monotonic() - began:.0f} s")
+    return camd
 
 
 def open_camera(exposure_ms: float | None, fps: float = 30.0) -> UsbSource:
@@ -168,6 +217,8 @@ class Camd:
                 return
             self.dead, self.exit = why, EXIT_DEAD
             taps, self.taps = self.taps, []
+        # the fatal line the crash report quotes (#527: the exit had no reason on record): written before the process exits
+        event(_LOG, logging.CRITICAL, "fatal", f"camera died: {why}; camd exits {EXIT_DEAD}")
         for t in taps:
             t.close()
 
@@ -373,10 +424,11 @@ def main() -> None:
     ap.add_argument("--cam-fps", type=float, default=PROFILES["board"]["fps"], help="the board profile's camera rate")
     ap.add_argument("--ball-fps", type=float, default=PROFILES["ball"]["fps"], help="the ball profile's camera rate")
     a = ap.parse_args()
+    configure()  # the log lines are JSON on stderr (launchd's .err.log, camd.command's camd.err.log): a fatal line says why it died
     os.nice(NICE)
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
-    camd = Camd(lambda p: open_camera(a.exposure_ms, rates[p]), plate_target(a.square), a.max_fps)
+    camd = wait_for_camera(lambda: Camd(lambda p: open_camera_quiet(a.exposure_ms, rates[p]), plate_target(a.square), a.max_fps))
     print(f"camd: {camd.src.info['size']} {camd.src.info['fourcc']} {camd.src.info['fps']:g} fps; http://{a.bind}:{a.port}/status", flush=True)
 
     def watch() -> None:  # the process ends when the camera died: launchd restarts it
