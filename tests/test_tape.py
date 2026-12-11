@@ -134,6 +134,23 @@ def test_write_run_is_exclusive_and_atomic(tmp_path, monkeypatch):
     assert not other.exists() and os.listdir(tmp_path) == ["x.tape.jsonl.gz"]  # no hidden temporary left behind
 
 
+def test_a_tape_is_gzipped_at_level_6_and_reads_the_same(tmp_path):
+    """#493: a tape is written at gzip level 6 (the header's XFL byte 0; level 9 is 2): level 9 took about twice the time for 1 % less size.
+    The lines are the same whatever the level, so the level changes the file's bytes and nothing the reader sees."""
+    import gzip
+
+    from host.tapes.runlog import RunLog
+    from host.tapes.tapeout import write_run
+    from tests.test_ident_from_tape import HDR, make_run
+
+    run = make_run()
+    p = write_run(tmp_path / "l.tape.jsonl.gz", HDR, run, trim=None, loop=None, ended="done")
+    raw = p.read_bytes()
+    assert raw[8] == 0  # XFL: 0 for a level other than 9 (CPython's gzip), 2 for 9
+    assert json.loads(gzip.decompress(raw).decode().splitlines()[0])["kind"] == "header"
+    assert np.array_equal(RunLog.from_tape(p).tick_t, run.tick_t)  # reads back as the run it was written from
+
+
 def test_a_run_file_stays_readable_after_a_crash_mid_run(tmp_path):
     """The tape is a stream: a crash before `close` keeps every line the writer had written (the raw record is never lost to a rename)."""
     path = tmp_path / "run.jsonl"

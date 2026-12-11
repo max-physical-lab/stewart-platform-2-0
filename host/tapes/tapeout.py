@@ -55,6 +55,9 @@ SCRIPT_CHANNELS = {
 }
 
 
+GZIP_LEVEL = 6  # the tape's gzip level: level 9 took 9.96 s for 21.89 MB, level 6 5.54 s for 22.11 MB (+1.0 %) (#493, measured on a 24,000-tick run)
+
+
 def _row(a) -> list:
     """A row of numbers for JSON: a non-finite one is null (the tape keeps what the run had; the reader turns None back into NaN).
     Through `tolist` then json_safe: 0.36 times the time of a per-element float check (20000 rows of 6, with NaNs)."""
@@ -143,7 +146,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
     }
 
     def body(raw: IO[bytes]) -> None:
-        with gzip.GzipFile(fileobj=raw, mode="wb") as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
+        with gzip.GzipFile(fileobj=raw, mode="wb", compresslevel=GZIP_LEVEL) as gz, io.TextIOWrapper(gz, encoding="utf-8") as f:
             f.write(json.dumps({"kind": "header", **header, "health_present": bool(run.health.present)}, allow_nan=False) + "\n")
             for i in range(len(run.tick_t)):
                 f.write(json.dumps(_tick(run, i), allow_nan=False) + "\n")
