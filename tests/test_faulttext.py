@@ -65,7 +65,7 @@ def test_a_message_cut_before_its_unit_names_nothing(cut):
 
 def _full(leg: int, tenths: int) -> str:
     """The firmware's whole message, its tail included (the length the 192-byte buffer is measured with)."""
-    return _render(leg, tenths).replace(" (over 25% of a turn): no crank angle", " (over 25% of a turn): no crank angle; CONFIG its q_ref, reboot it")
+    return _render(leg, tenths).replace(" (over 25% of a turn): no crank angle", " (over 25% of a turn): no crank angle, CONFIG its q_ref, reboot it")
 
 
 def test_a_fault_cut_at_the_buffer_names_only_the_messages_that_fit():

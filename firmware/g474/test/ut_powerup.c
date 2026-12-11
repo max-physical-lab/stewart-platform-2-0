@@ -331,6 +331,28 @@ static void the_console_line_of_a_power_up_holds_a_time_past_a_long(void) { /* (
     CHECK(strcmp(line, "U 5 -2147483647 1030 3030 0\n") == 0);
 }
 
+static void a_full_fault_text_drops_its_oldest_causes_and_keeps_an_ambiguous_leg_and_the_newest(void) {
+    /* the lane of #508 needs "leg N ambiguous: ..." in the text; six legs' "no reply" (and more) filled FW_FAULT_LEN first and the newest cause was lost */
+    uw_init_cfg(&w, true);
+    char m[FW_FAULT_LEN];
+    snprintf(m, sizeof m, "leg 2 ambiguous: \xce\x94+9.7 deg from the last angle (over 25%% of a turn): no crank angle, CONFIG its q_ref, reboot it");
+    fw_say(&w.f, "legs [0]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)");
+    fw_say(&w.f, m);
+    for (int i = 1; i < FW_N; i++) {
+        char t[64];
+        snprintf(t, sizeof t, "legs [%d]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)", i);
+        fw_say(&w.f, t);
+    }
+    fw_say(&w.f, "leg 4: turn 1 by continuity, window 0");
+    CHECK(strlen(w.f.fault) < FW_FAULT_LEN);
+    CHECK(strstr(w.f.fault, m) != NULL); /* the ambiguous leg stays while older causes of another kind go */
+    CHECK(strstr(w.f.fault, "leg 4: turn 1 by continuity, window 0") != NULL && strstr(w.f.fault, "legs [5]: no reply") != NULL); /* and the newest are there */
+    CHECK(strstr(w.f.fault, "legs [0]: no reply") == NULL); /* the oldest went */
+    size_t n = strlen(w.f.fault);
+    fw_say(&w.f, "legs [5]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)"); /* a cause already said is not added again */
+    CHECK(strlen(w.f.fault) == n);
+}
+
 static void a_leg_whose_drive_never_answers_fails_alone_and_is_booted_when_it_comes(void) {
     unpowered_machine();
     staggered();
@@ -540,6 +562,7 @@ void ut_powerup(void) {
     a_reboot_of_a_fresh_leg_whose_wait_had_ended_waits_again_for_the_drive_that_restarted();
     another_wiring_told_in_the_wait_is_taken_and_each_leg_keeps_the_angle_it_had();
     the_console_line_of_a_power_up_holds_a_time_past_a_long();
+    a_full_fault_text_drops_its_oldest_causes_and_keeps_an_ambiguous_leg_and_the_newest();
     a_leg_whose_drive_never_answers_fails_alone_and_is_booted_when_it_comes();
     a_fault_of_one_leg_does_not_end_the_boot_of_another();
     a_leg_that_falls_silent_in_its_boot_does_not_end_the_boots_of_legs_not_up_yet();

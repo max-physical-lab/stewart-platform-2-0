@@ -12,12 +12,36 @@ void fw_legs_str(char *out, size_t n, unsigned mask) {
     snprintf(out + k, n - k, "]");
 }
 
-void fw_say(fw_t *f, const char *why) { /* add a cause to the fault, once each (a dead drive's misses refire) */
+/* drop the oldest cause of the fault that is not about an ambiguous leg (the one the host acts on: it needs the cause to name the leg's q_ref); false: nothing left to drop */
+static bool drop_oldest(char *fault) {
+    char *c = fault;
+    while (c) {
+        char *end = strstr(c, "; ");
+        size_t n = end ? (size_t)(end - c) : strlen(c);
+        if (!(n >= 9 && strstr(c, "ambiguous") && strstr(c, "ambiguous") < c + n)) {
+            if (end) memmove(c, end + 2, strlen(end + 2) + 1);
+            else if (c == fault) fault[0] = 0;
+            else c[-2] = 0; /* the last cause: its separator goes with it */
+            return true;
+        }
+        c = end ? end + 2 : NULL;
+    }
+    return false;
+}
+
+/* add a cause to the fault, once each (a dead drive's misses refire). The text holds FW_FAULT_LEN: a cause that does not fit makes room by dropping the
+ * oldest ones (the newest are what the host reads, host/link/faulttext.py; until 12-11 night the full text dropped the newest: six legs' "no reply" filled it
+ * and the "leg N ambiguous" after them never showed, so the host never named that leg's turn: the lane of #508 failed in the emulator) */
+void fw_say(fw_t *f, const char *why) {
     if (!f->has_fault) {
         snprintf(f->fault, sizeof f->fault, "%s", why);
         f->has_fault = true;
-    } else if (!strstr(f->fault, why)) {
-        size_t n = strlen(f->fault);
-        snprintf(f->fault + n, sizeof f->fault - n, "; %s", why);
+        return;
     }
+    if (strstr(f->fault, why)) return;
+    size_t w = strlen(why);
+    while (strlen(f->fault) + 2 + w + 1 > sizeof f->fault && f->fault[0] && drop_oldest(f->fault)) {}
+    size_t n = strlen(f->fault);
+    if (n) snprintf(f->fault + n, sizeof f->fault - n, "; %s", why);
+    else snprintf(f->fault, sizeof f->fault, "%s", why);
 }

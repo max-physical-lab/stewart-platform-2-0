@@ -89,7 +89,7 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
         char m[FW_FAULT_LEN]; /* what a fault holds: the whole text fits it (the compiler proves it: -Wformat-truncation), so the reason's tail is never cut */
         if (fabs(r) > AMBIGUOUS * turn || fabs(kk) > FW_MAX_TURNS) {
             int t = tenth_deg(-r * (180.0 / M_PI));
-            snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%c%d.%d deg from the last angle (over %.0f%% of a turn): no crank angle; CONFIG its q_ref, reboot it", i,
+            snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%c%d.%d deg from the last angle (over %.0f%% of a turn): no crank angle, CONFIG its q_ref, reboot it", i,
                      t < 0 ? '-' : '+', abs(t) / 10, abs(t) % 10, AMBIGUOUS * 100);
             l->amb = true;
             fw_fail(f, m, false, false);

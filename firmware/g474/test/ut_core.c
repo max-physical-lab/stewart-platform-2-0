@@ -34,8 +34,9 @@ static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
     uw_identity_cal(&w);
     uw_run(&w, 1.0);
     CHECK(w.f.state == FW_FAULT && w.f.has_fault);
-    CHECK(strstr(w.f.fault, "legs [3]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL); /* (each drive on its own schedule: one cause apiece) */
-    CHECK(strstr(w.f.fault, "legs [0]: no reply") != NULL && strstr(w.f.fault, "legs [5]: no reply") != NULL);
+    int causes = 0; /* (each drive on its own schedule: one cause apiece; the text holds FW_FAULT_LEN, so the oldest of six may have made room, fw_say) */
+    for (const char *c = w.f.fault; (c = strstr(c, ": no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)")) != NULL; c++) causes++;
+    CHECK(causes >= 5 && strlen(w.f.fault) < FW_FAULT_LEN && strstr(w.f.fault, "legs [") != NULL);
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strcmp(w.f.err, "enable: not while fault") == 0);
     CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && strstr(w.f.err, "the boot failed") != NULL); /* no origins: power-cycle */
 }
