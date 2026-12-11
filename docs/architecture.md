@@ -10,7 +10,7 @@
 cad/*.step（Shapr3D 重匯，不手改）
    │ twin/  STEP → 零件、關節軸、CAD 色、MJCF、GLB、碰撞網格        （twin/build.py，npm run build）
    ▼
-web/assets/（生成物）：model.glb · rig.json · stewart.xml · catalog.json · collision.npz
+web/assets/（生成物）：model.glb · model_display.glb（頁面用的簡化模型，`npm run display`，#488） · rig.json · stewart.xml · catalog.json · collision.npz
    │ space/  姿態 ↔ 曲柄角（IK）、零件碰撞、動作空間（npm run space）→ motion_space.json 等
    ▼
 host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* · /runs/

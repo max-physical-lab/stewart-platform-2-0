@@ -2,7 +2,8 @@
 
 A Plant refuses, in this order (plant/plant.py Plant.__init__ asks plant/fresh.py admit(), which asks these functions):
   1. the motion space: constrained(xml) — stewart XML's motion_space stamp is motion_space JSON's signature (`npm run space`);
-  2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`);
+  2. the build: build_check(xml) — content hashes of its inputs (`npm run assets`); and the display model beside it, display_check
+     (its input is the model GLB, its terms twin/displayterms.py: `npm run display`);
   3. the motion space's signature: signature_check(xml, signature) — the space the rig, catalog and joint tables define now;
 and a session (the planner's chatter budget) by host/rules/plan.py through delivery_check():
   4. the delivery: delivery JSON measured on this timing model (host/machine/timing.py; `npm run delivery`);
@@ -58,6 +59,18 @@ def constrained(xml: Path) -> tuple[str, np.ndarray, dict | None]:
 def build_check(xml: Path) -> None:
     """RuntimeError when the build beside `xml` was made from other inputs (its STEPs, materials): source/provenance.py "build"."""
     provenance.check("build", terms=provenance.terms_now("build"), path=xml.parent / "provenance.json")
+
+
+def display_check(assets: Path) -> None:
+    """RuntimeError unless display GLB beside `assets` is the bake of the model GLB beside it now, under the display terms
+    (twin/displayterms.py; source/provenance.py "display GLB"). A file with no record is refused too: the pages would draw
+    what it holds, which was never judged (#488)."""
+    assets = Path(assets)
+    if not (assets / "model_display.glb").is_file():
+        raise RuntimeError(f"no {assets.name}/model_display.glb: run `npm run display`")
+    if "model_display.glb" not in provenance.read(assets / "provenance.json"):
+        raise RuntimeError(f"{assets.name}/model_display.glb has no provenance record: run `npm run display`")
+    provenance.check("model_display.glb", terms=provenance.terms_now("model_display.glb"), path=assets / "provenance.json")
 
 
 def built_on(assets: Path) -> str:
@@ -135,6 +148,10 @@ def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
         build_check(xml)
     except RuntimeError as e:
         return f"stale assets (check: build content hashes, source/provenance.py): {e}"
+    try:
+        display_check(xml.parent)
+    except RuntimeError as e:
+        return f"stale assets (check: display model, source/assetsfresh.py display_check; `npm run display`): {e}"
     if (
         xml.parent == paths.ASSETS or (xml.parent / "collision.npz").exists()
     ):  # (a peer's copy before its big files are fetched, assets-pull's step 1: not judged yet)

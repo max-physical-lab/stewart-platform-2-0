@@ -183,7 +183,7 @@ take() {
   rm -rf "$stage/web" "$stage/cad" "$stage/pull.tar"
   # step 1: the files the leaf judge reads from the copy (its motion space, the provenance and delivery terms (servo, stewart, rig) and the
   # motion space's signature inputs (rig, catalog, joint limits, the collision key), the collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is left out: the judge then refuses the copy
-  fetch "$1" '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)' ||
+  fetch "$1" '$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json servo.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)' ||
     { why="$peer has no built assets to copy"; return 1; }
   peer_verdict "$stage/web/assets" leaf || { why="$peer's copy is not fresh for this checkout (refusals above)"; return 1; }
   # step 2: the whole copy (web/assets, and cad/out when the source has one), then the pair check
