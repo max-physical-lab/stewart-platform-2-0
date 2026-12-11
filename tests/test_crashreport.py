@@ -1,5 +1,6 @@
 """deploy/crashreport.sh and the launchd wrapper's crash path (deploy/sp2-host.sh; issue #154). A fake `gh` on PATH records every call and
-answers the way the calls are used (`issue list` prints the number its --jq filter would pick); no test touches GitHub or the real repo
+answers the way the calls are used (a view says OPEN; a create hands out #9); the issue of a signature is the one recorded locally when it was
+opened (<state>/crashes/issues.tsv), never a search; no test touches GitHub or the real repo
 (CRASH_REPO points at a fake name). The wrapper's shims are the tests' own (deploy shims: tests/test_deploy_scripts.py style)."""
 
 import os
@@ -20,7 +21,7 @@ GH = """#!/bin/sh
 echo "gh $*" >> "$FAKE_CALLS"
 [ "$FAKE_GH_MODE" = offline ] && exit 1
 case "$1 $2" in
-  "issue list") cat "$FAKE_LIST" 2>/dev/null; exit 0 ;;
+  "issue view") echo OPEN; exit 0 ;;
   "issue create") echo "https://github.com/fake/crash-repo/issues/9"; exit 0 ;;
   "issue comment") exit 0 ;;
   "label create") exit 0 ;;
@@ -40,11 +41,10 @@ def world(tmp_path):
     gh = bindir / "gh"
     gh.write_text(GH)
     gh.chmod(0o755)
-    calls, listing = tmp_path / "calls", tmp_path / "list"
-    listing.write_text("")  # no issue for the signature yet
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FAKE_CALLS": str(calls), "FAKE_LIST": str(listing), "CRASH_REPO": "fake/crash-repo"}
+    calls = tmp_path / "calls"
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "FAKE_CALLS": str(calls), "CRASH_REPO": "fake/crash-repo"}
     env.pop("FAKE_GH_MODE", None)
-    return {"state": state, "env": env, "calls": calls, "list": listing, "tmp": tmp_path}
+    return {"state": state, "env": env, "calls": calls, "tmp": tmp_path}
 
 
 def report(world, status=75):
@@ -71,17 +71,17 @@ def test_the_first_crash_opens_one_issue_with_the_crash_labels(world):
     assert "issues/9" in r.stderr
 
 
-def test_a_repeat_comments_on_the_issue_it_finds(world):
-    world["list"].write_text("7\n")
-    r = report(world)
-    assert r.returncode == 0, r.stderr
-    assert [c for c in calls(world) if c.startswith("gh issue comment 7")], calls(world)
-    assert not [c for c in calls(world) if c.startswith("gh issue create")]
+def test_a_repeat_comments_on_the_recorded_issue_and_no_search_is_made(world):
+    report(world)  # the 1st crash opens #9 and records it
+    for _ in range(9):  # the 10th is the next filing: it finds #9 in the local record
+        assert report(world).returncode == 0
+    assert [c for c in calls(world) if c.startswith("gh issue comment 9 ")], calls(world)
+    assert sum(c.startswith("gh issue create") for c in calls(world)) == 1
+    assert not [c for c in calls(world) if c.startswith("gh issue list") or "--search" in c], calls(world)
 
 
 def test_every_tenth_crash_comments_and_the_others_only_count(world):
     report(world)  # the 1st: opens the issue
-    world["list"].write_text("9\n")
     texts = [report(world).stderr for _ in range(9)]  # crashes 2..10 of the window
     assert sum(c.startswith("gh issue create") for c in calls(world)) == 1
     assert sum(c.startswith("gh issue comment 9") for c in calls(world)) == 1, calls(world)  # the 10th
