@@ -905,7 +905,8 @@
         "manual",
         "skip",
         "landing",
-        "imu"
+        "imu",
+        "slip"
       ]
     }
   },

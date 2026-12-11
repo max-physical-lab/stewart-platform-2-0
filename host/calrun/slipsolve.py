@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -146,18 +147,27 @@ def _distinct(found: list[Hyp]) -> list[Hyp]:
     return out
 
 
-def _fits(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int, pool) -> tuple[bool, list[Hyp]]:
-    """(whether any hypothesis fit, the distinct ones with legs left after the trim): the coarse grids of every leg subset, the best refined."""
+def _fits(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int, pool, plausible: Callable[[np.ndarray], bool] | None) -> tuple[bool, list[Hyp]]:
+    """(whether any hypothesis fit, the distinct ones with legs left after the trim; one whose true pose at the first reads fails `plausible` is no fit): the coarse grids of every leg subset, the best refined."""
     grid = [c for k in range(1, max_legs + 1) for legs in itertools.combinations(sorted(pool), k) for c in _coarse(ik, cal, obs, legs, k)]
     found = [_refine(ik, cal, obs, legs, d0) for _, legs, d0 in sorted(grid, key=lambda c: c[0])[:REFINE]]
-    ok = [h for h in found if h.misfit <= ACCEPT_DEG]
+    ok = [h for h in found if h.misfit <= ACCEPT_DEG and (plausible is None or plausible(h.corrected(obs[0].q)))]
     return bool(ok), _distinct(ok)
 
 
-def solve(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int = MAX_LEGS, pool=range(6), min_poses: int = MIN_POSES) -> Verdict:
+def solve(
+    ik,
+    cal: imucal.Cal,
+    obs: list[Obs],
+    max_legs: int = MAX_LEGS,
+    pool=range(6),
+    min_poses: int = MIN_POSES,
+    plausible: Callable[[np.ndarray], bool] | None = None,
+) -> Verdict:
     """The explanation of `obs` (≥1 rest pose) with the fewest slipped legs. `pool`: the legs that may have slipped (all six; the continuity
     check's doubted ones). `slip` only when it is the one hypothesis left (every other, of any leg count, misfits past ACCEPT_DEG) and the reads
-    were taken at `min_poses` poses or more: one pose cannot rule out a (k+1)-leg slip that looks like a k-leg one (sim, 12-11)."""
+    were taken at `min_poses` poses or more: one pose cannot rule out a (k+1)-leg slip that looks like a k-leg one (sim, 12-11).
+    `plausible(q)`: the plate was last inside the task space (a slip moves the reads, not the plate), so an explanation that puts it elsewhere is out."""
     if not obs:
         raise ValueError("slipsolve.solve: no rest pose")
     if not 1 <= max_legs <= max(GRIDS):
@@ -165,7 +175,7 @@ def solve(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int = MAX_LEGS, pool=ra
     base = tilt_rms(ik, cal, obs)
     if base <= CLEAN_DEG:
         return Verdict("clean", base)
-    fitted, fit = _fits(ik, cal, obs, max_legs, pool)
+    fitted, fit = _fits(ik, cal, obs, max_legs, pool, plausible)
     if not fit:  # nothing fits, or every fit is offsets under TRIM_DEG on its legs (the floor's, not a leg's)
         return Verdict("clean" if fitted else "unexplained", base)
     score = {h: len(obs) * h.misfit**2 / SIGMA_DEG**2 + PENALTY * len(h.legs) for h in fit}
@@ -186,18 +196,33 @@ def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...]) -> float:
 
 
 def plan_probe(
-    ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...], home=None, max_deg: float = PROBE_DEG, tries: int = 300, seed: int = 0
+    ik,
+    cal: imucal.Cal,
+    q,
+    survivors: tuple[Hyp, ...],
+    home=None,
+    max_deg: float = PROBE_DEG,
+    tries: int = 300,
+    seed: int = 0,
+    allowed: Callable[[np.ndarray], bool] | None = None,
 ) -> tuple[np.ndarray, float]:
     """(the relative move of the reads (crank rad, six legs), the separation it buys): of `tries` random poses within `max_deg` a leg of `home`
     (the first reads: the moves never wander off the workspace; default `q`), the one every survivor closes and whose survivors' predicted
     gravity is furthest apart. The move is relative in the encoder frame, so it is the same physical move whichever survivor is true
-    (host/calrun/imuturn.py `Nudge`)."""
+    (host/calrun/imuturn.py `Nudge`). `allowed(q)`: the reads a true pose may have (each survivor's, after the move: a slip puts the plate where
+    the reads do not say): a move any of them breaks is not asked."""
     rng = np.random.default_rng(seed)
     q = np.asarray(q, float)
     home = q if home is None else np.asarray(home, float)
     best = (np.zeros(6), 0.0)
     for _ in range(tries):
         move = home + np.radians(rng.uniform(-max_deg, max_deg, 6)) - q
+        try:
+            _plate_vertical(ik, cal, q + move)  # (the host's own IK must close on the reads it is asked to move to)
+        except ValueError:
+            continue
+        if allowed is not None and not all(allowed(h.corrected(q + move)) for h in survivors):
+            continue
         s = separation(ik, cal, q + move, survivors)
         if s > best[1]:
             best = (move, s)

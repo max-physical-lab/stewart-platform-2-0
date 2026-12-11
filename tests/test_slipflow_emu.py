@@ -1,0 +1,61 @@
+"""host/calrun/slipflow.py on the emulated G474 (its firmware, the host's tick and runtime accel guard): legs read off by a slip (a re-zero here: the
+plate stays, the reads move), the plate IMU's gravity made from where the plate really is. zero.apply's slip truth is probed (the drives on, the
+cranks moved relative and back) and names the legs and their offsets; the host lives, the drives end stopped."""
+
+import numpy as np
+import pytest
+
+from host.base.refused import Refused
+from host.calrun import imuturn as T
+from host.calrun import rezero, slipflow
+from host.sense import imumount as IM
+from tests.calfixtures import seed_cal
+from tests.emufix import crude_session
+
+
+def slipped(tmp_path, monkeypatch, legs, deg):
+    """(session, the true calibrated angles): `legs` read `deg` off the plate's true pose (home); the ESP's IMU feels the true pose."""
+    path = tmp_path / "cal.json"
+    monkeypatch.setenv("SP2_CALIBRATION", str(path))
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    s = crude_session()
+    s.clock.sleep(5.0)
+    seed_cal(s.calib, path)
+    ik, axes = s.host.ik, IM.sensor_axes()
+    q = np.zeros(6)  # the plate's true cranks: home (the cold emulator rests sagged, outside the task space a probe stays in)
+    off = np.zeros(6)
+    off[list(legs)] = np.radians(deg)
+    rezero.rezero(s, q + off, list(range(6)))  # (the reads say home plus the slip: the plate is where `q` says)
+    s.machine.zeros_unverified = None
+    gpc = IM.Range(1, 1, 3).g_per_count
+
+    def esp(text, wait=0.5):
+        if not text.startswith("imu ") or text in ("imu 0",) or text.startswith("imu cfg"):
+            return {"lines": []}
+        now = np.asarray(s.machine.status().q, float) + np.asarray(s.calib.zero_error, float)
+        c = np.round(T.vertical(ik, now - off, axes) / gpc).astype(int)  # (the plate's true pose: the reads less the slip)
+        return {"lines": [{"text": f"imu {c[0]} {c[1]} {c[2]} 0 0 0 0 {1234567 + i:07d}"} for i in range(100)]}
+
+    monkeypatch.setattr(s.machine, "esp", esp, raising=False)
+    return s, q
+
+
+@pytest.mark.parametrize("legs,deg", [((2,), [20.0]), ((1, 4), [-25.0, 15.0])])
+def test_the_slip_is_named_and_put_back(tmp_path, monkeypatch, legs, deg):
+    s, q = slipped(tmp_path, monkeypatch, legs, deg)
+    try:
+        out = slipflow.truth(s, list(range(6)))
+        assert s.runner.failed is None, s.runner.failed
+        assert np.abs(out - q).max() < np.radians(1.5), np.degrees(out - q)
+        assert s.machine.status().state == "stopped"
+    finally:
+        s.close()
+
+
+def test_reads_that_fit_have_nothing_to_correct(tmp_path, monkeypatch):
+    s, _ = slipped(tmp_path, monkeypatch, (), [])
+    try:
+        with pytest.raises(Refused, match="nothing to correct"):
+            slipflow.truth(s, list(range(6)))
+    finally:
+        s.close()

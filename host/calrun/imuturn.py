@@ -17,7 +17,7 @@ step, and the change compared with what each remaining choice predicts (dTilt/dq
 scale fitted within GAIN). The move is safe whatever
 the leg's turn label: it is relative in the encoder frame, the host's IK given the FK of the held cranks plus the step (`Nudge`), and
 every remaining choice's path must close. Differences of two readings, the zeros' and the base's ~1° drop out. The drives are enabled for
-it under the continuity hold (`_held_lifted`: that hold only), and stopped after: no person.
+it under the continuity hold (`held_lifted`: that hold only), and stopped after: no person.
 
 The IMU is read through its stored calibration (#418, host/cal/imucal.py: the mount, the accelerometer's gain and bias, the base's level):
 the CAD's frame with no bias put gravity 9.3° off at every pose (sweep6-1207), past OK_DEG; with the stored fit the holds are 0.05-0.15° off.
@@ -49,6 +49,7 @@ TAKEUP_DEG, PROBE_DEG, NUDGE_S, SETTLE_S = (
     1.0,
     0.5,
 )  # crank deg: the backlash's take-up (≥ its 0.7-2.3°), the probed step; s a step takes, s at rest after
+ACC_DEG_S2 = 40.0  # deg/s²: the Nudge's peak acceleration (8° in 1 s = 39.5, REAL 12-07), the bound a larger step's time is taken from
 GAIN = (0.8, 1.2)  # the probe's step as made / as asked: the range its fitted factor may take
 D_OK_DEG, D_APART_DEG = 0.17, 0.20  # the probes' combined misfit: the best's at most, every other's at least (the one choice the error bound leaves).
 # Model (CAD legs, all 64 gravity-ambiguous 3-leg mislabels at home and REAL's 12-05 pose): the truth ≤ 0.025° with the step 15% off, the next
@@ -229,18 +230,16 @@ def choose_probed(ik, q, legs, cands, probes, axes, df: list[np.ndarray]) -> tup
 
 
 class Nudge(Hold):
-    """The held cranks with one leg moved by `dq` (rad) over T s (a half cosine: its peak acceleration dq·π²/2T², 39 deg/s² for 8° in 1 s),
+    """The held cranks moved by `dq` (rad, six legs) over T s (a half cosine: its peak acceleration dq·π²/2T², 39 deg/s² for 8° in 1 s),
     each tick's pose the FK of the cranks, so the host's IK gives them back; then held where it came to (`target`). Hold's kind: a Stop
     brakes it like any hold (host/session/brake.py)."""
 
     frame = None  # (takes no camera frames)
 
-    def __init__(self, ik, q0, leg: int, dq: float, T: float, x0):
-        self.ik, self.q0, self.leg, self.dq, self.T, self.t0 = ik, np.array(q0, float), int(leg), float(dq), float(T), None
+    def __init__(self, ik, q0, dq, T: float, x0):
+        self.ik, self.q0, self.dq, self.T, self.t0 = ik, np.array(q0, float), np.asarray(dq, float), float(T), None
         self._x = np.array(x0, float)
-        end = self.q0.copy()
-        end[self.leg] += self.dq
-        super().__init__(ik.forward(end, self._x))  # (ValueError: no pose at its end)
+        super().__init__(ik.forward(self.q0 + self.dq, self._x))  # (ValueError: no pose at its end)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.t0 is None:
@@ -248,8 +247,7 @@ class Nudge(Hold):
         u = min(max((t - self.t0) / self.T, 0.0), 1.0)
         if u >= 1.0:
             return self.target
-        q = self.q0.copy()
-        q[self.leg] += self.dq * (1 - math.cos(math.pi * u)) / 2
+        q = self.q0 + self.dq * (1 - math.cos(math.pi * u)) / 2
         try:
             self._x = self.ik.forward(q, self._x)
         except ValueError:  # (no pose on the way: not met, `change` checked every choice's path; the last one is kept)
@@ -258,7 +256,7 @@ class Nudge(Hold):
 
 
 @contextmanager
-def _held_lifted(s):
+def held_lifted(s):
     """Enable let through the whole-turn continuity's hold for the probe (any other hold is refused: it is not this one to lift), put back
     after. The keeper's reference does not follow the reads meanwhile (host/safety/lastpose.py `_continuous` reads its own hold too)."""
     m, k = s.machine, s.keeper
@@ -273,7 +271,7 @@ def _held_lifted(s):
             m.hold_enable = held
 
 
-def _enable(s) -> None:
+def probe_enable(s) -> None:
     """The probe's Enable, the zeros' unverified flag (host/calrun/zerocheck.py) lifted for this one call and put back at once (unless
     something set another meanwhile): the probe is that check's own motion (3° + 8° a leg and back, inside its 11.25° bound), so the flag
     that waits for the check cannot refuse it; driving stays refused to everyone else (host/cal/zerogate.py). REAL 12-07: refused, every
@@ -290,26 +288,35 @@ def _enable(s) -> None:
             m.zeros_unverified = why
 
 
-def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
-    """One Nudge of `leg` by `deg`, run to rest; Refused if the session stopped driving (a Stop, the host's death, the drives not on)."""
+def step(s, dq, voided: Callable[[], bool]) -> None:
+    """One Nudge of the cranks by `dq` (rad, six legs), run to rest (T from the peak acceleration the 8° in 1 s step was proven at: ACC_DEG_S2);
+    Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose."""
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the drives not on: {s.machine.status().state}; host: {s.runner.failed})")
+    T = max(NUDGE_S, math.pi * math.sqrt(float(np.abs(np.degrees(dq)).max()) / (2 * ACC_DEG_S2)))
     try:
         with s.runner.lock:
-            s.host.mode = Nudge(s.host.ik, s.host.q, leg, math.radians(deg), NUDGE_S, s.host.setpoint)
+            s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
     except ValueError as e:
-        raise Refused(f"zero.apply imu: leg {leg} by {deg:+.1f}° closes on no pose ({e})") from e
-    s.clock.sleep(NUDGE_S + SETTLE_S)
+        raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
+    s.clock.sleep(T + SETTLE_S)
     if voided() or s.runner.failed is not None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
+
+
+def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:
+    """One Nudge of `leg` by `deg`."""
+    dq = np.zeros(6)
+    dq[leg] = math.radians(deg)
+    step(s, dq, voided)
 
 
 def probe(s, probes: list[tuple[int, int]], voided: Callable[[], bool], cal: imucal.Cal | None = None) -> list[np.ndarray]:
     """The drives on (the continuity's hold lifted for it), the trim frozen (the cranks move by the steps alone), each probe: the take-up,
     gravity, the step, gravity, back to where the leg stood; the change of gravity per probe. The drives stopped after, whatever happened."""
     df = []
-    with _held_lifted(s):
-        _enable(s)
+    with held_lifted(s):
+        probe_enable(s)
         try:
             if not s.wait("on", 10.0):
                 raise Refused("zero.apply imu: the drives did not come on for the probe")

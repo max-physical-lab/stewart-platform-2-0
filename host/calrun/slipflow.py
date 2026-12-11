@@ -1,0 +1,113 @@
+"""calrun.zero.apply{source:"slip"}: which legs slipped and by how much, found by the plate IMU and put back (layer 2 of the slip pipeline).
+
+The truth a re-zero applies is the reads plus the offsets of the legs the solver names (host/calrun/slipsolve.py): the reads taken at the
+rest the plate is at, then, while gravity alone leaves several explanations, probed: the drives on under the continuity hold's lift
+(host/calrun/imuturn.py `held_lifted`, `probe_enable`: the whole-turn probe's), each probe a relative move of the cranks within PROBE_DEG a leg of
+the first reads (every explanation's true pose inside TASK_BOX: a slip puts the plate where the reads do not say), gravity read at its rest, back to the
+first reads and stopped after. The probe moves are relative in the encoder frame, safe whichever leg slipped. `legs`: the legs that may
+have slipped (the pool). Refused, never guessed, when the reads already fit (nothing to correct), when no explanation fits or several still do
+after ROUNDS probes: the camera's (calrun.vision.apply); the Enable the slip guard holds stays held for it (host/calrun/slipguard.py)."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+import numpy as np
+
+from host.base.refused import Refused
+from host.cal import imucal
+from host.calrun import imuturn, slipsolve
+
+TASK_BOX = np.array(
+    [25, 25, 25, 15, 15, 20.0]
+)  # mm, deg about home: the task space (CLAUDE.md: ±25 mm, ±15°, yaw ±20°); a probe keeps every explanation's true pose in it
+
+
+def inside(ik, home_pose: np.ndarray, q) -> bool:
+    """Whether the reads `q` (crank rad) put the plate within TASK_BOX of home (a pose that does not close is not)."""
+    try:
+        return bool(np.all(np.abs(ik.forward(np.asarray(q, float), np.zeros(6)) - home_pose) <= TASK_BOX))
+    except ValueError:
+        return False
+
+
+def find(
+    ik, cal: imucal.Cal, obs0: slipsolve.Obs, pool, probe: Callable[[np.ndarray], slipsolve.Obs], rounds: int = slipsolve.ROUNDS
+) -> tuple[slipsolve.Verdict, list[slipsolve.Obs]]:
+    """The verdict on `obs0` and, while it is ambiguous, on the poses `probe(move)` takes (a relative move of the cranks, rad; its Obs at rest)
+    for at most `rounds` probes. Pure but for `probe`."""
+    home_pose = ik.forward(np.zeros(6), np.zeros(6))  # (home: the task space is about it)
+    obs = [obs0]
+
+    def here(x) -> bool:  # (the plate was last in the task space: an explanation that puts it elsewhere is out)
+        return inside(ik, home_pose, x)
+
+    v = slipsolve.solve(ik, cal, obs, pool=pool, plausible=here)
+    for r in range(rounds):
+        if v.status != "ambiguous":
+            break
+        move, sep = slipsolve.plan_probe(ik, cal, obs[-1].q, v.survivors, home=obs0.q, seed=r, allowed=here)
+        if sep <= 0:
+            break
+        obs.append(probe(move))
+        v = slipsolve.solve(ik, cal, obs, pool=pool, plausible=here)
+    return v, obs
+
+
+def _observe(s, cal: imucal.Cal) -> slipsolve.Obs:
+    """The reads (calibrated, crank rad) and gravity, the plate at rest."""
+    f = imuturn.gravity(s.machine, cal)
+    return slipsolve.Obs.of(cal, np.asarray(s.machine.status().q, float) + s.calib.zero_error, f)
+
+
+def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.ndarray:
+    """The session's calibrated reads with the slip the IMU names put back on `legs` (the pool), as the six crank angles a re-zero applies.
+    `voided`: a Stop since the command was admitted (the probes end at their next step). Refused as the module says."""
+    from host.calrun.calreads import store  # lazy: the store
+
+    cal = imucal.of(store(s).read())
+    obs0 = _observe(s, cal)
+    state = {"driving": False}
+
+    def probe(move: np.ndarray) -> slipsolve.Obs:
+        if not state["driving"]:
+            imuturn.probe_enable(s)
+            if not s.wait("on", 10.0):
+                raise Refused("zero.apply slip: the drives did not come on for the probe")
+            with s.runner.lock:
+                s.host.trim_frozen = True
+            state["driving"] = True
+        imuturn.step(s, move, voided)
+        return _observe(s, cal)
+
+    t0 = time.time()
+    try:
+        with imuturn.held_lifted(s):
+            v, obs = find(s.host.ik, cal, obs0, legs, probe)
+            if state["driving"]:  # (back where it was found, the drives stopped)
+                imuturn.step(s, obs0.q - obs[-1].q, voided)
+    finally:
+        if state["driving"]:
+            s.drive_power("stop")
+            s.wait("stopped", 10.0)
+    if s.log is not None:  # (every pose and what the solver made of it: P5's evidence)
+        s.log.add(
+            "slip_solve",
+            status=v.status,
+            legs=[int(g) for g in legs],
+            q=[o.q.tolist() for o in obs],
+            g=[o.g.tolist() for o in obs],
+            best=None if v.best is None else {"legs": list(v.best.legs), "delta_deg": np.degrees(v.best.delta).round(3).tolist()},
+            survivors=[{"legs": list(h.legs), "delta_deg": np.degrees(h.delta).round(2).tolist(), "misfit": round(h.misfit, 3)} for h in v.survivors],
+            imu_rev=cal.rev,
+            took=round(time.time() - t0, 2),
+        )
+    if v.status == "clean":
+        raise Refused(f"zero.apply slip: the reads fit gravity (tilt {v.baseline:.2f}°): nothing to correct")
+    if v.status != "slip" or v.best is None:
+        raise Refused(
+            f"zero.apply slip: {v.status} after {len(obs) - 1} probes (best {[(list(h.legs), np.degrees(h.delta).round(1).tolist()) for h in v.survivors[:3]]}): the camera's"
+        )
+    here = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the reads now: back where they were found)
+    return v.best.corrected(here)

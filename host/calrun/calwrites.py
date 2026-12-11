@@ -31,8 +31,9 @@ from host.rules.rigmap import to_crank
 from host.cranklevel.rigengine import Engine
 
 MINJERK_PEAK = min_jerk(0.5)[1]  # 1.875: the min-jerk profile's peak speed (du/dτ at τ = ½): a ramp of `dq` lasts `MINJERK_PEAK·|dq|/peak`
-# calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU)
-ZERO_SOURCES = ("manual", "skip", "landing", "imu")
+# calrun.zero.apply's sources: manual; skip (host/calrun/skipapply.py); landing (the reads confirmed); imu (host/calrun/imuturn.py: the whole turns by the plate IMU);
+# slip (host/calrun/slipflow.py: the legs that slipped, by how much, from the plate IMU; `legs` is the pool)
+ZERO_SOURCES = ("manual", "skip", "landing", "imu", "slip")
 
 
 def save_zero(base: calmodel.Calib, zero: tuple, reason: str, geom: dict | None = None, origin: dict | None = None) -> calmodel.Calib:
@@ -323,8 +324,8 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
     model's crank angles (deg), which is what the platform's reads and Calibrate panel say. The only exit from a continuity hold there.
     `epoch`: the Stop count the command was admitted under; a Stop since voids it (checked by the re-zero before its first write, and again
     under the runner's lock at its publish: StopAdmission.commit). The runner's lock is not held across the re-zero (#230)."""
-    if msg.get("source") not in ("manual", "landing", "imu"):
-        raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual, landing or imu")
+    if msg.get("source") not in ("manual", "landing", "imu", "slip"):
+        raise ValueError(f"zero.apply: source {msg.get('source')!r} on the platform rig: manual, landing, imu or slip")
     from host.cranklevel.rigverbs import legs_of  # (the legs' vocabulary: 'all', one, a list, a comma string)  # lazy: defers numba
 
     legs = legs_of(msg["legs"])
@@ -370,7 +371,7 @@ def zero_from_truth(
         raise Refused(f"the machine is {st.state}: zero it off or stopped")
     if s.calib.rev is None:
         raise _no_file()
-    if expect_rev is None and source not in ("landing", "imu"):
+    if expect_rev is None and source not in ("landing", "imu", "slip"):
         raise Refused("zero.apply: expect_rev (the calibration rev the page saw) is needed")
     if expect_rev is not None and expect_rev != s.calib.rev:
         raise Refused(f"calibration rev {s.calib.rev}, the page has {expect_rev}: reload")
@@ -383,6 +384,13 @@ def zero_from_truth(
             imuturn.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
             True,
         )  # (the reads, the doubted legs' whole turns the IMU's gravity chose: #311)
+    elif source == "slip":
+        from host.calrun import slipflow  # lazy: scipy
+
+        truth, keep_fraction = (
+            slipflow.truth(s, legs, lambda: stops is not None and stops.came_since(epoch)),
+            False,
+        )  # (the reads, the named legs' slip put back)
     elif truth_deg is None or len(truth_deg) != 6:
         raise Refused("zero.apply: truth_deg (six crank values, deg) is needed for source manual")
     else:
