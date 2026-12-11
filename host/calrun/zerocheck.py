@@ -25,6 +25,7 @@ from collections.abc import Callable
 import numpy as np
 
 from host.base.refused import Refused
+from host.cal import calib as _calib
 from host.cal.calstore import CalStore, Conflict, origin_of
 from host.calrun.trusted import trusted_still
 from host.cal.camnoise import SIGMA_STILL_DEG, STILL
@@ -131,7 +132,7 @@ def run(vc) -> dict:
         return {"ok": False, "rev": z["rev"], "msg": f"refused while this check ran: {s.machine.zeros_unverified}"}
     if not z.get("safe") or why is None:  # (a still that only repeats the safety verdict writes nothing)
         try:
-            _mark(store, z, e, accurate=why is None, by=by)
+            adopt_rev(s, _mark(store, z, e, accurate=why is None, by=by))
         except Conflict as err:  # (a newer re-zero, or the slip guard, changed the marker since this still: the next check reads it)
             return {"ok": False, "rev": z["rev"], "msg": f"the zeros marker changed since this check: {err}"}
     if not vc.slip.clear_if(s.machine, before):  # the slip guard refused the zeros while this check ran: its refusal stands
@@ -200,7 +201,18 @@ def _accuracy_refusal(row: dict, z: dict, e) -> str | None:
     return None
 
 
-def mark_unsafe(store: CalStore, e, why: str) -> None:
+def adopt_rev(s, doc: dict) -> None:
+    """The marker write moved only the file's rev (its `zeros` key): the session's memory takes it, so the rev a page or CLI read from the file
+    is the rev zero.apply compares against. Skipped when a publish moved the memory meanwhile (that writer adopted the file's own rev)."""
+    with s.runner.lock:
+        if s.calib.rev == doc["rev"] - 1:
+            s.calib = _calib.adopt(s.calib, doc, s.calib.zero)
+            m = s.machine
+            if m is not None and hasattr(m, "calib"):
+                m.calib = s.calib
+
+
+def mark_unsafe(store: CalStore, e, why: str) -> dict:
     """The zeros marked unsafe (host/calrun/slipguard.py: a leg slipped past its encoder): the marker's rev kept (the file's rev when there
     is none), `safe` and `checked` false, so a restart refuses Enable too and `run` checks them again."""
 
@@ -208,10 +220,10 @@ def mark_unsafe(store: CalStore, e, why: str) -> None:
         z = doc.get("zeros") or {}
         doc["zeros"] = {**z, "rev": z.get("rev", doc.get("rev")), "safe": False, "checked": False, "e_deg": [round(float(x), 4) for x in e], "why": why}
 
-    store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
+    return store.update(ACTOR, f"zeros unsafe: {why}", fn, origin=origin_of("slipguard"))
 
 
-def _mark(store: CalStore, z: dict, e, accurate: bool, by: str = "camera") -> None:
+def _mark(store: CalStore, z: dict, e, accurate: bool, by: str = "camera") -> dict:
     """The marker `z` (as `run` read it before its still) marked safe (and accurate). Compare-and-set: a marker changed since (a re-zero, or
     the slip guard marking it unsafe while the still was taken) is a Conflict, and nothing is written."""
     rev = z["rev"]
@@ -223,4 +235,4 @@ def _mark(store: CalStore, z: dict, e, accurate: bool, by: str = "camera") -> No
         doc["zeros"] = {**kept, "safe": True, "checked": accurate, "e_deg": [round(float(x), 4) for x in e], "by": by}
 
     what = "verified by a still" if accurate else f"safe by the {by}: no whole turn is wrong (accuracy still unverified)"
-    store.update(ACTOR, f"zeros rev {rev} {what}", fn, origin=origin_of("zerocheck", verb="zero.check"))
+    return store.update(ACTOR, f"zeros rev {rev} {what}", fn, origin=origin_of("zerocheck", verb="zero.check"))

@@ -68,7 +68,7 @@ class SlipGuard:
             self.tripped = {"legs": hit, "e_deg": e, "at": row.get("at")}
         self.live.hold(why)
         try:
-            zerocheck.mark_unsafe(calreads.store(s), e, why)
+            zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), e, why))
         except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
             jsonlog.event(
                 logging.getLogger(__name__),

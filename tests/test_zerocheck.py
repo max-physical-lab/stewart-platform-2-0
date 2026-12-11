@@ -129,6 +129,16 @@ def test_a_whole_turn_error_is_refused_at_any_pose(tmp_path, monkeypatch):
             s.close()
 
 
+def test_a_marker_write_moves_the_sessions_rev_with_the_files(tmp_path, monkeypatch):
+    """The marker write bumps the file's rev; the memory takes it, so the rev read from the file is the one zero.apply compares against."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        out = _run(monkeypatch, s, _still(s, [0.05, -0.1, 0.0, 0.02, 0.0, -0.08], NEAR_HOME, later_deg=5.0))
+        assert out["ok"] and s.calib.rev == CalStore(path).read()["rev"] == s.machine.calib.rev
+    finally:
+        s.close()
+
+
 def test_a_near_home_still_from_a_later_pose_verifies_the_zero(tmp_path, monkeypatch):
     s, path = rezero_once(tmp_path, monkeypatch)
     try:
