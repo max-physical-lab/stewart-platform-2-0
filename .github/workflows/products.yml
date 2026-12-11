@@ -1,8 +1,11 @@
 # Publish the built products (#166): felix main's web/assets and cad/out, judged fresh for the pushed commit by tools/ci_products.py, go to the
 # public GitHub release `products` as one gzip archive named by its UTC stamp and commit, with its sha256 and a LATEST asset that names it.
-# A fresh clone fetches that copy over HTTPS (tools/products-fetch.sh, called by tools/bootstrap.sh). Stale products are a warning in the
-# summary and upload nothing: this job never fails main's CI for that. Only a crashed judge (exit 2, a bug) fails it. The job runs on
-# felix, the only machine with the built products; its runs queue behind felix's other jobs.
+# LATEST's second line is the products' content digest (#499): a push whose products equal the published ones uploads nothing. A digest
+# of the archive's bytes cannot do this (a copy and a tar stamp every file with the time it was made), so the digest is over the files'
+# names and sha256s. A fresh clone fetches that copy over HTTPS (tools/products-fetch.sh, called by tools/bootstrap.sh; it reads only
+# LATEST's first line). Stale products are a warning in the summary and upload nothing: this job never fails main's CI for that. Only a
+# crashed judge (exit 2, a bug) fails it. The job runs on felix, the only machine with the built products; its runs queue behind felix's
+# other jobs.
 name: products
 
 on:
@@ -59,20 +62,46 @@ jobs:
             *) echo "ci_products.py crashed (status $rc): a bug in the judge, not a stale product" >&2; exit 2 ;;
           esac
 
-      - name: Pack the products (tar and gzip, with sha256)
+      - name: Digest the products (names and contents, not the archive's bytes)
+        id: digest
+        if: ${{ steps.judge.outputs.fresh == '1' }}
+        run: |
+          # sha256 of each file, in name order, hashed again: the same products give the same digest on any run
+          digest=$(find web/assets cad/out -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -d' ' -f1)
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "products digest $digest"
+
+      - name: Compare with the published products (LATEST's digest)
+        id: changed
         if: ${{ steps.judge.outputs.fresh == '1' && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}  # this job's token, not a personal one from the runner's environment
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          # No release yet, or a LATEST without a digest line (published before this check): changed. The download is LATEST alone.
+          got=$(mktemp -d)
+          gh release download products -R "$GITHUB_REPOSITORY" -p LATEST -D "$got" >/dev/null 2>&1 || true
+          published=$(sed -n 's/^digest=//p' "$got/LATEST" 2>/dev/null || true)  # no file: sed fails, under -e too
+          if [ -n "$DIGEST" ] && [ "$published" = "$DIGEST" ]; then changed=0; else changed=1; fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "published digest: ${published:-none}; this run: $DIGEST (changed=$changed)"
+
+      - name: Pack the products (tar and gzip, with sha256)
+        if: ${{ steps.judge.outputs.fresh == '1' && steps.changed.outputs.changed == '1' && github.ref == 'refs/heads/main' }}
+        env:
+          DIGEST: ${{ steps.digest.outputs.digest }}
         run: |
           stamp=$(date -u +%Y%m%dT%H%M%SZ)
           name="products-$stamp-$GITHUB_SHA.tar.gz"
           # COPYFILE_DISABLE: no AppleDouble ._ entries in the archive
           COPYFILE_DISABLE=1 tar -czf "$RUNNER_TEMP/$name" web/assets cad/out
           (cd "$RUNNER_TEMP" && shasum -a 256 "$name" > "$name.sha256")
-          printf '%s\n' "$name" > "$RUNNER_TEMP/LATEST"
+          printf '%s\ndigest=%s\n' "$name" "$DIGEST" > "$RUNNER_TEMP/LATEST"
           echo "NAME=$name" >> "$GITHUB_ENV"
           ls -l "$RUNNER_TEMP/$name"
 
       - name: Publish to the products release (the newest archive, the last few kept)
-        if: ${{ steps.judge.outputs.fresh == '1' && github.ref == 'refs/heads/main' }}
+        if: ${{ steps.judge.outputs.fresh == '1' && steps.changed.outputs.changed == '1' && github.ref == 'refs/heads/main' }}
         env:
           GH_TOKEN: ${{ github.token }}  # this job's token, not a personal one from the runner's environment
           KEEP: "3"
@@ -97,9 +126,12 @@ jobs:
         if: ${{ always() }}
         env:
           FRESH: ${{ steps.judge.outputs.fresh }}
+          CHANGED: ${{ steps.changed.outputs.changed }}
           REF: ${{ github.ref }}
         run: |
-          if [ "$FRESH" = 1 ] && [ "$REF" = refs/heads/main ]; then
+          if [ "$FRESH" = 1 ] && [ "$REF" = refs/heads/main ] && [ "$CHANGED" = 0 ]; then
+            echo "products unchanged for ${GITHUB_SHA:0:7}: LATEST already holds them, nothing uploaded" >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$FRESH" = 1 ] && [ "$REF" = refs/heads/main ]; then
             echo "products published for ${GITHUB_SHA:0:7}" >> "$GITHUB_STEP_SUMMARY"
           elif [ "$FRESH" = 1 ]; then
             echo "products fresh for ${GITHUB_SHA:0:7} but not published: the ref is not main" >> "$GITHUB_STEP_SUMMARY"
