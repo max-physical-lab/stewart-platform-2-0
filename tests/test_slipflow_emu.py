@@ -2,12 +2,14 @@
 plate stays, the reads move), the plate IMU's gravity made from where the plate really is. zero.apply's slip truth is probed (the drives on, the
 cranks moved relative and back) and names the legs and their offsets; the host lives, the drives end stopped."""
 
+import re
+
 import numpy as np
 import pytest
 
 from host.base.refused import Refused
 from host.calrun import imuturn as T
-from host.calrun import rezero, slipflow
+from host.calrun import rezero, slipflow, slipsolve
 from host.sense import imumount as IM
 from tests.calfixtures import seed_cal
 from tests.emufix import crude_session
@@ -89,5 +91,29 @@ def test_a_probe_that_fails_midway_brings_the_plate_back_and_stops_the_drives(tm
         s.wait("stopped", 10.0)
         assert s.machine.status().state == "stopped"
         assert np.abs(np.asarray(s.machine.status().q, float) - before).max() < np.radians(1.5)
+    finally:
+        s.close()
+
+
+def test_the_gyros_hops_name_two_legs_gravity_leaves_to_the_camera(tmp_path, monkeypatch):
+    """The plate's rotation between probe poses (yaw included) tells a two-leg slip apart; the refusal then names both legs and their offsets
+    (a re-zero is written for one leg at most: APPLY_MAX_LEGS), not 'ambiguous'. The hop is made from the plate's true poses here (the stream's
+    stamps and rates are the unit tests of `spin`)."""
+    legs, deg = (1, 4), [-25.0, 15.0]
+    s, q0 = slipped(tmp_path, monkeypatch, legs, deg)
+    try:
+        off = np.zeros(6)
+        off[list(legs)] = np.radians(deg)
+        last = {"q": q0}
+
+        def true_hop(lines, before, after, cal):
+            now = np.asarray(s.machine.status().q, float) + np.asarray(s.calib.zero_error, float) - off
+            prev, last["q"] = last["q"], now
+            return slipsolve._attitude(s.host.ik, prev).T @ slipsolve._attitude(s.host.ik, now)
+
+        monkeypatch.setattr(T, "spin", true_hop)
+        with pytest.raises(Refused) as e:
+            slipflow.truth(s, list(range(6)))
+        assert re.search(r"legs \[1, 4\] by \[25\.\d, -15\.\d\]° fit, but more than 1 leg", str(e.value)), str(e.value)
     finally:
         s.close()

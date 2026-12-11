@@ -80,7 +80,7 @@ def test_a_probe_tells_the_survivors_apart(setup):
     assert v.status == "ambiguous" and len(v.survivors) > 1
     move, sep = S.plan_probe(ik, cal, obs[0].q, v.survivors)
     assert sep > 0 and np.abs(move).max() <= np.radians(S.PROBE_DEG) + 1e-9
-    assert S.separation(ik, cal, obs[0].q + move, v.survivors) == sep
+    assert S.separation(ik, cal, obs[0].q + move, v.survivors, q_from=obs[0].q) == sep
 
 
 def test_a_solve_without_poses_or_with_no_such_leg_count_is_refused(setup):
@@ -113,3 +113,37 @@ def test_the_one_survivor_is_probed_for_its_second_pose(setup):
     one = v.survivors[:1]
     move, sep = S.plan_probe(ik, cal, obs[0].q, one)
     assert sep > 0 and np.abs(move).max() > 0
+
+
+def spun(ik, obs_true_q, obs):
+    """`obs` with the gyro's hop between consecutive poses: the rotation of the plate's TRUE poses `obs_true_q` (noise-free)."""
+    out = [obs[0]]
+    for i in range(1, len(obs)):
+        out.append(S.Obs(obs[i].q, obs[i].g, S._attitude(ik, obs_true_q[i - 1]).T @ S._attitude(ik, obs_true_q[i])))
+    return out
+
+
+def test_a_gyro_hop_names_two_legs_from_two_poses_that_gravity_alone_cannot(setup):
+    """Gravity sees two numbers a pose, so two poses leave a two-leg slip ambiguous; the hop's rotation, yaw included, tells them apart."""
+    ik, cal = setup
+    legs, deg = (0, 3), [30.0, -18.0]
+    q1 = np.radians([8.0, -12.0, 15.0, 6.0, -9.0, 11.0])
+    truth = [HOME, q1]
+    obs = [slipped(ik, cal, legs, deg, q) for q in truth]
+    assert S.solve(ik, cal, obs).status == "ambiguous"
+    v = S.solve(ik, cal, spun(ik, truth, obs))
+    assert v.best is not None and v.best.legs == legs, v
+    assert np.allclose(np.degrees(v.best.delta), deg, atol=1.0)
+    assert v.status == "slip" and v.best.spin_chi < 1.0
+
+
+def test_a_hop_that_is_not_the_plates_moves_the_hypotheses_away_from_the_truth(setup):
+    ik, cal = setup
+    legs, deg = (2,), [20.0]
+    q1 = np.radians([8.0, -12.0, 15.0, 6.0, -9.0, 11.0])
+    obs = [slipped(ik, cal, legs, deg, q) for q in (HOME, q1)]
+    wrong = S.Obs(obs[1].q, obs[1].g, S._attitude(ik, HOME).T @ S._attitude(ik, q1 + np.radians(4.0)))  # (a gyro that read 4° of crank too much)
+    good = S.solve(ik, cal, spun(ik, [HOME, q1], obs)).best
+    bad = S.solve(ik, cal, [obs[0], wrong]).best
+    assert good is not None and good.spin_chi < 1.0
+    assert bad is None or bad.spin_chi > good.spin_chi

@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import time
 from collections.abc import Callable
+from dataclasses import replace
 
 import numpy as np
 
@@ -63,10 +64,10 @@ def find(
     return v, obs
 
 
-def _observe(s, cal: imucal.Cal) -> slipsolve.Obs:
-    """The reads (calibrated, crank rad) and gravity, the plate at rest."""
-    f = imuturn.gravity(s.machine, cal)
-    return slipsolve.Obs.of(cal, np.asarray(s.machine.status().q, float) + s.calib.zero_error, f)
+def _observe(s, cal: imucal.Cal) -> tuple[slipsolve.Obs, imuturn.Rest]:
+    """The reads (calibrated, crank rad) and gravity, the plate at rest, and the IMU's rest window (its gyro bias, for the next hop)."""
+    r = imuturn.rest(s.machine, cal)
+    return slipsolve.Obs.of(cal, np.asarray(s.machine.status().q, float) + s.calib.zero_error, r.f), r
 
 
 def _home(s, obs0: slipsolve.Obs, voided: Callable[[], bool]) -> None:
@@ -80,10 +81,11 @@ def _home(s, obs0: slipsolve.Obs, voided: Callable[[], bool]) -> None:
         )
 
 
-def _drive(s, cal: imucal.Cal, obs0: slipsolve.Obs, legs: list[int], voided: Callable[[], bool]):
+def _drive(s, cal: imucal.Cal, first: tuple[slipsolve.Obs, imuturn.Rest], legs: list[int], voided: Callable[[], bool]):
     """(verdict, poses): the solver's probes run with the drives on, the plate back at its first pose and the drives stopped after,
-    whatever happened (a failure on the way and a Stop included)."""
-    state = {"driving": False}
+    whatever happened (a failure on the way and a Stop included). Each probe's pose carries the gyro's hop from the one before."""
+    obs0, rest0 = first
+    state = {"driving": False, "rest": rest0}
 
     def probe(move: np.ndarray) -> slipsolve.Obs:
         if not state["driving"]:
@@ -93,8 +95,12 @@ def _drive(s, cal: imucal.Cal, obs0: slipsolve.Obs, legs: list[int], voided: Cal
                 raise Refused("zero.apply slip: the drives did not come on for the probe")
             with s.runner.lock:
                 s.host.trim_frozen = True
-        imuturn.step(s, move, voided, SETTLE_S)
-        return _observe(s, cal)
+        lines: list[str] = []
+        imuturn.step(s, move, voided, SETTLE_S, capture=lines)
+        o, now = _observe(s, cal)
+        hop = imuturn.spin(lines, state["rest"], now, cal)
+        state["rest"] = now
+        return replace(o, spin=hop)
 
     try:
         with imuturn.held_lifted(s):
@@ -119,12 +125,14 @@ def _evidence(s, cal: imucal.Cal, legs: list[int], v: slipsolve.Verdict, obs: li
         legs=[int(g) for g in legs],
         q=[o.q.tolist() for o in obs],
         g=[o.g.tolist() for o in obs],
+        spin=[None if o.spin is None else o.spin.tolist() for o in obs],
         best=None if v.best is None else {"legs": list(v.best.legs), "delta_deg": np.degrees(v.best.delta).round(3).tolist()},
         survivors=[
             {
                 "legs": list(h.legs),
                 "delta_deg": np.degrees(h.delta).round(2).tolist(),
                 "misfit": round(h.misfit, 3),
+                "spin_chi": round(h.spin_chi, 2),
                 "per_pose_deg": [
                     round(slipsolve.tilt_rms(s.host.ik, cal, [o], h.legs, h.delta) * o.weight, 3) for o in obs
                 ],  # (unweighted: each pose's own angle)

@@ -1,5 +1,10 @@
 """Which legs slipped, and by how much, from gravity at one or more rest poses (the IMU's `slip` solver; pure: no hub, no link).
 
+The gyro adds a second, dynamic channel (`Obs.spin`): the plate's rotation between two consecutive poses, yaw included, which gravity cannot see (REAL hop
+records with virtual slips, 12-12: legs named 80/80 one-leg, 20/20 two, 16/16 three with both; gravity alone 75/80, 15/20, 14/16 and ambiguous in most; with 0.7°
+of unmodeled calibration error on every leg gravity alone falls to 60/80 and 9/20, the gyro keeps 72/80 and 19/20). The accelerometer's translation is not used: the
+twin hypotheses differ by ~2.4 mg, the FK-vs-measured residual of the dynamic accelerations is 47 mg.
+
 A slip leaves the plate where it was and the encoders reading wrong on k legs: reads = truth − delta on those legs (`Hyp.delta` is what is
 ADDED to the reads to get the truth: crank rad, any size, whole turns and the fraction alike). Gravity sees the plate's tilt only, two numbers
 a pose, so one pose names a one-leg slip and no more: any two legs can be made to fit it (REAL-model sim, 12-11: 12/14 one-leg slips named from
@@ -45,6 +50,7 @@ MIN_POSES = 2  # a slip is named only from this many rest poses (the second is t
 SURVIVORS = 8  # hypotheses kept for the probe planner
 PROBE_DEG = 20.0  # a probe move stays within this (crank deg, each leg) of the first reads (sim 12-11, 16 slips each: ±10° left two legs 2/16 and three legs 2/16 named, ±20° 16/16 and 13/16, no wrong leg)
 ROUNDS = 6  # probe rounds before the camera (same sim: two legs 2–5 rounds, three legs 2–6)
+SIGMA_SPIN_DEG = 0.12  # one hop's rotation residual per axis, gyro against FK (REAL clean hops, stored model: 0.087 rms per axis, 273 hops; the margin is for the legs' own calibration error)
 SEP_CAP_DEG = 2.0  # a probe's gain per pair of survivors saturates here (≈ 3× the noise): many pairs apart beat one pair far apart
 
 
@@ -54,6 +60,7 @@ class Obs:
 
     q: np.ndarray
     g: np.ndarray
+    spin: np.ndarray | None = None  # (3, 3) the plate's rotation from the previous pose to this one, measured by the gyro (plate frame), or None
 
     @property
     def weight(self) -> float:
@@ -72,6 +79,7 @@ class Hyp:
     legs: tuple[int, ...]
     delta: tuple[float, ...]  # crank rad added to the reads of `legs` for the truth
     misfit: float  # rms tilt over the poses (deg)
+    spin_chi: float = 0.0  # chi² of the gyro's hops against this hypothesis's FK rotations (0 without a gyro hop)
 
     def corrected(self, q) -> np.ndarray:
         out = np.asarray(q, float).copy()
@@ -90,13 +98,37 @@ class Verdict:
     survivors: tuple[Hyp, ...] = ()
 
 
-def _plate_vertical(ik, cal: imucal.Cal, q) -> np.ndarray:
-    """The unit vertical the FK of the reads `q` puts in the plate's frame (ValueError: no pose closes)."""
+def _attitude(ik, q) -> np.ndarray:
+    """The plate's rotation matrix (plate to base) the FK of the reads `q` gives (ValueError: no pose closes)."""
     from scipy.spatial.transform import Rotation  # lazy: scipy
 
     pose = ik.forward(np.asarray(q, float), np.zeros(6))
-    R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
-    return R.T @ cal.up
+    return Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True).as_matrix()
+
+
+def _plate_vertical(ik, cal: imucal.Cal, q) -> np.ndarray:
+    """The unit vertical the FK of the reads `q` puts in the plate's frame (ValueError: no pose closes)."""
+    return _attitude(ik, q).T @ cal.up
+
+
+def _spin_error(Ra: np.ndarray, Rb: np.ndarray, measured: np.ndarray) -> np.ndarray:
+    """deg (3): the rotation vector between the hop FK predicts (Raᵀ Rb) and the one the gyro measured."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    return np.degrees(Rotation.from_matrix((Ra.T @ Rb).T @ measured).as_rotvec())
+
+
+def spin_chi(ik, obs: list[Obs], legs: tuple[int, ...], d) -> float:
+    """chi² of the gyro's hops of `obs` (each against the previous pose) for the reads corrected by (`legs`, `d`); a pose that does not close costs 1e4."""
+    s = 0.0
+    for a, b in itertools.pairwise(obs):
+        if b.spin is None:
+            continue
+        try:
+            s += float((_spin_error(_attitude(ik, _corrected(a.q, legs, d)), _attitude(ik, _corrected(b.q, legs, d)), b.spin) ** 2).sum()) / SIGMA_SPIN_DEG**2
+        except ValueError:
+            s += 1e4
+    return s
 
 
 def _corrected(q, legs: tuple[int, ...], d) -> np.ndarray:
@@ -119,18 +151,27 @@ def tilt_rms(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...] = (), d=
 
 
 def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.ndarray) -> np.ndarray:
-    out = []
+    """Per pose the tilt error (deg over its weight), then per gyro hop the rotation error (deg over SIGMA_SPIN_DEG, in SIGMA_DEG's unit)."""
+    out, att = [], []
     for o in obs:
         try:
-            out.append(np.degrees(_plate_vertical(ik, cal, _corrected(o.q, legs, d)) - o.g) / o.weight)
+            R = _attitude(ik, _corrected(o.q, legs, d))
         except ValueError:
             out.append(np.full(3, 90.0))  # (a pose that does not close: far off, the fit steps back)
+            att.append(None)
+            continue
+        att.append(R)
+        out.append(np.degrees(R.T @ cal.up - o.g) / o.weight)
+    for (_a, ra), (b, rb) in itertools.pairwise(zip(obs, att, strict=True)):
+        if b.spin is None:
+            continue
+        out.append(np.full(3, 90.0) if ra is None or rb is None else _spin_error(ra, rb, b.spin) * (SIGMA_DEG / SIGMA_SPIN_DEG))
     return np.concatenate(out)
 
 
 def _refine(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d0: np.ndarray) -> Hyp:
     r = least_squares(lambda d: _residual(ik, cal, obs, legs, d), d0, x_scale=0.1, diff_step=np.full(len(d0), 1e-4))
-    return Hyp(legs, tuple(float(x) for x in r.x), tilt_rms(ik, cal, obs, legs, r.x))
+    return Hyp(legs, tuple(float(x) for x in r.x), tilt_rms(ik, cal, obs, legs, r.x), spin_chi(ik, obs, legs, r.x))
 
 
 def _coarse(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], k: int) -> list[tuple[float, tuple[int, ...], np.ndarray]]:
@@ -145,7 +186,7 @@ def _coarse(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], k: int) 
 def _trim(h: Hyp) -> Hyp:
     """`h` without the legs whose offset is under DISTINCT_DEG (a (k+1)-leg fit with one leg near 0 is the k-leg one)."""
     keep = [i for i, d in enumerate(h.delta) if abs(math.degrees(d)) >= TRIM_DEG]
-    return Hyp(tuple(h.legs[i] for i in keep), tuple(h.delta[i] for i in keep), h.misfit)
+    return Hyp(tuple(h.legs[i] for i in keep), tuple(h.delta[i] for i in keep), h.misfit, h.spin_chi)
 
 
 def _distinct(found: list[Hyp]) -> list[Hyp]:
@@ -187,21 +228,29 @@ def solve(
     fitted, fit = _fits(ik, cal, obs, max_legs, pool, plausible)
     if not fit:  # nothing fits, or every fit is offsets under TRIM_DEG on its legs (the floor's, not a leg's)
         return Verdict("clean" if fitted else "unexplained", base)
-    score = {h: len(obs) * h.misfit**2 / SIGMA_DEG**2 + PENALTY * len(h.legs) for h in fit}
+    score = {h: len(obs) * h.misfit**2 / SIGMA_DEG**2 + h.spin_chi + PENALTY * len(h.legs) for h in fit}
     top = min(score.values())
     alive = sorted((h for h in fit if score[h] < top + LIKELY), key=lambda h: (score[h], len(h.legs)))
     survivors = tuple(alive[:SURVIVORS])
     return Verdict("slip" if len(alive) == 1 and len(obs) >= min_poses else "ambiguous", base, alive[0], survivors)
 
 
-def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...]) -> float:
-    """How well a pose at the reads `q` tells the survivors apart: the sum over pairs of their predicted gravity's distance (deg), each capped at
-    SEP_CAP_DEG; 0 when one cannot be asked (its pose does not close)."""
+def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...], q_from=None) -> float:
+    """How well a pose at the reads `q` tells the survivors apart: the sum over pairs of their predicted gravity's distance (deg), plus (with `q_from`,
+    the pose the move starts at) their predicted hop rotation's distance in the gyro's terms, each pair capped at SEP_CAP_DEG; 0 when one cannot be
+    asked (its pose does not close)."""
     try:
         v = [_plate_vertical(ik, cal, h.corrected(q)) for h in survivors]
+        r = None if q_from is None else [(_attitude(ik, h.corrected(q_from)), _attitude(ik, h.corrected(q))) for h in survivors]
     except ValueError:
         return 0.0
-    return sum(min(math.degrees(float(np.linalg.norm(a - b))), SEP_CAP_DEG) for a, b in itertools.combinations(v, 2))
+    total = 0.0
+    for i, j in itertools.combinations(range(len(survivors)), 2):
+        s = math.degrees(float(np.linalg.norm(v[i] - v[j])))
+        if r is not None:
+            s += float(np.linalg.norm(_spin_error(r[i][0], r[i][1], r[j][0].T @ r[j][1]))) * (SIGMA_DEG / SIGMA_SPIN_DEG)
+        total += min(s, SEP_CAP_DEG)
+    return total
 
 
 def plan_probe(
@@ -233,7 +282,7 @@ def plan_probe(
             continue
         if allowed is not None and not all(allowed(h.corrected(q + move)) for h in survivors):
             continue
-        s = separation(ik, cal, q + move, rivals)
+        s = separation(ik, cal, q + move, rivals, q_from=q)
         if s > best[1]:
             best = (move, s)
     return best

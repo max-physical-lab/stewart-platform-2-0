@@ -25,10 +25,13 @@ the CAD's frame with no bias put gravity 9.3° off at every pose (sweep6-1207), 
 
 from __future__ import annotations
 
+import itertools
 import math
+import threading
 import time
 from collections.abc import Callable
 from contextlib import contextmanager
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -63,10 +66,21 @@ EZ = np.array([0.0, 0.0, 1.0])
 type Axes = np.ndarray | imucal.Cal  # the sensor's axes in the plate's frame (3×3, a level base), or its stored calibration
 
 
-def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
-    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (reads of SECS link s until MIN_SAMPLES, WINDOWS at
-    most; the stream stopped after), its bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet
-    (host/machine/realesp.py QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal."""
+@dataclass(frozen=True)
+class Rest:
+    """The plate at rest as the IMU saw it: gravity (unit, sensor frame, bias and gain removed), the gyro's mean rate there (rad/s, sensor axes: its
+    bias at rest) and the ESP stamps (s mod 100) of the window's first and last sample."""
+
+    f: np.ndarray
+    w: np.ndarray
+    first: float
+    last: float
+
+
+def rest(machine, cal: imucal.Cal | None = None) -> Rest:
+    """The plate IMU's mean specific force and mean rate at rest (reads of SECS link s until MIN_SAMPLES, WINDOWS at most; the stream stopped
+    after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet (host/machine/realesp.py
+    QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal."""
     machine.esp(CFG)
     texts: list[str] = []
     reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read
@@ -79,19 +93,62 @@ def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
                 break
     finally:
         machine.esp("imu 0")
-    return mean_gravity(texts, cal, reads)
+    return mean_rest(texts, cal, reads)
+
+
+def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
+    """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (`rest`'s)."""
+    return rest(machine, cal).f
+
+
+def mean_rest(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> Rest:
+    """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`, and their mean rate; Refused under MIN_SAMPLES."""
+    ss = [s for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
+    if len(ss) < MIN_SAMPLES:
+        how = "" if reads is None else f" in {len(reads)} reads of {SECS} s (samples, lines lost: {reads})"
+        raise Refused(f"zero.apply imu: {len(ss)} IMU samples{how} (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
+    m = np.mean([s[0] for s in ss], axis=0)
+    if cal is not None:
+        m = cal.specific_force(m)
+    return Rest(m / np.linalg.norm(m), np.mean([s[1] for s in ss], axis=0), ss[0][3], ss[-1][3])
 
 
 def mean_gravity(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> np.ndarray:
     """The unit mean of the IMU samples among `texts` (lines of the ESP), its bias and gain removed by `cal`; Refused under MIN_SAMPLES."""
-    f = [s[0] for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
-    if len(f) < MIN_SAMPLES:
-        how = "" if reads is None else f" in {len(reads)} reads of {SECS} s (samples, lines lost: {reads})"
-        raise Refused(f"zero.apply imu: {len(f)} IMU samples{how} (≥ {MIN_SAMPLES} wanted): is the ESP's IMU there?")
-    m = np.mean(f, axis=0)
-    if cal is not None:
-        m = cal.specific_force(m)
-    return m / np.linalg.norm(m)
+    return mean_rest(texts, cal, reads).f
+
+
+STAMP_WRAP = 100.0  # s: the ESP's sample stamp wraps (host/sense/imumount.py parse)
+MIN_SPIN_SAMPLES, MAX_SPIN_GAP_S = 20, 0.25  # a hop's gyro samples: at least this many, no hole longer than this (a rotation lost in a hole is not integrated)
+
+
+def _after(stamp: float, ref: float) -> float:
+    """s from `ref` to `stamp` on the wrapped stamp clock, within ±half a wrap."""
+    return (stamp - ref + STAMP_WRAP / 2) % STAMP_WRAP - STAMP_WRAP / 2
+
+
+def spin(texts: list[str], before: Rest, after: Rest, cal: imucal.Cal) -> np.ndarray | None:
+    """The plate's rotation (3×3, plate frame, body-fixed: R_aᵀ R_b) over the move whose sample lines are `texts`, between the rest windows
+    `before` and `after`: the gyro's rate less its bias (the two windows' means, linear in time across the hop), the sensitivity and axes of
+    `cal`, trapezoid steps of the stamps' own dt, composed. The same hop REAL records measured 0.09° (per axis, rms) off FK. None when the lines
+    leave too few samples or a hole longer than MAX_SPIN_GAP_S inside the hop (gravity alone then)."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    ss = [s for s in (IM.parse(t, IM.Range(1, 1, 3)) for t in texts) if s is not None]
+    ss = [s for s in ss if _after(s[3], before.last) > 0 and _after(s[3], after.first) < 0]
+    if len(ss) < MIN_SPIN_SAMPLES:
+        return None
+    t = np.cumsum([0.0] + [_after(b[3], a[3]) for a, b in itertools.pairwise(ss)])
+    if (np.diff(t) <= 0).any() or np.diff(t).max() > MAX_SPIN_GAP_S:
+        return None
+    w = np.array([s[1] for s in ss])
+    frac = ((t - t[0]) / (t[-1] - t[0]))[:, None]
+    um = 0.5 * ((w - ((1 - frac) * before.w + frac * after.w))[1:] + (w - ((1 - frac) * before.w + frac * after.w))[:-1])
+    steps = Rotation.from_rotvec(((um / cal.kg) @ cal.A.T) * np.diff(t)[:, None]).as_matrix()
+    out = np.eye(3)
+    for s_ in steps:
+        out = out @ s_
+    return out
 
 
 def _frame(axes: Axes) -> tuple[np.ndarray, np.ndarray]:
@@ -288,9 +345,10 @@ def probe_enable(s) -> None:
             m.zeros_unverified = why
 
 
-def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S) -> None:
+def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S, capture: list[str] | None = None) -> None:
     """One Nudge of the cranks by `dq` (rad, six legs), run to rest (T from the peak acceleration the 8° in 1 s step was proven at: ACC_DEG_S2);
-    Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose."""
+    Refused if the session stopped driving (a Stop, the host's death, the drives not on) or the move closes on no pose. `capture`: the IMU's
+    sample lines from the move's start to its end plus the settle are appended to it (the gyro's hop, `spin`)."""
     if voided() or s.runner.failed is not None or s.machine.status().state != "on":
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the drives not on: {s.machine.status().state}; host: {s.runner.failed})")
     T = max(NUDGE_S, math.pi * math.sqrt(float(np.abs(np.degrees(dq)).max()) / (2 * ACC_DEG_S2)))
@@ -299,9 +357,35 @@ def step(s, dq, voided: Callable[[], bool], settle: float = SETTLE_S) -> None:
             s.host.mode = Nudge(s.host.ik, s.host.q, dq, T, s.host.setpoint)
     except ValueError as e:
         raise Refused(f"zero.apply imu: the move {np.round(np.degrees(dq), 1).tolist()}° closes on no pose ({e})") from e
-    s.clock.sleep(T + settle)
+    if capture is None:
+        s.clock.sleep(T + settle)
+    else:
+        _sleep_listening(s, T + settle, capture)
     if voided() or s.runner.failed is not None:
         raise Refused(f"zero.apply imu: the probe ended (a Stop, or the host: {s.runner.failed})")
+
+
+def _sleep_listening(s, secs: float, capture: list[str]) -> None:
+    """`s.clock.sleep(secs)` with the IMU's stream listened to on the side (a listen ends on 50 ms of quiet, so it is asked again until the sleep ends:
+    the samples it misses leave a hole `spin` measures)."""
+    done = threading.Event()
+
+    def pump() -> None:
+        try:
+            while not done.is_set():
+                got = s.machine.esp(f"imu {STREAM_HZ}", wait=1.0)
+                capture.extend(ln["text"] for ln in got["lines"])
+                done.wait(0.05 if not got["lines"] else 0.02)
+        except Exception:  # noqa: BLE001 best effort: a hop without samples is gravity's alone
+            return
+
+    th = threading.Thread(target=pump, name="slip-hop-listen", daemon=True)
+    th.start()
+    try:
+        s.clock.sleep(secs)
+    finally:
+        done.set()
+        th.join(3.0)
 
 
 def _step(s, leg: int, deg: float, voided: Callable[[], bool]) -> None:

@@ -15,7 +15,7 @@ No section: `ideal` (the CAD's frame, unit gain, no bias, a level base): the emu
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -31,6 +31,7 @@ class Cal:
     ba: np.ndarray  # (3,) g: its bias
     level: np.ndarray  # (2,) rad: the base's tilt
     rev: int | None = None  # the calibration rev it was read at (None: ideal)
+    kg: np.ndarray = field(default_factory=lambda: np.ones(3))  # (3,) the gyro's sensitivity
 
     @property
     def up(self) -> np.ndarray:
@@ -64,6 +65,7 @@ def of(doc: dict, rig: dict | None = None) -> Cal:
         np.asarray(s["accel"]["bias_g"], float),
         np.asarray(s["level_rad"], float),
         doc.get("rev"),
+        np.asarray(s.get("gyro", {}).get("k", np.ones(3)), float),
     )
 
 
