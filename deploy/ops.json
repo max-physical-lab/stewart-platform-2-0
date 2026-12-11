@@ -42,8 +42,14 @@
   },
   "backup": {
     "dest": "/Volumes/TOSHIBA EXT/sp2-state",
-    "log_max_mb": 100,
-    "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 24, "index": "links/ARCHIVED.sha256"}
+    "log_max_mb": 20,
+    "alert_cmd": "$HOME/.local/bin/desk alert --kind backup --key sp2-backup \"$BACKUP_ALERT_TEXT\"",
+    "archive": {"globs": ["links/*.raw.*", "links/*.pin*"], "local_h": 24, "index": "links/ARCHIVED.sha256"},
+    "retain": [
+      {"glob": "board/*", "older_than_days": 14},
+      {"glob": "runs/*", "keep_newest": 50},
+      {"glob": "links/*.raw.*", "cap_mb": 2048}
+    ]
   },
   "power": {"driving": ["on", "tripped", "clearing"], "safe": ["off", "fault"]}
 }
