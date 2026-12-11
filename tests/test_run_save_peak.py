@@ -57,4 +57,4 @@ def test_a_run_packed_for_the_child_comes_back_as_it_was():
         assert np.array_equal(getattr(run, k), getattr(back, k), equal_nan=True), k
     assert len(back.frame_px) == len(run.frame_px)
     for a, b in zip(run.frame_px, back.frame_px, strict=True):
-        assert (a is None and b is None) or (a.dtype == b.dtype and np.array_equal(a, b, equal_nan=True))
+        assert (a is None and b is None) or (a is not None and b is not None and a.dtype == b.dtype and np.array_equal(a, b, equal_nan=True))

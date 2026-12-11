@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 from array import array
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import json
@@ -24,6 +25,7 @@ from host.link import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
+from host.tapes.columns import Floats, Frames
 
 
 FIELDS = ("f5_deferred", "f5_clipped", "stray", "bad_crc", "tx_refused")  # the core's lifetime counters, one each per frame
@@ -64,7 +66,7 @@ class RunLog:
     theta: np.ndarray  # (n,) s: the clock fit's G474 time − host time at each tick (it moves every STATUS: not an identity)
     read_q: np.ndarray  # (n, 6) crank rad read (as the encoders say: the host's trim not applied)
     frame_t: np.ndarray  # host s each camera frame arrived
-    frame_px: list  # per frame, pixels (k, 2) or None (not seen)
+    frame_px: Sequence[np.ndarray | None]  # per frame, pixels (k, 2) or None (not seen): a list, or the Recorder's columns (host/tapes/columns.py)
     health: Health  # the G474's HEALTH frames over the run (required: a run says what its machine reported, or that it has no firmware)
     frame_truth_t: np.ndarray = field(
         default_factory=lambda: np.zeros(0)
@@ -73,7 +75,7 @@ class RunLog:
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
     sent_log: SentLog | list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
     trim: np.ndarray | None = None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
-    frame_pose: list = field(
+    frame_pose: Sequence[np.ndarray | None] = field(
         default_factory=list
     )  # per frame, the plate pose (6, mm and deg, the host's frame) it carries: REAL's, the camera's own measurement (camd's
     # pixels through the judge); SIM's, the twin's at the exposure (host/served/simcam.py). None: none for that frame; empty list: none kept (#423)
@@ -151,19 +153,19 @@ class RunLog:
         )
 
     def wire(self) -> RunLog:
-        """This run with its per-frame lists packed (PackedList), for the trip to the run-files child: the hub pickles the arguments on its own thread."""
+        """This run with its per-frame lists packed (PackedList), for the trip to the run-files child: the hub pickles the arguments on its own
+        thread. A run whose frames are columns (a Recorder's: `_Ragged`) is already two buffers per list: it is sent as it is."""
         return dataclasses.replace(
             self,
-            frame_px=PackedList(self.frame_px),
-            frame_pose=PackedList(self.frame_pose) if self.frame_pose else [],
+            frame_px=PackedList(self.frame_px) if isinstance(self.frame_px, list) else self.frame_px,
+            frame_pose=(PackedList(self.frame_pose) if isinstance(self.frame_pose, list) else self.frame_pose) if self.frame_pose else [],
         )
 
     def unwire(self) -> RunLog:
         """The run `wire` packed, as it was (a run that was not packed is returned as it is)."""
-        if not isinstance(self.frame_px, PackedList):
-            return self
+        px = self.frame_px.unpack() if isinstance(self.frame_px, PackedList) else self.frame_px
         pose = self.frame_pose.unpack() if isinstance(self.frame_pose, PackedList) else self.frame_pose
-        return dataclasses.replace(self, frame_px=self.frame_px.unpack(), frame_pose=pose)
+        return dataclasses.replace(self, frame_px=px, frame_pose=pose)
 
     @classmethod
     def from_tape(cls, path, *, frames: bool = True) -> RunLog:
@@ -246,28 +248,12 @@ class PackedList:
         return out
 
 
-class _Floats:
-    """Numbers filled as they come, in an `array` ('d': 8 bytes each): a row is its bytes, appended whole. A Recorder tick was a tuple and five
-    arrays (~1 KB a tick: ~100 MB for a 120 s run at 800 Hz, and the collector walks every one of its objects); an `array` is one buffer the
-    collector never walks. `arr(width)` is the run's copy, shaped (n, width) for a row column (width 0: flat)."""
-
-    def __init__(self) -> None:
-        self.a = array("d")
-
-    def add(self, x) -> None:
-        self.a.frombytes(np.asarray(x, float).tobytes())  # (one number, or a row: the caller's column width)
-
-    def arr(self, width: int = 0) -> np.ndarray:
-        out = np.array(self.a, float)
-        return out.reshape(-1, width) if width else out
-
-
 class SentLog:
     """The runner's sent samples of one recording (link s, crank angles sent, per tick), columnar: `append((t, q))` is the list it replaces
     (host/served/realrun.py), so a save's `sent` pickles as two buffers, not 96,000 tuples."""
 
     def __init__(self) -> None:
-        self.t, self.q = _Floats(), _Floats()
+        self.t, self.q = Floats(), Floats()
 
     def append(self, item) -> None:
         t, q = item
@@ -283,9 +269,9 @@ class SentLog:
 
 class Recorder:
     def __init__(self) -> None:
-        self._t, self._theta = _Floats(), _Floats()  # per tick: host s, the clock fit's theta
-        self._cols = {k: _Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
-        self.frames: list = []
+        self._t, self._theta = Floats(), Floats()  # per tick: host s, the clock fit's theta
+        self._cols = {k: Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
+        self.frames = Frames()  # per camera frame: arrival, exposure, pixels, plate pose (host/tapes/columns.py)
 
     def ticks(self) -> int:
         return len(self._t.a)
@@ -310,7 +296,7 @@ class Recorder:
                 px = None if marks is None else pad(f.ids, marks)
             else:
                 px = marks if marks is not None else (None if f.px is None else np.asarray(f.px)[None])
-            self.frames.append((f.ready, px, f.t, None))
+            self.frames.add(f.ready, px, f.t, None)
             return frame(f)
 
         host.tick, host.frame = tick_, frame_
@@ -320,11 +306,12 @@ class Recorder:
         """A camera frame that did not come through the host's tick: the camera's own observation (REAL: camd's detection as the hub's vision
         stream judged it, host/served/realrecord.py; `px` the (N_IDS, 2) pixels at their ids, NaN unseen; `pose` the plate pose it gives, None:
         not placed). Kept in the same list the tick's frames are (one list, one run): its stream's thread appends, the tape's reader finds both."""
-        self.frames.append((ready, px, t_exp, pose))
+        self.frames.add(ready, px, t_exp, pose)
 
     def run(self, **meta) -> RunLog:
         t = self._t.arr()
         health = Health.of([x for x in self.machine.health() if t[0] <= x[0] <= t[-1]]) if self.machine.has_firmware else Health.absent()
+        px, pose = self.frames.view()
         return RunLog(
             t,
             self._cols["sent"].arr(6),
@@ -332,12 +319,12 @@ class Recorder:
             self._cols["stamp"].arr(6),
             self._theta.arr(),
             self._cols["read_q"].arr(6),
-            np.array([f[0] for f in self.frames]),
-            [f[1] for f in self.frames],
+            self.frames.ready.arr(),
+            px,
             health,
-            frame_truth_t=np.array([f[2] for f in self.frames]),
+            frame_truth_t=self.frames.exp.arr(),
             meta=meta,
-            frame_pose=[f[3] for f in self.frames] if any(f[3] is not None for f in self.frames) else [],
+            frame_pose=pose if self.frames.has_pose() else [],
         )
 
 

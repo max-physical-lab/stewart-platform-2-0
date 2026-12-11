@@ -4,6 +4,7 @@ REAL: the hub's one reader of camd (host/camera/visionstream.py) is tapped by th
 ids, the plate pose the judge gave, and `simulated` false. SIM: the pixels are the board's corners at the twin's pose through the vision calibration,
 checked here by reprojecting with the same calibration (pixel tolerance PX_TOL) and by recovering the pose from the pixels (POSE_TOL). The schema is add-only."""
 
+import dataclasses
 import gzip
 import json
 import sys
@@ -119,9 +120,10 @@ def test_a_sim_tape_holds_the_board_at_the_twins_pose_and_it_reprojects(monkeypa
 def test_a_frame_with_a_ball_keeps_its_ball_pixel_and_gets_the_pose(monkeypatch, tmp_path):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     run, exp = _sim_run(1.0)
-    run.frame_px[3] = np.array([[100.0, 200.0]])
+    run = dataclasses.replace(run, frame_px=[*run.frame_px[:3], np.array([[100.0, 200.0]]), *run.frame_px[4:]])
     out, meta = simcam.virtual_frames(run)
-    assert out.frame_px[3].shape == (1, 2) and out.frame_pose[3] is not None and out.frame_px[4].shape == (MR.N_IDS, 2)
+    px3, px4 = out.frame_px[3], out.frame_px[4]
+    assert px3 is not None and px3.shape == (1, 2) and out.frame_pose[3] is not None and px4 is not None and px4.shape == (MR.N_IDS, 2)
     assert meta["frames"] == len(exp) and out.frame_simulated
 
 
