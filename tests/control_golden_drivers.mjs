@@ -81,12 +81,12 @@ function leaseDriver(frame) {
 // ---- power (power.js) ----
 const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
 const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_clearable', reboot: 'not_a_machine' };
-function powerDriver(state, codes, act) {
+function powerDriver(state, codes, act, host = {}) {
   const { link, wire } = line();
   let t = 0;
   const c = powerCard(desk(), link.send, { clock: () => t, later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] });
-  c.frame(P(state), codes);
+  c.frame({ ...P(state), ...host }, codes);
   act(c.root, (ms) => { t += ms; });
   return wire();
 }
@@ -250,6 +250,7 @@ export const drivers = {
   'power.clear': () => powerDriver('fault', { ...ON, clear: null }, (r) => click(r, 'Clear')),
   'power.reboot': () => powerDriver('fault', { ...ON, reboot: { legs: [2, 4] } }, (r) => click(r, 'Reboot L4')),
   'power.landing': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Confirm landing'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }),
+  'power.landing-imu': () => powerDriver('off', { ...ON, enable: 'turn_doubt' }, (r) => { const b = buttonNamed(r, 'Let the IMU choose'); b.dispatchEvent(new Event('click')); b.dispatchEvent(new Event('click')); }, { doubted: [1, 4, 5] }),
 
   'script.run': () => {
     const { link, wire } = line();
