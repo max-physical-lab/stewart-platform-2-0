@@ -6,7 +6,7 @@
 
 - **oscar（M4 Air，10 核 16 GB，主力筆電）與 felix（M3 Air，8 核 16 GB，常駐）都是記憶體閘控的 lane**（使用者 2026-10-23：兩台可 24 h 全載，只要記憶體不爆）。**重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）一律 `sh tools/run.sh`（見〈放置：`tools/run.sh`〉）。要自己挑時：`sh tools/where.sh`（兩台的空槽、可用 GB、load、在跑的 lane 工作與其他吃記憶體的 process；對面連不上就說連不上，不重試），本機 `sh tools/lane.sh <n> <指令>`，felix `sh tools/felix-run.sh [-m GB] [-i 路徑] <n> <ref> '<指令>' [路徑…]`（見〈felix〉）。兩邊的 lane 都是同一支 `tools/lane.sh`：記憶體閘不只看自己的槽，也看機器真正還剩多少（RL 訓練、Claude session 這些 lane 外的 process 同樣吃記憶體）。
 - **重工作只在 felix**（使用者 2026-10-29）：oscar 是使用者在用的筆電，`tools/run.sh` 從 oscar 起一律送 felix（見〈重運算只在 felix〉）。
-- RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試、伺服器指令永遠本機。
+- RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`sh tools/rtf.sh uv run pytest -m timing <檔>`；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
 
@@ -109,7 +109,7 @@ oscar 是使用者在用的筆電：`tools/run.sh` 從 oscar 起先看 felix，f
 ## RTF／計時量測
 
 - `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
-- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試、伺服器指令永遠本機。
+- 計時指令（`evals.fidelity` 取時間、`evals.record` 量 RTF）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑；伺服器指令永遠本機。
 
 ## 估時（`tools/estimate.py`，`tools/estimate_history.py`）
 

@@ -34,8 +34,22 @@ def make():
         g.close()
 
 
-def test_the_production_timeout_is_50_ms_and_a_g474_at_800_hz_is_not_a_loss(make):
+def test_the_production_timeout_is_50_ms_and_a_g474_at_800_hz_streams(make):
+    """The production constants, and the stream they carry: a G474 at 800 Hz answers the host's TARGETs (the loop ends on the count, not on a
+    clock). That it is never lost at the 50 ms timeout is a speed claim: the timing test below."""
     assert LINK_TIMEOUT == 0.05
+    g = make(hz=800.0)
+    m = machine(g, link_timeout=LINK_TIMEOUT).open()
+    try:
+        with Sender(m):
+            assert holds_within(lambda: m.stats["status"] > 100, 120)  # hang guard
+        assert m.stats["sent"] > 0 and m.stats["status"] > 100, m.stats
+    finally:
+        m.close()
+
+
+@pytest.mark.timing  # a latency claim: at 800 Hz the G474 is no loss at the production 50 ms timeout over 1.5 s (a speed, so the quiet Mac's clock)
+def test_a_g474_at_800_hz_is_no_loss_at_the_production_timeout(make):
     g = make(hz=800.0)
     m = machine(g, link_timeout=LINK_TIMEOUT).open()
     try:

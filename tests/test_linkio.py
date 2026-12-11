@@ -40,21 +40,39 @@ def test_the_serial_write_timeout_is_a_few_milliseconds_not_the_ticks_200():
     assert FdTransport(-1, own=False).write_timeout == WRITE_TIMEOUT
 
 
-@pytest.mark.timing  # the second half is a latency claim: a full pipe gives up at its own write timeout (a speed, so the quiet Mac's clock)
-def test_a_write_to_a_pipe_nobody_reads_is_link_trouble_within_the_timeout():
+def _fill_a_pipe_nobody_reads(tp: FdTransport) -> None:
+    """Writes until the pipe is full: link trouble (LinkClosed), inside the hang guard."""
+    t0 = time.monotonic()
+    with pytest.raises(LinkClosed):
+        for _ in range(10_000):  # (a pipe holds 64 KB at most)
+            tp.write(b"x" * 1024)
+    assert time.monotonic() - t0 < 500 * WRITE_TIMEOUT  # hang guard: the pipe fills in ~64 writes, then one write timeout
+
+
+def test_a_write_to_a_pipe_nobody_reads_is_link_trouble():
     r, w = os.pipe()
     os.set_blocking(w, False)
     tp = FdTransport(w, own=False)
     try:
-        t0 = time.monotonic()
+        _fill_a_pipe_nobody_reads(tp)
         with pytest.raises(LinkClosed):
-            for _ in range(10_000):  # (a pipe holds 64 KB at most)
-                tp.write(b"x" * 1024)
-        assert time.monotonic() - t0 < 500 * WRITE_TIMEOUT  # hang guard: the pipe fills in ~64 writes, then one write timeout
+            tp.write(b"x" * 1024)  # (the full pipe again: link trouble again; how long it takes is the timing test's)
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+@pytest.mark.timing  # a latency claim: a write into a full pipe gives up within 20 write timeouts (100 ms, a speed, so the quiet Mac's clock)
+def test_a_write_to_a_full_pipe_gives_up_within_20_write_timeouts():
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    tp = FdTransport(w, own=False)
+    try:
+        _fill_a_pipe_nobody_reads(tp)
         t1 = time.monotonic()
         with pytest.raises(LinkClosed):
             tp.write(b"x" * 1024)
-        assert time.monotonic() - t1 < 20 * WRITE_TIMEOUT  # 100 ms: one write timeout (5 ms) and a 20x margin, not a stop-path wait
+        assert time.monotonic() - t1 < 20 * WRITE_TIMEOUT  # one write timeout (5 ms) and a 20x margin, not a stop-path wait
     finally:
         os.close(r)
         os.close(w)

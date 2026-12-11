@@ -206,15 +206,21 @@ def test_stop_goes_out_while_lost_as_long_as_a_pipe_is_open_and_is_an_error_with
 
 
 # ---- loss paths ----
-@pytest.mark.timing  # a latency claim: the stop attempt after a lost write costs no more than a few write timeouts (a speed; oscar's clock)
-def test_a_write_that_fails_is_a_loss_the_stop_attempt_is_bounded_and_logged():
+def test_a_write_that_fails_is_a_loss_and_the_stop_attempt_is_logged():
     write_delay = WRITE_TIMEOUT  # a lost write costs the real write timeout (host/link/linkio.py): the budget the stop path is measured in
     m, pipe = primed("on", pipe=StubPipe(fail_writes=True, write_delay=write_delay))
+    m.send(np.zeros(6), 1.0)
+    assert m.link.lost and "write" in m.link.lost
+    assert m.log.events("lost") and m.log.events("stop_failed") and pipe.closed
+
+
+@pytest.mark.timing  # a latency claim: the stop attempt after a lost write costs no more than a few write timeouts (a speed; oscar's clock)
+def test_a_write_that_fails_costs_the_stop_path_20_write_timeouts_at_most():
+    m, _ = primed("on", pipe=StubPipe(fail_writes=True, write_delay=WRITE_TIMEOUT))
     t0 = time.monotonic()
     m.send(np.zeros(6), 1.0)
     # the failing write costs one write timeout, the stop attempt one more: 20 of them (100 ms) is far under a 200 ms stop-path wait
-    assert time.monotonic() - t0 < 20 * WRITE_TIMEOUT and m.link.lost and "write" in m.link.lost
-    assert m.log.events("lost") and m.log.events("stop_failed") and pipe.closed
+    assert time.monotonic() - t0 < 20 * WRITE_TIMEOUT and m.link.lost
 
 
 def test_close_stops_what_runs_never_releases_and_survives_a_dead_pipe():
@@ -238,13 +244,26 @@ def test_a_stream_that_does_not_parse_is_a_loss_counted_per_connection():
     assert m.link.lost and "does not parse" in m.link.lost
 
 
-def test_a_backlog_read_after_a_stall_is_not_a_silent_g474():
+def _backlog_read_after_a_stall():
+    """A machine whose host stalled half a second with 40 STATUS frames waiting in the pipe, after the watch read them: (machine, the stale rx)."""
     st = Status(np.zeros(6), np.zeros(6), "on", ("on",) * 6, None, False, 0.0, 0.0)
     frames = [wire.encode(wire.StatusMsg(i, st, 0xF00D, IDENTITY_CRC)) for i in range(40)]
-    m, pipe = primed("on", pipe=StubPipe(reads=[b"".join(frames[:20]), b"".join(frames[20:])]))
-    m.link.rx = m.clock.now() - 0.5  # the host stalled for half a second; the frames waited in the pipe
+    m, _ = primed("on", pipe=StubPipe(reads=[b"".join(frames[:20]), b"".join(frames[20:])]))
+    stale = m.link.rx = m.clock.now() - 0.5  # the host stalled for half a second; the frames waited in the pipe
     m.supervisor.watch()
-    assert m.link.lost is None and m.stats["status"] == 40 and m.clock.now() - m.link.rx < 0.05
+    return m, stale
+
+
+def test_a_backlog_read_after_a_stall_is_not_a_silent_g474():
+    m, stale = _backlog_read_after_a_stall()
+    assert m.link.lost is None and m.stats["status"] == 40
+    assert m.link.rx > stale  # the read took the frames: their time is the reading's
+
+
+@pytest.mark.timing  # a latency claim: when the watch ends the last reading is under 50 ms old, so the link is fresh at once (a speed; oscar's clock)
+def test_a_backlog_read_after_a_stall_is_fresh_within_50_ms():
+    m, _ = _backlog_read_after_a_stall()
+    assert m.clock.now() - m.link.rx < 0.05
 
 
 def test_an_exception_in_the_reader_is_a_loss_with_a_traceback_then_a_reconnect(make):

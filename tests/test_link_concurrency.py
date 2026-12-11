@@ -14,6 +14,11 @@ from host.link.linkwatch import LinkWatch
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
 
+# A writer waits out another thread's write this long (RealMachine.lock_wait): the 80 ms budget is test_link_write_budget.py's claim. These tests
+# check that concurrent writers and readers never race and lose nothing, which is not a claim about how long a holder may hold the lock on a
+# loaded computer, so the wait is set beyond any load here (the link_timeout=0.5 these tests already use is the same choice).
+WRITE_WAIT_UNDER_LOAD = 5.0
+
 
 class _LiveStatusTransport(Transport):
     """Streams valid STATUS frames with cycling acks so pump/on_frame exercises rtt.fields() key inserts and reconnects."""
@@ -60,7 +65,9 @@ def test_linkcore_stats_snapshot_handles_concurrent_writes_and_key_inserts(monke
     watch_errors: list[dict] = []
     log.observer = lambda ev: watch_errors.append(ev) if ev.get("kind") == "linkwatch_error" else None
     tp = _LiveStatusTransport(cfg_crc, clock)
-    m = RealMachine(lambda: tp, calmodel.IDENTITY, clock, log, link_timeout=0.5).open()
+    m = RealMachine(lambda: tp, calmodel.IDENTITY, clock, log, link_timeout=0.5)
+    m.lock_wait = WRITE_WAIT_UNDER_LOAD
+    m.open()
     errors: list[BaseException] = []
     done = threading.Event()
     n_writers, per_writer = 3, 25
@@ -122,7 +129,9 @@ def test_sent_times_concurrent_append_clear_and_check_heard(monkeypatch):
         connects += 1
         return _LiveStatusTransport(cfg_crc, clock, drop_after=15 if connects < 4 else None, hold_tgt=True)
 
-    m = RealMachine(connect, calmodel.IDENTITY, clock, EventLog(), link_timeout=0.5).open()
+    m = RealMachine(connect, calmodel.IDENTITY, clock, EventLog(), link_timeout=0.5)
+    m.lock_wait = WRITE_WAIT_UNDER_LOAD
+    m.open()
     errors: list[BaseException] = []
     done = threading.Event()
     q = np.zeros(wire.N)
