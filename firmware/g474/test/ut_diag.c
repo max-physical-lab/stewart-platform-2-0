@@ -85,6 +85,71 @@ static void quiet_chip_reports_zero_rates_and_no_history(void) {
     CHECK(strstr(out, "\nL 5 ") != NULL && out[m - 9] == '\n'); /* the last leg line, then straight to the terminator */
 }
 
+/* the console's one writer (#518): a line an interrupt said is written by the thread's next put (or drain), whole and in the order it was said */
+static char out_got[2048];
+static size_t out_n;
+static void out_take(void *ctx, const char *s, size_t n) {
+    (void)ctx;
+    memcpy(out_got + out_n, s, n);
+    out_n += n;
+}
+
+static void interrupt_lines_wait_for_the_thread_and_come_out_whole_and_in_order(void) {
+    static fw_hist h;
+    static fw_irq_q q;
+    char got[FW_HIST_N];
+    memset(&h, 0, sizeof h);
+    memset(&q, 0, sizeof q);
+    out_n = 0;
+    fw_console_put(&h, &q, out_take, NULL, "L1 thread\n", 10);
+    CHECK(fw_irq_put(&q, "A 1 interrupt\n", 14));
+    size_t n = fw_hist_read(&h, got, sizeof got);
+    CHECK(n == 10 && memcmp(got, "L1 thread\n", 10) == 0); /* the interrupt's line is not in the history: only the thread writes it */
+    CHECK(fw_irq_put(&q, "E 2 interrupt\n", 14));
+    fw_console_put(&h, &q, out_take, NULL, NULL, 0); /* the main loop's drain alone */
+    const char *drained = "L1 thread\nA 1 interrupt\nE 2 interrupt\n";
+    n = fw_hist_read(&h, got, sizeof got);
+    CHECK(n == strlen(drained) && memcmp(got, drained, n) == 0);
+    fw_console_put(&h, &q, out_take, NULL, "L3 thread\n", 10);
+    const char *want = "L1 thread\nA 1 interrupt\nE 2 interrupt\nL3 thread\n";
+    n = fw_hist_read(&h, got, sizeof got);
+    CHECK(n == strlen(want) && memcmp(got, want, n) == 0); /* the thread's own line comes after the ones said before it */
+    CHECK(out_n == strlen(want) && memcmp(out_got, want, out_n) == 0); /* and out the same way */
+    CHECK(fw_irq_get(&q, got, sizeof got) == 0); /* drained: nothing is left to write twice */
+    CHECK(!fw_irq_put(&q, "", 0) && q.dropped == 0); /* an empty line is nothing */
+}
+
+static void the_interrupts_queue_drops_what_has_no_room_and_wraps_around_whole_lines(void) {
+    static fw_irq_q q;
+    char got[FW_IRQ_LINE_MAX + 1], line[100];
+    memset(&q, 0, sizeof q);
+    memset(line, 'x', sizeof line);
+    int put = 0;
+    while (fw_irq_put(&q, line, sizeof line)) put++;
+    CHECK(put == (FW_IRQ_Q_N - 1) / (sizeof line + 1)); /* each line is its length byte and its text; one slot stays free */
+    CHECK(q.dropped == 1); /* the first that had no room: counted, not written */
+    int read = 0;
+    size_t k;
+    while ((k = fw_irq_get(&q, got, sizeof got)) > 0) {
+        CHECK(k == sizeof line && memcmp(got, line, k) == 0); /* whole, as put */
+        read++;
+    }
+    CHECK(read == put);
+    for (int i = 0; i < 2000; i++) { /* lines of many lengths go round the ring's end many times */
+        char s[40];
+        size_t len = 1 + (size_t)(i % 37);
+        memset(s, 'a' + i % 26, sizeof s);
+        CHECK(fw_irq_put(&q, s, len));
+        size_t g = fw_irq_get(&q, got, sizeof got);
+        CHECK(g == len && memcmp(got, s, len) == 0);
+    }
+    char longl[300];
+    memset(longl, 'z', sizeof longl);
+    CHECK(fw_irq_put(&q, longl, sizeof longl));
+    CHECK(fw_irq_get(&q, got, sizeof got) == FW_IRQ_LINE_MAX); /* a longer line is cut to the line's maximum */
+}
+
+
 void ut_diag(void) {
     ten_digit_counters();
     for (size_t cap = 1; cap <= FW_DIAG_TEXT_N; cap++) {
@@ -113,4 +178,6 @@ void ut_diag(void) {
     console_words_match_byte_by_byte();
     console_history_keeps_the_newest_bytes();
     quiet_chip_reports_zero_rates_and_no_history();
+    interrupt_lines_wait_for_the_thread_and_come_out_whole_and_in_order();
+    the_interrupts_queue_drops_what_has_no_room_and_wraps_around_whole_lines();
 }

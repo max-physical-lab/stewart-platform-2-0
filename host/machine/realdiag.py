@@ -16,10 +16,14 @@ WINDOW = 512  # bytes at a chunk's end where a frame can start (a frame is far s
 
 
 def text_of(raw: bytes) -> str:
-    """The console text in a mixed stream of frames and text (the bytes as the pipe gave them)."""
+    """The console text in a mixed stream of frames and text (the bytes as the pipe gave them), cut at the terminator: what follows "LOG end"
+    is the frames the link carries on (a frame a read ends inside is neither a frame here nor text)."""
     out = bytearray()
     for chunk in raw.split(b"\x00"):
         out += _text_part(chunk)
+    cut = out.find(END)
+    if cut >= 0:
+        del out[cut + len(END) :]
     return out.decode("ascii", "replace")
 
 

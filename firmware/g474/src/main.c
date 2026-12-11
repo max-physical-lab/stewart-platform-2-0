@@ -74,6 +74,7 @@ int main(void) {
             while ((DWT->CYCCNT - c0) < ms * (BOARD_SYSCLK_HZ / 1000U)) { }
         }
 #endif
+        hal_console_flush(); /* the lines the interrupts said since the last turn (one writer: this thread) */
         main_turns++;
         __WFI();
     }

@@ -78,5 +78,6 @@ void hal_trace_boot(bool keep);
 
 /* console (hal_uart.c) */
 void hal_uart_init(void);
-void hal_console(void *ctx, const char *line);
+void hal_console(void *ctx, const char *line);      /* a line of the console; said in an interrupt, it is written by the thread */
+void hal_console_flush(void);                        /* the thread writes the interrupts' lines queued so far (main loop) */
 #endif

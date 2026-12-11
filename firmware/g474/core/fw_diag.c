@@ -29,6 +29,47 @@ size_t fw_hist_read(const fw_hist *h, char *out, size_t max) {
     return n;
 }
 
+/* the interrupts' queue: a byte ring with one slot kept empty, so head (written by the interrupts only) and tail (by the thread only) are
+ * never written by both; the line's bytes are stored before head moves past them, and the compiler is told not to move them after it */
+bool fw_irq_put(fw_irq_q *q, const char *s, size_t n) {
+    if (n == 0) return false;
+    if (n > FW_IRQ_LINE_MAX) n = FW_IRQ_LINE_MAX;
+    size_t h = q->head, used = (h + FW_IRQ_Q_N - q->tail) % FW_IRQ_Q_N;
+    if (n + 1 > FW_IRQ_Q_N - 1 - used) {
+        q->dropped++;
+        return false;
+    }
+    q->buf[h] = (char)n;
+    for (size_t i = 0; i < n; i++) q->buf[(h + 1 + i) % FW_IRQ_Q_N] = s[i];
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    q->head = (h + 1 + n) % FW_IRQ_Q_N;
+    return true;
+}
+
+size_t fw_irq_get(fw_irq_q *q, char *out, size_t max) {
+    size_t t = q->tail;
+    if (t == q->head) return 0;
+    size_t n = (unsigned char)q->buf[t];
+    size_t k = n < max ? n : max; /* (max is FW_IRQ_LINE_MAX at the one caller: a whole line) */
+    for (size_t i = 0; i < k; i++) out[i] = q->buf[(t + 1 + i) % FW_IRQ_Q_N];
+    __atomic_signal_fence(__ATOMIC_SEQ_CST);
+    q->tail = (t + 1 + n) % FW_IRQ_Q_N;
+    return k;
+}
+
+void fw_console_put(fw_hist *h, fw_irq_q *q, fw_out_fn out, void *ctx, const char *s, size_t n) {
+    char line[FW_IRQ_LINE_MAX];
+    size_t k;
+    while ((k = fw_irq_get(q, line, sizeof line)) > 0) { /* the interrupts' lines first: they were said before s */
+        fw_hist_put(h, line, k);
+        out(ctx, line, k);
+    }
+    if (n) {
+        fw_hist_put(h, s, n);
+        out(ctx, s, n);
+    }
+}
+
 /* the terminator: every LOG! text ends with it, so a host reading the link stops here (host/machine/realdiag.py) */
 #define FW_LOG_END "LOG end\n"
 #define FW_LOG_END_N (sizeof FW_LOG_END - 1)

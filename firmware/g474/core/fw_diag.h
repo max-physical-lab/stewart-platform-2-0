@@ -3,11 +3,12 @@
  * LOG! (the console's last lines, the load and delivery counters, the watchdog's registers) is assembled here from a fw_diag the caller
  * fills: the board from its counters (firmware/g474/src/hal_core.c, hal_stall.c, usb_link.c, the IWDG registers), the emulator from its own models
  * (firmware/g474/test/sim_app.c). A field the caller does not model is 0; nothing here invents a value. The console history is the ring of the lines the
- * core's console said (fw_hist), kept by whoever emits them: the board's hal_uart.c, the emulator's sim_app.c.
+ * core's console said (fw_hist), written by one writer: the thread, through fw_console_put (the board's hal_uart.c, the emulator's sim_app.c).
  */
 #ifndef FW_DIAG_H
 #define FW_DIAG_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -23,6 +24,29 @@ typedef struct {
 void fw_hist_put(fw_hist *h, const char *s, size_t n);
 /* the oldest first, up to max bytes (the newest of them); returns the length written */
 size_t fw_hist_read(const fw_hist *h, char *out, size_t max);
+
+/* One writer for the history and the UART ring (#518). The thread writes them (fw_console_put: the main loop and the core's lines at thread
+ * level). A line an interrupt says waits in fw_irq_q, a small queue of its own, and the thread's next write (or the main loop's drain) puts it
+ * in the history and out first, in the order it was said: the history never has two writers in one line. The queue is single-producer per
+ * line: every interrupt that says a line runs at HAL_PRIO_CORE and never preempts another (hal_port.h), and the thread is its one reader. */
+#define FW_IRQ_Q_N 512       /* bytes: a line is one length byte and its text */
+#define FW_IRQ_LINE_MAX 127  /* a longer line is cut to this */
+typedef struct {
+    volatile size_t head;      /* the next byte to write (the interrupts') */
+    volatile size_t tail;      /* the next byte to read (the thread's); head == tail: empty */
+    volatile unsigned dropped; /* lines the queue had no room for */
+    char buf[FW_IRQ_Q_N];
+} fw_irq_q;
+
+/* an interrupt's line: false (and counted in dropped) when there is no room for it; an empty line is ignored */
+bool fw_irq_put(fw_irq_q *q, const char *s, size_t n);
+/* the thread's side: the oldest whole line into out (not NUL-terminated; out holds FW_IRQ_LINE_MAX bytes); returns its length, 0 when empty */
+size_t fw_irq_get(fw_irq_q *q, char *out, size_t max);
+
+/* where a written line goes besides the history (the board's UART ring, the emulator's console) */
+typedef void (*fw_out_fn)(void *ctx, const char *s, size_t n);
+/* the thread's writer: the queued lines first (each into the history and out), then s (n bytes; n 0: the drain alone) */
+void fw_console_put(fw_hist *h, fw_irq_q *q, fw_out_fn out, void *ctx, const char *s, size_t n);
 
 /* The size of the LOG! text: six legs with ten-digit counters and the longest boot notes (about 3.9 KB), then the console history in what is left. */
 #define FW_DIAG_TEXT_N 4736

@@ -60,3 +60,18 @@ def test_a_frame_between_two_pieces_of_the_text_is_taken_out_and_the_text_joins(
     split = 128
     raw = text[:split] + frames + text[split:]
     assert realdiag.text_of(raw) == text.decode("ascii")
+
+
+def test_bytes_after_the_terminator_are_not_text():
+    """The G474's STATUS frames go on after "LOG end"; a read can end inside one, and that cut frame is neither a frame nor the text (#518)."""
+    app = AppC(0.0, reset=3)
+    app.up_bytes()
+    app.rx(0.0, b"LOG!\n")
+    text = app.up_bytes()
+    for k in range(6):
+        app.run(0.005 * k)
+    frames = app.up_bytes()
+    assert frames and b"\x00" in frames
+    raw = text + frames[: len(frames) - 7]  # the last frame's final bytes are still on the wire
+    assert realdiag.text_of(raw) == text.decode("ascii")
+    assert realdiag.text_of(raw).endswith(realdiag.END.decode("ascii"))
