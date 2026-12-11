@@ -44,6 +44,15 @@ class Verdict:
         return self.kind != "ok"
 
 
+def whole_turn(ref: float, angle: float, turn: float) -> tuple[int, float]:
+    """THE rule for which whole turn an angle is on, given a reference angle: (k, offset), k the whole number of turns nearest (angle - ref),
+    offset = (angle - ref) - k·turn, |offset| <= turn/2. Every whole-turn choice on the host goes through here: this check (classify), the
+    recovery's pick (host/safety/turnres.py) and the operator's re-zero (host/calrun/rezero.py plan)."""
+    d = angle - ref
+    k = round(d / turn)
+    return k, d - k * turn
+
+
 def classify(last_q: Sequence[float], q: Sequence[float], turn: float) -> list[Verdict]:
     """Per leg: ok (same turn), flipped(k) (a whole number of turns away), ambiguous (between), no_data (a NaN/inf, or no last q)."""
     out: list[Verdict] = []
@@ -52,8 +61,8 @@ def classify(last_q: Sequence[float], q: Sequence[float], turn: float) -> list[V
             out.append(Verdict("no_data"))
             continue
         d = b - a
-        k = round(d / turn)
-        if abs(d - k * turn) > AMBIGUOUS * turn:
+        k, off = whole_turn(a, b, turn)
+        if abs(off) > AMBIGUOUS * turn:
             out.append(Verdict("ambiguous", delta=d))
         elif k:
             out.append(Verdict("flipped", k, d, b - k * turn))

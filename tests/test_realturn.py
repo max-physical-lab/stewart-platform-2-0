@@ -1,0 +1,275 @@
+"""host/served/realturn.py: the whole-turn recovery's bookkeeping, with stand-ins for the session (no link, no camera). The decision is
+host/safety/turnres.py's (tests/test_turnres.py); this checks what the session writes, when it asks again, what it says, and when the keeper is
+seeded (only after a relabel the camera verified, and only when every other leg agrees with the last-pose file)."""
+
+from __future__ import annotations
+
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.link.calmodel import TURN
+from host.link.linkio import LinkError
+from host.safety import continuity as c
+from host.safety.turnres import RETRY_S, Pick
+from host.served import realturn
+from host.served.realturn import Turns
+
+NAN = float("nan")
+
+
+def _log():
+    seen: list = []
+    return SimpleNamespace(add=lambda kind, **kw: seen.append((kind, kw))), seen
+
+
+def _session(q_seen=None, fresh=True, machine=None, keeper=None):
+    """A stand-in with the camera's crank on every leg (`q_seen`, model frame) and the keeper's last-pose file (none unless `keeper`)."""
+    log, seen = _log()
+    pose = object() if fresh else None
+    q_cam = np.zeros(6) if q_seen is None else np.asarray(q_seen, float)
+    host = SimpleNamespace(
+        t=0.0,
+        camera=SimpleNamespace(fresh=lambda t: pose),
+        ik=SimpleNamespace(reach=lambda p: (q_cam, np.ones(6, bool))),
+    )
+    s = SimpleNamespace(
+        host=host,
+        calib=SimpleNamespace(zero_error=np.zeros(6)),
+        machine=machine or SimpleNamespace(config_ref=lambda q_ref: None, status=lambda: SimpleNamespace(q=np.zeros(6))),
+        keeper=keeper,
+        log=log,
+    )
+    return s, seen
+
+
+def test_settle_verifies_a_relabelled_leg_that_agrees_with_its_camera():
+    t = Turns()
+    t.applied, t.expect, t.attempts = {2: 0.5}, {2: 0.5}, {2: 1.0}
+    realturn.settle(None, t, SimpleNamespace(q=[NAN, NAN, 0.5 + math.radians(0.3), 0.0, 0.0, 0.0]))
+    assert t.verified == {2} and not t.applied and not t.expect and 2 not in t.attempts and not t.bad
+
+
+def test_settle_refuses_a_relabel_that_disagrees_with_its_camera():
+    t = Turns()
+    t.applied, t.expect = {2: 0.5}, {2: 0.5}
+    realturn.settle(None, t, SimpleNamespace(q=[0.0, 0.0, 0.5 + math.radians(2.0), 0.0, 0.0, 0.0]))
+    assert not t.verified and 2 in t.bad and "not trusted" in t.bad[2]
+    assert "+2.00°" in t.bad[2]  # the disagreement, in degrees, as the session says it
+
+
+def test_settle_leaves_a_leg_still_silent_as_it_was():
+    t = Turns()
+    t.applied, t.expect = {1: 0.5}, {1: 0.5}
+    realturn.settle(None, t, SimpleNamespace(q=[0.0, NAN, 0.0, 0.0, 0.0, 0.0]))
+    assert t.applied == {1: 0.5} and t.expect == {1: 0.5} and not t.verified
+
+
+def _st(q=(0.0,) * 6, fault=None, back=None):
+    """A Status stand-in for the look: its angles (NaN: no read), the fault text, the drives that answer (Status.back)."""
+    return SimpleNamespace(q=np.asarray(q, float), fault=fault, back=back)
+
+
+def _refusals(seen):
+    return [kw["why"] for k, kw in seen if k == "turn_refused"]
+
+
+def test_said_is_logged_once_per_distinct_reason():
+    s, seen = _session()
+    t = Turns()
+    t.refused = {1: "leg 1: no fresh trusted camera pose"}
+    assert realturn.said(s, t, _st(q=(0, NAN, 0, 0, 0, 0))) == ["leg 1: no fresh trusted camera pose"]
+    assert realturn.said(s, t, _st(q=(0, NAN, 0, 0, 0, 0))) == ["leg 1: no fresh trusted camera pose"]  # the same look again: nothing new to say
+    assert len(_refusals(seen)) == 1
+    t.bad = {3: "leg 3: relabelled, not trusted"}
+    realturn.said(s, t, _st())
+    assert len(_refusals(seen)) == 2
+
+
+def test_said_with_nothing_refused_says_nothing_and_logs_only_a_change():
+    s, seen = _session()
+    assert realturn.said(s, Turns(), _st()) == []
+    assert _refusals(seen) == []  # the empty set is the initial one: nothing to log
+
+
+def test_every_leg_has_exactly_one_state_and_the_first_that_holds_wins():
+    t = Turns()
+    t.refused = {0: "leg 0: no fresh trusted camera pose", 3: "leg 3: no reference angle"}
+    t.applied = {4: 0.1}
+    t.verified = {2}
+    t.bad = {5: "leg 5: relabelled, not trusted"}
+    st = _st(q=(NAN, NAN, 0.2, NAN, NAN, 0.3), fault="leg 0 ambiguous: Δ+9.0 deg; leg 1 ambiguous: Δ-9.0 deg; leg 4 ambiguous: Δ+8.0 deg", back=(0, 4))
+    got = realturn.states(t, st)
+    assert got[0] == (realturn.Leg.REFUSED, "leg 0: no fresh trusted camera pose")  # refused beats named
+    assert got[1][0] is realturn.Leg.AMBIGUOUS and got[1][1].startswith("named ambiguous")  # named, not refused: the host is picking
+    assert got[2] == (realturn.Leg.RESOLVED, "verified against the camera")
+    assert got[3] == (realturn.Leg.REFUSED, "leg 3: no reference angle")
+    assert got[4] == (realturn.Leg.AMBIGUOUS, "q_ref sent, the reboot is due")  # named, applied: beats back
+    assert got[5] == (realturn.Leg.REFUSED, "leg 5: relabelled, not trusted")  # a read leg that disagrees with its camera
+    assert realturn.states(Turns(), _st(q=(NAN,) * 6, back=(1,)))[1] == (realturn.Leg.BACK, "")
+    assert realturn.states(Turns(), _st(q=(NAN,) * 6))[1] == (realturn.Leg.SILENT, "")
+
+
+def test_a_state_change_is_logged_once_not_per_look():
+    s, seen = _session()
+    st = _st(q=(NAN, 0, 0, 0, 0, 0), back=(0,))
+    t = Turns()  # one session's book: the same look twice (a fresh book each time would be a new state each time)
+    realturn.said(s, t, st)
+    realturn.said(s, t, st)
+    assert [kw["legs"] for k, kw in seen if k == "turn_states"] == [
+        [[0, "back", ""], [1, "resolved", ""], [2, "resolved", ""], [3, "resolved", ""], [4, "resolved", ""], [5, "resolved", ""]]
+    ]
+
+
+def test_a_leg_silent_in_the_wait_that_reads_again_a_whole_turn_from_the_camera_is_refused():
+    """The G474 can take a wrong whole turn silently (a displacement of k turns plus a residue inside its window reads as a small move): the read
+    is checked against the camera's whole turn, and a whole turn apart is not trusted."""
+    s, _ = _session(q_seen=[0, 0, 0, 0.2, 0, 0])  # the camera: leg 3 at 0.2 rad
+    t = Turns()
+    t.gone = {3}
+    realturn.settle(s, t, _st(q=(0, 0, 0, 0.2 - TURN, 0, 0)))  # the G474 reads it one whole turn below the camera
+    assert 3 in t.bad and "not trusted" in t.bad[3] and 3 not in t.verified
+
+
+def test_a_leg_that_reads_again_within_agree_of_the_camera_is_verified():
+    s, _ = _session(q_seen=[0, 0, 0, 0.2, 0, 0])
+    t = Turns()
+    t.gone = {3}
+    realturn.settle(s, t, _st(q=(0, 0, 0, 0.2 + math.radians(0.3), 0, 0)))
+    assert t.verified == {3} and not t.bad
+
+
+def test_a_leg_that_reads_again_with_no_fresh_camera_pose_is_left_to_the_keeper():
+    """No camera angle: nothing is verified or refused here; the keeper's continuity judges the leg, as it does for any power-up without a camera."""
+    s, _ = _session(fresh=False)
+    t = Turns()
+    t.gone = {1}
+    st = _st(q=(0, 0.1, 0, 0, 0, 0))
+    realturn.settle(s, t, st)
+    assert 1 not in t.verified and 1 not in t.bad and 1 not in t.refused
+    assert realturn.said(s, t, st) == []  # nothing the wait must say
+
+
+def test_send_records_the_accepted_q_refs_and_refuses_the_rest():
+    sent: list = []
+    s, _ = _session(machine=SimpleNamespace(config_ref=lambda q_ref: sent.append(q_ref)))
+    t = Turns()
+    took = realturn.send(s, t, [Pick(0, 0.1), Pick(3, None, "leg 3: no fresh trusted camera pose")], now=5.0)
+    assert took == [0] and sent == [{0: 0.1}]
+    assert t.applied == {0: 0.1} and t.expect == {0: 0.1}
+    assert t.attempts == {0: 5.0, 3: 5.0}
+    assert t.refused == {3: "leg 3: no fresh trusted camera pose"}
+
+
+def test_a_g474_refusal_of_the_config_refuses_its_picks_and_paces_them():
+    def refuse(q_ref):
+        raise ValueError("config refused: not while the drives run")
+
+    s, _ = _session(machine=SimpleNamespace(config_ref=refuse))
+    t = Turns()
+    took = realturn.send(s, t, [Pick(0, 0.1), Pick(1, 0.2)], now=7.0)
+    assert took == [] and not t.applied and not t.expect
+    assert set(t.refused) == {0, 1} and "the G474 refused its q_ref" in t.refused[0]
+    assert t.attempts == {0: 7.0, 1: 7.0}
+
+
+def test_no_answer_to_the_config_is_refused_too_and_the_leg_is_asked_again_later():
+    def silent(q_ref):
+        raise LinkError("no answer")
+
+    s, _ = _session(machine=SimpleNamespace(config_ref=silent))
+    t = Turns()
+    assert realturn.send(s, t, [Pick(4, 0.3)], now=2.0) == []
+    assert "no answer" in t.refused[4]
+    assert t.attempts[4] == 2.0
+
+
+def test_no_accepted_pick_makes_no_write():
+    calls: list = []
+    s, _ = _session(machine=SimpleNamespace(config_ref=lambda q_ref: calls.append(q_ref)))
+    realturn.send(s, Turns(), [Pick(0, None, "why")], now=1.0)
+    assert calls == []
+
+
+def test_a_later_accept_clears_the_refusal():
+    s, _ = _session()
+    t = Turns()
+    t.refused = {0: "leg 0: old refusal"}
+    realturn.send(s, t, [Pick(0, 0.4)], now=3.0)
+    assert 0 not in t.refused and t.applied == {0: 0.4}
+
+
+def test_decide_asks_each_leg_once_per_retry_period():
+    s, _ = _session(q_seen=[0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    t = Turns()
+    t.attempts = {1: 10.0}
+    picks = realturn.decide(s, t, delta={0: 0.0, 1: 0.0}, legs=[0, 1], now=10.0 + RETRY_S / 2)
+    assert [p.leg for p in picks] == [0]  # leg 1 was asked less than a retry period ago
+    picks = realturn.decide(s, t, delta={0: 0.0, 1: 0.0}, legs=[0, 1], now=10.0 + RETRY_S)
+    assert sorted(p.leg for p in picks) == [0, 1]
+
+
+def test_decide_with_no_fresh_pose_refuses_each_named_leg_saying_so():
+    s, _ = _session(fresh=False)
+    t = Turns()
+    t.applied = {2: 0.2}  # a reference the G474 holds: the refusal is the camera's, not the basis's
+    picks = realturn.decide(s, t, delta={2: 0.1}, legs=[2], now=0.0)
+    assert len(picks) == 1 and not picks[0].accepted and "no fresh trusted camera pose" in picks[0].why
+
+
+def test_the_basis_is_the_applied_q_ref_then_the_last_pose_file(monkeypatch):
+    keeper = SimpleNamespace(path="/x", frame=lambda: None)
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=np.array([0.7, 0.8, 0.9, 0.0, 0.0, 0.0])))
+    s, _ = _session(keeper=keeper)
+    t = Turns()
+    assert realturn.basis(s, t, 2) == pytest.approx(0.9)  # no CONFIG sent: the pre-silence angle from the file
+    t.applied = {2: 0.5}
+    assert realturn.basis(s, t, 2) == 0.5  # a CONFIG the host made is the G474's reference now
+    s_nokeeper, _ = _session(keeper=None)
+    assert realturn.basis(s_nokeeper, Turns(), 2) is None
+
+
+def test_prune_forgets_a_refusal_of_a_leg_that_is_no_longer_silent():
+    t = Turns()
+    t.refused = {0: "a", 2: "b"}
+    realturn.prune(t, silent=[2])
+    assert t.refused == {2: "b"}
+
+
+def test_seed_only_after_a_camera_verified_relabel_and_agreeing_legs(monkeypatch):
+    last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last))
+    seeded: list = []
+    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
+    reads = last.copy()
+    reads[2] = last[2] + TURN  # leg 2 relabelled by a whole turn (flipped), the others unchanged
+    s, seen = _session(keeper=keeper, machine=SimpleNamespace(status=lambda: SimpleNamespace(q=reads)))
+    t = Turns()
+    t.verified = {2}
+    assert realturn.seed_recovered(s, t) is True
+    assert seeded and np.allclose(seeded[0], reads) and seen[-1][0] == "turn_seeded"
+
+
+def test_no_seed_when_another_leg_disagrees_with_the_file(monkeypatch):
+    last = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])
+    monkeypatch.setattr(c, "read_last_pose", lambda path, frame=None: SimpleNamespace(q=last))
+    seeded: list = []
+    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda calib, rev, legs=None: seeded.append(legs))
+    reads = last.copy()
+    reads[2] = last[2] + TURN
+    reads[4] = last[4] + TURN  # not verified, and not the same turn as the file: a doubt the keeper keeps
+    s, _ = _session(keeper=keeper, machine=SimpleNamespace(status=lambda: SimpleNamespace(q=reads)))
+    t = Turns()
+    t.verified = {2}
+    assert realturn.seed_recovered(s, t) is False and seeded == []
+
+
+@pytest.mark.parametrize("make", [lambda t: None, lambda t: t.refused.update({1: "x"}), lambda t: t.bad.update({1: "x"})])
+def test_no_seed_without_a_clean_verified_recovery(make):
+    keeper = SimpleNamespace(path="/x", frame=lambda: None, seed=lambda *a, **k: pytest.fail("seeded without a verified recovery"))
+    s, _ = _session(keeper=keeper)
+    t = Turns()
+    make(t)
+    assert realturn.seed_recovered(s, t) is False

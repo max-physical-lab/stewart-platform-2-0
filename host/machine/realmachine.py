@@ -319,6 +319,41 @@ class RealMachine:
         finally:
             link._end_origin(old, applied=ok)
 
+    def config_ref(self, q_ref: dict[int, float]) -> None:
+        """CONFIG with a whole-turn reference per leg (`q_ref`: leg -> crank rad, the G474 frame): the G474 takes that leg's whole turn from it at
+        the leg's next origin (wire rev 2; host/link/calmodel.py config). Off only: the G474 takes a CONFIG off or booting. The wiring is the same
+        frame, so its CRC is the one the link holds. ValueError: refused (the G474's words); LinkError: no link or no answer, the words say which;
+        Unanswered: no reply while STATUS flows (the link stays up: the caller tries again later)."""
+        if not q_ref or any(not 0 <= i < wire.N for i in q_ref):
+            raise ValueError(f"config q_ref: want legs (0-{wire.N - 1}) -> crank rad, got {q_ref!r}")
+        link = self.link
+        self._require_live("config q_ref")
+        state = self.status().state
+        if state != "off":
+            raise ValueError(f"config q_ref: not while {state} (off only: Release first)")
+        seq = link._next()
+        ref = tuple(q_ref.get(i) for i in range(wire.N))
+        link._mark_waiting(seq)
+        try:
+            link.write(link.calib.config(seq, ref))
+            link.log.add("config", seq=seq, q_ref={str(i): round(float(x), 6) for i, x in q_ref.items()}, cfg=link.expect)
+            rep = link._await_reply(seq)
+        except LinkBusy as e:  # not sent: refused, the link stays up
+            link._unmark_waiting(seq)
+            raise LinkError(f"config q_ref not sent: {e}") from e
+        except LinkClosed as e:
+            link._unmark_waiting(seq)
+            self.supervisor.lose(f"write: {e}")
+            raise LinkError(f"link lost: {e}") from e
+        except LinkError as e:
+            if link.lost is None:
+                note = link._ack_note(seq)
+                raise Unanswered(f"config q_ref: {e}: {note}") from e
+            raise LinkError(f"config q_ref: {e}") from e
+        link.log.add("reply", action="config", seq=seq, ok=rep.ok, text=rep.text)
+        if not rep.ok:
+            raise ValueError(rep.text or "config q_ref refused")
+
     def _require_live(self, what: str) -> None:
         link = self.link
         msg, now = link.msg, link.clock.now()

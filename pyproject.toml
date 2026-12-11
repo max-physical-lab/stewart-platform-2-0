@@ -139,6 +139,7 @@ strict = [
     "host/emu/__init__.py",
     "host/jsonlog.py",
     "host/link/__init__.py",
+    "host/link/faulttext.py",
     "host/link/turnjump.py",
     "host/link/wireframe.py",
     "host/link/wirefan.py",

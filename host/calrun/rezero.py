@@ -40,6 +40,7 @@ from host.link.calmodel import (
 from host.calrun import zerocheck
 from host.cal.calstore import CalStore, origin_of
 from host.cal.camnoise import STILL  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
+from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
 from host.link.wire import N
 
 TOLERANCE = math.radians(1.0)  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
@@ -56,7 +57,7 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
     for i in legs:
         if not (math.isfinite(q[i]) and math.isfinite(truth[i])):
             raise ValueError(f"leg {i}: no angle to zero from ({q[i]!r} read, {truth[i]!r} wanted)")
-        shift = round(float(truth[i] - q[i]) / TURN)  # whole turns the frame is off, the nearest: what is left is the least zero error
+        shift, _ = whole_turn(float(q[i]), float(truth[i]), TURN)  # whole turns the frame is off, the nearest (host/safety/continuity.py: the one rule)
         frame = q[i] + shift * TURN  # what the G474 will read
         k_of[i] = math.floor(frame / TURN)  # its whole turn, ORIGIN's number (the G474 keeps the fraction it reads)
         turns[i], zero[i] = k_of[i], float(truth[i] - frame)

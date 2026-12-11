@@ -43,7 +43,7 @@ from host.session.ready import NotReady, await_ready
 from .realrun import RealRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)
 from host.session.homeplan import home_plan  # the certified, planned way home (host/safety/certify.py and host/session/simulate.py use it there too)
-from . import realreprobe
+from . import realreprobe, realturn
 from .realreprobe import Waiting
 from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
@@ -91,6 +91,7 @@ class Session:
         )
         self._mode, self.applied = "idle", Applied()  # the calibration as the host applies it (host/rules/applied.py; open loads it)
         self.keeper: Keeper | None = None  # the whole-turn continuity (host/safety/lastpose.py): on for the real machine, opt-in for emu
+        self.turns = realturn.Turns()  # the whole-turn recovery of a waiting session's ambiguous legs (host/served/realturn.py), reset when it is ready
         self.calib_path = None  # the calibration file this session's store is (open sets it; None: the environment default)
 
     @property
@@ -277,7 +278,9 @@ class Session:
         let `action` go. This is I/O (the View): nothing that must follow a Stop check may be placed after it. A Stop is never refused
         (powerrules.verdict), and its view would wait for the runner's lock (round 10 B1)."""
         if action != "stop":
-            realreprobe.refuse_while_waiting(self.waiting, action)
+            # (a reboot without a leg is never let through while waiting: the G474's Status.back is read only for the one leg it could exempt)
+            back = self.machine.status().back if self.waiting is not None and action == "reboot" and leg is not None else None
+            realreprobe.refuse_while_waiting(self.waiting, action, leg, back)
             powerrules.check(action, powerview.view(self.host, self.machine, failed=self.runner.failed, lock=self.runner.lock), powerrules.Ctx("real", leg=leg))
 
     def send_power(self, action: str, leg: int | None = None) -> None:

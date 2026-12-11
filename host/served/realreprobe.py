@@ -10,10 +10,12 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import jsonlog
+from host.link.faulttext import ambiguous_offsets
 from host.link.fwcfg import const
 from host.link.linkio import LinkError, Unanswered
 from host.base.refused import Refused
 from host.session.ready import NotReady, missing
+from . import realturn
 
 _log = logging.getLogger(__name__)
 PING_WAIT = (
@@ -34,10 +36,11 @@ class Waiting:
     )
 
 
-def refuse_while_waiting(w: Waiting | None, action: str) -> None:
+def refuse_while_waiting(w: Waiting | None, action: str, leg: int | None = None, back: tuple | None = None) -> None:
     """No power verb but Stop (and nothing that drives) while the drives give no encoder read: the host asks them again by itself (Refused, code
-    no_motor_power). `w`: the session's `waiting`."""
-    if w is not None:
+    no_motor_power). `w`: the session's `waiting`. The one exception is a reboot of a leg whose drive answers (`back`: the G474's Status.back):
+    that leg is not silent, so the operator's reboot of it is let through (the wait does not hold a drive that is there)."""
+    if w is not None and not (action == "reboot" and leg is not None and back is not None and leg in back):
         raise Refused(
             f"{action}: not while the drives give no encoder read (legs {w.legs}): the host is waiting for the motor power and asks them again by itself",
             code="no_motor_power",
@@ -77,12 +80,37 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     st, silent = _returned(s, st, ping_wait)
     if st.state not in ("fault", "off") or not silent:
         return []
-    if any(
-        st.drives[i] != "off" for i in silent
-    ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque)
+    rebooted = _recover_then_reboot(s, st, silent, off_wait)
+    s.log.add("reprobe", legs=rebooted, fault=st.fault, drives=list(st.drives))
+    return rebooted
+
+
+def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
+    """The legs the G474 named ambiguous (its fault text: host/link/faulttext.py) get their whole turn from the host's own sources first
+    (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before."""
+    named, picks = _named_picks(s, st, silent)
+    sent = [p.leg for p in picks if p.accepted]
+    if any(st.drives[i] != "off" for i in silent) or (
+        sent and st.state != "off"
+    ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
         _drives_off(s, off_wait)  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
         # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
-    for i in silent:
+    if picks:
+        sent = realturn.send(s, s.turns, picks, s.clock.now())
+        realturn.prune(s.turns, silent)
+    return _reboot(s, [i for i in silent if i not in named or i in sent], silent)
+
+
+def _named_picks(s, st, silent: list[int]):
+    """(the silent legs the fault text names ambiguous, one Pick each whose retry is due)."""
+    delta = ambiguous_offsets(st.fault)
+    named = [i for i in silent if i in delta]
+    return named, (realturn.decide(s, s.turns, delta, named, s.clock.now()) if named else [])
+
+
+def _reboot(s, legs: list[int], silent: list[int]) -> list[int]:
+    """Each leg rebooted once: a reboot the G474 does not answer waits on a silent drive (NotReady: the note says why)."""
+    for i in legs:
         try:
             s.machine.power("reboot", i)
         except Unanswered as e:  # STATUS flows but the reboot goes unanswered: it waits on a silent drive (no motor power); a link
@@ -90,8 +118,7 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
             raise NotReady(
                 f"{e}; legs {silent} give no read: is the motor power on? (if it is, the note says what the G474 did with the command)", silent
             ) from e
-    s.log.add("reprobe", legs=silent, fault=st.fault, drives=list(st.drives))
-    return silent
+    return legs
 
 
 def _drives_off(s, off_wait: float) -> None:
@@ -167,8 +194,10 @@ def power_step(s) -> bool:
     st = s.machine.status()
     with s.runner.lock:
         why = missing(st, s.host.enc, s.machine.lost)
-    if why:
-        s.waiting = Waiting(w.legs, "; ".join(why), w.finish, st.back is not None)
+    realturn.settle(s, s.turns, st)  # the legs that read again: checked against the camera's whole turn (host/served/realturn.py)
+    refusals = realturn.said(s, s.turns, st)  # (said once per distinct reason, not per look)
+    if why or s.turns.bad:  # a read the camera disagrees with is no drive: not ready (the whole-turn check, host/served/realturn.py settle)
+        s.waiting = Waiting(w.legs, "; ".join(why + refusals), w.finish, st.back is not None)
         return False
     if (
         st.state == "fault"
@@ -176,6 +205,8 @@ def power_step(s) -> bool:
         s.machine.power(
             "stop"
         )  # #276; a trip or a boot failure stays a fault). Brake and hold is never the wrong thing to ask. Enable, Release and Clear follow from stopped.
+    realturn.seed_recovered(s, s.turns)  # a whole turn the host recovered and verified against the camera: the keeper's reference is the reads now
+    s.turns = realturn.Turns()
     if s.keeper is not None:  # (before Enable may be asked: a G474 that lost its turns while the drives were off is held here)
         s.start_keeper(*w.finish)
     s.waiting = None

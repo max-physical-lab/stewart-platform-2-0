@@ -1,0 +1,238 @@
+"""The whole-turn recovery of a leg the G474 refused as ambiguous, on a session that waits for its drives (host/served/realreprobe.py).
+
+The decision is host/safety/turnres.py's (pure); this module gathers its inputs and makes the writes:
+    camera_crank(s)   the camera's crank for every leg, in the G474 frame: the plate's pose (the fresh, trusted one: host/sense/campose.py) through
+                      the host's own IK (host/session/host.py `ik`), minus the calibration's zero error (the frame the reads are in).
+    decide(...)       one Pick per ambiguous leg whose retry is due: the reference (the q_ref the host last named, else the last-pose file),
+                      the G474's Δ (host/link/faulttext.py), the camera's crank.
+    send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.
+    settle(...)       after the reads: a leg that was silent in this wait (or relabelled) and reads again is checked against the camera's whole turn
+                      (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
+                      said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
+                      reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
+                      left to the keeper's continuity check (as before this recovery), and the leg the G474 named ambiguous still waits, said.
+    seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
+                      with the last-pose file (host/safety/continuity.py classify). Otherwise the keeper holds Enable as it does for any doubt.
+
+Nothing here moves a drive; a CONFIG (q_ref) and the reboot the caller makes are the only writes, and they are paced (turnres.RETRY_S)."""
+
+from __future__ import annotations
+
+import enum
+import logging
+import math
+
+import numpy as np
+
+from host import jsonlog
+from host.link.calmodel import TURN
+from host.link.faulttext import ambiguous_offsets
+from host.link.linkio import LinkError
+from host.safety import continuity as c
+from host.safety import turnres
+from host.safety.turnres import Pick
+
+_LOG = logging.getLogger(__name__)
+
+
+class Leg(enum.Enum):
+    """One leg's whole-turn state in a waiting session, at a look (`states`). Exactly one holds per leg:
+    silent     no read, its drive does not answer (waiting for the motor power: nothing the host can do but look again)
+    back       no read, its drive answers (the G474's heartbeat): a reboot can take it, and the operator's reboot is let through
+    ambiguous  the G474 named it ambiguous: the host is picking (or has sent) its whole turn
+    refused    the host cannot stand behind a whole turn: the reason names what is missing (or what disagreed)
+    resolved   it has an angle and no doubt about its turn (verified against the camera when it was relabelled)"""
+
+    SILENT = "silent"
+    BACK = "back"
+    AMBIGUOUS = "ambiguous"
+    REFUSED = "refused"
+    RESOLVED = "resolved"
+
+
+class Turns:
+    """A waiting session's whole-turn state across its looks: when each leg was last asked (`attempts`), the q_ref the G474 holds for it
+    (`applied`, consumed when the leg reads again), the angle a relabel must agree with (`expect`), the legs relabelled and checked (`verified`),
+    the refusals the last look said (`refused`: leg -> why) and the set last logged (`said`: logged once per distinct reason; `seen`: the
+    per-leg states last logged)."""
+
+    def __init__(self) -> None:
+        self.attempts: dict[int, float] = {}
+        self.applied: dict[int, float] = {}
+        self.expect: dict[int, float] = {}
+        self.verified: set[int] = set()
+        self.refused: dict[int, str] = {}  # a leg not relabelled: the pick's reason (pruned once the leg is not silent)
+        self.bad: dict[int, str] = {}  # a relabelled leg whose angle disagrees with its camera: kept until the session ends
+        self.said: tuple[str, ...] = ()
+        self.seen: tuple = ()
+        self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
+
+
+def states(turns: Turns, st) -> dict[int, tuple[Leg, str]]:
+    """Every leg's state at this look (the Status `st`, the fault text's named legs, `turns`): leg -> (Leg, the reason, or "")."""
+    named, back = ambiguous_offsets(st.fault), set(st.back or ())
+    out: dict[int, tuple[Leg, str]] = {}
+    for leg in range(len(st.q)):
+        if math.isfinite(st.q[leg]):
+            if leg in turns.bad:
+                out[leg] = (Leg.REFUSED, turns.bad[leg])
+            elif leg in turns.verified:
+                out[leg] = (Leg.RESOLVED, "verified against the camera")
+            else:
+                out[leg] = (Leg.RESOLVED, "")
+        elif leg in turns.refused:
+            out[leg] = (Leg.REFUSED, turns.refused[leg])
+        elif leg in named:
+            out[leg] = (Leg.AMBIGUOUS, "q_ref sent, the reboot is due" if leg in turns.applied else "named ambiguous: the host is picking its turn")
+        elif leg in back:
+            out[leg] = (Leg.BACK, "")
+        else:
+            out[leg] = (Leg.SILENT, "")
+    return out
+
+
+def camera_crank(s) -> np.ndarray | None:
+    """Every leg's crank angle (G474 frame, rad; NaN where the leg does not close) from the camera's fresh pose, or None with no fresh pose."""
+    pose = s.host.camera.fresh(s.host.t)
+    if pose is None:
+        return None
+    q, ok = s.host.ik.reach(pose)  # the host's own IK (pose-0 branches), model frame
+    return np.where(ok, q - s.calib.zero_error, np.nan)
+
+
+def basis(s, turns: Turns, leg: int) -> float | None:
+    """The G474-frame angle a leg's refusal is measured from: the q_ref the G474 holds for it (a CONFIG the host made), else the last pose
+    the keeper wrote in this calibration's frame (its pre-silence angle: the G474's own reference, host/safety/lastpose.py), else None."""
+    if leg in turns.applied:
+        return turns.applied[leg]
+    keeper = s.keeper
+    if keeper is None:
+        return None
+    last = c.read_last_pose(keeper.path, keeper.frame())
+    return None if last is None else float(last.q[leg])
+
+
+def decide(s, turns: Turns, delta: dict[int, float], legs: list[int], now: float) -> list[Pick]:
+    """One Pick per leg of `legs` (the ambiguous ones the fault text names) whose retry is due. No writes."""
+    cam = camera_crank(s)
+    out = []
+    for leg in legs:
+        if now - turns.attempts.get(leg, -math.inf) < turnres.RETRY_S:
+            continue
+        crank = None if cam is None or not math.isfinite(cam[leg]) else float(cam[leg])
+        out.append(turnres.pick(leg, basis(s, turns, leg), delta.get(leg), crank))
+    return out
+
+
+def send(s, turns: Turns, picks: list[Pick], now: float) -> list[int]:
+    """CONFIG with the accepted picks' q_refs (drives off; the caller ensures it). A refused CONFIG is said and paced like any attempt. Returns the
+    legs the G474 took the reference for: the caller reboots those."""
+    refused: dict[int, str] = {p.leg: p.why for p in picks if p.q_ref is None}
+    took: list[tuple[int, float]] = [(p.leg, p.q_ref) for p in picks if p.q_ref is not None]
+    if took:
+        try:
+            s.machine.config_ref(dict(took))
+        except (ValueError, LinkError) as e:  # the G474's words, or no answer (it may have taken the q_ref: the relabel is checked when the leg reads)
+            refused.update({leg: f"leg {leg}: the G474 refused its q_ref ({e})" for leg, _ in took})  # refused and paced: the next try waits RETRY_S
+            took = []
+        else:
+            for leg, q in took:
+                turns.applied[leg] = q
+                turns.expect[leg] = q
+    for leg in [leg for leg, _ in took] + list(refused):
+        turns.attempts[leg] = now
+    for p in picks:
+        if p.leg in refused:
+            turns.refused[p.leg] = refused[p.leg]
+        else:
+            turns.refused.pop(p.leg, None)
+    return [leg for leg, _ in took]
+
+
+def prune(turns: Turns, silent: list[int]) -> None:
+    """Forget what no longer holds: a refusal of a leg that reads, or that is no longer silent, is not said any more."""
+    for leg in [k for k in turns.refused if k not in silent]:
+        del turns.refused[leg]
+
+
+def settle(s, turns: Turns, st) -> None:
+    """The reads after a look. A leg that was silent in this wait (`gone`) or relabelled (`applied`) and reads again is checked against its whole
+    turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within turnres.AGREE it is
+    verified; past it, refused and said (`bad`, kept for the wait). With no camera angle for the leg nothing is decided here: the keeper's
+    continuity check judges it, as it does for any power-up without a camera."""
+    turns.gone.update(leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg]))
+    need = _to_check(turns, st)
+    cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
+    for leg in need:
+        ref = _reference(turns, leg, cam)
+        if ref is not None:
+            _judge(turns, leg, float(st.q[leg]), ref)
+
+
+def _to_check(turns: Turns, st) -> list[int]:
+    """The read legs whose turn is not verified yet and that were relabelled or silent in this wait."""
+    return [
+        leg
+        for leg in range(len(st.q))
+        if math.isfinite(st.q[leg]) and leg not in turns.verified and leg not in turns.bad and (leg in turns.applied or leg in turns.gone)
+    ]
+
+
+def _reference(turns: Turns, leg: int, cam: np.ndarray | None) -> float | None:
+    """The angle a read leg is checked against: the one it was given (a relabelled leg's q_ref, consumed here), else the camera's crank now.
+    None: no camera angle for the leg (the keeper judges it)."""
+    if leg in turns.applied:
+        turns.applied.pop(leg)
+        turns.attempts.pop(leg, None)
+        return turns.expect.pop(leg)
+    if cam is None or not math.isfinite(cam[leg]):
+        return None
+    return float(cam[leg])
+
+
+def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
+    """Verified within turnres.AGREE of the reference; past it, refused and said (kept for the wait)."""
+    gap = read - ref
+    if abs(gap) <= turnres.AGREE:
+        turns.verified.add(leg)
+        turns.refused.pop(leg, None)
+    else:
+        turns.bad[leg] = f"leg {leg}: reads {math.degrees(read):.1f}°, {math.degrees(gap):+.2f}° from the camera's (> {turnres.AGREE_DEG:.2f}°): not trusted"
+
+
+def said(s, turns: Turns, st) -> list[str]:
+    """The refusals, as the waiting session says them; logged when the set changes (once per distinct reason, not per look). The per-leg states
+    (`states`) are logged the same way, when any leg's state changes."""
+    words = tuple(f"{turns.refused[leg]}" for leg in sorted(turns.refused)) + tuple(turns.bad[leg] for leg in sorted(turns.bad))
+    if words != turns.said:
+        turns.said = words
+        s.log.add("turn_refused", why=list(words))
+        jsonlog.event(_LOG, logging.INFO, "turn_refused", "whole-turn recovery: " + ("; ".join(words) if words else "nothing refused"))
+    seen = tuple((leg, state.value, why) for leg, (state, why) in sorted(states(turns, st).items()))
+    if seen != turns.seen:
+        # (logged only while a leg is in doubt, now or at the last look: a plain power-up of every leg is not a recovery and writes nothing)
+        if any(v != Leg.RESOLVED.value for _, v, _ in seen + turns.seen):
+            s.log.add("turn_states", legs=[list(x) for x in seen])
+        turns.seen = seen
+    return list(words)
+
+
+def seed_recovered(s, turns: Turns) -> bool:
+    """Every leg reads. When this recovery relabelled legs (all verified against the camera) and every other leg agrees with the last-pose file,
+    the keeper's reference becomes the reads (keeper.seed), so Enable is not held by the pre-gap file. False: nothing seeded (the keeper judges
+    the file as it would for any doubt: the operator's path)."""
+    if not turns.verified or turns.refused or turns.bad:
+        return False
+    keeper = s.keeper
+    if keeper is None:
+        return False
+    last = c.read_last_pose(keeper.path, keeper.frame())
+    if last is None:
+        return False
+    reads = np.asarray(s.machine.status().q, float)
+    verdicts = c.classify(last.q, reads.tolist(), TURN)
+    if any(v.kind != "ok" for i, v in enumerate(verdicts) if i not in turns.verified):
+        return False
+    keeper.seed(s.calib, None, legs=reads.tolist())
+    s.log.add("turn_seeded", legs=sorted(turns.verified))
+    return True

@@ -24,13 +24,13 @@ import numpy as np
 from host.calrun import calwrites
 from host.calrun.trusted import trusted_still
 from host.cal.calstore import origin_of
-from host.cal.skiprule import LIMIT, SIGMA_STILL
+from host.cal.skiprule import LIMIT
 
-from ..cal.camnoise import STILL
+from ..cal.camnoise import AGREE_DEG, STILL
 from host.cal import calhist
 from host.calrun.calreads import store
 
-AGREE = 4 * math.sqrt(2) * SIGMA_STILL  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved
+AGREE = AGREE_DEG  # deg: two stills' errors differ by more than 4 sd of a difference (0.9°): the board or plate moved (camnoise.AGREE_DEG)
 
 
 def calibrate(vc, issuer: tuple = (None, None), epoch: int | None = None) -> dict:

@@ -15,7 +15,7 @@ from host.link.calmodel import IDENTITY
 from host.link.linkio import Clock, EventLog, Unanswered
 from host.link.wiremsg import Status
 from host.machine.realmachine import RealMachine
-from host.served import realpowerup
+from host.served import realpowerup, realturn
 from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting, power_step
 from host.served.realsession import Session
@@ -41,6 +41,7 @@ def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool 
         machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action)),
         host=host,
         keeper=object() if keeper else None,
+        turns=realturn.Turns(),
         start_keeper=lambda *a: started.append(a),
         log=SimpleNamespace(add=lambda kind, **kw: log.append((kind, kw))),
         started=started,
@@ -136,6 +137,21 @@ def test_power_verbs_and_driving_are_refused_while_the_drives_give_no_read_but_a
         Session.require_on(cast(Any, s))
     assert e.value.code == "no_motor_power"
     Session.power_rules(cast(Any, s), "stop")  # (never refused: the rules read nothing for a stop)
+
+
+def test_a_reboot_of_a_leg_whose_drive_answers_is_let_through_while_waiting():
+    from host.served.realreprobe import refuse_while_waiting
+
+    refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=(3,))  # its drive is back: the operator's reboot of it is let through
+    with pytest.raises(Refused) as e:
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=4, back=(3,))  # a leg whose drive is not back: still waiting
+    assert e.value.code == "no_motor_power"
+    with pytest.raises(Refused):
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=3, back=None)  # no heartbeat report: nothing is exempt
+    with pytest.raises(Refused):
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "reboot", leg=None, back=(3,))  # a reboot without a leg is never exempt
+    with pytest.raises(Refused):
+        refuse_while_waiting(Waiting(LEGS, "x", FINISH), "release", leg=3, back=(3,))  # only a reboot is exempt, never a release
 
 
 @pytest.fixture
