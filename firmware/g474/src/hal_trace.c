@@ -10,7 +10,7 @@
 
 #ifdef HAL_TRACE
 
-#define TRN 1024U /* (the RAM the code in RAM leaves: 8 KB; a 4096-record ring no longer links) */
+#define TRN 1024U /* 9 KB of .noinit: the trace image's RAM is the production image's, this ring and the PC histogram (hal_prof.c PRF_PAIRS, #521) */
 #define TRC_DUMP TRN
 
 typedef struct __attribute__((packed)) { /* 9 bytes, not 12 (#174): the M4 stores and loads an unaligned word; 1024 aligned records overflowed RAM by 952 B */

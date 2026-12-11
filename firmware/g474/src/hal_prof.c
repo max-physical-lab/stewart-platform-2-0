@@ -9,7 +9,8 @@
 /* a statistical profile of the ON state (bench diagnosis): the pc SysTick interrupts, 1 kHz, in 16-byte bins of the RAM image and 32-byte bins of the flash one; `PRF!` over the link prints the non-empty bins */
 static uint16_t prof_ram[2048], prof_fl[2400];
 /* (pc bin, lr bin) pairs, sparse: a soft-double routine's caller is its lr, so "which code is paying for the arithmetic" is read from here */
-static struct { uint32_t key; uint16_t n; } prof_pair[4096];
+#define PRF_PAIRS 2048U /* a power of two: the trace image's RAM budget (#521) leaves room for 2048 pairs, 4096 overflowed RAM by 9.4 KB */
+static struct { uint32_t key; uint16_t n; } prof_pair[PRF_PAIRS];
 static uint32_t prof_id(uint32_t a) { /* a code address as one 16-bit bin id: RAM image in 16 B bins (0..2047), flash image in 32 B bins (2048..) */
     if (a - 0x20000000U < 2048U * 16U) return (a - 0x20000000U) >> 4;
     if (a - 0x08000000U < 2400U * 32U) return 2048U + ((a - 0x08000000U) >> 5);
@@ -38,7 +39,7 @@ void prof_sample(const uint32_t *sp, uint32_t exc) {
             }
     }
     uint32_t key = prof_id(pc) << 16 | prof_id(who);
-    for (unsigned h = (key * 2654435761U) >> 20, k = 0; k < 32U; k++, h = (h + 1U) & 4095U) {
+    for (unsigned h = (key * 2654435761U) >> 21, k = 0; k < 32U; k++, h = (h + 1U) & (PRF_PAIRS - 1U)) { /* >> 21: the top 11 bits, 2048 slots */
         if (prof_pair[h].n == 0U) prof_pair[h].key = key;
         if (prof_pair[h].key == key) {
             prof_pair[h].n++;
