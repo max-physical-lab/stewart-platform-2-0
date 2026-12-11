@@ -8,7 +8,7 @@ import subprocess
 
 import pytest
 
-from tests.deploy_harness import felix_deploy, git_out, harvest, log_lines
+from tests.deploy_harness import DEPLOY, felix_deploy, git_out, harvest, log_lines
 
 
 def test_harvest_and_deploy_refuse_the_same_stale_assets(tmp_path):
@@ -204,3 +204,18 @@ def test_a_real_deploy_restarts_camd_and_waits_for_its_new_sha(tmp_path):
         assert [x["restarted"] for x in log_lines(tmp_path) if x["phase"] == "camd"] == [True]
     finally:
         subprocess.run(["kill", str(pid)], capture_output=True)
+
+
+def test_a_live_deploy_writes_the_camd_launcher_it_ships_and_says_the_loop_must_restart(tmp_path):
+    """#548: the live step writes ~/sp2-state/camd.command from the deployed checkout's deploy/camd.command and says camd's Terminal loop
+    must restart. The running loop does not swap its own copy: a deploy cannot do that, so it says so."""
+    r, _, _ = felix_deploy(tmp_path, svc="sim", answers=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert (tmp_path / "sp2-state" / "camd.command").read_text() == (DEPLOY / "camd.command").read_text()
+    assert "camd's Terminal loop must restart" in r.stdout
+
+
+def test_a_rolled_back_deploy_leaves_the_camd_launcher_alone(tmp_path):
+    r, _, _ = felix_deploy(tmp_path, svc="sim", prev_answers=True)  # the new version does not answer: the twin's checkout does, so the rollback is live (rc 6)
+    assert r.returncode == 6, r.stdout + r.stderr
+    assert not (tmp_path / "sp2-state" / "camd.command").exists()

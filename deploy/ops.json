@@ -38,7 +38,8 @@
     "gate_cmd": "uv run --frozen python -m host.tools.deploygate",
     "check_cmd": "uv run --frozen python -m host.server --check --machine \"${SP2_MACHINE:-emu}\" ${SP2_CAMERA:+--camera \"$SP2_CAMERA\"}",
     "estimate_cmd": "uv run python tools/estimate.py deploy --svc \"$svc\" $asset_flag",
-    "legacy": {"sim": "sp2-live"}
+    "legacy": {"sim": "sp2-live"},
+    "live_cmd": "sh deploy/hooks/launcher.sh"
   },
   "backup": {
     "dest": "/Volumes/TOSHIBA EXT/sp2-state",

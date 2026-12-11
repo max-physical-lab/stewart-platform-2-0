@@ -95,7 +95,9 @@ def felix_deploy(
     (repo / "web/assets").mkdir(parents=True)
     (repo / "web/assets/rig.json").write_text("{}")
     (repo / "deploy").mkdir()  # the staged checkout has the deploy files it runs: the ops table and the hooks (the environment, the launch)
+    shutil.copy(ROOT / "uv.lock", repo / "uv.lock")  # hwc ops deploy keys the release's environment by its uv.lock (venv.sh, #497): no lock, no deploy
     shutil.copy(DEPLOY / "ops.json", repo / "deploy" / "ops.json")
+    shutil.copy(DEPLOY / "camd.command", repo / "deploy" / "camd.command")  # the launcher a live deploy writes (deploy/hooks/launcher.sh, #548)
     shutil.copytree(DEPLOY / "hooks", repo / "deploy" / "hooks")
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
     subprocess.run([*git, "-C", str(repo), "add", "-A"], check=True)
