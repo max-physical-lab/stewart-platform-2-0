@@ -37,7 +37,8 @@ import mujoco
 from source.closure import ROOT
 from source.jitcache import key as source_key
 
-GC_DAYS = 30.0  # a set not loaded for this long is dropped at the next compile
+GC_DAYS = 2.0  # a set not loaded for this long is dropped at the next compile: a set is named by a code state, like a lane's venv (tools/felix-venv.sh gc,
+# 2 days). Measured on felix, 12-06 to 12-11: ~26 new sets (7.4 GB) a day; the first value, 30 days, never dropped one and the cache reached 37 GB (#516)
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
 _PRIVATE: list[str] = []

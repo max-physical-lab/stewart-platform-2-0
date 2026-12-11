@@ -149,7 +149,7 @@ esac
 floor=${SP2_LANE_FLOOR_GB:-2}
 disk=$(plat_diskgb "$HOME")  # a job that fills the disk dies writing (ENOSPC lost a test:changed job on felix, 12-05, #349): refused before it starts
 if [ -n "$disk" ] && [ "$disk" -lt "${SP2_LANE_DISK_FLOOR_GB:-10}" ]; then
-  echo "lane: refused (exit 77, disk): $disk GB free on the volume of $HOME, under the ${SP2_LANE_DISK_FLOOR_GB:-10} GB floor (SP2_LANE_DISK_FLOOR_GB); free space first (old deploys: deploy/prune-deploys.sh; venvs: tools/felix-venv.sh gc; link records: deploy/backup.sh)" >&2
+  echo "lane: refused (exit 77, disk): $disk GB free on the volume of $HOME, under the ${SP2_LANE_DISK_FLOOR_GB:-10} GB floor (SP2_LANE_DISK_FLOOR_GB); free space first (old deploys: deploy/prune-deploys.sh; venvs: tools/felix-venv.sh gc; compiled models: uv run python -m plant.mjb gc; link records: deploy/backup.sh)" >&2
   exit 77
 fi
 admit_lock() {  # the scan through job_add is one critical section: two waiters that each fit alone must not both pass (plat_swapping sleeps ~1 s between a scan and the admission); fd 7, flock(2) by perl (lockf(1) cannot wrap shell functions), gone with the process
