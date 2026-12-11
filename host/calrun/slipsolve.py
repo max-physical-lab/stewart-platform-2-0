@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import itertools
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 import numpy as np
@@ -36,7 +36,9 @@ DISTINCT_DEG = 6.0  # two hypotheses on the same legs are the same one within th
 KEEP = 12  # grid choices refined per leg subset
 TRIM_DEG = 3.0  # an offset under this on a leg is no slip (3° of crank is ~1° of tilt: the noise): a hypothesis is its legs past it
 SIGMA_DEG = 0.4  # one pose's tilt noise (rms; the holds' floor: median 0.33°)
-PENALTY = 6.0  # chi² charged per slipped leg (its offset, and which leg of six): a leg is claimed only when it pays
+MODEL_REL = 0.10  # the FK's error grows with the plate's tilt (CAD legs, backlash, the mount): a fraction of it, rms. REAL 12-11 case A, seven poses of a known
+# one-leg slip, tilts 1-16°: the true explanation's residual 0.23-2.37° (0.06-0.18 of the tilt, median 0.075); the holds' floor (tilt ≤ 12°) is the part under SIGMA_DEG
+PENALTY = 15.0  # chi² charged per slipped leg (its offset, and which leg of six). REAL-like sim 12-11 (model error 7.5% of tilt, 12 slips a cell, probes ±20°, 6 rounds): 6 / 10 / 15 → one leg 8 / 9 / 11 right of 12, no wrong leg; two legs 2 / 3 / 4 right, 1 / 2 / 3 wrong; three legs 1 / 0 / 1 right, 0 / 4 / 6 wrong. One leg is what the penalty buys; more legs are caught by the check after the write
 LIKELY = 9.0  # a hypothesis is out when its score is this much (3σ) over the best's
 REFINE = 30  # grid choices refined in all, the best by coarse tilt
 MIN_POSES = 2  # a slip is named only from this many rest poses (the second is the first's verification)
@@ -52,6 +54,12 @@ class Obs:
 
     q: np.ndarray
     g: np.ndarray
+
+    @property
+    def weight(self) -> float:
+        """This pose's tolerance against a pose at rest near home: the noise and the model's error that grows with the tilt (SIGMA_DEG, MODEL_REL)."""
+        tilt = math.degrees(math.acos(float(np.clip(self.g[2], -1.0, 1.0))))
+        return math.hypot(SIGMA_DEG, MODEL_REL * tilt) / SIGMA_DEG
 
     @staticmethod
     def of(cal: imucal.Cal, q, f) -> Obs:
@@ -98,14 +106,15 @@ def _corrected(q, legs: tuple[int, ...], d) -> np.ndarray:
 
 
 def tilt_rms(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...] = (), d=()) -> float:
-    """The rms (deg) over `obs` of the angle between the vertical the FK of the reads (legs `legs` moved by `d`) gives and gravity; inf: a pose does not close."""
+    """The rms (deg, each pose's angle over its weight: at the noise's scale) over `obs` of the angle between the vertical the FK of the reads
+    (legs `legs` moved by `d`) gives and gravity; inf: a pose does not close."""
     acc = 0.0
     for o in obs:
         try:
             v = _plate_vertical(ik, cal, _corrected(o.q, legs, d))
         except ValueError:
             return math.inf
-        acc += math.degrees(math.acos(float(np.clip(v @ o.g, -1.0, 1.0)))) ** 2
+        acc += (math.degrees(math.acos(float(np.clip(v @ o.g, -1.0, 1.0)))) / o.weight) ** 2
     return math.sqrt(acc / len(obs))
 
 
@@ -113,7 +122,7 @@ def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.
     out = []
     for o in obs:
         try:
-            out.append(np.degrees(_plate_vertical(ik, cal, _corrected(o.q, legs, d)) - o.g))
+            out.append(np.degrees(_plate_vertical(ik, cal, _corrected(o.q, legs, d)) - o.g) / o.weight)
         except ValueError:
             out.append(np.full(3, 90.0))  # (a pose that does not close: far off, the fit steps back)
     return np.concatenate(out)
@@ -128,7 +137,7 @@ def _coarse(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], k: int) 
     """(rms tilt, legs, offsets) of the best grid choices of `legs` under COARSE_DEG."""
     span, step = GRIDS[k]
     grid = np.radians(np.arange(-span, span + step / 2, step))
-    t = imusearch.misfits(ik, np.array([o.q for o in obs]), legs, grid, np.array([o.g for o in obs]), cal.up)
+    t = imusearch.misfits(ik, np.array([o.q for o in obs]), legs, grid, np.array([o.g for o in obs]), cal.up, np.array([o.weight for o in obs]))
     best = np.argsort(t)[:KEEP]
     return [(float(t[c]), legs, np.array([grid[(c // len(grid) ** j) % len(grid)] for j in range(k)])) for c in best if t[c] < COARSE_DEG]
 
@@ -160,7 +169,7 @@ def solve(
     cal: imucal.Cal,
     obs: list[Obs],
     max_legs: int = MAX_LEGS,
-    pool=range(6),
+    pool: Iterable[int] = range(6),
     min_poses: int = MIN_POSES,
     plausible: Callable[[np.ndarray], bool] | None = None,
 ) -> Verdict:

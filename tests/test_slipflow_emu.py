@@ -40,7 +40,7 @@ def slipped(tmp_path, monkeypatch, legs, deg):
     return s, q
 
 
-@pytest.mark.parametrize("legs,deg", [((2,), [20.0]), ((1, 4), [-25.0, 15.0])])
+@pytest.mark.parametrize("legs,deg", [((2,), [20.0]), ((4,), [-25.0])])
 def test_the_slip_is_named_and_put_back(tmp_path, monkeypatch, legs, deg):
     s, q = slipped(tmp_path, monkeypatch, legs, deg)
     try:
@@ -56,6 +56,15 @@ def test_reads_that_fit_have_nothing_to_correct(tmp_path, monkeypatch):
     s, _ = slipped(tmp_path, monkeypatch, (), [])
     try:
         with pytest.raises(Refused, match="nothing to correct"):
+            slipflow.truth(s, list(range(6)))
+    finally:
+        s.close()
+
+
+def test_two_legs_are_named_in_the_refusal_not_written(tmp_path, monkeypatch):
+    s, _ = slipped(tmp_path, monkeypatch, (1, 4), [-25.0, 15.0])
+    try:
+        with pytest.raises(Refused, match="more than 1 leg is not written|ambiguous"):
             slipflow.truth(s, list(range(6)))
     finally:
         s.close()

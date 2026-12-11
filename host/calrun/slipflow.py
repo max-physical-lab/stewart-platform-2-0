@@ -6,7 +6,7 @@ rest the plate is at, then, while gravity alone leaves several explanations, pro
 the first reads (every explanation's true pose inside TASK_BOX: a slip puts the plate where the reads do not say), gravity read at its rest, back to the
 first reads and stopped after. The probe moves are relative in the encoder frame, safe whichever leg slipped. `legs`: the legs that may
 have slipped (the pool). Refused, never guessed, when the reads already fit (nothing to correct), when no explanation fits or several still do
-after ROUNDS probes: the camera's (calrun.vision.apply); the Enable the slip guard holds stays held for it (host/calrun/slipguard.py)."""
+after ROUNDS probes, or when the one left spans more than APPLY_MAX_LEGS legs: the camera's (calrun.vision.apply); the Enable the slip guard holds stays held for it (host/calrun/slipguard.py)."""
 
 from __future__ import annotations
 
@@ -22,6 +22,9 @@ from host.calrun import imuturn, slipsolve
 TASK_BOX = np.array(
     [25, 25, 25, 15, 15, 20.0]
 )  # mm, deg about home: the task space (CLAUDE.md: ±25 mm, ±15°, yaw ±20°); a probe keeps every explanation's true pose in it
+
+
+APPLY_MAX_LEGS = 1  # a re-zero is written for at most this many legs; more are named in the refusal for the camera (sim 12-11, REAL-like model error: one leg 11/12 right and none wrong, two legs 4/12 right and 3/12 wrong, three 1/12 and 6/12)
 
 
 def inside(ik, home_pose: np.ndarray, q) -> bool:
@@ -108,6 +111,10 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     if v.status != "slip" or v.best is None:
         raise Refused(
             f"zero.apply slip: {v.status} after {len(obs) - 1} probes (best {[(list(h.legs), np.degrees(h.delta).round(1).tolist()) for h in v.survivors[:3]]}): the camera's"
+        )
+    if len(v.best.legs) > APPLY_MAX_LEGS:
+        raise Refused(
+            f"zero.apply slip: legs {list(v.best.legs)} by {np.degrees(v.best.delta).round(1).tolist()}° fit, but more than {APPLY_MAX_LEGS} leg is not written from gravity: the camera's"
         )
     here = np.asarray(s.machine.status().q, float) + s.calib.zero_error  # (the reads now: back where they were found)
     return v.best.corrected(here)

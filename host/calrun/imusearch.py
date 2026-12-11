@@ -17,9 +17,10 @@ fresh(__file__)  # cached kernels keyed to every source they inline (source/jitc
 
 
 @njit(cache=True, error_model="numpy", nogil=True)
-def _misfits(qs, legs, grid, Afs, up, sel, center, K, out):
+def _misfits(qs, legs, grid, Afs, up, w, sel, center, K, out):
     """out[c]: the rms over poses of the tilt (deg) of choice c, whose digit j (base len(grid)) indexes `grid`, the offset (crank rad) added to
-    the reads of legs[j] at every pose; inf where a pose does not close. qs (P, 6): the reads; Afs (P, 3): A·f per pose."""
+    the reads of legs[j] at every pose; inf where a pose does not close. qs (P, 6): the reads; Afs (P, 3): A·f per pose; w (P,): the weight each
+    pose's tilt is divided by (1: the plain rms)."""
     n, base, P = legs.shape[0], grid.shape[0], qs.shape[0]
     qk = qs.copy()
     guess = np.zeros(6)
@@ -42,12 +43,13 @@ def _misfits(qs, legs, grid, Afs, up, sel, center, K, out):
             v2 = r[6] * Afs[p, 0] + r[7] * Afs[p, 1] + r[8] * Afs[p, 2]
             dot = up[0] * v0 + up[1] * v1 + up[2] * v2
             t = math.degrees(math.acos(min(max(dot, -1.0), 1.0)))
-            acc += t * t
+            acc += (t / w[p]) ** 2
         out[c] = np.sqrt(acc / P) if np.isfinite(acc) else np.inf
 
 
-def misfits(ik, qs: np.ndarray, legs, grid: np.ndarray, Afs: np.ndarray, up: np.ndarray) -> np.ndarray:
-    """The rms tilts (deg) of all len(grid)**len(legs) choices (digit j of the index: the grid point of legs[j]), in `choice`'s order."""
+def misfits(ik, qs: np.ndarray, legs, grid: np.ndarray, Afs: np.ndarray, up: np.ndarray, w: np.ndarray | None = None) -> np.ndarray:
+    """The rms tilts (deg, each pose's over its weight `w`: default 1) of all len(grid)**len(legs) choices (digit j of the index: the grid point of
+    legs[j]), in `choice`'s order."""
     sel, center, K = ik.newton_args()
     out = np.empty(len(grid) ** len(legs))
     _misfits(
@@ -56,6 +58,7 @@ def misfits(ik, qs: np.ndarray, legs, grid: np.ndarray, Afs: np.ndarray, up: np.
         np.ascontiguousarray(grid, float),
         np.ascontiguousarray(Afs, float).reshape(-1, 3),
         np.ascontiguousarray(up, float),
+        np.ones(len(np.reshape(qs, (-1, 6)))) if w is None else np.ascontiguousarray(w, float),
         sel,
         center,
         K,
