@@ -7,9 +7,10 @@
  *   X <bus> <t_us> <n>                                                      n requests unanswered 150 ms, given up on (C2)
  *   S <bus> <state> <tec> <rec> <rx_missed> <bus_err> <arb_lost> <tx_failed>   the bus's counters (once a second)
  *   E <message>                                                             an error
- *   U <leg> <heard_ms> <over_ms> <enabled>                                  a drive's power-up after the supply's switch went on (fw_boot.c): ms after the switch
- *                                                                          it first answered (-1: never) and its wait ended, and the 0x3A that ended it (1: it
- *                                                                          powered up enabled and is disabled now; 0: FW_MPWR_UP_S ran out)
+ *   U <leg> <heard_ms> <en_ms> <over_ms> <enabled>                          a drive's power-up after the supply's switch went on (fw_boot.c): ms after the switch
+ *                                                                          it first answered and first said enabled (-1: never) and its wait ended, and the
+ *                                                                          0x3A that ended it (1: it powered up enabled and is disabled now; 0: it did not
+ *                                                                          say enabled, or was silent). A time is held to +-2^31 ms
  * Each returns the length written (snprintf: truncated to `n`). */
 #ifndef FW_LOG_H
 #define FW_LOG_H
