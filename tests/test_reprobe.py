@@ -215,3 +215,11 @@ def test_a_g474_without_the_heartbeat_is_probed_the_old_way_even_after_an_open_w
     assert (
         Session.reprobe(s, ping_wait=1.0) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)] and g.t[0] == 0.0
     )  # (no wait for a report it cannot make)
+
+
+def test_another_legs_drive_on_does_not_hold_back_the_reboot_of_a_silent_leg_whose_own_drive_is_off():
+    """Bench 12-11, the supply switched on: leg 4 came back first and its drive came up enabled; the G474 refuses a release while a leg's boot failed (fw_power.c),
+    so waiting for every drive off before rebooting legs 0, 1, 3 as they reported back was a loop of refused releases for ever. The reboot needs only its own leg disabled."""
+    g = FakeG474(_heartbeat(back=(0, 1, 3), drives=("off", "off", "off", "off", "on", "off")))
+    s, _ = _session(g)
+    assert Session.reprobe(s) == [0, 1, 3] and g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)]

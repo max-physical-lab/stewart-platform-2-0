@@ -77,8 +77,11 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
     st, silent = _returned(s, st, ping_wait)
     if st.state not in ("fault", "off") or not silent:
         return []
-    if any(d != "off" for d in st.drives):  # (drives that came up enabled: off first, a reboot is refused while one holds torque)
-        _drives_off(s, off_wait)
+    if any(
+        st.drives[i] != "off" for i in silent
+    ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque)
+        _drives_off(s, off_wait)  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
+        # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
     for i in silent:
         try:
             s.machine.power("reboot", i)
