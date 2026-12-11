@@ -1,23 +1,22 @@
-"""Integration: catalog + rig on the committed STEPs (~25 s, loads the CAD)."""
+"""Integration: catalog + rig on the committed STEPs (the CAD model and its catalog are the session's: conftest.py cad_parts, cad_catalog)."""
 
 import json
 
 import numpy as np
 import pytest
 
-from twin.catalog import build_catalog
 from twin.rig import BODIES, build_rig
-from twin.model import DEFAULT_STEP as STEP, load_model
+from twin.model import DEFAULT_STEP as STEP
 
 
 @pytest.fixture(scope="module")
-def parts():
-    return load_model()
+def parts(cad_parts):  # read-only here: the tests that install a part copy the catalog first (cad_catalog)
+    return cad_parts
 
 
 @pytest.fixture(scope="module")
-def catalog(parts):
-    return build_catalog(parts)
+def catalog(cad_catalog):
+    return cad_catalog
 
 
 @pytest.fixture(scope="module")

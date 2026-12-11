@@ -1,7 +1,7 @@
 """Plate cutting drawing (twin/drawing.py): profile extraction, the PDF read back
 by an independent parser (pypdf + dense Bézier sampling), the hand-made
-drawing of the CAD plate reproduced (~10 s, loads the CAD), and the build's
-drawing (cad/out/moving_plate.pdf, `npm run build`) against the design."""
+drawing of the CAD plate reproduced, and the build's drawing
+(cad/out/moving_plate.pdf, `npm run build`) against the design."""
 
 import json
 from pathlib import Path
@@ -11,10 +11,9 @@ import pytest
 from build123d import Align, Box, Cylinder, Pos
 from pypdf import PdfReader
 
-from twin.catalog import build_catalog
 from twin.drawing import MARGIN, PLATE_STEP, ROTATE_DEG, drawing, MIN_WEB, pdf, profile, write
 from twin.mating import hole_radius
-from twin.step_parts import Part, load_parts
+from twin.step_parts import Part
 
 ROOT = Path(__file__).resolve().parent.parent
 HAND_MADE = ROOT / "tests" / "fixtures" / "cad_plate_220mm.pdf"  # the user's drawing of the CAD plate
@@ -151,11 +150,10 @@ def test_pdf_is_true_to_scale(tmp_path):
 
 
 @pytest.fixture(scope="module")
-def cad():
-    """The CAD's moving plate (~10 s: loads the CAD)."""
-    parts = load_parts(ROOT / "cad" / "simplified.step")
-    names = build_catalog(parts)["parts"]
-    return next(p for p in parts if names[p.id]["name"] == "platform/moving_plate")
+def cad(cad_parts, cad_catalog):
+    """The CAD's moving plate, of the session's CAD model (conftest.py): the main STEP's solid, as loaded there."""
+    names = cad_catalog["parts"]
+    return next(p for p in cad_parts if names[p.id]["name"] == "platform/moving_plate")
 
 
 def test_the_hole_radius_is_the_cads_one():

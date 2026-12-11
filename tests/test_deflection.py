@@ -121,11 +121,9 @@ def lifted(face, nodes, rng) -> np.ndarray:
 
 
 @pytest.fixture(scope="module")
-def solids():
-    from twin.model import load_model  # OCP and the STEP only here
-
+def solids(cad_parts):  # the session's CAD model (conftest.py): loaded once, not per module
     names = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
-    by_id = {p.id: p for p in load_model()}
+    by_id = {p.id: p for p in cad_parts}
     return {n: by_id[names[n]].solid.wrapped for n in PARTS if names.get(n) in by_id}
 
 

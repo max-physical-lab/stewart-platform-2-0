@@ -1,7 +1,8 @@
 """The strict-typing ratchet (#160): basedpyright strict over the paths listed in pyproject [tool.basedpyright] strict.
 
 Two checks, both with basedpyright itself:
-  1. every listed path is still strict-clean (0 errors, 0 warnings);
+  1. every listed path is still strict-clean (0 errors, 0 warnings); a path whose pass is stored under its current key is not checked
+     again: nothing its check reads has changed since (tools/strict_cache.py, #498);
   2. every candidate (a changed .py, or with --all every tracked .py, that no listed path covers) is NOT strict-clean:
      a candidate that passes strict has to be listed, so the list keeps every module that can be strict.
 
@@ -22,6 +23,10 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))  # `python -I tools/strict_gate.py` puts neither the script's folder nor the cwd on sys.path
+
+from tools import strict_cache
+
 # repo folders that are not Python source (basedpyright excludes them too: pyproject [tool.basedpyright] exclude)
 NOT_SOURCE = ("firmware/", "web/", "cad/", "design/out/", "docs/", "typings/", ".claude/")
 # a type or pyright comment (an ignore, a mode line, a function's type comment) can hide a diagnostic or type a parameter
@@ -103,12 +108,20 @@ def report(hits: dict[str, list[str]], what: str) -> bool:
 
 
 def check_listed(strict: list[str], cfg: dict) -> bool:
-    """1: every listed path exists and stays strict-clean. -> True when it fails."""
+    """1: every listed path exists and stays strict-clean. A path with a stored pass under its current key is not checked again
+    (tools/strict_cache.py: its closure, the config, the lock, the stubs and the checker are unchanged). -> True when it fails."""
     existing = [p for p in strict if (ROOT / p).exists()]
     missing = [p for p in strict if p not in existing]
     if missing:
         print(f"strict: listed but missing: {missing}", file=sys.stderr)
-    return bool(missing) | report(check(strict, existing, cfg), "is listed but not strict-clean")
+    keys = strict_cache.keys(existing)
+    todo = strict_cache.stale(keys)
+    hits = check(strict, todo, cfg) if todo else {}
+    # basedpyright reports files: a listed directory passed only when no file under it has a hit
+    passed = [p for p in todo if not any(covered(f, [p]) for f in hits)]
+    strict_cache.store(keys, passed, strict)
+    print(f"strict: {len(existing) - len(todo)} of {len(existing)} listed paths unchanged since their pass, not checked", file=sys.stderr)
+    return bool(missing) | report(hits, "is listed but not strict-clean")
 
 
 def check_candidates(candidates: list[str], cfg: dict) -> bool:
