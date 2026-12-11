@@ -23,6 +23,7 @@ from .fwcfg import const
 from .rtt import Rtt
 from .slowwrite import SlowWrites
 from .turnjump import TurnJumps
+from .wiremsg import aux_lost
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
@@ -47,13 +48,6 @@ SLOW_WRITE = 0.002  # s: a write that took longer is counted (`slow_writes`, one
 SLOW_WRITE_LINE = 0.02  # s: a slow write over this is also its own `slow_write` line (#495: the rest are counted only)
 
 
-def aux_lost(prev: int | None, seq: int) -> int:
-    """AUXLINEs the G474's USB could not take between its count `prev` and `seq` (16-bit, wrapping): a seq going back is a G474 that
-    restarted, nothing lost; no `prev` (the first line), nothing lost."""
-    lost = 0 if prev is None else (seq - prev - 1) & 0xFFFF
-    return lost if lost < 0x8000 else 0
-
-
 class LinkCore:
     lock_wait = REAL_LOCK_WAIT  # s a write waits for another thread's: the real port's write budget; machsel gives the emulator EMU_LOCK_WAIT
 
@@ -64,6 +58,8 @@ class LinkCore:
         self.link_timeout = link_timeout
         self.expect = calib.config().crc  # the config CRC the G474 must report
         self.expect_was: int | None = None  # while an ORIGIN is in flight: the CRC the G474 reports until it has applied it (also ours)
+        self.relabel: tuple[int, ...] | None = None  # the whole turns the G474 still owes (its ORIGIN's fate unknown, or a restored calibration's):
+        # an ORIGIN once it is off with every angle (linksup._relabel); a CONFIG never moves a leg that has its angle (fw_config.c, #524)
         self.adoptable: frozenset[int] = (
             frozenset()
         )  # CRCs a calibration journal says the G474 may hold (host/calrun/rezero.py journal_crcs): taken as they are, reconcile decides
@@ -220,10 +216,14 @@ class LinkCore:
             self.cfg_sent = self.clock.now()  # (a STATUS before the G474 has applied it must not look like a reset to send our CONFIG over)
 
     def _end_origin(self, old: Calib, applied: bool) -> None:
-        """The ORIGIN is answered: refused (or lost in flight) keeps `old` as the calibration, applied keeps `new`."""
+        """The ORIGIN is answered: refused keeps `old`; applied owes nothing; lost in flight owes its turns again (an ORIGIN is absolute: harmless)."""
         with self.cond:
             if not applied and self.lost is None:  # refused: ours stays what it was
                 self.calib, self.expect = old, old.config().crc
+            elif not applied:  # lost in flight: its fate is unknown
+                self.relabel = tuple(self.calib.turns)
+            else:
+                self.relabel = None
             self.expect_was = None
 
     # ---- writing ----

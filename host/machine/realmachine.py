@@ -28,7 +28,7 @@ import numpy as np
 from host.base.threadguard import guarded
 from host.link import wire
 from host.machine import espflash, fan, mpwr, realdiag, realesp
-from host.machine.machine import check_enable
+from host.machine.machine import check_enable, enable_refusal
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
 from host.link.linkcore import LINK_TIMEOUT, Q_MAX, REPLY_TIMEOUT, LinkCore
@@ -265,11 +265,8 @@ class RealMachine:
         self._require_live(f"power {action}")
         msg = self.link.msg
         assert msg is not None
-        if action == "enable" and msg.qok != wire.QOK_ALL:
-            raise ValueError(
-                f"enable: legs {msg.bad_legs} have no valid position after a reset (STATUS.qok {msg.qok:#04x}): "
-                "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs"
-            )
+        if action == "enable" and (why := enable_refusal(msg.qok, self.link.relabel)):
+            raise ValueError(why)
         if action == "reboot" and msg.status.state not in ("off", "fault"):
             raise ValueError(f"reboot: not while {msg.status.state} (off or fault only)")
         self._command(action, leg)
@@ -277,6 +274,8 @@ class RealMachine:
     def set_calib(self, new) -> None:
         """The calibration the host holds from now (a `calrun.current`: the file's new keys). Its CONFIG is expected from now on, and an off
         G474 holding another is sent ours at once (the supervision: cfg_sent in the past)."""
+        if tuple(new.turns) != tuple(self.link.calib.turns):  # a whole-turn change is a relabel: its ORIGIN is owed (linksup._relabel), a CONFIG
+            self.link.relabel = tuple(new.turns)  # keeps the angles of the legs that have them (fw_config.c, #524)
         self.link._expect_calib(new, cfg_sent=-1e9)
 
     def origin(self, turns: dict[int, int], origin: dict | None = None) -> None:

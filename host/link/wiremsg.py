@@ -228,3 +228,10 @@ CONFIG_WIRING = struct.Struct("<6B6b6h6H")  # CONFIG's wiring: addr, sign, turns
 
 def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * 6) -> int:
     return zlib.crc32(CONFIG_WIRING.pack(*addr, *sign, *turns, *current)) & 0xFFFFFFFF
+
+
+def aux_lost(prev: int | None, seq: int) -> int:
+    """AUXLINEs the G474's USB could not take between its count `prev` and `seq` (16-bit, wrapping): a seq going back is a G474 that
+    restarted, nothing lost; no `prev` (the first line), nothing lost."""
+    lost = 0 if prev is None else (seq - prev - 1) & 0xFFFF
+    return lost if lost < 0x8000 else 0

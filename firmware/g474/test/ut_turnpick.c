@@ -296,8 +296,39 @@ static void three_ambiguous_legs_are_all_named_by_the_field_though_the_text_cann
     CHECK(!(strstr(w.f.fault, "leg 1 ambiguous") && strstr(w.f.fault, "leg 3 ambiguous") && strstr(w.f.fault, "leg 4 ambiguous")));
 }
 
+/* #524: a CONFIG while OFF, every leg with its angle, that moves nothing a drive depends on (its address and sign) keeps each angle whatever
+ * whole turn the windows name: a current change re-boots every drive (its settings are written again) but the origin is the angle it has. The
+ * probe's windows are two turns off each leg's own (TURNS + 2). */
+static const int16_t PLUS2[FW_N] = {2, 1, 1, 1, 2, 1};
+
+static void a_config_while_off_keeps_every_angle_it_does_not_rewire(void) {
+    boot(LANDING, 0, NULL);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
+    const uint16_t cur[FW_N] = {1000, 1000, 1500, 1000, 1000, 1000}; /* only leg 2's working current changes */
+    CHECK(fw_config_ref(&w.f, w.now, ADDR, SIGN, PLUS2, cur, 0, NULL));
+    run_to(w.now + 1.0);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - LANDING[i]) < 0.01); /* not +45 deg: the window is not the origin of a leg that has its angle */
+    CHECK(w.f.current_ma[2] == 1500 && w.f.picked[0] == 0); /* the new current is the drive's; the whole turn picked is the one it has */
+}
+
+/* #524: a drive that moves to another leg (its address and sign go with it) keeps its angle with it: the rewiring is a boot of that drive, its
+ * origin the angle it had, and the leg it is now takes it */
+static void a_drive_moved_to_another_leg_keeps_its_angle(void) {
+    boot(LANDING, 0, NULL);
+    const uint8_t addr[FW_N] = {1, 3, 2, 4, 5, 6};
+    const int8_t sign[FW_N] = {1, 1, -1, -1, 1, -1}; /* addresses 2 and 3 swap legs, each with its sign */
+    const int order[FW_N] = {0, 2, 1, 3, 4, 5};      /* leg i is now the drive that was leg order[i] */
+    CHECK(fw_config_ref(&w.f, w.now, addr, sign, PLUS2, CURRENT, 0, NULL));
+    run_to(w.now + 1.0);
+    CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - LANDING[order[i]]) < 0.01);
+}
+
 void ut_turnpick(void) {
     three_ambiguous_legs_are_all_named_by_the_field_though_the_text_cannot_hold_them();
+    a_config_while_off_keeps_every_angle_it_does_not_rewire();
+    a_drive_moved_to_another_leg_keeps_its_angle();
     only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn();
     a_short_blip_that_restarts_the_drive_loses_the_angle_and_keeps_the_pre_blip_reference();
     a_jump_past_the_ceiling_is_a_restart_and_one_within_it_is_motion();

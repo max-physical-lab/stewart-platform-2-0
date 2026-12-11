@@ -81,8 +81,11 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
             fw_leg *l = &f->leg[j];
             if (f->fresh_mask >> j & 1) fresh |= 1u << i;
             heard[i] = l->up_heard, en[i] = l->up_en, by[i] = l->up_by;
-            bool same = f->cfg.sign[j] == sign[i]; /* the same drive read the same way: its angle before the gap is still its angle */
-            ref[i] = same ? l->q_ref : NAN, amb[i] = same && l->amb;
+            /* a drive read the same way keeps its reference: the angle it has, while it has one (a CONFIG rewires nothing the drive depends on, so
+             * the window is not its origin: #524, the probe's +45 deg), else the angle it had before it went silent (q_ref). A drive read another
+             * way boots again from the window: its angle means something else now. */
+            bool same = f->cfg.sign[j] == sign[i], has = f->qok_mask >> j & 1;
+            ref[i] = !same ? NAN : has ? l->q : l->q_ref, amb[i] = same && !has && l->amb;
         }
         memcpy(saved, f->bus, sizeof saved); /* the bus-off history (3 in 10 s) is the controller's, not the wiring's */
         fw_init(f, &c, &p, now);
@@ -98,8 +101,8 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
             fw_leg *l = &f->leg[i];
             l->up_heard = heard[i], l->up_en = en[i], l->up_by = by[i];
             l->up = (fresh >> i & 1) && now < fw_up_end(l);
-            l->q_ref = ref[i], l->amb = amb[i]; /* the reference of its next origin (the angle it had before its drive lost power, fw_turn.c) is the leg's, not the
-                                                 * wiring's: without it the origin takes the CONFIG's window, a whole turn off wherever the leg stands outside it */
+            l->q_ref = ref[i], l->amb = amb[i]; /* the reference of its next origin (its angle, or the one it had before its drive went silent: fw_turn.c) is the
+                                                 * drive's, not the wiring's: without it the origin takes the CONFIG's window, a whole turn off wherever the leg stands outside it */
         }
     }
     static const double zero[FW_N];

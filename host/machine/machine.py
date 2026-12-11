@@ -30,7 +30,7 @@ import numpy as np
 
 from hw.drive import DRIVE_TICK
 
-from host.link.fwcfg import const
+from host.link.fwcfg import QOK_ALL, const
 from host.link.calmodel import Calib
 from host.link.wiremsg import MpwrState, Status
 
@@ -71,6 +71,20 @@ def check_enable(m: EnableGate) -> None:
         m.enable_check()
     if m.hold_enable:
         raise EnableHeld(f"enable: {m.hold_enable}")
+
+
+def enable_refusal(qok: int, owed: tuple | None) -> str | None:
+    """The Enable refusals a machine with a link makes itself (RealMachine.power, after check_enable): an ORIGIN still owed (linksup._relabel:
+    the G474 angles are not the calibration's yet), and a leg with no position after a reset (STATUS.qok). None: none of them."""
+    if owed is not None:
+        return f"enable: the whole turns are not yet set on the G474 (an ORIGIN is owed: {owed})"
+    if qok != QOK_ALL:
+        bad = [i for i in range(int(const("N"))) if not qok >> i & 1]
+        return (
+            f"enable: legs {bad} have no valid position after a reset (STATUS.qok {qok:#04x}): "
+            "the platform's pose is unknown; Stop, support it, Release, then `power reboot <leg>` for each of those legs"
+        )
+    return None
 
 
 class MachineView(Protocol):

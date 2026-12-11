@@ -10,7 +10,8 @@ import numpy as np
 import pytest
 
 from host.link import wire
-from host.link.linkcore import LinkCore, aux_lost
+from host.link.linkcore import LinkCore
+from host.link.wiremsg import aux_lost
 from host.machine import realesp
 from host.served.realsession import Session
 from host.session import machsel

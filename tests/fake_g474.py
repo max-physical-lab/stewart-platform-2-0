@@ -42,6 +42,8 @@ class FakeG474:
         self.refuse_config: str | None = None  # a reason: CONFIG is refused (ok=0) whatever the state
         self.mute, self.deaf = mute, False
         self.targets, self.powers, self.configs = [], [], []
+        self.origins: list = []  # ORIGIN frames received (wire.OriginCmd); each applied when the G474 is off with every angle (the firmware's rule)
+        self.last_config: wire.ConfigCmd | None = None  # the CONFIG the G474 accepted last: an ORIGIN relabels that wiring's turns
         self.q = np.zeros(6)
         self.seq = 0
         self._stop = threading.Event()
@@ -75,6 +77,30 @@ class FakeG474:
         self.seq = (self.seq + 1) & 0xFFFF
         return wire.StatusMsg(self.seq, st, self.fw, self.cfg, self.tgt, self.ack, self.qok)
 
+    def _config(self, m: wire.ConfigCmd) -> None:
+        """CONFIG (host/link/wire.py): accepted only off or booting, unless the test refuses it on purpose."""
+        self.configs.append(m)
+        self.ack = m.seq
+        if self.refuse_config is not None or self.state not in ("off", "booting"):
+            self._put(wire.Reply(m.seq, False, self.refuse_config or f"config: not while {self.state}"))
+            return
+        self.cfg = self.cfg if self.sticky_cfg else m.crc
+        self.last_config = m
+        self._put(wire.Reply(m.seq, True))
+
+    def _origin(self, m: wire.OriginCmd) -> None:
+        """ORIGIN (the firmware's fw_origin): applied only off or stopped with every angle; the CRC it then reports is the wiring's with the turns set."""
+        self.origins.append(m)
+        self.ack = m.seq
+        if self.last_config is None or self.state not in ("off", "stopped") or self.qok != 0x3F:
+            self._put(wire.Reply(m.seq, False, f"origin: not while {self.state} with qok {self.qok:#x}"))
+            return
+        c = self.last_config
+        turns = tuple(c.turns[i] if t == wire.NO_TURN else t for i, t in enumerate(m.turns))
+        self.last_config = wire.ConfigCmd(c.seq, c.addr, c.sign, turns, c.current)
+        self.cfg = self.last_config.crc
+        self._put(wire.Reply(m.seq, True))
+
     def _run(self) -> None:
         dec, due = wire.Decoder(), time.monotonic()
         while not self._stop.is_set():
@@ -92,13 +118,9 @@ class FakeG474:
                     if self.state == "on":
                         self.q = m.q.copy()
                 elif isinstance(m, wire.ConfigCmd):
-                    self.configs.append(m)
-                    self.ack = m.seq
-                    if self.refuse_config is not None or self.state not in ("off", "booting"):  # the CONFIG rule (host/link/wire.py)
-                        self._put(wire.Reply(m.seq, False, self.refuse_config or f"config: not while {self.state}"))
-                        continue
-                    self.cfg = self.cfg if self.sticky_cfg else m.crc
-                    self._put(wire.Reply(m.seq, True))
+                    self._config(m)
+                elif isinstance(m, wire.OriginCmd):
+                    self._origin(m)
                 elif isinstance(m, wire.PowerCmd):
                     self.powers.append(m.action)
                     self.ack = m.seq

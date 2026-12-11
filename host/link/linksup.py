@@ -29,6 +29,7 @@ CONNECT_TIMEOUT = 3.0  # s the handshake waits for each of its steps
 RECONNECT = (0.25, 2.0)  # s: the first wait before a new connect, and the most it backs off to
 IDLE_STATES = ("off", "booting")  # a loss here needs no stop: the drives are disabled, unless `booting` reports a drive on (`running`)
 RUNNING = ("on", "enabling")  # states a connect or a close stops
+RELABEL_PACE = 0.2  # s between tries of a relabel the G474 has not taken yet (refused, or its REPLY did not come)
 log = logging.getLogger("host.link")
 
 
@@ -49,6 +50,7 @@ class Supervisor:
         self.closing = False  # set by a close (or a failed open): `run` ends
         self._held_on = False  # the link clock's hold as the watch last saw it (note_hold logs its edges)
         self._held_at = 0.0  # link s the current hold began
+        self._relabel_at = 0.0  # link s before which the owed relabel is not tried again (RELABEL_PACE)
 
     def stop_due(self, msg: wire.StatusMsg | None, force: bool = False) -> bool:
         """Whether a loss or a close must say `stop`: the machine may be driving by its last STATUS, or an `enable` went out that no
@@ -202,6 +204,39 @@ class Supervisor:
             self.lose(f"the stream does not parse ({link.dec.last_error})")
         elif not got and now - link.rx > link.link_timeout:
             self.lose(f"no status for {(now - link.rx) * 1e3:.0f} ms")
+        if link.lost is None:
+            self._relabel()
+
+    def _relabel(self) -> None:
+        """The whole turns the G474 still owes (link.relabel: its ORIGIN's fate unknown, or a restored calibration's turns) go as one ORIGIN, once
+        it holds our config and is off with every leg's angle. A CONFIG keeps a leg that has its angle (fw_config.c, #524), so this is the only
+        frame write that reaches it. ORIGIN is absolute: a repeat is harmless. Refused, or no REPLY, it is tried again after RELABEL_PACE.
+        Runs on the reader thread: `_reply` pumps the pipe for the answer, as the handshake does."""
+        link = self.link
+        msg = link.msg
+        if link.relabel is None or msg is None or msg.cfg != link.expect or msg.status.state != "off" or msg.qok != wire.QOK_ALL:
+            return
+        now = link.clock.now()
+        if now < self._relabel_at:
+            return
+        self._relabel_at = now + RELABEL_PACE
+        old = link.calib  # the calibration already holds the turns owed: the ORIGIN is its CRC, and nothing else changes
+        seq = link._next()
+        link._begin_origin(seq, old, old)
+        applied = False
+        try:
+            link.write(wire.OriginCmd(seq, tuple(old.turns)))
+            rep = self._reply(seq, "ORIGIN")
+            link.log.add("reply", action="origin", seq=seq, ok=rep.ok, text=rep.text, why="relabel")
+            applied = rep.ok
+            if not rep.ok:
+                log.warning("the G474 refused the owed relabel: %s (tried again)", rep.text)
+        except LinkClosed as e:  # the pipe is gone: the loss says so; the relabel stays owed (its fate is unknown)
+            self.lose(f"write: {e}")
+        except LinkError as e:  # not sent, or no REPLY: its fate is unknown, the relabel stays owed
+            link.log.add("relabel_unanswered", seq=seq, why=str(e))
+        finally:
+            link._end_origin(old, applied=applied)
 
     def note_hold(self, now: float) -> None:
         """The link clock's hold (the emulator's world behind the cap) in the event log: its start, and its end with its length in link s."""
