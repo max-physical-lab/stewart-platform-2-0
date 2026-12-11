@@ -98,10 +98,11 @@ _LOG = logging.getLogger("host.session.powerverb")
 
 def _motor_on_refused(s) -> str | None:
     """Why the motor power may not go on now (None: it may): a mode runs (a run, a script, the ball's trial, a move: its drives are held by it), or a
-    drive is on (its supply is not cut under it, nor switched on over it)."""
+    drive is on while the supply is on (a held drive's supply is not cut under it; with the supply OFF no drive can be on, whatever the last read said:
+    that read is stale, and refusing on it would keep the supply off for ever)."""
     if s.mode != "idle":
         return f"the {s.mode} mode is running: stop or hold it first (the G474 is not asked)"
-    if "on" in s.status().drives:
+    if "on" in s.status().drives and s.machine.motor_supply() != "off":
         return "a drive is on: release it first"
     return None
 

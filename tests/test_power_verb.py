@@ -56,3 +56,26 @@ def test_recover_is_the_crank_rigs_ladder_and_refused_elsewhere(monkeypatch):
     monkeypatch.setattr(powerverb.rigverbs, "run", lambda eng, action, msg, epoch=None: f"{action} begun")
     powerverb.power(live, {"type": "power", "action": "recover"})
     assert live.crank.note == "recover begun"
+
+
+def motor_live(*, drives, supply, mode="idle"):
+    sent = []
+    machine = SimpleNamespace(motor_power=lambda level: sent.append(level), motor_supply=lambda: supply)
+    session = session_stub(machine=machine, mode=mode, status=lambda: SimpleNamespace(drives=drives))
+    live = live_stub(rig_kind="platform", crank=None, session=session, hold=lambda: None, lease=SimpleNamespace(holder="t"))
+    live.stops = stops_for(live)
+    return live, sent
+
+
+def test_motor_on_is_refused_over_a_drive_that_is_on_while_the_supply_is_on():
+    live, sent = motor_live(drives=["off"] * 5 + ["on"], supply="on")
+    with pytest.raises(ValueError, match="a drive is on"):
+        powerverb.power(live, {"type": "power", "action": "motor", "state": "on"})
+    assert sent == []
+
+
+def test_motor_on_is_taken_when_the_supply_is_off_whatever_the_last_read_of_a_drive_said():
+    # a drive read 'on' before the supply was cut stays 'on' in the last status (no reads come): refusing on it kept the supply off for ever (bench 12-11)
+    live, sent = motor_live(drives=["off"] * 5 + ["on"], supply="off")
+    powerverb.power(live, {"type": "power", "action": "motor", "state": "on"})
+    assert sent == [powerverb.mpwr.LEVEL["on"]]
