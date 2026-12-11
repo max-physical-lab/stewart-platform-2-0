@@ -16,7 +16,8 @@ extern volatile uint32_t heartbeat, main_turns; /* main.c: the core's tick event
 extern fw_reset boot_reset;                    /* main.c: why the chip reset */
 
 /* hal_core.c: CPU load of the core's handlers ([0] the tick event, [1] a CAN rx: count, cycles, worst) and the last CAN frames taken */
-extern uint32_t prof_n[2], prof_sum[2], prof_max[2];
+extern uint32_t prof_n[2], prof_max[2];
+extern uint64_t prof_sum[2];
 extern uint32_t last_rx[3][2];
 extern unsigned last_rx_h;
 

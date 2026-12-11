@@ -38,7 +38,8 @@ void hal_pump(void) {
  * reading survives the watchdog reset (boot_note says it): BKP6R max cycles of one handler, BKP7R busy per mille of the window,
  * BKP8R the events in it. The G474 has no double FPU: the core's doubles are software. */
 static uint32_t busy_cyc, max_cyc, win_start, win_events;
-uint32_t prof_n[2], prof_sum[2], prof_max[2]; /* [0] the tick event, [1] a CAN rx: count, cycles, worst (live: LOG! prints them) */
+uint32_t prof_n[2], prof_max[2];              /* [0] the tick event, [1] a CAN rx: count, worst (live: LOG! prints them) */
+uint64_t prof_sum[2];                        /* [0], [1]: the cycles summed, 64-bit (a 32-bit sum wraps after 2^32 cycles) */
 static void load_note(uint32_t t0, int kind) {
     uint32_t c = DWT->CYCCNT - t0;
     prof_n[kind]++;

@@ -31,7 +31,8 @@ static void ten_digit_counters(void) {
     d.boot_reset = 255;
     d.boot_note = "a crash's place";
     d.boot_note2 = "the detail line";
-    for (int k = 0; k < 2; k++) d.prof_n[k] = d.prof_sum[k] = d.prof_max[k] = biggest;
+    for (int k = 0; k < 2; k++) d.prof_n[k] = d.prof_max[k] = biggest;
+    d.prof_sum[0] = d.prof_sum[1] = biggest;
     for (size_t i = 0; i < FW_HIST_N; i++) hist.buf[i] = i % 40 == 39 ? '\n' : (char)('a' + i % 26);
     hist.n = 3 * FW_HIST_N; /* the ring has wrapped */
     d.hist = &hist;
@@ -150,6 +151,25 @@ static void the_interrupts_queue_drops_what_has_no_room_and_wraps_around_whole_l
 }
 
 
+/* LOG!'s averages past 2^32 cycles (#551): the cycle sum is 64-bit, so a run of many events averages right (a 32-bit sum wrapped) */
+static void the_averages_are_right_past_2_32_cycles(void) {
+    static fw_leg none[FW_N];
+    static char out[FW_DIAG_TEXT_N];
+    fw_diag z;
+    memset(&z, 0, sizeof z);
+    z.boot_note = "";
+    z.boot_note2 = "";
+    z.prof_n[0] = 1000000u;
+    z.prof_sum[0] = 7000000000ull; /* 7000 cycles a tick over a million ticks: the sum is past 2^32 */
+    z.prof_max[0] = 9000u;
+    z.prof_n[1] = 4u;
+    z.prof_sum[1] = 3ull * 4294967296ull + 2000u; /* 3 * 2^32 + 2000 over four frames: the average is 3221225972 */
+    z.prof_max[1] = 600u;
+    size_t m = fw_diag_log(&z, none, FW_N, out, sizeof out);
+    CHECK(m > 8 && m <= sizeof out);
+    CHECK(strstr(out, "P tick n=1000000 avg=7000 max=9000 rx n=4 avg=3221225972 max=600 usb") != NULL);
+}
+
 void ut_diag(void) {
     ten_digit_counters();
     for (size_t cap = 1; cap <= FW_DIAG_TEXT_N; cap++) {
@@ -180,4 +200,5 @@ void ut_diag(void) {
     quiet_chip_reports_zero_rates_and_no_history();
     interrupt_lines_wait_for_the_thread_and_come_out_whole_and_in_order();
     the_interrupts_queue_drops_what_has_no_room_and_wraps_around_whole_lines();
+    the_averages_are_right_past_2_32_cycles();
 }

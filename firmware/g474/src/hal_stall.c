@@ -70,10 +70,10 @@ void systick_c(const uint32_t *sp, uint32_t exc) {
         TAMP->BKP17R = (uint32_t)f->nctl | (uint32_t)f->ndue << 8 | (uint32_t)f->state << 16 | (uint32_t)f->boot_sent << 24;
         TAMP->BKP18R = (g_can[0].tx_full & 0xFFFFU) | g_can[1].tx_full << 16;
         TAMP->BKP19R = (uint32_t)(int32_t)((f->tim_next - f->now) * 1e6);
-        TAMP->BKP20R = prof_sum[0] / (prof_n[0] ? prof_n[0] : 1U);
+        TAMP->BKP20R = (uint32_t)(prof_sum[0] / (prof_n[0] ? prof_n[0] : 1U));
         TAMP->BKP21R = prof_max[0];
         TAMP->BKP22R = prof_n[0];
-        TAMP->BKP23R = prof_sum[1] / (prof_n[1] ? prof_n[1] : 1U);
+        TAMP->BKP23R = (uint32_t)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1U));
         TAMP->BKP24R = prof_max[1];
         TAMP->BKP25R = prof_n[1];
         volatile uint32_t *pr = &TAMP->BKP26R; /* the last three CAN frames taken: (bus << 28 | dlc << 16 | id, data 0..3) */

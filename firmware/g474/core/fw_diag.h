@@ -54,7 +54,8 @@ void fw_console_put(fw_hist *h, fw_irq_q *q, fw_out_fn out, void *ctx, const cha
 /* The chip's own counters as LOG! reports them. */
 typedef struct {
     uint32_t usb_n, usb_max;                       /* USB packets in, and the worst one's cycles */
-    uint32_t prof_n[2], prof_sum[2], prof_max[2];  /* [0] the tick event, [1] a CAN rx: count, cycles sum, worst (cycles) */
+    uint32_t prof_n[2], prof_max[2];               /* [0] the tick event, [1] a CAN rx: count, worst (cycles) */
+    uint64_t prof_sum[2];                          /* the cycles summed (64-bit: 2^32 cycles is about 25 s of handler time at 170 MHz) */
     uint32_t prof_irq, prof_total;                 /* CPU load while ON: samples in an interrupt handler, all samples */
     uint32_t starve_n, starve_max;                 /* main-loop starvations of 30 ms or more, and the longest (ms) */
     uint32_t iwdg_pr, iwdg_rlr;                    /* the watchdog's prescaler and reload registers */
