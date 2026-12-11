@@ -17,6 +17,7 @@ import json
 import logging
 import math
 import os
+import queue
 import re
 import sys
 import threading
@@ -45,6 +46,7 @@ MAX_FPS = 15.0  # frames detected per second while recording or watched (1 other
 # ~0.34 of a felix core: the host faults if it is stalled > 250 ms; 10/s with OpenCV's threads held ~1 core) at vision/target.py's
 # one-window detector (19-23 ms a frame on felix loaded, 11-30)
 DET_KEEP = 1200  # detections kept for the consumers (a consumer that falls further behind gets a gap, counted)
+PNG_QUEUE = 16  # saved images waiting for the writer thread (#491): a full queue drops the image (png_dropped), the detector never waits on a PNG
 WAIT_MAX = 2.0  # s: the longest a /detections call waits for a detection it asked past
 WATCH_S = 3.0  # s: a consumer's ask keeps detection at MAX_FPS this long
 SNAP_WAIT_S = 1.0  # s: snap() waits this long for the frame it asked the grab thread to decode (that second decodes every frame)
@@ -160,6 +162,9 @@ class Camd:
         self.errors = 0  # detector exceptions (the head carries on)
         self.gen = 0  # the camera generation: a closed source's thread must not kill the new one
         self.taps: list[TapSource] = []
+        self.png_q: queue.Queue = queue.Queue(maxsize=PNG_QUEUE)  # (path, image) for the writer thread
+        self.png_dropped = self.png_failed = 0  # saved images dropped (queue full) and not written (the writer's error); guarded by lock
+        threading.Thread(target=self._png_writer, daemon=True, name="png").start()
         self.board_tap = self.tap()
         self._start_grab()
         threading.Thread(target=self._work, args=(self.board_tap,), daemon=True, name="work").start()
@@ -248,6 +253,19 @@ class Camd:
                 with self.lock:
                     self.errors += 1
 
+    def _png_writer(self) -> None:
+        """The saved images are written here, not on the detector thread (#491: the detector wrote each PNG under its lock). A write that fails
+        is counted (png_failed); the writer goes on."""
+        while True:
+            path, img = self.png_q.get()
+            try:
+                ok = cv2.imwrite(path, img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+            except Exception:  # noqa: BLE001 -- one image lost is counted; the writer goes on
+                ok = False
+            if not ok:
+                with self.lock:
+                    self.png_failed += 1
+
     def _log(self, img: np.ndarray, t: float, ids: np.ndarray, px: np.ndarray) -> None:
         with self.lock:
             r = self.rec
@@ -263,8 +281,12 @@ class Camd:
             save = (len(ids) >= LENS_MIN) if r["mode"] == "lens" else (t - r["last_img"] >= IMG_EVERY)
             name = f"{k:06d}.png" if save else None
             if save:
-                cv2.imwrite(str(r["dir"] / name), img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
-                r["last_img"] = t
+                try:
+                    self.png_q.put_nowait((str(r["dir"] / name), img))
+                    r["last_img"] = t
+                except queue.Full:  # the writer is behind: the row says no image (img null), png_dropped counts it
+                    self.png_dropped += 1
+                    name = None
             wall = time.time() - (time.monotonic() - t)  # the grab on the wall clock: the host's run ticks are on it
             row = {
                 "k": k,
@@ -356,6 +378,8 @@ class Camd:
                 "corners": corners,
                 "of": int(self.target.usable().sum()),  # the corners that are printed (a plate board prints 137 of its 289)
                 "errors": self.errors,
+                "png_dropped": self.png_dropped,
+                "png_failed": self.png_failed,
                 "detections": self.seq,
                 "recording": None if not self.rec else {"name": self.rec["name"], "frames": self.rec["count"]},
                 "subscribers": sum(t is not self.board_tap for t in self.taps),
