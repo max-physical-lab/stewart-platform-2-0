@@ -107,6 +107,14 @@ def plan_hops(n: int, seed: int = 1, span=HOLD_SPAN, step=HOP_STEP) -> list[dict
     return rows
 
 
+def plan_pingpong(n: int, seed: int = 1, span=HOLD_SPAN, step=HOP_STEP) -> list[dict]:
+    """n stills alternating home and one pose `step` away: a round trip returns to the same encoders, so the gyro's turns around it must
+    cancel (FK-free: what is left is the gyro's own error per round trip; a gain error cancels, a bias or a lag does not)."""
+    h = home_pose()
+    b = np.clip(h + np.random.default_rng(seed).uniform(0.5, 1.0, 6) * np.sign(np.random.default_rng(seed + 1).uniform(-1, 1, 6)) * step, h - span, h + span)
+    return [{"k": k, "home": k % 2 == 0, "hop": True, "target": (h if k % 2 == 0 else b).tolist()} for k in range(n)]
+
+
 def out_dir(name: str) -> Path:
     return paths.state_dir() / "imu" / name
 
@@ -285,6 +293,7 @@ def _args() -> argparse.Namespace:
     ap.add_argument(
         "--hops", type=int, default=0, help="N stills of a random walk of small fast hops, encoders only, no motions: the gyro's integrated turns between them"
     )
+    ap.add_argument("--pingpong", action="store_true", help="with --hops: the stills alternate between home and one other pose (the gyro's round trips)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
     ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
@@ -332,7 +341,7 @@ def main() -> None:
     a = _args()
     rows, todo = plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
     if a.hops:
-        rows, todo = plan_hops(a.hops, a.seed), ()
+        rows, todo = (plan_pingpong if a.pingpong else plan_hops)(a.hops, a.seed), ()
     if a.plan:
         json.dump({"holds": rows, "motions": todo}, sys.stdout, indent=1)
         return
