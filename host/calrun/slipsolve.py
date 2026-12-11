@@ -6,11 +6,12 @@ a pose, so one pose names a one-leg slip and no more: any two legs can be made t
 one pose, 0/16 two-leg). More poses (relative encoder moves, host/calrun/imuturn.py's Nudge) tell the choices apart: `plan_probe` picks the
 move that separates the surviving ones most.
 
-`solve` searches by number of slipped legs, fewest first (a k-leg explanation that fits is never traded for a (k+1)-leg one that fits better
-by having more freedom): a coarse grid of offsets in one compiled loop (host/calrun/imusearch.py `misfits`, the whole-turn search's kernel),
-the best few refined by least squares. Out: `clean` (the reads fit gravity as they are), `slip` (one hypothesis fits and every other is
-APART× worse), `ambiguous` (several fit: probe, `plan_probe`), `unexplained` (nothing up to MAX_LEGS fits: not a slip gravity can name, the
-camera's)."""
+`solve` searches every leg subset up to MAX_LEGS and ranks the hypotheses that fit by chi² plus PENALTY per slipped leg (a (k+1)-leg one wins
+only when it explains the poses better than that: the sim's rule): a coarse grid of offsets in one compiled loop (host/calrun/imusearch.py
+`misfits`, the whole-turn search's kernel; offsets to ±180° of crank with one leg, ±90° two, ±45° three: a crank's offset is its own mod 360°),
+the best few refined by least squares. Out: `clean` (the reads fit gravity as they are, or only offsets under TRIM_DEG do), `slip` (one hypothesis
+is left within LIKELY of the best score, from MIN_POSES poses), `ambiguous` (several are: probe, `plan_probe`), `unexplained` (nothing up to
+MAX_LEGS fits: not a slip gravity can name, the camera's)."""
 
 from __future__ import annotations
 
@@ -30,7 +31,6 @@ GRIDS = {1: (180.0, 2.5), 2: (90.0, 5.0), 3: (45.0, 7.5)}
 CLEAN_DEG = 1.0  # the reads fit as they are: rms tilt at most this (the holds' floor: median 0.33°, p99 0.77°, max 0.88° over 370 holds, 12-05 and 12-11, stored imu calibration)
 COARSE_DEG = 3.0  # a grid choice is refined when its rms tilt is under this (a grid step of 7.5° is ≤ 1.3° of tilt off the true offset)
 ACCEPT_DEG = 1.0  # a refined hypothesis fits when its rms tilt is under this (the same floor)
-APART = 2.0  # the best hypothesis is the answer when every other (distinct) one is this many times worse (and DISTINCT_DEG off)
 DISTINCT_DEG = 6.0  # two hypotheses on the same legs are the same one within this (crank deg, each leg): one pose pins an offset to ~1.2° of crank per 0.4° of tilt, and the least-squares stops anywhere on that flat floor (sim 12-11: at 2° one slip made several "distinct" survivors)
 KEEP = 12  # grid choices refined per leg subset
 TRIM_DEG = 3.0  # an offset under this on a leg is no slip (3° of crank is ~1° of tilt: the noise): a hypothesis is its legs past it
@@ -141,23 +141,33 @@ def _trim(h: Hyp) -> Hyp:
 def _distinct(found: list[Hyp]) -> list[Hyp]:
     out: list[Hyp] = []
     for h in sorted((_trim(h) for h in found), key=lambda h: (len(h.legs), h.misfit)):
-        if not any(h.same(o) for o in out):
+        if h.legs and not any(h.same(o) for o in out):
             out.append(h)
     return out
+
+
+def _fits(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int, pool) -> tuple[bool, list[Hyp]]:
+    """(whether any hypothesis fit, the distinct ones with legs left after the trim): the coarse grids of every leg subset, the best refined."""
+    grid = [c for k in range(1, max_legs + 1) for legs in itertools.combinations(sorted(pool), k) for c in _coarse(ik, cal, obs, legs, k)]
+    found = [_refine(ik, cal, obs, legs, d0) for _, legs, d0 in sorted(grid, key=lambda c: c[0])[:REFINE]]
+    ok = [h for h in found if h.misfit <= ACCEPT_DEG]
+    return bool(ok), _distinct(ok)
 
 
 def solve(ik, cal: imucal.Cal, obs: list[Obs], max_legs: int = MAX_LEGS, pool=range(6), min_poses: int = MIN_POSES) -> Verdict:
     """The explanation of `obs` (≥1 rest pose) with the fewest slipped legs. `pool`: the legs that may have slipped (all six; the continuity
     check's doubted ones). `slip` only when it is the one hypothesis left (every other, of any leg count, misfits past ACCEPT_DEG) and the reads
     were taken at `min_poses` poses or more: one pose cannot rule out a (k+1)-leg slip that looks like a k-leg one (sim, 12-11)."""
+    if not obs:
+        raise ValueError("slipsolve.solve: no rest pose")
+    if not 1 <= max_legs <= max(GRIDS):
+        raise ValueError(f"slipsolve.solve: max_legs {max_legs}: 1..{max(GRIDS)} (the grids)")
     base = tilt_rms(ik, cal, obs)
     if base <= CLEAN_DEG:
         return Verdict("clean", base)
-    grid = [c for k in range(1, max_legs + 1) for legs in itertools.combinations(sorted(pool), k) for c in _coarse(ik, cal, obs, legs, k)]
-    found = [_refine(ik, cal, obs, legs, d0) for _, legs, d0 in sorted(grid, key=lambda c: c[0])[:REFINE]]
-    fit = _distinct([h for h in found if h.misfit <= ACCEPT_DEG])
-    if not fit:
-        return Verdict("unexplained", base)
+    fitted, fit = _fits(ik, cal, obs, max_legs, pool)
+    if not fit:  # nothing fits, or every fit is offsets under TRIM_DEG on its legs (the floor's, not a leg's)
+        return Verdict("clean" if fitted else "unexplained", base)
     score = {h: len(obs) * h.misfit**2 / SIGMA_DEG**2 + PENALTY * len(h.legs) for h in fit}
     top = min(score.values())
     alive = sorted((h for h in fit if score[h] < top + LIKELY), key=lambda h: (score[h], len(h.legs)))

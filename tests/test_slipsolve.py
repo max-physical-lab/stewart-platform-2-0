@@ -74,3 +74,24 @@ def test_a_probe_tells_the_survivors_apart(setup):
     move, sep = S.plan_probe(ik, cal, obs[0].q, v.survivors)
     assert sep > 0 and np.abs(move).max() <= np.radians(S.PROBE_DEG) + 1e-9
     assert S.separation(ik, cal, obs[0].q + move, v.survivors) == sep
+
+
+def test_a_solve_without_poses_or_with_no_such_leg_count_is_refused(setup):
+    ik, cal = setup
+    with pytest.raises(ValueError, match="no rest pose"):
+        S.solve(ik, cal, [])
+    with pytest.raises(ValueError, match="max_legs 4"):
+        S.solve(ik, cal, [slipped(ik, cal, (1,), [20.0], HOME)], max_legs=4)
+
+
+def test_offsets_under_the_trim_are_no_slip(setup):
+    ik, cal = setup
+    v = S.solve(ik, cal, [slipped(ik, cal, (3,), [2.5], HOME)])
+    assert v.status in ("clean", "slip", "ambiguous") and (v.best is None or all(abs(np.degrees(d)) >= S.TRIM_DEG for d in v.best.delta))
+
+
+def test_three_legs_are_named_after_probes(setup):
+    ik, cal = setup
+    v, _ = find(ik, cal, (0, 2, 4), [20.0, -25.0, 15.0])
+    assert v.best is not None and v.status == "slip" and v.best.legs == (0, 2, 4)
+    assert np.allclose(np.degrees(v.best.delta), [20.0, -25.0, 15.0], atol=1.0)
