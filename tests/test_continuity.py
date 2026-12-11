@@ -52,6 +52,18 @@ def test_classify_table(d, kind, k):
     assert v.holds == (kind != "ok")
 
 
+def test_whole_turn_is_the_nearest_turn_and_the_offset_it_leaves():
+    """The one whole-turn rule (classify, the recovery's pick and the re-zero share it): k nearest to (angle - ref), the offset within half a turn."""
+    assert c.whole_turn(0.0, 0.3 * TURN, TURN) == (0, pytest.approx(0.3 * TURN))
+    k, off = c.whole_turn(0.0, 1.3 * TURN, TURN)
+    assert k == 1 and off == pytest.approx(0.3 * TURN)
+    k, off = c.whole_turn(0.0, -0.7 * TURN, TURN)
+    assert k == -1 and off == pytest.approx(0.3 * TURN)
+    for frac in (-2.4, -0.49, -0.26, 0.26, 0.49, 2.6):  # off the ties: the offset is always within half a turn, and the angle is k turns + offset
+        k, off = c.whole_turn(0.7, 0.7 + frac * TURN, TURN)
+        assert abs(off) <= TURN / 2 and off == pytest.approx(frac * TURN - k * TURN)
+
+
 def test_classify_nan_and_per_leg():
     vs = c.classify([0.5, math.nan, 0.5, 0.5], [0.5, 0.5, math.inf, 0.5 - TURN], TURN)
     assert [v.kind for v in vs] == ["ok", "no_data", "no_data", "flipped"]

@@ -37,8 +37,10 @@ class Calib:
     rev: int | None = field(default=None, compare=False)  # the file's rev this was read at (None: built in code, never loaded; host/cal/calstore.py)
     warnings: tuple = field(default=(), compare=False)  # what the load noticed and let pass (host/session/machsel.py gate: no geometry stamp)
 
-    def config(self, seq: int = 0) -> ConfigCmd:
-        return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma)
+    def config(self, seq: int = 0, q_ref: tuple | None = None) -> ConfigCmd:
+        """The CONFIG frame. `q_ref` (wire rev 2): per leg a crank angle (G474 frame, rad) or None, the reference the G474's next origin of that
+        leg picks its whole turn from (host/safety/turnres.py). Not in the CRC: the wiring is the same frame with or without it."""
+        return ConfigCmd(seq, self.legmap, self.sign, self.turns, self.current_ma, q_ref)
 
     @property
     def zero_error(self) -> np.ndarray:

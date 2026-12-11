@@ -295,6 +295,21 @@ class CMachine:
     def motor_supply(self) -> str | None:
         return mpwr.supply(self.health())
 
+    def config_ref(self, q_ref: dict[int, float]) -> None:
+        """CONFIG with a whole-turn reference per leg (host/machine/realmachine.py config_ref, the same frame): the firmware's own fw_config_ref. A
+        refusal is its reply's words (ValueError)."""
+        self._up()
+        if not q_ref or any(not 0 <= i < self.plant.n for i in q_ref):
+            raise ValueError(f"config q_ref: want legs (0-{self.plant.n - 1}) -> crank rad, got {q_ref!r}")
+        self.app.up_bytes()
+        seq = self._seq()
+        ref = tuple(q_ref.get(i) for i in range(len(self.calib.legmap)))
+        self.app.rx(self.plant.t, wire.encode(self.calib.config(seq, ref)))
+        self.world._emit()
+        for m in self._messages():
+            if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
+                raise ValueError(m.text)
+
     def fields(self) -> tuple:
         self._up()
         st = self.app.status(self.plant.t)
