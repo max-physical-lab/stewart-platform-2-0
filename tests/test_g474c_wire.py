@@ -221,8 +221,33 @@ def _health_prefan_c(
     assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) != raw
 
 
+def _mpwr_c(f: dict, raw: bytes) -> None:  # the G474 only reads MPWR: its deframer takes the golden bytes to the same fields
+    (m,) = A.decode(raw).msgs
+    assert (m.type, m.seq, m.mpwr_level) == (wire.T_MPWR, f["seq"], f["level"])
+
+
+def _mpwrstate_c(f: dict, raw: bytes) -> None:  # the G474 only writes MPWRST: its encoder makes the golden bytes
+    assert A.mpwrst_bytes(wire.MpwrState(f["on"], f["ms"], f["dwell_ms"], f["seq"])) == raw
+
+
+def _health_nomotor_c(
+    f: dict, raw: bytes
+) -> None:  # the layout before the motor supply: the C encoder always writes the motor tail, so only Python writes this one
+    assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) != raw
+
+
 # the frames only one end of the G474 has (by the golden's name, else its type)
-_ONE_WAY = {"origin": _origin_c, "aux": _aux_c, "auxline": _auxline_c, "fan": _fan_c, "fanstate": _fanstate_c, "health_prefan": _health_prefan_c}
+_ONE_WAY = {
+    "origin": _origin_c,
+    "aux": _aux_c,
+    "auxline": _auxline_c,
+    "fan": _fan_c,
+    "fanstate": _fanstate_c,
+    "health_prefan": _health_prefan_c,
+    "health_nomotor": _health_nomotor_c,
+    "mpwr": _mpwr_c,
+    "mpwrstate": _mpwrstate_c,
+}
 
 
 @pytest.mark.parametrize("case", GOLD["frames"], ids=lambda c: c["name"])
@@ -271,8 +296,8 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     a = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER))
     assert wire.decode(wire.encode(a)[:-1]) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
     assert wire.decode(wire.encode(a)[:-1]).fan is None  # (the layout before the fan's tail)
-    f = replace(a, fan=wire.FanState(1000, 180, 160, True))
-    assert wire.decode(wire.encode(f)[:-1]) == f  # the cooling fan (fw_fan.h, 2026-12-07)
+    f = replace(a, fan=wire.FanState(1000, 180, 160, True), mpwr=wire.MpwrState(True, 1500, 0))
+    assert wire.decode(wire.encode(f)[:-1]) == f  # the cooling fan (fw_fan.h, 2026-12-07) and the motor supply's tail after it
     assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
 
 

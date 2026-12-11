@@ -22,9 +22,13 @@ extern TIM_TypeDef mock_tim[9];
 #define TIM_BDTR_MOE 0x8000UL
 
 typedef struct { uint32_t ODR; } GPIO_TypeDef;
-extern GPIO_TypeDef mock_gpioc;
+extern GPIO_TypeDef mock_gpioc, mock_gpioe; /* PC7 (the fan) and PE4 (the motor supply's gate): one register each is all the drivers touch */
 #define GPIOC (&mock_gpioc)
+#define GPIOE (&mock_gpioe)
+#define GPIO_PIN_4 0x0010U
 #define GPIO_PIN_7 0x0080U
+#define GPIO_PULLUP 1U
+#define GPIO_PULLDOWN 2U
 #define GPIO_MODE_OUTPUT_PP 1U
 #define GPIO_MODE_AF_PP 2U
 #define GPIO_NOPULL 0U
@@ -38,6 +42,8 @@ void HAL_GPIO_WritePin(GPIO_TypeDef *port, uint16_t pin, GPIO_PinState s);
 void mock_clock_gpioc(void);
 void mock_clock_tim8(void);
 #define __HAL_RCC_GPIOC_CLK_ENABLE() mock_clock_gpioc()
+#define __HAL_RCC_GPIOE_CLK_ENABLE() mock_clock_gpioe()
+void mock_clock_gpioe(void);
 #define __HAL_RCC_TIM8_CLK_ENABLE() mock_clock_tim8()
 
 #endif

@@ -30,7 +30,7 @@
 #define HE_RESET 147
 #define HE_UP 148
 #define HE_AUX 168
-#define HE_LEN 203 /* with the fan's tail: level, pm, duty u16, kick u8 */
+#define HE_LEN 210 /* with the fan's tail (level, pm, duty u16, kick u8) and the motor supply's (on u8, ms u32, dwell_ms u16) */
 
 #define OUT_MAX 256
 
@@ -100,7 +100,7 @@ static void start_link(fw_reset reset, bool with_console, bool with_esp) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = TEST_FW_ID;
-    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, with_esp ? aux_write : NULL, NULL};
+    fw_app_port io = {&r, can_tx, usb_write, with_console ? console : NULL, can_ec, with_esp ? aux_write : NULL, NULL, NULL};
     fw_app_init(&r.a, &cfg, &io, reset, 10.0); /* booted at t = 10 s */
 }
 

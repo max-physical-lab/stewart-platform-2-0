@@ -184,10 +184,11 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
         assert hashlib.sha256(_c_item(link, head).encode()).hexdigest() == want, f"usb_link.c: {head} changed: the DFU! path is pinned"
     main = strip_c((SRC / "main.c").read_text())
     body = _c_item(main, "int main(void) {")
-    assert body.startswith("int main(void) { SCB->VTOR = FLASH_BASE; dfu_if_asked(); HAL_Init();")  # the first statements, as before
-    assert (
-        body.index("dfu_if_asked();") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
-    )  # the ROM jump is before the clocks, the fan after them
+    # main() opens with the motor supply's gate (PE4 OFF, before anything else, its init re-pinned 2026-12-11), then the DFU check exactly as before: the ROM jump is
+    # the same code and comes before the clocks, the fan after them. A DFU jump is always after NVIC_SystemReset (usb_link.c watch_dfu), so PE4 is in the reset state
+    # when it runs, and the board's pull-down holds the gate low then (docs/hardware/controller-g474.md, the motor supply).
+    assert body.startswith("int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; dfu_if_asked(); HAL_Init();")
+    assert body.index("hal_mpwr_init();") < body.index("dfu_if_asked();") < body.index("hal_clock_init();") < body.index("hal_fan_init();")
     flash = _norm((CORE.parent / "flash.sh").read_text())
     assert (
         "printf 'DFU!\\n' > \"$port\"" in flash and "0483:df11" in flash and "-a 0 -s 0x08000000:leave" in flash
@@ -195,3 +196,22 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
     for name in ("hal_fan.c", "fw_fan.c"):  # the fan's files have no part in the reset or the jump
         code = strip_c(((SRC if name.startswith("hal") else CORE) / name).read_text())
         assert not re.search(r"BKP0R|TAMP|DFU|NVIC_SystemReset|SYSCFG|0x1FFF0000", code), f"{name} touches the DFU path"
+
+
+# ---- the motor supply's gate on PE4 (firmware/g474/core/fw_mpwr.c, firmware/g474/src/hal_mpwr.c): one driver names the pin; the levels and the dwell are the wire's ----
+def test_the_motor_supply_gate_is_pe4_and_only_its_driver_names_it():
+    """The gate is PE4 (board.h BOARD_MPWR_*); the polarity is the one assumed constant (ON level 1: N-channel, gate high = on, which the board's pull-down implies)."""
+    board = strip_c(BOARD.read_text())
+    defs = dict(re.findall(r"#define (BOARD_MPWR_\w+)\s+(.+)", board))
+    assert (defs["BOARD_MPWR_PORT"], defs["BOARD_MPWR_PIN"], defs["BOARD_MPWR_ON_LEVEL"].strip()) == ("GPIOE", "GPIO_PIN_4", "1U")
+    for f in sorted(SRC.glob("*.[ch]")):
+        if f.name != "hal_mpwr.c":
+            assert not re.search(r"\bGPIOE\b|BOARD_MPWR|GPIO_PIN_4\b", strip_c(f.read_text())), f"{f.name} drives PE4 or names the motor supply's pin"
+
+
+def test_the_motor_supply_levels_are_the_wires_and_the_dwell_is_the_firmwares():
+    """An MPWR's level (fw_mpwr.h FW_MPWR_*) is the host's wiremsg.MPWR_*; the off-dwell (fw_cfg.h FW_MPWR_DWELL_S) is read by the host's verb (host/machine/mpwr.py)."""
+    text = strip_c((CORE / "fw_mpwr.h").read_text())
+    got = {k: int(v.rstrip("U"), 0) for k, v in re.findall(r"#define FW_MPWR_(OFF|ON|QUERY)\s+(0x[0-9A-Fa-f]+U?|\d+U?)\b", text)}
+    assert got == {"OFF": wiremsg.MPWR_OFF, "ON": wiremsg.MPWR_ON, "QUERY": wiremsg.MPWR_QUERY}
+    assert const("MPWR_DWELL_S") == 3.0

@@ -41,6 +41,8 @@ FAN_LEVEL_MAX = int(
     const("FAN_LEVEL_MAX")
 )  # a FAN's level is 0-FAN_LEVEL_MAX per mille of the fan's run window (the window itself is the firmware's: fw_cfg.h FW_FAN_*)
 FAN_QUERY = 0xFFFF  # a FAN with this level only asks (fw_fan.h FW_FAN_QUERY)
+T_MPWR, T_MPWRST = _WT["mpwr"], _WT["mpwrst"]  # the motor supply's switch (the 24 V to the drives, PE4): a level down, the board's state up
+MPWR_OFF, MPWR_ON, MPWR_QUERY = 0, 1, 0xFF  # an MPWR's level (fw_mpwr.h FW_MPWR_*; tests/test_fw_pins.py pins them to the header)
 NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_"))  # the code is the index + 1 (FW_POWER_*: the index)
 LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
@@ -134,6 +136,25 @@ class FanState:
 
 
 @dataclass(frozen=True)
+class MpwrCmd:
+    """The motor supply's switch (host/link/wire.py MPWR): OFF, ON, or MPWR_QUERY to only ask; answered by an MpwrState (or a Reply that refuses it)."""
+
+    seq: int
+    level: int = MPWR_QUERY
+
+
+@dataclass(frozen=True)
+class MpwrState:
+    """The motor supply as the board has it (MPWRST, and HEALTH's motor tail): `on`, `ms` since it last changed (saturated), `dwell_ms` the off-dwell left before
+    it may go on (0 while on, or once passed). `seq` is the MpwrCmd's it answers (0 in a HEALTH frame)."""
+
+    on: bool
+    ms: int
+    dwell_ms: int
+    seq: int = 0
+
+
+@dataclass(frozen=True)
 class AuxLine:
     """A line from the ESP32-C3 that is not its heartbeat (AUXLINE): `seq` counts these lines on the G474, so a gap is one lost."""
 
@@ -187,6 +208,8 @@ class HealthMsg:
     aux: tuple | None = None
     # the cooling fan now (fw_fan.h): its presence is the capability (a firmware without it sends the layouts before, None); needs the layouts above it
     fan: FanState | None = None
+    # the motor supply now (fw_mpwr.h): the tail after the fan's; its presence is the capability (a firmware without it, None: the motor power verbs refuse)
+    mpwr: MpwrState | None = None
 
 
 @dataclass(frozen=True)

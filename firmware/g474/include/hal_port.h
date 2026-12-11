@@ -53,6 +53,10 @@ bool hal_aux_write(void *ctx, const char *p, size_t n); /* fw_app_port.aux_write
 void hal_fan_init(void);
 void hal_fan_pwm(void *ctx, int pm);
 
+/* the motor supply's switch (hal_mpwr.c): hal_mpwr_init is the first thing main() does (the gate low before anything else runs); the core gives the state through hal_mpwr_set */
+void hal_mpwr_init(void);
+void hal_mpwr_set(void *ctx, bool on);
+
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);
 bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable);

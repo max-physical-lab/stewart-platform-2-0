@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.link import wire, wirefan
+from host.link import wire, wirefan, wirempwr
 from host.link.wiremsg import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
@@ -58,6 +58,8 @@ _PLAIN = {  # the types whose fields are their constructor's arguments, near eno
     "auxline": lambda f: wire.AuxLine(f["seq"], f["text"]),
     "fan": lambda f: wire.FanCmd(f["seq"], f["level"]),
     "fanstate": lambda f: wire.FanState(f["level"], f["pm"], f["duty"], f["kick"], f["seq"]),
+    "mpwr": lambda f: wire.MpwrCmd(f["seq"], f["level"]),
+    "mpwrstate": lambda f: wire.MpwrState(f["on"], f["ms"], f["dwell_ms"], f["seq"]),
 }
 
 
@@ -90,6 +92,7 @@ def _msg(f: dict):
             f["turns_crc"],
             tuple(f["aux"]),
             wire.FanState(**f["fan"]) if "fan" in f else None,
+            wire.MpwrState(**f["mpwr"]) if "mpwr" in f else None,
         )
     st = Status(
         np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]),
@@ -128,6 +131,8 @@ def test_each_message_type_encodes_to_its_golden_frame_and_decodes_back(case):
         "auxline",
         "fan",
         "fanstate",
+        "mpwr",
+        "mpwrstate",
     }
 
 
@@ -154,8 +159,35 @@ def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
     assert (
-        replace(mf, fan=None) == m and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size
-    )  # (additive: the same fields, 7 bytes more)
+        replace(mf, fan=None, mpwr=None) == m and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size
+    )  # (additive: the same fields, the fan's 7 bytes and the motor's 7 more)
+
+
+def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_the_motor_tail_is_the_only_difference():
+    f, raw = _golden("health_nomotor")
+    (m,) = wire.Decoder().feed(raw)
+    assert m.mpwr is None and m.fan == wire.FanState(**f["fan"])
+    _, full = _golden("health")
+    (mf,) = wire.Decoder().feed(full)
+    assert replace(mf, mpwr=None) == m  # (additive: the same fields, the motor tail's 7 bytes more)
+    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size
+    assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
+
+
+def test_the_motor_supply_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would():
+    (c,) = wire.Decoder().feed(_golden("mpwr")[1])
+    assert (c.seq, c.level) == (21, wire.MPWR_ON)
+    (off,) = wire.Decoder().feed(_golden("mpwr_off")[1])
+    assert (off.seq, off.level) == (22, wire.MPWR_OFF)
+    (q,) = wire.Decoder().feed(_golden("mpwr_query")[1])
+    assert q.level == wire.MPWR_QUERY == 0xFF
+    (s,) = wire.Decoder().feed(_golden("mpwrstate")[1])
+    assert (s.seq, s.on, s.ms, s.dwell_ms) == (21, True, 1500, 0)
+    (o,) = wire.Decoder().feed(_golden("mpwrstate_off")[1])
+    assert (o.seq, o.on, o.ms, o.dwell_ms) == (22, False, 4294967295, 2500)
+    for bad in (wire.MpwrCmd(1, 2), wire.MpwrCmd(1, 0xFE)):
+        with pytest.raises(wire.WireError):
+            wire.encode(bad)
 
 
 def test_the_fan_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would():

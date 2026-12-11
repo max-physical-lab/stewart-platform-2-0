@@ -70,6 +70,13 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     }
 }
 
+/* The drives of `mask` are silent and the fault says so (`m`): the no-reply fault of fw_run, and the same loss made at once by a motor supply switched off
+ * (fw_app.c): their angles are taken away (fw_q_forget keeps each as the reference of the next reboot), the fault stops the drives' targets as a silent drive does */
+void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
+    fw_q_forget(f, mask);
+    fw_fail(f, m, false, false);
+}
+
 /* everything due at `now`: the buses' frames were delivered by fw_can_rx; the boot, requests given up
  * on (C2), the timed steps, a silent host, the F5 timer and each locked drive's slots */
 void fw_run(fw_t *f, double t) {
@@ -105,10 +112,9 @@ void fw_run(fw_t *f, double t) {
             if (f->leg[i].misses > 0) silent |= 1u << i;
         for (int i = 0; i < FW_N; i++)
             if (out >> i & 1) f->leg[i].misses = 0;
-        fw_q_forget(f, out | silent); /* a drive that was silent may have restarted: its 0x31 begins at 0 again, so its q (c + 0x31) is not kept; the others keep theirs */
         fw_legs_str(l, sizeof l, out);
         snprintf(m, sizeof m, "legs %s: no reply %d\xc3\x97 %.0f ms (\xc2\xa7" "6)", l, FW_MISSES, FW_NO_REPLY * 1e3);
-        fw_fail(f, m, false, false);
+        fw_drives_silent(f, out | silent, m); /* a drive that was silent may have restarted: its 0x31 begins at 0 again, so its q (c + 0x31) is not kept; the others keep theirs */
     }
     for (;;) { /* the timed steps, earliest first, in the order they were set */
         int b = -1;

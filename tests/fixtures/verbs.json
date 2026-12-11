@@ -68,6 +68,20 @@
   }
  },
  {
+  "verb": "power.motor",
+  "widget": null,
+  "args": {
+   "state": {
+    "type": "enum",
+    "choices": [
+     "on",
+     "off",
+     "ask"
+    ]
+   }
+  }
+ },
+ {
   "verb": "mode",
   "widget": "bar.modes",
   "args": {
@@ -92,6 +106,18 @@
    },
    "base": {
     "type": "str"
+   }
+  }
+ },
+ {
+  "verb": "target",
+  "widget": null,
+  "args": {
+   "x": {
+    "type": "num"
+   },
+   "y": {
+    "type": "num"
    }
   }
  },

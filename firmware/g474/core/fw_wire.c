@@ -176,6 +176,9 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u16(p, h->fan.pm);
     p = u16(p, h->fan.duty);
     p = u8(p, h->fan.kick);
+    p = u8(p, h->mpwr.on); /* the motor tail: after the fan's, so each older layout still decodes */
+    p = u32(p, h->mpwr.ms);
+    p = u16(p, h->mpwr.dwell_ms);
     return frame(body, (size_t)(p - body), out);
 }
 
@@ -207,6 +210,16 @@ size_t fw_wire_fanst(uint8_t *out, uint16_t seq, const fw_fan_state *f) {
     p = u16(p, f->pm);
     p = u16(p, f->duty);
     p = u8(p, f->kick);
+    return frame(body, (size_t)(p - body), out);
+}
+
+size_t fw_wire_mpwrst(uint8_t *out, uint16_t seq, const fw_mpwr_state *m) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_MPWRST);
+    p = u16(p, seq);
+    p = u8(p, m->on);
+    p = u32(p, m->ms);
+    p = u16(p, m->dwell_ms);
     return frame(body, (size_t)(p - body), out);
 }
 
@@ -248,6 +261,9 @@ static int parse(const uint8_t *b, size_t n, fw_down *m) { /* b: type + payload 
     } else if (b[0] == WT_FAN && len == 4) { /* seq, level */
         memcpy(&m->seq, p, 2);
         memcpy(&m->fan_level, p + 2, 2);
+    } else if (b[0] == WT_MPWR && len == 3) { /* seq, level */
+        memcpy(&m->seq, p, 2);
+        m->mpwr_level = p[2];
     } else {
         return WT_NONE;
     }

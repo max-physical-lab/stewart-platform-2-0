@@ -9,7 +9,11 @@ from __future__ import annotations
 import threading
 
 from host.cranklevel import rigverbs
+import logging
+
+from host import jsonlog
 from host.link import wire
+from host.machine import mpwr
 from host.cal import zerogate
 from host.safety import powerrules
 from host.session.backends import rig_kind_of
@@ -89,8 +93,40 @@ def _platform_stop_hold(live) -> None:
         live.stops.give_token()
 
 
+_LOG = logging.getLogger("host.session.powerverb")
+
+
+def _motor_on_refused(s) -> str | None:
+    """Why the motor power may not go on now (None: it may): a mode runs (a run, a script, the ball's trial, a move: its drives are held by it), or a
+    drive is on (its supply is not cut under it, nor switched on over it)."""
+    if s.mode != "idle":
+        return f"the {s.mode} mode is running: stop or hold it first (the G474 is not asked)"
+    if "on" in s.status().drives:
+        return "a drive is on: release it first"
+    return None
+
+
+def motor(live, msg: dict) -> None:
+    """`power motor on|off|ask` (host/machine/mpwr.py): one MPWR to the G474 and the state it answers; a refusal (the G474's words) is a ValueError. OFF is
+    always taken and logged with who (the lease holder) and why, then the platform holds (as every verb but Enable does); ON is refused here while a mode
+    runs or a drive is on, and by the G474 within its off-dwell."""
+    state = msg.get("state")
+    if state not in mpwr.STATES:
+        raise ValueError(f"power motor: {state!r}: one of {mpwr.STATES}")
+    s = live.session
+    with s.runner.lock:
+        if state == "on" and (why := _motor_on_refused(s)) is not None:
+            raise ValueError(f"power motor on: {why}")
+        s.machine.motor_power(mpwr.LEVEL[state])
+    if state == "off":
+        jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={live.lease.holder} why={msg.get('why') or '(not given)'}")
+        live.hold()
+
+
 def power(live, msg: dict) -> None:
     action = msg.get("action")
+    if action == "motor":
+        return motor(live, msg)
     rig = rig_kind_of(live)
     if action == "recover":
         if rig != powerrules.CRANK:

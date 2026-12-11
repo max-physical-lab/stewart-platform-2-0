@@ -106,6 +106,7 @@ def frame(live) -> dict:
     h, run = s.host, s.runner
     with run.lock:
         st = s.machine.status()
+        motor = s.machine.motor_supply()  # the G474's motor supply switch as its last HEALTH said (None: no switch to tell)
         keeper = getattr(s, "keeper", None)  # (the whole-turn continuity: host/safety/lastpose.py; a session without one holds no legs in doubt)
         blk = hostframe.block(h, st, s.machine.hold_enable, doubted=() if keeper is None else keeper.doubted)
         can = hostframe.can(h, s.machine, spec.kind, live.rig_kind, run.failed)  # (under the tick's lock)
@@ -114,7 +115,7 @@ def frame(live) -> dict:
         lost = s.machine.lost  # (host/machine/realmachine.py: why the link is down, None while it is up)
         states = mode_states(h)
         tripped = run.tripped
-        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped))
+        board = boardstate.classify(facts(s.machine, is_absent, st, lost, failed, mode, h.lost, tripped, motor))
     d = hostframe.drawn(plant)
     tj = d.target(blk["setpoint"])
     drawn = blk["pose"]
@@ -139,6 +140,7 @@ def frame(live) -> dict:
         lease=leasing.lease_frame(live),
         power_can=can,
         machine=machine(spec, lost, absent=is_absent),
+        motor_supply=motor,
         board=board,
         host={
             "t": t,
@@ -161,7 +163,9 @@ def frame(live) -> dict:
     )
 
 
-def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None, tripped: str | None = None) -> boardstate.Facts:
+def facts(
+    m, absent: bool, st, lost: str | None, failed: str | None, mode: str, pose_lost: str | None, tripped: str | None = None, motor=None
+) -> boardstate.Facts:
     """The board state's facts now (host/safety/boardstate.py), under the tick's lock: `m` the session's machine (the one `st` was read
     from: a swap meanwhile is the next frame's), `st` its status, `lost` its link."""
     if absent:
@@ -178,6 +182,7 @@ def facts(m, absent: bool, st, lost: str | None, failed: str | None, mode: str, 
         held=m.hold_enable,
         mode=mode,
         tripped=tripped,
+        motor=motor,
     )
 
 
