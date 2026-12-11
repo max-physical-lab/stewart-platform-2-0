@@ -1,0 +1,81 @@
+"""A recording with no sample period is no file, whatever kind it is (a session's, a script's or a trial's): realrecord.save_soon, the one owner
+of saving a recording, says it to the page and writes nothing. No sample period = fewer than two ticks, or two ticks at one host time. Before
+this rule the script's save ran anyway: the tape was written and the export raised `ValueError: cannot convert float NaN to integer` (the
+median of no tick intervals, rounded in tape_export.script_document; #554)."""
+
+from __future__ import annotations
+
+import concurrent.futures
+import time
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from host.served import realrecord
+
+
+class _Live:
+    """The part of the served machine save_soon touches: the names being saved and the page's output."""
+
+    def __init__(self) -> None:
+        self.saving: set[str] = set()
+        self.out: list[dict] = []
+
+    def _out(self, msg: dict) -> None:
+        self.out.append(msg)
+
+
+class _Worker:
+    """The run-files worker, answering at once with the made files' summary."""
+
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def call(self, name: str, *args) -> concurrent.futures.Future:
+        self.calls.append(name)
+        f: concurrent.futures.Future = concurrent.futures.Future()
+        f.set_result({"name": args[2], "path": "made.json", "samples": 2})
+        return f
+
+
+def _recording(ticks: list[float]) -> realrecord.ServedRecording:
+    """A script recording of a real-named machine that tapped one tick at each host time of `ticks` (the tap's own wrappers, as attach installs them)."""
+    host = SimpleNamespace(t=0.0, tick=lambda t, st: np.zeros(6), frame=lambda f: None, setpoint=np.zeros(6), sync=SimpleNamespace(theta=0.0), trim=None)
+    machine = SimpleNamespace(msg=None, link=None, has_firmware=False)
+    rec = realrecord.ServedRecording("short554", "short", {"kind": "script", "machine": "real:/dev/x"})
+    rec.attach(host, machine)
+    for t in ticks:
+        host.tick(t, SimpleNamespace(t=np.full(6, t), q=np.full(6, 0.1)))  # (a status: six per leg, as the Recorder's stamp column takes them)
+    return rec
+
+
+def _wait_for_output(live: _Live, timeout: float = 120.0) -> None:
+    """Until the page has been told something: a refusal is said at once; a save that goes on is said when its child answers."""
+    deadline = time.monotonic() + timeout
+    while not live.out and time.monotonic() < deadline:
+        time.sleep(0.05)
+
+
+@pytest.mark.parametrize("ticks", [[], [0.5], [0.5, 0.5]], ids=["no-tick", "one-tick", "two-ticks-at-one-time"])
+def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp_path, monkeypatch, ticks):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
+    live = _Live()
+    realrecord.save_soon(live, _recording(ticks), "stopped")
+    _wait_for_output(live)
+    assert [m["type"] for m in live.out] == ["error"], live.out
+    assert "fewer than two ticks" in live.out[0]["message"] and "nothing written" in live.out[0]["message"], live.out
+    assert not live.saving
+    assert not any(tmp_path.rglob("*.gz")) and not any(tmp_path.rglob("*.json")), "a tape or a document was written"
+
+
+def test_a_recording_with_two_ticks_at_distinct_times_is_saved(monkeypatch):
+    monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
+    worker = _Worker()
+    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    live = _Live()
+    realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+    assert worker.calls == ["make"]
+    assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
+    assert not live.saving

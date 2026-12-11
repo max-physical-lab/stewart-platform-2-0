@@ -276,6 +276,11 @@ class Recorder:
     def ticks(self) -> int:
         return len(self._t.a)
 
+    def spaced(self) -> bool:
+        """Two ticks at distinct host times: the least a run's sample period (host/served/tape_export.py script_document: the median of the
+        tick intervals) is taken from. Fewer, or all at one time: no period, so no document."""
+        return bool(np.any(np.diff(self._t.arr()) > 0))
+
     def attach(self, host, machine: MachineView) -> Recorder:
         tick, frame = host.tick, host.frame
         self.machine = machine  # its health() is the run's HEALTH frames

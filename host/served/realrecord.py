@@ -105,6 +105,10 @@ class ServedRecording:
     def ticks(self) -> int:
         return self._tap.ticks()
 
+    def writable(self) -> bool:
+        """Two ticks at distinct host times (Recorder.spaced): a recording with no sample period is no file (save_soon refuses it)."""
+        return self._tap.spaced()
+
     def _tee(self, ev: dict) -> None:
         """One event-log line, kept (the log's observer)."""
         if ev["kind"] in TEE_SKIP:
@@ -363,7 +367,17 @@ class RunFiles:
 
 def save_soon(live, rec: ServedRecording, ended: str) -> None:
     """The file is made in the run-files child (`make`), told to the pages when it is written, or why not (a recording that cannot be made is
-    told, not the session's end). Here only the run's arrays are taken from the tap."""
+    told, not the session's end). Here only the run's arrays are taken from the tap. The one rule for every kind of recording (a session's,
+    a script's, a trial's; #554): one with no sample period (fewer than two ticks, or all at one host time) is said to the page and nothing is
+    written, as the exporter cannot take a period from it."""
+    if not rec.writable():
+        live._out(
+            {
+                "type": "error",
+                "message": f"record {rec.name}: fewer than two ticks at distinct host times were recorded (the machine's loop was not running): nothing written",
+            }
+        )
+        return
 
     def told(f) -> None:
         live.saving.discard(rec.name)

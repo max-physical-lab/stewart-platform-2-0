@@ -52,8 +52,8 @@ def start(live, name: str | None, label: str | None) -> None:
 
 def finish(live, ended: str) -> bool:
     """End the session recording (False: none was on): detached under the tick's lock, its files made in the certify worker; the pages are told
-    when they are written (`recorded`, host/served/realrecord.py save_soon). Fewer than two ticks (a machine whose loop did not run) is no
-    recording: told as an error, nothing written."""
+    when they are written (`recorded`, host/served/realrecord.py save_soon), which also refuses a recording with no sample period (fewer than two
+    ticks: a machine whose loop did not run) as it does a script's or a trial's."""
     s = live.session
     failed: list[str] = []
     with s.runner.lock:
@@ -67,10 +67,7 @@ def finish(live, ended: str) -> bool:
                 failed.append(f"{type(e).__name__}: {e}")
     if failed:
         live._out({"type": "error", "message": f"record {rec.name}: ended with errors ({'; '.join(failed)}); its files hold what was recorded"})
-    if rec.ticks() < 2:
-        live._out({"type": "error", "message": f"record {rec.name}: fewer than two ticks were recorded (the machine's loop was not running): nothing written"})
-    else:
-        realrecord.save_soon(live, rec, ended)
+    realrecord.save_soon(live, rec, ended)
     return True
 
 
