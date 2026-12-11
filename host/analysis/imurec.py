@@ -35,11 +35,14 @@ from core import paths
 from host.calrun.calreads import store
 from space.scene import home_pose
 
-from .geomrec import _go, _power, _space_refusal, _state, release, still
+from .geomrec import SPEED, _go, _power, _space_refusal, _state, release, still
 
 HOLD_SPAN = np.array([15, 15, 10, 12, 12, 15.0])  # mm, deg about home: the holds' box (the task space's ±25 mm, ±15°, yaw ±20°, kept in)
 WIDE_SPAN = np.array([25, 25, 15, 14, 14, 20.0])  # mm, deg: --wide's holds, the task space's box (a pose the space refuses is skipped)
 HOME_EVERY = 6
+HOP_STEP = HOLD_SPAN / 2  # mm, deg: a hop's reach from the pose before (--hops), each axis uniform in ±
+HOP_SPEED, HOP_SETTLE, HOP_READ = 1.0, 0.4, 0.8  # a hop's share of the fastest; s held before its still; s of encoder reads in it (bias drift grows with the
+# gap between two stills: the 12-05 holds' 4-5 s hops left 0.23° per hop, independent of the hop's size, host/cal/imudyn.py)
 SETTLE, FRAMES = 1.0, 24  # s held before a still; frames a still is made of (~1.6 s at 15 fps)
 HOLD_READ = 2.0  # s of the encoders read at a hold without the camera (--no-camera: the board off the plate)
 RANGE = (1, 1, 3)  # imu cfg: ±4 g (gravity + the rim's 0.6 g at 4 Hz, ±5°, with room), ±500 dps, gyro DLPF 41 Hz (under STREAM_HZ's Nyquist)
@@ -92,6 +95,16 @@ def plan(n: int, seed: int = 1, span=HOLD_SPAN) -> list[dict]:
     rng = np.random.default_rng(seed)
     h = home_pose()
     return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist()} for k in range(n)]
+
+
+def plan_hops(n: int, seed: int = 1, span=HOLD_SPAN, step=HOP_STEP) -> list[dict]:
+    """n stills of a random walk: each `step` from the one before (clipped to `span` about home), home every 10th (the walk's loop closure)."""
+    rng = np.random.default_rng(seed)
+    h, at, rows = home_pose(), home_pose(), []
+    for k in range(n):
+        at = h if k % 10 == 0 else np.clip(at + rng.uniform(-1, 1, 6) * step, h - span, h + span)
+        rows.append({"k": k, "home": k % 10 == 0, "hop": True, "target": at.tolist()})
+    return rows
 
 
 def out_dir(name: str) -> Path:
@@ -160,20 +173,23 @@ def read_still(c, secs: float = HOLD_READ) -> dict:
 def holds(c, rows: list[dict], out: Path, log=print, camera: bool = True) -> str:
     with out.open("a") as fh:
         for r in rows:
+            hop = r.get("hop", False)
+            go0 = time.monotonic()
             try:
-                _go(c, r["target"])
+                _go(c, r["target"], HOP_SPEED if hop else SPEED)
             except Exception as e:  # noqa: BLE001 a pose the space does not certify is skipped; anything else ends the record
                 if _space_refusal(e) and not r["home"]:
                     log(json.dumps({"k": r["k"], "skip": f"{type(e).__name__}: {e}"[:200]}))
                     continue
                 return f"stopped: {type(e).__name__}: {e}"
-            time.sleep(SETTLE)
+            go1 = time.monotonic()
+            time.sleep(HOP_SETTLE if hop else SETTLE)
             m0 = time.monotonic()
-            st = still(c, FRAMES) if camera else read_still(c)
+            st = still(c, FRAMES) if camera else read_still(c, HOP_READ if hop else HOLD_READ)
             m1 = time.monotonic()
             if (pw := _power(c)).get("state") != "on":
                 return f"stopped: power {json.dumps(pw)} at hold {r['k']}"
-            fh.write(json.dumps({**r, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n")
+            fh.write(json.dumps({**r, "go0": go0, "go1": go1, "mono0": m0, "mono1": m1, **(st if isinstance(st, dict) else {"no_still": st})}) + "\n")
             fh.flush()
             log(json.dumps({"k": r["k"], "corners": len(st.get("ids", [])) if isinstance(st, dict) else None}))
     return "done"
@@ -266,6 +282,9 @@ def _args() -> argparse.Namespace:
     ap.add_argument("name")
     ap.add_argument("--hub", default="real")
     ap.add_argument("--holds", type=int, default=24)
+    ap.add_argument(
+        "--hops", type=int, default=0, help="N stills of a random walk of small fast hops, encoders only, no motions: the gyro's integrated turns between them"
+    )
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--plan", action="store_true", help="the holds and motions only (moves nothing)")
     ap.add_argument("--no-camera", action="store_true", help="holds read the encoders only (no board on the plate: no camera still)")
@@ -281,8 +300,8 @@ def _campaign(c, a: argparse.Namespace, rows: list[dict], d: Path) -> str:
             c.power("enable", timeout=20)
             time.sleep(1.0)
         log = lambda s: print(s, flush=True)
-        ended = holds(c, rows, d / "holds.jsonl", log, camera=not a.no_camera)
-        if ended == "done":
+        ended = holds(c, rows, d / "holds.jsonl", log, camera=not (a.no_camera or a.hops))
+        if ended == "done" and not a.hops:
             _go(c, home_pose())
             todo = wide_motions() if a.wide else MOTIONS
             ended = motions(c, a.name, d / "motions.jsonl", todo, camera=a.wide and not a.no_camera, log=log)
@@ -312,6 +331,8 @@ def _close(c, ended: str) -> str:
 def main() -> None:
     a = _args()
     rows, todo = plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
+    if a.hops:
+        rows, todo = plan_hops(a.hops, a.seed), ()
     if a.plan:
         json.dump({"holds": rows, "motions": todo}, sys.stdout, indent=1)
         return
