@@ -217,6 +217,12 @@ class Unplug:
         return False  # (the port is there: the link's own reconnect goes on)
 
     def _run(self) -> None:
-        while not self._halt.wait(self.period):
-            if self.check():
-                return
+        wait, pace = self.period, Pace()
+        while not self._halt.wait(wait):
+            try:
+                if self.check():
+                    return
+                wait, pace = self.period, Pace()
+            except Exception:  # noqa: BLE001 -- as Relink.run: a look that raises is logged and tried again; one that escapes ends the watch for good (#532)
+                wait = pace.failed(0.0, named=False)
+                _LOG.exception("unplug: the look failed; the next one is in %.0f s", wait)

@@ -156,3 +156,22 @@ def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(mo
     r.halt = Halt(9, clock)  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
     assert len(adopted) == 2 and closed == [1] and live.session is adopted[1]  # the failed one closed, the second adopted
+
+
+def test_a_look_that_raises_does_not_end_the_unplug_watch(monkeypatch):
+    """A look (Unplug.check) that raised ended its thread without a word: the hub then kept a gone port's session for good. It is tried again,
+    backing off, and the watch still ends at the look that takes the session down."""
+    unplug = relink_mod.Unplug(SimpleNamespace(), period=0.5)
+    looks = iter([False, OSError("ioreg"), OSError("ioreg"), False, True])
+
+    def check() -> bool:
+        x = next(looks)
+        if isinstance(x, Exception):
+            raise x
+        return x
+
+    monkeypatch.setattr(unplug, "check", check)
+    halt = Halt(9, [0.0])
+    monkeypatch.setattr(unplug, "_halt", halt)
+    unplug._run()
+    assert halt.waited == [0.5, 0.5, 1.0, 2.0, 0.5]
