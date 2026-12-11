@@ -16,3 +16,7 @@ firmware/g474/build/
 firmware/g474/.pio/
 firmware/g474/firmware.map
 .lab/
+
+# strict gates write a temp config into the root while they run (tools/strict_gate*.py)
+pyrightconfig.strict.*.tmp.json
+tsconfig.strict.*.tmp.json
