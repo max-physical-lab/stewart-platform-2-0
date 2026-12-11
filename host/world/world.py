@@ -9,14 +9,17 @@ can handle it: a throw may miss, hit a leg or overload the plate.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from hw.drop import drop_case
-from space.runtime import Space
 
 from host.world import pitch
 from host.world.actions import BALL_ACTIONS
+
+if TYPE_CHECKING:  # (the annotation of `nominal` only: importing space.runtime loads the clearance tables, which the emulator's
+    from space.runtime import Space  # disturbances never reach: they pass no Space, so the nominal check is not asked there)
 
 PLAIN = (40.0, 30.0, 120.0)  # an unaimed drop: within mm of the center, mm high, mm/s rolling inward (within DROP)
 FLICK = 400.0  # mm/s sideways

@@ -18,7 +18,6 @@ geom does not depend on the others (tests/test_visual.py)."""
 
 from __future__ import annotations
 
-import os
 import threading
 from functools import cache
 from typing import BinaryIO
@@ -26,6 +25,8 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
+
+from plant.mjlib import load_binary
 
 VISUAL = 2  # the visual meshes' geom group (twin/mjcf.py class "visual")
 
@@ -87,8 +88,7 @@ class Visual:
             if m is None or d is None:
                 f = self._file if self._file is not None else open(self.path, "rb")  # (closed right below)
                 try:
-                    os.lseek(f.fileno(), 0, os.SEEK_SET)  # (a forked copy shares the descriptor's offset)
-                    m = mujoco.MjModel.from_binary_path(f"/dev/fd/{f.fileno()}")  # (the open file, whatever its path now names)
+                    m = load_binary(f.fileno())  # (the open file, whatever its path now names: a mapping from offset 0)
                 finally:
                     f.close()
                     self._file = None

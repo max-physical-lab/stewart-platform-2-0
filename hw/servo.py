@@ -91,10 +91,20 @@ def with_vdc(p: dict, fixed: dict, vdc: float) -> dict:
         raise RuntimeError("with_vdc: servo.json has no dq fit: run `npm run servo`")
     w = np.linspace(0.0, DQ_RPM * RPM, DQ_N)
     kt, cap, j0 = kt_bench(fixed), fixed["tau_max"], fixed["j0"]
-    acc = torque(w, vdc, kt, tau_cap=cap) / j0
-    scale = torque(w, vdc, kt, braking=True) / torque(w, fixed["bench_vdc"], kt, braking=True)
+    acc = _by_rows(lambda x: torque(x, vdc, kt, tau_cap=cap), w) / j0
+    scale = _by_rows(lambda x: torque(x, vdc, kt, braking=True), w) / _by_rows(lambda x: torque(x, fixed["bench_vdc"], kt, braking=True), w)
     brk = np.minimum(p["pbrk"] / np.maximum(w, 1e-6) * scale, p["amax"])
     return {**p, "vdc": vdc, "dq": (float(w[1]), acc.tolist(), brk.tolist())}
+
+
+DQ_BLOCK = 64  # speeds per block in with_vdc: torque is row by row, so blocks give the same bits (tests/test_servo_vdc.py)
+
+
+def _by_rows(f, w: np.ndarray) -> np.ndarray:
+    """f(w) in blocks of DQ_BLOCK speeds, joined. torque's grid is one row per speed (its max runs along the current axis, never across
+    rows), so each row is the same bits as in one call; the whole table's temporaries (601 × 801 doubles, 3.8 MB each, a dozen of them)
+    were ~30 MB of freed memory the process held until the allocator returned it (12-11: the emulator's footprint at startup)."""
+    return np.concatenate([f(w[i : i + DQ_BLOCK]) for i in range(0, len(w), DQ_BLOCK)])
 
 
 def at_j0(p: dict, fixed: dict, j0: float) -> dict:

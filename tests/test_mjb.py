@@ -20,6 +20,7 @@ from hw.servo import load
 from core.rig import rig_of
 from plant import mjb
 from plant import model as pm
+from plant.mjlib import load_binary
 from plant.visual import Visual
 
 
@@ -49,6 +50,64 @@ def test_a_loaded_model_is_the_compiled_one_bit_for_bit(cache):
     assert c.m.nbuffer == direct.nbuffer
     assert np.array_equal(_steps(c.m), _steps(direct))
     assert c.visual is not None and c.visual.exists() and c.lowest is not None
+
+
+def _fields(m: mujoco.MjModel) -> dict:
+    """Every numeric field of a model (what a load must reproduce)."""
+    out = {}
+    for k in dir(m):
+        if k.startswith("_"):
+            continue
+        v = getattr(m, k)
+        if isinstance(v, np.ndarray | int | float):
+            out[k] = v
+    return out
+
+
+def _frames(m: mujoco.MjModel, n: int = 200) -> np.ndarray:
+    """n steps from a fixed kick and control (the ball and the plate in contact, the drives moving): [qpos, qvel] per step."""
+    d = mujoco.MjData(m)
+    rng = np.random.default_rng(7)
+    d.qvel[:] = rng.normal(0.0, 0.2, m.nv)
+    d.ctrl[:] = rng.uniform(-0.05, 0.05, m.nu)
+    out = np.empty((n, m.nq + m.nv))
+    for i in range(n):
+        mujoco.mj_step(m, d)
+        out[i] = np.concatenate([d.qpos, d.qvel])
+    return out
+
+
+def test_a_mapped_load_is_the_path_load_bit_for_bit(cache):
+    """plant/mjlib.py load_binary (MuJoCo's loader from a mapping of the file) against from_binary_path (its own read buffer): every
+    numeric field equal, and the same 200 steps of qpos and qvel, bit for bit (the physics does not move with the loader)."""
+    i = _inputs()
+    mjb.compiled(i)
+    path = cache / f"{mjb.name(i)}.mjb"
+    with open(path, "rb") as f:
+        mapped = load_binary(f.fileno())
+    path_loaded = mujoco.MjModel.from_binary_path(str(path))
+    assert mapped.nbuffer == path_loaded.nbuffer
+    fa, fb = _fields(mapped), _fields(path_loaded)
+    assert fa.keys() == fb.keys()
+    differ = [k for k in fa if not _same(fa[k], fb[k])]
+    assert differ == []
+    assert np.array_equal(_frames(mapped), _frames(path_loaded))
+
+
+def _same(a, b) -> bool:
+    if isinstance(a, np.ndarray):
+        return a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes()
+    return a == b
+
+
+def test_the_visual_model_maps_the_same_as_its_path(cache):
+    c = mjb.compiled(_inputs())
+    assert c.visual is not None
+    with open(c.visual, "rb") as f:
+        mapped = load_binary(f.fileno())
+    path_loaded = mujoco.MjModel.from_binary_path(str(c.visual))
+    fa, fb = _fields(mapped), _fields(path_loaded)
+    assert [k for k in fa if not _same(fa[k], fb[k])] == []
 
 
 def test_a_model_is_compiled_once(cache, monkeypatch):
@@ -138,3 +197,17 @@ def test_a_plant_reads_its_visual_model_after_the_cache_dropped_it(cache):
     c.visual.unlink()  # gc dropped the set while the plant had not cast its first ray
     m, _ = vis.at(mujoco.MjData(c.m))
     assert m.ngeom > 0
+
+
+def test_a_cached_model_is_loaded_from_a_mapping_not_from_path(cache, monkeypatch):
+    """mjb._load maps the binary (load_binary): from_binary_path reads the whole file into a buffer first, whose pages stayed in the
+    footprint (#485). Broken variant: _load through from_binary_path fails here (the monkeypatch)."""
+    i = _inputs()
+    mjb.compiled(i)  # the set on disk
+
+    def no_buffer(*a, **kw):
+        raise AssertionError("a cached model was read through from_binary_path (a buffer of the whole file)")
+
+    monkeypatch.setattr(mujoco.MjModel, "from_binary_path", staticmethod(no_buffer))
+    c = mjb.compiled(i)
+    assert c.m.nbuffer > 0

@@ -34,6 +34,7 @@ from pathlib import Path
 
 import mujoco
 
+from plant.mjlib import load_binary
 from source.closure import ROOT
 from source.jitcache import key as source_key
 
@@ -111,7 +112,8 @@ def compiled(inputs: dict) -> Compiled:
 
 def _load(out: Path) -> Compiled:
     meta = json.loads(Path(str(out) + ".json").read_text())
-    m = mujoco.MjModel.from_binary_path(str(out) + ".mjb")
+    with open(str(out) + ".mjb", "rb") as f:
+        m = load_binary(f.fileno())  # (a mapping, not a read buffer: plant/mjlib.py)
     vis = Path(str(out) + ".vis.mjb")
     if meta["visual"] and not vis.is_file():
         raise OSError(f"{vis}: missing")
