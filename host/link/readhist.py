@@ -30,6 +30,7 @@ import numpy as np
 GAP_MAX = 0.05  # s: the two reads around an instant may be this far apart at most (the drives are read at ~67 Hz each, 15 ms)
 KEEP = 4000  # reads kept per drive: 60 s at 67 Hz
 PERIOD = 0.004  # s: ReadFeed polls the status this often (a read is ~15 ms apart per drive: no read is missed)
+BACK = 1.0  # s: a stamp this far behind a drive's newest kept is the G474's clock started again (a reset under a running hub), not an old read
 
 
 class ReadHistory:
@@ -40,11 +41,17 @@ class ReadHistory:
         self.last = [-math.inf] * legs
 
     def feed(self, st, zero=None) -> int:
-        """The reads in a Status not seen before (its per-drive stamps newer than the last kept); -> how many."""
+        """The reads in a Status not seen before (its per-drive stamps newer than the last kept); -> how many. A stamp more than BACK behind the
+        newest kept is a G474 that restarted, its clock from 0: that drive's reads of the clock before are dropped and it is kept (until 12-11 it
+        was dropped as an old read, and every one after it until the G474's uptime passed the last: 73 min with no camera row finding a read)."""
         zero = np.zeros(self.legs) if zero is None else np.asarray(zero, float)
         n = 0
         for i in range(self.legs):
             ti = float(st.t[i])
+            if math.isfinite(ti) and ti < self.last[i] - BACK:
+                self.t[i].clear()
+                self.q[i].clear()
+                self.last[i] = -math.inf
             if math.isfinite(ti) and ti > self.last[i]:
                 self.last[i] = ti
                 self.t[i].append(ti)
