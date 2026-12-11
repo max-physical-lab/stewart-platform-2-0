@@ -29,17 +29,22 @@ class Script:
 
 
 def real_run(seconds, f, cal=None, seed=SEED, extra=()):
-    """Records (t, dir, bytes) of a real run: a TARGET each tick, a STATUS after it; `extra`: (t, dir, msg) put in at t."""
+    """Records (t, dir, bytes) of a real run: a TARGET each tick, a STATUS after it. The machine is up before the first record: its lazy boot
+    is ~6 s of plant time, and a tap after it would stamp every extra at the boot's end. `extra`: (t, dir, msg) at t s after that, stamped at
+    that time (#553)."""
     p, m = shm.build(np.random.default_rng(seed), cal=cal)
+    m.status()  # (up: the boot runs here, not inside the first tick)
+    t0 = p.t
     r = Runner(cast(Any, Script(f)), m, None, link=None)  # a scripted host: rate and tick
-    recs, seq, extra = [], 0, sorted(extra, key=lambda e: e[0])
+    recs, seq = [], 0
+    extra = sorted(((t0 + te, d, msg) for te, d, msg in extra), key=lambda e: e[0])
 
     def tap(p):
         nonlocal seq
         t = p.t
         while extra and extra[0][0] <= t:
-            _, d, msg = extra.pop(0)
-            recs.append((t, d, wire.encode(msg)))
+            te, d, msg = extra.pop(0)
+            recs.append((te, d, wire.encode(msg)))
         recs.append((t, DOWN, wire.encode(wire.Target(t, f(t)))))
         seq = (seq + 1) % 65536
         recs.append((t, UP, wire.encode(wire.StatusMsg(seq, m.status()))))
