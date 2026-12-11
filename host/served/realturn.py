@@ -10,7 +10,10 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
                       (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
                       said: a silent G474 can take a wrong whole turn without naming it (k turns of displacement with a residue inside the window
                       reads as a small move), so with a camera a read leg is not trusted on the encoder alone. With no fresh camera angle the leg is
-                      left to the keeper's continuity check (as before this recovery), and the leg the G474 named ambiguous still waits, said.
+                      unconfirmed (Turns.unconfirmed): the wait keeps the session and says the leg and what would confirm it: a fresh pose verifies or
+                      refuses it, or a landing zero at home confirms the reads (Turns.confirm, host/calrun/calwrites.py platform_zero). An emulator
+                      (no bench plate: its camera is no evidence) keeps the keeper's continuity check, as before this recovery. The leg the G474
+                      named ambiguous still waits, said.
     seed_recovered(.) when every leg reads: the keeper's reference becomes the reads, but only if every leg the recovery did not relabel agrees
                       with the last-pose file (host/safety/continuity.py classify). Otherwise the keeper holds Enable as it does for any doubt.
 
@@ -40,12 +43,14 @@ class Leg(enum.Enum):
     back       no read, its drive answers (the G474's heartbeat): a reboot can take it, and the operator's reboot is let through
     ambiguous  the G474 named it ambiguous: the host is picking (or has sent) its whole turn
     refused    the host cannot stand behind a whole turn: the reason names what is missing (or what disagreed)
-    resolved   it has an angle and no doubt about its turn (verified against the camera when it was relabelled)"""
+    unconfirmed  it read again after going silent and no camera angle has confirmed its whole turn yet: the wait names it and the ways out
+    resolved   it has an angle and no doubt about its turn (verified against the camera, or confirmed by a landing)"""
 
     SILENT = "silent"
     BACK = "back"
     AMBIGUOUS = "ambiguous"
     REFUSED = "refused"
+    UNCONFIRMED = "unconfirmed"
     RESOLVED = "resolved"
 
 
@@ -65,6 +70,16 @@ class Turns:
         self.said: tuple[str, ...] = ()
         self.seen: tuple = ()
         self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
+        self.unconfirmed: dict[int, str] = {}  # a read-again leg with no camera angle yet: kept (and said) until a fresh pose or a landing confirms it
+
+    def confirm(self, legs) -> list[int]:
+        """A landing zero at home (host/calrun/calwrites.py platform_zero, at its publish): the reads of these unconfirmed legs are the plate's, so
+        they are verified and the wait ends for them. Returns the legs confirmed (none: the legs were not unconfirmed)."""
+        done = [leg for leg in sorted(legs) if leg in self.unconfirmed]
+        for leg in done:
+            del self.unconfirmed[leg]
+            self.verified.add(leg)
+        return done
 
 
 def named_legs(machine) -> dict[int, float]:
@@ -86,6 +101,8 @@ def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, st
                 out[leg] = (Leg.REFUSED, turns.bad[leg])
             elif leg in turns.verified:
                 out[leg] = (Leg.RESOLVED, "verified against the camera")
+            elif leg in turns.unconfirmed:
+                out[leg] = (Leg.UNCONFIRMED, turns.unconfirmed[leg])
             else:
                 out[leg] = (Leg.RESOLVED, "")
         elif leg in turns.refused:
@@ -166,15 +183,38 @@ def prune(turns: Turns, silent: list[int]) -> None:
 def settle(s, turns: Turns, st) -> None:
     """The reads after a look. A leg that was silent in this wait (`gone`) or relabelled (`applied`) and reads again is checked against its whole
     turn: a relabelled leg against the angle it was given (`expect`), any other against the fresh camera pose now. Within turnres.AGREE it is
-    verified; past it, refused and said (`bad`, kept for the wait). With no camera angle for the leg nothing is decided here: the keeper's
-    continuity check judges it, as it does for any power-up without a camera."""
-    turns.gone.update(leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg]))
+    verified; past it, refused and said (`bad`, kept for the wait). With no camera angle for the leg it stays unconfirmed (`unconfirmed`, said)
+    on a bench session: the G474 takes a silent leg's wrong whole turn without a name, and the keeper's flip test (0.75 turn) cannot see an alias
+    inside its window. An emulator keeps the keeper's judgment (see _gated)."""
+    gone = [leg for leg in range(len(st.q)) if not math.isfinite(st.q[leg])]
+    turns.gone.update(gone)
+    for leg in gone:  # (a leg silent again is confirmed again when it reads: its unconfirmed reason is for a read)
+        turns.unconfirmed.pop(leg, None)
     need = _to_check(turns, st)
     cam = camera_crank(s) if any(leg not in turns.applied for leg in need) else None
     for leg in need:
         ref = _reference(turns, leg, cam)
-        if ref is not None:
-            _judge(turns, leg, float(st.q[leg]), ref)
+        if ref is None:
+            if _gated(s):
+                turns.unconfirmed[leg] = _unconfirmed_why(leg)
+            continue
+        turns.unconfirmed.pop(leg, None)
+        _judge(turns, leg, float(st.q[leg]), ref)
+
+
+def _gated(s) -> bool:
+    """Whether a read-again leg with no camera angle waits (unconfirmed). True on the bench (`s.emulator` None). An emulator does not wait: it has no
+    bench plate to check a whole turn against (its camera is no evidence), so its keeper judges the leg as before. Its camera still judges a leg
+    when it has a fresh pose (settle)."""
+    return getattr(s, "emulator", None) is None
+
+
+def _unconfirmed_why(leg: int) -> str:
+    """What the wait says about a read-again leg: the leg, and the ways out (a fresh pose verifies or refuses it; a landing at home confirms it)."""
+    return (
+        f"leg {leg}: no fresh camera pose to confirm its whole turn (it read again after going silent): a fresh pose verifies or refuses it, "
+        "or with the plate at home, Stop and a landing zero confirm the reads"
+    )
 
 
 def _to_check(turns: Turns, st) -> list[int]:
@@ -211,7 +251,11 @@ def _judge(turns: Turns, leg: int, read: float, ref: float) -> None:
 def said(s, turns: Turns, st) -> list[str]:
     """The refusals, as the waiting session says them; logged when the set changes (once per distinct reason, not per look). The per-leg states
     (`states`) are logged the same way, when any leg's state changes."""
-    words = tuple(f"{turns.refused[leg]}" for leg in sorted(turns.refused)) + tuple(turns.bad[leg] for leg in sorted(turns.bad))
+    words = (
+        tuple(f"{turns.refused[leg]}" for leg in sorted(turns.refused))
+        + tuple(turns.bad[leg] for leg in sorted(turns.bad))
+        + tuple(turns.unconfirmed[leg] for leg in sorted(turns.unconfirmed))
+    )
     if words != turns.said:
         turns.said = words
         s.log.add("turn_refused", why=list(words))
@@ -229,7 +273,7 @@ def seed_recovered(s, turns: Turns) -> bool:
     """Every leg reads. When this recovery relabelled legs (all verified against the camera) and every other leg agrees with the last-pose file,
     the keeper's reference becomes the reads (keeper.seed), so Enable is not held by the pre-gap file. False: nothing seeded (the keeper judges
     the file as it would for any doubt: the operator's path)."""
-    if not turns.verified or turns.refused or turns.bad:
+    if not turns.verified or turns.refused or turns.bad or turns.unconfirmed:
         return False
     keeper = s.keeper
     if keeper is None:

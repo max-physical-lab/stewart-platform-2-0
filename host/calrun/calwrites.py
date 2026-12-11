@@ -341,8 +341,15 @@ def platform_zero(live, msg: dict, origin: dict | None = None, epoch: int | None
         origin or origin_of(msg["source"], verb="calrun.zero.apply"),
         stops=live.stops,
         epoch=epoch,
+        publish_hook=_landing_confirms(live.session, legs) if msg["source"] == "landing" else None,
     )
     return f"zeroed {legs}: turns {out['turns']}, rev {out['rev']}"
+
+
+def _landing_confirms(s, legs: list[int]):
+    """A landing zero's publish confirms the legs the wait holds unconfirmed (host/served/realturn.py Turns.confirm): the plate is at home, so
+    the reads are its whole turns. Under the publish's lock, with the zero it writes."""
+    return lambda: s.turns.confirm(legs)
 
 
 def expect_rev(msg: dict) -> int | None:

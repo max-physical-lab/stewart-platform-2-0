@@ -195,7 +195,7 @@ def power_step(s) -> bool:
         why = missing(st, s.host.enc, s.machine.lost)
     realturn.settle(s, s.turns, st)  # the legs that read again: checked against the camera's whole turn (host/served/realturn.py)
     refusals = realturn.said(s, s.turns, st)  # (said once per distinct reason, not per look)
-    if why or s.turns.bad:  # a read the camera disagrees with is no drive: not ready (the whole-turn check, host/served/realturn.py settle)
+    if why or s.turns.bad or s.turns.unconfirmed:  # a read the camera disagrees with, or one it has not confirmed, is no drive (host/served/realturn.py settle)
         s.waiting = Waiting(w.legs, "; ".join(why + refusals), w.finish, st.back is not None)
         return False
     if (

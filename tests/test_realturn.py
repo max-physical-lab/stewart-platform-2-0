@@ -181,15 +181,52 @@ def test_a_leg_that_reads_again_within_agree_of_the_camera_is_verified():
     assert t.verified == {3} and not t.bad
 
 
-def test_a_leg_that_reads_again_with_no_fresh_camera_pose_is_left_to_the_keeper():
-    """No camera angle: nothing is verified or refused here; the keeper's continuity judges the leg, as it does for any power-up without a camera."""
+def test_a_leg_that_reads_again_with_no_fresh_camera_pose_is_unconfirmed_and_said():
+    """#514: a silent leg that reads again is not confirmed by the keeper alone (the G474 takes a wrong whole turn silently): with no camera angle
+    it is unconfirmed, and the wait says which leg and what would confirm it."""
     s, _ = _session(fresh=False)
     t = Turns()
     t.gone = {1}
     st = _st(q=(0, 0.1, 0, 0, 0, 0))
     realturn.settle(s, t, st)
     assert 1 not in t.verified and 1 not in t.bad and 1 not in t.refused
-    assert realturn.said(s, t, st) == []  # nothing the wait must say
+    assert realturn.states(t, st, {})[1][0] is realturn.Leg.UNCONFIRMED
+    said = realturn.said(s, t, st)
+    assert len(said) == 1 and said[0].startswith("leg 1: no fresh camera pose to confirm its whole turn"), said
+
+
+def test_a_leg_that_never_went_silent_needs_no_camera_pose():
+    """The control: a read leg of this wait that was never silent is resolved as before, with nothing said."""
+    s, _ = _session(fresh=False)
+    t = Turns()
+    st = _st(q=(0, 0.1, 0, 0, 0, 0))
+    realturn.settle(s, t, st)
+    assert realturn.states(t, st, {})[1][0] is realturn.Leg.RESOLVED
+    assert realturn.said(s, t, st) == []
+
+
+def test_a_fresh_camera_pose_verifies_a_leg_unconfirmed_with_no_camera():
+    s, _ = _session(fresh=False)
+    t = Turns()
+    t.gone = {1}
+    st = _st(q=(0, 0.1, 0, 0, 0, 0))
+    realturn.settle(s, t, st)
+    s, _ = _session(q_seen=(0, 0.1, 0, 0, 0, 0), fresh=True)
+    realturn.settle(s, t, st)
+    assert 1 in t.verified and realturn.said(s, t, st) == []
+
+
+def test_a_landing_confirms_an_unconfirmed_leg_and_the_wait_ends():
+    """The landing way-out (host/calrun/calwrites.py platform_zero): the reads of the legs are the plate's at home, so they are confirmed."""
+    s, _ = _session(fresh=False)
+    t = Turns()
+    t.gone = {1}
+    st = _st(q=(0, 0.1, 0, 0, 0, 0))
+    realturn.settle(s, t, st)
+    assert realturn.said(s, t, st)
+    assert t.confirm([1]) == [1]
+    assert realturn.states(t, st, {})[1][0] is realturn.Leg.RESOLVED and realturn.said(s, t, st) == []
+    assert t.confirm([1]) == []  # confirmed once: nothing left to confirm
 
 
 def test_send_records_the_accepted_q_refs_and_refuses_the_rest():

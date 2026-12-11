@@ -282,3 +282,93 @@ def test_three_legs_moved_the_fault_text_names_what_fits_and_the_host_refuses_th
         assert np.all(off <= AGREE), f"drivable with a leg {np.degrees(off.max()):.2f} deg off the plate"
     else:
         assert rig.s.waiting is not None and rig.s.waiting.why, "a session that is not ready must say why"
+
+
+def _still(m) -> None:
+    """A power gap with the plate still: gravity off, so no leg moves and every leg reads back where it was (the residue is the same)."""
+    g = m.plant.m.opt.gravity.copy()
+    m.plant.m.opt.gravity[:] = 0
+    try:
+        _power_gap(m, {})
+    finally:
+        m.plant.m.opt.gravity[:] = g
+
+
+def test_a_silent_leg_that_reads_a_whole_turn_off_with_no_camera_is_named_and_not_drivable(tmp_path):
+    """#514: the G474 takes a silent leg's residue as its own turn when the plate moved about a whole turn (1.6 turns aliases to 0.6, the window
+    takes it: the read is one turn off, unnamed). With no fresh camera pose the host cannot confirm that turn, so the wait names the leg."""
+    m = _machine(tmp_path)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
+    _power_gap(m, {LEG: 1.6 * TURN})
+    _power_back(rig)
+    ready = any(_look(rig) for _ in range(LOOKS))
+    off = float(m.status().q[LEG] - m.truth()[LEG]) / TURN
+    assert abs(off - 1.0) < 0.05, f"precondition: the leg reads {off:+.3f} turn off the plate (the silent alias)"
+    assert not ready, "a session with a leg one whole turn off and no camera pose to confirm it is drivable"
+    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why, rig.s.waiting.why
+
+
+def test_a_leg_read_again_with_no_camera_is_confirmed_by_the_first_fresh_pose(tmp_path):
+    m = _machine(tmp_path)
+    cam = _Camera(m, SEED, on=False)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), cam)
+    _still(m)
+    _power_back(rig)
+    assert not any(_look(rig) for _ in range(10)), "a leg read again with no camera pose: the session is not drivable"
+    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
+    cam.on = True
+    _recover(rig)  # the first fresh pose agrees with every read: the legs are verified, the session is ready
+    assert np.all(np.abs(np.asarray(m.status().q, float) - m.truth()) <= AGREE)
+
+
+def test_a_leg_read_a_whole_turn_off_is_refused_by_the_first_fresh_pose(tmp_path):
+    m = _machine(tmp_path)
+    cam = _Camera(m, SEED, on=False)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), cam)
+    _power_gap(m, {LEG: 1.6 * TURN})
+    _power_back(rig)
+    assert not any(_look(rig) for _ in range(5))
+    assert f"leg {LEG}: no fresh camera pose" in rig.s.waiting.why
+    cam.on = True
+    assert not any(_look(rig) for _ in range(LOOKS)), "a leg the camera puts a whole turn away is not drivable"
+    assert LEG in rig.s.turns.bad, "the first fresh pose does not refuse the leg read a whole turn off"
+
+
+def test_a_landing_zero_at_home_confirms_the_reads_with_no_camera(tmp_path, monkeypatch):
+    """The landing way-out (host/calrun/calwrites.py platform_zero): Stop is let through while the session waits, then a landing zero confirms
+    the reads (the plate is at home) and the session is ready. The zero write itself is the stand-in's (its checks are the re-zero's own)."""
+    from types import SimpleNamespace
+
+    from host.calrun import calwrites
+
+    m = _machine(tmp_path)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
+    _still(m)
+    _power_back(rig)
+    assert not any(_look(rig) for _ in range(5))
+    m.power("stop")  # the zero's precondition (off or stopped); Session.power_rules never refuses a Stop while waiting
+    seen: dict = {}
+
+    def zero(s, legs, truth_deg, expect_rev, keep_fraction, source, lock_timeout, origin=None, stops=None, epoch=None, publish_hook=None):
+        seen["source"], seen["legs"] = source, list(legs)
+        assert publish_hook is not None, "a landing passes its confirm to the re-zero's publish"
+        publish_hook()  # the publish: the re-zero's own hook (rezero.rezero publish_hook), where the confirm happens
+        return {"turns": [0] * 6, "rev": 1}
+
+    monkeypatch.setattr(calwrites, "zero_from_truth", zero)
+    calwrites.platform_zero(SimpleNamespace(stops=None, session=rig.s), {"source": "landing", "legs": "all"}, origin={"page": 0})
+    assert seen == {"source": "landing", "legs": list(range(6))}
+    _recover(rig)
+    assert np.all(np.isfinite(m.status().q))
+
+
+def test_an_emulator_session_with_no_camera_keeps_the_keeper_judgment(tmp_path):
+    """The discriminator's other side: an emulator has no bench plate to check a whole turn against (its camera is not evidence), so with no camera
+    the read-again leg is judged by the keeper as before, and the session becomes ready."""
+    m = _machine(tmp_path)
+    rig = _Rig(m, str(tmp_path / "last_pose.json"), _Camera(m, SEED, on=False))
+    rig.s.emulator = object()
+    _still(m)
+    _power_back(rig)
+    _recover(rig)
+    assert rig.s.turns.verified == set() and rig.kinds("turn_refused") == 0
