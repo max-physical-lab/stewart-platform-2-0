@@ -9,10 +9,9 @@ import pytest
 
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN
-from host.link.faulttext import DELTA_ERR_DEG
 from host.link.wiremsg import QREF_MAX
 from host.safety import turnres
-from host.safety.turnres import AGREE, AGREE_DEG, RETRY_S, pick
+from host.safety.turnres import AGREE, AGREE_DEG, DELTA_ERR_DEG, RETRY_S, pick
 
 
 def test_agree_is_the_derived_four_sigma_of_the_crank_difference():

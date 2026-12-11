@@ -73,6 +73,8 @@ typedef struct {
     uint32_t aux_bytes, aux_good, aux_bad, aux_uart_err, aux_gaps, aux_last_seq, aux_age_ms;
     fw_fan_state fan; /* the cooling fan now (fw_fan.h): the tail whose presence is the fan capability (host/link/wire.py HEALTH) */
     fw_mpwr_state mpwr; /* the motor supply now (fw_mpwr.h): the tail after the fan's, whose presence is the motor supply's capability */
+    uint8_t amb_mask;   /* the whole-turn ambiguity (wire rev 3, the tail after the motor's): bit i = leg i's last origin was refused as ambiguous */
+    int16_t amb_tenths[FW_N]; /* with its bit: that refusal's Δ in tenths of a degree (the fault text's number); 0 where the bit is clear */
 } fw_health_t;
 
 size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h);

@@ -275,7 +275,29 @@ static void the_quarter_turn_band(double frac) {
     CHECK((w.f.qok_mask >> 3 & 1) && fabs(q_deg(3) - now_deg) < 0.01);
 }
 
+/* #513: the HEALTH tail names every leg refused as ambiguous (leg.amb, leg.amb_tenths: the text's Δ, in tenths), not only the fault text, which holds
+ * 192 bytes and cannot hold three such messages (about 117 bytes each): the host names the legs from the tail. Three refusals at once, with the
+ * offsets they were refused at (a reference 0.40, -0.36 and 0.32 of a turn away from the residue: Δ -9.0, +8.1, -7.2 deg). */
+static void three_ambiguous_legs_are_all_named_by_the_field_though_the_text_cannot_hold_them(void) {
+    boot(LANDING, 0, NULL);
+    const double turn = 2.0 * M_PI / 16.0; /* ratio 16: a crank turn is 22.5 deg */
+    static const int LEGS[3] = {1, 3, 4};
+    static const double FRAC[3] = {0.40, -0.36, 0.32};
+    static const int16_t TENTHS[3] = {-90, 81, -72};
+    for (int k = 0; k < 3; k++) {
+        int i = LEGS[k];
+        w.f.leg[i].q_ref = FRAC[k] * turn; /* the residue is 0 (the reference is what it is measured from) */
+        double q = 0.0;
+        CHECK(!fw_turn_pick(&w.f, i, 0.0, &q));
+        CHECK(w.f.leg[i].amb && w.f.leg[i].amb_tenths == TENTHS[k]);
+    }
+    CHECK(w.f.state == FW_FAULT);
+    /* the text cannot name all three: its 192 bytes hold one or two of the messages, not three (what the host had before the tail) */
+    CHECK(!(strstr(w.f.fault, "leg 1 ambiguous") && strstr(w.f.fault, "leg 3 ambiguous") && strstr(w.f.fault, "leg 4 ambiguous")));
+}
+
 void ut_turnpick(void) {
+    three_ambiguous_legs_are_all_named_by_the_field_though_the_text_cannot_hold_them();
     only_the_silent_legs_lose_their_angle_and_the_reboot_keeps_the_turn();
     a_short_blip_that_restarts_the_drive_loses_the_angle_and_keeps_the_pre_blip_reference();
     a_jump_past_the_ceiling_is_a_restart_and_one_within_it_is_motion();

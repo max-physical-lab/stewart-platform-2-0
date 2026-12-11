@@ -4,7 +4,7 @@ The decision is host/safety/turnres.py's (pure); this module gathers its inputs 
     camera_crank(s)   the camera's crank for every leg, in the G474 frame: the plate's pose (the fresh, trusted one: host/sense/campose.py) through
                       the host's own IK (host/session/host.py `ik`), minus the calibration's zero error (the frame the reads are in).
     decide(...)       one Pick per ambiguous leg whose retry is due: the reference (the q_ref the host last named, else the last-pose file),
-                      the G474's Δ (host/link/faulttext.py), the camera's crank.
+                      the G474's Δ (its HEALTH tail: named_legs), the camera's crank.
     send(...)         CONFIG with the accepted q_refs (drives off: the G474 takes it only then), recording each attempt.
     settle(...)       after the reads: a leg that was silent in this wait (or relabelled) and reads again is checked against the camera's whole turn
                       (the G474's structured angle, not its text; a relabelled leg against the angle it was given). A disagreement is refused and
@@ -26,7 +26,6 @@ import numpy as np
 
 from host import jsonlog
 from host.link.calmodel import TURN
-from host.link.faulttext import ambiguous_offsets
 from host.link.linkio import LinkError
 from host.safety import continuity as c
 from host.safety import turnres
@@ -68,9 +67,18 @@ class Turns:
         self.gone: set[int] = set()  # the legs that gave no read at a look of this wait: a read again is checked against the camera (settle)
 
 
-def states(turns: Turns, st) -> dict[int, tuple[Leg, str]]:
-    """Every leg's state at this look (the Status `st`, the fault text's named legs, `turns`): leg -> (Leg, the reason, or "")."""
-    named, back = ambiguous_offsets(st.fault), set(st.back or ())
+def named_legs(machine) -> dict[int, float]:
+    """The legs the G474 names ambiguous (its structured field in the last HEALTH, wire rev 3): leg -> Δ (rad). Empty when no HEALTH has come, or the
+    G474 is a layout without the field (its text is for people: a leg is not named from it, so the host refuses it, saying so)."""
+    health = machine.health()
+    if not health or health[-1][1].ambiguous is None:
+        return {}
+    return {i: d for i, d in enumerate(health[-1][1].ambiguous) if d is not None}
+
+
+def states(turns: Turns, st, named: dict[int, float]) -> dict[int, tuple[Leg, str]]:
+    """Every leg's state at this look (the Status `st`, the legs the G474 names ambiguous (`named`, named_legs), `turns`): leg -> (Leg, the reason, or "")."""
+    back = set(st.back or ())
     out: dict[int, tuple[Leg, str]] = {}
     for leg in range(len(st.q)):
         if math.isfinite(st.q[leg]):
@@ -208,7 +216,7 @@ def said(s, turns: Turns, st) -> list[str]:
         turns.said = words
         s.log.add("turn_refused", why=list(words))
         jsonlog.event(_LOG, logging.INFO, "turn_refused", "whole-turn recovery: " + ("; ".join(words) if words else "nothing refused"))
-    seen = tuple((leg, state.value, why) for leg, (state, why) in sorted(states(turns, st).items()))
+    seen = tuple((leg, state.value, why) for leg, (state, why) in sorted(states(turns, st, named_legs(s.machine)).items()))
     if seen != turns.seen:
         # (logged only while a leg is in doubt, now or at the last look: a plain power-up of every leg is not a recovery and writes nothing)
         if any(v != Leg.RESOLVED.value for _, v, _ in seen + turns.seen):

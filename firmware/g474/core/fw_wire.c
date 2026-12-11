@@ -179,6 +179,8 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u8(p, h->mpwr.on); /* the motor tail: after the fan's, so each older layout still decodes */
     p = u32(p, h->mpwr.ms);
     p = u16(p, h->mpwr.dwell_ms);
+    p = u8(p, h->amb_mask); /* the ambiguity tail (wire rev 3): after the motor's, so each older layout still decodes; the host names the legs from it, not from the text */
+    for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->amb_tenths[i]);
     return frame(body, (size_t)(p - body), out);
 }
 

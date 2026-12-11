@@ -4,6 +4,7 @@ Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/
 from __future__ import annotations
 
 import ctypes as C
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -90,6 +91,8 @@ _SIG = {
             C.POINTER(C.c_uint32),
             C.POINTER(C.c_uint32),
             C.POINTER(C.c_uint32),
+            C.c_uint32,
+            C.POINTER(C.c_int16),
         ],
     ),
     "sw_origin": (C.c_size_t, [u8p, C.c_int, C.POINTER(C.c_int16)]),
@@ -205,12 +208,21 @@ def health_bytes(m) -> bytes:
         (C.c_uint32 * 7)(*(m.aux or (0,) * 7)),
         (C.c_uint32 * 4)(*_fan_fields(m.fan)),
         (C.c_uint32 * 3)(*_mpwr_fields(m.mpwr)),
+        *_amb_fields(m.ambiguous),
     )
     return out.raw[:n]
 
 
 def _fan_fields(f) -> tuple:
     return (0, 0, 0, 0) if f is None else (f.level, f.pm, f.duty, int(f.kick))
+
+
+def _amb_fields(delta) -> tuple:
+    """The ambiguity tail (wire rev 3) as the firmware's fields: the mask (bit i = leg i named) and each Δ in tenths (0 where clear)."""
+    if delta is None:
+        return 0, (C.c_int16 * N)(*([0] * N))
+    mask = sum(1 << i for i, d in enumerate(delta) if d is not None)
+    return mask, (C.c_int16 * N)(*(0 if d is None else round(math.degrees(d) * 10) for d in delta))
 
 
 def _mpwr_fields(s) -> tuple:

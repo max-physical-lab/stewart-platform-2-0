@@ -30,7 +30,8 @@
 #define HE_RESET 147
 #define HE_UP 148
 #define HE_AUX 168
-#define HE_LEN 210 /* with the fan's tail (level, pm, duty u16, kick u8) and the motor supply's (on u8, ms u32, dwell_ms u16) */
+#define HE_AMB 210 /* the ambiguity tail (wire rev 3, after the motor's): the mask u8, then six Δ int16 in tenths (fw_app.c copies them from the legs) */
+#define HE_LEN 223 /* with the fan's tail (level, pm, duty u16, kick u8), the motor supply's (on u8, ms u32, dwell_ms u16) and the ambiguity's (mask, six int16) */
 
 #define OUT_MAX 256
 
@@ -456,11 +457,30 @@ static void a_frame_with_a_bad_crc_is_dropped_and_the_stream_goes_on(void) {
     CHECK(reply_is(0, 32, false, "config: origin: no CONFIG yet"));
 }
 
+static void an_ambiguous_leg_is_named_in_the_health_field_the_host_reads(void) {
+    uint8_t b[FW_WIRE_OUT];
+    size_t n = 0;
+    double q = 0.0;
+    start(FW_RESET_LOWPOWER, false);
+    const double turn = FW_TWO_PI / r.a.core.cfg.ratio;
+    r.a.core.leg[2].q_ref = 0.40 * turn; /* 0.40 of a turn from the residue 0: past the window (AMBIGUOUS), so fw_turn_pick refuses leg 2 for real */
+    CHECK(!fw_turn_pick(&r.a.core, 2, 0.0, &q) && r.a.core.leg[2].amb);
+    r.nout = 0;
+    for (int i = 0; i < FW_HEALTH_TICKS; i++) fw_app_report(&r.a); /* the copy loop in fw_app.c runs at the HEALTH tick */
+    int i = 0;
+    while (i < r.nout && !(up(i, b, &n) && b[0] == WT_HEALTH)) i++;
+    CHECK(i < r.nout && n == HE_LEN);
+    CHECK(b[HE_AMB] == 0x04);                                /* bit 2 only: the one leg refused */
+    CHECK((int16_t)rd16(b + HE_AMB + 1 + 2 * 2) == -90);     /* its Δ: -9.0 deg, the tenths the fault text prints */
+    CHECK((int16_t)rd16(b + HE_AMB + 1 + 2 * 0) == 0 && (int16_t)rd16(b + HE_AMB + 1 + 2 * 3) == 0); /* the clear legs carry nothing */
+}
+
 void ut_app(void) {
     a_non_power_reset_is_said_on_the_console_and_a_power_up_is_not();
     status_carries_the_identity_and_the_state_of_the_chip();
     status_the_port_refuses_is_counted_as_dropped();
     health_goes_out_every_80_status_ticks_and_is_not_droppable();
+    an_ambiguous_leg_is_named_in_the_health_field_the_host_reads();
     health_up_ms_counts_from_the_boot_on_the_core_clock();
     the_esp_link_counts_reach_health_and_the_g474_answers_once_a_second();
     a_host_line_goes_to_the_esp_checksummed_and_is_answered();

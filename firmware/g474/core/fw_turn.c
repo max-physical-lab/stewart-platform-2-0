@@ -92,6 +92,7 @@ bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
             snprintf(m, sizeof m, "leg %d ambiguous: \xce\x94%c%d.%d deg from the last angle (over %.0f%% of a turn): no crank angle, CONFIG its q_ref, reboot it", i,
                      t < 0 ? '-' : '+', abs(t) / 10, abs(t) % 10, AMBIGUOUS * 100);
             l->amb = true;
+            l->amb_tenths = (int16_t)t; /* the structured field (HEALTH tail): the same Δ the text prints, so the two never disagree */
             fw_fail(f, m, false, false);
             return false;
         }

@@ -296,7 +296,12 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     a = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER))
     assert wire.decode(wire.encode(a)[:-1]) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
     assert wire.decode(wire.encode(a)[:-1]).fan is None  # (the layout before the fan's tail)
-    f = replace(a, fan=wire.FanState(1000, 180, 160, True), mpwr=wire.MpwrState(True, 1500, 0))
+    f = replace(
+        a,
+        fan=wire.FanState(1000, 180, 160, True),
+        mpwr=wire.MpwrState(True, 1500, 0),
+        ambiguous=(None, math.radians(-9.0), None, None, math.radians(8.0), None),
+    )
     assert wire.decode(wire.encode(f)[:-1]) == f  # the cooling fan (fw_fan.h, 2026-12-07) and the motor supply's tail after it
     assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
 

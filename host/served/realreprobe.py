@@ -10,7 +10,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from host import jsonlog
-from host.link.faulttext import ambiguous_offsets
 from host.link.fwcfg import const
 from host.link.linkio import LinkError, Unanswered
 from host.base.refused import Refused
@@ -86,7 +85,7 @@ def reprobe(s, settle: float, off_wait: float, ping_wait: float = 0.0) -> list[i
 
 
 def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]:
-    """The legs the G474 named ambiguous (its fault text: host/link/faulttext.py) get their whole turn from the host's own sources first
+    """The legs the G474 named ambiguous (its HEALTH tail: realturn.named_legs) get their whole turn from the host's own sources first
     (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before."""
     named, picks = _named_picks(s, st, silent)
     sent = [p.leg for p in picks if p.accepted]
@@ -102,8 +101,8 @@ def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]
 
 
 def _named_picks(s, st, silent: list[int]):
-    """(the silent legs the fault text names ambiguous, one Pick each whose retry is due)."""
-    delta = ambiguous_offsets(st.fault)
+    """(the silent legs the G474 names ambiguous, one Pick each whose retry is due)."""
+    delta = realturn.named_legs(s.machine)
     named = [i for i in silent if i in delta]
     return named, (realturn.decide(s, s.turns, delta, named, s.clock.now()) if named else [])
 

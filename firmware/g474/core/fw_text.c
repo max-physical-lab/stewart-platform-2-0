@@ -30,8 +30,8 @@ static bool drop_oldest(char *fault) {
 }
 
 /* add a cause to the fault, once each (a dead drive's misses refire). The text holds FW_FAULT_LEN: a cause that does not fit makes room by dropping the
- * oldest ones (the newest are what the host reads, host/link/faulttext.py; until 12-11 night the full text dropped the newest: six legs' "no reply" filled it
- * and the "leg N ambiguous" after them never showed, so the host never named that leg's turn: the lane of #508 failed in the emulator) */
+ * oldest ones. The text is for people: the host names the ambiguous legs from the HEALTH tail (wire rev 3, fw_app.c), so a cut cause costs no leg
+ * its turn. (Until 12-11 night the full text dropped the newest; six legs' "no reply" filled it and the "leg N ambiguous" after them never showed.) */
 void fw_say(fw_t *f, const char *why) {
     if (!f->has_fault) {
         snprintf(f->fault, sizeof f->fault, "%s", why);

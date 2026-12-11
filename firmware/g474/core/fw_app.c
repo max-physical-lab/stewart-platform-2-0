@@ -51,7 +51,7 @@ void fw_app_report(fw_app *a) {
     else a->status_dropped++;
     if (++a->health_div >= FW_HEALTH_TICKS) {
         a->health_div = 0;
-        fw_health_t h;
+        fw_health_t h = {0};
         h.f5_deferred = a->core.f5_deferred; h.f5_clipped = a->core.f5_clipped; h.stray = a->core.stray;
         h.bad_crc = a->core.bad_crc; h.tx_refused = a->core.tx_refused;
         for (int i = 0; i < FW_N; i++) {
@@ -68,6 +68,11 @@ void fw_app_report(fw_app *a) {
         h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
         h.fan = fw_fan_get(&a->fan, a->core.now);
         h.mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
+        for (int i = 0; i < FW_N; i++) { /* the legs the origin refused as ambiguous (the core's amb, fw_turn_pick): the host names them from this, not from the fault text */
+            if (!a->core.leg[i].amb) continue;
+            h.amb_mask |= (uint8_t)(1u << i);
+            h.amb_tenths[i] = a->core.leg[i].amb_tenths;
+        }
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }

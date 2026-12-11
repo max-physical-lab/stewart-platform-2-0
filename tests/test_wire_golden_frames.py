@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.link import wire, wirefan, wirempwr
+from host.link import wire, wireamb, wirefan, wirempwr
 from host.link.wiremsg import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
@@ -63,6 +63,32 @@ _PLAIN = {  # the types whose fields are their constructor's arguments, near eno
 }
 
 
+def _health(f: dict):
+    return wire.HealthMsg(
+        f["seq"],
+        f["f5_deferred"],
+        f["f5_clipped"],
+        f["stray"],
+        f["bad_crc"],
+        f["tx_refused"],
+        tuple(f["tec"]),
+        tuple(f["rec"]),
+        tuple(f["asks"]),
+        tuple(f["misses"]),
+        tuple(f["skips"]),
+        tuple(f["slips"]),
+        tuple(f["giveups"]),
+        f["reset"],
+        f["up_ms"],
+        tuple(f["turns"]),
+        f["turns_crc"],
+        tuple(f["aux"]),
+        wire.FanState(**f["fan"]) if "fan" in f else None,
+        wire.MpwrState(**f["mpwr"]) if "mpwr" in f else None,
+        tuple(None if t is None else math.radians(t / 10) for t in f["ambiguous"]) if "ambiguous" in f else None,
+    )
+
+
 def _msg(f: dict):
     kind = f["type"]
     if kind in _PLAIN:
@@ -72,28 +98,7 @@ def _msg(f: dict):
     if kind == "config":
         return wire.ConfigCmd(f["seq"], tuple(f["addr"]), tuple(f["sign"]), tuple(f["turns"]), tuple(f["current"]), tuple(f["q_ref"]) if "q_ref" in f else None)
     if kind == "health":
-        return wire.HealthMsg(
-            f["seq"],
-            f["f5_deferred"],
-            f["f5_clipped"],
-            f["stray"],
-            f["bad_crc"],
-            f["tx_refused"],
-            tuple(f["tec"]),
-            tuple(f["rec"]),
-            tuple(f["asks"]),
-            tuple(f["misses"]),
-            tuple(f["skips"]),
-            tuple(f["slips"]),
-            tuple(f["giveups"]),
-            f["reset"],
-            f["up_ms"],
-            tuple(f["turns"]),
-            f["turns_crc"],
-            tuple(f["aux"]),
-            wire.FanState(**f["fan"]) if "fan" in f else None,
-            wire.MpwrState(**f["mpwr"]) if "mpwr" in f else None,
-        )
+        return _health(f)
     st = Status(
         np.array([_nan(None if t is None else t * 1e-6) for t in f["t_us"]]),
         np.array([_nan(x) for x in f["q"]]),
@@ -152,6 +157,20 @@ def test_health_decodes_field_by_field_to_the_golden_fields():
     assert m.fan == wire.FanState(**f["fan"]) and m.fan.kick is True
 
 
+def test_health_names_the_legs_the_g474_refused_as_ambiguous_in_its_own_field():
+    """#513: the ambiguity is a structured per-leg field (bit i of the tail's mask, each Δ in tenths of a degree), not the fault text: the golden
+    frame names legs 1 and 4, and a frame with none named carries no Δ."""
+    f, raw = _golden("health")
+    (m,) = wire.Decoder().feed(raw)
+    assert m.ambiguous == (None, pytest.approx(math.radians(-9.0)), None, None, pytest.approx(math.radians(8.0)), None)
+    assert wire.encode(m) == raw  # (the encoder makes the same bytes from the decoded message)
+    clear = replace(m, ambiguous=(None,) * 6)
+    (back,) = wire.Decoder().feed(wire.encode(clear))
+    assert back.ambiguous == (None,) * 6  # (a cleared leg is an all-None tail, not a missing one)
+    with pytest.raises(wire.WireError):
+        wire.encode(replace(m, ambiguous=(0.0,) * 5))  # six entries, each None or a finite Δ
+
+
 def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_the_only_difference():
     f, raw = _golden("health_prefan")
     (m,) = wire.Decoder().feed(raw)
@@ -159,8 +178,9 @@ def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
     assert (
-        replace(mf, fan=None, mpwr=None) == m and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size
-    )  # (additive: the same fields, the fan's 7 bytes and the motor's 7 more)
+        replace(mf, fan=None, mpwr=None, ambiguous=None) == m
+        and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size
+    )  # (additive: the same fields, the fan's 7 bytes, the motor's 7 and the ambiguity's 13 more)
 
 
 def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_the_motor_tail_is_the_only_difference():
@@ -169,8 +189,8 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
     assert m.mpwr is None and m.fan == wire.FanState(**f["fan"])
     _, full = _golden("health")
     (mf,) = wire.Decoder().feed(full)
-    assert replace(mf, mpwr=None) == m  # (additive: the same fields, the motor tail's 7 bytes more)
-    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size
+    assert replace(mf, mpwr=None, ambiguous=None) == m  # (additive: the same fields, the motor tail's 7 bytes and the ambiguity's 13 more)
+    assert len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1])) == wirempwr.TAIL.size + wireamb.TAIL.size
     assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
 
 

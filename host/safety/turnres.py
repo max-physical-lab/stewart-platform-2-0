@@ -1,5 +1,5 @@
 """Which whole turn an ambiguous leg is on: the host's one decision for a leg the G474 refused (firmware/g474/core/fw_turn.c). Pure: the caller
-reads the camera (host/served/realturn.py) and the fault text (host/link/faulttext.py); this module decides, with the one whole-turn rule
+reads the camera (host/served/realturn.py) and the G474's structured ambiguity (HEALTH, wire rev 3); this module decides, with the one whole-turn rule
 (host/safety/continuity.py `whole_turn`, shared with the continuity check and the operator's re-zero).
 
 A leg's crank is its encoder residue (mod one motor turn, TURN = 22.5 crank deg) plus a whole number of turns. The encoder gives the residue; the
@@ -22,7 +22,7 @@ The sources, and why there is one absolute source here:
 
 Derived margins (every number is measured or a firmware constant):
     SIGMA_STILL_DEG  0.16°  one still's per-leg crank sd (host/cal/camnoise.py, the upper end of the 38-still baseline)
-    DELTA_ERR_DEG    0.05°  the G474 prints Δ to 0.1° (host/link/faulttext.py): its rounding is uniform ±0.05°, sd 0.05/√3
+    DELTA_ERR_DEG    0.05°  the G474 sends Δ in tenths of a degree (fw_turn.c tenth_deg, the HEALTH tail): rounding uniform ±0.05°, sd 0.05/√3
     AGREE_SD_DEG     √(2σ² + (δ/√3)²) ≈ 0.228°: the sd of the difference of the camera's crank and the residue (a camera value and a reference, each
                      with a still's sd, plus the rounding: the binder is the camera's still sd)
     AGREE_DEG        4 · AGREE_SD_DEG ≈ 0.91°: the gate. A normal error past 4 sd is ~6e-5 of the time; the tests pin the boundary.
@@ -39,10 +39,10 @@ from dataclasses import dataclass
 from host.cal.camnoise import SIGMA_STILL_DEG
 from host.link.calmodel import TURN
 from host.link.fwcfg import const
-from host.link.faulttext import DELTA_ERR_DEG
 from host.link.wiremsg import QREF_MAX
 from host.safety.continuity import whole_turn
 
+DELTA_ERR_DEG = 0.05  # deg: half a tenth, the G474's Δ resolution (fw_turn.c tenth_deg, lround(deg * 10))
 AGREE_SD_DEG = math.sqrt(2 * SIGMA_STILL_DEG**2 + (DELTA_ERR_DEG / math.sqrt(3)) ** 2)  # deg: sd of the camera-vs-residue difference
 AGREE_DEG = 4 * AGREE_SD_DEG  # deg: the gate (four sd); the largest camera-vs-residue gap accepted
 AGREE = math.radians(AGREE_DEG)  # rad: the camera's crank and the residue's nearest whole turn agree within this, or the leg is refused
@@ -70,11 +70,11 @@ def pick(leg: int, reference: float | None, delta: float | None, camera: float |
 
     reference: the angle the G474's refusal was measured from (the host's last CONFIG q_ref for the leg, else its pre-silence angle from the
                last-pose file); None when the host has neither.
-    delta:     the G474's Δ for the leg (faulttext.ambiguous_offsets), rad; None when the fault text does not name the leg.
+    delta:     the G474's Δ for the leg (its HEALTH tail's ambiguity, realturn.named_legs), rad; None when the G474 does not name the leg.
     camera:    the camera's crank for the leg (the one IK of the camera's pose, minus the zero error), rad; None when no fresh trusted pose.
     """
     if delta is None:
-        return Pick(leg, None, f"leg {leg}: not named ambiguous in the fault text (the text is lossy: 192 bytes): its residue is not known, not guessed")
+        return Pick(leg, None, f"leg {leg}: not named ambiguous by the G474 (its HEALTH tail): its residue is not known, not guessed")
     if reference is None:
         return Pick(leg, None, f"leg {leg}: no reference angle (no last pose, no CONFIG q_ref sent)")
     if camera is None:

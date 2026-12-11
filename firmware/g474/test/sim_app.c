@@ -37,9 +37,9 @@ size_t sw_mpwrst(uint8_t *out, int seq, const uint32_t *st) {
 
 /* HEALTH: the firmware's own encoder. c = f5_deferred, f5_clipped, stray, bad_crc, tx_refused, then asks, misses, skips, slips,
  * giveups (FW_N each); ec = tec[2], rec[2]; aux = the ESP link's bytes, good, bad, uart_err, gaps, last_seq, age_ms; fan = level, pm, duty, kick;
- * mpwr = on, ms, dwell_ms. */
+ * mpwr = on, ms, dwell_ms; amb_mask, amb_tenths = the ambiguity tail (wire rev 3: bit i = leg i refused, its Δ in tenths). */
 size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, int reset, uint32_t up_ms, const int16_t *turns, uint32_t turns_crc,
-                 const uint32_t *aux, const uint32_t *fan, const uint32_t *mpwr) {
+                 const uint32_t *aux, const uint32_t *fan, const uint32_t *mpwr, uint32_t amb_mask, const int16_t *amb_tenths) {
     fw_health_t h;
     memset(&h, 0, sizeof h);
     h.f5_deferred = c[0]; h.f5_clipped = c[1]; h.stray = c[2]; h.bad_crc = c[3]; h.tx_refused = c[4];
@@ -55,6 +55,8 @@ size_t sw_health(uint8_t *out, int seq, const uint32_t *c, const uint8_t *ec, in
     h.aux_last_seq = aux[5]; h.aux_age_ms = aux[6];
     h.fan.level = (uint16_t)fan[0]; h.fan.pm = (uint16_t)fan[1]; h.fan.duty = (uint16_t)fan[2]; h.fan.kick = (uint8_t)fan[3];
     h.mpwr.on = (uint8_t)mpwr[0]; h.mpwr.ms = mpwr[1]; h.mpwr.dwell_ms = (uint16_t)mpwr[2];
+    h.amb_mask = (uint8_t)amb_mask;
+    for (int i = 0; i < FW_N; i++) h.amb_tenths[i] = amb_tenths[i];
     return fw_wire_health(out, (uint16_t)seq, &h);
 }
 

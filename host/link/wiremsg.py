@@ -210,6 +210,10 @@ class HealthMsg:
     fan: FanState | None = None
     # the motor supply now (fw_mpwr.h): the tail after the fan's; its presence is the capability (a firmware without it, None: the motor power verbs refuse)
     mpwr: MpwrState | None = None
+    # the whole-turn ambiguity (wire rev 3): the tail after the motor's. Per leg: None, or the Δ (rad, residue ≡ reference + Δ mod one turn) of the
+    # origin the G474 refused as ambiguous and has not taken since. The host names the legs from this field; the fault text is for people only.
+    # None: a layout without the tail (the names are then unknown, and the host refuses the legs it cannot name, host/served/realturn.py).
+    ambiguous: tuple | None = None
 
 
 @dataclass(frozen=True)
