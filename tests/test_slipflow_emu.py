@@ -68,3 +68,26 @@ def test_two_legs_are_named_in_the_refusal_not_written(tmp_path, monkeypatch):
             slipflow.truth(s, list(range(6)))
     finally:
         s.close()
+
+
+def test_a_probe_that_fails_midway_brings_the_plate_back_and_stops_the_drives(tmp_path, monkeypatch):
+    """The first probe moves; the second one is refused (a Stop or the host): the plate is not left at a probe pose, the drives end stopped."""
+    s, q = slipped(tmp_path, monkeypatch, (2,), [20.0])
+    try:
+        real, n = slipflow._observe, {"n": 0}
+
+        def observe(s_, cal):  # (the first call is the reads before any probe; the second follows the first probe's move)
+            n["n"] += 1
+            if n["n"] == 2:
+                raise Refused("zero.apply slip: the probe ended (test)")
+            return real(s_, cal)
+
+        monkeypatch.setattr(slipflow, "_observe", observe)
+        before = np.asarray(s.machine.status().q, float)
+        with pytest.raises(Refused, match="probe ended"):
+            slipflow.truth(s, list(range(6)))
+        s.wait("stopped", 10.0)
+        assert s.machine.status().state == "stopped"
+        assert np.abs(np.asarray(s.machine.status().q, float) - before).max() < np.radians(1.5)
+    finally:
+        s.close()
