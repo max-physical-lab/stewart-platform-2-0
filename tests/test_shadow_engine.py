@@ -117,6 +117,25 @@ def test_reply_barrier():
     assert sh.m.status().state != "on"  # the accepted one is
 
 
+def test_a_supply_off_on_the_tape_unpowers_the_replayed_drives():
+    """The motor supply's OFF (MPWR, answered by its MPWRST) unpowers the shadow's drives, as it unpowers the real ones: the shadow's
+    engine applies it through its machine's motor_power (before, the engine ignored the supply and the drives stayed on)."""
+    off = [(0.3, DOWN, wire.MpwrCmd(903, wire.MPWR_OFF)), (0.31, UP, wire.MpwrState(on=False, ms=0, dwell_ms=0, seq=903))]
+    recs, theta, _ = real_run(0.6, hold(np.zeros(6)), extra=off)
+    sh = shadow()
+    replay(sh, recs, theta)
+    assert sh.skipped == [] and not any(d.enabled for d in sh.p.drives), sh.skipped
+
+
+def test_a_refused_supply_switch_is_not_applied():
+    """A switch the G474 refuses (its REPLY ok=0) leaves the shadow's drives as they were."""
+    off = [(0.3, DOWN, wire.MpwrCmd(905, wire.MPWR_OFF)), (0.31, UP, wire.Reply(905, False, "motor power: refused"))]
+    recs, theta, _ = real_run(0.6, hold(np.zeros(6)), extra=off)
+    sh = shadow()
+    replay(sh, recs, theta)
+    assert sh.skipped == [] and all(d.enabled for d in sh.p.drives)
+
+
 def test_sign_of_zero():
     z = np.radians([1.0, -1.5, 2.0, -0.5, 1.2, -2.0])
     f = lambda t: np.radians(2) * np.sin(2 * np.pi * max(0.0, t - 0.5)) * np.ones(6)

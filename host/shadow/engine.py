@@ -5,7 +5,9 @@ it completes are `win.last` (the residuals: host/shadow/metrics.py).
 Time: the shadow's plant time is link time plus `shift` (the tape host's). The tape host sends what the real host sent, the
 last real TARGET with tag ≤ t − shift − L_down (L_down = off − θ, the downlink's one-way delay, a 10 s sliding minimum),
 through its machine's send (host/shadow/machine.py: the C firmware; the real encoder frame, as on the wire). Power commands are applied at their command time once
-their REPLY is known (refused: skipped; none within REPLY_TIMEOUT: applied if the real state changed); a reboot is skipped
+their REPLY is known (refused: skipped; none within REPLY_TIMEOUT: applied if the real state changed). The motor supply's switch (MPWR, not a
+query) is applied the same way, answered by its MPWRST (or a refusing REPLY); with no answer in REPLY_TIMEOUT it is not applied and noted: no event
+says what the G474 did with it (the HEALTH tail is not replayed). A reboot is skipped
 (the shadow has no per-leg boot) and noted. Anchors (host/shadow/anchor.py) pull the shadow onto the real readings; the plant
 runs PULL_S + HOLD_S meanwhile and the shift grows by it. Residuals (host/shadow/metrics.py) are scored at the real read
 times against the shadow's crank truth, recorded at every host tick. A call simulates for at most BUDGET wall s; a shadow
@@ -28,8 +30,9 @@ from host.session.runner import Runner
 
 from . import machine as shm
 from .anchor import HOLD_S, PULL_S, STILL, Anchors, Pull
-from .events import Events, Power, Reply, Status, Target
+from .events import Events, Power, Reply, Status, Supply, SupplyState, Target
 from .metrics import Windows
+from host.link import wire
 from host.link.linkcore import REPLY_TIMEOUT
 
 BUDGET = 0.035  # wall s a feed call may simulate
@@ -76,7 +79,7 @@ class Shadow:
         self.win = Windows(fk=self.fk)
         self.started = self.met = False  # the link's first record seen; the real machine's first reading
         self.latest = -math.inf  # link s of the newest record
-        self.powers: list[list] = []  # [Power, ok: bool | None, state before]
+        self.commands: list[list] = []  # [Power or Supply, ok: bool | None, the real state before (a Power)]: applied once answered
         self.statuses: deque[Status] = deque()
         self.real: Status | None = None
         self.prev: Status | None = None  # the reading before it (the legs' rates)
@@ -113,6 +116,17 @@ class Shadow:
         except ValueError as e:  # the shadow's own machine refused it: not replayed, and noted
             self.skipped.append(f"{action} refused ({e})")
 
+    def _apply_command(self, e: Power | Supply) -> None:
+        """An answered command on the shadow's machine, through the machine's owner of it: a power action (CMachine.power), or the motor
+        supply's switch (CMachine.motor_power: the C firmware's MPWR, its drives unpowered on an OFF)."""
+        if not isinstance(e, Supply):
+            self._apply(e.action)
+            return
+        try:
+            self.m.motor_power(e.level)
+        except ValueError as err:  # the shadow's own machine refused it (an ON inside its off-dwell): not replayed, and noted
+            self.skipped.append(f"motor power {e.level} refused ({err})")
+
     def _anchor(self) -> None:
         real = self.real
         assert real is not None
@@ -131,28 +145,45 @@ class Shadow:
             if e.action == "reboot":
                 self.skipped.append(f"reboot leg {e.leg} at {e.t:.3f}")
             else:
-                self.powers.append([e, None, self.real.state if self.real else None])
+                self.commands.append([e, None, self.real.state if self.real else None])
+        elif isinstance(e, Supply):
+            if e.level != wire.MPWR_QUERY:  # an ask changes nothing
+                self.commands.append([e, None, None])
         elif isinstance(e, Reply):
-            for pw in self.powers:
-                if pw[0].seq == e.seq:
-                    pw[1] = e.ok
+            self._answered(e.seq, e.ok)
+        elif isinstance(e, SupplyState):  # the G474 took the switch: its MPWRST answers the MPWR
+            self._answered(e.seq, True)
         elif isinstance(e, Status):
             self.statuses.append(e)
             if self.real is not None and e.state != self.real.state and e.state == "on":
                 self.anchors.want(self.t, "power")
             self.prev, self.real = self.real, e
 
-    def _powers_due(self) -> float:
-        """Apply the power commands that are due and answered; the link time the plant stops at next (inf: none)."""
+    def _answered(self, seq: int, ok: bool) -> None:
+        for c in self.commands:
+            if c[0].seq == seq:
+                c[1] = ok
+
+    def _unanswered(self, c: list) -> bool:
+        """Whether a command with no answer in REPLY_TIMEOUT took effect: a power command, by what the real machine did; a motor supply's
+        switch, not (no event says what the G474 did with it: noted, not replayed)."""
+        e, _, before = c
+        if isinstance(e, Supply):
+            self.skipped.append(f"motor power {e.level} at {e.t:.3f}: no answer, not replayed")
+            return False
+        return self.real is not None and self.real.state != before
+
+    def _commands_due(self) -> float:
+        """Apply the commands that are due and answered; the link time the plant stops at next (inf: none)."""
         barrier = math.inf
-        for pw in list(self.powers):
-            e, ok, before = pw
-            if ok is None and self.latest - e.t >= REPLY_TIMEOUT:  # no reply: what the real machine did says
-                ok = pw[1] = self.real is not None and self.real.state != before
+        for c in list(self.commands):
+            e, ok, _ = c
+            if ok is None and self.latest - e.t >= REPLY_TIMEOUT:  # no reply: see _unanswered
+                ok = c[1] = self._unanswered(c)
             if ok is not None and e.t <= self.t:
-                self.powers.remove(pw)
+                self.commands.remove(c)
                 if ok:
-                    self._apply(e.action)
+                    self._apply_command(e)
             else:  # unanswered: wait at it; answered, later: simulate up to it, no further in one go
                 barrier = min(barrier, e.t)
         return barrier
@@ -193,7 +224,7 @@ class Shadow:
             self.anchors.want(self.t, "behind")
         w0 = time.perf_counter()
         while time.perf_counter() - w0 < BUDGET:
-            goal = min(self.latest - LEAD, self._powers_due())
+            goal = min(self.latest - LEAD, self._commands_due())
             if self.t >= goal:
                 break
             r = self.real
