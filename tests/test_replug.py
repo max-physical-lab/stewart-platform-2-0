@@ -61,6 +61,11 @@ def link(live) -> str:
     return realframe.machine(live.spec, live.session.machine.lost, absent=live.absent)["link"]
 
 
+def resolves_to(device: str):
+    """machsel.resolve as it is in use: a serial resolves to the port it is on (the held one while it is still there)."""
+    return lambda spec, ports=None: machsel.MachineSpec(spec.kind, device, spec.serial)
+
+
 def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_held(monkeypatch):
     closed: list = []
     live = connected_live(FakeMachine(), closed)
@@ -71,7 +76,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
 
     # the link drops, the port is still there (a silent drive): link_down, and nothing is taken down
     live.session.machine.lost = "no status for 300 ms"
-    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    monkeypatch.setattr(relink_mod.machsel, "resolve", resolves_to("/dev/cu.usbmodem11301"))
     assert unplug.check() is False and link(live) == "link_down"
 
     # the cable is pulled: the port is gone: the session goes absent, the old one is closed (drives told stop), a relink is made
@@ -124,7 +129,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     assert owner.read() is not None and CalStore(path).held_path().exists()
 
     live.session.machine.lost = "no status for 300 ms"
-    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
+    monkeypatch.setattr(relink_mod.machsel, "resolve", resolves_to("/dev/cu.usbmodem11301"))
     assert relink_mod.Unplug(live).check() is False  # link down, port still there: nothing taken down
 
     def gone(spec, ports=None):
@@ -163,3 +168,19 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     assert closed == [("fresh", True)]  # closed
     assert live.session is not fresh and live.spec.device == "/dev/cu.usbmodem11301"  # not adopted
     assert owner.read() is None and not CalStore(path).held_path().exists()  # the claim went
+
+
+def test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device(monkeypatch):
+    """#532: the G474 re-enumerated under another /dev/cu.* while its link was down. The serial still resolves (to the new port), so an
+    existence check kept the session on the old, gone port and the link retried it forever. A serial on another port than the session holds is
+    the same as a missing one: the session goes absent, the old one is closed and the relink takes the device by its serial."""
+    closed: list = []
+    live = connected_live(FakeMachine(), closed)  # holds /dev/cu.usbmodem11301
+    live.session.machine.lost = "no status for 59 ms"
+    monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"))
+    monkeypatch.setattr(relink_mod.Relink, "start", lambda self: None)  # (the retry is not run here)
+    assert relink_mod.Unplug(live).check() is True
+    assert live.absent and link(live) == "no_device"
+    assert "/dev/cu.usbmodem9" in live.session.machine.lost  # the reason names the port the serial is on
+    assert closed == [("old", True)]
+    assert [c for c in live.companions if isinstance(c, relink_mod.Relink)]  # the relink takes it from here

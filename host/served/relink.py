@@ -168,8 +168,9 @@ class Relink:
 
 
 class Unplug:
-    """A companion of RealLive for a connected real:sn: session: when its link is down AND its port is gone (the USB was pulled, and a replug
-    re-enumerates it under another /dev/cu.*), the session is taken down to an absent one and host/served/relink.py looks for the device again.
+    """A companion of RealLive for a connected real:sn: session: when its link is down AND its port is gone, or the serial is on another port
+    than the session holds (the USB was pulled, and a replug re-enumerates it under another /dev/cu.*), the session is taken down to an absent
+    one and host/served/relink.py looks for the device again.
 
     A link that is down while its port is still there stays what it is (a silent drive: link_down, the machine's own reconnect). Once the port is
     gone the host cannot reach the drives: its close() cannot write to them. What keeps them safe is the firmware's own silence handling (the
@@ -198,15 +199,20 @@ class Unplug:
             self._thread.join(2.0)
 
     def check(self) -> bool:
-        """One look: True when the session was taken down (the thread ends)."""
+        """One look: True when the session was taken down (the thread ends). A serial that resolves to the port the session holds is the
+        link's own reconnect's to make; one that resolves to another port (a quick replug re-enumerated the G474 under another /dev/cu.*)
+        is the same as a missing one: the session holds a port that is gone (#532)."""
         live = self.live
         s, spec = live.snapshot() if hasattr(live, "snapshot") else (live.session, live.spec)
         if isinstance(s.machine, AbsentMachine) or spec.serial is None or s.machine.lost is None:
             return False  # (connected, or not a device by serial: nothing to judge)
         try:
-            machsel.resolve(machsel.MachineSpec(spec.kind, None, spec.serial))
+            found = machsel.resolve(machsel.MachineSpec(spec.kind, None, spec.serial))
         except machsel.NoDevice as e:
             live.demote(str(e))
+            return True
+        if found.device != spec.device:
+            live.demote(f"the G474 re-enumerated: serial {spec.serial!r} is on {found.device}, the session holds {spec.device} (gone)")
             return True
         return False  # (the port is there: the link's own reconnect goes on)
 
