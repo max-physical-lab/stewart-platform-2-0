@@ -11,11 +11,20 @@
  * stall and silence settings. Every write's answer is checked: a refused one is a fault, never a machine that runs on
  * settings it does not have. A drive found enabled (the G474 reset under it, not the power) is not written and not
  * zeroed: it is adopted, braked to rest where it stands (F7: no F5, its command coordinates are unknown), its q relative to that pose, and the boot ends in fault.
- * The Python model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too. */
+ * The Python model leaves all of it out (its drives are in the state the boot wants), so the parity runs do too.
+ *
+ * A drive the G474's own switch powered (fw_run.c fw_supply: the leg is `fresh` until its boot is done) is another case, and the G474 knows it: nothing
+ * has moved that drive since it had no power, so it is at rest in its power-up state, which for a SERVO42D is enabled, a moment after it first answers
+ * (bench 12-04, 12-11). Its leg first waits for that (`up`: 0x3A asked until it says enabled, or FW_MPWR_UP_S is over), then disables it (F3 0, judged by
+ * the boot's own 0x3A) and boots it as any drive found disabled. Each leg does this alone, on its own drive's answers: no leg waits for another, and the
+ * host sends nothing (until 12-11 the host released and rebooted the legs one by one as they came back, and a Release was refused while any leg was
+ * still unbooted: the legs that came back first were found disabled and booted, the later ones enabled and held, and nothing could release them). A fresh
+ * drive that stays enabled after FW_UP_OFF_TRIES F3 0 is adopted, as above. */
 #include <stdio.h>
 #include <string.h>
 
 #include "fw_core.h"
+#include "fw_log.h"
 
 enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
 static const uint8_t SHORT[] = {B_STALLQ, B_STALL, B_SILENCE, B_ORIGIN};
@@ -65,6 +74,11 @@ static void boot_step(fw_t *f, int i) {
     int s = step_of(f, i);
     uint8_t id = f->addr[i];
     fw_frame fr;
+    if (l->up) { /* its drive is powering up: only asked whether it is enabled (its own kind: unanswered is no miss, fw_up_given_up); nothing is written to it */
+        can42d_cmd(&fr, id, 0x3A);
+        fw_request_frame(f, i, RQ_UP, &fr, 0x3A, 3);
+        return;
+    }
     if (s == B_STALLQ) fw_request(f, i, RQ_STALL_RD);
     else if (s == B_STALL) fw_request(f, i, RQ_STALL_WR);
     else if (s == B_SILENCE) fw_request(f, i, RQ_SILENCE);
@@ -102,8 +116,41 @@ void fw_boot_restart(fw_t *f, int i) {
     l->adopted = l->enabled = l->tripped = l->suspect = l->boot_wr = false;
     l->boot = 0;
     l->rewrites = l->misses = 0;
+    l->offs = 0;
+    l->up = f->cfg.hardened && (f->fresh_mask & bit) && f->now < fw_up_end(l); /* a fresh drive still inside its power-up: waited out */
+    if (f->cfg.hardened && (f->fresh_mask & bit) && isnan(l->up_en) && f->now >= l->up_by) { /* one that came up after its wait (its connector, fw_ping.c back): when its power-up began is not known, so it is waited out from here */
+        l->up = true;
+        l->up_by = f->now + FW_MPWR_UP_S;
+    }
     l->drive = DV_OFF;
     boot_step(f, i);
+}
+
+/* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled (its power-up is over by then, fw_cfg.h); one that has not said so, at its up_by */
+double fw_up_end(const fw_leg *l) { return isnan(l->up_en) ? l->up_by : l->up_en + FW_UP_READY; }
+
+/* The wait for a fresh drive's power-up is over: the console says its times (every power-up measures them again) */
+static void up_over(fw_t *f, int i, bool enabled) {
+    fw_leg *l = &f->leg[i];
+    l->up = false;
+    if (f->port.log) {
+        char line[56];
+        fw_log_up(line, sizeof line, i, l->up_heard - f->up_at, l->up_en - f->up_at, f->now - f->up_at, enabled);
+        f->port.log(f->port.ctx, line);
+    }
+}
+
+/* F3 0 to a fresh drive that powered up enabled; the boot's 0x3A (B_ENQ: where its boot stands) is asked FW_SETTLE after, by its read slot, and judges it */
+static void drive_off(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    l->offs++;
+    fw_send_ctl(f, i, 0xF3, false);
+    l->quiet = f->now + FW_SETTLE;
+}
+
+void fw_up_given_up(fw_t *f, int i) {
+    fw_ping_given_up(f, i); /* (the request is consumed; no miss, no fault: an unpowered or still starting drive is expected to be silent) */
+    if (f->leg[i].up && f->now >= fw_up_end(&f->leg[i])) up_over(f, i, false); /* silent at the end: its boot's own 0x3A is asked next, and its misses are the no-reply fault */
 }
 
 void fw_boot_start(fw_t *f) {
@@ -123,6 +170,7 @@ void fw_boot_retry(fw_t *f, int i) {
         if (l->rewrites >= FW_REWRITES) {
             char s[96];
             snprintf(s, sizeof s, "leg %d: 0x9D write unanswered %d\xc3\x97 (\xc2\xa7" "6)", i, FW_REWRITES);
+            f->reboot_mask &= ~(1u << i); /* this leg's boot ends here; another leg's goes on */
             fw_fail(f, s, false, false);
             return;
         }
@@ -139,6 +187,7 @@ static void leg_done(fw_t *f, int i) {
     f->leg[i].boot = nsteps(f, i);
     f->booted_mask |= 1u << i;
     f->reboot_mask &= ~(1u << i);
+    f->fresh_mask &= ~(1u << i); /* from here the core has acted on this drive: what it finds enabled later is not a power-up state */
     if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
 }
 
@@ -204,7 +253,19 @@ static void adopted_at(fw_t *f, int i, int64_t counts, double t) { /* its 0x31: 
 void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     fw_leg *l = &f->leg[i];
     int s = step_of(f, i);
-    if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
+    if (kind == RQ_UP) { /* a powering-up drive's 0x3A */
+        if (!l->up) return; /* (its wait ended while this was out) */
+        if (isnan(l->up_heard)) l->up_heard = f->now;
+        l->enabled = r->val != 0;
+        if (l->enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
+        if (f->now < fw_up_end(l)) { /* still powering up: asked again, nothing written */
+            l->quiet = f->now + FW_UP_POLL;
+            return;
+        }
+        up_over(f, i, l->enabled);
+        if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
+        else next_step(f, i, 1); /* disabled at the end of the wait: this was its B_ENQ's answer */
+    } else if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
         bool same = r->body[0] == FW_STALL_ON && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
                     ((r->body[3] << 8) | r->body[4]) == FW_STALL_ERR;
         next_step(f, i, 1 + same);
@@ -214,6 +275,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         } else { /* 0x9D / 0x98 answer 1 = done; anything else, the drive is not guarding the machine */
             char m[96];
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, kind == RQ_STALL_WR ? 0x9D : 0x98, (int)r->val);
+            f->reboot_mask &= ~(1u << i);
             fw_fail(f, m, false, false);
         }
     } else if (kind == RQ_ORIGIN && l->diag == 1) { /* (a follow fault's diagnosis, not an origin: nothing is zeroed) the drive's own angle as a crank angle */
@@ -238,8 +300,9 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         origin(f, i, a, tr);
     } else if (kind == RQ_CFG && s == B_ENQ) {
         l->enabled = r->val != 0;
-        if (l->enabled) adopt(f, i);
-        else next_step(f, i, 1);
+        if (!l->enabled) next_step(f, i, 1);
+        else if ((f->fresh_mask >> i & 1) && l->offs < FW_UP_OFF_TRIES) drive_off(f, i); /* a fresh drive in its power-up state (or one whose F3 0 was lost): disabled, asked again */
+        else adopt(f, i);
     } else if (kind == RQ_CFG && s == B_ADOPT) {
         adopted_at(f, i, r->val, tr);
     } else if (kind == RQ_CFG) {
@@ -261,6 +324,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         } else {
             char m[96];
             snprintf(m, sizeof m, "leg %d: setting 0x%02X refused (status %d)", i, CFG[s].code, (int)r->val);
+            f->reboot_mask &= ~(1u << i);
             fw_fail(f, m, false, false);
         }
     }

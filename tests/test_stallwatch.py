@@ -7,6 +7,13 @@ import time
 from host.base.stallwatch import StallWatch
 
 
+def _until(pred, secs: float = 20.0) -> None:
+    """Wait (secs at most) until pred() holds: a long collection's stall is reported after its census, which takes a while."""
+    end = time.monotonic() + secs
+    while not pred() and time.monotonic() < end:
+        time.sleep(0.02)
+
+
 def _hold_the_interpreter() -> int:
     return sum(range(30_000_000))  # (a builtin's C loop: no switch until it returns, ~0.2–0.5 s)
 
@@ -41,7 +48,7 @@ def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collec
     """#344: a cyclic collection over many container objects holds the interpreter; the stall carries the collector's ms inside it."""
     import gc
 
-    junk = [[i] for i in range(3_000_000)]  # (containers the collector walks: ~0.1-0.5 s for a full collection)
+    junk = [[i] for i in range(3_000_000)]  # (containers the collector walks: ~87 ms on felix at 3 M, ~29 ms at 1 M: under GC_DIAG_S's 40 ms, no stall)
     got: list[dict] = []
     w = StallWatch(lambda **kw: got.append(kw))
     w.start()
@@ -49,13 +56,14 @@ def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collec
         time.sleep(0.05)
         gc.collect()
         time.sleep(0.05)
+        _until(lambda: got)  # (a long collection's stall is reported after its census: wait for the report, then stop)
     finally:
         w.stop()
         del junk
     assert got, "no stall seen"
     worst = max(got, key=lambda r: r["ms"])
     assert worst["gc_gens"] == [2] and worst["gc_ms"] >= 0.5 * worst["ms"], worst
-    assert w.gc.n >= 1 and w.gc.max_ms >= worst["gc_ms"]
+    assert w.gc.n >= 1 and w.gc.max_ms >= worst["gc_ms"] - 0.05  # (the event's gc_ms is rounded to 0.1 ms; max_ms is not)
 
 
 def test_a_stall_with_no_collection_says_none():
@@ -69,3 +77,64 @@ def test_a_stall_with_no_collection_says_none():
     finally:
         w.stop()
     assert got and all(r["gc_ms"] == 0.0 and r["gc_gens"] == [] for r in got if r["ms"] >= 100), got
+
+
+def test_a_long_generation_2_collection_is_diagnosed_once_and_names_its_largest_container():
+    """#496: the stall that holds for a generation-2 collection of GC_DIAG_S or more carries `gc2` (its duration, the collector's counts and
+    the census); the census names the 3 M-item list that made it slow, and no other stall of that collection carries it again."""
+    import gc
+
+    from host.base.stallwatch import GC_DIAG_S
+
+    junk = [[i] for i in range(3_000_000)]  # (a full collection of this is ~87 ms on felix: at or over GC_DIAG_S, and 1 M (~29 ms) is under it)
+    got: list[dict] = []
+    w = StallWatch(lambda **kw: got.append(kw))
+    w.start()
+    try:
+        time.sleep(0.05)
+        gc.collect()
+        time.sleep(0.05)
+        _until(lambda: any("gc2" in r for r in got))
+    finally:
+        w.stop()
+        del junk
+    with_gc2 = [r for r in got if "gc2" in r]
+    assert len(with_gc2) == 1, [r["ms"] for r in got]
+    gc2 = with_gc2[0]["gc2"]
+    assert gc2["ms"] and max(gc2["ms"]) >= GC_DIAG_S * 1e3, gc2["ms"]
+    assert gc2["largest"][0]["len"] >= 1_000_000 and gc2["largest"][0]["type"] == "list" and gc2["largest"][0]["first"] == "list", gc2["largest"][:2]
+    assert gc2["tracked"] > 1_000_000 and dict(gc2["types"])["list"] > 1_000_000 and len(gc2["gc_count"]) == 3, gc2
+
+
+def test_a_hold_with_no_long_generation_2_collection_carries_no_census():
+    got: list[dict] = []
+    w = StallWatch(lambda **kw: got.append(kw))
+    w.start()
+    try:
+        time.sleep(0.05)
+        _hold_the_interpreter()
+        time.sleep(0.05)
+    finally:
+        w.stop()
+    assert got and all("gc2" not in r for r in got), got
+
+
+def test_diagnose_reports_each_long_collection_once():
+    from host.base.stallwatch import GcTimes
+
+    g = GcTimes()
+    g.long.append([10.0, 10.05, True])  # (a 50 ms generation-2 collection starting at 10 s)
+    assert g.diagnose(9.0, 10.02) == [50.0]  # the span overlaps it
+    assert g.diagnose(9.0, 10.02) is None  # reported: a later stall of the same collection does not repeat it
+    g.long.append([20.0, 20.05, True])
+    assert g.diagnose(9.0, 10.02) is None and g.diagnose(19.0, 21.0) == [50.0]
+
+
+def test_census_lists_the_largest_containers_first():
+    from host.base.stallwatch import census
+
+    keep = [list(range(5)), list(range(50)), {i: i for i in range(20)}]
+    c = census(top=3)
+    assert [r["len"] for r in c["largest"]] == sorted((r["len"] for r in c["largest"]), reverse=True)
+    assert c["largest"][0]["len"] >= 50 and len(c["gc_count"]) == 3 and c["tracked"] > 0
+    del keep

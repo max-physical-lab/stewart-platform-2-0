@@ -1,6 +1,6 @@
 // The control page's startup (loader.js draws each stage): main.js hands in `build`, which
 // makes the panels once the host's hello and the model are in.
-import { boot, SIMPLIFY } from '../shared/boot.js';
+import { boot } from '../shared/boot.js';
 import { askAt } from '../shared/inspect.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
@@ -55,7 +55,7 @@ export async function start(build) {
     startup.reopen('host', why);
     draw();
   }
-  const app = await boot(document.body, null, { coalesce: true, simplify: SIMPLIFY, progress: { // the windows are the readout
+  const app = await boot(document.body, null, { coalesce: true, display: true, progress: { // the windows are the readout
     begin: tell(startup.begin), bytes: tell(startup.bytes), end: tell(startup.end) } });
   if (!hello) await new Promise((r) => early.push(r)); // the drive limits and scripts come with it
   startup.begin('ui');

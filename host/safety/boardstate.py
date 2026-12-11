@@ -88,7 +88,7 @@ STATES: dict[str, dict[str, str]] = {
         "title": "no motor power",
         "tone": "warn",
         "means": "the G474 answers but no leg gives an encoder read",
-        "next": "turn the motor supply on (the host asks the drives again every second: the machine is drivable within a second or two)",
+        "next": "turn the motor supply on (power motor on: the G474 boots the drives again by itself, drivable in about three seconds)",
     },
     "legs_unread": {
         "layer": "drives",

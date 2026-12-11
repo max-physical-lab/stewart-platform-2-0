@@ -55,6 +55,7 @@ void fw_ctl_push(fw_t *f, int i, const fw_frame *frp) {
         }
         int k = oldest_f5(f);
         if (k < 0) {
+            f->reboot_mask = 0; /* (an internal error: nothing goes on by itself) */
             fw_fail(f, "internal: the control-frame queue is full", false, true);
             return;
         }

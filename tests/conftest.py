@@ -255,6 +255,23 @@ def catalog_json() -> dict:
 
 
 @pytest.fixture(scope="session")
+def cad_parts() -> list:
+    """The CAD model's parts (twin/model.py load_model, ~17 s): loaded once per session for every module that reads them (#498)."""
+    from twin.model import load_model
+
+    return load_model()
+
+
+@pytest.fixture(scope="session")
+def cad_catalog(cad_parts) -> dict:
+    """build_catalog(cad_parts) (~27 s): once per session. Read-only: twin/drive.py install and twin/extension.py seat_hub edit a catalog in
+    place, so a test that installs a part takes copy.deepcopy(cad_catalog) first (#498)."""
+    from twin.catalog import build_catalog
+
+    return build_catalog(cad_parts)
+
+
+@pytest.fixture(scope="session")
 def mjcf_path() -> Path:
     return model_path()
 

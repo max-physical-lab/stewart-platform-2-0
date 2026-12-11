@@ -31,6 +31,7 @@ int main(void) {
     ut_fan_hal();
     ut_dblops();
     ut_mpwr();
+    ut_powerup();
     ut_mpwr_hal();
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;

@@ -60,7 +60,7 @@ SPACE = [  # the motion space and what is derived from it (was `npm run space`, 
 ]
 PIPELINES = {
     "space": SPACE,
-    "assets": ["npm run build", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
+    "assets": ["npm run build", "npm run display", "npm run servo", *SPACE, "npm run delivery"],  # (was `npm run assets`)
     "test": [
         "uv run pytest -q -rs -m '' -n auto --dist worksteal",  # (was `npm test`: pytest && node)
         "sh tools/node-test.sh --test-concurrency=$(uv run python -m space.cores) tests/*.test.mjs",

@@ -90,10 +90,11 @@ def _recover_then_reboot(s, st, silent: list[int], off_wait: float) -> list[int]
     (host/served/realturn.py): only those the host can stand behind are rebooted, with the q_ref they were given; the others as before."""
     named, picks = _named_picks(s, st, silent)
     sent = [p.leg for p in picks if p.accepted]
-    if any(d != "off" for d in st.drives) or (
+    if any(st.drives[i] != "off" for i in silent) or (
         sent and st.state != "off"
-    ):  # (drives that came up enabled: off first, a reboot is refused while one holds torque; CONFIG q_ref is taken off only)
-        _drives_off(s, off_wait)
+    ):  # (a silent leg's own drive came up enabled: off first, the G474 refuses to reboot THAT leg while it holds torque; CONFIG q_ref is taken off only)
+        _drives_off(s, off_wait)  # (another leg's drive on is no reason to wait: the reboot of a leg needs only that leg disabled, fw_power.c fw_reboot, and a
+        # release is refused while a leg's boot failed, so waiting for every drive off while a leg is still to come back was a deadlock, bench 12-11)
     if picks:
         sent = realturn.send(s, s.turns, picks, s.clock.now())
         realturn.prune(s.turns, silent)

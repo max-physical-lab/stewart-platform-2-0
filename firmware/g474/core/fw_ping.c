@@ -12,7 +12,7 @@
 
 static bool silent(const fw_t *f, int i) { /* no crank angle and no boot of its own under way, in a state a reboot is allowed in */
     unsigned bit = 1u << i;
-    return f->cfg.hardened && (f->state == FW_OFF || f->state == FW_FAULT) && !(f->qok_mask & bit) && !(f->reboot_mask & bit);
+    return f->cfg.hardened && !f->unpowered && (f->state == FW_OFF || f->state == FW_FAULT) && !(f->qok_mask & bit) && !(f->reboot_mask & bit); /* (unpowered: the switch is off, nobody is there to ask) */
 }
 
 /* the legs' pings on a grid a sixth of a period apart, whenever each became silent: the first grid time of leg i at or after t */

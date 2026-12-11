@@ -26,6 +26,14 @@ FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_
 # The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
 # docs/hardware/servo42d/09-protection.md); the model stops a drive at the set time plus this. 0 turns the heartbeat off, no offset.
 DRIVE_SILENCE_OFFSET_S = 0.0026
+# A SERVO42D's power-up, s from its supply coming on (each drive draws its own from these ranges). Measured on the bench 2026-12-11 (four power-ups of
+# the six drives through the G474's switch: the 800 Hz STATUS and the console's U lines, docs/hardware/controller-g474.md, the motor supply): it
+# acknowledges and answers from UP_ANSWER (0x3A = 0), says enabled from UP_ENABLE, and its power-up ends at UP_READY. Until that end its 0x31 is its raw
+# single-turn angle and a 0x92 is not taken; at the end it loads its power-up state over whatever it was sent: its count 0 where the shaft stands, enabled.
+UP_ANSWER = (0.79, 0.81)
+UP_ENABLE = (1.015, 1.035)
+UP_READY = (2.475, 2.4925)
+UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 
 
 class World:
@@ -65,6 +73,8 @@ class World:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
         self.jitter, self.rng = jitter, np.random.default_rng(seed)
+        self._up, self._supply = np.random.default_rng([UP_SEED, seed]), 0  # the drives' power-up times (motor), and which switching they belong to
+        self._pin = self._pin_now()  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def _emit(self) -> None:
@@ -75,6 +85,13 @@ class World:
             if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
                 arrive = self._on_wire(bus, arrive)
             self.buses[bus].send(t, ident, data, arrive)
+        if (pin := self._pin_now()) != self._pin:  # the gate follows the pin: an MPWR the firmware took, or its reset (the pin's boot level is OFF)
+            self._pin = pin
+            self.motor(bool(pin))
+
+    def _pin_now(self) -> bool | None:
+        pin = getattr(self.fw, "motor_on", None)
+        return None if pin is None else pin()
 
     def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
         def done(ta: float) -> None:
@@ -176,15 +193,22 @@ class World:
         return "" if ok else self.fw.err
 
     def motor(self, on: bool) -> None:
-        """The motor supply switched (host/emu/cmachine.py motor_power). Off: every drive is unpowered, not enabled, its reads unanswered (a supply cut, the
-        G474's no-reply path). On: each restarts where its shaft stands (its 0x31 count begins at 0) and answers again."""
-        for leg in range(len(self.p.drives)):
-            if on:
-                self.fault(leg, "restart")
-                self.fault(leg, "mute", False)
-            else:
-                self.fault(leg, "lose_enable")
-                self.fault(leg, "mute", True)
+        """The motor supply switched: the firmware's pin changed (`_emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
+        powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_READY: the bench of 12-11), each drive at its own times: silent, then answering, then
+        saying enabled, and at its power-up's end in its power-up state (DriveLink.power_up, powered) whatever it was sent before. A supply switched
+        off again meanwhile ends the power-ups under way."""
+        self._supply += 1
+        gen = self._supply
+        for dv in self.p.drives:
+            dv.lose_enable()
+            dv.mute = True
+            if not on:
+                continue
+            dv.power_up()
+            t = self.p.t
+            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and setattr(dv, "mute", False))
+            dv._at(t + self._up.uniform(*UP_ENABLE), lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
+            dv._at(t + self._up.uniform(*UP_READY), lambda th, dv=dv: gen == self._supply and dv.powered(th))
 
     def step(self):
         t = self.now = self.p.t

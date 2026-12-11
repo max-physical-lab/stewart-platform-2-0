@@ -9,6 +9,7 @@ web/.assets-*/
 design/out/
 .hwc-web
 .hwc-ops
+.strict-gate-cache.*
 
 # firmware/g474 host build
 firmware/g474/build/

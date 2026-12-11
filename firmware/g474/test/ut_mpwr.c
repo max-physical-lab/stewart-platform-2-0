@@ -197,6 +197,38 @@ static void the_answer_to_a_query_is_the_state_and_no_pin_is_written(void) {
     CHECK(r.npin == 0);
 }
 
+static void the_switch_is_told_to_the_core_when_it_changes(void) {
+    start();
+    fw_t *f = &r.a.core;
+    CHECK(!f->unpowered); /* a board whose drives are not behind the switch boots as it always did */
+    send_mpwr(10.0 + FW_MPWR_DWELL_S, 1, FW_MPWR_ON);
+    CHECK(f->state == FW_BOOTING && f->fresh_mask == FW_ALL_LEGS && !f->unpowered); /* on: the core boots every drive again, by itself */
+    double t = f->up_at;
+    send_mpwr(10.0 + FW_MPWR_DWELL_S + 0.5, 2, FW_MPWR_ON); /* on already: the power-up under way is not started again */
+    CHECK(f->up_at == t && f->state == FW_BOOTING);
+    send_mpwr(10.0 + FW_MPWR_DWELL_S + 1.0, 3, FW_MPWR_OFF);
+    CHECK(f->unpowered && f->state == FW_FAULT && f->fresh_mask == 0 && strstr(f->fault, "motor power off") != NULL);
+    send_mpwr(10.0 + FW_MPWR_DWELL_S + 2.0, 4, FW_MPWR_ON); /* within the dwell: refused, the core is told nothing */
+    CHECK(last_refused("refused") && f->unpowered && f->state == FW_FAULT);
+    send_mpwr(10.0 + 2 * FW_MPWR_DWELL_S + 1.0, 5, FW_MPWR_ON);
+    CHECK(!f->unpowered && f->state == FW_BOOTING && !f->has_fault && f->up_at == 10.0 + 2 * FW_MPWR_DWELL_S + 1.0);
+}
+
+static void an_on_is_refused_while_the_core_holds_a_drive_with_the_switch_off(void) {
+    /* a machine whose drives are fed past the switch (the emulator, a bench before the MOSFET): its drives are on with the switch off. The ON would
+     * tell the core they were unpowered a moment ago, and it would forget one it holds */
+    start();
+    fw_t *f = &r.a.core;
+    f->state = FW_ON;
+    f->leg[2].drive = DV_ON;
+    send_mpwr(10.0 + FW_MPWR_DWELL_S, 1, FW_MPWR_ON);
+    CHECK(last_refused("does not come through the switch") && r.npin == 0 && f->state == FW_ON && f->leg[2].drive == DV_ON && f->fresh_mask == 0);
+    f->state = FW_FAULT; /* released, in fault (its boot failed): nothing is held, the ON is taken */
+    f->leg[2].drive = DV_OFF;
+    send_mpwr(10.0 + FW_MPWR_DWELL_S + 0.1, 2, FW_MPWR_ON);
+    CHECK(r.npin == 1 && r.pin[0] && f->state == FW_BOOTING);
+}
+
 void ut_mpwr(void) {
     the_core_is_off_at_boot_and_on_only_after_the_dwell();
     off_is_accepted_always_and_the_dwell_runs_from_it();
@@ -206,4 +238,6 @@ void ut_mpwr(void) {
     an_off_that_switches_the_supply_off_is_the_no_reply_fault_with_the_angles_kept();
     a_refused_on_is_a_reply_and_the_state_is_not_touched();
     the_answer_to_a_query_is_the_state_and_no_pin_is_written();
+    the_switch_is_told_to_the_core_when_it_changes();
+    an_on_is_refused_while_the_core_holds_a_drive_with_the_switch_off();
 }

@@ -30,6 +30,7 @@ void ut_silent(void);
 void ut_read_age(void);
 void ut_fuzz(void);
 void ut_reboot(void);
+void ut_powerup(void);
 void ut_bus(void);
 void ut_canbits(void);
 void ut_dcmp(void);

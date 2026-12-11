@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "uv run python tools/stages.py exec build -- uv run python -m twin.build",
+    "display": "uv run python -m twin.display",
     "assets": "uv run python tools/stages.py run assets",
     "bootstrap": "sh tools/bootstrap.sh",
     "servo": "uv run python tools/stages.py exec servo -- uv run python -m mech.servo_fit",
@@ -36,6 +37,7 @@
     "eslint": "9.39.5",
     "happy-dom": "21.0.4",
     "knip": "6.45.1",
+    "meshoptimizer": "1.3.0",
     "parse5": "8.1.1",
     "playwright-core": "1.64.1",
     "typescript": "5.6.3"

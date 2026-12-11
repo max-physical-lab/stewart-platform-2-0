@@ -319,7 +319,9 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument(
-        "--unpowered", action="store_true", help="the motor supply is off: every drive gives no read (a `fault <leg> mute off` each is the power coming on)"
+        "--unpowered",
+        action="store_true",
+        help="the motor supply is off, as the bench starts: every drive gives no read until the host's `power motor on` (the firmware's pin: host/emu/world.py motor)",
     )
     ap.add_argument("--addr", default=None, help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID")
     ap.add_argument("--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)")
@@ -347,7 +349,8 @@ def esp_wires(plant: str, board: B.Board, seed: int) -> list:
 
 def _mute_drives(board, unpowered: bool) -> None:
     """`--unpowered`: the motor supply is off, so every drive gives no read and answers no setting, as the real drives with no supply (the G474 is
-    up and talking)."""
+    up and talking). The host's `power motor on` powers them up (the world follows the firmware's pin: host/emu/world.py `_emit`, `motor`); a
+    `fault <leg> mute off` brings one drive back at once, disabled (a supply that came by another way)."""
     for leg in range(len(board.world.p.drives)) if unpowered else ():
         board.world.fault(leg, "mute")
 

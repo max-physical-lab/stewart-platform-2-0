@@ -24,6 +24,8 @@ the bytes still match (the same content, re-expressed), so the note can then cha
 
     build              twin/build.py: the STEPs, cad/plate_design.json, twin/materials.json;
                        plant/plant.py Plant refuses it stale (masses built from other materials)
+    display GLB  twin/display.py: the render model (model GLB) simplified for the pages; its input is model GLB, its terms
+                       twin/displayterms.py (source/assetsfresh.py display_check)
     joint_limits JSON  space/__main__.py limits: terms space/terms.py limits_terms() (ZONE, SLACK, CLEAR,
                        STEP, TOL); space/limits_load.py refuses it swept under others (Limits checks the geometry: its signatures)
     delivery JSON      host/session/delivery.py measures; host/machine/timing.py timing() is its terms, checked by
@@ -258,6 +260,7 @@ TERMS = {  # product -> "module:function" giving its terms now: the module that 
     "ball_lag.json": "host.machine.balllag:lag_terms",  # the fit's protocol and ball set (host/session/balllag.py)
     "clearance.npz": "space.clearstamp:clearance_terms",  # the code its tables were made by (#216)
     "build": "twin.buildterms:build_terms",  # the build code's VERSION (#336)
+    "model_display.glb": "twin.displayterms:display_terms",  # the display model's bound, bake version and simplifier (#488)
 }
 
 

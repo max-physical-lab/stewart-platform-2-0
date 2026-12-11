@@ -315,7 +315,7 @@ static bool read_late(const fw_t *f, int i) {
 
 /* the reads due on this F5 timer tick: its drives' slots */
 void fw_slots(fw_t *f) {
-    if (!f->cal_valid) return; /* no wiring told yet: nothing is asked of any address */
+    if (!f->cal_valid || f->unpowered) return; /* no wiring told yet, or the supply's switch is off (fw_supply): nothing is asked of any address */
     fw_ping(f); /* the silent legs' heartbeat (fw_ping.c) */
     unsigned due = partner_filter(f, boot_filter(f, timer_due(f)));
     int64_t a0[FW_N];

@@ -3,8 +3,9 @@
 `power motor on|off|ask` (host/contract/verbtable.py; served by host/session/powerverb.py) sends one MPWR and returns the state the G474 answers, never what was
 asked. OFF is the strongest stop and is accepted in every state: the G474 takes the drives' silence as the no-reply fault at once. ON is refused by the G474
 inside the off-dwell (FW_MPWR_DWELL_S: the bulk capacitor and the drives' restart; an assumption, fw_cfg.h), and the host's own rules (powerverb.py) refuse it
-while a mode runs or a drive is on. A refusal is the G474's REPLY ok=0, raised as ValueError with its words. After an ON the drives come back by the
-wait for the motor power (host/served/realpowerup.py), nothing here.
+while a mode runs or a drive is on. A refusal is the G474's REPLY ok=0, raised as ValueError with its words. After an ON the G474 boots every drive
+again by itself (firmware/g474/core/fw_run.c fw_supply: each leg waits for its own drive's power-up, disables it, takes its origin; `booting`, then `off`):
+the host sends nothing, and a session that was waiting for the motor power (host/served/realpowerup.py) is finished by the look that finds every leg reading.
 
 The G474 does not sense the supply: `supply()` is the switch as the board last said it (the HEALTH tail), 'on' or 'off'; None: a firmware without the switch."""
 

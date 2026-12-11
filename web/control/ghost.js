@@ -18,12 +18,10 @@
 // when the ghost is built).
 import { token } from 'hwc/shared/tokens.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { simplifyGeometry } from 'hwc/shared/simplify.js';
 import { bolted, chain, jointState } from '../shared/kin/placement.js';
 import { JOINTS_PER_LEG, POSE_DOF } from './common.js';
 
 const OPACITY = 0.28;
-const COARSE = 0.012; // a faint copy needs no detail: each body's merged geometry simplified within this bound (of the body's extent)
 
 export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', order = 2 } = {}) {
   const { v, rig, parts } = app, { THREE } = v;
@@ -40,7 +38,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
       return out.setIndex(src.index);
     }));
     if (!g) throw new Error(`ghost: parts ${ids} cannot be merged`);
-    return v.simplifier ? simplifyGeometry(v.simplifier, THREE, g, { error: COARSE }) : g; // no library (offline): as built
+    return g; // the display model's geometry as it is: a coarser copy here cost a simplifier pass at every page load (#488)
   };
   // a body drawn as one mesh must move as one: every part on its first part's placement
   const { place: home } = jointState(rig, new Array(POSE_DOF).fill(0), rig.legs.map(() => new Array(JOINTS_PER_LEG).fill(0)));

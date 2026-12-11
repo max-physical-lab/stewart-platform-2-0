@@ -53,6 +53,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->q_ref = l->q_pre = NAN;
         l->heard = -INFINITY;
         l->ping_next = NAN; /* (fw_ping.c schedules it when the leg is first silent) */
+        l->up_heard = l->up_en = NAN; /* no power-up waited for (fw_supply) */
+        l->up_by = -INFINITY;
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
@@ -70,18 +72,66 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
     }
 }
 
-/* The drives of `mask` are silent and the fault says so (`m`): the no-reply fault of fw_run, and the same loss made at once by a motor supply switched off
- * (fw_app.c): their angles are taken away (fw_q_forget keeps each as the reference of the next reboot), the fault stops the drives' targets as a silent drive does */
+/* The drives of `mask` are silent and the fault says so (`m`): the no-reply fault of fw_run. Their angles are taken away (fw_q_forget keeps each as the
+ * reference of the next reboot), the fault stops the drives' targets as a silent drive does */
 void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
     fw_q_forget(f, mask);
     fw_fail(f, m, false, false);
+}
+
+/* The motor supply's switch changed (fw_app.c mpwr_cmd). The G474 switches it, so the core is told what it did and is not left to find out from the
+ * drives' silence; from here to the boot's end the core alone acts, and the host only watches (state, qok).
+ *   off  every drive is unpowered. Nothing the core holds about a drive stands: no drive is on, enabled or tripped, no boot is done (a drive powers up
+ *        with its count at 0), no timed step or control frame is still owed; the angles are taken away and kept as the next origins' references
+ *        (fw_q_forget). Until it is on again nothing is asked of a drive or sent to one (fw_slots.c, fw_ping.c), and the machine is in fault saying so.
+ *   on   every drive is powering up: the boot again, each leg by itself (fw_boot.c: wait until its drive's power-up is over, disable it, boot it). The state is
+ *        booting from now, so no power command is taken meanwhile (fw_power.c), and it ends off with every qok, or in fault naming the leg and why. */
+void fw_supply(fw_t *f, double now, bool on) {
+    f->now = now;
+    f->ndue = f->nctl = 0;
+    f->booted_mask = f->adopted_mask = 0;
+    f->release_ok_until = 0.0;
+    f->stop_settles = f->braked = f->relapse = f->trip_only = false;
+    f->last_tag = f->last_arr = NAN;
+    fw_q_forget(f, FW_ALL_LEGS);
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        l->adopted = l->enabled = l->tripped = l->suspect = l->boot_wr = l->en_seen = l->retry = false;
+        l->boot = 0;
+        l->rewrites = l->misses = 0;
+        l->offs = 0;
+        l->drive = DV_OFF;
+        l->want = WANT_NONE;
+        l->diag = 0;
+        l->asked = NAN; /* (a request out: its reply, if one comes, is nobody's) */
+        l->read_slot = l->rw0 = l->rw1 = INFINITY;
+        l->reply_due = -INFINITY;
+        l->ping_next = NAN;
+        l->up = on && f->cfg.hardened; /* (the unhardened core is the Python model's: its drives are in the state the boot wants) */
+        l->up_heard = l->up_en = NAN;
+        l->up_by = now + FW_MPWR_UP_S;
+    }
+    f->unpowered = !on;
+    f->has_fault = false; /* what the drives did before is over with their power */
+    f->fault[0] = 0;
+    if (!on) {
+        f->fresh_mask = f->reboot_mask = 0;
+        f->state = FW_FAULT;
+        fw_say(f, "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)");
+        return;
+    }
+    f->fresh_mask = FW_ALL_LEGS;
+    f->reboot_mask = f->cfg.hardened ? FW_ALL_LEGS : 0; /* each leg's boot is its own: another leg's fault does not end it (fw_slots.c boot_filter) */
+    f->up_at = now;
+    f->state = FW_BOOTING;
+    f->boot_sent = false; /* (fw_run starts it, once the wiring is known) */
 }
 
 /* everything due at `now`: the buses' frames were delivered by fw_can_rx; the boot, requests given up
  * on (C2), the timed steps, a silent host, the F5 timer and each locked drive's slots */
 void fw_run(fw_t *f, double t) {
     f->now = t;
-    if (!f->boot_sent && f->cal_valid) fw_boot_start(f);
+    if (!f->boot_sent && f->cal_valid && !f->unpowered) fw_boot_start(f);
     unsigned late = 0, out = 0, silent = 0;
     for (int i = 0; i < FW_N; i++)
         if (!isnan(f->leg[i].asked) && t - f->leg[i].asked > FW_NO_REPLY) late |= 1u << i; /* (NaN: none out) */
@@ -90,6 +140,10 @@ void fw_run(fw_t *f, double t) {
         fw_leg *l = &f->leg[i];
         if (l->req_kind == RQ_PING) { /* a heartbeat ping: nothing is lost, no miss, no fault (fw_ping.c) */
             fw_ping_given_up(f, i);
+            continue;
+        }
+        if (l->req_kind == RQ_UP) { /* a drive that is powering up: the same (fw_boot.c) */
+            fw_up_given_up(f, i);
             continue;
         }
         l->asked = NAN;
@@ -114,6 +168,7 @@ void fw_run(fw_t *f, double t) {
             if (out >> i & 1) f->leg[i].misses = 0;
         fw_legs_str(l, sizeof l, out);
         snprintf(m, sizeof m, "legs %s: no reply %d\xc3\x97 %.0f ms (\xc2\xa7" "6)", l, FW_MISSES, FW_NO_REPLY * 1e3);
+        f->reboot_mask &= ~(out | silent); /* a boot of theirs under way ends here (nobody answers it); another leg's goes on */
         fw_drives_silent(f, out | silent, m); /* a drive that was silent may have restarted: its 0x31 begins at 0 again, so its q (c + 0x31) is not kept; the others keep theirs */
     }
     for (;;) { /* the timed steps, earliest first, in the order they were set */
@@ -145,7 +200,7 @@ double fw_next_wake(const fw_t *f) {
     if (f->nctl && fw_lt(f->now + FW_TICK, w)) w = f->now + FW_TICK; /* a control frame waiting for its bus: asked again next tick */
     double a = fw_amin(f);
     if (!isnan(a) && fw_lt(a + FW_NO_REPLY, w)) w = a + FW_NO_REPLY;
-    if (!f->boot_sent && f->cal_valid) w = f->now;
+    if (!f->boot_sent && f->cal_valid && !f->unpowered) w = f->now;
     return w;
 }
 

@@ -66,8 +66,7 @@ export function makeApp(rig) {
   const stage = declared('app.v.stage', { watchTheme() {}, shadowStale: () => false, version: 0 }, ['watchTheme', 'shadowStale', 'version']);
   const v = declared('app.v', { THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(40, 4 / 3, 1, 5000),
     renderer: { domElement: canvas, render() {} }, target: new THREE.Vector3(), view() {}, render() {}, flush() {}, addPass() {},
-    later() {}, moved() {}, simplifier: null, stage }, // simplifier: null, as offline (ghost.js draws the geometry as built)
-  ['THREE', 'scene', 'camera', 'renderer', 'target', 'view', 'render', 'flush', 'addPass', 'later', 'moved', 'simplifier', 'stage']);
+    later() {}, moved() {}, stage }, ['THREE', 'scene', 'camera', 'renderer', 'target', 'view', 'render', 'flush', 'addPass', 'later', 'moved', 'stage']);
   const parts = new Map([...rig.platform.ids, ...rig.legs.flatMap((g) => Object.values(g.bodies).map((ids) => ids[0]))]
     .map((id) => [id, { geometry: new THREE.BoxGeometry(1, 1, 1) }]));
   return declared('app', { v, rig, parts: { byId: parts }, catalog: { parts: [] }, collision: { report: () => new Promise(() => {}) },

@@ -17,7 +17,7 @@ uv sync --frozen       # （bootstrap 已做）Python 3.13 環境，照 uv.lock 
 npm ci                 # （bootstrap 已做）前端／viewer 依賴，照 package-lock.json
 make -C firmware/g474 test  # G474 韌體 core 的主機單元測試（C99，無 HAL；build/fwtest）
 npm run fw:build       # 建置 DRG ST-10 韌體（PlatformIO 6.1.19 由 uvx 取得，平台與工具鏈版本鎖在 platformio.ini；tools/pio.sh）；燒錄見 firmware/g474/flash.sh
-npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
+npm run assets         # 全部生成物：build（STEP → model.glb／collision.npz／stewart.xml…）→ display（model_display.glb）→ servo → space → delivery；重運算一律送 felix：`sh tools/run.sh 6 npm run assets`（[`docs/compute.md`](docs/compute.md)）
 npm run test:changed   # 推送閘：node 全部 + 距離 2 的 pytest（送 felix）；全套 npm test 不跑，除非使用者要求（規則 8）
 npm run serve          # http://127.0.0.1:8710 → /control.html（你的操作頁）、/replay.html（回放頁）、/script.html（Routine 規劃頁）、/（實機監控頁）、/agent.html（agent 的唯讀頁）
 ```

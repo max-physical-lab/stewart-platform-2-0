@@ -18,6 +18,7 @@ typedef struct {
     bool frozen;             /* an F5 does not move it (the silent hang of bench 2026-11-25: on, untripped, deaf to F5); else its position becomes the F5's at once */
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
     int skip_f3_on;          /* this many F3 1 are lost before it takes one (a frame lost on a loaded bus) */
+    bool stuck_on;           /* an F3 0 is not taken: it stays enabled (a drive that refuses to be disabled) */
     int64_t pos, abs;        /* 0x31, 0x35 counts */
     int64_t tgt;             /* the F5 target (counts): the shaft moves toward it at the physical ceiling, as of the last read or F5 (ud_track); a drive
                               * a test starts enabled holds its own reference: set tgt = pos */
@@ -107,6 +108,7 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
     }
     case 0xF3:
         if (fr->d[1] && d->skip_f3_on > 0) d->skip_f3_on--;
+        else if (!fr->d[1] && d->stuck_on) break;
         else d->enabled = fr->d[1] != 0;
         break;
     case 0xF5: /* the F5 target: the shaft follows it at the physical ceiling (ud_track), not at once */

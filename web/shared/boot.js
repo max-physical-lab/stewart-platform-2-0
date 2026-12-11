@@ -13,18 +13,20 @@ import { attachRig } from './rig.js';
 import { attachInspect } from './inspect.js';
 import { attachSim } from './simview.js';
 
-// The interactive pages (control, monitor, replay) draw the model at this bound: each part's geometry simplified within 0.3 % of its
-// extent (0.07 mm on a 22 mm bearing; hwc/web/shared/simplify.js). The model is tessellated for fabrication (1.3 M triangles; the bearings
-// alone 0.7 M), so the as-built draw is the cost they avoid. The agent page passes no bound: its captures stay exact.
-export const SIMPLIFY = 0.003;
+// The interactive pages (control, monitor, replay) draw the display model (display GLB: the render model with each part simplified
+// within the bound of twin/displayterms.py, 0.3 % of its extent, baked once at `npm run assets` (twin/display.py); #488). Before, each page
+// simplified the whole model at load (1.0–1.3 s on the main thread, a CDN fetch of the simplifier). The agent page loads the model as
+// built: its captures stay exact.
+const DISPLAY_MODEL = 'model_display.glb';
 
 // container: where the canvas goes; status: element the simulation playback
 // writes its readout into (null: none, the page shows playback itself);
-// coalesce: one render per animation frame (viewer.js; the interactive page); simplify: the parts' geometry within this bound
-// (relative to each part's extent) with fewer triangles (hwc/web/shared/simplify.js; 0: as built).
-export async function boot(container, status, { coalesce = false, simplify = 0, progress = undefined } = {}) {
+// coalesce: one render per animation frame (viewer.js; the interactive page); display: draw the display model (above) rather than
+// the model as built.
+export async function boot(container, status, { coalesce = false, display = false, progress = undefined } = {}) {
   const robot = await (await fetch('./api/robot')).json(); // {id, robot_hash}
-  const ctx = await hwcBoot(container, status, { coalesce, simplify, progress, files: { robot: 'rig.json' }, ground: 'pedestal', robotId: robot.id,
+  const files = { robot: 'rig.json', ...(display ? { model: DISPLAY_MODEL } : {}) };
+  const ctx = await hwcBoot(container, status, { coalesce, progress, files, ground: 'pedestal', robotId: robot.id,
     attach: (drawn) => attachRig(drawn),
     extend: ({ v, parts, kin }) => {
       const collision = attachInspect(v, parts, kin);

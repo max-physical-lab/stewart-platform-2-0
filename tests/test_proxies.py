@@ -75,42 +75,36 @@ def test_a_stepped_part_is_cut_at_its_step_and_its_corner_stays_empty(seed):
         "legs/leg_1/drive/motor_block",
     ],
 )  # an odd leg's: its drive mirrored
-def test_a_parts_tessellation_faces_out(name):
+def test_a_parts_tessellation_faces_out(name, cad_parts):
     """The CAD's own parts (reversed faces were inward, and twin/cuts.py's step
     side flipped): the signed volume of the triangles is the solid's."""
     from twin.proxies import tessellation
 
-    part = _part(name)
+    part = _part(name, cad_parts)
     V, F = tessellation(part)
     a, b, c = (V[F[:, i]] for i in range(3))
     vol = np.einsum("ij,ij->i", a, np.cross(b, c)).sum() / 6
     assert abs(vol / part.solid.volume - 1) < 0.02, (vol, part.solid.volume)
 
 
-_MODEL = []
-
-
-def _part(name):
-    """The CAD part of a catalog name (the STEP loaded once)."""
+def _part(name, parts):
+    """The CAD part of a catalog name, of the session's CAD model (conftest.py cad_parts)."""
     import json
 
     from space.scene import ASSETS
-    from twin.model import load_model  # OCP and the STEP only here
 
-    if not _MODEL:
-        _MODEL.extend(load_model())
     ids = {e["name"]: e["id"] for e in json.loads((ASSETS / "catalog.json").read_text())["parts"]}
-    return next(p for p in _MODEL if p.id == ids[name])
+    return next(p for p in parts if p.id == ids[name])
 
 
 @pytest.mark.parametrize("name", ["legs/leg_0/rod/end_plate_a", "legs/leg_1/rod/end_plate_a"])  # even; odd (mirrored)
-def test_end_plate_a_is_three_slabs_that_hold_the_part(name):
+def test_end_plate_a_is_three_slabs_that_hold_the_part(name, cad_parts):
     """The real part, as twin/proxies.py fits it: 3 pieces of volume, their grown hulls holding every vertex and
     the sampled interior of every triangle, the ungrown hulls summing to well under the one hull's 2.4x."""
     from twin.outer import outer
     from twin.proxies import PAD, RULES, tessellation
 
-    rule, part = RULES["end_plate_a"], _part(name)
+    rule, part = RULES["end_plate_a"], _part(name, cad_parts)
     V, F = tessellation(part)
     cut = split(V, F, rule.split)
     assert len(cut) == rule.split == 3 and all(ConvexHull(p).volume > 0 for p in cut)
@@ -194,7 +188,7 @@ def test_fatness_is_the_hulls_volume_over_the_parts():
 LATER = {"crank_hub", "gear_output"}  # parts the build installs over the plain STEP's (twin/build.py assemble)
 
 
-def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
+def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing(cad_parts):
     """The rules' fat_ok marks (twin/proxies.py): a part whose hull is past FAT is marked, one within it is not
     (a stale mark hides the next growth). The parts the plain STEP has (LATER come over it)."""
     from twin.proxies import FAT, RULES, fatness, tessellation
@@ -204,7 +198,7 @@ def test_a_whole_hull_past_the_limit_says_why_and_one_within_it_says_nothing():
         if rule.shape != "hull" or rule.split > 1 or rule.axis or role in LATER:
             continue
         try:
-            part = _part(f"legs/leg_0/{rule.parts[0]}")
+            part = _part(f"legs/leg_0/{rule.parts[0]}", cad_parts)
         except StopIteration:
             continue
         seen += 1

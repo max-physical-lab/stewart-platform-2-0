@@ -123,27 +123,37 @@ static void fan_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
-/* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. An OFF that switches the
- * supply off is the drives' loss made at once: the same no-reply fault a real supply loss gives (fw_drives_silent, no new fault class) */
+/* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. A level that changes
+ * the switch is told to the core at once (fw_run.c fw_supply): off, every drive is unpowered and nothing is asked of one; on, the core boots them again
+ * by itself, each leg waiting for its own drive's power-up. The host sends the MPWR and watches the state: nothing else is its part */
 static void mpwr_sync(fw_app *a) {
     if (a->mpwr_pin == a->mpwr.on) return;
     a->mpwr_pin = a->mpwr.on;
     if (a->io.mpwr_set) a->io.mpwr_set(a->io.ctx, a->mpwr.on);
 }
 
+/* the core holds a drive (on, held, tripped, or a state that drives): with the switch off that is a machine whose drives are not fed through it (the
+ * emulator's before its switch is on), and an ON there would boot running drives again */
+static bool holds_a_drive(const fw_t *f) {
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].drive != DV_OFF) return true;
+    return f->state == FW_ON || f->state == FW_ENABLING || f->state == FW_STOPPED || f->state == FW_CLEARING;
+}
+
 static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
     a->ack = m->seq;
     char why[FW_FAULT_LEN];
     bool was_on = a->mpwr.on;
+    if (m->mpwr_level == FW_MPWR_ON && !was_on && holds_a_drive(&a->core)) {
+        reply(a, m->seq, false, "motor power on refused: a drive is on or held while the switch is off (its supply does not come through the switch): Release it first");
+        return;
+    }
     if (!fw_mpwr_set(&a->mpwr, m->mpwr_level, now, why, sizeof why)) {
         reply(a, m->seq, false, why);
         return;
     }
     mpwr_sync(a);
-    if (was_on && !a->mpwr.on) {
-        a->core.now = now;
-        fw_drives_silent(&a->core, FW_ALL_LEGS, "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)");
-    }
+    if (was_on != a->mpwr.on) fw_supply(&a->core, now, a->mpwr.on);
     uint8_t out[FW_WIRE_OUT];
     fw_mpwr_state s = fw_mpwr_get(&a->mpwr, now);
     size_t n = fw_wire_mpwrst(out, m->seq, &s);
