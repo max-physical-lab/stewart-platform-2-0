@@ -164,3 +164,63 @@ def test_a_stale_manifest_is_not_read_by_the_catalogue(tmp_path, monkeypatch):
     hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "a second, longer label"}, robot)  # a later export wrote the document, not its manifest
     (got,) = [e for e in runbundle.listing() if e["name"] == "x"]
     assert got.get("legacy") is True and got["label"] == "x"
+
+
+def _runs_with_an_earlier_run(tmp_path, monkeypatch):
+    """A runs folder with one earlier run (its manifest beside its tape, the export's), and the current `doc()` to save next."""
+    from host.served import runbundle
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    runs, tapes = tmp_path / "state" / "runs", tmp_path / "state" / "tapes"
+    runs.mkdir(parents=True)
+    tapes.mkdir(parents=True)
+    rig, _, d = doc()
+    old = {**d, "name": "old-run", "label": "earlier", "meta": {**d["meta"], "kind": "session"}}
+    write_doc(runs, old, rig)
+    (tapes / "old-run.tape.jsonl.gz").write_bytes(b"x")
+    runbundle.write_manifest(tapes / "old-run.tape.jsonl.gz", runs / "old-run.json", old, None)
+    return runs, rig, {**d, "meta": {**d["meta"], "kind": "script"}}
+
+
+def test_the_index_a_save_writes_is_the_one_a_parse_of_every_document_gives(tmp_path, monkeypatch):
+    """#493: write_doc takes the new run's label and kind from the document it wrote and the others' from their manifests; the bytes are those
+    a parse of every document gives (hwc.run.write_index with no `known`)."""
+    runs, rig, new = _runs_with_an_earlier_run(tmp_path, monkeypatch)
+    write_doc(runs, new, rig)
+    saved = (runs / "index.json").read_bytes()
+    assert json.loads(saved) == [{"name": "golf-flick", "label": "x", "kind": "script"}, {"name": "old-run", "label": "earlier", "kind": "session"}]
+    hwcrun.write_index(runs)
+    assert (runs / "index.json").read_bytes() == saved
+
+
+def test_a_save_parses_no_document_whose_record_it_has(tmp_path, monkeypatch):
+    """#493: the save's index does not parse a document it has a record of (the one it wrote, and the others with a current manifest): before,
+    every run document was parsed on each save (7.2 s for 34 documents, the audit)."""
+    runs, rig, new = _runs_with_an_earlier_run(tmp_path, monkeypatch)
+
+    def parsed(f):
+        raise AssertionError(f"parsed {f.name}")
+
+    monkeypatch.setattr(hwcrun, "_index_entry", parsed)
+    write_doc(runs, new, rig)  # (without the change: the index parses both documents, and this raises)
+
+
+def test_a_stale_manifest_is_not_read_by_the_index(tmp_path, monkeypatch):
+    """#493: the index takes a run's line from its manifest only when the manifest is the document's (runbundle.manifest_fields): a document
+    rewritten after its manifest is read, so its own label is listed."""
+    from host.served import runbundle, tape_export
+
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
+    runs, tapes = tmp_path / "state" / "runs", tmp_path / "state" / "tapes"
+    runs.mkdir(parents=True)
+    tapes.mkdir(parents=True)
+    rig, _, d = doc()
+    robot = robotjson.robot_of(rig)
+    hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "first"}, robot)
+    tape_path = tapes / "x.tape.jsonl.gz"
+    tape_path.write_bytes(b"x")
+    runbundle.write_manifest(tape_path, runs / "x.json", {**d, "name": "x", "label": "first"}, None)
+    hwcrun.write(runs / "x.json", {**d, "name": "x", "label": "a second, longer label"}, robot)
+    tape_export.reindex(runs)
+    (entry,) = json.loads((runs / "index.json").read_text())
+    assert entry["label"] == "a second, longer label"

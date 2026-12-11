@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -97,19 +98,32 @@ def run_doc(
     )
 
 
+def known_runs(out: Path, own: dict | None = None) -> Callable[[str], dict | None]:
+    """hwc's index `known` for the runs of `out`: a run's label and kind from its manifest (runbundle.manifest_fields, a current one only).
+    `own`: the document just written, whose manifest is written after it (export) and is not there yet: its own label and meta.kind."""
+
+    def known(name: str) -> dict | None:
+        if own is not None and name == own["name"]:
+            return {"label": own.get("label"), "kind": (own.get("meta") or {}).get("kind")}
+        m = runbundle.manifest_fields(out / f"{name}.json")
+        return None if m is None else {"label": m.get("label"), "kind": m.get("kind")}
+
+    return known
+
+
 def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     """<out>/<name>.json, checked against the robot document of `rig` (default: the built assets' rig JSON; hwc.run.write: a NaN or
     inf in q, base or extra, which is a run that diverged, and a mismatch are refused with a ConfigError), and <out>/index.json made
     again. The one writer of the replay page's runs."""
     robot = robotjson.robot_of(rig_of() if rig is None else rig)
     path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
-    hwcrun.write_index(out)
+    hwcrun.write_index(out, known=known_runs(out, own=doc))
     return path
 
 
 def reindex(out: Path) -> None:
     """The replay page's list (hwc's index of the runs folder) made again (a run left it)."""
-    hwcrun.write_index(out)
+    hwcrun.write_index(out, known=known_runs(out))
 
 
 def crank_check(rec: TapeFile) -> float | None:
