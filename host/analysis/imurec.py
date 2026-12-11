@@ -338,6 +338,7 @@ def main() -> None:
         return
     if not os.environ.get("SP2_STATE_DIR"):
         raise SystemExit("imurec: run with the hub's state, SP2_STATE_DIR=~/sp2-state (real): its store and tapes")
+    from host.cal import geomstore as GS  # lazy: defers numba/cv2
     from host.client.api import Client  # lazy: defers aiohttp
     from host.client.cli import hub_url  # lazy: defers aiohttp
 
@@ -354,6 +355,7 @@ def main() -> None:
         "holds": rows,
         "motions": todo,
         "wide": a.wide,
+        **({} if a.no_camera or a.hops else {"target": GS.target_json(GS.tracked())}),  # (the board the stills see: the store may not name it, #501)
         "range": RANGE,
         "rate": STREAM_HZ,
         "id": ok,

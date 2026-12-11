@@ -73,8 +73,38 @@ def tape_motion(ik, path: Path) -> D.Motion:
     return D.motion(t, poses_of(ik, q))
 
 
-def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, values=None) -> tuple:
-    """Per hold with a still: (R encoders, IMU mean f, R camera or None, the hold's span in link s)."""
+def board_of(hdr: dict, rig: dict, holds: list[dict]):
+    """(VisionBoard, its values) for the record's stills: the store's, or, when the header names another board (`target`: the one camd
+    tracked, #501: the store may not say), that board on the store's camera with its place seeded from the home stills (CAD's FK of the
+    encoders), as host/cal/geomfit.py seed_new_board does. A store with no board model: (None, None)."""
+    from host.cal import geomstore as GS  # lazy: numba
+    from host.cal.boardstore import same_board  # lazy: cv2
+    from kin.crank import CrankIK  # lazy: numba
+    from vision.target import Target  # lazy: cv2
+
+    target = Target(**hdr["target"]) if hdr.get("target") else None
+    try:
+        vb, p = GS.board(hdr["store"], rig, target)
+    except Exception:  # noqa: BLE001 no board model stored: the holds' camera tilts are left out
+        return None, None
+    if target is not None and not same_board(target, GS.target_of(hdr["store"])):
+        home = [h for h in holds if h.get("home") and h.get("ids")][:8]
+        if not home:
+            raise ValueError("imuana: the record's board is not the store's and it has no home still to place it from")
+        ik0 = CrankIK(rig)
+        p["place"], _ = GS.seed_place(
+            vb,
+            p,
+            [ik0.forward(np.asarray(h["q"], float)) for h in home],
+            [(np.asarray(h["ids"], int), np.asarray(h["px"], float).reshape(-1, 2)) for h in home],
+        )
+    return vb, p
+
+
+def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, values=None, errors: list | None = None) -> tuple:
+    """Per hold with a still: (R encoders, IMU mean f, R camera or None, the hold's span in link s). A still the camera cannot place is
+    None, and what it raised is kept in `errors` (every one failing says the board model, not the stills: #501's 12-05 record, whose store
+    named no target, failed 40 of 40 on an index error that was swallowed)."""
     from host.sense.board import BoardObs  # lazy: cv2
 
     Re, fm, Rc, spans = [], [], [], []
@@ -93,8 +123,10 @@ def hold_data(ik, d: Path, imu: dict, tmap: np.ndarray, tau: float, vb=None, val
         if vb is not None and r.get("ids"):
             try:
                 cam = D.rotations(vb.estimate(BoardObs(np.asarray(r["ids"]), np.asarray(r["px"], float)), values)[0][None])[0]
-            except Exception:  # noqa: BLE001 a still the camera cannot place: no camera tilt for it
+            except Exception as e:  # noqa: BLE001 a still the camera cannot place: no camera tilt for it, and why
                 cam = None
+                if errors is not None:
+                    errors.append(f"{type(e).__name__}: {e}")
         Rc.append(cam)
     return np.array(Re).reshape(-1, 3, 3), np.array(fm).reshape(-1, 3), Rc, spans
 
@@ -114,6 +146,14 @@ def camera_tilts(st: D.StaticFit, A: np.ndarray, R_cam: list, f_h: np.ndarray) -
     return out
 
 
+def camera_summary(hdr: dict, R_cam: list, errors: list[str]) -> dict:
+    """What the camera did with the holds' stills: placed, failed, the first reason; every one failing is said on stderr (#501)."""
+    seen = sum(c is not None for c in R_cam)
+    if errors and not seen:
+        print(f"imuana: the camera placed none of {len(errors)} stills ({errors[0]}): the board model is not the record's board", file=sys.stderr)
+    return {"placed": seen, "failed": len(errors), "first_error": errors[0] if errors else None, "board": "named" if hdr.get("target") else "store's"}
+
+
 def analyse(d: Path) -> dict:
     from host.cal import geomstore as GS  # lazy: numba
 
@@ -127,12 +167,12 @@ def analyse(d: Path) -> dict:
     mount = IM.plate_frame(rig=rig)
     A_cad = IM.candidates(mount)[IM.FRAME]  # (the bench's frame, 12-04: the gyro fit's prior)
     g0 = D.fit_gyro(ms, t, imu["w"], A_cad)  # (the joint fit's τ: the holds' IMU means are taken that late)
-    try:
-        vb, values = GS.board(hdr["store"], rig)
-    except Exception:  # noqa: BLE001 no board model stored: the holds' camera tilts are left out
-        vb = values = None
-    R_h, f_h, R_cam, spans = hold_data(ik, d, imu, t, g0.tau, vb, values)
+    rows = [r for r in map(json.loads, (d / "holds.jsonl").read_text().splitlines()) if "q" in r]
+    vb, values = board_of(hdr, rig, rows)
+    cam_errors: list[str] = []
+    R_h, f_h, R_cam, spans = hold_data(ik, d, imu, t, g0.tau, vb, values, cam_errors)
     doc = RP.summary(ms, t, imu["w"], imu["f"], R_h, f_h, mount.r, A_cad, spans, cfg.gyro_bw_hz)
+    doc["camera"] = camera_summary(hdr, R_cam, cam_errors)
     fits = doc.pop("_fits", None)
     if fits is not None:
         cam = camera_tilts(fits["static"], fits["gyro"].A, R_cam, f_h)
