@@ -1,5 +1,6 @@
 """The link's records as typed events (host/shadow/events.py): the golden frames (tests/fixtures/wire_frames.json) decode to
-their events; a frame cut across two records decodes once; HEALTH and the ESP tunnel (AUX, AUXLINE) are not events."""
+their events; a frame cut across two records decodes once; HEALTH, the ESP tunnel (AUX, AUXLINE) and the fan (FAN, FANSTATE) are not
+events; the motor supply (MPWR, MPWRSTATE) is."""
 
 import json
 from pathlib import Path
@@ -11,9 +12,18 @@ from host.shadow import events as ev
 from host.link.linklog import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
-KIND = {"target": ev.Target, "power": ev.Power, "config": ev.Config, "origin": ev.Origin, "reply": ev.Reply, "status": ev.Status}
-UPWARD = {"reply", "status", "health", "auxline"}
-NOT_EVENTS = {"health", "aux", "auxline"}  # HEALTH and the ESP tunnel (host/shadow/events.py event)
+KIND = {
+    "target": ev.Target,
+    "power": ev.Power,
+    "config": ev.Config,
+    "origin": ev.Origin,
+    "reply": ev.Reply,
+    "status": ev.Status,
+    "mpwr": ev.Supply,
+    "mpwrstate": ev.SupplyState,
+}
+UPWARD = {"reply", "status", "health", "auxline", "fanstate", "mpwrstate"}
+NOT_EVENTS = {"health", "aux", "auxline", "fan", "fanstate"}  # HEALTH, the ESP tunnel and the fan (host/shadow/events.py event)
 EVENTFUL = [f for f in FRAMES if f["fields"]["type"] not in NOT_EVENTS]
 
 
@@ -25,16 +35,24 @@ def test_golden_frames_decode_to_typed_events():
     got = ev.Events().feed(records(FRAMES))
     assert [type(e) for e in got] == [KIND[f["fields"]["type"]] for f in EVENTFUL]
     for e, f in zip(got, EVENTFUL, strict=True):
-        fields = f["fields"]
-        if isinstance(e, ev.Target):
-            assert np.allclose(e.q, fields["q"])
-        elif isinstance(e, ev.Power):
-            assert e.action == fields["action"]
-        elif isinstance(e, ev.Reply):
-            assert e.ok == fields["ok"]
-        elif isinstance(e, ev.Status):
-            assert e.state == fields["state"] and e.stamp.shape == (6,) and e.q.shape == (6,)
+        _carries(e, f["fields"])
     assert isinstance(got[0], ev.Target) and got[0].t_rx == 1.0  # the record's link time
+
+
+def _carries(e, fields: dict) -> None:
+    """The event carries the golden frame's fields (the values the wire decoded to)."""
+    if isinstance(e, ev.Target):
+        assert np.allclose(e.q, fields["q"])
+    elif isinstance(e, ev.Power):
+        assert e.action == fields["action"]
+    elif isinstance(e, ev.Reply):
+        assert e.ok == fields["ok"]
+    elif isinstance(e, ev.Status):
+        assert e.state == fields["state"] and e.stamp.shape == (6,) and e.q.shape == (6,)
+    elif isinstance(e, ev.Supply):
+        assert e.level == fields["level"]
+    elif isinstance(e, ev.SupplyState):
+        assert (e.on, e.ms, e.dwell_ms) == (fields["on"], fields["ms"], fields["dwell_ms"])
 
 
 def test_a_frame_cut_across_two_records_decodes_once():

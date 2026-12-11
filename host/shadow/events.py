@@ -1,6 +1,8 @@
 """The link's records as typed events: what the shadow's engine replays, from a raw log (host/link/linklog.py read_raw). One wire.Decoder a direction, as
-linklog.replay: a frame cut across two records is decoded once, whole. HEALTH and the ESP tunnel's frames (AUX, AUXLINE) are not events here. Times are the
-link clock's (the record's stamp: when the bytes were written or read)."""
+linklog.replay: a frame cut across two records is decoded once, whole. Not events here: HEALTH (a diagnostic sample), the ESP tunnel's frames
+(AUX, AUXLINE: the ESP's lines, not the machine's) and the fan (FAN, FANSTATE: the simulated machine has no fan, and the fan moves no drive or
+crank). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
+bytes were written or read)."""
 
 from __future__ import annotations
 
@@ -50,6 +52,22 @@ class Config:  # down: the configuration, by its CRC
 
 
 @dataclass(frozen=True)
+class Supply:  # down: the motor supply's switch (level: wire MPWR on, off, or query); answered by a SupplyState
+    t: float
+    seq: int
+    level: int
+
+
+@dataclass(frozen=True)
+class SupplyState:  # up: the motor supply as the G474 has it (on; ms since it last changed; the off-dwell left)
+    t: float
+    seq: int
+    on: bool
+    ms: int
+    dwell_ms: int
+
+
+@dataclass(frozen=True)
 class Status:  # up: the machine's state and each leg's reading (stamp: G474 s of each read)
     t_rx: float
     seq: int
@@ -63,11 +81,11 @@ class Status:  # up: the machine's state and each leg's reading (stamp: G474 s o
     off: float
 
 
-Event = Target | Power | Reply | Origin | Config | Status
+Event = Target | Power | Reply | Origin | Config | Supply | SupplyState | Status
 
 
 def event(t: float, msg) -> Event | None:
-    """One decoded frame as an event; None for what the shadow does not use (HEALTH; AUX and AUXLINE: the ESP's lines, not the machine's)."""
+    """One decoded frame as an event; None for what the shadow does not use (HEALTH; AUX and AUXLINE: the ESP's lines, not the machine's; FAN and FANSTATE)."""
     if isinstance(msg, wire.Target):
         return Target(t, float(msg.tag), np.asarray(msg.q, float))
     if isinstance(msg, wire.StatusMsg):
@@ -81,6 +99,10 @@ def event(t: float, msg) -> Event | None:
         return Origin(t, msg.seq, tuple(msg.turns))
     if isinstance(msg, wire.ConfigCmd):
         return Config(t, msg.seq, msg.crc)
+    if isinstance(msg, wire.MpwrCmd):
+        return Supply(t, msg.seq, msg.level)
+    if isinstance(msg, wire.MpwrState):
+        return SupplyState(t, msg.seq, msg.on, msg.ms, msg.dwell_ms)
     return None
 
 
