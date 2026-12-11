@@ -111,7 +111,8 @@ def hop_motions(n: int, seed: int = 1, pingpong: bool = False, span=HOLD_SPAN, s
             at = np.zeros(6)
         at = (b if k % 2 == 0 else np.zeros(6)) if pingpong else np.clip(at + rng.uniform(-1, 1, 6) * step, -span, span)
         runs[-1].append({**dict(zip(AXIS_NAMES, map(float, at), strict=True)), "move": HOP_MOVE, "dwell": HOP_DWELL})
-    return tuple(("waypoints", {"points": pts}) for pts in runs)
+    home = {**dict.fromkeys(AXIS_NAMES, 0.0), "move": HOP_MOVE, "dwell": 0.0}
+    return tuple(("waypoints", {"points": [*pts, home]}) for pts in runs)  # (a routine ends held where it is, and the next one must start at home)
 
 
 def secs_of(script: str, params: dict) -> float:
