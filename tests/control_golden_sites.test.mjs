@@ -30,6 +30,7 @@ const EXCLUDED = [
   { file: 'proto/cmd.js', needle: 'return verbMsg(rowOf(type, action), values)', why: 'the one builder of a verb row (cmd.run\'s build): every viaVerbMsg row passes through it' },
   { file: 'proto/cmd.js', needle: 'sent = send({ ...msg, ask }, { report: reporter == null }) !== false;', why: 'the send cmd.run hands the built message to: the caller\'s link.send (the rows above), builds nothing itself' },
   { file: 'target.js', needle: 'else send(q);', why: 'the target\'s place: a pose posted to the host\'s HTTP route (question), not the link\'s socket (the table header says so)' },
+  { file: 'power/landing.js', needle: "cmd.run(send, 'calrun', 'zero.apply', { source: 'imu'", why: "the landing card's Let the IMU choose button (bindLock calrun.zero.apply): the same verb as the power.landing row with source imu, the host's refusal words shown in the card's status line; it has no golden row of its own yet (its driver would press the button with a turn doubt shown), so it is listed here, not silently covered" },
   { file: 'calibrate/vision.js', needle: 'URL.createObjectURL(new Blob([text], { type }))', why: 'the download link of a recording: a Blob type for a saved file, nothing goes to the host' },
 ];
 

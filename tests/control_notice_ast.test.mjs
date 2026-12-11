@@ -130,6 +130,7 @@ const ALLOW_TEXT = {
   'power.js': [
     { fn: 'busyOr', lhs: 'node.textContent', rhs: "label", why: 'a control\'s label after its busy end (the word the control keeps): a control label; busyAnnounce is the announcer' },
     { fn: 'paint', lhs: 'landing.btn.textContent', rhs: "live('land') ? 'Yes: it stands as drawn' : 'Confirm landing'", why: 'the landing confirm button\'s label: a control label' },
+    { fn: 'paint', lhs: 'landing.imu.textContent', rhs: "live('imu') ? 'Yes: the IMU\\'s turns' : 'Let the IMU choose'", why: 'the landing IMU button\'s label (Let the IMU choose / Yes: the IMU\'s turns): a control label, as the confirm button beside it' },
   ],
   'power/reboot.js': [
     { fn: 'paint', lhs: 'b.textContent', rhs: "`Reboot L${i}`", why: 'a reboot button\'s label: a control label; its busy is busyAnnounce' },

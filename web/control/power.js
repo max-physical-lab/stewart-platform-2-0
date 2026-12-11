@@ -1,4 +1,4 @@
-// Size: 134 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
+// Size: 137 lines, under the 150 target: powerCard is one card whose commands read the host's power frame (last, why, held, p0, can,
 // wordsOf, legs). The Reboot row (power/reboot.js) and the landing confirmation (power/landing.js) are their own modules; they take the
 // card's sender, gate and two-press arming as parameters. powerView, the pure part, is web/control/power/view.js.
 // Power (first of the controls, every mode; Stop stays in every size): the machine's power as the host reports it (frame host.power:
