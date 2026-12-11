@@ -21,6 +21,7 @@ GH = """#!/bin/sh
 echo "gh $*" >> "$FAKE_CALLS"
 [ "$FAKE_GH_MODE" = offline ] && exit 1
 case "$1 $2" in
+  "repo view") exit 0 ;;
   "issue view") echo OPEN; exit 0 ;;
   "issue create") echo "https://github.com/fake/crash-repo/issues/9"; exit 0 ;;
   "issue comment") exit 0 ;;
