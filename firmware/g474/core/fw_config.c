@@ -64,6 +64,9 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         fw_port p = f->port;
         fw_bus saved[FW_NB];
         uint32_t offs = f->bus_fault_n;
+        bool unpowered = f->unpowered;
+        unsigned fresh = f->fresh_mask;
+        double up_at = f->up_at, up_until = f->up_until;
         memcpy(saved, f->bus, sizeof saved); /* the bus-off history (3 in 10 s) is the controller's, not the wiring's */
         fw_init(f, &c, &p, now);
         for (int k = 0; k < FW_NB; k++) {
@@ -71,6 +74,11 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
             f->bus[k].quiet_until = saved[k].quiet_until;
         }
         f->bus_fault_n = offs;
+        f->unpowered = unpowered; /* what the supply's switch said is the switch's, not the wiring's (fw_supply): the drives it powered are fresh still */
+        f->fresh_mask = f->reboot_mask = fresh;
+        f->up_at = up_at;
+        f->up_until = up_until;
+        for (int i = 0; i < FW_N; i++) f->leg[i].up = (fresh >> i & 1) && now < up_until;
     }
     static const double zero[FW_N];
     fw_set_cal(f, zero, zero); /* the encoders' own zero; their error is the host's (calibration JSON "zero") */

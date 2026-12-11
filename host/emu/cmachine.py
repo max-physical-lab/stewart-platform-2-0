@@ -272,24 +272,22 @@ class CMachine:
                 raise ValueError(m.text)
 
     def motor_power(self, level: int) -> wire.MpwrState:
-        """The motor supply's switch (MPWR) on the emulated G474, the same C core as the real one. An OFF the core takes unpowers the drives (world.motor:
-        silent, not enabled); an ON it accepts (the off-dwell passed) brings them back where they stand. A refusal is a ValueError with the firmware's words."""
+        """The motor supply's switch (MPWR) on the emulated G474, the same C core as the real one. The emulated supply follows the firmware's pin
+        (host/emu/world.py `_emit`, `motor`): an OFF the core takes unpowers the drives (silent, not enabled); an ON it accepts (the off-dwell passed)
+        powers them up as the real ones do, and the firmware boots them again by itself. A refusal is a ValueError with the firmware's words."""
         self._up()
         return self._mpwr(level)
 
     def _mpwr(self, level: int) -> wire.MpwrState:
         seq = self._seq()
-        was = self.app.motor_on()
         self.app.up_bytes()  # (what was there is no answer to this)
         self.app.rx(self.plant.t, wire.encode(wire.MpwrCmd(seq, level)))
-        self.world._emit()
+        self.world._emit()  # (the supply follows the pin there)
         answer = [m for m in self._messages() if isinstance(m, (wire.Reply, wire.MpwrState)) and m.seq == seq]
         if not answer:
             raise ValueError("power motor: the emulated G474 did not answer")
         if isinstance(answer[-1], wire.Reply):
             raise ValueError(answer[-1].text)
-        if self.app.motor_on() != was:
-            self.world.motor(self.app.motor_on())
         return answer[-1]
 
     def motor_supply(self) -> str | None:

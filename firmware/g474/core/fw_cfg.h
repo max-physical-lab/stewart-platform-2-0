@@ -113,6 +113,15 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * half-booted drive). Lower bound used: a drive's power-on to drivable is about one second (host/served/realpowerup.py, the bench); the dwell is three of
  * those. Bench item (docs/hardware/controller-g474.md, the motor supply): scope the 24 V rail's fall and the drives' first answer, then set this */
 #define FW_MPWR_DWELL_S 3.0
+/* the drives' power-up after the switch goes on (fw_run.c fw_supply, fw_boot.c): a SERVO42D powers up enabled, holding where it stands, some time after
+ * it first answers (bench 12-04, 12-11: a leg rebooted early read 0x3A = 0 and booted, one rebooted a moment later read 1), so each drive is asked 0x3A
+ * every FW_UP_POLL until it says enabled: its own word that its power-up is over. One that has not said so FW_MPWR_UP_S after the switch is taken as it
+ * is (silent: the boot's no-reply fault; disabled: booted as it stands). A drive that powered up enabled is disabled (F3 0, judged by its 0x3A
+ * FW_SETTLE after, FW_UP_OFF_TRIES times at most) before anything is written to it. FW_MPWR_UP_S is ASSUMED (three times the ~1 s the bench saw from
+ * power-on to drivable): the console's U lines (fw_log.h) say each drive's measured times */
+#define FW_MPWR_UP_S 3.0
+#define FW_UP_POLL 0.02
+#define FW_UP_OFF_TRIES 3
 /* the power commands */
 #define FW_RELEASE_AFTER 0.01
 #define FW_RECHECK 0.01

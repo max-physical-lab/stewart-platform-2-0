@@ -26,6 +26,12 @@ FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_
 # The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
 # docs/hardware/servo42d/09-protection.md); the model stops a drive at the set time plus this. 0 turns the heartbeat off, no offset.
 DRIVE_SILENCE_OFFSET_S = 0.0026
+# A SERVO42D's power-up, from its supply coming on: it first answers after UP_ANSWER s and is enabled UP_ENABLE s after that (each drive draws its own
+# from these ranges). ASSUMED from the bench of 12-11 (the six came back within ~0.3 s of each other, about a second after the supply; a drive that
+# answered was found enabled a moment later): the firmware's U lines (firmware/g474/core/fw_boot.c up_over) measure both per leg, and these follow them.
+UP_ANSWER = (0.6, 0.9)
+UP_ENABLE = (0.05, 0.3)
+UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 
 
 class World:
@@ -65,6 +71,8 @@ class World:
             self.fw.set_cal(cal.abs_zero, cal.land)
         self.now = 0.0
         self.jitter, self.rng = jitter, np.random.default_rng(seed)
+        self._up, self._supply = np.random.default_rng([UP_SEED, seed]), 0  # the drives' power-up times (motor), and which switching they belong to
+        self._pin = self._pin_now()  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def _emit(self) -> None:
@@ -75,6 +83,13 @@ class World:
             if self.fw.fifo:  # a bounded TX FIFO: its frame leaves it when the last bit is on the wire (the port reports it)
                 arrive = self._on_wire(bus, arrive)
             self.buses[bus].send(t, ident, data, arrive)
+        if (pin := self._pin_now()) != self._pin:  # the gate follows the pin: an MPWR the firmware took, or its reset (the pin's boot level is OFF)
+            self._pin = pin
+            self.motor(bool(pin))
+
+    def _pin_now(self) -> bool | None:
+        pin = getattr(self.fw, "motor_on", None)
+        return None if pin is None else pin()
 
     def _on_wire(self, bus: int, arrive: Callable[[float], None]) -> Callable[[float], None]:
         def done(ta: float) -> None:
@@ -176,15 +191,21 @@ class World:
         return "" if ok else self.fw.err
 
     def motor(self, on: bool) -> None:
-        """The motor supply switched (host/emu/cmachine.py motor_power). Off: every drive is unpowered, not enabled, its reads unanswered (a supply cut, the
-        G474's no-reply path). On: each restarts where its shaft stands (its 0x31 count begins at 0) and answers again."""
-        for leg in range(len(self.p.drives)):
-            if on:
-                self.fault(leg, "restart")
-                self.fault(leg, "mute", False)
-            else:
-                self.fault(leg, "lose_enable")
-                self.fault(leg, "mute", True)
+        """The motor supply switched: the firmware's pin changed (`_emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
+        powers up as a SERVO42D does (bench 12-11): its 0x31 count begins at 0 where the shaft stands, it answers nothing for a start, then answers, and a
+        moment later is enabled where its shaft stands then, each drive at its own time (UP_ANSWER, UP_ENABLE). A supply switched off again meanwhile
+        ends the power-ups under way."""
+        self._supply += 1
+        gen = self._supply
+        for dv in self.p.drives:
+            dv.lose_enable()
+            dv.mute = True
+            if not on:
+                continue
+            dv.restart()
+            answers = self.p.t + self._up.uniform(*UP_ANSWER)
+            dv._at(answers, lambda th, dv=dv: gen == self._supply and setattr(dv, "mute", False))
+            dv._at(answers + self._up.uniform(*UP_ENABLE), lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
 
     def step(self):
         t = self.now = self.p.t

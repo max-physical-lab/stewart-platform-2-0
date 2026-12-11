@@ -34,3 +34,7 @@ int fw_log_status(char *out, size_t n, int bus, const char *state, int tec, int 
 }
 
 int fw_log_error(char *out, size_t n, const char *msg) { return snprintf(out, n, "E %s\n", msg); }
+
+int fw_log_up(char *out, size_t n, int leg, double heard_s, double over_s, int enabled) {
+    return snprintf(out, n, "U %d %ld %ld %d\n", leg, isnan(heard_s) ? -1L : (long)nearbyint(heard_s * 1e3), (long)nearbyint(over_s * 1e3), enabled);
+}

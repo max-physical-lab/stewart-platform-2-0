@@ -180,6 +180,10 @@ bool fw_power(fw_t *f, double now, int action) {
     unsigned tripped = fw_legs_where(f, 0);
     f->now = now;
     f->err[0] = 0;
+    if (f->unpowered && action != FW_POWER_STOP) { /* (a Stop is never refused: with no drive powered it has nothing to brake) */
+        snprintf(f->err, sizeof f->err, "%s: the motor supply is off (switch it on: MPWR)", ACTION[action]);
+        return false;
+    }
     if (action == FW_POWER_ENABLE && enable_from(s)) return power_enable(f, now, s, tripped);
     if (action == FW_POWER_RELEASE && release_from(s)) return power_release(f, now, s);
     if (action == FW_POWER_STOP && stop_from(f, s)) return power_stop(f, s);
@@ -204,6 +208,10 @@ bool fw_reboot(fw_t *f, double now, int leg) {
         snprintf(f->err, sizeof f->err, "reboot: no leg %d", leg);
         return false;
     }
+    if (f->unpowered) {
+        snprintf(f->err, sizeof f->err, "reboot: the motor supply is off (switch it on: MPWR)");
+        return false;
+    }
     if (s != FW_OFF && s != FW_FAULT) {
         snprintf(f->err, sizeof f->err, "reboot: not while %s (off or fault only)", STATE[s]);
         return false;
@@ -213,7 +221,7 @@ bool fw_reboot(fw_t *f, double now, int leg) {
         snprintf(f->err, sizeof f->err, "reboot: leg %d's crank angle is known (qok 1): it is not taken from the landing again", leg);
         return false;
     }
-    if (l->drive != DV_OFF || l->enabled) {
+    if (l->drive != DV_OFF || (l->enabled && !(f->fresh_mask >> leg & 1))) { /* (a fresh drive's 0x3A = 1 is its power-up state: its boot disables it, fw_boot.c) */
         snprintf(f->err, sizeof f->err, "reboot: leg %d is not disabled (drive held or running, 0x3A = %d): Release first", leg, l->enabled ? 1 : 0);
         return false;
     }
