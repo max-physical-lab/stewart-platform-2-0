@@ -85,7 +85,8 @@ def test_a_stop_ends_a_script_in_a_hold_and_a_page_that_leaves_has_it_run_to_its
             await next_msg(a, "frame", timeout=60, mode="script")
             await a.send_str(json.dumps({"type": "stopScript"}))  # the lease holder's
             await frame_where(a, lambda m: m.get("mode") == "script" and m["host"]["script"] is None, 10)  # held, the label kept
-            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None, 10)
+            # (the Stop is applied: a run sent while its token is pending is refused, "send it again once it has stopped" (#502))
+            await until(lambda: isinstance(live.session.host.mode, Hold) and live.started_by is None and not live.stops.pending(), 10)
             await a.send_str(json.dumps(routine_cmd()))
             await frame_where(a, lambda m: m["host"]["script"] is not None, 60)  # running (the label is still the first run's)
             await a.close()  # the leader leaves: the certified run goes on to its end and is held there (held mid-way, the setpoint's
