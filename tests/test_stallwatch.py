@@ -1,10 +1,20 @@
 """host/base/stallwatch.py: a C call that keeps the interpreter is a stall the watch reports, with the process's CPU over it (busy, not
 descheduled) and the holder's frame; a sleeping process is not one."""
 
+import ast
+import os
+import signal
+import subprocess
+import sys
 import threading
 import time
+from pathlib import Path
+
+import pytest
 
 from host.base.stallwatch import StallWatch
+
+ROOT = str(Path(__file__).resolve().parent.parent)
 
 
 def _until(pred, secs: float = 20.0) -> None:
@@ -16,6 +26,12 @@ def _until(pred, secs: float = 20.0) -> None:
 
 def _hold_the_interpreter() -> int:
     return sum(range(30_000_000))  # (a builtin's C loop: no switch until it returns, ~0.2–0.5 s)
+
+
+def _ran(r: dict) -> bool:
+    """A stall the process made itself: most of its span was this process's CPU (a thread of ours held the interpreter). Near 0 the process was
+    not run for the span (the OS, or the machine's load, took the CPU): the watch still reports that gap, its cpu_ms says which kind it is (#510)."""
+    return r["cpu_ms"] >= 0.5 * r["ms"]
 
 
 def test_a_c_call_holding_the_interpreter_is_reported_busy_with_its_frame():
@@ -30,18 +46,57 @@ def test_a_c_call_holding_the_interpreter_is_reported_busy_with_its_frame():
         w.stop()
     assert got, "no stall seen"
     worst = max(got, key=lambda r: r["ms"])
-    assert worst["ms"] >= 100 and worst["cpu_ms"] >= 0.5 * worst["ms"], worst  # (the process ran: one of its threads held it)
+    assert worst["ms"] >= 100 and _ran(worst), worst  # (the process ran: one of its threads held it)
     main = worst["stacks"][threading.main_thread().name]
     assert any("_hold_the_interpreter" in f or "test_a_c_call" in f for f in main), main
 
 
+_CHILD = """
+import sys, time
+sys.path.insert(0, sys.argv[1])
+from host.base.stallwatch import StallWatch
+got = []
+w = StallWatch(lambda **kw: got.append({"ms": kw["ms"], "cpu_ms": kw["cpu_ms"]}))
+w.start()
+print("ready", flush=True)
+time.sleep(0.6)
+w.stop()
+print(repr(got), flush=True)
+"""
+
+
+@pytest.mark.skipif(not hasattr(signal, "SIGSTOP"), reason="a POSIX process can be stopped and continued")
+def test_a_span_the_process_did_not_run_through_has_no_cpu_of_its_own():
+    """The evidence _ran reads (#510): a child the parent stops for 0.2 s did not run through that span, and the watch reports it with cpu_ms
+    0 (a stopped process gains no CPU, whatever the machine's load); its stall is no stall the process made."""
+    child = subprocess.Popen([sys.executable, "-c", _CHILD, str(ROOT)], stdout=subprocess.PIPE, text=True)
+    pipe = child.stdout
+    assert pipe is not None
+    try:
+        assert pipe.readline().strip() == "ready"
+        os.kill(child.pid, signal.SIGSTOP)
+        time.sleep(0.2)
+        os.kill(child.pid, signal.SIGCONT)
+        out = pipe.read()
+    finally:
+        if child.poll() is None:
+            child.kill()
+        child.wait()
+    got = ast.literal_eval(out.strip().splitlines()[-1])
+    stalls = [r for r in got if r["ms"] >= 150]
+    assert stalls and all(not _ran(r) and r["cpu_ms"] < 0.5 for r in stalls), got
+
+
 def test_an_idle_process_is_no_stall():
+    """An idle process makes no stall of its own. A late wake with no CPU of this process in its span is a gap the process did not run through
+    (#510: 180-200 ms, cpu_ms 0, on a loaded felix; the cause outside the process is not isolated). The threshold stays STALL_S: a stall this
+    code made, with its CPU in the span, fails here."""
     got: list[dict] = []
     w = StallWatch(lambda **kw: got.append(kw))
     w.start()
     time.sleep(0.3)
     w.stop()
-    assert got == [] and w.n == 0
+    assert [r for r in got if _ran(r)] == [], got
 
 
 def test_a_long_collection_is_a_stall_and_the_event_says_its_time_was_the_collector():
