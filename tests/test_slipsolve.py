@@ -95,3 +95,12 @@ def test_three_legs_are_named_after_probes(setup):
     v, _ = find(ik, cal, (0, 2, 4), [20.0, -25.0, 15.0])
     assert v.best is not None and v.status == "slip" and v.best.legs == (0, 2, 4)
     assert np.allclose(np.degrees(v.best.delta), [20.0, -25.0, 15.0], atol=1.0)
+
+
+def test_the_one_survivor_is_probed_for_its_second_pose(setup):
+    ik, cal = setup
+    obs = [slipped(ik, cal, (2,), [20.0], HOME)]
+    v = S.solve(ik, cal, obs, plausible=None)
+    one = v.survivors[:1]
+    move, sep = S.plan_probe(ik, cal, obs[0].q, one)
+    assert sep > 0 and np.abs(move).max() > 0

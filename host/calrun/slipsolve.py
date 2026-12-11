@@ -214,6 +214,7 @@ def plan_probe(
     rng = np.random.default_rng(seed)
     q = np.asarray(q, float)
     home = q if home is None else np.asarray(home, float)
+    rivals = survivors if len(survivors) > 1 else (*survivors, Hyp((), (), math.inf))  # (the one left is asked against the reads as they are: its second pose)
     best = (np.zeros(6), 0.0)
     for _ in range(tries):
         move = home + np.radians(rng.uniform(-max_deg, max_deg, 6)) - q
@@ -223,7 +224,7 @@ def plan_probe(
             continue
         if allowed is not None and not all(allowed(h.corrected(q + move)) for h in survivors):
             continue
-        s = separation(ik, cal, q + move, survivors)
+        s = separation(ik, cal, q + move, rivals)
         if s > best[1]:
             best = (move, s)
     return best
