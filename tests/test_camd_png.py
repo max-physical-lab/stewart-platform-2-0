@@ -53,6 +53,7 @@ def test_each_saved_image_is_the_frame_the_detector_saw_bit_for_bit(tmp_path):
             ok, enc = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 1])
             assert ok and written == enc.tobytes()  # the same bytes the inline imwrite wrote
             back = cv2.imread(str(out / row["img"]), cv2.IMREAD_UNCHANGED)
+            assert back is not None
             assert np.array_equal(back, img)
             ids, px = detect(t, back, d.det)  # detecting the recorded frame again reproduces the logged detection
             assert ids.tolist() == row["ids"] and np.round(px, 3).tolist() == row["px"]
