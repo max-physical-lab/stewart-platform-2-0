@@ -8,7 +8,12 @@ and on 12-05 its C thread spun in that walk (_PyFrame_SafeGetCode, its dump cut 
 hub stopped answering and took SIGKILL to stop (#372). The stacks taken when the watch gets back in (under the interpreter) are the record.
 
 Each stall also carries `gc_ms`, `gc_gens`: the cyclic collector's time inside its span, and the generations it ran (gc.callbacks times every
-collection: the dumps show a different thread each time, which a collection run by whichever thread allocated would; #344)."""
+collection: the dumps show a different thread each time, which a collection run by whichever thread allocated would; #344).
+
+A generation-2 collection of GC_DIAG_S or more is diagnosed (#496): the stall that holds for it carries `gc2` — the collection's duration(s), the
+collector's counts (gc.get_count) and a census of the tracked objects (census(): counts per type, the largest containers and what they hold),
+so the next stall names the container that makes the collection slow. The census runs only for such a collection, once, in the watch's thread
+after the stall is over; the collector's callback does one comparison per collection and nothing else."""
 
 from __future__ import annotations
 
@@ -20,8 +25,14 @@ import threading
 import time
 from collections.abc import Callable
 
+from host.base.rate import HOST_HZ
+
 PERIOD = 0.005  # s between wakes
 STALL_S = 0.04  # s late that is a stall: over half of the G474's USB_FAULT silence budget less the worst loop gap (host/link/linkio.py REAL_WRITE_TIMEOUT 0.08)
+GC_TICKS = 32  # host ticks: a generation-2 collection this long holds the loop as long as a stall does (32 / 800 Hz = STALL_S)
+GC_DIAG_S = GC_TICKS / HOST_HZ  # s: a generation-2 collection at least this long is diagnosed (gc2)
+TOP = 8  # the census names this many of the commonest types and the largest containers
+SIZED = (list, dict, set, tuple, collections.deque)  # the containers whose length is their size (exact types: a subclass may not be sized so)
 FRAMES = 4  # innermost frames kept per thread
 
 
@@ -40,13 +51,47 @@ def stacks(skip: int) -> dict:
     return out
 
 
+def census(top: int = TOP) -> dict:
+    """What the process holds now, from the tracked objects (gc.get_objects(): the frozen heap is not among them, so this is the session's
+    own): the count per type, the `top` largest containers (len; the type of their first item) and the collector's counts. Read under the
+    interpreter; the object list is dropped on return."""
+    objs = gc.get_objects()
+    try:
+        by_type = collections.Counter(map(type, objs))  # (in C: a generator expression per object cost as much again)
+        # the top containers by hand: heapq.nlargest(key=len) makes a tuple per container, and tuples are the collector's own
+        # (a census of a few hundred thousand containers then ran collections of its own: 0.8 s at 300 k, against ~0.1 s here)
+        lens: list[int] = []
+        held: list = []
+        for o in objs:
+            if type(o) in SIZED:
+                n = len(o)
+                if len(lens) < top or n > lens[-1]:
+                    i = len(lens)
+                    while i and lens[i - 1] < n:
+                        i -= 1
+                    lens.insert(i, n)
+                    held.insert(i, o)
+                    del lens[top:], held[top:]
+        rows = []
+        for o in held:
+            first = next(iter(o), None) if len(o) else None
+            rows.append({"type": type(o).__name__, "len": len(o), "first": type(first).__name__ if len(o) else None})
+        types = [(t.__name__, n) for t, n in by_type.most_common(top)]
+        return {"tracked": len(objs), "types": types, "largest": rows, "gc_count": list(gc.get_count())}
+    finally:
+        del objs
+
+
 class GcTimes:
-    """Every cyclic collection's (start, end, generation) on time.perf_counter, the last KEEP; `install()`, `remove()`."""
+    """Every cyclic collection's (start, end, generation) on time.perf_counter, the last KEEP; `install()`, `remove()`. A generation-2
+    collection of GC_DIAG_S or more is also kept in `long` (start, end, not yet diagnosed), for `diagnose()`."""
 
     KEEP = 512
+    KEEP_LONG = 64
 
     def __init__(self) -> None:
         self.done: collections.deque = collections.deque(maxlen=self.KEEP)
+        self.long: collections.deque = collections.deque(maxlen=self.KEEP_LONG)
         self._t0: float | None = None  # a collection's start while it runs
         self._gen = None
         self.n, self.max_ms = 0, 0.0
@@ -57,7 +102,26 @@ class GcTimes:
         elif self._t0 is not None:
             t1 = time.perf_counter()
             self.done.append((self._t0, t1, self._gen))
+            if self._gen == 2 and t1 - self._t0 >= GC_DIAG_S:
+                self.long.append([self._t0, t1, True])  # (its start names the event: diagnose() reports it once)
             self.n, self.max_ms, self._t0 = self.n + 1, max(self.max_ms, (t1 - self._t0) * 1e3), None
+
+    def running_gen2(self) -> bool:
+        """A generation-2 collection has started and its stop callback has not finished recording it. The callback runs Python code, a
+        switch point: the watch thread gets the interpreter inside it most of the time, so a stall that overlaps one waits a period for
+        the record (StallWatch._run)."""
+        return self._t0 is not None and self._gen == 2
+
+    def diagnose(self, a: float, b: float) -> list[float] | None:
+        """The durations (ms) of the long generation-2 collections inside [a, b] that no stall has reported yet, marked reported; None when
+        there are none (the idle case, and every stall after the first of its collection)."""
+        ms = []
+        for rec in list(self.long):
+            t0, t1, fresh = rec
+            if fresh and t0 < b and t1 > a:
+                rec[2] = False
+                ms.append(round((t1 - t0) * 1e3, 1))
+        return ms or None
 
     def install(self) -> None:
         if self not in gc.callbacks:
@@ -111,6 +175,14 @@ class StallWatch:
             if late >= self.stall_s:
                 self.n, self.max_ms = self.n + 1, max(self.max_ms, late * 1e3)
                 gc_ms, gc_gens = self.gc.within(last, now)
+                fields = {}
+                try:  # (#496: the census of what a long generation-2 collection held, once per collection)
+                    if self.gc.running_gen2():
+                        self._stop.wait(self.period)  # (the collector's stop callback records it once this thread lets go)
+                    if (gc2_ms := self.gc.diagnose(last, now)) is not None:
+                        fields["gc2"] = {"ms": gc2_ms, **census()}
+                except Exception:  # noqa: BLE001 a census that fails is not a reason to lose the stall
+                    pass
                 try:
                     self.report(
                         ms=round(late * 1e3, 1),
@@ -119,6 +191,7 @@ class StallWatch:
                         gc_ms=gc_ms,
                         gc_gens=gc_gens,
                         stacks=stacks(me),
+                        **fields,
                     )
                 except Exception:  # noqa: BLE001 a watch never takes the hub down; its counts still say what it saw
                     pass
