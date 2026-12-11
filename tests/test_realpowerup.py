@@ -38,7 +38,7 @@ def _s(waiting: Waiting | None, reprobe, st: Status | None = None, keeper: bool 
     s = session_stub(
         waiting=waiting,
         reprobe=reprobe,
-        machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action)),
+        machine=SimpleNamespace(status=lambda: st, lost=None, power=lambda action, leg=None: sent.append(action), health=lambda: []),
         host=host,
         keeper=object() if keeper else None,
         turns=realturn.Turns(),

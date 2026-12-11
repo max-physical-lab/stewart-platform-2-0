@@ -34,6 +34,9 @@ class FakeG474:
             self.st, self.refused_at = Status(self.st.t, self.st.q, state="fault", drives=("off",) * 4 + ("on", "off"), fault=STILL), None
         return self.st
 
+    def health(self) -> list:  # (no HEALTH has come: the G474 names no leg ambiguous, host/served/realturn.py named_legs)
+        return []
+
     def power(self, action, leg=None):
         self.sent.append((action, leg))
         if action == "release":
