@@ -113,13 +113,19 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * half-booted drive). Lower bound used: a drive's power-on to drivable is about one second (host/served/realpowerup.py, the bench); the dwell is three of
  * those. Bench item (docs/hardware/controller-g474.md, the motor supply): scope the 24 V rail's fall and the drives' first answer, then set this */
 #define FW_MPWR_DWELL_S 3.0
-/* the drives' power-up after the switch goes on (fw_run.c fw_supply, fw_boot.c): a SERVO42D powers up enabled, holding where it stands, some time after
- * it first answers (bench 12-04, 12-11: a leg rebooted early read 0x3A = 0 and booted, one rebooted a moment later read 1), so each drive is asked 0x3A
- * every FW_UP_POLL until it says enabled: its own word that its power-up is over. One that has not said so FW_MPWR_UP_S after the switch is taken as it
- * is (silent: the boot's no-reply fault; disabled: booted as it stands). A drive that powered up enabled is disabled (F3 0, judged by its 0x3A
- * FW_SETTLE after, FW_UP_OFF_TRIES times at most) before anything is written to it. FW_MPWR_UP_S is ASSUMED (three times the ~1 s the bench saw from
- * power-on to drivable): the console's U lines (fw_log.h) say each drive's measured times */
+/* the drives' power-up after the switch goes on (fw_run.c fw_supply, fw_boot.c). Measured on the bench 2026-12-11 (four power-ups of the six SERVO42Ds, the
+ * 800 Hz STATUS and the console's U lines; docs/hardware/controller-g474.md, the motor supply): a drive acknowledges frames from 0.79-0.81 s after the
+ * switch, answers 0x3A = 0 from then, says 0x3A = 1 from 1.03 s (first read so 1.032-1.037 s), and ends its power-up 2.475-2.493 s after the switch
+ * (16 readings), 1.44-1.46 s after it first said enabled. Until that end its 0x31 is its raw single-turn angle and a 0x92 is not taken; at the end it
+ * loads its power-up state, whatever was written to it before: its count 0 where the shaft stands, and enabled (an F3 0 it had taken and answered 0 for
+ * is undone: asked later, it said 0x3A = 1). So a drive's saying enabled is not the end of its power-up, and nothing may be written to it before that end.
+ * Each fresh drive is asked 0x3A every FW_UP_POLL and nothing else; its wait ends FW_UP_READY after it first said enabled (the measured 1.46 s and a
+ * margin: the end itself cannot be read on the bus when the raw angle is near 0). One that has not said enabled FW_MPWR_UP_S after the switch (or after
+ * its reboot, for a drive that came up later) is taken as it is (silent: the boot's no-reply fault; disabled: booted as it stands). A drive found enabled
+ * at the end of its wait is disabled (F3 0, judged by its 0x3A FW_SETTLE after, FW_UP_OFF_TRIES times at most) before anything else is written to it.
+ * The console's U lines (fw_log.h) say each drive's times at every power-up */
 #define FW_MPWR_UP_S 3.0
+#define FW_UP_READY 2.0
 #define FW_UP_POLL 0.02
 #define FW_UP_OFF_TRIES 3
 /* the power commands */

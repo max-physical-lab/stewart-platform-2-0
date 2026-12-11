@@ -18,6 +18,7 @@ import pytest
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
 from host.link import wire
+from host.link.fwcfg import const
 from host.machine import mpwr
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
@@ -26,7 +27,8 @@ from host.session import machsel
 from tests.emufix import SCALE
 from tests.realws import enable_at_rest
 
-UP_MAX = emu_world.UP_ANSWER[1] + emu_world.UP_ENABLE[1]  # s: the last drive's power-up is over (the emulated drives' own times)
+UP_READY = const("UP_READY")  # s the G474 writes nothing to a drive after it first said enabled (fw_cfg.h FW_UP_READY: its power-up runs on)
+UP_MAX = emu_world.UP_ENABLE[1] + UP_READY + 0.25  # s after the switch-on by which every leg has booted (the last drive's saying enabled, the wait, the boot)
 
 
 def _run(m: CMachine, seconds: float, each=None) -> None:
@@ -44,6 +46,15 @@ def _frames(m: CMachine, since: int) -> dict[int, dict[int, int]]:
         out.setdefault(ident, {}).setdefault(code, 0)
         out[ident][code] += 1
     return out
+
+
+def _waited_out(m: CMachine, since: int) -> bool:
+    """Every drive's power-up is over (each in its power-up state: enabled, its count 0 where it stands) and the G474, still booting, has asked each
+    0x3A and nothing else: nothing was written to a drive that its power-up's end would have undone."""
+    early = _frames(m, since)
+    asked_only = bool(early) and all(set(sent) == {0x3A} for sent in early.values())
+    in_power_up_state = all(dv.enabled and not dv.powering for dv in m.world.p.drives)
+    return asked_only and in_power_up_state and m.status().state == "booting" and m.qok == 0
 
 
 @pytest.fixture(scope="module")
@@ -74,7 +85,9 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
             if i not in enabled_at and dv.enabled:
                 enabled_at[i] = m.plant.t - t_on
 
-    _run(m, UP_MAX + 0.6, watch)
+    _run(m, emu_world.UP_READY[1] + 0.05, watch)
+    assert _waited_out(m, n), (m.status(), _frames(m, n))
+    _run(m, UP_MAX - emu_world.UP_READY[1] + 0.3, watch)
     st = m.status()
     assert st.state == "off" and st.fault is None and m.qok == 0b111111 and all(d == "off" for d in st.drives)
     assert set(states) == {"booting", "off"}  # one boot: no fault on the way, whatever order the drives came up in
@@ -84,6 +97,15 @@ def test_off_asks_no_drive_anything_and_on_boots_every_leg_with_no_host_command(
         assert sent.get(0xF3) == 1 and sent.get(0x92) == 1, (ident, sent)  # disabled once, its origin taken once
         assert 0xF5 not in sent and 0xF7 not in sent, (ident, sent)  # never moved, never held
     assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2)  # the angles are the cranks' (the whole turn nearest the one each had)
+
+
+def test_the_origins_of_a_power_up_stand_and_the_machine_enables(machine):
+    """The bench of 12-11: a drive booted before its power-up ended lost its origin 1.4 s later (its count went from its raw angle to 0 under it)."""
+    m = machine
+    _run(m, 3.0)
+    st = m.status()
+    assert st.state == "off" and st.fault is None and m.qok == 0b111111  # no drive's count moved under its origin
+    assert np.abs(np.array(st.q) - m.truth()).max() < np.radians(0.2)
     m.power("enable")
     _run(m, 1.0)
     assert m.status().state == "on"
@@ -115,7 +137,7 @@ def test_an_off_in_the_middle_of_the_power_up_ends_it(machine):
     _run(m, emu_world.UP_ANSWER[0] / 2)  # (no drive answers yet)
     m.motor_power(wire.MPWR_OFF)
     n = len(m.world.sent)
-    _run(m, UP_MAX + 1.0)
+    _run(m, emu_world.UP_READY[1] + 0.3)  # (past every time of the power-ups that were under way; inside the off-dwell)
     assert len(m.world.sent) == n and m.status().state == "fault"  # the G474 asks nothing more
     assert all(dv.mute and not dv.enabled for dv in m.world.p.drives)  # and no drive finished a power-up whose supply was cut
     with pytest.raises(ValueError, match="refused"):

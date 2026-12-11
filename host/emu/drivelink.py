@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import math
 
-from hw.drive import SERVICE
 
 from .record import Record
 
@@ -31,8 +30,8 @@ class DriveLink:
     def __init__(self, leg: int, log: Record, drive):
         object.__setattr__(self, "_d", drive)
         self.leg, self.log, self.mute, self.frozen_f5 = leg, log, False, False
+        self.powering = False  # between its supply coming on and its power-up's end (power_up, powered)
         self.count_off = 0.0  # rad: the 0x31 read's offset from the shaft that a 0x92 does not take away (turn: the firmware's whole-turn error)
-        self.restart_off = 0.0  # rad: the one a restart left (its count began at 0 away from the drive model's zero), gone at the next 0x92
 
     def __getattr__(self, name):  # (only what this class does not have)
         if name == "_d":  # (unpickling: asked before the state is back)
@@ -43,13 +42,15 @@ class DriveLink:
         self.__dict__.update(d)
 
     def __setattr__(self, name, value) -> None:
-        if name in ("leg", "log", "mute", "frozen_f5", "count_off", "restart_off") or name.startswith("_"):
+        if name in ("leg", "log", "mute", "frozen_f5", "count_off", "powering") or name.startswith("_"):
             object.__setattr__(self, name, value)
         else:
             setattr(self._d, name, value)
 
     def read_pos(self) -> float:
-        return qz(self._d.read_pos() + self.count_off + self.restart_off)
+        if self.powering:  # (its raw single-turn angle, whatever 0x92 it was sent: bench 12-11)
+            return qz(self._d.read_abs())
+        return qz(self._d.read_pos() + self.count_off)
 
     def read_abs(self) -> float:
         return (math.floor(self._d.read_abs() * Q + 0.5) % 16384) / Q
@@ -70,11 +71,6 @@ class DriveLink:
     def zero(self, t):
         self.log.append((t, self.leg, "zero"))
         self._d.zero(t)
-        self._d._send(t, SERVICE, self._zeroed)  # (served right behind it: the count is zero where the drive took the 0x92)
-
-    def _zeroed(self, th: float) -> None:
-        if not self._d.tripped:  # (a tripped drive does not take a 0x92: hw/drive.py zero)
-            self.restart_off = 0.0
 
     def clear(self, t):
         self.log.append((t, self.leg, "clear"))
@@ -105,9 +101,20 @@ class DriveLink:
     def lose_enable(self) -> None:
         self._d.enabled = False
 
+    def power_up(self) -> None:
+        """Its supply came on: until its power-up ends (`powered`) its 0x31 reads its raw single-turn angle and a 0x92 changes nothing it reads."""
+        self.powering = True
+
+    def powered(self, th: float) -> None:
+        """Its power-up ends (bench 2026-12-11: 2.48 s after the supply, 1.45 s after it first said enabled): its power-up state is loaded over
+        whatever it was sent meanwhile: its count 0 where the shaft stands, and enabled, holding there (an F3 0 it took before is undone)."""
+        self.powering = False
+        self.restart()
+        self._d.found_enabled(th)
+
     def restart(self) -> None:
         """The drive restarted where its shaft stands: its 0x31 reads 0 there (bench 2026-11-28: a supply cut). The shaft does not move."""
-        self.restart_off = -self._d.read_pos()
+        self._d.zero_at, self._d.delta = self._d.theta, 0.0  # (the drive model's own zero, hw/drive.py read_pos: its next 0x92 moves it as any other)
 
     def turn(self, k: int) -> None:
         """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (gear 16). The shaft does not move."""

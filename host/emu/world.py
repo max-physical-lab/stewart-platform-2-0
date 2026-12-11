@@ -26,11 +26,13 @@ FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_
 # The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
 # docs/hardware/servo42d/09-protection.md); the model stops a drive at the set time plus this. 0 turns the heartbeat off, no offset.
 DRIVE_SILENCE_OFFSET_S = 0.0026
-# A SERVO42D's power-up, from its supply coming on: it first answers after UP_ANSWER s and is enabled UP_ENABLE s after that (each drive draws its own
-# from these ranges). ASSUMED from the bench of 12-11 (the six came back within ~0.3 s of each other, about a second after the supply; a drive that
-# answered was found enabled a moment later): the firmware's U lines (firmware/g474/core/fw_boot.c up_over) measure both per leg, and these follow them.
-UP_ANSWER = (0.6, 0.9)
-UP_ENABLE = (0.05, 0.3)
+# A SERVO42D's power-up, s from its supply coming on (each drive draws its own from these ranges). Measured on the bench 2026-12-11 (four power-ups of
+# the six drives through the G474's switch: the 800 Hz STATUS and the console's U lines, docs/hardware/controller-g474.md, the motor supply): it
+# acknowledges and answers from UP_ANSWER (0x3A = 0), says enabled from UP_ENABLE, and its power-up ends at UP_READY. Until that end its 0x31 is its raw
+# single-turn angle and a 0x92 is not taken; at the end it loads its power-up state over whatever it was sent: its count 0 where the shaft stands, enabled.
+UP_ANSWER = (0.79, 0.81)
+UP_ENABLE = (1.015, 1.035)
+UP_READY = (2.475, 2.4925)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 
 
@@ -192,9 +194,9 @@ class World:
 
     def motor(self, on: bool) -> None:
         """The motor supply switched: the firmware's pin changed (`_emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
-        powers up as a SERVO42D does (bench 12-11): its 0x31 count begins at 0 where the shaft stands, it answers nothing for a start, then answers, and a
-        moment later is enabled where its shaft stands then, each drive at its own time (UP_ANSWER, UP_ENABLE). A supply switched off again meanwhile
-        ends the power-ups under way."""
+        powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_READY: the bench of 12-11), each drive at its own times: silent, then answering, then
+        saying enabled, and at its power-up's end in its power-up state (DriveLink.power_up, powered) whatever it was sent before. A supply switched
+        off again meanwhile ends the power-ups under way."""
         self._supply += 1
         gen = self._supply
         for dv in self.p.drives:
@@ -202,10 +204,11 @@ class World:
             dv.mute = True
             if not on:
                 continue
-            dv.restart()
-            answers = self.p.t + self._up.uniform(*UP_ANSWER)
-            dv._at(answers, lambda th, dv=dv: gen == self._supply and setattr(dv, "mute", False))
-            dv._at(answers + self._up.uniform(*UP_ENABLE), lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
+            dv.power_up()
+            t = self.p.t
+            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and setattr(dv, "mute", False))
+            dv._at(t + self._up.uniform(*UP_ENABLE), lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
+            dv._at(t + self._up.uniform(*UP_READY), lambda th, dv=dv: gen == self._supply and dv.powered(th))
 
     def step(self):
         t = self.now = self.p.t

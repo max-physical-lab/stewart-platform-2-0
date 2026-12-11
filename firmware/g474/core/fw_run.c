@@ -53,6 +53,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->q_ref = l->q_pre = NAN;
         l->heard = -INFINITY;
         l->ping_next = NAN; /* (fw_ping.c schedules it when the leg is first silent) */
+        l->up_heard = l->up_en = NAN; /* no power-up waited for (fw_supply) */
+        l->up_by = -INFINITY;
         l->fz_t = l->fz_c = NAN; /* no follow window yet (fw_reads.c follow_check) */
         l->slot_t = l->send_at = l->rw0 = l->rw1 = l->read_slot = INFINITY;
         l->read_at = l->acq_t = -INFINITY;
@@ -82,7 +84,7 @@ void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
  *   off  every drive is unpowered. Nothing the core holds about a drive stands: no drive is on, enabled or tripped, no boot is done (a drive powers up
  *        with its count at 0), no timed step or control frame is still owed; the angles are taken away and kept as the next origins' references
  *        (fw_q_forget). Until it is on again nothing is asked of a drive or sent to one (fw_slots.c, fw_ping.c), and the machine is in fault saying so.
- *   on   every drive is powering up: the boot again, each leg by itself (fw_boot.c: wait for its drive's power-up, disable it, boot it). The state is
+ *   on   every drive is powering up: the boot again, each leg by itself (fw_boot.c: wait until its drive's power-up is over, disable it, boot it). The state is
  *        booting from now, so no power command is taken meanwhile (fw_power.c), and it ends off with every qok, or in fault naming the leg and why. */
 void fw_supply(fw_t *f, double now, bool on) {
     f->now = now;
@@ -106,7 +108,8 @@ void fw_supply(fw_t *f, double now, bool on) {
         l->reply_due = -INFINITY;
         l->ping_next = NAN;
         l->up = on && f->cfg.hardened; /* (the unhardened core is the Python model's: its drives are in the state the boot wants) */
-        l->up_heard = NAN;
+        l->up_heard = l->up_en = NAN;
+        l->up_by = now + FW_MPWR_UP_S;
     }
     f->unpowered = !on;
     f->has_fault = false; /* what the drives did before is over with their power */
@@ -120,7 +123,6 @@ void fw_supply(fw_t *f, double now, bool on) {
     f->fresh_mask = FW_ALL_LEGS;
     f->reboot_mask = f->cfg.hardened ? FW_ALL_LEGS : 0; /* each leg's boot is its own: another leg's fault does not end it (fw_slots.c boot_filter) */
     f->up_at = now;
-    f->up_until = now + FW_MPWR_UP_S;
     f->state = FW_BOOTING;
     f->boot_sent = false; /* (fw_run starts it, once the wiring is known) */
 }

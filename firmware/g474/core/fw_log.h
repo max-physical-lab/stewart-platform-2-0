@@ -21,5 +21,5 @@ int fw_log_giveup(char *out, size_t n, int bus, double t, int count);
 int fw_log_status(char *out, size_t n, int bus, const char *state, int tec, int rec, uint32_t rx_missed, uint32_t bus_err,
                   uint32_t arb_lost, uint32_t tx_failed);
 int fw_log_error(char *out, size_t n, const char *msg);
-int fw_log_up(char *out, size_t n, int leg, double heard_s, double over_s, int enabled); /* heard_s NaN: never answered */
+int fw_log_up(char *out, size_t n, int leg, double heard_s, double en_s, double over_s, int enabled); /* "U leg heard en over enabled", ms after the switch-on; heard_s / en_s NaN (-1): never answered / never said enabled */
 #endif

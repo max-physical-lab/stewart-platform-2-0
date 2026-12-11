@@ -74,7 +74,7 @@ static void boot_step(fw_t *f, int i) {
     int s = step_of(f, i);
     uint8_t id = f->addr[i];
     fw_frame fr;
-    if (l->up) { /* its drive is powering up: only asked whether it is enabled yet (its own kind: unanswered is no miss, fw_up_given_up) */
+    if (l->up) { /* its drive is powering up: only asked whether it is enabled (its own kind: unanswered is no miss, fw_up_given_up); nothing is written to it */
         can42d_cmd(&fr, id, 0x3A);
         fw_request_frame(f, i, RQ_UP, &fr, 0x3A, 3);
         return;
@@ -117,19 +117,25 @@ void fw_boot_restart(fw_t *f, int i) {
     l->boot = 0;
     l->rewrites = l->misses = 0;
     l->offs = 0;
-    l->up = f->cfg.hardened && (f->fresh_mask & bit) && f->now < f->up_until; /* (a fresh drive still inside its power-up wait: waited for again) */
-    l->up_heard = NAN;
+    l->up = f->cfg.hardened && (f->fresh_mask & bit) && f->now < fw_up_end(l); /* a fresh drive still inside its power-up: waited out */
+    if (f->cfg.hardened && (f->fresh_mask & bit) && isnan(l->up_en) && f->now >= l->up_by) { /* one that came up after its wait (its connector, fw_ping.c back): when its power-up began is not known, so it is waited out from here */
+        l->up = true;
+        l->up_by = f->now + FW_MPWR_UP_S;
+    }
     l->drive = DV_OFF;
     boot_step(f, i);
 }
 
-/* The wait for a fresh drive's power-up is over (it said enabled, or FW_MPWR_UP_S ran out): the console says its times (the bench's measurement of them) */
+/* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled (its power-up is over by then, fw_cfg.h); one that has not said so, at its up_by */
+double fw_up_end(const fw_leg *l) { return isnan(l->up_en) ? l->up_by : l->up_en + FW_UP_READY; }
+
+/* The wait for a fresh drive's power-up is over: the console says its times (every power-up measures them again) */
 static void up_over(fw_t *f, int i, bool enabled) {
     fw_leg *l = &f->leg[i];
     l->up = false;
     if (f->port.log) {
-        char line[48];
-        fw_log_up(line, sizeof line, i, l->up_heard - f->up_at, f->now - f->up_at, enabled);
+        char line[56];
+        fw_log_up(line, sizeof line, i, l->up_heard - f->up_at, l->up_en - f->up_at, f->now - f->up_at, enabled);
         f->port.log(f->port.ctx, line);
     }
 }
@@ -144,7 +150,7 @@ static void drive_off(fw_t *f, int i) {
 
 void fw_up_given_up(fw_t *f, int i) {
     fw_ping_given_up(f, i); /* (the request is consumed; no miss, no fault: an unpowered or still starting drive is expected to be silent) */
-    if (f->leg[i].up && f->now >= f->up_until) up_over(f, i, false); /* silent to the end: its boot's own 0x3A is asked next, and its misses are the no-reply fault */
+    if (f->leg[i].up && f->now >= fw_up_end(&f->leg[i])) up_over(f, i, false); /* silent at the end: its boot's own 0x3A is asked next, and its misses are the no-reply fault */
 }
 
 void fw_boot_start(fw_t *f) {
@@ -250,14 +256,15 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     if (kind == RQ_UP) { /* a powering-up drive's 0x3A */
         if (!l->up) return; /* (its wait ended while this was out) */
         if (isnan(l->up_heard)) l->up_heard = f->now;
-        if (r->val == 0 && f->now < f->up_until) { /* answering, not yet in its power-up state: asked again */
+        l->enabled = r->val != 0;
+        if (l->enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
+        if (f->now < fw_up_end(l)) { /* still powering up: asked again, nothing written */
             l->quiet = f->now + FW_UP_POLL;
             return;
         }
-        l->enabled = r->val != 0;
         up_over(f, i, l->enabled);
-        if (l->enabled) drive_off(f, i); /* (then the boot from its 0x3A, which must read 0) */
-        else next_step(f, i, 1); /* disabled to the end of the wait: this was its B_ENQ's answer */
+        if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
+        else next_step(f, i, 1); /* disabled at the end of the wait: this was its B_ENQ's answer */
     } else if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
         bool same = r->body[0] == FW_STALL_ON && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
                     ((r->body[3] << 8) | r->body[4]) == FW_STALL_ERR;

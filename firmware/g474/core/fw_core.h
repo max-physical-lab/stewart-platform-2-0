@@ -54,6 +54,8 @@ typedef struct {
     bool up;           /* its drive is powering up (the supply's switch went on: fw_supply): asked 0x3A until it says enabled or FW_MPWR_UP_S is over, nothing else (fw_boot.c) */
     uint8_t offs;      /* F3 0 sent to it this boot: a drive that powered up enabled is disabled before its boot (FW_UP_OFF_TRIES at most) */
     double up_heard;   /* when it first answered since the switch went on (NaN: not yet): the console's U line */
+    double up_en;      /* when it first said enabled since then (NaN: not yet): its power-up ends FW_UP_READY after (fw_boot.c fw_up_end) */
+    double up_by;      /* until when it is waited for to say so: after that it is taken as it is */
     uint8_t req_code, req_dlc; /* the reply the request out waits for (dlc 0: any length) */
     double quiet, q, qd, t_read, c, target;
     double q_ref;      /* the crank angle the leg had when its drive went silent (fw_q_forget): the next origin picks its whole turn nearest to it; NaN: none, the CONFIG's window */
@@ -122,7 +124,7 @@ typedef struct fw {
     unsigned reboot_mask;              /* legs whose boot is re-running by itself (POWER reboot, or the supply's switch went on): their boot steps go on while off or in fault, whatever another leg does; each ends with its own origin or its own failure */
     unsigned fresh_mask;               /* legs whose drive the G474's own switch powered and that have not finished a boot since: such a drive can only be in its power-up state (enabled, at rest), so the boot disables it itself (fw_boot.c) */
     bool unpowered;                    /* the supply's switch is off (fw_supply): nothing is asked of any drive or sent to one */
-    double up_at, up_until;            /* when the switch went on, and until when a drive's power-up is waited for (up_at + FW_MPWR_UP_S) */
+    double up_at;                      /* when the switch went on (the U lines' zero) */
     unsigned qok_mask;                 /* legs whose q is the crank angle (an origin found); an adopted leg's q is relative to its power-up pose */
     bool boot_sent, cal_valid, use_turns;
     uint8_t addr[FW_N], bus_of[FW_N];  /* each leg: its drive's CAN address (1-6) and the bus that address is wired to */
@@ -250,7 +252,8 @@ bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run d
 void fw_slots(fw_t *f);
 void fw_ping(fw_t *f);                                /* the drive heartbeat: each silent leg asked its version at a low rate (fw_ping.c) */
 void fw_ping_given_up(fw_t *f, int leg);              /* a heartbeat ping went unanswered FW_NO_REPLY: not a miss, not a fault */
-void fw_up_given_up(fw_t *f, int leg);                /* a powering-up drive's 0x3A went unanswered FW_NO_REPLY: not a miss; past FW_MPWR_UP_S its wait is over (fw_boot.c) */
+void fw_up_given_up(fw_t *f, int leg);                /* a powering-up drive's 0x3A went unanswered FW_NO_REPLY: not a miss; past its wait's end the wait is over (fw_boot.c) */
+double fw_up_end(const fw_leg *l);                    /* when a powering-up drive's wait ends: FW_UP_READY after it first said enabled, else its up_by (fw_boot.c) */
 unsigned fw_back(const fw_t *f, double now);          /* the legs that are back (fw_status_t.back) */
 void fw_legs_str(char *out, size_t n, unsigned mask); /* "[0, 1]" as Python prints a list of ints */
 double fw_amin(const fw_t *f);
