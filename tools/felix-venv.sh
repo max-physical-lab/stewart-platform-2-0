@@ -8,6 +8,9 @@
 #                                                            "built in N s" on stderr. Exit 1 with the log's tail when the build fails.
 # sh tools/felix-venv.sh ensure-node <cache dir>            — the same for node: <cache dir>/<sha256 of package-lock.json>, built by `npm ci` (its
 #                                                            node_modules stamped the same way); a run links it, never felix main's (#367).
+# sh tools/felix-venv.sh link-node <cache dir>              — ensure-node, then this checkout's node_modules is a link to that one: what a run's
+#                                                            worktree and a deploy's staged checkout use (the asset build bakes the display model
+#                                                            with node: twin/display.py). A checkout with its own node_modules directory keeps it.
 # sh tools/felix-venv.sh gc <cache dir> [<days>] [--report] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
 #                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock;
 #                                                            --report only names them (#349: a report-only gc let 27 venvs fill felix).
@@ -80,6 +83,11 @@ ensure() {  # ensure <cache dir> [<kind>]: this checkout's venv (uv) or node_mod
   : >"$venv/.sp2-used"  # the last use: what gc ages a venv by (its directory's mtime is its build)
   echo "$venv"
 }
+link_node() {  # link_node <cache dir>: node_modules here is the keyed one's (built if need be); a real node_modules directory here stays
+  if [ -d node_modules ] && [ ! -L node_modules ]; then echo "node_modules: this checkout's own directory, kept" >&2; return 0; fi
+  d=$(ensure "$1" node | tail -n 1) || return 1
+  case $d in /*) ln -sfn "$d/node_modules" node_modules ;; *) echo "node_modules: no path from ensure-node (got '$d')" >&2; return 1 ;; esac
+}
 linked() {  # linked <venv>: a run worktree links its node_modules (a node job's processes name the worktree, not the key: pgrep misses them)
   for l in "$run_marker"*/node_modules; do
     [ -L "$l" ] && [ "$(readlink "$l")" = "$1/node_modules" ] && return 0
@@ -107,8 +115,9 @@ case ${1:-} in
   key) key_of "${2:-uv.lock}" ;;
   ensure) shift; ensure "$@" ;;
   ensure-node) ensure "$2" node ;;
+  link-node) link_node "$2" ;;
   _install) shift; install "$@" ;;
   gc) shift; gc "$@" ;;
   _build) shift; _build "$@" ;;
-  *) echo "usage: sh tools/felix-venv.sh key|ensure|ensure-node|gc ..." >&2; exit 2 ;;
+  *) echo "usage: sh tools/felix-venv.sh key|ensure|ensure-node|link-node|gc ..." >&2; exit 2 ;;
 esac

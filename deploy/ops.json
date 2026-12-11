@@ -30,7 +30,7 @@
     "dirs": ["web/assets", "cad/out"],
     "marker": "web/assets/rig.json",
     "fresh_cmd": "uv run --frozen python -m source.assetsfresh --repair",
-    "build_cmd": "sh tools/lane.sh 4 npm run assets",
+    "build_cmd": "sh tools/felix-venv.sh link-node $HOME/.cache/sp2-node && sh tools/lane.sh 4 npm run assets",
     "clone_from": ["$svc", "sim", "sp2-live"]
   },
   "deploy": {

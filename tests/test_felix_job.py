@@ -26,9 +26,10 @@ SSH_STUB = """#!/bin/sh
 # fake ssh: the last argument is the remote command; it runs here, under this HOME (the test's fake felix)
 for last; do :; done
 [ ! -e "$FAKE_SSH_DOWN" ] || exit 255
-# ensure-node: the run's own command runs (its link is what is tested), the keyed directory being FAKE_NODE
-case $last in *ensure-node*) last=$(printf '%s' "$last" | sed "s|sh tools/felix-venv.sh ensure-node [^|)]*|echo $FAKE_NODE|")
-  case $last in *ensure-node*) echo "fake ssh: felix-run's ensure-node call changed shape; update SSH_STUB" >&2; exit 97 ;; esac  # (never a real npm ci)
+# link-node: the run's own command runs in its worktree (where it links is what is tested), the keyed directory being FAKE_NODE; the verb's own
+# work (the key, the build, a real directory kept) is tests/test_felix_venv.py's
+case $last in *link-node*) last=$(printf '%s' "$last" | sed "s|sh tools/felix-venv.sh link-node [^|)]*|ln -sfn $FAKE_NODE/node_modules node_modules|")
+  case $last in *link-node*) echo "fake ssh: felix-run's link-node call changed shape; update SSH_STUB" >&2; exit 97 ;; esac  # (never a real npm ci)
   cd "$HOME" || exit 1; exec sh -c "$last" ;; esac
 # the keyed venv: lane.sh refuses (78) a project python that cannot import hwc.ops (#455), so the stub's bin/python is this test's own interpreter
 case $last in *felix-venv.sh*) mkdir -p "$FAKE_VENV/bin"; printf '#!/bin/sh\nexec "%s" "$@"\n' "$FAKE_PY" > "$FAKE_VENV/bin/python"; chmod +x "$FAKE_VENV/bin/python"; echo "$FAKE_VENV"; exit 0 ;; esac
@@ -220,7 +221,7 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
 
 
 def test_a_run_links_the_node_modules_keyed_by_its_package_lock_not_felix_mains(tmp_path):
-    """#367: the run's worktree links the node_modules felix-venv.sh ensure-node gives for its package-lock.json, not ~/<repo>/node_modules."""
+    """#367: the run's worktree links the node_modules felix-venv.sh link-node gives for its package-lock.json, not ~/<repo>/node_modules."""
     s = Sandbox(tmp_path)
     (tmp_path / "node" / "node_modules").mkdir(parents=True)
     r = subprocess.run(
