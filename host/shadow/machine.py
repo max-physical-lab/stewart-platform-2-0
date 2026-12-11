@@ -24,6 +24,7 @@ class ShadowMachine:
         self.m, self.plant = m, m.plant
         self.pre_step, self.post_step, self.idle_until = m.pre_step, m.post_step, m.idle_until
         self.power = m.power
+        self.motor_power, self.motor_supply = m.motor_power, m.motor_supply
         self.own = np.array(m.calib.zero, float)  # the C machine's frame: q = crank − own
         self.set_zero(np.zeros(6) if cal is None else cal)
 

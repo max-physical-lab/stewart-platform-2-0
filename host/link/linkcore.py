@@ -88,7 +88,9 @@ class LinkCore:
         self.enable_seq: int | None = None  # the last `enable` written and not yet seen processed (STATUS.ack): the state it left is unknown
         self.seq = 0  # the next command's
         self.waiting: set[int] = set()  # seqs whose REPLY somebody waits for; any other REPLY is logged and dropped
-        self.replies: dict[int, wire.Reply | wire.FanState] = {}  # (a FAN is answered by a FanState, or a Reply that refuses it)
+        self.replies: dict[
+            int, wire.Reply | wire.FanState | wire.MpwrState
+        ] = {}  # (a FAN is answered by a FanState, an MPWR by a MpwrState, or a Reply that refuses it)
         self.fw: int | None = None
         self.last_state: str | None = None
         self.cfg_sent, self.cfg_seq, self.cfg_note = -math.inf, -1, ""
@@ -296,8 +298,8 @@ class LinkCore:
             raise LinkError(f"command {seq} was answered with a {type(got).__name__}, not a REPLY")
         return got
 
-    def _await_answer(self, seq: int) -> wire.Reply | wire.FanState:
-        """The reader delivers it (the tick's or the operator's thread waits here): a REPLY, or a FANST (to a FAN)."""
+    def _await_answer(self, seq: int) -> wire.Reply | wire.FanState | wire.MpwrState:
+        """The reader delivers it (the tick's or the operator's thread waits here): a REPLY, or a FANST (to a FAN) or an MPWRST (to an MPWR)."""
         deadline = self.clock.now() + REPLY_TIMEOUT
         try:
             with self.cond:
@@ -373,7 +375,7 @@ class LinkCore:
 
     def _on_other(self, m, now: float) -> None:
         """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
-        if isinstance(m, wire.Reply | wire.FanState):
+        if isinstance(m, wire.Reply | wire.FanState | wire.MpwrState):
             self._on_reply(m)
         elif isinstance(m, wire.AuxLine):
             self._on_auxline(m, now)
@@ -400,7 +402,7 @@ class LinkCore:
             self.jumps += 1
             self.log.add("turn_jump", legs=[i for i, _ in got], was=[round(w, 4) for _, w in got], q=[round(float(m.status.q[i]), 4) for i, _ in got])
 
-    def _on_reply(self, m: wire.Reply | wire.FanState) -> None:
+    def _on_reply(self, m: wire.Reply | wire.FanState | wire.MpwrState) -> None:
         with self.cond:
             if m.seq in self.waiting:
                 self.replies[m.seq] = m
@@ -408,6 +410,8 @@ class LinkCore:
                 return
         if isinstance(m, wire.FanState):  # (the answer to a FAN whose asker gave up)
             self.log.add("fan_unclaimed", seq=m.seq, level=m.level, duty=m.duty)
+        elif isinstance(m, wire.MpwrState):  # (the answer to an MPWR whose asker gave up: the switch is still what it says)
+            self.log.add("mpwr_unclaimed", seq=m.seq, on=m.on, ms=m.ms)
         elif m.seq == self.cfg_seq:  # the answer to a CONFIG nobody waits for (the runtime resend)
             self.cfg_note = "" if m.ok else m.text
             self.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)

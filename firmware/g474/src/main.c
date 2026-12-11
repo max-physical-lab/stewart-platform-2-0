@@ -22,6 +22,7 @@ static void led_init(void) {
 }
 
 int main(void) {
+    hal_mpwr_init(); /* the motor supply's gate, OFF, before anything else: the MCU's own hold on top of the board's pull-down (hal_mpwr.c) */
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
     dfu_if_asked();
     HAL_Init();
@@ -40,7 +41,7 @@ int main(void) {
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
-    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write, hal_fan_pwm};
+    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write, hal_fan_pwm, hal_mpwr_set};
     hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);

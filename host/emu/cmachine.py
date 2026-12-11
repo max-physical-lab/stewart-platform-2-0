@@ -29,6 +29,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY, Calib
 
 from host.link.wiremsg import HealthMsg, Status, StatusMsg
+from host.machine import mpwr
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.drive import REPLY_LATE
@@ -93,6 +94,7 @@ class CMachine:
         self.err = B.zero_error(abs0)  # the encoders' zero error the host knows: q = crank + err
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self.config_calib()
+        self.t_app = mp.t  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
         self.app = A.AppC(mp.t, 0, fw_id=B.FW_ID, tim=tim, hardened=True, fifo=B.FIFO, lib=None)
         self.world = SettingsWorld(
             abs0, None, None, clocks, fw=self.app, addr=addr, believed=IDENTITY.legmap, plant=lambda _: mp, log=self.log, jitter=jitter, seed=seed, keep=keep
@@ -189,8 +191,19 @@ class CMachine:
         if self.boot_on and not self.configured:
             self._boot()
 
+    def _supply_on(self) -> None:
+        """The bench's start: the G474 boots with its motor supply off (the gate's pull-down), and the host switches it on once the off-dwell has passed
+        (the firmware refuses an ON inside it: host/machine/mpwr.py DWELL_S). The plant runs through the dwell first."""
+        if self.app.motor_on():
+            return
+        while self.plant.t < self.t_app + mpwr.DWELL_S:
+            self._tick()  # (not step(): its _up would boot again, from inside the boot)
+            self.plant.step()
+        self._mpwr(wire.MPWR_ON)
+
     def _boot(self) -> None:
         """CONFIG and Enable with the platform held at pose 0 (gravity off), then let go: the drives hold it."""
+        self._supply_on()
         g = self.plant.m.opt.gravity.copy()
         self.plant.m.opt.gravity[:] = 0
         try:
@@ -258,6 +271,30 @@ class CMachine:
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
                 raise ValueError(m.text)
 
+    def motor_power(self, level: int) -> wire.MpwrState:
+        """The motor supply's switch (MPWR) on the emulated G474, the same C core as the real one. An OFF the core takes unpowers the drives (world.motor:
+        silent, not enabled); an ON it accepts (the off-dwell passed) brings them back where they stand. A refusal is a ValueError with the firmware's words."""
+        self._up()
+        return self._mpwr(level)
+
+    def _mpwr(self, level: int) -> wire.MpwrState:
+        seq = self._seq()
+        was = self.app.motor_on()
+        self.app.up_bytes()  # (what was there is no answer to this)
+        self.app.rx(self.plant.t, wire.encode(wire.MpwrCmd(seq, level)))
+        self.world._emit()
+        answer = [m for m in self._messages() if isinstance(m, (wire.Reply, wire.MpwrState)) and m.seq == seq]
+        if not answer:
+            raise ValueError("power motor: the emulated G474 did not answer")
+        if isinstance(answer[-1], wire.Reply):
+            raise ValueError(answer[-1].text)
+        if self.app.motor_on() != was:
+            self.world.motor(self.app.motor_on())
+        return answer[-1]
+
+    def motor_supply(self) -> str | None:
+        return mpwr.supply(self.health())
+
     def fields(self) -> tuple:
         self._up()
         st = self.app.status(self.plant.t)
@@ -305,6 +342,9 @@ class CMachine:
     def pre_step(self) -> None:
         """A plant step's work before it (host/emu/world.py World STEP without the plant step: the buses due, the firmware)."""
         self._up()
+        self._tick()
+
+    def _tick(self) -> None:
         w = self.world
         t = w.now = self.plant.t
         if self.board.ghost is not None:

@@ -21,6 +21,7 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     a->fw_id = cfg->fw_id;
     a->reset = (uint8_t)reset;
     a->t_boot = now;
+    fw_mpwr_init(&a->mpwr, now);
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
     fw_deframer_init(&a->de);
@@ -66,6 +67,7 @@ void fw_app_report(fw_app *a) {
         h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;
         h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
         h.fan = fw_fan_get(&a->fan, a->core.now);
+        h.mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
     }
@@ -121,6 +123,33 @@ static void fan_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+/* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. An OFF that switches the
+ * supply off is the drives' loss made at once: the same no-reply fault a real supply loss gives (fw_drives_silent, no new fault class) */
+static void mpwr_sync(fw_app *a) {
+    if (a->mpwr_pin == a->mpwr.on) return;
+    a->mpwr_pin = a->mpwr.on;
+    if (a->io.mpwr_set) a->io.mpwr_set(a->io.ctx, a->mpwr.on);
+}
+
+static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
+    a->ack = m->seq;
+    char why[FW_FAULT_LEN];
+    bool was_on = a->mpwr.on;
+    if (!fw_mpwr_set(&a->mpwr, m->mpwr_level, now, why, sizeof why)) {
+        reply(a, m->seq, false, why);
+        return;
+    }
+    mpwr_sync(a);
+    if (was_on && !a->mpwr.on) {
+        a->core.now = now;
+        fw_drives_silent(&a->core, FW_ALL_LEGS, "motor power off (the host): every drive is unpowered, legs held where they stand, crank angles kept as their references (qok 0)");
+    }
+    uint8_t out[FW_WIRE_OUT];
+    fw_mpwr_state s = fw_mpwr_get(&a->mpwr, now);
+    size_t n = fw_wire_mpwrst(out, m->seq, &s);
+    a->io.usb_write(a->io.ctx, out, n, false);
+}
+
 static void handle(fw_app *a, double now, const fw_down *m) {
     if (m->type == WT_TARGET) {
         double q[FW_N];
@@ -150,6 +179,8 @@ static void handle(fw_app *a, double now, const fw_down *m) {
         reply(a, m->seq, !*why, why);
     } else if (m->type == WT_FAN) {
         fan_cmd(a, now, m);
+    } else if (m->type == WT_MPWR) {
+        mpwr_cmd(a, now, m);
     }
 }
 

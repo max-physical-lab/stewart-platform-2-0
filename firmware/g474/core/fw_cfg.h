@@ -108,6 +108,11 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_FAN_PM_HI 180      /* duty per mille at level FW_FAN_LEVEL_MAX */
 #define FW_FAN_KICK_PM 160
 #define FW_FAN_KICK_S 1.0
+/* the motor supply's switch (fw_mpwr.c; the MOSFET on PE4, board.h BOARD_MPWR_*): the off-dwell before it may go on again. ASSUMED, not measured: the supply's
+ * bulk capacitance must have discharged, and the drives must be off, before the next power-on (a host that cycles faster than this is refused, not served a
+ * half-booted drive). Lower bound used: a drive's power-on to drivable is about one second (host/served/realpowerup.py, the bench); the dwell is three of
+ * those. Bench item (docs/hardware/controller-g474.md, the motor supply): scope the 24 V rail's fall and the drives' first answer, then set this */
+#define FW_MPWR_DWELL_S 3.0
 /* the power commands */
 #define FW_RELEASE_AFTER 0.01
 #define FW_RECHECK 0.01

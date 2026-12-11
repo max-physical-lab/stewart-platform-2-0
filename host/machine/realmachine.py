@@ -27,7 +27,7 @@ import numpy as np
 
 from host.base.threadguard import guarded
 from host.link import wire
-from host.machine import espflash, fan, realdiag, realesp
+from host.machine import espflash, fan, mpwr, realdiag, realesp
 from host.machine.machine import check_enable
 from host.link.calmodel import Calib
 from host.link.wiremsg import MAX_TURNS
@@ -401,6 +401,15 @@ class RealMachine:
     def fan(self, level: int) -> wire.FanState:
         """The fan to `level` per mille of its window (wire.FAN_QUERY: only ask), and the state the G474 answers. Any machine state: the fan is no safety device."""
         return fan.ask(self.link, level)
+
+    # ---- the motor supply on the G474's PE4 (power motor on|off|ask: host/machine/mpwr.py) ----
+    def motor_power(self, level: int) -> wire.MpwrState:
+        """The motor supply to `level` (wire.MPWR_ON / MPWR_OFF, or MPWR_QUERY to only ask), and the state the G474 answers; a refusal is a ValueError."""
+        return mpwr.ask(self.link, level)
+
+    def motor_supply(self) -> str | None:
+        """'on' or 'off' as the G474's last HEALTH says; None: no HEALTH yet, or a firmware without the switch (host/machine/mpwr.py supply)."""
+        return mpwr.supply(self.link.health())
 
     def esp_flash(self, image: bytes) -> dict:
         """A firmware image to the ESP32-C3 through the G474, booted and confirmed (espflash.flash: ~15 s for 340 kB)."""

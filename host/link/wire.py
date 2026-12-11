@@ -46,6 +46,9 @@ Down (PC -> G474), one TARGET every host tick (800 Hz):
                nothing under 11 % and saturates near 18 %) and the start-up kick (a start from off to under 16 % runs 16 % for 1 s first) are the
                firmware's: this frame says only where in the window. A level above 1000 (and not 0xFFFF) is answered by a REPLY ok=0 and changes nothing.
                The fan is no safety device: any machine state takes it, a reset leaves it off.
+  0x07 MPWR    seq u16, level u8 (0 off, 1 on, 0xFF = only ask)                                                                  -> MPWRST
+               The 24 V to the drives: the MOSFET gate on PE4 (firmware/g474/core/fw_mpwr.c). OFF is accepted in every state and is the no-reply fault at once
+               (the drives are unpowered); ON when off and the off-dwell has passed (FW_MPWR_DWELL_S); a refusal is a REPLY ok=0. The boot is OFF.
 Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC talks:
   0x81 STATUS  seq u16 (counts, wraps: a gap is a lost frame), state u8 (STATES), flags u8 (bit 0 clearable; bit 1 the G474 runs the drive
                heartbeat, and then bit 2 + i = leg i's drive is back; see below),
@@ -72,6 +75,8 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                the fan sends it and an older one does not (HealthMsg.fan: None), which is how the host knows the capability. HEALTH is read by length
                (each older layout still decodes, with None for what it lacks), so a host from before the fan drops a fan firmware's HEALTH as `bad`, as it
                did when each earlier tail came: host and firmware are shipped together.
+  0x86 MPWRST  seq u16 (of the MPWR), on u8, ms u32 (since it last changed), dwell_ms u16 (the off-dwell left). HEALTH carries the same fields as a tail after the
+               fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (HealthMsg.mpwr: None).
 STATUS is a FIXED 800 Hz in every state and every scheduling tier (controller-g474.md §5: the ACTIVE/SETTLED/IDLE
 tiers govern only the CAN F5 traffic to the motors): the host reads 50 ms (40 reports) of STATUS silence as a lost link.
 The PC's silence is the G474's to watch: no valid frame from the PC for 250 ms while `on` -> fault, the drives hold.
@@ -86,7 +91,7 @@ import struct
 
 import numpy as np
 
-from . import wirefan
+from . import wirefan, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame  # noqa: F401 — the codec's framing, re-exported
 from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), re-exported: `wire.Target`, `wire.STATES`, ... is what the users call
     ACTIONS,
@@ -114,6 +119,8 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     T_AUXLINE,
     T_FAN,
     T_FANST,
+    T_MPWR,
+    T_MPWRST,
     T_POWER,
     T_REPLY,
     T_STATUS,
@@ -126,6 +133,11 @@ from .wiremsg import (  # noqa: F401 — the vocabulary (host/link/wiremsg.py), 
     FAN_QUERY,
     FanCmd,
     FanState,
+    MPWR_OFF,
+    MPWR_ON,
+    MPWR_QUERY,
+    MpwrCmd,
+    MpwrState,
     HealthMsg,
     OriginCmd,
     PowerCmd,
@@ -203,6 +215,8 @@ def _encode(msg) -> bytes:
         return _encode_aux(msg)
     if isinstance(msg, FanCmd | FanState):
         return wirefan.encode(msg)
+    if isinstance(msg, MpwrCmd | MpwrState):
+        return wirempwr.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -230,6 +244,8 @@ def _encode_health(msg: HealthMsg) -> bytes:
                 body += _HEALTH_AUX.pack(*msg.aux)
                 if msg.fan is not None:
                     body += wirefan.tail(msg.fan)
+                    if msg.mpwr is not None:  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
+                        body += wirempwr.tail(msg.mpwr)
     return frame(T_HEALTH, body)
 
 
@@ -373,13 +389,15 @@ def _decode_health(p: bytes) -> HealthMsg:
     tail_reset = base + _HEALTH_RESET.size
     tail_turns = tail_reset + _HEALTH_TURNS.size
     tail_aux = tail_turns + _HEALTH_AUX.size
-    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_aux + wirefan.TAIL.size):
-        raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms, + turns; each read with None for what it lacks)
+    tail_fan = tail_aux + wirefan.TAIL.size
+    if len(p) not in (base, tail_reset, tail_turns, tail_aux, tail_fan, tail_fan + wirempwr.TAIL.size):
+        raise WireError("health: wrong length")  # (older layouts: base, then + reset/up_ms, + turns, + aux, + fan; each read with None for what it lacks)
     v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
     reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
     tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
     aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
-    fan = wirefan.decode_tail(p[tail_aux:]) if len(p) > tail_aux else None
+    fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
+    mpwr = wirempwr.decode_tail(p[tail_fan:]) if len(p) > tail_fan else None
     if reset is not None and reset >= len(RESETS):
         raise WireError("health: reset cause out of range")
     f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[1:6]
@@ -403,6 +421,7 @@ def _decode_health(p: bytes) -> HealthMsg:
         None if tail is None else tail[6],
         aux,
         fan,
+        mpwr,
     )
 
 
@@ -441,6 +460,8 @@ _DECODERS = {
     T_AUXLINE: lambda p: _decode_aux(p, AuxLine),
     T_FAN: wirefan.decode_cmd,
     T_FANST: wirefan.decode_state,
+    T_MPWR: wirempwr.decode_cmd,
+    T_MPWRST: wirempwr.decode_state,
 }
 
 
