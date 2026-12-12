@@ -9,6 +9,7 @@ import functools
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -17,6 +18,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+import pytest
 
 from tests.lane_harness import env as lane_env, lockf_shim, reaped  # noqa: F401 — autouse: lanes torn down at the end
 
@@ -279,10 +282,33 @@ def test_shipped_assets_send_only_what_differs_from_felix_mains_into_a_copy_of_t
     assert (s.repo / "web" / "assets" / "same.bin").read_text() == "same\n"  # the job wrote its own copy, not felix main's
 
 
-def test_a_git_transfer_that_never_ends_is_cut_with_all_it_started():
-    """#740: the keepalive does not end a live link whose far end never answers, and git's ssh outlives a killed git (holding a $() open)."""
-    within = re.search(r"^within\(\) \{.*?^\}", FELIX_RUN.read_text(), re.M | re.S)
-    assert within
-    script = f'push_cap=1\n{within[0]}\nout=$(within sh -c "sleep 30 & wait" 2>&1); echo "rc=$?"; within sh -c "exit 3"; echo "rc=$?"'
-    r = subprocess.run(["sh", "-c", script], capture_output=True, text=True, timeout=20)
-    assert r.stdout.split() == ["rc=124", "rc=3"], r.stderr
+def gone(pidfile: Path) -> bool:
+    pid = int(pidfile.read_text())
+    for _ in range(40):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+@pytest.mark.parametrize("form", ["this Mac", "the other Mac"])
+def test_a_cut_git_transfer_takes_everything_it_started(tmp_path, form):
+    """#740, #768: a live link whose far end never answers; git's ssh outlives a killed git and holds the channel open."""
+    cut = re.search(r"^CUT='(.*?)'$", FELIX_RUN.read_text(), re.M | re.S)
+    within = re.search(r"^within\(\) .*$", FELIX_RUN.read_text(), re.M)
+    assert cut and within
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+
+    def run(seconds: int, command: str) -> subprocess.CompletedProcess[str]:
+        if form == "this Mac":
+            script = f"CUT={shlex.quote(cut[1])}\npush_cap={seconds}\n{within[0]}\nout=$(within {command} 2>&1)"
+        else:  # felix-run sends it as text: `ssh_ <mac> "... $capped git fetch ..."`
+            script = f"out=$(perl -e {shlex.quote(cut[1])} {seconds} {command} 2>&1)"
+        env = os.environ | {"GIT_SSH_COMMAND": f"echo $$ > {tmp_path}/ssh.pid; exec sleep 30; :", "GIT_SSH_VARIANT": "ssh"}
+        return subprocess.run(["sh", "-c", script], env=env, capture_output=True, text=True, timeout=20)
+
+    assert run(1, f"git -C {tmp_path} fetch -q ssh://h/x main").returncode == 124 and gone(tmp_path / "ssh.pid")
+    r = run(10, f"sh -c 'sleep 30 & echo $! > {tmp_path}/left.pid; exit 3'")  # the parent ends first: what it left goes with it
+    assert r.returncode == 3 and gone(tmp_path / "left.pid")

@@ -75,7 +75,8 @@ main() {
 
   # one git transfer of this run. 600 s: the whole repository (183 MiB packed) at 0.35 MB/s, and a run moves only the new commits
   push_cap=${SP2_PUSH_CAP_S:-600}
-  capped="perl -e 'alarm $push_cap; exec @ARGV'"
+  cut_text="perl -e $(q "$CUT")"  # the cut as text, for the other Mac's shell
+  capped="$cut_text $push_cap"
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
   heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
   trap 'heartbeat_stop; [ "$launched" = 1 ] || felix_cleanup' EXIT
@@ -89,12 +90,12 @@ main() {
   # by its sha (served while a ref here holds it, below), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
   # The fast-forward is a courtesy, not the run: a fetch that hangs (a stuck HTTPS connection: task 2848, a 17 s test waited minutes) is cut at 20 s
-  # (perl alarm survives the exec; no `timeout` on macOS) and the run goes on with felix main as it is.
+  # ($CUT, below; no `timeout` on macOS) and the run goes on with felix main as it is.
   # Never FETCH_HEAD (11-30: runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
   # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
   if [ "$target_name" = felix ]; then
     ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
-      && perl -e 'alarm 20; exec @ARGV' git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
+      && $cut_text 20 git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
       && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="$capped git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || $capped git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
@@ -178,18 +179,19 @@ size_of() { wc -c <"$1" | tr -d ' '; }
 # In the background and waited for: a trapped signal runs its handler at once (a foreground pump would hold it until the job's end).
 pump() { ( rjob follow "$id" "$(size_of "$mirror")" | tee -a "$mirror" ) & _pump=$!; wait "$_pump"; }
 # kill_tree <pid>: the process and all its descendants (the pump's subshells and ssh).
-# within <command …>: at $push_cap s the command and all it started are ended (git's ssh outlives a killed git and holds a $() open);
-# status 124. The keepalive (hwc's GIT_SSH_COMMAND) ends a dead link; this ends a live one whose far end never answers (#740).
-# Not a new process group: a cancel of the whole run still reaches them.
-within() {
-  perl -e '
-    $t = shift; $p = fork // die "fork: $!\n"; unless ($p) { exec @ARGV; die "$ARGV[0]: $!\n" }
-    $SIG{ALRM} = sub {
-      for (`ps -axo pid=,ppid=`) { ($c, $pp) = split; push @{ $kids{$pp} }, $c }
-      @all = ($p); for ($i = 0; $i < @all; $i++) { push @all, @{ $kids{$all[$i]} || [] } }
-      print STDERR "felix-run: no end after $t s: @ARGV\n"; kill "TERM", @all; exit 124 };
-    alarm $t; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8)' "$push_cap" "$@"
-}
+# The cut of a git transfer (#740, #768), one program for this Mac (within) and, as text, the other Mac's shell ($capped):
+# `perl -e "$CUT" <seconds> <command …>`. The keepalive (hwc's GIT_SSH_COMMAND) ends a dead link; this ends a live one whose far end
+# never answers. git's ssh outlives a killed git and holds the channel open, so the command gets its own process group and the group
+# goes: at <seconds> (status 124), when git itself ends and left something behind, and on a cancel (INT, TERM, HUP are passed on).
+CUT='
+  $t = shift; $p = fork // die "fork: $!\n";
+  unless ($p) { setpgrp; exec @ARGV; die "$ARGV[0]: $!\n" }
+  setpgrp $p, $p;
+  sub end { kill "TERM", -$p; for (1 .. 20) { waitpid $p, 1; return unless kill 0, -$p; select undef, undef, undef, 0.1 } kill "KILL", -$p }
+  $SIG{ALRM} = sub { print STDERR "felix-run: no end after $t s: @ARGV\n"; end(); exit 124 };
+  $SIG{INT} = $SIG{TERM} = $SIG{HUP} = sub { my ($n) = @_; end(); $SIG{$n} = "DEFAULT"; kill $n, $$ };
+  alarm $t; waitpid $p, 0; $rc = $? & 127 ? 128 + ($? & 127) : $? >> 8; alarm 0; end(); exit $rc'
+within() { perl -e "$CUT" "$push_cap" "$@"; }
 kill_tree() { for _c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$_c"; done; kill "$1" 2>/dev/null || :; }
 # on_hup: the terminal went away. The job is untouched (no cancel); the client says how to come back.
 on_hup() {
