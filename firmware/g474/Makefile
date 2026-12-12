@@ -25,10 +25,16 @@ $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) | $(B)
 $(B):
 	mkdir -p $(B)
 
-test: $(B)/fwtest
+test: $(B)/fwtest asan
 	$(B)/fwtest
+
+# the same unit tests under AddressSanitizer (#564: fw_boot's step_of read one past its table after a leg's boot was over, and only
+# a sanitizer saw it; UBSan is not on yet: it stops at fw_app.c:65, see the issue filed with this change). CFLAGS from the environment is appended to the base flags above.
+asan:
+	CFLAGS="-fsanitize=address -fno-omit-frame-pointer" $(MAKE) B=build-asan build-asan/fwtest
+	build-asan/fwtest
 
 clean:
 	rm -rf $(B)
 
-.PHONY: all test clean
+.PHONY: all test asan clean

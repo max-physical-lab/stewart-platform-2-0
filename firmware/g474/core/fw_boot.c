@@ -60,7 +60,12 @@ static const uint8_t *steps(const fw_t *f, int i, int *n) {
     return SHORT;
 }
 static int nsteps(const fw_t *f, int i) { int n; steps(f, i, &n); return n; }
-static int step_of(const fw_t *f, int i) { int n; return steps(f, i, &n)[f->leg[i].boot]; }
+static int step_of(const fw_t *f, int i) { /* the step this leg's boot is at; -1 once its boot is over (boot == n: a late answer finds no step) */
+    int n;
+    const uint8_t *s = steps(f, i, &n);
+    int b = f->leg[i].boot;
+    return b >= 0 && b < n ? s[b] : -1;
+}
 static int step_index(const fw_t *f, int i, int step) { /* where `step` sits in the boot this leg runs */
     int n;
     const uint8_t *s = steps(f, i, &n);
@@ -79,6 +84,7 @@ static void boot_step(fw_t *f, int i) {
         fw_request_frame(f, i, RQ_UP, &fr, 0x3A, 3);
         return;
     }
+    if (s < 0) return; /* its boot is over: nothing to ask */
     if (s == B_STALLQ) fw_request(f, i, RQ_STALL_RD);
     else if (s == B_STALL) fw_request(f, i, RQ_STALL_WR);
     else if (s == B_SILENCE) fw_request(f, i, RQ_SILENCE);
@@ -319,7 +325,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         else adopt(f, i);
     } else if (kind == RQ_CFG && s == B_ADOPT) {
         adopted_at(f, i, r->val, tr);
-    } else if (kind == RQ_CFG) {
+    } else if (kind == RQ_CFG && s >= 0) { /* (a late answer after the leg's boot is over: ignored) */
         cfgstep tmp;
         const cfgstep *c = cfg_of(f, i, s, &tmp);
         unsigned have = r->dlc >= 2 ? (unsigned)r->dlc - 2 : 0;
@@ -330,7 +336,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
             l->boot_wr = true; /* differs: write it, then the next step */
             boot_step(f, i);
         }
-    } else if (kind == RQ_CFGW) {
+    } else if (kind == RQ_CFGW && s >= 0) {
         l->boot_wr = false;
         /* 2: 0x83 saved nowhere; 0x01 (auto-report) answers [01, code, status] */
         if (s == B_AUTO ? (r->dlc >= 4 && r->body[1] == 1) : (r->val == 1 || r->val == 2)) {
