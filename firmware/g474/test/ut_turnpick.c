@@ -7,6 +7,7 @@
 
 #include "ut.h"
 #include "ut_drive.h"
+#include "landing_fixture.h"
 
 static uw w;
 static ubus b;
@@ -16,7 +17,6 @@ static const uint8_t ADDR[] = {1, 2, 3, 4, 5, 6};
 static const int8_t SIGN[] = {1, -1, 1, -1, 1, -1};
 static const int16_t TURNS[] = {0, -1, -1, -1, 0, -1}; /* the bench's calibration: leg i's window is [turns, turns + 1) x 22.5 deg */
 static const uint16_t CURRENT[] = {1000, 1000, 1000, 1000, 1000, 1000};
-static const double LANDING[FW_N] = {9.13, -5.11, -0.98, -3.34, 1.57, -5.12}; /* crank deg */
 #define TURN 22.5
 #define CPD (16.0 * 16384.0 / 360.0) /* motor counts per crank degree (ratio 16, 16384 a motor turn) */
 

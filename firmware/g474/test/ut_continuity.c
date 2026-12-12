@@ -8,6 +8,7 @@
 
 #include "ut.h"
 #include "ut_drive.h"
+#include "landing_fixture.h"
 
 static uw w;
 static ubus b;
@@ -16,7 +17,6 @@ static const uint8_t ADDR[] = {1, 2, 3, 4, 5, 6};
 static const int8_t SIGN[] = {1, 1, 1, 1, 1, 1};
 static const int16_t TURNS[] = {0, -1, -1, -1, 0, -1}; /* the bench's calibration: the window of each leg is [turns, turns + 1) x 22.5 deg */
 static const uint16_t CURRENT[] = {1000, 1000, 1000, 1000, 1000, 1000};
-static const double LANDING[FW_N] = {9.13, -5.11, -0.98, -3.34, 1.57, -5.12}; /* crank deg, the pose the calibration was made at */
 static const double TURN_DEG = 22.5;
 
 static int64_t counts_of(double q_deg) { /* the drive's 0x35 for a crank angle: the residue in [0, one turn), times the ratio, 16384 a motor turn */
@@ -44,7 +44,7 @@ static void silence_then_restart(double *where) { /* the supply goes away for a 
 }
 
 static void a_boot_with_no_reference_takes_the_window_of_the_config(void) {
-    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84}; /* legs 3 and 5 higher than at the calibration; 3 above its window, 5 inside */
+    double where[FW_N] = {LANDING[0], LANDING[1], LANDING[2], 1.4, LANDING[4], -0.84}; /* legs 3 and 5 higher than at the calibration; 3 above its window, 5 inside */
     boot_at(where);
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
     CHECK(fabs(q_deg(3) - (1.4 - TURN_DEG)) < 0.05); /* a whole turn low: the host's to notice (its last pose), not the window's */
@@ -56,7 +56,7 @@ static void silence_takes_every_angle_and_keeps_the_last_q_as_the_reference(void
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63 && fabs(q_deg(3) - LANDING[3]) < 0.05);
     w.f.leg[3].q = 1.4 * (M_PI / 180.0); /* the plate has been lifted since: its q as the reads followed it */
     w.f.leg[5].q = -0.84 * (M_PI / 180.0);
-    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84};
+    double where[FW_N] = {LANDING[0], LANDING[1], LANDING[2], 1.4, LANDING[4], -0.84};
     silence_then_restart(where);
     CHECK(w.f.qok_mask == 0); /* a drive that answers again reads 0 + the old c: not an angle */
     fw_status_t st;
@@ -69,7 +69,7 @@ static void the_reboot_that_takes_the_angles_again_picks_the_turn_by_continuity(
     boot_at(LANDING);
     w.f.leg[3].q = 1.4 * (M_PI / 180.0);
     w.f.leg[5].q = -0.84 * (M_PI / 180.0);
-    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84};
+    double where[FW_N] = {LANDING[0], LANDING[1], LANDING[2], 1.4, LANDING[4], -0.84};
     silence_then_restart(where);
     for (int leg = 0; leg < FW_N; leg++) {
         CHECK(fw_reboot(&w.f, w.now, leg));
@@ -101,8 +101,8 @@ static void boot_with_ref(const double *q_deg_at, unsigned mask, const float *re
 }
 
 static void a_config_that_carries_the_last_poses_boots_at_them_not_in_the_window(void) {
-    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84}; /* the reset found leg 3 above its window: the window alone reads it -21.1 */
-    const float ref[FW_N] = {rad(9.13), rad(-5.11), rad(-0.98), rad(1.4), rad(1.57), rad(-0.84)};
+    double where[FW_N] = {LANDING[0], LANDING[1], LANDING[2], 1.4, LANDING[4], -0.84}; /* the reset found leg 3 above its window: the window alone reads it -21.1 */
+    const float ref[FW_N] = {rad(LANDING[0]), rad(LANDING[1]), rad(LANDING[2]), rad(1.4), rad(LANDING[4]), rad(-0.84)};
     boot_with_ref(where, 0x3F, ref);
     CHECK(w.f.state == FW_OFF && w.f.qok_mask == 63);
     for (int i = 0; i < FW_N; i++) CHECK(fabs(q_deg(i) - where[i]) < 0.05);
@@ -113,7 +113,7 @@ static void a_config_that_carries_the_last_poses_boots_at_them_not_in_the_window
 }
 
 static void a_reference_is_a_hint_the_leg_may_already_have_a_better_one(void) {
-    double where[FW_N] = {9.13, -5.11, -0.98, 1.4, 1.57, -0.84};
+    double where[FW_N] = {LANDING[0], LANDING[1], LANDING[2], 1.4, LANDING[4], -0.84};
     boot_at(where);
     for (int i = 0; i < FW_N; i++) w.f.leg[i].q_ref = NAN;
     w.f.leg[0].q_ref = 0.3; /* what fw_q_forget kept: the memory of the machine itself */
