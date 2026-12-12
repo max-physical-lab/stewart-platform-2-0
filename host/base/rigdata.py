@@ -28,6 +28,10 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
 # A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
 WAY_SPEED = 0.25
+# Share of the fitted acceleration ceiling a plan may use; the rest is the
+# servo's feedback headroom (delays, leg-to-leg skew, model error).
+# 0.8 is chosen, not derived: the three headroom terms above were never measured (a sweep of 0.6-1.0 on the emulator would show the knee).
+TORQUE_SHARE = 0.8
 # The park pose: the one place it is said (`park`, an optional verb, moves here then releases; release itself is safe anywhere, the user's).
 # x, y, z mm, roll, pitch, yaw deg from pose 0. z 135 (the user's, 2026-12-12): the cranks stand ~80 deg up, so the load's torque on them is
 # near its least (released here with the barrier and a ball it moved 0.4 mm in 20 s; at home it sank, which the user accepts).

@@ -30,9 +30,8 @@ from host.contract import verbs
 from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
-from host.rules.plan import TORQUE_SHARE
 from host.base.aim import Aim
-from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
+from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN, TORQUE_SHARE
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
 

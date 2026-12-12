@@ -6,7 +6,7 @@ A proof is the AST fact of its kind, so an exemption's reason is a property of t
   that is itself lock-held (recursively). A reference is a call, an attribute, or a value handed in by keyword (`settle=trimsettle.settle_trim`:
   the callers of `.settle(` are then its callers). A root (nothing references it) is not held.
 - "guarded": as "locked", but a referencing unit that is itself guarded (a commit under a lock, see the guard) also counts.
-- "offline": the unit's module is a command-line tool (an `__main__` block) and every reference is in host/tools/ or in that module.
+- "offline": the unit's module is a command-line tool (an `__main__` block) and every reference is in host/tools/, in a host/analysis/ command-line module, or in that module.
 - "publish": every reference is in a unit that holds a `with ...lock` block (the re-check under the lock after the unlocked write).
 - "delegates": every writer the unit calls is already proven (or guarded): its writes all come through proven units.
 - "non_machine": its source names no zero, current or trim: a tau, lens or geometry section only, which no Stop has to void.
@@ -171,10 +171,17 @@ def _held_uncached(def_rel: str, name: str, guarded: frozenset, seen: frozenset)
     return True
 
 
+def _is_cli(rel: str) -> bool:
+    return any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test) for n in _index(rel)[0].body)
+
+
 def _p_offline(rel: str, name: str, guarded: frozenset, done: frozenset) -> bool:
     rs = refs(rel, name)
-    is_cli = any(isinstance(n, ast.If) and "__main__" in ast.unparse(n.test) for n in _index(rel)[0].body)
+    is_cli = _is_cli(rel)
     tools = {f for f in _all_files() if f.startswith("host/tools/")}
+    tools |= {
+        f for f in _all_files() if f.startswith("host/analysis/") and _is_cli(f)
+    }  # (the offline analysis CLIs call one another's writers: imurec → imuana)
     return (
         bool(rs)
         and is_cli

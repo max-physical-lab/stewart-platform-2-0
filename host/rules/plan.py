@@ -39,12 +39,11 @@ from hw.servo import RPM
 from host.safety.accel import A_PLAN
 from host.rules.planning import Budget, Plan, PlanRig, plan_move  # (the one planner: host/rules/planning.py, pure; re-exported here for the platform's callers)
 from host.rules.dynamics import Dynamics
+from host.base.rigdata import TORQUE_SHARE
 from host.machine.timing import check_rate, spread
 
-# Share of the fitted acceleration ceiling a plan may use; the rest is the
-# servo's feedback headroom (delays, leg-to-leg skew, model error).
-# 0.8 is chosen, not derived: the three headroom terms above were never measured (a sweep of 0.6-1.0 on the emulator would show the knee).
-TORQUE_SHARE = 0.8
+# TORQUE_SHARE (the share of the fitted acceleration ceiling a plan may use) is a number: host/base/rigdata.py owns it, so the hub's frame reads it without
+# loading this module's MuJoCo dynamics.
 
 
 def delivery_spread(rate: float) -> float:

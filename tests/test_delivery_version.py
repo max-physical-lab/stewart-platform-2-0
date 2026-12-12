@@ -57,7 +57,8 @@ from source.closure import code_fingerprint, imports
 # without it (the old code repeats bit for bit): spread 2.524e-3 s, peak 330.6 (without: 2.494e-3, 327.9), the same model sampled from another instant: VERSION kept
 # 12-12 (#615, #616): renames of private names to public ones and attributes read directly (World._emit -> emit, host._trim_* -> trim_*, CMachine.link, claim_info on a hub with no session): no delivery rule or timing changed. VERSION kept
 # 12-12 (#626, #628, #629): the `lost` text names the legs with no read (host/session/host.py), the power rules gain `next_steps`, a restore adjusts the zeros marker: no delivery rule or timing changed. VERSION kept
-PIN = (1, "7c3490fecc0d9322")
+# 12-12 (hub startup): TORQUE_SHARE moved to host/base/rigdata.py, imudyn imports scipy.signal lazily: no delivery rule or timing changed. VERSION kept
+PIN = (1, "e46eb645777fdba5")
 
 
 def test_the_delivery_measurement_is_versioned_with_the_code_it_runs():

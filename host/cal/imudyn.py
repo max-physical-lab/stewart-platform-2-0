@@ -38,7 +38,6 @@ from dataclasses import dataclass
 
 import numpy as np
 from scipy.optimize import least_squares
-from scipy.signal import savgol_filter
 from scipy.spatial.transform import Rotation
 
 G0 = 9.80665
@@ -116,6 +115,8 @@ class Motion:
         return float(self.t[1] - self.t[0])
 
     def filt(self, x: np.ndarray) -> np.ndarray:
+        from scipy.signal import savgol_filter  # lazy: scipy.signal (+ stats, ~64 MB) stays off the hub's startup; only a fit that smooths needs it
+
         return savgol_filter(np.asarray(x, float), _k(self.win, self.dt), 2, axis=0)
 
     def data(self, t: np.ndarray, v: np.ndarray, tau: float) -> np.ndarray:

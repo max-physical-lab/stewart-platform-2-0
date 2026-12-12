@@ -83,7 +83,14 @@ EXEMPT = {
         "host/analysis/imuana.py",
         "save",
     ): "the plate IMU's calibration (its own `imu` section, actor ident:imu, host/cal/calrules.py), written by the offline CLI run by hand: no zero, current or machine state moves",
-    ("host/analysis/imuana.py", "main"): "the offline CLI's entry (python -m host.analysis.imuana --save): its one writer is save, above",
+    (
+        "host/analysis/imuana.py",
+        "save_identity",
+    ): "the plate IMU's identified mount stored as the same `imu` section (actor ident:imu), by imurec calibrate / imuana --identify run by hand: no zero, current or machine state moves",
+    (
+        "host/analysis/imuana.py",
+        "main",
+    ): "the offline CLI's entry (python -m host.analysis.imuana --save / --identify): its writers are save and save_identity, above",
     ("host/cal/calfile.py", "record"): "the bring-up tool's own file writer (host/cal/calfile.py, run by hand): not the served machine",
     ("host/cal/calfile.py", "set_section"): "the bring-up tool's own file writer (as record)",
     ("host/tools/calcli.py", "main"): "the operator CLI's dispatch (its writes are the cmd_* functions above)",
@@ -175,6 +182,7 @@ PROVEN = {
     ("host/calrun/boardcal.py", "main"): "offline",
     ("host/calrun/skipwatch.py", "main"): "offline",
     ("host/analysis/imuana.py", "save"): "offline",
+    ("host/analysis/imuana.py", "save_identity"): "offline",
     ("host/analysis/imuana.py", "main"): "offline",
     ("host/tools/calcli.py", "cmd_restore"): "offline",
     ("host/tools/calcli.py", "cmd_restamp"): "offline",
