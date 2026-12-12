@@ -38,7 +38,12 @@ cd "$(dirname "$0")/.." || exit 2
 # origin/main. CI sets it to the pushed range's start (github.event.before, or the PR's base): on a push to main, origin/main is the
 # pushed commit itself, so the merge-base is HEAD and the scope would be empty.
 base=${BASE:-}
-case $base in ''|0000000000000000000000000000000000000000) base=$(git merge-base HEAD origin/main 2>/dev/null || echo HEAD) ;; esac
+case $base in ''|0000000000000000000000000000000000000000)
+  base=$(git merge-base HEAD origin/main) || {  # no fallback: a BASE of HEAD empties every changed-file scope and each gate says ok (#700)
+    echo "lint: no BASE: origin/main is absent or shares no history with HEAD, so the changed-file checks would judge nothing. git fetch origin, or set BASE=<commit>." >&2
+    exit 2
+  } ;;
+esac
 git cat-file -e "$base^{commit}" 2>/dev/null || { echo "lint: BASE '$base' is not a commit in this checkout" >&2; exit 2; }
 
 all=

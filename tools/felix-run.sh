@@ -115,6 +115,12 @@ main() {
     && git worktree add -q --detach $run $ref" || fetched=$?
   [ -z "$hold" ] || git update-ref -d "$hold" 2>/dev/null || :
   [ "$fetched" = 0 ] || { echo "felix-run: $short could not be fetched on $target_name (not on the other repo or origin?)" >&2; exit 69; }
+  # This checkout's origin/main goes too (#700): lint.sh diffs from it and a rule test reads it, a node has no remote to fetch it from
+  # and felix's fetch above may have failed. Never forced: a run does not wind back the newer one another run brought (main only grows).
+  if om=$(git rev-parse -q --verify refs/remotes/origin/main); then
+    err=$(git push -q "$target:$repo" "$om:refs/remotes/origin/main" 2>&1) \
+      || echo "felix-run: origin/main not moved on $target_name: $(printf '%s\n' "$err" | grep -m1 -E 'rejected|fatal|error')" >&2
+  fi
 
   assets_
   ins_sha=  # the digest of each shipped input, as shipped: a rerun ships the same bytes or refuses (rerun_main)

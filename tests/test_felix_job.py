@@ -142,6 +142,28 @@ def meta_run(rec: Path) -> Path:
     return Path(line.split('"')[3])
 
 
+def test_the_clients_origin_main_goes_with_the_run_and_is_never_wound_back(tmp_path):
+    """#700: the lint's BASE and a rule test read origin/main on the machine the run lands on. The fake felix cannot fetch its own here (a
+    node has no remote at all), so only what the client sends moves it."""
+    s = Sandbox(tmp_path)
+
+    def git(where: Path, *args: str) -> str:
+        me = ["-c", "user.name=sp2-test", "-c", "user.email=sp2-test@local"]
+        return subprocess.run(["git", "-C", str(where), *me, *args], check=True, capture_output=True, text=True).stdout.strip()
+
+    git(s.repo, "remote", "set-url", "origin", str(tmp_path / "nowhere"))
+    older = git(s.client, "rev-parse", "HEAD")
+    later = git(s.client, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "later")
+    for mine in (later, older):  # a newer one is brought; an older one does not take it back
+        git(s.client, "update-ref", "refs/remotes/origin/main", mine)
+        r = subprocess.run(
+            ["sh", str(FELIX_RUN), "-m", "0.5", "1", "HEAD", "git rev-parse origin/main"], cwd=s.client, env=s.env, capture_output=True, text=True, timeout=240
+        )
+        said = [x for x in r.stderr.splitlines() if "origin/main" in x]
+        assert r.returncode == 0 and later in r.stdout, (r.stdout, said)
+    assert any("origin/main not moved" in x and "rejected" in x for x in said), said
+
+
 def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
     s = Sandbox(tmp_path)
     p, out = start_client(s, TICKS.format(n=30))
