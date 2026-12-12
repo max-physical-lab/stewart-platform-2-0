@@ -181,6 +181,8 @@ def truth(s, legs: list[int], voided: Callable[[], bool] = lambda: False) -> np.
     `voided`: a Stop since the command was admitted (the probes end at their next step). Refused as the module says."""
     from host.calrun.calreads import store  # lazy: the store
 
+    if imucal.stale(store(s).history()):  # (it would write zeros the newer calibration disagrees with, #789)
+        raise ValueError("calrun.zero.apply slip: the IMU calibration is older than the zeros: measure it again (imurec level) first")
     cal = imucal.of(store(s).read())
     t0 = time.time()
     v, obs = _drive(s, cal, observe(s, cal), legs, voided)

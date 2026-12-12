@@ -36,6 +36,7 @@ class Entry:
     sha256: str
     file: Path
     import_seq: int | None = None
+    source: str = ""  # what the write was for (`write.origin.source`)
 
 
 def canonical(doc: dict) -> bytes:
@@ -166,6 +167,7 @@ def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
             row.get("sha256", ""),
             file,
             row.get("import_seq"),
+            (row.get("origin") or {}).get("source", ""),
         )
     data = gzip.decompress(file.read_bytes())  # (no index row: rebuilt from the snapshot itself, an import's seq from its name)
     rev = int(name[:6]) if _SNAP.match(name) else 0
@@ -180,6 +182,7 @@ def _entry(hdir: Path, name: str, row: dict | None) -> Entry:
         digest(data),
         file,
         int(m[1]) if m else None,
+        (w.get("origin") or {}).get("source", ""),
     )
 
 

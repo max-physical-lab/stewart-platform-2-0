@@ -10,7 +10,8 @@ of one leg is 2.2° with the plate level (≥1.7°) and falls as the plate tilts
 Each period (POLL_S; CONFIRM_S while a hold is over the floor and not yet K of them) the thread reads one gravity window when nothing else owns the plate or the ESP's stream: a mode (run, script, follow), a
 fault, a recording's stream, or crank movement over STILL_DEG across the window. Every sample is logged whole (`slipwatch.jsonl`: reads,
 gravity, tilt, status). Armed from the hub's start (`cal slip-watch --no-on` disarms until the next start); detect only, it never gates or drives.
-A `slip` is told in `status` and on the control page with the correction (CORRECT). Naming the legs and the correction are host/calrun/slipsolve.py's."""
+A `slip` is told in `status` and on the control page with the correction (CORRECT). An IMU calibration older than the zeros (`imucal.stale`)
+judges nothing: `status` is `stale`, with the way to measure it again (REMEASURE). Naming the legs and the correction are host/calrun/slipsolve.py's."""
 
 from __future__ import annotations
 
@@ -38,6 +39,7 @@ K = 3  # holds over CLEAN_DEG in a row make a slip (slipguard's K)
 REUSE_S = 2 * realesp.STREAM_LIVE_S
 LOG = "slipwatch.jsonl"
 CORRECT = "cal zero --source slip --legs all"  # the IMU names the leg and re-zeros it (host/calrun/slipflow.py); several legs: cal vision-apply
+REMEASURE = "python -m host.analysis.imurec level NAME"  # a stale IMU calibration judges nothing until measured again
 
 
 def judge(tilt: float, streak: int) -> tuple[str, int]:
@@ -122,7 +124,8 @@ class SlipWatch:
 
     def snapshot(self) -> dict:
         out = {"on": self.on, "status": self.status, "streak": self.streak, "error": self.error, "last": self.last}
-        return {**out, "next": CORRECT} if self.status == "slip" else out
+        todo = {"slip": CORRECT, "stale": REMEASURE}.get(self.status)
+        return {**out, "next": todo} if todo else out
 
     def period(self) -> float:
         """s to the next sample."""
@@ -144,6 +147,10 @@ class SlipWatch:
         st = s.machine.status()
         if (why := due(self.live, st)) is not None:
             self.last = {"at": time.time(), "skipped": why}
+            return None
+        if imucal.stale(store(s).history()):  # (zeros changed since it was measured: it would read that change as a slip, #789)
+            self.status, self.streak = "stale", 0
+            self.last = {"at": time.time(), "skipped": "stale"}
             return None
         held = gravity_window(s, st)
         if isinstance(held, str):

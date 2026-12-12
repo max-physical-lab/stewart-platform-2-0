@@ -81,13 +81,18 @@ def put_level(section: dict, doc: dict, source: str, at: str) -> None:
     section["level_source"], section["at"] = source, at
 
 
-def trim_deg(doc: dict, history) -> np.ndarray:
-    """(roll, pitch) deg to command so that the plate is level to gravity: the stored section's `level_rad` (the true vertical in the encoders'
-    frame) while it is fresh (host/cal/imuid.py freshness: no later change of what it was measured through), else none."""
+def stale(history) -> bool:
+    """Whether the stored section no longer stands (host/cal/imuid.py freshness: a later change of what it was measured through)."""
     from . import imuid  # lazy: scipy
 
+    return imuid.freshness(history)["stale"]
+
+
+def trim_deg(doc: dict, history) -> np.ndarray:
+    """(roll, pitch) deg to command so that the plate is level to gravity: the stored section's `level_rad` (the true vertical in the encoders'
+    frame) while it is fresh (`stale`), else none."""
     s = doc.get(KEY)
-    if not isinstance(s, dict) or imuid.freshness(history)["stale"]:
+    if not isinstance(s, dict) or stale(history):
         return np.zeros(2)
     return np.degrees(np.asarray(s["level_rad"], float))
 

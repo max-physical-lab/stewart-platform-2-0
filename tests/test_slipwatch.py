@@ -24,7 +24,7 @@ def watcher(monkeypatch, tmp_path, rig, q, g, mode="idle", fault="", streaming=F
     status = SimpleNamespace(q=q, state="stopped", fault=fault)
     machine = SimpleNamespace(status=lambda: status, link=None)
     live = SimpleNamespace(session=SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik)))
-    monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}))
+    monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: []))
     monkeypatch.setattr(slipwatch.imucal, "of", lambda doc: cal)
     monkeypatch.setattr(slipwatch.imuturn, "gravity", lambda m, c, between=None: (between and between(), g(status) if callable(g) else g)[1])
     monkeypatch.setattr(slipwatch.realesp, "streaming", lambda m: streaming)
@@ -58,6 +58,18 @@ def test_a_hold_that_fits_is_logged_whole_and_ok(monkeypatch, tmp_path, rig):
     assert row["status"] == "ok" and row["tilt_deg"] < 0.01
     logged = json.loads((tmp_path / slipwatch.LOG).read_text())
     assert logged["q"] == q.tolist() and len(logged["g"]) == 3
+
+
+@pytest.mark.parametrize(("source", "status"), [("vision", "stale"), ("slip", "ok")])
+def test_zeros_changed_after_the_imu_was_measured_are_not_judged_unless_the_imu_wrote_them(monkeypatch, tmp_path, rig, source, status):
+    q = np.zeros(6)
+    w = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q))
+    past = [SimpleNamespace(rev=1, actor="a", keys=("imu",), source=""), SimpleNamespace(rev=2, actor="b", keys=("zero",), source=source)]
+    monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}, history=lambda: past))
+    row = w.sample()
+    assert w.status == status
+    assert (row is None) == (status == "stale")
+    assert w.snapshot().get("next") == (slipwatch.REMEASURE if status == "stale" else None)
 
 
 def test_reads_a_leg_off_are_a_slip_after_k_holds(monkeypatch, tmp_path, rig):
