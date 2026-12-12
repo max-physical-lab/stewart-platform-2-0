@@ -113,7 +113,9 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
             if u.path in POST_PATHS:
                 return self._send(405, {"ok": False, "msg": f"{u.path} is POST"})
             if u.path not in GET_PATHS:
-                return self._send(404, {"ok": False, "msg": "GET /status | /detections?since=&wait= | /snap | /stream?fps=&w= ; POST /record /stop /profile"})
+                return self._send(
+                    404, {"ok": False, "msg": "GET /status | /detections?since=&wait=&watch= | /snap | /stream?fps=&w= ; POST /record /stop /profile"}
+                )
             q = {k: v[0] for k, v in parse_qs(u.query).items()}  # (one value a key: parse_qs gives lists, and a list is no number)
             try:
                 if u.path == "/snap":
@@ -122,7 +124,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[BaseHTTPReque
                     return self._stream(q)
                 if u.path == "/detections":
                     since = None if "since" not in q else _int(q, "since")
-                    return self._send(200, camd.detections(since, _num(q, "wait", WAIT_DEFAULT)))
+                    return self._send(200, camd.detections(since, _num(q, "wait", WAIT_DEFAULT), q.get("watch") != "0"))
                 return self._send(503 if camd.dead else 200, camd.health())  # dead: 503 with camera "dead" and the error
             except Unavailable as e:
                 return self._send(503, {"ok": False, "msg": str(e)})

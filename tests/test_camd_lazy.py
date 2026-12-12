@@ -10,12 +10,15 @@ import threading
 import time
 from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
+from typing import Any, cast
 
 import cv2
 import pytest
 import numpy as np
 
-from host.camera import camproxy
+from host.camera import camproxy, visioncal, visionstream
+from tests.waiting import holds_within
 from vision import camd, camd_http
 from vision.source import Grab, Source, VideoSource
 from vision.target import Target
@@ -167,3 +170,85 @@ def test_the_hub_client_reuses_one_connection_and_redoes_one_camd_closed_while_i
         camproxy._drop()
         srv.shutdown()
         srv.server_close()
+
+
+def test_a_consumer_that_does_not_watch_leaves_detection_at_the_idle_rate():
+    src = CountingSrc()
+    c = camd.Camd(lambda p: src, Target())
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), camd_http.make_handler(c, threading.Semaphore(3)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    conn = http.client.HTTPConnection("127.0.0.1", srv.server_address[1], timeout=5)
+    try:
+        for path in ("/detections?watch=0", "/detections?since=0&wait=0.1&watch=0"):
+            conn.request("GET", path)
+            r = conn.getresponse()
+            r.read()
+            assert r.status == 200
+        assert c.watched == 0.0 and not c.wake.is_set()  # nothing asked for the full rate
+        conn.request("GET", "/detections")
+        conn.getresponse().read()
+        assert c.watched > time.monotonic()
+    finally:
+        conn.close()
+        srv.shutdown()
+        srv.server_close()
+        src.close()
+
+
+def test_the_stream_asks_for_the_full_rate_only_while_its_owner_needs_it():
+    asked: list[tuple] = []
+    need = [False]
+    seen = threading.Event()
+
+    def fetch(since, wait, watch=True):
+        asked.append((since, wait, watch))
+        if since is not None and watch:
+            seen.set()
+        time.sleep(0.01)
+        return {"head": 0, "gap": 0, "dets": []}
+
+    reads = SimpleNamespace(start=lambda: None, stop=lambda: None)
+    s = visionstream.VisionStream(reads=cast(Any, reads), store_path="", on_row=lambda r: None, worker=cast(Any, None), fetch=fetch, full=lambda: need[0])
+    s.start()
+    try:
+        assert holds_within(lambda: len(asked) > 2, 2.0)
+        assert all(a[1:] == (visionstream.IDLE_WAIT, False) for a in asked[1:])
+        need[0] = True
+        assert seen.wait(2.0) and asked[-1][1:] == (visionstream.POLL_WAIT, True)
+    finally:
+        assert s.stop()
+
+
+def _cal(tmp_path, emulated=False, state="off", drives=("off",) * 6, waiting=None, lost=None, absent=False):
+    session = SimpleNamespace(waiting=waiting, host=SimpleNamespace(lost=lost), status=lambda: SimpleNamespace(state=state, drives=drives))
+    live = SimpleNamespace(session=session, absent=absent)
+    return visioncal.VisionCal(live, {}, store_path=str(tmp_path / "c.json"), log_dir=tmp_path, worker=SimpleNamespace(), emulated=emulated)
+
+
+def test_the_full_rate_is_asked_for_by_live_a_tap_power_or_a_pose_that_is_wanted(tmp_path):
+    assert not _cal(tmp_path).full_rate()  # the bench at rest: released, pose known
+    assert _cal(tmp_path, state="on", drives=("on",) * 6).full_rate()
+    assert _cal(tmp_path, state="stopped", drives=("on",) * 6).full_rate()
+    assert _cal(tmp_path, waiting=object()).full_rate()
+    assert _cal(tmp_path, lost="no pose").full_rate()
+    assert not _cal(tmp_path, absent=True, state="fault", lost="no encoder reads").full_rate()
+    live = _cal(tmp_path)
+    live.on = True
+    assert live.full_rate()
+    tapped = _cal(tmp_path)
+    tapped.stream = cast(Any, SimpleNamespace(tap=lambda d: None))
+    assert tapped.full_rate()
+
+
+def test_an_emulated_machine_takes_the_cameras_full_rate_for_live_only_and_no_slip_verdict(tmp_path, monkeypatch):
+    vc = _cal(tmp_path, emulated=True, state="on", drives=("on",) * 6)
+    assert not vc.full_rate()
+    vc.on = True
+    assert vc.full_rate()
+    monkeypatch.setattr(vc.slip, "consume", lambda row: True)
+    assert not vc.guard({"ok": True})
+    vc.start()
+    try:
+        assert vc.stream is None  # no camera of its own: nothing polls camd until Live
+    finally:
+        assert vc.stop()

@@ -70,7 +70,7 @@ def attach(live, rig_kind: str, runs_dir: str) -> list:
     rig = rig_of()
     judge = judge_worker(rig)  # one lazy child for all (started by the first judgement): a skip judgement waits at most one Live judge call
     try:  # (a failure below closes it: nothing else has started)
-        live.vision = VisionCal(live, rig, worker=judge)
+        live.vision = VisionCal(live, rig, worker=judge, emulated=live.spec.kind == "emu")
         users: list[Any] = [live.vision]
         live.companions.append(live.vision)
         if rig_kind != verbs.CRANK:

@@ -7,7 +7,9 @@ trusted (rms_px ≤ TRUST_PX). A measurement that cannot be judged is a row too,
 no encoder reads to pair the frames with, the plate moved (corners, but no still), camd is down, no board model in the store, or the judge failed.
 
 The stream (host/camera/visionstream.py: every detection paired with the crank at its exposure, judged, with its uncertainty) runs from the
-hub's start: the slip guard (host/calrun/slipguard.py, #374) reads every row. Live keeps the rows (the page draws them as a timeline,
+hub's start: the slip guard (host/calrun/slipguard.py, #374) reads every row. It asks camd for its full rate only while something needs it
+(`full_rate`), else one detection a second (#491). An emulated machine has no camera of its own (the board camera sees the bench's plate): its
+stream starts with Live only, and the slip guard does not read it. Live keeps the rows (the page draws them as a timeline,
 Follow reads them, the log keeps them); Live off keeps none. Measure (one still, FRAMES frames) and Calibrate (visionzero) stay on this thread.
 Off: a measure() asks for one; a calibrate() runs host/camera/visionzero.py's job (two stills, the re-zero, a check) on the same thread. What the
 thread is doing now is `progress` ({job, step, k, n}: a still's frame k of n, the judge, the re-zero), the last job's outcome `result`. Rows are kept in memory for the page (ROWS) and appended to visionlog.jsonl (the board's dir) for good. Reading
@@ -29,6 +31,8 @@ from host import jsonlog
 import numpy as np
 
 from core import paths
+from hwc.serve.deployinfo import energized
+
 from host.cal.calstore import CalStore
 from host.camera import visionzero
 from host.calrun import zerocheck
@@ -50,8 +54,8 @@ STILL_FRAMES = (FRAMES, 48)  # a still's frames (cal.vision.still): camd's 15 Hz
 
 
 class VisionCal:
-    def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None):
-        self.live = live
+    def __init__(self, live, rig: dict, store_path: str | None = None, log_dir: Path | None = None, worker=None, emulated: bool = False):
+        self.live, self.emulated = live, emulated
         self.issuer: tuple = (None, None)  # (who, client) of the page that asked the last job (set_follow, calibrate)
         self.epoch: int | None = None  # the Stop count the last calibrate was admitted under (visionzero._voided)
         self.store_path = store_path or str(calib.default_path())
@@ -80,7 +84,22 @@ class VisionCal:
 
     def start(self) -> None:
         self._thread.start()
-        self._ensure_stream()  # from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
+        if not self.emulated:
+            self._ensure_stream()  # from the start: the slip guard judges every row while the machine moves (#374; 12-05: 10.6 rows/s, no stall added)
+
+    def full_rate(self) -> bool:
+        """Whether camd's full rate is needed now (else it detects once a second, #491): Live keeps the rows or a recording taps them; or, on the
+        bench, the drives may hold power (the slip guard judges a machine that moves, #374) or the camera's pose is asked for (a session waiting for
+        its legs, or one that has lost the pose: realturn, solve_fk, at most campose.MAX_AGE old, which the idle rate does not give)."""
+        if self.on or (self.stream is not None and self.stream.tap is not None):
+            return True
+        s = self.live.session
+        if self.emulated or s is None or self.live.absent:
+            return False
+        if s.waiting is not None or s.host.lost is not None:
+            return True
+        st = s.status()
+        return energized(st.state, st.drives)
 
     def _judge(self) -> Worker:
         if self._worker is None:
@@ -130,6 +149,7 @@ class VisionCal:
                 worker=self._judge(),
                 geom=lambda: applied_geom(self.live),
                 on_pose=self._camera_pose,
+                full=self.full_rate,
             )
             self.stream.start()
         elif self.stream.ended():  # (its thread died (round 7 P7): the stream is kept, its thread replaced)
@@ -140,12 +160,13 @@ class VisionCal:
         stream at the camera's rate is ~394 MB/day of log (12-05: 430 B a row, 10.6 rows/s)."""
         if self.on:
             self.record(row)
-        elif self._guard(row):
+        elif self.guard(row):
             self._log(row)  # (the trip's row is kept: Live off keeps no other)
 
-    def _guard(self, row: dict) -> bool:
-        """The slip guard on a row; True: it tripped (the host held) and Follow is off (it would trim the loose crank back: #374)."""
-        if not self.slip.consume(row):
+    def guard(self, row: dict) -> bool:
+        """The slip guard on a row; True: it tripped (the host held) and Follow is off (it would trim the loose crank back: #374). An emulated
+        machine's cranks are not what the camera sees: no row of it is judged."""
+        if self.emulated or not self.slip.consume(row):
             return False
         self.follow.set_on(False)
         return True
@@ -324,7 +345,7 @@ class VisionCal:
 
     def record(self, row: dict) -> None:
         self.rows.append(row)
-        self._guard(row)  # (before Follow: a slipped leg is held and Follow turned off, not trimmed after)
+        self.guard(row)  # (before Follow: a slipped leg is held and Follow turned off, not trimmed after)
         self.follow.consume(row)
         self._log(row)
 

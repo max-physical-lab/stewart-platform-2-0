@@ -3,7 +3,7 @@
 camera only to a process a person allowed: click Allow), leave it open: `uv run --frozen python -m vision.camd`.
 
 A camera that fails or ends marks camd dead and the process exits EXIT_DEAD (launchd KeepAlive restarts it). The board head
-detects at MAX_FPS while recording or watched, 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
+detects at MAX_FPS while recording or watched (a /detections that asks to watch), 1 a second otherwise; each frame goes to every tap. A frame is decoded only when a
 consumer wants it (the head's next detection is due, a snap or a stream asks): idle, that is about 2 frames a second (#491).
 Recordings: <board_dir>/<name>/ (mode video: vision/camd_video.py).
 """
@@ -404,19 +404,19 @@ class Camd:
                 "sha": sha,
             }
 
-    def detections(self, since: int | None = None, wait: float = 0.0) -> dict:
+    def detections(self, since: int | None = None, wait: float = 0.0, watch: bool = True) -> dict:
         """The detections after number `since` (oldest first), each {seq, mono, wall, ids, px}; `head` is the newest number.
         since None: no list, the head only (a consumer starts from now). Waits up to `wait` s (≤ WAIT_MAX) for one. A consumer that
-        fell behind the ring gets the oldest kept and `gap` (the detections it missed). Asking keeps detection at max_fps for WATCH_S."""
+        fell behind the ring gets the oldest kept and `gap` (the detections it missed). Asking with `watch` keeps detection at max_fps for
+        WATCH_S; without it the consumer takes what the idle rate gives (#491: a hub at rest polled and so held the full rate for good)."""
         if wait < 0 or wait > WAIT_MAX:
             raise BadRequest(f"wait: a number in [0, {WAIT_MAX:g}]")
         with self.cv:
-            self.watched = time.monotonic() + WATCH_S
-            self.wake.set()
+            if watch:
+                self.watched = time.monotonic() + WATCH_S
+                self.wake.set()
             if since is not None and wait > 0:
-                end = time.monotonic() + wait
-                while self.seq <= since and not self.dead and (left := end - time.monotonic()) > 0:
-                    self.cv.wait(left)
+                self.cv.wait_for(lambda: self.seq > since or self.dead is not None, wait)
             if self.dead:
                 raise Unavailable(self.dead)
             head = self.seq

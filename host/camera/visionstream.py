@@ -13,7 +13,8 @@ Computes what the judge does not: every detection as a timed row (crank at its �
 ROW_SIGMA_DEG (0.15°: the camera's own still noise, host/cal/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
 δt ≤ 5 ms. The judge runs in its child, one call after another, so rows come out in detection order; each is emitted through `on_row`.
 Camera frames come from camd over HTTP (host/camera/camdfeed.py); crank angles from the machine's stamped reads (host/link/readhist.py ReadFeed,
-polled faster than the reads come).
+polled faster than the reads come). camd detects at its full rate only while its owner says it needs it (`full`); else the stream takes the
+idle rate, one a second (#491).
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ from host.cal.stills import MIN_IDS
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
 POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
+IDLE_WAIT = 0.5  # s: the same while the full rate is not asked (camd detects once a second then): the longest a new need of it waits
 RETRY_S = 0.5  # s: after camd does not answer, the wait before the next try
 PENDING = 64  # judge calls waiting at most (a slow judge: the oldest waiting detection is dropped, counted)
 SAMPLES = 20000  # ok rows kept for estimate_tau (about an hour at camd's 10 Hz)
@@ -51,19 +53,22 @@ class VisionStream:
         tau_s: float = 0.0,
         tau_sd_s: float = math.nan,
         exposure_s: float = 1 / 30,
-        fetch: Callable[[int | None, float], dict] | None = None,
+        fetch: Callable[..., dict] | None = None,
+        full: Callable[[], bool] = lambda: True,
         worker: Worker,
         geom: Callable[[], dict | None] = lambda: None,
         on_pose: Callable[[np.ndarray, float], None] | None = None,
     ):
         """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: 0, unknown: every row says so); exposure_s: the exposure's bound (s).
-        on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant."""
+        on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant.
+        full(): whether camd's full rate is needed now, asked before each call; False: the call is `fetch(since, IDLE_WAIT, False)`."""
         self.reads, self.store_path, self.on_row = reads, store_path, on_row
         self.on_pose = on_pose  # (pose mm/deg, the exposure's monotonic time) of each still whose pixels fit (rms_px ≤ TRUST_PX): the host's camera pose
         self.geom = geom  # the identification the session's host drives (host/camera/visionwork.py applied_geom), read at each row
         self.tau, self.tau_sd, self.exposure = float(tau_s), float(tau_sd_s), float(exposure_s)
         self.fetch = fetch or camdfeed.detections  # (camd's client: looked up at the call, so a test may stand in for it)
+        self.full = full
         self.error: str | None = None  # what stopped the last step (camd): the thread lives on
         self.tap: Callable[[dict], None] | None = (
             None  # a recording's (host/served/realrecord.py ServedRecording): each detection as the camera saw it, in detection
@@ -112,7 +117,7 @@ class VisionStream:
             try:
                 if since is None:
                     since = int(self.fetch(None, 0.0)["head"])  # from now on: nothing before the stream started
-                got = self.fetch(since, POLL_WAIT)
+                got = self.fetch(since, POLL_WAIT) if self.full() else self.fetch(since, IDLE_WAIT, False)
                 self.error = None
             except Exception as e:  # noqa: BLE001 camd down, the machine's link: said in `error`; the stream carries on when they answer
                 self.error = f"{type(e).__name__}: {e}"
