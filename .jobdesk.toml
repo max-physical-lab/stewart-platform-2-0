@@ -1,0 +1,29 @@
+# What this repo tells jobdesk (jobdesk/decl.py): `jobdesk tasks` lists it. Agents say what they want (`jobdesk test tests/test_fan.py`,
+# `jobdesk lint`); the command's size, environment and machine come from here, the measured history and the host table (`jobdesk node list`).
+# Needs are tags of a machine: felix (its ~/sp2-state, the deploys), hardware (the bench), darwin/linux, assets (built products).
+
+[task.test]
+cmd = "uv run pytest -q -p no:cacheprovider"
+each = true
+
+[task.lint]
+cmd = "sh tools/lint.sh"
+cpu = 5
+gb = 2.1
+
+[task.deploy-prepare]   # jobdesk deploy-prepare <sha>: the slow half of a deploy (worktree, uv sync, assets), felix's own state
+cmd = "sh deploy/deploy-felix.sh --prepare-only"
+needs = ["felix"]
+
+[task.deploy]           # jobdesk deploy <service> <sha>: the switch only
+cmd = "sh deploy/deploy-felix.sh"
+needs = ["felix"]
+
+# Any command, `jobdesk run -- ...` too, that touches felix's state or the bench is placed there without anyone saying so.
+[[rule]]
+match = 'deploy/deploy-felix\.sh|sp2-state|/tmp/sp2_trial|deploy/(backup|install|prune-deploys)\.sh'
+needs = ["felix"]
+
+[[rule]]
+match = 'host/server\.py|vision/camd|ident/camlatency|tools/(rtf|calrun)'
+needs = ["hardware"]
