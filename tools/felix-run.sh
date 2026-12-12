@@ -384,21 +384,38 @@ assets_() {
 # TAKE runs on the other Mac ($1 the run worktree, $2 its main checkout, the rest the directories; stdin: this checkout's sha256 sums):
 # main's directories are cloned, what this checkout does not have is removed, what differs or is missing is named on stdout.
 TAKE='set -e
-cd "$1"; main=$2; shift 2
-for d; do mkdir -p "$d"; [ ! -d "$main/$d" ] || cp -cR "$main/$d/." "$d" 2>/dev/null || cp -R "$main/$d/." "$d"; done
+cd "$1"; main=$2; key=$3; shift 3
+store=$HOME/.cache/sp2-assets; base=$main
+if [ -d "$store/$key" ]; then base=$store/$key  # these exact bytes were shipped here before
+elif [ ! -d "$main/$1" ]; then base=$(ls -dt "$store"/*/ 2>/dev/null | head -n 1) base=${base%/}; fi  # no main copy on this machine: the newest shipped copy is the base
+for d; do mkdir -p "$d"; if [ -n "$base" ] && [ -d "$base/$d" ]; then cp -cR "$base/$d/." "$d" 2>/dev/null || cp -R "$base/$d/." "$d"; fi; done
 want=$(mktemp); cat >"$want"
 find "$@" -type f | tr "\n" "\0" | xargs -0 shasum -a 256 | awk -v w="$want" '\''
   BEGIN { while ((getline l < w) > 0) h[substr(l, 67)] = substr(l, 1, 64) }
   { p = substr($0, 67); if (!(p in h)) print "x " p; else if (h[p] == substr($0, 1, 64)) delete h[p] }
   END { for (p in h) print "s " p }'\'' | while read -r k p; do if [ "$k" = s ]; then printf "%s\n" "$p"; else rm -f "$p"; fi; done
 rm -f "$want"'
+# SAVE: a machine with no main copy of the products (a node) keeps what was shipped, under the hash of its content (the newest three): the next
+# run of the same bytes ships nothing, and a rebuilt set ships only what differs from the newest. Felix's main is its copy: nothing saved there.
+SAVE='set -e
+cd "$1"; main=$2; key=$3; shift 3
+store=$HOME/.cache/sp2-assets
+[ ! -d "$main/$1" ] || exit 0
+[ ! -d "$store/$key" ] || exit 0
+mkdir -p "$store"; t=$store/.new-$key.$$; rm -rf "$t"; mkdir "$t"
+for d; do if [ -d "$d" ]; then mkdir -p "$t/$d"; cp -R "$d/." "$t/$d"; fi; done
+mv "$t" "$store/$key"
+ls -dt "$store"/*/ | tail -n +4 | while read -r o; do rm -rf "${o:?}"; done'
 ship_() {
-  list=$(cd "$top" && find -H $have -type f | tr '\n' '\0' | xargs -0 shasum -a 256 |
-    ssh_ "$target" "sh -c $(q "$TAKE") sh $(q "$run") \$HOME/$repo $have") || return 1
+  sums=$(cd "$top" && find -H $have -type f | tr '\n' '\0' | xargs -0 shasum -a 256 | sort -k2) || return 1
+  key=$(printf '%s\n' "$sums" | shasum -a 256 | cut -c1-16)
+  list=$(printf '%s\n' "$sums" | ssh_ "$target" "sh -c $(q "$TAKE") sh $(q "$run") \$HOME/$repo $key $have") || return 1
   sent=0
-  [ -n "$list" ] || return 0
-  sent=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
-  printf '%s\n' "$list" | COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T - | ssh_ "$target" "tar -C $run -xf -"
+  if [ -n "$list" ]; then
+    sent=$(printf '%s\n' "$list" | wc -l | tr -d ' ')
+    printf '%s\n' "$list" | COPYFILE_DISABLE=1 tar --no-xattrs -C "$top" -cf - -T - | ssh_ "$target" "tar -C $run -xf -" || return 1
+  fi
+  ssh_ "$target" "sh -c $(q "$SAVE") sh $(q "$run") \$HOME/$repo $key $have" >&2 || echo "felix-run: could not keep the shipped products on $target_name (the next run ships them again)" >&2
 }
 main "$@"
 exit
