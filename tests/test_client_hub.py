@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-from host.client import cli
+from host.client import cli, trials
 from host.client.api import Client
 from host.client.envelope import Fail
 
@@ -152,14 +152,14 @@ class Runner:
 
 def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave_it(capsys):
     c = Runner({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
-    done = cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
+    done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)  # (no --record: the host stamped the name)
     assert c.waited == ["wobble-1207120000"] and done["recorded"]["name"] == "wobble-1207120000"
     assert json.loads(capsys.readouterr().out.splitlines()[0])["elapsed"] == 1.0  # (the progress lines come as they are: the document is the command's)
     c = Runner({"name": "morning", "kind": "session", "t": 9.0})  # a session recording holds the run: no bundle of its own to wait for
-    done = cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
+    done = trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
     assert c.waited == [] and done["session_recording"] == "morning" and "recorded" not in done
     c = Runner(None)
-    cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
+    trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
     assert c.waited == ["mine"]
 
 
@@ -170,7 +170,7 @@ def test_a_run_that_was_stopped_is_a_failure_that_keeps_what_it_did():
 
     c = Stopped({"name": "wobble-1207120000", "kind": "script", "t": 1.0})
     with pytest.raises(Fail) as e:
-        cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
+        trials.run_script(cast(Client, c), {"type": "script", "routine": "wobble"}, 5.0)
     kept = cast(dict, e.value.result)
     assert e.value.code == "failed" and "stopped" in e.value.message and kept["recorded"]["ended"] == "stopped"
     assert kept["score"] == {"secs": 1.9}  # (the score of the part it played stays)
@@ -179,8 +179,8 @@ def test_a_run_that_was_stopped_is_a_failure_that_keeps_what_it_did():
 def test_disturbances_stay_inside_the_reach_and_are_the_same_every_run():
     from host.served.realtarget import APPROACH_MM
 
-    points = [cli.disturbance(n) for n in range(24)]
-    assert points == [cli.disturbance(n) for n in range(24)]
+    points = [trials.disturbance(n) for n in range(24)]
+    assert points == [trials.disturbance(n) for n in range(24)]
     assert max((x**2 + y**2) ** 0.5 for x, y in points) <= 140 - 20 - APPROACH_MM
     assert len({(x > 0, y > 0) for x, y in points[:4]}) >= 3  # (the directions spread)
 
@@ -198,8 +198,8 @@ def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
             self.sent.append((msg["x"], msg["y"]))
 
     c = Trial()
-    cli.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4)
-    assert c.sent == [cli.disturbance(0), (0.0, 0.0), cli.disturbance(1), (0.0, 0.0)]
+    trials.disturb_loop(cast(Client, c), 6.0, lambda: c.waits > 4)
+    assert c.sent == [trials.disturbance(0), (0.0, 0.0), trials.disturbance(1), (0.0, 0.0)]
 
 
 def test_disturb_is_only_for_a_timed_balance_trial(fake, capsys):

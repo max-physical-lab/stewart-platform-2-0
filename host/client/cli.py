@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import re
 import sys
 import time
@@ -30,10 +29,11 @@ from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
 from . import envelope
 from .argtypes import TYPES, bounded, json_file, blob_file, params
-from .api import SETTLE, Client, Refused
+from .api import Client, Refused
 from host.base import tracking
 from .digest import digest
 from .envelope import Fail
+from .trials import DISTURB_MIN, run_script, run_trial, timed_trial
 
 
 def words(cli: str) -> list[str]:
@@ -205,103 +205,6 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
         print(data.decode())
 
 
-def _recording_of(f: dict) -> dict | None:
-    return f["host"].get("recording")  # {name, kind: script | session, t}: what the host says it is recording now
-
-
-def run_script(c: Client, msg: dict, timeout: float) -> dict:
-    """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
-    printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
-    rec = msg.get("record")
-    routine = msg.get("routine") is not None
-    session = None  # the name of a session recording that holds an unnamed run (no bundle of its own)
-    c.command(msg, lambda: c.frame()["host"]["script"] is not None, max(timeout, 30.0))
-    while True:
-        f = c.frame()
-        if rec is None and routine and (r := _recording_of(f)) is not None:
-            rec, session = (r["name"], None) if r["kind"] == "script" else (None, r["name"])
-        if f["host"]["script"] is None:
-            break
-        print(json.dumps(f["host"]["script"]), flush=True)
-        if c.wait_for(lambda f: f["host"]["script"] is None, 1.0):
-            break
-    return _run_ended(c, msg, rec, session, timeout)
-
-
-def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
-    """A script's end as the command's result: its score and recording; one that did not play out (a Stop, a fault, a lost lease) is a failure that keeps them."""
-    recorded = c.wait_recorded(rec, max(timeout, 60.0)) if rec else None
-    out = {
-        "done": msg.get("name") or msg.get("routine"),
-        **(
-            {"score": recorded["tracking"]} if recorded and recorded.get("tracking") else {}
-        ),  # (the recording's own: host/base/tracking.py, once, at its export)
-        **({"recorded": recorded} if recorded else {}),
-        **({"session_recording": session} if session else {}),
-    }
-    if recorded and recorded.get("ended") not in (None, "done"):
-        raise Fail(
-            "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out
-        )
-    return out
-
-
-def _timed_trial(msg: dict) -> bool:
-    return msg["type"] == "mode" and msg.get("mode") == "balance" and "secs" in msg
-
-
-DISTURB_OUT = 1.2  # s the target stays out before it comes back to the centre
-DISTURB_MIN = 4.0  # s: the shortest period (the way out, then a way back long enough to measure)
-DISTURB_RADII = (40.0, 60.0, 80.0)  # mm, in turn (the reach is 105: host/served/realtarget.py)
-GOLDEN_DEG = 137.508  # successive directions spread round the circle, the same sequence every run
-
-
-def disturbance(n: int) -> tuple[float, float]:
-    """Where the n-th disturbance sends the ball (mm, plate)."""
-    a, r = math.radians(n * GOLDEN_DEG), DISTURB_RADII[n % len(DISTURB_RADII)]
-    return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
-
-
-def disturb_loop(c: Client, every: float, over: Callable[[], bool]) -> None:
-    """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to the centre. The law itself
-    takes the ball out and recovers it: nothing moves the plate but the running Balance."""
-    n = 0
-    while not c.wait_until(over, every - DISTURB_OUT):
-        try:
-            x, y = disturbance(n)
-            c.command({"type": "target", "x": x, "y": y})  # (returns after SETTLE s without a refusal)
-            c.wait_until(over, DISTURB_OUT - SETTLE)
-            c.command({"type": "target", "x": 0.0, "y": 0.0})
-        except Refused:
-            if not over():  # (the trial ended between the wait and the send: nothing to push any more)
-                raise
-        n += 1
-
-
-def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> dict:
-    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked).
-    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`disturb_loop`)."""
-    mark, rec = len(c.trials), msg.get("record")
-    wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
-
-    def over() -> bool:
-        return len(c.trials) > mark
-
-    if disturb is None:
-        c.command(msg, over, wait)
-    else:
-        c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
-        disturb_loop(c, disturb, over)
-        if not c.wait_until(over, wait):
-            raise TimeoutError(f"the trial did not end within {wait:g} s")
-    trial = c.trials[mark]
-    out = {"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}
-    if not trial["ok"]:
-        bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
-        raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)
-    return out
-
-
 def _ask(c: Client, msg: dict, timeout: float) -> object:
     from tools.estimate import timed  # the verb's estimate before it runs, and its run recorded (tools/estimate.py)
 
@@ -372,7 +275,7 @@ def _readiness(x: Ctx) -> object:
 
 
 def _mode(x: Ctx) -> object:
-    if _timed_trial(x.msg):
+    if timed_trial(x.msg):
         return run_trial(x.c, x.msg, x.timeout, x.disturb)
     x.c.command(x.msg)
 
@@ -448,7 +351,7 @@ def joined(argv: list[str]) -> list[str]:
 def _disturb_period(ns: argparse.Namespace, msg: dict) -> float | None:
     """`--disturb S` (None: not given), refused unless it goes with a timed balance trial and leaves a way back to measure."""
     every = vars(ns).get("disturb")  # `--disturb` exists on some subcommands only
-    if every is not None and not (_timed_trial(msg) and every >= DISTURB_MIN):
+    if every is not None and not (timed_trial(msg) and every >= DISTURB_MIN):
         raise Fail("refused", f"--disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
     return every
 
