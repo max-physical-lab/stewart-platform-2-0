@@ -85,11 +85,13 @@ main() {
   # then the commit: from oscar
   # by its sha (served while a ref here holds it, below), else origin; kept under refs/runs/<id> (the cleanup deletes it) for the worktree.
   # Sent from felix to oscar the commit must be on origin (tools/run.sh checks).
+  # The fast-forward is a courtesy, not the run: a fetch that hangs (a stuck HTTPS connection: task 2848, a 17 s test waited minutes) is cut at 20 s
+  # (perl alarm survives the exec; no `timeout` on macOS) and the run goes on with felix main as it is.
   # Never FETCH_HEAD (11-30: runs share it, and one run's fetch of an oscar snapshot landed between another's fetch of main and its
   # merge of FETCH_HEAD: felix main fast-forwarded onto a working-tree snapshot. Main merges origin's ref by name; no fetch writes FETCH_HEAD.
   if [ "$target_name" = felix ]; then
     ssh_ "$target" "cd $repo && if [ \"\$(git branch --show-current)\" = main ] && git diff --quiet && git diff --cached --quiet \
-      && git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
+      && perl -e 'alarm 20; exec @ARGV' git fetch -q --no-write-fetch-head origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null \
       && git merge -q --ff-only refs/remotes/origin/main 2>/dev/null; then :; \
       else echo 'felix-run: felix main not fast-forwarded (dirty, off main, or no news)' >&2; fi" || :
     fetch="git fetch -q --no-write-fetch-head oscar $ref:refs/runs/$id/ref || git fetch -q --no-write-fetch-head origin $ref:refs/runs/$id/ref"
