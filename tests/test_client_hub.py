@@ -145,3 +145,34 @@ def test_a_routine_run_waits_for_its_recording_and_prints_the_name_the_host_gave
     c = Runner(None)
     cli.run_script(cast(Client, c), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)  # `--record ID`: that name
     assert c.waited == ["mine"]
+
+
+def test_disturbances_stay_inside_the_reach_and_are_the_same_every_run():
+    from host.served.realtarget import APPROACH_MM
+
+    points = [cli.disturbance(n) for n in range(24)]
+    assert points == [cli.disturbance(n) for n in range(24)]
+    assert max((x**2 + y**2) ** 0.5 for x, y in points) <= 140 - 20 - APPROACH_MM
+    assert len({(x > 0, y > 0) for x, y in points[:4]}) >= 3  # (the directions spread)
+
+
+def test_disturb_sends_the_target_out_and_back_until_the_trial_ends():
+    class Trial:
+        def __init__(self):
+            self.sent, self.waits = [], 0
+
+        def wait_until(self, over, timeout):
+            self.waits += 1
+            return self.waits > 4  # (two rounds: the period, the way out; then the trial is over)
+
+        def command(self, msg):
+            self.sent.append((msg["x"], msg["y"]))
+
+    c = Trial()
+    cli._disturb(cast(Client, c), 6.0, lambda: c.waits > 4)
+    assert c.sent == [cli.disturbance(0), (0.0, 0.0), cli.disturbance(1), (0.0, 0.0)]
+
+
+def test_disturb_is_only_for_a_timed_balance_trial(fake):
+    with pytest.raises(SystemExit, match="--disturb"):
+        cli.main(["mode", "idle", "--disturb", "8"])

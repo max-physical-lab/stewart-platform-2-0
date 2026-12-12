@@ -14,11 +14,13 @@ from __future__ import annotations
 import argparse
 import base64
 import json
+import math
 import re
 import sys
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from typing import Any
 
 import aiohttp
@@ -27,7 +29,7 @@ from core import paths
 from host.contract import verbs
 from host.base.rigdata import MOVE_SPEED
 from host.tools.routetable import ROUTES, Route
-from .api import Client, Refused
+from .api import SETTLE, Client, Refused
 
 
 def words(cli: str) -> list[str]:
@@ -170,6 +172,8 @@ def parser() -> argparse.ArgumentParser:
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a)
+        if isinstance(row, verbs.Verb) and row.type == "mode":  # (the client's own: it drives `target` while the trial runs)
+            sp.add_argument("--disturb", type=float, metavar="S", help="timed balance trial: every S s push the ball off with `target`, then bring it back")
     return ap
 
 
@@ -271,10 +275,50 @@ def _timed_trial(msg: dict) -> bool:
     return msg["type"] == "mode" and msg.get("mode") == "balance" and "secs" in msg
 
 
-def run_trial(c: Client, msg: dict, timeout: float) -> None:
-    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked)."""
+DISTURB_OUT = 1.2  # s the target stays out before it comes back to the centre
+DISTURB_MIN = 4.0  # s: the shortest period (the way out, then a way back long enough to measure)
+DISTURB_RADII = (40.0, 60.0, 80.0)  # mm, in turn (the reach is 105: host/served/realtarget.py)
+GOLDEN_DEG = 137.508  # successive directions spread round the circle, the same sequence every run
+
+
+def disturbance(n: int) -> tuple[float, float]:
+    """Where the n-th disturbance sends the ball (mm, plate)."""
+    a, r = math.radians(n * GOLDEN_DEG), DISTURB_RADII[n % len(DISTURB_RADII)]
+    return round(r * math.cos(a), 1), round(r * math.sin(a), 1)
+
+
+def _disturb(c: Client, every: float, over: Callable[[], bool]) -> None:
+    """Until the trial is over, every `every` s: `target` out to the next point, DISTURB_OUT s later back to the centre. The law itself
+    takes the ball out and recovers it: nothing moves the plate but the running Balance."""
+    n = 0
+    while not c.wait_until(over, every - DISTURB_OUT):
+        try:
+            x, y = disturbance(n)
+            c.command({"type": "target", "x": x, "y": y})  # (returns after SETTLE s without a refusal)
+            c.wait_until(over, DISTURB_OUT - SETTLE)
+            c.command({"type": "target", "x": 0.0, "y": 0.0})
+        except Refused:
+            if not over():  # (the trial ended between the wait and the send: nothing to push any more)
+                raise
+        n += 1
+
+
+def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> None:
+    """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks (and the recording, when asked).
+    `disturb`: push the ball off and let the trial recover it, every `disturb` s (`_disturb`)."""
     mark, rec = len(c.trials), msg.get("record")
-    c.command(msg, lambda: len(c.trials) > mark, float(msg["secs"]) + max(timeout, 180.0))  # (the way home is certified first)
+    wait = float(msg["secs"]) + max(timeout, 180.0)  # (the way home is certified first)
+
+    def over() -> bool:
+        return len(c.trials) > mark
+
+    if disturb is None:
+        c.command(msg, over, wait)
+    else:
+        c.command(msg, lambda: over() or c.frame()["host"]["mode"] == "balance", wait)
+        _disturb(c, disturb, over)
+        if not c.wait_until(over, wait):
+            raise TimeoutError(f"the trial did not end within {wait:g} s")
     trial = c.trials[mark]
     print(json.dumps({"trial": trial, **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}))
     if not trial["ok"]:
@@ -293,7 +337,7 @@ def _ask(c: Client, msg: dict, timeout: float) -> None:
     print(json.dumps(timed(f"client {label}", lambda: c.ask(msg, wait))))
 
 
-def _verb(c: Client, msg: dict, timeout: float) -> None:
+def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> None:
     kind = msg["type"]
     if kind == "claim":
         c.claim(timeout)
@@ -309,7 +353,7 @@ def _verb(c: Client, msg: dict, timeout: float) -> None:
     elif kind == "script":
         run_script(c, msg, timeout)
     elif _timed_trial(msg):
-        run_trial(c, msg, timeout)
+        run_trial(c, msg, timeout, disturb)
     elif kind == "stopScript":
         c.stop_script()
     elif kind == "readiness":
@@ -359,6 +403,14 @@ def joined(argv: list[str]) -> list[str]:
     return out
 
 
+def _disturb_period(ns: argparse.Namespace, msg: dict) -> float | None:
+    """`--disturb S` (None: not given), refused unless it goes with a timed balance trial and leaves a way back to measure."""
+    every = getattr(ns, "disturb", None)
+    if every is not None and not (_timed_trial(msg) and every >= DISTURB_MIN):
+        sys.exit(f"Refused: --disturb S goes with `mode balance --secs`, S >= {DISTURB_MIN:g}")
+    return every
+
+
 def main(argv=None) -> None:
     argv = joined(sys.argv[1:] if argv is None else list(argv))
     ap = parser()
@@ -383,6 +435,6 @@ def main(argv=None) -> None:
                     sys.exit("Refused: this hub is the real machine: say `--hub real` to command it")
                 if msg["type"] != "claim":
                     c.claim(min(ns.timeout, 5.0))
-            _verb(c, msg, ns.timeout)
+            _verb(c, msg, ns.timeout, _disturb_period(ns, msg))
     except (Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
         sys.exit(f"{type(e).__name__}: {e}")

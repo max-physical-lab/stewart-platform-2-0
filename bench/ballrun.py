@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -69,6 +71,34 @@ def pushes(t: np.ndarray, r: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
+def returns(events: list[dict[str, Any]], t0: float, ts: np.ndarray, r: np.ndarray) -> dict[str, Any]:
+    """Each time the target came back to the centre (the tape's `target` events: host.client --disturb): how far out the ball was, and how
+    long until it rested there again (None: not before the next disturbance). In the seen samples' time ts (s from t0) and distance r."""
+    moves = [(e["t"] - t0, math.hypot(e["x"], e["y"])) for e in events if e.get("kind") == "target"]
+    out = []
+    for n, (when, radius) in enumerate(moves):
+        if radius > 0:
+            continue
+        until = moves[n + 1][0] if n + 1 < len(moves) else math.inf
+        a, b = int(np.searchsorted(ts, when)), int(np.searchsorted(ts, until))
+        if a >= b:
+            out.append({"t_s": round(when, 2), "start_mm": None, "peak_mm": None, "back_s": None})
+            continue
+        k = next((k for k in range(a, b) if rests(ts[:b], r[:b], k)), None)
+        peak = float(r[a : b if k is None else k + 1].max())
+        out.append(
+            {"t_s": round(when, 2), "start_mm": round(float(r[a])), "peak_mm": round(peak), "back_s": None if k is None else round(float(ts[k]) - when, 2)}
+        )
+    back = [x["back_s"] for x in out if x["back_s"] is not None]
+    return {
+        "n": len(out),
+        "recovered": len(back),
+        "back_s_median": round(float(np.median(back)), 2) if back else None,
+        "back_s_max": max(back, default=None),
+        "each": out,
+    }
+
+
 def summary(t: np.ndarray, xy: np.ndarray, pose: np.ndarray) -> dict:
     ok = np.isfinite(xy[:, 0])
     ts, r = t[ok] - t[0], np.hypot(*xy[ok].T)
@@ -124,6 +154,8 @@ def figure(t: np.ndarray, xy: np.ndarray, pose: np.ndarray, doc: dict, path: Pat
     ax.plot(ts, r, color="#1f4e79", lw=1.4, label="ball distance from target")
     for n, p in enumerate(doc["pushes"], 1):
         ax.annotate(f"{n}", (p["t_s"] + 0.3, min(p["peak_mm"] + 6, 150)), ha="center", fontsize=10)
+    for back in doc.get("returns", {}).get("each", []):  # (dotted: the target back at the centre)
+        ax.axvline(back["t_s"], color="0.45", lw=0.7, ls=":")
     ax.set_xlim(0, ts[-1])
     ax.set_ylim(0, 160)
     ax.set_xlabel("time (s)")
@@ -210,6 +242,9 @@ def main(argv: list[str] | None = None) -> None:
     cam = Applied.load(a.calib).camera(Camera(rig))
     t, xy, pose = ball_path(run, cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000, keep)
     doc = {"tape": file.name, **summary(t, xy, pose)}
+    ok = np.isfinite(xy[:, 0])
+    if any(e.get("kind") == "target" for e in document.events):
+        doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
     print(json.dumps(doc, indent=1))
     if a.out is None:
         return

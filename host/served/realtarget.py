@@ -42,3 +42,4 @@ def target(live, page, msg: dict) -> None:
         if s.mode != "balance" or set_target is None:
             raise ValueError("target: Balance is not running")
         set_target((x, y))
+    s.log.add("target", x=x, y=y)  # (in the trial's tape: bench/ballrun.py reads the returns from these)
