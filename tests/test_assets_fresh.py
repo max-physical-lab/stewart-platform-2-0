@@ -20,6 +20,7 @@ def ok(monkeypatch):
     monkeypatch.setattr(provenance, "report", lambda path=None: ["rig.json          fresh abc (twin.build; `npm run build`)"])
     monkeypatch.setattr(assetsfresh, "delivery_check", lambda path=None: 0.0)
     monkeypatch.setattr(assetsfresh, "lag_check", lambda path=None: {})
+    monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: False)
     monkeypatch.setattr(assetsfresh, "collision_check", lambda assets: None)
     monkeypatch.setattr(assetsfresh, "display_check", lambda assets: None)
 
@@ -102,6 +103,31 @@ def test_ball_lag_refusal_names_the_check_and_the_command(ok, monkeypatch):
     monkeypatch.setattr(assetsfresh, "lag_check", refuse)
     line = assetsfresh.stale() or ""
     assert line.startswith("stale assets (check: ball lag") and "npm run lag" in line and "\n" not in line
+
+
+def test_repair_fits_the_ball_lag_again_when_its_code_moved(ok, monkeypatch):
+    """The judge does not read the fit's code, so a deploy makes the lag again itself (#691); not beside another refusal."""
+    calls = []
+    monkeypatch.setattr(assetsfresh.subprocess, "run", lambda cmd, **kw: calls.append(cmd))
+    monkeypatch.setattr(assetsfresh, "report", lambda assets=None: [])
+    monkeypatch.setattr(assetsfresh, "lag_code_moved", lambda: True)
+    assert assetsfresh.repair() == []
+    assert len(calls) == 1 and calls[0][-1] == "host.session.balllag"
+
+    calls.clear()
+    monkeypatch.setattr(assetsfresh, "report", lambda assets=None: ["rig.json stale (twin.build)"])
+    assert len(assetsfresh.repair()) == 1 and calls == []
+
+
+def test_the_lags_code_is_read_from_its_record(monkeypatch):
+    entry = {"roots": ["host/session/balllag.py"], "code": "made-with"}
+    monkeypatch.setattr(provenance, "read", lambda path=None: {"ball_lag.json": entry})
+    monkeypatch.setattr(provenance, "code", lambda roots: "made-with")
+    assert not assetsfresh.lag_code_moved()
+    monkeypatch.setattr(provenance, "code", lambda roots: "edited")
+    assert assetsfresh.lag_code_moved()
+    monkeypatch.setattr(provenance, "read", lambda path=None: {})  # no record: lag_check refuses it
+    assert not assetsfresh.lag_code_moved()
 
 
 def _npz(tmp_path, stamp):

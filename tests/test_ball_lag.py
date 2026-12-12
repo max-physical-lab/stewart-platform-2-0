@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from host.machine import balllag
+from hw.ball import BALLS
 from source import provenance
 from tests.livestub import session_stub
 
@@ -100,10 +101,27 @@ def test_the_judge_refuses_a_product_without_a_record(tmp_path, monkeypatch):
         assetsfresh.lag_check(out)
 
 
-def test_the_product_is_the_fitted_lag_of_each_ball():
-    from host.session.simtrial import fit_lag
+def test_the_producer_writes_each_balls_fit_and_the_real_path_reads_it(tmp_path, monkeypatch):
+    from host.session import balllag as producer
+    from host.session import simtrial
+
+    taus = {b: 0.001 * (i + 1) for i, b in enumerate(sorted(BALLS))}
+
+    def fit(ball, **kw):
+        assert kw == balllag.PROTOCOL
+        return {"tau": taus[ball]}
+
+    monkeypatch.setattr(simtrial, "fit_lag", fit)
+    monkeypatch.setattr(producer, "OUT", tmp_path / "ball_lag.json")
+    monkeypatch.setattr(provenance, "PATH", tmp_path / "provenance.json")
+    producer.main()
+    assert {b: balllag.ball_lag(b, tmp_path / "ball_lag.json") for b in BALLS} == taus
+
+
+def test_the_built_product_has_a_lag_for_each_ball():
+    """This checkout's product. Its value is the fit of the code that made it: a deploy makes it again when that code moved (source/assetsfresh.py
+    repair), and a fit on the emulated machine is tests/test_balance_control.py's."""
     from tests.built import ball_lag_path
 
     ball_lag_path()  # a missing product fails, never skips (tests/built.py)
-    golf = fit_lag("golf", **balllag.PROTOCOL)["tau"]
-    assert balllag.ball_lag("golf") == pytest.approx(golf, abs=1e-9)
+    assert all(0 < balllag.ball_lag(b) < 0.02 for b in BALLS)

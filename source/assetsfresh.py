@@ -135,6 +135,13 @@ def lag_check(path: Path | None = None) -> dict:
     return json.loads(path.read_text())
 
 
+def lag_code_moved() -> bool:
+    """The code that fitted this checkout's ball lag changed since (the record's roots, followed through their imports). Not a part of
+    lag_check: the hub would refuse Balance after any edit under the simulator. The fit takes about a minute, so repair() makes it again."""
+    entry = provenance.read().get("ball_lag.json")
+    return entry is not None and entry["code"] != provenance.code(entry["roots"])
+
+
 def stale(xml: Path | None = None, delivery: bool | None = None) -> str | None:
     """None when a Plant on `xml` (default: the built assets' stewart XML) would load; else the one line the gate prints.
     `delivery`: judge the model's delivery JSON beside it too (default: only the built assets', where another model's xml has none)."""
@@ -197,6 +204,17 @@ def refusals(assets: Path | None = None) -> list[str]:
 
 
 def repair() -> list[str]:
+    """_remedy(), then, with nothing refused, the ball lag made again when its fit's code moved (lag_code_moved): the deployed hub balances
+    with the lag its own code fits (#691)."""
+    lines = _remedy()
+    if lines or not lag_code_moved():
+        return lines
+    print("ball lag: its fit's code changed, measuring it again", file=sys.stderr)
+    subprocess.run(["sh", "tools/lane.sh", "1", sys.executable, "-m", "host.session.balllag"], cwd=paths.ROOT, check=True)
+    return refusals()
+
+
+def _remedy() -> list[str]:
     """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
     the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
     (2) the delivery table (host/session/delivery.py's output) is the only stale product (a timing-model commit, nobody's meshes): `host.session.delivery` measures it again, ~3 min on a
@@ -234,7 +252,7 @@ def run(check, ok: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """`[]`: judge this checkout's built assets; `[DIR]`: judge the directory DIR (tools/assets-pull.sh judges a peer's copy this way);
-    `--repair`: judge this checkout's, stamping collision.npz again first when that is the only refusal (the deploy's staged checkout: repair())."""
+    `--repair`: judge this checkout's and remake what is cheap (the deploy's staged checkout: repair())."""
     args = sys.argv[1:] if argv is None else argv
     if args == ["--repair"]:
         return run(repair, "fresh")
