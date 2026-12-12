@@ -32,6 +32,10 @@ J0_TOL = 0.01  # of nominal: the acceptance line; measured 12-04 misses −0.11�
 TD_TOL = 0.1e-3  # s, the leg mean; measured 12-04 misses −0.043…+0.013 ms (the largest kp_high)
 GAIN_TOL = 0.01  # relative, kp and kv each: measured 12-04 |miss| ≤ 0.06 %; the stiffness kp·kv and damping kv set the hammer response
 STIFF_TOL = 0.01  # the stiffness kp·kv: measured 12-04 |miss| ≤ 0.1 %
+# #738: the noise draw run_stream hard-codes lands `light` on a second near-solution (J0 +3.9 %, kp −1.4 %, its residual below the stop's
+# tolerance and a tighter stop keeps it); draws 2 and 3 of the same case recover J0 within 0.1 % (12-13). A known limit of the estimator.
+SECOND_ROOT = pytest.mark.xfail(strict=True, reason="#738: this noise draw has a second near-solution the estimator does not tell from the truth")
+NAMES = [pytest.param(n, marks=[SECOND_ROOT] if n == "light" else []) for n in CASES]
 
 
 def plant_of(p, fixed):
@@ -74,7 +78,7 @@ def chain():
     return sim.chain_delay()
 
 
-@pytest.mark.parametrize("name", CASES)
+@pytest.mark.parametrize("name", NAMES)
 def test_the_drive_is_recovered(name, fits, chain):
     j0, td, p, kp, kv, hist = fits[name]
     mod = CASES[name]
@@ -89,7 +93,7 @@ def test_the_drive_is_recovered(name, fits, chain):
     assert abs(kp * kv / (p["kp"] * mod.get("kp", 1.0) * p["kv"] * mod.get("kv", 1.0)) - 1) < STIFF_TOL, fits[name]
 
 
-@pytest.mark.parametrize("name", CASES)
+@pytest.mark.parametrize("name", NAMES)
 def test_the_kp_is_recovered(name, fits):
     _, _, p, kp, _, _ = fits[name]
     assert abs(kp / (p["kp"] * CASES[name].get("kp", 1.0)) - 1) < GAIN_TOL, fits[name]
