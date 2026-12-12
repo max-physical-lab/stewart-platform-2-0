@@ -174,3 +174,21 @@ def test_the_seeds_are_pooled_by_the_same_totals_and_a_run_with_no_step_pools():
     assert got == {"n": 1, **tracking.step_totals(step["each"]), "crank_a_peak": 2.0, "peak_tilt": 1.0, "lost": 1}, got
     empty = pooled([lost])
     assert empty["n"] == 0 and empty["final_mm"] is None and empty["exits"] == 0 and empty["lost"] == 1, empty
+
+
+def test_a_held_old_read_is_not_counted_as_plate_error():
+    """#635: a pose made of a read past its age limit (a leg not read yet: NaN) is not where the plate was; `read` still says how much."""
+    t, still = [i / 10 for i in range(5)], _z(0, 0, 0, 0, 0)
+    pose = _z(0, 24, 0, 24, 0)  # the two samples with an old read show a plate 24 mm off
+    age = [0.01, 0.4, 0.01, float("nan"), 0.01]
+    s = tracking.score(t, pose, still, target=[0] * 6, t_cmd=0.0, age=age, fresh_s=0.1)
+    assert s["track_mm"]["max"] == 0.0 and s["samples"] == 3 and s["secs"] == 0.4 and s["read"]["stale_share"] == 0.4
+    assert s["settle_s"] == 0.0 and s["final_mm"] == 0.0
+    fresh = tracking.score(t, pose, still, age=[0.01] * 5, fresh_s=0.1)
+    assert fresh["track_mm"]["max"] == 24.0 and fresh["samples"] == 5  # (the same poses read in time are the plate's)
+
+
+def test_a_motion_with_no_fresh_reads_is_not_scored():
+    s = tracking.score([0.0, 0.1, 0.2], _z(0, 9, 9), _z(0, 0, 0), age=[0.01, 0.4, 0.4], fresh_s=0.1)
+    assert s["measured"] is False and "track_mm" not in s and "only 1 of 3" in s["why"]
+    assert s["read"]["stale_share"] == 0.6667 and s["secs"] == 0.2

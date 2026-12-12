@@ -237,6 +237,13 @@ def _tracking(doc: dict, run, idx: np.ndarray, pose: list, sp: np.ndarray, start
     )
 
 
+def read_age_s(doc: dict) -> np.ndarray | None:
+    """(n,) s: the oldest leg's read age at each sample of a recording's document (`extra.read_age`, ms per leg), NaN: a leg not read yet; what
+    tracking.score takes as `age`, so a reader of the file gets the recording's own score (#633, #635). None: the document keeps no ages."""
+    ms = doc["extra"].get("read_age")
+    return None if ms is None else _worst(np.array(ms, float) / 1000)
+
+
 def _worst(a: np.ndarray) -> np.ndarray:
     """(n,) the largest of each sample's six legs; NaN where any leg has no value (a drive not read yet: the sample is not judged)."""
     return np.where(np.isnan(a).any(axis=1), np.nan, a.max(axis=1))

@@ -16,10 +16,11 @@ Fields, one name and one unit each, present only when measured (a motion with fe
   and, when the samples say how old the encoders' reads were (`age`, the oldest leg's, per sample): `read`, because the measured pose is the
   encoders' FK, so a leg read late shows as an error of the plate that is the read's, not the plate's:
   read        {limit_ms, age_ms{max,p95,at_s}, stale_share, legs_ms}: the age of the reads against the firmware's own limit (a read older than it is "not where
-              the leg is"); legs_ms: each leg's own {max, p95} (a recording only; null: never read); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
+              the leg is", so a sample with one is left out of track_*, final_*, reach_s and settle_s, and `samples` counts the others, #635; fewer than two
+              left: `measured: false` with `read`); legs_ms: each leg's own {max, p95} (a recording only; null: never read); and, with the legs' cranks (`lag_deg`, `follow_deg`, the worst leg's, per sample), also
               lag_deg     {max,p95} how far the command moved while that read aged: what a leg that followed it exactly would still show
               follow_deg  {max,rms} how far the read stood from the command at the time it was taken (its age taken out): the legs' own following
-              error. track_mm large with follow_deg small: the reads were late; both large: the legs did not follow
+              error. lag_deg large with follow_deg small: the reads were late; both large: the legs did not follow
 
 A Balance trial's score is the ball's, not the plate's (`ball_score`, from the camera's sightings; fields: `BALL_HELP`)."""
 
@@ -141,17 +142,25 @@ def score(
         return {"measured": False, "why": "fewer than two samples of the plate's pose and setpoint came while it moved"}
     ts, p, s = t[keep], np.asarray(pose, float)[keep], np.asarray(setpoint, float)[keep]
     t0 = lo if start is None else start
-    d = p - s
-    mm = np.linalg.norm(d[:, :3], axis=1)
-    out: dict = {
-        "secs": round(float(ts[-1] - t0), 3),
-        "samples": int(keep.sum()),
-        "track_mm": _stat(mm, ts - t0),
-        "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
-    }
+    secs = round(float(ts[-1] - t0), 3)
+    read, fresh = None, np.ones(len(ts), bool)
     if age is not None and fresh_s is not None:
+        a = np.asarray(age, float)[keep]
         cranks = None if lag_deg is None or follow_deg is None else (np.asarray(lag_deg, float)[keep], np.asarray(follow_deg, float)[keep])
-        out["read"] = _read(np.asarray(age, float)[keep], fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep], ts - t0)
+        read = _read(a, fresh_s, cranks, None if age_legs is None else np.asarray(age_legs, float)[keep], ts - t0)
+        fresh = a <= fresh_s  # (a pose made of an older read, or of none yet, is not where the plate was: not plate error, #635)
+    n = int(fresh.sum())
+    if n < 2:
+        why = f"only {n} of {len(ts)} samples had every encoder read within its age limit: the plate's pose was not measured"
+        return {"measured": False, "why": why, "secs": secs, "read": read}
+    ts, p, d = ts[fresh], p[fresh], p[fresh] - s[fresh]
+    out: dict = {
+        "secs": secs,
+        "samples": n,
+        "track_mm": _stat(np.linalg.norm(d[:, :3], axis=1), ts - t0),
+        "track_deg": _stat(np.abs(d[:, 3:]).max(axis=1)),
+        **({} if read is None else {"read": read}),
+    }
     return out if target is None else {**out, **_arrival(ts, p, target, lo, planned_s)}
 
 
@@ -161,7 +170,8 @@ HELP = (
     "tol for good; planned_s = a move's planned T; late_s = settle_s - planned_s (null: never settled or no plan); read = how old the encoders' reads were (the measured pose is their FK): limit_ms = the firmware's own age past which a read is not where the leg is, "
     "age_ms = {max, p95, at_s} of the oldest leg's read (at_s: when the oldest was, s from the window's start), stale_share = share of samples past the limit; lag_deg = {max, p95} how far the command moved while "
     "that read aged, follow_deg = {max, rms} how far the legs' reads stood from the command at the time they were taken (the age taken out; crank deg): "
-    "track_mm large with follow_deg small = late reads; both large = the legs did not follow. "
+    "lag_deg large with follow_deg small = late reads; both large = the legs did not follow. A sample with a read past limit_ms is left out of "
+    "track_*, final_*, reach_s and settle_s (samples counts the others). "
     "A score with too few samples is "
     '{"measured": false, "why"}.'
 )

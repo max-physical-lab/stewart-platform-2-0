@@ -31,6 +31,17 @@ def test_no_delay_is_zero_and_the_span_and_speed_are_the_setpoints_own():
     assert d["sp_peak_mm_s"] == pytest.approx(2 * np.pi * 100.0, rel=0.02)
 
 
+def test_the_distance_left_leaves_out_the_samples_whose_reads_were_old():
+    """#635: as the score does; the file's ages are ms per leg, null: not read yet."""
+    doc = _doc(0.1)
+    doc["base"][50]["pose"] = [0, 0, 500.0, 0, 0, 0]
+    doc["extra"]["read_age"] = [[5.0] * 6 for _ in doc["t"]]
+    assert score_tapes.dynamics(doc)["left_mm"]["max"] > 100  # (read in time: the plate's)
+    doc["extra"]["read_age"][50] = [5.0, 400.0, 5.0, 5.0, 5.0, 5.0]
+    d = score_tapes.dynamics(doc)
+    assert d["lag_ms"] == 100.0 and d["left_mm"]["max"] == pytest.approx(0.0, abs=1e-6)
+
+
 def test_the_motion_type_is_the_mode_then_the_routine_then_the_script_then_the_run_kind():
     assert score_tapes.kind_of({"meta": {"mode": "balance", "routine": "x", "script": "y"}, "run_kind": "z"}) == "mode balance"
     assert score_tapes.kind_of({"meta": {"routine": "x", "script": "y"}, "run_kind": "z"}) == "routine"

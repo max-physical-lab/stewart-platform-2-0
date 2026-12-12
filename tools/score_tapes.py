@@ -21,6 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
+from host.link import reads as rd
 from host.served import tape_export
 from host.tapes import tape
 from host.tapes.runlog import RunLog
@@ -42,15 +43,22 @@ MAX_LAG_S = 0.3  # s: the longest delay looked for between the setpoint and the 
 def dynamics(doc: dict) -> dict:
     """What the score is read against, measured from the document's own samples: how fast the setpoint moved (its peak translation speed, mm/s), the
     delay that makes the pose follow the setpoint best (the shift of the setpoint, within MAX_LAG_S, that leaves the least rms translation distance), and the
-    distance left at that shift. A delay is a number the samples give, not a cause: this says how much of the error a pure delay accounts for."""
+    distance left at that shift. A delay is a number the samples give, not a cause: this says how much of the error a pure delay accounts for. Over the
+    samples the score counts: a pose made of a read past its age limit is left out (#635)."""
     t = np.asarray(doc["t"], float)
     pose = np.array([b["pose"] for b in doc["base"]], float)[:, :3]
     sp_all = np.asarray(doc["extra"]["setpoint"], float)
     sp = sp_all[:, :3]
     dt = float(np.median(np.diff(t)))
     speed = np.linalg.norm(np.diff(sp, axis=0), axis=1) / np.diff(t)
-    best = min(range(int(MAX_LAG_S / dt) + 1), key=lambda k: float(np.mean(np.sum((pose[k:] - sp[: len(sp) - k]) ** 2, axis=1))))
-    left = np.linalg.norm(pose[best:] - sp[: len(sp) - best], axis=1)
+    age = tape_export.read_age_s(doc)
+    fresh = np.ones(len(t), bool) if age is None else age <= rd.READ_FRESH
+
+    def apart(k: int) -> np.ndarray:  # (mm, the pose against the setpoint k samples before it)
+        return np.linalg.norm(pose[k:] - sp[: len(sp) - k], axis=1)[fresh[k:]]
+
+    best = min(range(int(MAX_LAG_S / dt) + 1), key=lambda k: float(np.mean(apart(k) ** 2)) if fresh[k:].any() else np.inf)
+    left = apart(best)
     return {
         "sp_peak_mm_s": round(float(speed.max()), 1),
         "sp_span_mm": round(float(np.ptp(sp, axis=0).max()), 1),  # the farthest any translation axis of the setpoint went
@@ -112,7 +120,7 @@ def score_tape(path: Path, out: Path) -> dict:
             "ended": (doc.get("meta") or {}).get("ended"),
             "samples": res["samples"],
             "score": res["tracking"],
-            "dynamics": dynamics(doc),
+            **({"dynamics": dynamics(doc)} if res["tracking"].get("measured", True) else {}),  # (no sample to measure it from)
             "spikes": spikes(doc, run),
             "ball": ((doc.get("meta") or {}).get("ball") or {}).get(
                 "score"

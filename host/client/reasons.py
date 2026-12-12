@@ -17,8 +17,8 @@ def behind(h: dict, since: list) -> str | None:
 
 
 def stale_reads(score: dict) -> str | None:
-    """What a score cannot be trusted for when any of its samples had a read older than the firmware's limit (#683, #635): the newest read stands for
-    the plate whatever its age, so the pose and the track errors count an old read as plate error. Most of them stale: the host was behind real time."""
+    """What a score cannot be trusted for when any of its samples had a read older than the firmware's limit (#683, #635): the pose there is old reads,
+    so the score leaves those samples out of its track errors and says nothing about the plate then. Most of them stale: the host was behind real time."""
     r = score.get("read") or {}
     share = r.get("stale_share") or 0
     if not share > 0:
@@ -31,7 +31,7 @@ def stale_reads(score: dict) -> str | None:
     behind_host = ": the host was behind real time" if share > 0.5 else ""
     return (
         f"the encoders' reads were older than {r['limit_ms']:g} ms for {said} of it (up to {oldest} ms){behind_host}; "
-        "the pose and the track errors count old reads as plate error"
+        "the track errors leave those samples out: where the plate was then was not measured"
     )
 
 

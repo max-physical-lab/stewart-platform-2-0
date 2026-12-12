@@ -211,11 +211,13 @@ def test_a_tape_without_meta_exports_the_meta_the_pre_meta_exporter_gave(tmp_pat
     doc = json.loads(Path(res["path"]).read_text())
     m = doc["meta"]
     from host.base.tracking import score
+    from host.link.reads import READ_FRESH
 
     # the tracking is the summary of the document's own samples (a reader of the file gets the same number: #633), and the export says it too
     tracked = m.pop("tracking")
     read = tracked.pop("read")  # (the reads' age: from the tape's stamps; its numbers are pinned in tests/test_runlog_reads.py)
-    assert tracked == score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"])  # (no script_T in this old header: the whole run)
+    again = score(doc["t"], [b["pose"] for b in doc["base"]], doc["extra"]["setpoint"], age=tape_export.read_age_s(doc), fresh_s=READ_FRESH)
+    assert again.pop("read")["stale_share"] == read["stale_share"] > 0 and tracked == again  # (no script_T in this old header: the whole run)
     assert {"limit_ms", "age_ms", "stale_share", "legs_ms", "lag_deg", "follow_deg"} <= read.keys() and len(read["legs_ms"]) == 6
     assert np.asarray(doc["extra"]["read_age"]).shape == (len(doc["t"]), 6)
     assert m == {
