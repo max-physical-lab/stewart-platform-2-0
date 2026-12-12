@@ -22,7 +22,7 @@ def test_a_hold_that_ends_a_trial_returns_before_the_slow_ladder_write(monkeypat
     def slow_finish(tr, mt, ended, sig, kind, store, overrun):
         time.sleep(0.5)  # the Ladder's fsync, as measured on the real machine (up to ~260 ms; slowed here)
         slow_done.set()
-        return SimpleNamespace(ok=True)
+        return SimpleNamespace(ok=True, checks=[])
 
     monkeypatch.setattr(realmodes, "finish", slow_finish)
     monkeypatch.setattr(realmodes, "store_path", lambda kind: "x")
