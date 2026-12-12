@@ -1,0 +1,52 @@
+"""`.jobdesk.toml`'s here-rule against what writes products: a writer it misses is placed on another machine, and its product stays there (#724)."""
+
+import importlib.util
+import json
+import re
+import shlex
+import tomllib
+
+import pytest
+
+from core import paths
+
+_spec = importlib.util.spec_from_file_location("stages", paths.ROOT / "tools" / "stages.py")
+assert _spec and _spec.loader
+stages = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(stages)
+
+SCRIPTS = json.loads((paths.ROOT / "package.json").read_text())["scripts"]
+RULES = tomllib.loads((paths.ROOT / ".jobdesk.toml").read_text())["rule"]
+HERE = [r["match"] for r in RULES if r.get("here")]
+
+
+def stays(cmd):
+    return any(re.search(m, cmd) for m in HERE)
+
+
+def writers():
+    """Every way the steps of the pipelines that make products are typed: the step, and behind an npm script its own command and module."""
+    found = set()
+    todo = [*stages.SPACE, *stages.PIPELINES["assets"], "npm run assets", "npm run space", "npm run fw:build", "npm run vendor:three"]
+    while todo:
+        cmd = todo.pop()
+        found.add(cmd)
+        words = shlex.split(cmd)
+        if words[:2] == ["npm", "run"]:
+            body = SCRIPTS[words[2]]
+            found |= {m.group(0) for m in re.finditer(r"-m (?!pytest)[\w.]+(?: (?:limits|clearance|space)\b)?", body)}
+    return sorted(found)
+
+
+@pytest.mark.parametrize("cmd", writers())
+def test_a_command_that_writes_products_stays_on_the_machine_that_sends_it(cmd):
+    assert stays(cmd), f"{cmd!r} writes into its checkout: add it to the here-rule in .jobdesk.toml"
+
+
+@pytest.mark.parametrize(
+    "cmd",
+    ["npm run lint", "npm run serve", "npm run test", "uv run python -m space reach", "uv run python -m space.cores", "uv run python -m host.server"]
+    + ["sh tools/test-one.sh tests/test_delivery.py", "sh tools/lint.sh"],
+)
+def test_a_command_that_only_reads_is_placed_freely(cmd):
+    assert not stays(cmd)

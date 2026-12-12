@@ -30,7 +30,13 @@ needs = ["hardware"]
 
 # These write their product into the checkout they run in: sent to another machine it stays there, and this checkout is as stale as before.
 [[rule]]
-match = 'npm run (build|assets|display|servo|delivery|lag|limits|clearance|space|vendor:three)\b|stages\.py (run|exec) (assets|space|build|delivery)\b|--force-regen'
+# Every writer: the npm scripts, the stages and the modules behind them. tests/test_jobdesk_rules.py holds it to tools/stages.py's SPACE and assets.
+match = '''(?x)
+  npm\ run\ (build|assets|display|servo|delivery|lag|limits|clearance|space|vendor:three|fw:build)(?![\w:-])
+| stages\.py\ (run|exec)\ (assets|space|build|delivery|servo|lag|limits|clearance|fw-build)(?![\w-])
+| -m\ (twin\.(build|display|restamp)|mech\.servo_fit|host\.session\.(delivery|balllag)|source\.publish|space\.constrain|control\.envelope
+      |space\ (limits|clearance|space))(?![\w.])
+| --force-regen'''
 needs = []
 here = true
 

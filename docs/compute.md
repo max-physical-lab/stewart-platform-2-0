@@ -5,7 +5,7 @@
 ## 分工
 
 - **兩台 Mac 各有一個佇列：`jobdesk`**（獨立 repo `max-physical-lab/jobdesk`，`~/project/max-physical-lab/jobdesk`；2026-12-12 取代本 repo 的槽位 lane、記憶體看門狗、`where.sh`、`labctl.py`）。放行看 CPU 與記憶體，記憶體不足時暫停最新工作的整棵行程樹、有空間再繼續，每件工作記下實際耗時與佔用。看兩台：`jobdesk board`（在跑什麼、為何跑、等什麼）。
-- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
+- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出、balance 蒙地卡羅）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
 - RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`sh tools/rtf.sh uv run pytest -m timing <檔>`；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
@@ -51,12 +51,17 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 - `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote 依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（由 felix 的 `jobdesk` 放行），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
 - **工作與客戶端脫鉤（2026-12-02）**：工作在 felix 自己的 session 裡跑（`tools/felix-job.sh`，紀錄在 `~/sp2-state/runs/<id>/`：`log`、`rc`、`meta.json`），筆電睡眠、斷線、關終端（HUP）或 kill -9 都不殺它；客戶端從本機鏡像（`<git dir>/sp2-runs/<id>.log`）接著看，斷線 2→60 s 退避重連，`SP2_ATTACH_GIVEUP_S`（21600）後 exit 75。`sh tools/felix-run.sh --attach <id> [--from-start]` 從任何客戶端接回輸出、拷回路徑、清 worktree；`--jobs` 列兩台的工作（running / done rc / `lost (rerunnable)`）。**重開機會殺掉工作**（process group 隨機器消失，不寫 rc）：紀錄顯示 `lost (rerunnable)`，不自動重跑；`sh tools/felix-run.sh --rerun <id>`以同一 commit、指令、輸入從頭重跑成新工作。一次性指令沒有 stage 可續，從頭重跑是唯一正確的續跑。`felix-gc.sh` 不掃仍在跑或未收的紀錄（3 天後才清），紀錄 14 天後修剪。測試：`tests/test_felix_job.py`（假 ssh 在假 HOME 跑遠端指令）。
 - 每次跑之前，felix main（`~/project/max-physical-lab/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份。
+- 本 checkout 的 `origin/main` 也推到對面（#700：`lint.sh` 與 repo 規則測試以它為基準，節點沒有 remote 可抓；不 force）。
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。venv 在 worktree 裡 `uv sync --frozen --group rl`（`felix-venv.sh ensure`，依 `uv.lock` 的 key 放在 `~/.cache/sp2-venv/<key>`）。`node_modules` 同樣依 `package-lock.json` 的 sha256 放在 `~/.cache/sp2-node/<key>`（`felix-venv.sh ensure-node`，`npm ci`，以 `node_modules/.package-lock.json` 與 `.sp2-stamp` 校驗），run worktree 的 `node_modules` 連到它，不再連 felix main 的（#367：主 checkout 的 three 版本未校驗，`web_imports` 會紅）。兩個 cache 都由 `felix-venv.sh gc` 清掉兩天未用的。
 - `sh tools/felix-gc.sh [-n]`：清 felix 上 cleanup 沒到的殘留（沒人持有的 run worktree、`refs/runs/*`、舊鎖）；跑著的 run 持有 `/tmp/sp2-lock-<id>`，不會被掃。
 
+## 雲端節點（jobdesk 自動開關，2026-12-13）
+
+佇列吃緊時 jobdesk 自己開 AWS spot 節點、建好環境（本 repo 的 `.jobdesk.toml` `[run] ready` 過了才派工）、閒置即關；`[run] shippable` 不過（建置產物過期）的 checkout 不為它開機。查狀態與花費：`jobdesk cloud status`；機制與花費守門在 jobdesk repo 的 `cloud.py`。下一節的 AWS Batch 是另一條手動路徑。
+
 ## 雲端（手動層，2026-12-02）
 
-- `tools/cloud.py`：`submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>`、`status [id]`、`log <id> [--follow]`、`fetch <id>`（產物回 `design/out/cloud/<id>/`）、`cancel <id>`、`capacity`。只跑「塞滿一台」的工作；飽和調度與 `run.sh` 自動放置尚未做。
+- `tools/cloud.py`：`submit [--vcpus N] [--mem-gb G] [-o path …] -- <cmd…>`、`status [id]`、`log <id> [--follow]`、`fetch <id>`（產物回 `design/out/cloud/<id>/`）、`cancel <id>`、`capacity`。只跑「塞滿一台」的工作；不接 `run.sh` 的自動放置。
 - 基礎設施 `deploy/cloud/batch.yaml`（AWS Batch，Spot，`c8g`／`c7g.8xlarge`，minvCpus 0，ap-northeast-1）：`deploy/cloud/up.sh` 是唯一的部署路徑（`SP2_CLOUD_ALERT_EMAIL` 必填，為預算通知信箱）；`MaxvCpus` 是模板參數，預設 32；`down.sh` 以 `MaxvCpus=0` 部署同一個 stack 來歸零，`up.sh` 把它設回 32（`--delete` 刪 stack）。maxvCpus 的正常來源是模板；唯一的例外是花費防線的 Lambda `mpl-park-queue` 在超支時把它設成 0（帶外）。CloudFormation 不會因為 deploy 內容未變就改回去，所以解除要照下面的重新武裝步驟做，不能只重跑 `up.sh`。
 - **重新武裝（花費防線觸發後，人工決定後才做）**：(1) `aws iam detach-user-policy --user-name MaxChen228 --policy-arn <mpl-spend-guard 的 ARN>`；(2) `aws batch update-job-queue --region ap-northeast-1 --job-queue mpl-cloud --state ENABLED`；(3) `SP2_CLOUD_CREDIT_BALANCE_USD=<新餘額> SP2_CLOUD_ALERT_EMAIL=… sh deploy/cloud/up.sh`（把 maxvCpus 與模板拉回一致）。部署後要刪掉舊的預算 `sp2-monthly-30usd`（`aws budgets delete-budget --account-id <id> --budget-name sp2-monthly-30usd`），它沒有 gross 量測，且其動作仍指向同一政策。
 - 錢（使用者：只花 AWS credits，實付必須 0）：Spot 限定；無 NAT、LB、按需、EIP；S3 與 log 14 天過期；資源皆 `lab=max-physical-lab`。`capacity` 看月初至今 net（扣 credits）與 gross。
