@@ -1,12 +1,12 @@
 """tools/run.sh: a heavy job goes to felix if it fits there now, else here if it fits now, else queued (biased to felix unless felix is short
-by more than SP2_PLACE_MARGIN_GB) — the pushed commit, under that Mac's own lane: tools/felix-run.sh. 2026-10-25: four times in one day agents
-queued on one Mac while the other idled. Here the other Mac is a fake ssh (what `lane.sh --room` there answers is a file) and felix-run.sh is a
-stub in a copy of tools/ (no real ssh, no real remote); this Mac's lane is the real one, in a temp SP2_LANE_DIR."""
+by more than SP2_PLACE_MARGIN_GB) — the pushed commit, under that Mac's own queue: tools/felix-run.sh. 2026-10-25: four times in one day agents
+queued on one Mac while the other idled. Here the other Mac is a fake ssh (what its `jobdesk fit` answers is a file), this Mac's jobdesk is
+tests/fake_jobdesk.sh and felix-run.sh is a stub in a copy of tools/ (no real ssh, no real remote)."""
 
 import subprocess
 
-from tests.lane_box import FELIX, FITS, FULL, OSCAR, ROOT, Box, is_stale, mark_stale, remote_copy  # noqa: F401 — (re-exported: test_lane_never imports them from here)
-from tests.lane_harness import reaped  # noqa: F401 — autouse: each test's lanes are torn down at its end
+from tests.lane_box import FELIX, OSCAR, ROOT, Box, is_stale, mark_stale, remote_copy
+from tests.lane_harness import jobdesk_calls
 
 
 def place(r: subprocess.CompletedProcess[str]) -> str:
@@ -19,7 +19,7 @@ def test_felix_with_room_runs_the_job_here_and_asks_nothing(tmp_path):
     b = Box(tmp_path, me="felix")
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
     assert r.returncode == 0 and (tmp_path / "ran").read_text() == "ran\n", r.stderr
-    assert "lane: 2 of 8 slots" in r.stderr and "run:" not in r.stderr
+    assert "exec -c 2 -m 1 " in jobdesk_calls(tmp_path)[-1] and "run:" not in r.stderr
     assert b.ssh_calls() == [] and b.stub_args() == []
 
 
@@ -39,14 +39,14 @@ def test_felix_full_and_oscar_fits_the_job_runs_here(tmp_path):
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert place(r) == "here" and "here fits now; felix full (2.0 GB short)" in r.stdout, r.stdout
     r = b.run("-m", "0.5", "2", "sh", "-c", "echo ran > ../ran")
-    assert r.returncode == 0 and (tmp_path / "ran").exists() and "lane: 2 of 8 slots" in r.stderr, r.stderr
+    assert r.returncode == 0 and (tmp_path / "ran").exists() and "exec -c 2 -m 1 " in jobdesk_calls(tmp_path)[-1], r.stderr
     assert b.stub_args() == []  # never sent to felix
 
 
 def test_a_job_that_can_never_run_here_goes_to_felix(tmp_path):
     """Fit 2 (not even with this lane empty): felix takes it; when neither can ever run it, the lane here refuses it (dry: says so)."""
     b = Box(tmp_path)
-    b.set_avail("1.0")  # no lane job to give memory back: 2 + 1 − 1 GB short for good
+    b.set_here(2, 1.0)
     assert place(b.run("--dry", "-m", "0.5", "2", "true")) == "felix"
     b.set_remote(2, 0)
     r = b.run("--dry", "-m", "0.5", "2", "true")
@@ -69,17 +69,8 @@ def test_here_full_and_the_other_mac_fits_the_job_runs_there_with_its_arguments(
     args = b.stub_args()
     assert args[0] == "REMOTE=felix"
     assert args[1:] == ["ARG:-m", "ARG:0.5", "ARG:-i", "ARG:a.txt", "ARG:2", "ARG:HEAD", "ARG:'sh' '-c' 'echo hi there'", "ARG:out/x.json"], args
-    (call,) = b.ssh_calls()  # asked once, with this checkout's lane files
-    assert FELIX in call and "--room -m 0.5 2" in call
-    listing = subprocess.run(["tar", "-tf", str(tmp_path / "ssh-stdin.tar")], capture_output=True, text=True).stdout.split()
-    shared = [
-        f"tools/{line.strip()}"
-        for line in (ROOT / "tools" / "lane-files").read_text().splitlines()  # tools/lane-files (#134)
-        if line.strip() and not line.startswith("#")
-    ]
-    files = sorted(f.removeprefix("./") for f in listing if not f.endswith("/"))
-    assert [f for f in files if f.startswith("tools/")] == sorted(shared) and "tools/lane-lib.sh" in files, listing  # the lane files (#134) ...
-    assert "deploy/ops.json" in files and ".hwc-ops/ops-lib.sh" in files and len(files) > len(shared), listing  # ... and what a copy needs (sp2_pack)
+    (call,) = b.ssh_calls()  # asked once: the whole job's GB
+    assert FELIX in call and "jobdesk fit -c 2 -m 1" in call
 
 
 def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):
@@ -97,7 +88,7 @@ def test_the_relative_directory_is_kept_on_the_other_mac(tmp_path):
 def test_both_full_from_oscar_the_queue_is_felix_unless_felix_is_short_by_the_margin(tmp_path):
     """Felix first: the queue is on felix, and oscar takes it only when felix's shortfall exceeds oscar's by SP2_PLACE_MARGIN_GB."""
     b = Box(tmp_path)
-    b.full("0")  # here: 3.0 GB short (floor 2 + the job's 1 GB − 0 available)
+    b.full(3.0)  # here: 3.0 GB short
 
     def where(remote: float, **extra: str) -> str:
         b.set_remote(0, remote)
@@ -112,7 +103,7 @@ def test_both_full_from_oscar_the_queue_is_felix_unless_felix_is_short_by_the_ma
 def test_both_full_from_felix_the_queue_is_here_unless_oscar_is_short_by_the_margin(tmp_path):
     """The other side of the same rule: felix is the first choice, so a queue stays here unless oscar's is shorter by the margin."""
     b = Box(tmp_path, me="felix")
-    b.full("0")  # here (felix): 3.0 GB short
+    b.full(3.0)  # here (felix)
 
     def where(remote: float, **extra: str) -> str:
         b.set_remote(0, remote)
@@ -132,7 +123,7 @@ def test_the_other_mac_not_answering_is_asked_once_and_the_job_queues_here(tmp_p
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert place(r) == "here" and "not answering" in r.stdout
     assert len(b.ssh_calls()) == 1  # never a retry loop: one probe per run
-    b.set_avail(FITS)
+    b.set_here(1)
     assert b.run("-m", "0.5", "2", "true").returncode == 0 and len(b.ssh_calls()) == 2  # felix first: asked once more, then the job fits here
 
 

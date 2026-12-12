@@ -68,7 +68,6 @@
     "space/climbaudit.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "space/cores.py": {"role": "study", "hardware": false, "owner_check": "n/a"},
     "tools/cloud.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
-    "tools/labctl.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/ci_products.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/complexity_gate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "tools/regression_test_check.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},

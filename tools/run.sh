@@ -1,9 +1,9 @@
 #!/bin/bash
 # sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on the Mac that has room, felix first. Heavy work
 # lives on felix (user, 2026-10-29: oscar is the laptop in use); oscar takes a job when felix is full (user, 2026-12-02: 「改盡量felix，滿了才oscar」).
-# The same arguments as `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Placement reads what the lanes
-# themselves say (`lane.sh --room` on each Mac: the admission's scan, the oldest waiter's need, available − unreal − n/2 against the floor;
-# tools/lane-mem.sh room_report). Felix is the first choice, so from oscar:
+# The same arguments as `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Placement reads what each
+# Mac's queue says (`jobdesk fit`, through `lane.sh --room`: free CPU and memory, and whether others already wait). Felix is the first
+# choice, so from oscar:
 #   1. felix fits now                          -> felix (tools/felix-run.sh: the pushed commit in a worktree, under felix's own lane)
 #   2. else oscar fits now                     -> here, exactly lane.sh (no output of its own)
 #   3. neither: queued on felix, unless felix's shortfall exceeds oscar's by more than SP2_PLACE_MARGIN_GB (2): then queued here
@@ -73,7 +73,7 @@ go_to() {  # go_to <here|$peer> <why>: the job on the named Mac (the lane here, 
 room() {  # room <label> <outcome of lane.sh --room>: fit score gb into $<label>_fit, _score, _gb (empty when the line is not one)
   local _ f s g
   read -r _ f s _ g _ <<<"$2"
-  case $f in 0 | 1 | 2 | 3) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac  # 3: the Mac's process list is unreadable (score 99)
+  case $f in 0 | 1 | 2) eval "$1_fit=$f $1_score=$s $1_gb=$g" ;; *) eval "$1_fit= $1_score= $1_gb=" ;; esac
 }
 snapshot() {  # the working tree (tracked and untracked, not ignored) as a commit on HEAD, kept under refs/sp2/snap/$$ (the exit trap deletes it)
   local idx tree sha
@@ -103,11 +103,11 @@ shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed 
   for f in ${ins[@]+"${ins[@]}"}; do [ -e "$top/$f" ] || { why_not="-i $f does not exist here"; return 1; }; done
   return 0
 }
-remote_room() {  # lane.sh --room on the other Mac, from THIS checkout's lane files (shipped over ssh: no checkout of this version needed there)
-  local script
-  script="d=\$(mktemp -d /tmp/sp2-room.XXXXXX) && tar -C \"\$d\" -xf - && SP2_LANE_MAIN=1 sh \"\$d/tools/lane.sh\" --room ${gb:+-m $gb} $p; r=\$?; rm -rf \"\$d\"; exit \$r"
-  sp2_pack "$here/.." $(sed -e 's/#.*//' -e '/^ *$/d' -e 's|^|tools/|' "$here/lane-files") |
-    ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "sh -c $(q "$script")" 2>/dev/null
+remote_room() {  # the other Mac's `lane.sh --room` line, answered by its jobdesk (the whole job's GB: processes × the resolved GB each)
+  local out total
+  total=$(awk -v p="$p" -v g="$gb" 'BEGIN { printf "%g", p * g }')
+  out=$(ssh -o BatchMode=yes -o ConnectTimeout=4 "$rhost" "~/.local/bin/jobdesk fit -c $p -m $total" 2>/dev/null) || return 0
+  echo "room $out $p $gb"
 }
 refuse() {  # refuse <why> [status]: the job runs on neither Mac; the reason on stderr (dry or not), exit status (default 75: busy, this checkout's
   # products are stale here; 74: the checkout's assets lock stayed held by another pull; 73: the other Mac's copy was not judged at all)
@@ -143,7 +143,6 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
 peerword() {  # peerword <fit>: why the other Mac cannot take the job now, for a refusal (the fit of its room line; empty: no answer)
   case $1 in
     2) echo "can never run it" ;;
-    3) echo "has an unreadable process list" ;;
     "") echo "is not answering" ;;
     *) echo "is full" ;;
   esac
@@ -151,7 +150,6 @@ peerword() {  # peerword <fit>: why the other Mac cannot take the job now, for a
 shortof() {  # shortof <fit> <score>: the phrase for a Mac that is not free now
   case $1 in
     2) echo "can never run it ($2 GB short even empty)" ;;
-    3) echo "process list unreadable (ps failed), so it is ranked last" ;;
     *) echo "full ($2 GB short)" ;;
   esac
 }

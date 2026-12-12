@@ -230,12 +230,6 @@ def test_cancel_terminates_a_running_job_and_cancels_a_queued_one(tmp_path):
     assert f.find("batch", "cancel-job")
 
 
-def test_labctl_cloud_is_the_front_door_to_cloud_py(tmp_path):
-    env = {**os.environ, "PATH": os.environ["PATH"]}
-    r = subprocess.run([sys.executable, str(TOOLS / "labctl.py"), "cloud", "fetch", "../x"], env=env, capture_output=True, text=True, timeout=120)
-    assert r.returncode == 1 and "not a Batch job id" in r.stderr
-
-
 def test_a_job_missing_a_declared_output_ends_failed_not_zero(tmp_path):
     """The job script runs for real under sh with fake zstd, uv, uvx and aws on PATH (the script's /work is a temp dir). The command writes one
     of two declared outputs: the missing one used to pass (exit_code 0, fetch OK). It must end with a nonzero exit_code."""

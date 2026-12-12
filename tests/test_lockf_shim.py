@@ -91,13 +91,3 @@ def test_a_command_that_exits_75_is_its_own_status_not_busy(tmp_path):
     env = linux_env(tmp_path)
     r = lockf(env, "-k", str(tmp_path / "j"), "sh", "-c", "exit 75")
     assert r.returncode == 75 and r.stderr == "", (r.returncode, r.stderr)
-
-
-def test_the_lane_probe_takes_the_linux_lock_when_lockf_cmd_is_unset(tmp_path):
-    """tools/lane-lib.sh's lane_slot_free with no lockf_cmd on Linux: the shim, not a bare `lockf` (which read every free slot as held).
-    Run from tools/ so the probe invokes the shim by its relative name, which resolves beside the sourcing script (tools/lockf.sh)."""
-    env = linux_env(tmp_path)
-    lock = tmp_path / "s.lock"
-    script = f'. ./plat.sh; . ./lane-lib.sh; lane_slot_free "{lock}"; echo "free=$?"'
-    r = subprocess.run(["sh", "-c", script], cwd=TOOLS, env=env, capture_output=True, text=True, timeout=60)
-    assert r.stdout.strip() == "free=0" and "not found" not in r.stderr, (r.stdout, r.stderr)

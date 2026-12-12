@@ -79,11 +79,8 @@ class Sandbox:
         (self.bin / "ssh").write_text(SSH_STUB)
         (self.bin / "ssh").chmod(0o755)
         lockf_shim(self.bin)  # the fake felix's lockf(1) (felix-lib.sh takes the job's lock with it)
-        (tmp / "avail").write_text("12.0\n")
         self.env = lane_env(
             tmp,
-            "8",
-            SP2_PLAT_AVAIL_FILE=str(tmp / "avail"),
             SP2_FELIX_HEARTBEAT_S="100000",
             SP2_ATTACH_GIVEUP_S="20",
             TMPDIR=str(tmp / "tmp"),

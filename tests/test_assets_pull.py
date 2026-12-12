@@ -9,7 +9,7 @@ import pytest
 
 from tests.assets_pull_box import peer_checkout, pull, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
-from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
+from tests.lane_harness import jobdesk_calls
 
 
 def test_fresh_local_assets_are_left_alone_with_no_ssh(tmp_path):
@@ -160,18 +160,6 @@ def test_a_lane_job_running_elsewhere_does_not_block_the_swap(tmp_path):
     assert not is_stale(b)
 
 
-def test_two_lane_jobs_in_this_checkout_block_the_swap(tmp_path):
-    """Two jobs of the lane in one checkout: the busy scan must see both (their pids go to awk as one space-separated list)."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)
-    b.hold_more(b.repo)
-    r = pull(b)
-    assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b) and not (b.repo / "cad" / "out").exists(), (r.stdout, r.stderr)
-    assert "awk:" not in r.stderr and staged(b) == [], r.stderr
-
-
 def test_fresh_local_assets_place_the_job_as_before(tmp_path):
     """Fresh here (assets-pull exit 0): run.sh goes on to its felix-first placement; nothing on the busy path (set -u) stops it."""
     b = Box(tmp_path)
@@ -189,7 +177,7 @@ def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tm
     r = b.run("--dry", "-m", "0.5", "2", "true")
     assert r.returncode == 0 and "place: felix" in r.stdout and "its copy is fresh" in r.stdout, (r.stdout, r.stderr)
     r = b.run("-m", "0.5", "2", "sh", "-c", "true")
-    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and "lane: 2 of" not in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path)), (r.stdout, r.stderr)
     assert is_stale(b)
     b.set_remote(0, 2.0)  # felix full: the job queues there, not here
     r = b.run("--dry", "-m", "0.5", "2", "true")
@@ -210,7 +198,7 @@ def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_pa
         r = b.run("-m", "0.5", "2", "sh", "-c", "true")
     finally:
         os.chmod(web, 0o755)
-    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and "lane: 2 of" not in r.stderr, (r.stdout, r.stderr)
+    assert r.returncode == 0 and b.stub_args()[:1] == ["REMOTE=felix"] and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path)), (r.stdout, r.stderr)
     assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
 
 
@@ -348,41 +336,13 @@ exec /bin/mv "$@"
     assert len(kept) == 1 and (kept[0] / "old-cad-out" / "local.step").read_text() == "local\n", (r.stdout, r.stderr)
 
 
-def test_a_process_table_that_cannot_be_read_counts_a_live_job_as_busy(tmp_path):
+def test_a_jobdesk_that_does_not_answer_counts_as_busy(tmp_path):
+    """Only its "free" lets the swap go on: a swap must never run under a job nobody could see."""
     b = Box(tmp_path)
     mark_stale(b)
     remote_copy(b)
-    b.hold_lane(b.repo)  # registered while ps still works
-    Box.write(b.t / "bin" / "ps", "exit 1\n")
+    (tmp_path / "mute").touch()
     r = pull(b)
-    assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b), (r.stdout, r.stderr)
-    assert not (b.repo / "cad" / "out").exists() and staged(b) == [], (r.stdout, r.stderr)
-
-
-def test_a_process_list_that_fails_on_the_second_read_still_counts_the_job_as_busy(tmp_path):
-    """The first ps read works and the second (live_jobs') fails: the job's checkout is busy, nothing is taken. With today's lane-mem.sh the
-    second failure is still busy, through the first read's process tree; test_a_live_job_scan_... pins the live_jobs contract itself."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)  # registered while ps still works
-    calls = b.t / "ps-calls"
-    Box.write(b.t / "bin" / "ps", f'n=$(cat {calls} 2>/dev/null || echo 0); echo $((n + 1)) > {calls}\n[ "$n" -eq 0 ] || exit 1\nexec /bin/ps "$@"\n')
-    r = pull(b)
-    assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b), (r.stdout, r.stderr)
-    assert not (b.repo / "cad" / "out").exists() and staged(b) == [] and int(calls.read_text()) >= 2, (r.stdout, r.stderr)
-
-
-def test_a_live_job_scan_that_cannot_read_the_process_list_counts_as_busy(tmp_path):
-    """The contract lane-mem.sh keeps for live_jobs when the process list cannot be read: nothing printed and exit 2. A live_jobs with that
-    contract stands in for it, switched on for the pull alone (the holder's lane calls live_jobs too): busy, nothing taken."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)
-    lm = b.t / "tools" / "lane-mem.sh"
-    lm.write_text(lm.read_text() + '\nlive_jobs() { if [ -n "${SP2_TEST_PROCLIST_UNREADABLE:-}" ]; then return 2; fi; jobs_snap; }\n')
-    r = pull(b, SP2_TEST_PROCLIST_UNREADABLE="1")
     assert r.returncode == 75 and "nothing taken" in r.stdout and is_stale(b), (r.stdout, r.stderr)
     assert not (b.repo / "cad" / "out").exists() and staged(b) == [], (r.stdout, r.stderr)
 
@@ -443,7 +403,7 @@ def test_a_busy_checkout_refuses_the_job_when_felix_cannot_take_it(tmp_path, cau
     if cause == "shippable":
         args = ["-i", "missing.bin"]
     elif cause == "unanswered":
-        (b.t / "remote-room").write_text("")  # felix's room reading is empty: not answering
+        (b.t / "remote-fit").unlink()  # felix's room reading is empty: not answering
     else:
         b.set_remote(2, 5.0)
     r = b.run(*(["--dry"] if dry else []), *args, "-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)

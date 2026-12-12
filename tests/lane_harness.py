@@ -7,10 +7,9 @@ from pathlib import Path
 
 import pytest
 
-from tests.waiting import first_value, wait_until
-
 ROOT = Path(__file__).resolve().parent.parent
 LANE_LIB = ROOT / "tools" / "lane-lib.sh"
+FAKE_JOBDESK = ROOT / "tests" / "fake_jobdesk.sh"
 PLAT = ROOT / "tools" / "plat.sh"
 LOCKF = ROOT / "tools" / "lockf.sh"
 
@@ -26,11 +25,6 @@ def lockf_shim(bin_dir: Path) -> None:
     shim.chmod(0o755)
 
 
-def ram_gb() -> int:
-    """This host's RAM in whole GB, read the way the lane reads it (tools/plat.sh plat_memgb: sysctl on a Mac, /proc/meminfo on Linux)."""
-    return int(subprocess.run(["sh", "-c", f'. "{PLAT}"; plat_memgb'], capture_output=True, text=True, check=True).stdout)
-
-
 def run_marker() -> str:
     """The path mark of every run worktree on felix, read from its owner (tools/lane-lib.sh): a test that fakes a lane job names it."""
     return subprocess.run(["sh", "-c", f'. "{LANE_LIB}"; printf %s "$run_marker"'], capture_output=True, text=True, check=True).stdout
@@ -42,14 +36,16 @@ def inherited_env() -> dict:
     return {k: v for k, v in os.environ.items() if not k.startswith("SP2_")}
 
 
-def env(tmp: Path, slots: int | str | None = None, **extra: str) -> dict:
+def env(tmp: Path, **extra: str) -> dict:
     """The environment of a lane.sh run under `tmp`, the base of every lane test (`extra` wins). It runs THIS lane.sh
-    (MAIN), with its lane dir under `tmp`; the machine is not swapping (the real memory gate has its own tests); the
-    lane does not ramp (its tests do not wait for one)."""
-    e = inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_PLAT_SWAPPING": "0", "SP2_LANE_RAMP_S": "0"}
-    if slots is not None:
-        e["SP2_LANE_SLOTS"] = str(slots)
-    return e | extra
+    (MAIN), against the fake jobdesk (its files under `tmp`), its job mark under `tmp`."""
+    fake = {"SP2_JOBDESK": str(FAKE_JOBDESK), "FAKE_JOBDESK": str(tmp)}
+    return inherited_env() | {"SP2_LANE_MAIN": "1", "SP2_LANE_DIR": str(tmp / "lane")} | fake | extra
+
+
+def jobdesk_calls(tmp: Path) -> list[str]:
+    calls = tmp / "calls"
+    return calls.read_text().splitlines() if calls.exists() else []
 
 
 _OPEN: list = []  # the Box objects of the running test (objects with close()): closed, then swept, when it ends
@@ -69,27 +65,6 @@ def reaped(tmp_path):
     while _OPEN:
         _OPEN.pop().close()
     reap(tmp_path)
-
-
-def queued(tmp: Path, p: subprocess.Popen, n: int) -> Path:
-    """The queue ticket of lane job `p` (asking for `n` slots), once it is queued: lane.sh names it <key>-<pid>-<n>."""
-    return first_value(lambda: next(iter((tmp / "lane" / "queue").glob(f"*-{p.pid}-{n}")), None), 10, f"job {p.pid} to queue")
-
-
-def _mtime(t: Path):
-    try:
-        return t.stat().st_mtime_ns
-    except FileNotFoundError:
-        return None
-
-
-def rounds(ticket: Path, k: int = 2) -> None:
-    """Return once the queued job has run `k` more rounds of its loop. Each round rewrites its ticket and then scans the
-    lane, so after two rewrites the scan that began after this call has finished: a job the lane must still hold has been
-    looked at and not admitted. A ticket that is gone means the job was admitted (the caller's check fails on it)."""
-    for _ in range(k):
-        seen = _mtime(ticket)
-        wait_until(lambda seen=seen: _mtime(ticket) != seen, 30, f"{ticket.name} rewritten by its waiter")
 
 
 def reap(tmp: Path) -> list[int]:

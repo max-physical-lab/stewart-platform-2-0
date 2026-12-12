@@ -14,7 +14,6 @@ CLI (`--` ends the options; the command follows it):
   estimate.py show                         each signature: machine, runs, median, p90
   estimate.py backtest                     measured accuracy: each run predicted from the runs before it
   estimate.py backfill | pull              history from existing stage records / from the other Mac
-  estimate.py queue --dir LANE_DIR         wait estimate from the lane's running jobs
   estimate.py deploy --svc S [--assets]    deploy time from ~/sp2-state/deploy.log (+ the assets build)
 """
 
@@ -161,45 +160,7 @@ def pipeline_line(name: str, cmds: list[str], machine: str | None = None, runs: 
         return f"[{name}] est. unavailable ({type(err).__name__}: {err})"
 
 
-# ---- the lane and the deploy ----------------------------------------------------------------------------------------
-
-
-def _holders(jobs: Path) -> list[tuple[int, float]]:
-    """(slots, admitted epoch) per job the lane runs; tools/lane-mem.sh writes "<slots> <admitted> <start>" per pid."""
-    if not jobs.is_dir():
-        return []
-    out: list[tuple[int, float]] = []
-    for f in jobs.iterdir():
-        if f.name.startswith("."):
-            continue
-        try:
-            slots, admitted = f.read_text().split()[:2]
-            out.append((int(slots), float(admitted)))
-        except (OSError, ValueError):
-            continue
-    return out
-
-
-def queue_line(lane_dir: str, machine: str | None = None, runs: list[dict] | None = None) -> str:
-    """The wait while the lane is full: until the first holder is expected to end, from its size's typical run."""
-    holders = _holders(Path(lane_dir) / "jobs")
-    if not holders:
-        return "queue: no job holds the lane's slots (any wait is memory: the lane's line says which)"
-    me = machine or hist.machine()
-    ok = _ok_runs(hist.load() if runs is None else runs)
-    now = time.time()
-    rows: list[tuple[float, int, float, float]] = []
-    for slots, admitted in holders:
-        same = [r["elapsed_s"] for r in ok if _slots(r) == slots]
-        here = [r["elapsed_s"] for r in ok if _slots(r) == slots and r["machine"] == me]
-        xs = (here if len(here) >= MIN_N else same)[-SAMPLES:]
-        if xs:
-            age, typical = now - admitted, statistics.median(xs)
-            rows.append((max(0.0, typical - age), slots, age, typical))
-    if not rows:
-        return f"queue: {len(holders)} job(s) hold the lane; no history for their size yet"
-    rem, slots, age, typical = min(rows)
-    return f"queue: est. ~{fmt(rem)} until the first holder ends ({slots} slots, running {fmt(age)}, typically ~{fmt(typical)})"
+# ---- the deploy ----------------------------------------------------------------------------------------
 
 
 def _epoch(utc: str) -> float:
@@ -323,9 +284,8 @@ def main(argv: list[str] | None = None) -> int:
         i = argv.index("--")
         argv, cmd = argv[:i], argv[i + 1 :]
     ap = argparse.ArgumentParser(prog="estimate.py", description="time estimates from the run history")
-    ap.add_argument("verb", choices=("line", "show", "backtest", "backfill", "pull", "queue", "deploy"))
+    ap.add_argument("verb", choices=("line", "show", "backtest", "backfill", "pull", "deploy"))
     ap.add_argument("--machine")
-    ap.add_argument("--dir", help="queue: the lane directory ($SP2_LANE_DIR)")
     ap.add_argument("--svc", default="sim")
     ap.add_argument("--assets", action="store_true", help="deploy: the build runs first too")
     a = ap.parse_args(argv)
@@ -339,8 +299,6 @@ def main(argv: list[str] | None = None) -> int:
         print(f"backfill: {hist.backfill()} new records")
     elif a.verb == "pull":
         print(hist.pull())
-    elif a.verb == "queue":
-        print(queue_line(a.dir or os.environ.get("SP2_LANE_DIR", "/tmp/sp2-lane-gb")))
     else:
         print("\n".join(deploy_lines(a.svc, a.assets)))
     return 0

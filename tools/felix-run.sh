@@ -1,6 +1,6 @@
 #!/bin/sh
 # sh tools/felix-run.sh [-m GB] [-i path …] <n> <ref> '<command>' [path …]: a heavy job of a commit on felix's lane
-# (user, 2026-10-23: felix, the always-on M3 Air, is a full lane beside oscar's; `sh tools/where.sh`
+# (user, 2026-10-23: felix, the always-on M3 Air, is a full lane beside oscar's; `jobdesk board`
 # says which has room). The commit is fetched from this laptop over ssh (felix's remote `oscar`, else
 # origin when pushed) into a run worktree /tmp/sp2-run-<sha>-<pid> on felix, the command runs there
 # under felix's own `sh tools/lane.sh [-m GB] <n> sh -c '<command>'` (n processes of GB each, as for

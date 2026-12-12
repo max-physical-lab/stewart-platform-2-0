@@ -143,21 +143,6 @@ def test_load_reads_the_mirror_of_the_other_mac(tmp_path):
     assert [(r["machine"], r["elapsed_s"]) for r in runs] == [("felix", 9)]
 
 
-def test_queue_line_uses_the_holder_typical_run(tmp_path):
-    jobs = tmp_path / "lane" / "jobs"
-    jobs.mkdir(parents=True)
-    now = time.time()
-    (jobs / "4242").write_text(f"8 {now - 60} {now - 60}\n")  # a holder of 8 slots (4 GB), admitted a minute ago
-    runs = [run("uv run pytest tests/x.py", 300, lane="4 2", started=i) for i in range(3)]  # 4 GB: the holder's size, typically 5 min
-    runs += [run("npm run space", 600, lane="2 3", started=i) for i in range(3)]  # 2 GB: another size, must not count
-    line = est.queue_line(str(tmp_path / "lane"), "oscar", runs=runs)
-    assert line.startswith("queue: est. ~4 min until the first holder ends (8 slots"), line
-
-
-def test_queue_with_no_holder_says_memory_is_the_wait(tmp_path):
-    assert "no job holds" in est.queue_line(str(tmp_path / "missing"), "oscar", runs=[])
-
-
 def test_deploy_time_from_the_deploy_log(tmp_path):
     log = tmp_path / "deploy.log"
     rows = [

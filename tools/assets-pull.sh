@@ -55,10 +55,8 @@ tool=assets-pull
 SP2_REMOTE=$peer  # tools/felix-lib.sh's target: the other Mac (its host table and ssh_)
 . "$here/felix-lib.sh"
 ssh_timeout=4
-. "$here/plat.sh"  # lane-mem.sh's facts (plat_procsnap, plat_pstart, ...), as tools/lane.sh sources them
+. "$here/plat.sh"
 lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform (the lock below)
-dir=${SP2_LANE_DIR:-/tmp/sp2-lane-gb}
-. "$here/lane-mem.sh"  # live_jobs: this Mac's lane's running jobs (dead and recycled pids dropped)
 
 judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any other status: no verdict (the judge crashed, its traceback on
   # stderr; or uv is not on PATH, said on stderr, 73); run from this checkout
@@ -71,24 +69,9 @@ judge() {  # judge <dir> <leaf|pair>: 0 fresh, 1 stale (refusals on stderr), any
   (cd "$top" && $j "$1" >/dev/null)
 }
 
-busy_here() {  # 0 when a job the lane runs on this Mac has a process (its lane.sh and every descendant) working in this checkout. Fails closed:
-  # a process table that cannot be read counts as busy, whichever of the two reads fails: this one (ps fails: its empty output, since the
-  # pipe's status is awk's), and live_jobs' (its own status 2), as does a scan whose lsof or cwd read comes back empty: the swap waits
-  # rather than running under a job
-  _snap=$(plat_procsnap)
-  [ -n "$_snap" ] || return 0
-  _jobs=$(live_jobs) || return 0
-  [ -n "$_jobs" ] || return 1
-  _roots=$(printf '%s\n' "$_jobs" | awk '{ printf "%s ", $1 }')
-  _pids=$(printf '%s\n' "$_snap" | awk -v roots="$_roots" '
-    { kid[$2] = kid[$2] " " $1 }
-    END { n = split(roots, q, " "); for (i = 1; i <= n; i++) { print q[i]; m = split(kid[q[i]], c, " "); for (j = 1; j <= m; j++) q[++n] = c[j] } }' | paste -sd, -)
-  [ -n "$_pids" ] || return 0
-  _cwds=$(lsof -a -d cwd -Fn -p "$_pids" 2>/dev/null | sed -n 's/^n//p')
-  [ -n "$_cwds" ] || return 0
-  _hit=$(printf '%s\n' "$_cwds" | awk -v t="$top" '$0 == t || index($0, t "/") == 1 { f = 1 } END { print f ? "busy" : "free" }')
-  [ "$_hit" = free ] && return 1
-  return 0
+busy_here() {  # 0 when a job this Mac's jobdesk runs works in this checkout. Fails closed: only its "free" (exit 10) lets the swap go on
+  "${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}" busy "$top"
+  [ $? -ne 10 ]
 }
 
 # local state: absent (no web/assets), fresh (done, no lock), or stale (a judge that crashed cannot say the assets are fresh). The lock's child

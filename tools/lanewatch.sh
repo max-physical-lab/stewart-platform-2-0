@@ -1,5 +1,5 @@
 #!/bin/sh
-# Not tools/lane-mem.sh: that is the memory watchdog, which SIGSTOPs jobs.
+# Not jobdesk's memory guard, which SIGSTOPs jobs: this one only demotes QoS.
 # sh tools/lanewatch.sh [--continue-stopped] — felix's watchdog for the lanes (the repo copy of ~/tmp/sp2/lanewatch.sh, which ran on felix
 # from 2026-11-29 11:11). Demote, never stop: every SP2_LANEWATCH_PERIOD (1) s it reads the real hub's status (GET /api/deploy). The legs
 # are energized when the hub says so: its `energized` key, the one predicate (host/tools/deployinfo.py energized: a stopped crank still holds
@@ -13,8 +13,8 @@
 #   --continue-stopped   once, at start: SIGCONT to the lane jobs (the retired SIGSTOP watcher may have left some stopped). Felix only: on oscar
 #                        it would continue real jobs of this Mac, so it is never the default.
 # Environment (tests and overrides): SP2_LEGS_STATUS_URL, SP2_ENDPOINTS (the table; default deploy/ops.json),
-# SP2_LANEWATCH_PERIOD (1 s), SP2_LANEWATCH_MATCH (the lane jobs' command-line marks, |-separated, default /tmp/sp2-run-|<lane dir>/:
-# run.sh's jobs and every job lane.sh admits, whose lockf on the lane dir's slot locks is in its command line: the CI runner's too, 12-01),
+# SP2_LANEWATCH_PERIOD (1 s), SP2_LANEWATCH_MATCH (the lane jobs' command-line marks, |-separated, default tools/lane-lib.sh's two:
+# run.sh's jobs on felix and every job lane.sh queues, whose own shell is named by lane_mark: the CI runner's too),
 # SP2_LANEWATCH_TICKS (run this many ticks, then exit; default: forever), SP2_LANEWATCH_TASKPOLICY (default /usr/sbin/taskpolicy),
 # SP2_LANEWATCH_DIR (default ~/tmp/sp2: the pid file and the log lanewatch.log).
 # The status is read with jq (the one JSON reader the deploy scripts use; /opt/homebrew/bin is on the plist's PATH).
@@ -52,7 +52,7 @@ log() { echo "$(date '+%F %T') $*" | cut -c1-400 >>"$dir/lanewatch.log"; }
 # tree with one full scan each: on a loaded felix beside CI's whole suite, hundreds of processes deep, a tick took past 30 s, 12-01). The
 # match goes to awk through the environment, so awk's own command line does not hold it.
 . "$(dirname "$0")/lane-lib.sh"  # run_marker: the run worktrees' mark (no jq there: this daemon is a launchd job, and lane-lib needs none)
-match=${SP2_LANEWATCH_MATCH:-$run_marker|${SP2_LANE_DIR:-/tmp/sp2-lane-gb}/}
+match=${SP2_LANEWATCH_MATCH:-$run_marker|$lane_mark}
 tree() {
   ps -Ao pid=,ppid=,command= 2>/dev/null | M="$match" awk '
     BEGIN { n = split(ENVIRON["M"], mark, "|") }

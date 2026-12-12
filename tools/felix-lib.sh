@@ -1,4 +1,4 @@
-# Sourced (`. tools/felix-lib.sh`, not run) by tools/felix-run.sh, tools/felix-gc.sh, tools/assets-pull.sh and tools/where.sh: what a throwaway
+# Sourced (`. tools/felix-lib.sh`, not run) by tools/felix-run.sh, tools/felix-gc.sh, and tools/assets-pull.sh: what a throwaway
 # checkout on another Mac needs of its script. The caller sets $tool (its name, for warnings) and, for felix_hold / felix_cleanup, $id
 # (<sha>-<pid>) and $run ($run_marker$id, from tools/lane-lib.sh). hw-console's hwc/ops/sh/remote-lib.sh does the work over deploy/ops.json (the
 # hosts: the one table, no fallback here); this file names it in this project's words:

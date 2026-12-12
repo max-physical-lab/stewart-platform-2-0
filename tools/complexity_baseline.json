@@ -407,14 +407,6 @@
   "cc": 21,
   "stmts": 0
  },
- "tools/labctl_ctl.py::move": {
-  "cc": 16,
-  "stmts": 0
- },
- "tools/labctl_hosts.py::collect": {
-  "cc": 17,
-  "stmts": 0
- },
  "tools/stages.py::main": {
   "cc": 16,
   "stmts": 0

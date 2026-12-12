@@ -6,7 +6,7 @@ import subprocess
 import time
 from pathlib import Path
 from tests.helpers import stderr
-from tests.lane_harness import inherited_env, reap
+from tests.lane_harness import FAKE_JOBDESK, inherited_env, reap
 from tests.waiting import holds_within, path_appears
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,7 +58,14 @@ def _lane_stderr(tmp: Path, command: str) -> str:
     admits the job, so the test does not wait for the job itself: on a host without lockf(1) (the hosted Linux runners) the admission
     never comes and the job would hold the test to its 600 s timer (46844361970 shard 8). The call's own lane (tmp) is reaped here."""
     tmp.mkdir(parents=True)
-    e = env(tmp) | {"SP2_LOCAL": "1", "SP2_LANE_DIR": str(tmp / "lane"), "SP2_LANE_SLOTS": "4", "SP2_LANE_GB": "0.5", "SP2_LANE_MAIN": "1"}
+    e = env(tmp) | {
+        "SP2_LOCAL": "1",
+        "SP2_LANE_DIR": str(tmp / "lane"),
+        "SP2_LANE_GB": "0.5",
+        "SP2_LANE_MAIN": "1",
+        "SP2_JOBDESK": str(FAKE_JOBDESK),
+        "FAKE_JOBDESK": str(tmp),
+    }
     err = tmp / "lane.err"
     with err.open("w") as f:
         p = subprocess.Popen(["sh", str(LANE), "1", "echo", command], env=e, stdout=subprocess.DEVNULL, stderr=f)

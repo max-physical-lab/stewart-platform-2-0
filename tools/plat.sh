@@ -7,7 +7,7 @@
 # sp2_hwc_ops [<root>...] sets and exports HWC_OPS_SH (hwc's shell tools), HWC_ENV_PREFIX (SP2: the one prefix of every SP2_* knob, with or
 # without a table) and HWC_OPS_FILE (this checkout's deploy/ops.json, when it reads and jq is there). The first that answers, so a lane copy, a
 # service's deploy directory and the other Mac's shipped probe all find them without a checkout of their own:
-#   1 $HWC_OPS_SH (a caller's choice: tests, a hand run)   2 <root>/.hwc-ops (shipped beside the lane files: tools/run.sh, where.sh, labctl_hosts.py)
+#   1 $HWC_OPS_SH (a caller's choice: tests, a hand run)   2 <root>/.hwc-ops (beside copied tools)
 #   3 $UV_PROJECT_ENVIRONMENT (the keyed venv a felix-run job has)   4 <root>/.venv   5 the main checkout's .venv (same path on both Macs)
 #   6 `uv run --frozen --no-sync hwc path ops` in <root>
 # <root>: each argument, then $HWC_ROOT, $here/.., the directory above the running script's and $PWD. Nothing found: status 78 and the remedy
@@ -59,12 +59,3 @@ $(cd "$_r" && pwd)"
 sp2_hwc_ops || { return 78 2>/dev/null || exit 78; }
 [ -z "${SP2_SWAP_PAGES:-}" ] || SP2_PLAT_SWAP_PAGES=${SP2_PLAT_SWAP_PAGES:-$SP2_SWAP_PAGES}  # hwc names it PLAT_SWAP_PAGES
 . "$HWC_OPS_SH/plat.sh"
-sp2_pack() {  # sp2_pack <root> <path>...: a tar on stdout of those paths of <root> (tools/lane-files and the like) plus what a copy of them needs on a
-  # Mac without a checkout of this version: deploy/ops.json (the host table) and .hwc-ops/ (hwc's shell tools; sp2_hwc_ops finds them there)
-  _pk=$(mktemp -d "${TMPDIR:-/tmp}/sp2-pack.XXXXXX") || return 1
-  root=$1; shift
-  (cd "$root" && COPYFILE_DISABLE=1 tar --no-xattrs -cf - "$@" deploy/ops.json 2>/dev/null) | tar -C "$_pk" -xf - 2>/dev/null
-  mkdir -p "$_pk/.hwc-ops" && cp "$HWC_OPS_SH"/*.sh "$_pk/.hwc-ops/" &&
-    COPYFILE_DISABLE=1 tar --no-xattrs -C "$_pk" -cf - . 2>/dev/null
-  _rc=$?; rm -rf "$_pk"; return "$_rc"
-}

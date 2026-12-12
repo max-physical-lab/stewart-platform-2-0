@@ -8,7 +8,6 @@ import pytest
 
 from tests.assets_pull_box import LOCKF, hold_pull_lock, pull, release_pull_lock, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
-from tests.lane_harness import reaped  # noqa: F401 — autouse: the test's lanes are torn down at its end
 from tests.waiting import path_appears
 
 

@@ -179,6 +179,7 @@ strict = [
     "tests/fake_g474_proc.py",
     "tests/g474c/__init__.py",
     "tests/g474c/vectors.py",
+    "tests/lane_box.py",
     "tests/rays.py",
     "tests/stories.py",
     "tests/test_allowance_gate.py",
