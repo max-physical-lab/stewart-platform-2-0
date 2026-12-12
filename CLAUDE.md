@@ -45,7 +45,7 @@
 
 ## 運算資源
 
-- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（放哪台由 `jobdesk place` 決定（felix 優先、筆電最後，也含 `jobdesk node add` 加的節點）；不需任何環境變數，`--dry` 會說明原因）。雲端（使用者 2026-12-02，只用 AWS 抵免額、實付必須 0）：先用公開 repo 的 GitHub Actions 免費 runner；AWS Batch（`tools/cloud.py`、`deploy/cloud/`，spot、閒置 0 台、單工作 1 h 時限）只在 GitHub 不夠時手動用，開機前工作量要能填滿整台；見 [`docs/compute.md`](docs/compute.md)。
+- **重運算預設在 felix**（使用者 2026-10-29；felix 滿了可在 oscar 跑，2026-11-30）：pytest、Monte Carlo、build／assets／space、韌體建置一律 `sh tools/run.sh [-m GB] <n> <指令>`（放哪台由 `jobdesk place` 決定（felix 優先、筆電最後，也含 `jobdesk node add` 加的節點）；不需任何環境變數，`--dry` 會說明原因）。經 jobdesk 送的、會把產物寫進 checkout 的指令（`.jobdesk.toml` 的 `here` 規則）一律在送件那台跑（使用者 2026-12-13）。雲端（使用者 2026-12-02，只用 AWS 抵免額、實付必須 0）：先用公開 repo 的 GitHub Actions 免費 runner；AWS Batch（`tools/cloud.py`、`deploy/cloud/`，spot、閒置 0 台、單工作 1 h 時限）只在 GitHub 不夠時手動用，開機前工作量要能填滿整台；見 [`docs/compute.md`](docs/compute.md)。
 - **佇列是 `jobdesk`**（兩台各一，`lane.sh`／`run.sh` 進同一個）：直接交工作用 `jobdesk run --why "…" -- <指令>`（背景、切細），看狀態 `jobdesk board`。放置、計時（`tools/rtf.sh`）：[`docs/compute.md`](docs/compute.md)。
 
 ## 已踩過的坑
