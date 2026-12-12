@@ -18,6 +18,10 @@
 #                           and a changed module that passes strict must be listed (--all: every tracked module). #160
 #   strict JS               tools/strict_gate_js.py: the same ratchet for web/*.js over tsconfig.strict.json's "files" (strict: true). #160
 #   complexity              tools/complexity_gate.py: no new or grown function over CC 16 or 50 statements (baseline shrinks only; #162)
+#   rules, ratchets         the repo-rule tests that main went red on when a push skipped them (private_reach, handler_registry, the 500-line
+#                           cap): tests/test_repo_rules.py (27 s, as long as basedpyright) and the ratchet scans test_getattr_ratchet,
+#                           test_handler_registry, test_private_reach_ratchet, test_session_stub_ratchet (1-12 s each). They read source
+#                           only: no sim is imported. Left out: none of the five; every other test file takes the sim stack.
 #   allowances              tools/allowance_gate.py: the "may only shrink" files (complexity baseline, eslint suppressions, lizard
 #                           whitelist, the ratchets' ALLOWED) against BASE: no new key, no raised count (audit-5)
 #
@@ -93,6 +97,9 @@ step complexity uv run python -I tools/complexity_gate.py
 step allowances uv run python -I tools/allowance_gate.py "$base"
 # every type suppression names its rule and states its reason on the same line (tools/suppression_gate.py, #160; PGH003 covers the blanket form)
 step suppression uv run python -I tools/suppression_gate.py
+# the repo-rule tests (test_repo_rules.py and the ratchets): source scans, run here so a push cannot skip them. Two stages, so the lint takes the longer one.
+step rules uv run pytest -q -p no:cacheprovider tests/test_repo_rules.py
+step ratchets uv run pytest -q -p no:cacheprovider tests/test_getattr_ratchet.py tests/test_handler_registry.py tests/test_private_reach_ratchet.py tests/test_session_stub_ratchet.py
 
 # basedpyright (one stage: the scope is computed in it, so the scope's own run is inside the parallel part too). --all: the whole repo.
 # Else the changed files and their importers (tools/pyright_scope.py): a name removed from a module is an error in the files that
