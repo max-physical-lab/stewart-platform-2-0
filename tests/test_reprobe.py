@@ -1,5 +1,5 @@
 """host/served/realsession.py Session.reprobe: at open, control is taken back with no person. The legs with no read while the G474 is in
-fault are released if a drive is on (asked again if refused: a G474 flashed before #678 confirms a release over unknown legs), then
+fault are released if a drive is on, then
 rebooted once each; anything else is left alone. Fakes only, no hardware."""
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ FAULT = "legs [0]: no reply 3× 150 ms; legs [1]: …"
 
 
 class FakeG474:
-    """Status as given; every first release of a pair is refused (the G474's confirmation), the second turns every drive off. `stuck`: a
+    """Status as given; a release turns every drive off. `stuck`: a
     drive that refuses F3 0 (still running) on every release; `refuses`: on that many releases, until a Stop brakes it. A refusal reads
     as the G474 shows it (fw_steps.c released): the drives off as F3 0 goes, then on in a fault FW_SETTLE later."""
 
     def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
-        self.st, self.stuck, self.refuses, self.sent, self.asked, self.t = st, stuck, refuses, [], 0, [0.0]
+        self.st, self.stuck, self.refuses, self.sent, self.t = st, stuck, refuses, [], [0.0]
         self.refused_at: float | None = None
 
     def status(self) -> Status:
@@ -41,9 +41,6 @@ class FakeG474:
     def power(self, action, leg=None):
         self.sent.append((action, leg))
         if action == "release":
-            self.asked += 1
-            if self.asked % 2:
-                raise ValueError("release over unknown legs: ask again within 10 s to confirm")
             self.st = Status(self.st.t, self.st.q, state="off", drives=("off",) * 6, fault=None)
             if self.stuck or self.refuses > 0:
                 self.refuses -= 1
@@ -79,12 +76,12 @@ def test_legs_given_up_on_with_the_drives_off_are_rebooted_once_each():
     assert g.sent == [("reboot", 0), ("reboot", 1), ("reboot", 3)] and logged[0][0] == "reprobe"
 
 
-def test_drives_that_came_up_on_are_released_with_the_confirmation_then_rebooted():
+def test_drives_that_came_up_on_are_released_once_then_rebooted():
     """12-01: the supply back, the drives up enabled at an unknown angle, the G474 in fault with no read on any leg."""
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("on",) * 6, fault=FAULT))
     s, _ = _session(g)
     assert Session.reprobe(s) == list(range(6))
-    assert g.sent == [("release", None)] * 2 + [("reboot", i) for i in range(6)] and g.asked == 2
+    assert g.sent == [("release", None)] + [("reboot", i) for i in range(6)]
 
 
 def test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_is_rebooted():
@@ -94,7 +91,7 @@ def test_a_drive_that_refuses_f3_0_is_stopped_and_released_again_then_every_leg_
     g = FakeG474(Status(np.zeros(6), np.full(6, NAN), state="fault", drives=("on",) * 6, fault=FAULT), refuses=1)
     s, logged = _session(g)
     assert Session.reprobe(s) == list(range(6))
-    assert g.sent == [("release", None)] * 2 + [("stop", None)] + [("release", None)] * 2 + [("reboot", i) for i in range(6)]
+    assert g.sent == [("release", None), ("stop", None), ("release", None)] + [("reboot", i) for i in range(6)]
     assert [k for k, _ in logged] == ["reprobe_stop", "reprobe"] and logged[0][1]["fault"] == STILL
 
 

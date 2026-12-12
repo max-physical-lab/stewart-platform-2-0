@@ -129,7 +129,7 @@ def _drives_off(s, off_wait: float) -> None:
     """Every drive off (LinkError if not within `off_wait` s): released, and a drive that refuses F3 0 (still running) is braked (Stop: F7, no
     coordinates) and released again."""
     for attempt in range(2):
-        _release_confirmed(s.machine)
+        _release(s.machine)
         if _settled_off(s.machine, s.clock, off_wait):
             return
         if attempt == 1:
@@ -149,17 +149,13 @@ def _stop_if_on(machine) -> None:
             raise
 
 
-def _release_confirmed(machine) -> None:
-    """Release, taken at once (#678). A G474 flashed before that refuses the first over legs of unknown height and takes the second within 10 s."""
-    for n in range(2):
-        try:
-            machine.power("release")
-            return
-        except ValueError as e:
-            if "not while off" in str(e):  # (the G474's word for: nothing to release; the caller judges the drives it reads)
-                return
-            if n == 1:
-                raise
+def _release(machine) -> None:
+    """Release, taken at once at any pose (#678); with the machine off there is nothing to release, not a failure."""
+    try:
+        machine.power("release")
+    except ValueError as e:
+        if "not while off" not in str(e):  # (the G474's word for: nothing to release; the caller judges the drives it reads)
+            raise
 
 
 def _settled_off(machine, clock, wait: float, hold: float = 0.5) -> bool:
