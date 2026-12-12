@@ -10,7 +10,6 @@
 |---|---|
 | Record everything: `Recorder().attach(host, machine)` (works on `Host` for both machines), `Run.save("<step>.npz")`; the analysis reads files. A read is a new G474 stamp (`Run` keeps `stamp` and the clock fit's `theta`; `read_t = stamp − theta` moves with every STATUS and is not an identity: 74 % of a real run's ticks looked like reads, 59.5 Hz were); `Run.reads` / `intervals_ms` / `stale` / `follow_stalls` and `host/link/reads.py` are the one definition (old files without `stamp`: a jump of 2 ms) | lessons-from-1.0 E: no thinking from memory, no filtered logs |
 | Order matters (§0.1); step `level` runs **twice**: coarse at first power-on, final after `servo` and `latency` | level needs a held ball; servo and latency need a trim |
-| Power-down only from home → landing pose (never at tilt) | 1.0 fell 65 mm from pitch 23° |
 | Speed: motor ≤ 1500 RPM until `servo` clears it (K8 limit cycle), 0x9D set (129° motor, `FW_STALL_ERR` in `fw_cfg.h`) before any F5 stream | servo42d-model §6, §8 |
 | First moves are small (±2° crank, 1 s) and the plate is within reach of a hand on the supply | no data yet on back-drive (`simulation.md` placeholder list) |
 

@@ -34,7 +34,7 @@ RECIPE_H5 = (
     "H5, plate at home, drives enabled: move to home, record 0x35->crank deg of all six, cut the drives' power (`release`),\n"
     "wait until the plate rests, record the six again; 10 repeats (vary the start pose a little). Write\n"
     '  <dir>/runs/h5.json = {"home_deg": [[6]x10], "landing_deg": [[6]x10], "creep_deg_per_h": null | [6]}\n'
-    "Hand on the supply; a power-down only from home."
+    "Hand on the supply."
 )
 
 
