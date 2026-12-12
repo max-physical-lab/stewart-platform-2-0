@@ -177,6 +177,12 @@ class BallKF:
         new.extend(zip(ts, X[:m], PP[:m], aa, strict=True))
         self.x, self.P, self.hist = X[m], PP[m], deque(new)
 
+    def restart(self) -> None:
+        """What was followed was not this ball: forget its state, keep the inputs; the next frame starts anew."""
+        self.x = None
+        self.hist = deque((t, None, None, a) for t, _, _, a in self.hist)
+        self._z.clear()
+
     def state(self) -> dict:
         """Now: position, velocity (mm, mm/s; (2,)), bias (mm/s²), 1σ position."""
         if self.x is None:

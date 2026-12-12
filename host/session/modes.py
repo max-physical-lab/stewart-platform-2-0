@@ -13,9 +13,9 @@ expects the platform to have, the setpoint through a first-order lag `lag`
 (s; 0: the setpoint itself). The policy sees only the estimate. A ball no
 frame has seen for LOST s is forgotten (taken away, fallen off, hidden):
 the estimate starts over at the next sighting, the policy has none until
-then (control/balancer.py: it levels the plate). A ball seen in the air
-(AIR_MM above the plate, from its apparent diameter) is not on the plate:
-its sighting is kept (the camera saw it) but not read onto the plate.
+then (control/balancer.py: it levels the plate). A sighting that is not the
+ball on the plate (in the air, not where it can have got to: control/ballgate.py)
+is kept (the camera saw it) but not read onto the plate.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ import numpy as np
 
 from hw.camera import Camera
 from host.base.policyhooks import Goals, Sees
+from control.ballgate import BallGate
 from control.estimator import BallKF, KFSpec, ball_accel
 from host.session.modectx import KF
 
@@ -35,9 +36,6 @@ Policy = Callable[[float, dict], np.ndarray]  # (t, estimate) -> pose [mm, deg]
 
 LOST = 0.5  # s without a sighting
 SEEN = 0.1  # s: the ball is "seen now" when a frame this recent had it (a trial's samples, `sighting`)
-AIR_MM = 10.0  # a sighting this far above the plate (its apparent diameter's distance; σ 1.5–1.9 mm per px of
-# diameter noise) is a ball in the air: read onto the plate it was a phantom 140 mm out that tilted the plate to
-# its cap under a throw still 2.4 m up (Pitcher, process 273).
 
 
 class Balance:
@@ -51,6 +49,7 @@ class Balance:
         self.approach = approach
         self.kf = kf
         self.est = BallKF(k, kf)
+        self.gate = BallGate()
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
@@ -104,18 +103,22 @@ class Balance:
             self.est.predict(f.t, ball_accel(host.setpoint, self.k))
         if f.px is not None:
             R, x = host.belief(f.t)
-            if not self.aloft(f, R, x):
-                f = replace(f, xy=self.cam.backproject(f.px, R, x, self.radius)[:2])
+            xy = self.cam.backproject(f.px, R, x, self.radius)[:2]
+            seen = self.gate.judge(f.t, xy, self.height(f, R, x))
+            if seen == "new":
+                self.est.restart()
+            if seen in ("track", "new"):
+                f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
         self.seen = f
         if self.log:
             self.frames.append(f)
 
-    def aloft(self, f, R: np.ndarray, x: np.ndarray, above: float = AIR_MM) -> bool:
-        """The sighting is of a ball more than `above` mm above the plate (plate pose R, x); False
-        without an apparent diameter to tell."""
+    def height(self, f, R: np.ndarray, x: np.ndarray) -> float | None:
+        """How far above a resting ball's center (mm) the sighting is, on the plate posed R, x, from its apparent
+        diameter's distance; None without a diameter to tell."""
         d = f.d_px
         if d is None or not d > 0:
-            return False
+            return None
         p = R.T @ (self.cam.point(f.px, d, self.radius, R) - x)
-        return bool(p[2] - self.cam.plate_top - self.radius > above)
+        return float(p[2] - self.cam.plate_top - self.radius)

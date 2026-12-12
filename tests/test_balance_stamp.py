@@ -40,7 +40,8 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
     bal = Balance(lambda t, est: np.zeros(6), BALLS["golf"].k, r, cam, base=home)
     host = SimpleNamespace(setpoint=home.copy(), belief=lambda t: (R, x), reads=lambda t, base: None)
     bal.pose(0.000, host)
-    bal.frame(Frame(0.012, 0.012, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)  # polled by the tick that took 0.01
+    for t in (0.004, 0.012):  # two sightings start a track (control/ballgate.py); the second polled by the tick that took 0.01
+        bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     q = bal.pose(0.010, host)
     assert bal.est.t == 0.012 and np.all(np.isfinite(q))
     seen, at, _ = bal.sighting(0.010)

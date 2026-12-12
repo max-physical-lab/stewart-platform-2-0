@@ -459,10 +459,6 @@
   "cc": 0,
   "stmts": 55
  },
- "vision/detect.py::Detector._refine": {
-  "cc": 0,
-  "stmts": 51
- },
  "vision/sensor.py::VisionSensor._process": {
   "cc": 18,
   "stmts": 0
