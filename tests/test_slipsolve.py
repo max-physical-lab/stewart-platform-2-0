@@ -123,8 +123,10 @@ def spun(ik, obs_true_q, obs):
     return out
 
 
-def test_a_gyro_hop_names_two_legs_from_two_poses_that_gravity_alone_cannot(setup):
-    """Gravity sees two numbers a pose, so two poses leave a two-leg slip ambiguous; the hop's rotation, yaw included, tells them apart."""
+def test_a_gyro_hop_keeps_the_true_two_legs_alive_where_gravity_alone_has_many(setup):
+    """Gravity sees two numbers a pose, so two poses leave a two-leg slip ambiguous. The hop's rotation is held to the tolerance REAL gave it
+    (the tilt axes by the FK's own error at both poses, 12-12: 1.6° on a 9° hop; the yaw to 0.25°): one noise-free hop keeps the true legs among
+    the survivors with the hop explained, and does not rank them first on its own (the probe planner asks for more yaw)."""
     ik, cal = setup
     legs, deg = (0, 3), [30.0, -18.0]
     q1 = np.radians([8.0, -12.0, 15.0, 6.0, -9.0, 11.0])
@@ -132,9 +134,9 @@ def test_a_gyro_hop_names_two_legs_from_two_poses_that_gravity_alone_cannot(setu
     obs = [slipped(ik, cal, legs, deg, q) for q in truth]
     assert S.solve(ik, cal, obs).status == "ambiguous"
     v = S.solve(ik, cal, spun(ik, truth, obs))
-    assert v.best is not None and v.best.legs == legs, v
-    assert np.allclose(np.degrees(v.best.delta), deg, atol=1.0)
-    assert v.status == "slip" and v.best.spin_chi < 1.0
+    mine = [h for h in v.survivors if h.legs == legs and np.allclose(np.degrees(h.delta), deg, atol=1.0)]
+    assert mine and mine[0].spin_chi < 1.0, v
+    assert len(v.survivors) <= len(S.solve(ik, cal, obs).survivors)  # (the hop never adds hypotheses)
 
 
 def test_a_hop_that_is_not_the_plates_moves_the_hypotheses_away_from_the_truth(setup):

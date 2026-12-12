@@ -51,6 +51,9 @@ SURVIVORS = 8  # hypotheses kept for the probe planner
 PROBE_DEG = 20.0  # a probe move stays within this (crank deg, each leg) of the first reads (sim 12-11, 16 slips each: ±10° left two legs 2/16 and three legs 2/16 named, ±20° 16/16 and 13/16, no wrong leg)
 ROUNDS = 6  # probe rounds before the camera (same sim: two legs 2–5 rounds, three legs 2–6)
 SIGMA_SPIN_DEG = 0.12  # one hop's rotation residual per axis, gyro against FK (REAL clean hops, stored model: 0.087 rms per axis, 273 hops; the margin is for the legs' own calibration error)
+SPIN_TILT_REL = 0.15  # the hop's tilt-axis tolerance as a fraction of its angle (REAL 12-12, four live probe hops of 9-11° on the injected leg 1 +8°: the x error 1.6-2.0°, y ≤ 0.4°;
+# the gyro's rotation agreed with gravity's change to 0.41°, the FK's did not: 1.5°, the tilt error at each pose; the 273 recorded small hops: 0.09° per axis)
+SIGMA_SPIN_YAW_DEG = 0.25  # the hop's yaw tolerance (the same four live hops: the z error 0.02-0.28°; the recorded ones 0.09°)
 SEP_CAP_DEG = 2.0  # a probe's gain per pair of survivors saturates here (≈ 3× the noise): many pairs apart beat one pair far apart
 
 
@@ -118,6 +121,15 @@ def _spin_error(Ra: np.ndarray, Rb: np.ndarray, measured: np.ndarray) -> np.ndar
     return np.degrees(Rotation.from_matrix((Ra.T @ Rb).T @ measured).as_rotvec())
 
 
+def _spin_sigma(measured: np.ndarray) -> np.ndarray:
+    """deg (3): the tolerance on a hop's rotation error per plate axis. The tilt axes (x, y) carry the FK's tilt error at both poses, which grows with
+    the hop (SPIN_TILT_REL of its angle); the yaw (z) is the gyro's own (gravity cannot see it: this is the axis that tells adjacent legs apart)."""
+    from scipy.spatial.transform import Rotation  # lazy: scipy
+
+    tilt = math.hypot(SIGMA_SPIN_DEG, SPIN_TILT_REL * float(np.degrees(np.linalg.norm(Rotation.from_matrix(measured).as_rotvec()))))
+    return np.array([tilt, tilt, SIGMA_SPIN_YAW_DEG])
+
+
 def spin_chi(ik, obs: list[Obs], legs: tuple[int, ...], d) -> float:
     """chi² of the gyro's hops of `obs` (each against the previous pose) for the reads corrected by (`legs`, `d`); a pose that does not close costs 1e4."""
     s = 0.0
@@ -125,7 +137,9 @@ def spin_chi(ik, obs: list[Obs], legs: tuple[int, ...], d) -> float:
         if b.spin is None:
             continue
         try:
-            s += float((_spin_error(_attitude(ik, _corrected(a.q, legs, d)), _attitude(ik, _corrected(b.q, legs, d)), b.spin) ** 2).sum()) / SIGMA_SPIN_DEG**2
+            s += float(
+                ((_spin_error(_attitude(ik, _corrected(a.q, legs, d)), _attitude(ik, _corrected(b.q, legs, d)), b.spin) / _spin_sigma(b.spin)) ** 2).sum()
+            )
         except ValueError:
             s += 1e4
     return s
@@ -151,7 +165,7 @@ def tilt_rms(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...] = (), d=
 
 
 def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.ndarray) -> np.ndarray:
-    """Per pose the tilt error (deg over its weight), then per gyro hop the rotation error (deg over SIGMA_SPIN_DEG, in SIGMA_DEG's unit)."""
+    """Per pose the tilt error (deg over its weight), then per gyro hop the rotation error (deg over `_spin_sigma` per axis, in SIGMA_DEG's unit)."""
     out, att = [], []
     for o in obs:
         try:
@@ -165,7 +179,7 @@ def _residual(ik, cal: imucal.Cal, obs: list[Obs], legs: tuple[int, ...], d: np.
     for (_a, ra), (b, rb) in itertools.pairwise(zip(obs, att, strict=True)):
         if b.spin is None:
             continue
-        out.append(np.full(3, 90.0) if ra is None or rb is None else _spin_error(ra, rb, b.spin) * (SIGMA_DEG / SIGMA_SPIN_DEG))
+        out.append(np.full(3, 90.0) if ra is None or rb is None else _spin_error(ra, rb, b.spin) / _spin_sigma(b.spin) * SIGMA_DEG)
     return np.concatenate(out)
 
 
@@ -248,7 +262,10 @@ def separation(ik, cal: imucal.Cal, q, survivors: tuple[Hyp, ...], q_from=None) 
     for i, j in itertools.combinations(range(len(survivors)), 2):
         s = math.degrees(float(np.linalg.norm(v[i] - v[j])))
         if r is not None:
-            s += float(np.linalg.norm(_spin_error(r[i][0], r[i][1], r[j][0].T @ r[j][1]))) * (SIGMA_DEG / SIGMA_SPIN_DEG)
+            hop = r[j][0].T @ r[j][1]
+            s += (
+                float(np.linalg.norm(_spin_error(r[i][0], r[i][1], hop) / _spin_sigma(hop))) * SIGMA_DEG
+            )  # (the yaw counts most: the tilt axes' tolerance is wide)
         total += min(s, SEP_CAP_DEG)
     return total
 
