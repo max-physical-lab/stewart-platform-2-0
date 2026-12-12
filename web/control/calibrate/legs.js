@@ -25,7 +25,8 @@ function imuWords(imu) {
   const sd = Array.isArray(imu.board_sd_deg) ? imu.board_sd_deg : [];
   const ax = ['x', 'y', 'z'].map((a, i) => `${a} ${deg(imu.board_deg[i])}${typeof sd[i] === 'number' ? `±${sd[i].toFixed(2)}` : ''}`).join(' ');
   const rest = [imu.runs ? `${imu.runs} runs` : null, imu.source].filter(Boolean).join(', ');
-  return `IMU board leans ${imu.normal_lean_deg.toFixed(2)}° from the plate (turns about the plate's ${ax}°); base level ${deg(imu.base_level_deg[0])} ${deg(imu.base_level_deg[1])}°${rest ? ` · ${rest}` : ''}`;
+  const stale = imu.fresh?.stale ? ` · STALE: ${[...new Set(imu.fresh.changed_after.flatMap((c) => c.keys))].join(', ')} changed since rev ${imu.fresh.fitted_at_rev}` : '';
+  return `IMU board leans ${imu.normal_lean_deg.toFixed(2)}° from the plate (turns about the plate's ${ax}°); base level ${deg(imu.base_level_deg[0])} ${deg(imu.base_level_deg[1])}°${rest ? ` · ${rest}` : ''}${stale}`;
 }
 
 // the run-current box until the hello's calrun.current row arrives (its bounds and default then replace these): the host's currents

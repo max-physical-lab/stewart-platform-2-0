@@ -51,6 +51,13 @@ def test_status_shows_how_crooked_the_stored_imu_sits(cal_file):
     got = calreads.status()["imu"]
     assert np.hypot(got["board_deg"][0], got["board_deg"][1]) == pytest.approx(1.0, abs=1e-6) and got["normal_lean_deg"] == pytest.approx(1.0, abs=1e-6)
     assert got["base_level_deg"] == pytest.approx([1.0, -0.5]) and got["board_sd_deg"] is None  # (a section saved before the identification: no sds)
+    fresh = got["fresh"]
+    assert (
+        not fresh["stale"] and fresh["changed_after"] == [] and fresh["fitted_at_rev"] == calreads.status()["rev"] and fresh["age_s"] is None
+    )  # (no `at` time: no age)
+    CalStore(cal_file).update("host:save", "a re-zero after the fit", lambda d: d.update(zero=[0.1] * 6))
+    later = calreads.status()["imu"]["fresh"]
+    assert later["stale"] and later["changed_after"][0]["keys"] == ["zero"] and later["fitted_at_rev"] == fresh["fitted_at_rev"]
 
 
 def test_history_lists_the_revs_and_refuses_a_limit_out_of_range(cal_file):

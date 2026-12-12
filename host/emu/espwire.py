@@ -5,8 +5,8 @@ What it says, as the firmware does: `$ESP,<seq>,<up_ms>` at HEARTBEAT_HZ; an ans
 `imu N`, `status`, else `? <line>`); and, at the asked rate, `imu ax ay az gx gy gz temp stamp` samples of the plate it rides on. A sample
 is the specific force at the IMU's place on the plate (the plate's linear acceleration and the lever arm, in the sensor's axes:
 host/sense/imumount.py sensor_axes, the bench's frame; the lever arm is the build's, host/sense/imumount.py lever) and its rate (the body rate
-at the sample instant, from the attitudes at the last samples), with the MPU-6500's white noise. Not modelled: the sensor's scale, bias and mounting error (the
-ideal sensor: the bench's are measured, host/cal/imudyn.py), its filters and its delay (the sample is the plant's instant). The ESP's
+at the sample instant, from the attitudes at the last samples), with the MPU-6500's white noise. Not modelled: the sensor's scale (the
+ideal sensor: the bench's are measured, host/cal/imudyn.py; the bias and the mounting `axes` only when a test hides them), its filters and its delay (the sample is the plant's instant). The ESP's
 clock is the plant's."""
 
 from __future__ import annotations
@@ -50,9 +50,20 @@ def lines(buf: bytearray) -> list[str]:
 class EspWire:
     """`board` (host/emu/board.py Board): its firmware's AUX bytes and the plant's plate. A wire of the emulator (next_event, pump)."""
 
-    def __init__(self, board, seed: int = 0, axes: np.ndarray | None = None, lever: np.ndarray | None = None):
+    def __init__(
+        self,
+        board,
+        seed: int = 0,
+        axes: np.ndarray | None = None,
+        lever: np.ndarray | None = None,
+        bias_g: np.ndarray | None = None,
+        bias_rad_s: np.ndarray | None = None,
+    ):
         self.board, self.rng = board, np.random.default_rng(seed + 0xE5)
         self.axes = IM.sensor_axes() if axes is None else axes
+        # a hidden sensor error (tests: the identification of host/cal/imuid.py must recover it from the lines): the accelerometer's and gyro's bias, in the sensor's axes
+        self.bias_g = np.zeros(3) if bias_g is None else np.asarray(bias_g, float)
+        self.bias_w = np.zeros(3) if bias_rad_s is None else np.asarray(bias_rad_s, float)
         self.r = IM.lever() if lever is None else np.asarray(lever, float)  # mm: the IMU's place on the plate (the rig's imu section)
         self.cfg, self.rate, self.seq = IM.Range(), 0, 0
         self.avg, self.adlpf = AVG_DEFAULT, None  # imu avg <n>, imu cfg's accelerometer filter (None: not set)
@@ -173,8 +184,8 @@ class EspWire:
         pose = self.board.world.p.plant.pose()  # mm, deg from pose 0 (plant/plant.py)
         R = Rotation.from_euler("ZYX", pose[[5, 4, 3]], degrees=True)
         p = pose[:3] + R.apply(self.r)  # mm: the IMU's place in the world
-        f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.rng.normal(0, NOISE_G, 3)
-        w = self.axes.T @ self._body_rate(t, R) + self.rng.normal(0, NOISE_RAD, 3)  # (the body rate, plate axes -> the sensor's)
+        f = self.axes.T @ (R.inv().apply(self._accel(t, p) / G0 + EZ)) + self.bias_g + self.rng.normal(0, NOISE_G, 3)
+        w = self.axes.T @ self._body_rate(t, R) + self.bias_w + self.rng.normal(0, NOISE_RAD, 3)  # (the body rate, plate axes -> the sensor's)
         if not self.track or t > self.track[-1][0]:
             self.track = (self.track + [(t, p, R)])[-4:]
         a = np.clip(np.rint(f / self.cfg.g_per_count), -32768, 32767).astype(int)

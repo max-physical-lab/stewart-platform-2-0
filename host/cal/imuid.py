@@ -241,6 +241,28 @@ def _static(per, R, fm, g: D.GyroFit, A_cad: np.ndarray, reasons: list) -> dict:
     return out
 
 
+DEPENDS = (
+    "zero",
+    "turns",
+    "legmap",
+    "sign",
+    "geom",
+)  # the file's keys the identification was fitted through (its FK reads the cranks' zero, turns, map, sign, the legs' geometry)
+
+
+def freshness(entries: Sequence, since_s: float | None = None) -> dict:
+    """Whether a stored `imu` section still stands: `entries` are the calibration file's history (rev, actor, keys; oldest first). The section is
+    stale when a later rev changed a key it was fitted through (`DEPENDS`: the base level carries the cranks' zero state of the day, 12-12). `since_s`
+    is the section's age in seconds, if known."""
+    last = max((e.rev for e in entries if "imu" in e.keys), default=None)
+    later = [
+        {"rev": e.rev, "actor": e.actor, "keys": [k for k in e.keys if k in DEPENDS]}
+        for e in entries
+        if last is not None and e.rev > last and set(e.keys) & set(DEPENDS)
+    ]
+    return {"fitted_at_rev": last, "stale": bool(later), "changed_after": later, "age_s": since_s}
+
+
 def summary(section: dict, A_cad: np.ndarray) -> dict:
     """What the page shows of a stored `imu` section: the board's turns about the plate's axes against the CAD's frame (from the stored mount `A`, so a
     section saved before the identification shows it too), the normal's lean, the base's level (from `level_rad`); the sds and the record it rests on

@@ -1,5 +1,6 @@
 """The plate IMU's identified calibration: the calibration file's `imu` section, built here (`section`) and read here (`of`); its one writer is
-the offline CLI host/analysis/imuana.py `save` (actor `ident:imu`, host/cal/calrules.py: no other actor may change the section).
+host/analysis/imuana.py (`save`, `save_identity`: from `imurec calibrate`, `imuana --identify --save`, or an earlier report; actor `ident:imu`,
+host/cal/calrules.py: no other actor may change the section). An agent reads it back with `cal status` (`imu`: the lean, its sds, `fresh`).
 
 What it holds (units as host/cal/imudyn.py, which identifies them; the model there):
     gyro   w = k_g ⊙ (Aᵀ ω(t − τ)) + b_g

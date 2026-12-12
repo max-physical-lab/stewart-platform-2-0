@@ -57,6 +57,8 @@ test('the legs card says how crooked the IMU sits, with its sds when the record 
   assert.match(say.textContent, /leans 1\.74° from the plate/);
   assert.match(say.textContent, /y [-−]1\.74±0\.38/);
   assert.match(say.textContent, /base level \+1\.07 [-−]0\.50°.*3 runs, imu-1211l/);
+  card.update({ ...STATUS, imu: { ...imu, fresh: { stale: true, fitted_at_rev: 5, changed_after: [{ rev: 6, actor: 'host:rezero', keys: ['zero'] }] } } });
+  assert.match(say.textContent, /STALE: zero changed since rev 5/);
   card.update({ ...STATUS, imu: { ...imu, board_sd_deg: null, runs: null } }); // (a section saved before the identification: no sds)
   assert.doesNotMatch(say.textContent, /±/);
   card.update({ ...STATUS, imu: null });

@@ -3,6 +3,8 @@ stored identification's kinematics (host/cal/geomstore.py ik: encoder angles in)
 host/cal/imureport.py's identification of it all. Out: <dir>/report.json, and its headline printed.
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME          (a record of imurec)
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME --identify [--save]
+        (a hop record's runs through host/cal/imuid.py: the board's lean with sds, the run checks, what is not pinned; --save stores it if its gate passes)
     uv run python -m host.analysis.imuana --synthetic [--secs 60]                   (host/emu/imusim.py's truth, recovered: the dry run)
 
 Clocks. An `esp lines` reply gives each line's age against the hub's now; the tap took its arrival as its own monotonic time at the

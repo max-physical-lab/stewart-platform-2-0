@@ -6,6 +6,7 @@ the reads import nothing that moves a leg.
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 from host.cal import calib as _calib
@@ -33,16 +34,27 @@ def jsonable(x: object) -> object:
     return x
 
 
-def imu_lean(doc: dict) -> dict | None:
-    """How crooked the stored IMU sits (host/cal/imuid.py summary: the board's turns about the plate's axes against the CAD's frame, the base's level);
-    None with no `imu` section."""
+def _age_s(at: object) -> float | None:
+    """Seconds since a section's local ISO time `at`; None if it has none."""
+    try:
+        return max(0.0, time.time() - time.mktime(time.strptime(str(at), "%Y-%m-%dT%H:%M:%S")))
+    except ValueError:
+        return None
+
+
+def imu_lean(doc: dict, history: list | None = None) -> dict | None:
+    """How crooked the stored IMU sits (host/cal/imuid.py summary: the board's turns about the plate's axes against the CAD's frame with their sds, the
+    base's level) and whether it still stands (`fresh`: host/cal/imuid.py freshness over the file's `history`; a later zero, turns, map, sign or geometry
+    makes it stale); None with no `imu` section."""
     sec = doc.get(imucal.KEY)
     if not isinstance(sec, dict):
         return None
     from core.rig import rig_of  # lazy: the rig
     from host.sense import imumount as IM  # lazy: the CAD's frame
 
-    return imuid.summary(sec, IM.candidates(IM.plate_frame(rig=rig_of()))[IM.FRAME])
+    out = imuid.summary(sec, IM.candidates(IM.plate_frame(rig=rig_of()))[IM.FRAME])
+    out["fresh"] = imuid.freshness(history or [], _age_s(sec.get("at")))
+    return out
 
 
 def status() -> dict:
@@ -50,6 +62,7 @@ def status() -> dict:
     whole write."""
     s = store()
     doc = s.read()
+    hist = s.history()
     return {
         "path": str(_calib.default_path()),
         "rev": doc.get("rev"),
@@ -60,8 +73,8 @@ def status() -> dict:
         "current_ma": doc.get("current_ma"),
         "trim_pending": doc.get("trim_pending"),
         "pending": doc.get("pending"),
-        "imu": imu_lean(doc),
-        "history": len(s.history()),
+        "imu": imu_lean(doc, hist),
+        "history": len(hist),
     }
 
 
