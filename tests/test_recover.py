@@ -39,6 +39,8 @@ class Machine:
             if leg not in self.silent:
                 self.qok |= 1 << leg
         elif action == "release":
+            if self.state == "off":  # (fw_power.c release_from: on, stopped, fault)
+                raise ValueError("release: not while off")
             self.state, self.drives = "off", ("off",) * 6
 
     def send(self, *_):
@@ -85,6 +87,28 @@ def test_a_drive_that_holds_torque_is_released_not_refused():
     run(e)
     assert m.calls[0] == ("release", 0) and ("reboot", 0) in m.calls
     assert m.state == "off" and m.qok == wire.QOK_ALL and e.note.startswith("recovered: off")
+
+
+@pytest.mark.parametrize("qok", [0b111110, wire.QOK_ALL])
+def test_off_with_a_drive_still_on_is_not_recovered_and_names_the_way_out(qok):
+    """#761: `off` while leg 0 holds: the release is tried, nothing says `recovered`, and the note names the supply switch, not the wiring."""
+    m = Machine(qok=qok, drives=("on",) + ("off",) * 5, state="off")
+    e = engine(m)
+    recover.begin(e)
+    run(e, until=60.0)
+    assert ("release", 0) in m.calls and e.recovering is None
+    assert "legs [0] still hold torque" in e.note and "power motor off" in e.note and "wiring" not in e.note
+
+
+def test_a_drive_still_letting_go_after_the_release_is_waited_for():
+    m = Machine(qok=wire.QOK_ALL, drives=("on",) * 6, state="off")  # (the ms between a release and the drives' F3 0)
+    e = engine(m)
+    recover.begin(e)
+    run(e, until=1.0)
+    assert e.recovering is not None
+    m.drives = ("off",) * 6
+    run(e)
+    assert e.note.startswith("recovered: off")
 
 
 def test_silent_legs_end_in_a_failure_that_names_them_and_the_supply():
