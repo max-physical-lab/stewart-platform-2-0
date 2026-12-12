@@ -24,7 +24,23 @@ def test_the_view_reads_the_speed_through_the_helper_not_through_a_bare_max():
     from typing import Any, cast
 
     st = SimpleNamespace(state="on", drives=("on",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
-    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: None)
+    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: None, lost=None)
     host = SimpleNamespace(enc=SimpleNamespace(qd=np.array([np.nan, 0.0, 2.0, 0.0, 0.0, 0.0])), lost=None)
     v = powerview.view(cast(Any, host), cast(Any, machine))
     assert v.crank_speed == 2.0
+
+
+def test_a_lost_link_offers_nothing_and_refuses_all_but_stop():
+    """#730: in a `link lost` fault `next` said `power release`, which the machine always refused (`link is down`)."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    st = SimpleNamespace(state="fault", drives=("on",) * 6, clearable=False, q=np.zeros(6), t=np.zeros(6))
+    machine = SimpleNamespace(status=lambda: st, qok=0x3F, hold_enable=None, motor_supply=lambda: "off", lost="link lost: silent 250 ms")
+    v = powerview.view(cast(Any, SimpleNamespace(enc=None, lost=None)), cast(Any, machine), recal=())
+    ctx = R.Ctx("real", R.PLATFORM)
+    assert R.next_steps(v, ctx) == []
+    for action in ("enable", "release", "clear"):
+        r = R.verdict(action, v, ctx)
+        assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action
+    assert R.verdict("stop", v, ctx).ok

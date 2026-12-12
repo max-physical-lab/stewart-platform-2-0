@@ -44,6 +44,7 @@ class View:
     unread: tuple[int, ...] = ()  # the legs with no valid encoder read (all of them: the drives' supply is off, host/safety/boardstate.py no_motor_power)
     held: str | None = None  # the machine's Enable hold (RealMachine.hold_enable): `turn_doubt: …` (host/safety/lastpose.py) or `cal_pending: …` (the journal)
     motor: str | None = None  # the motor supply switch as the G474's last HEALTH says (host/machine/mpwr.py): 'on' / 'off'; None: no switch to tell
+    link: str | None = None  # why the link to the machine is down (MachineView.lost), None: up
     recal: tuple[int, ...] | None = None  # the legs a re-zero would name (those the keeper doubts; empty: not known, all), None: none can be made
 
 
@@ -65,6 +66,7 @@ class Verdict:
 WORDS = {  # code -> the static text the pages show for a refusal drawn from the frame (hello.powerWords)
     "unknown_action": "not a power action",
     "host_dead": "the host's tick died: restart the server",
+    "link_down": "the link to the machine is down: the host reconnects by itself",
     "state_not_allowed": "not in this state",
     "tripped": "legs are tripped (0x3E): Clear first",
     "pose_unknown": "the platform's pose is unknown",
@@ -123,14 +125,24 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
     return None
 
 
+def _unreachable_no(action: str, v: View) -> Verdict | None:
+    """The refusals no state of the machine lifts: a dead host (Enable), a link that is down (nothing but a Stop can be written, and the
+    state the rules would judge is the last one heard)."""
+    if action == "enable" and v.host_dead:
+        return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
+    if v.link is not None:
+        return _no("link_down", f"{action}: the link is down ({v.link}): the host reconnects by itself")
+    return None
+
+
 def verdict(action: str, v: View, c: Ctx) -> Verdict:
     platform = c.rig == PLATFORM
     if action not in ACTIONS:
         return _no("unknown_action", f"power {action!r}: one of {', '.join(ACTIONS)}")
     if action == "stop":
         return Verdict(True, "ok")
-    if action == "enable" and v.host_dead:
-        return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
+    if (no := _unreachable_no(action, v)) is not None:
+        return no
     if v.state not in STATES[action]:
         return _no("state_not_allowed", f"{action}: not while {v.state}")
     if action in ("enable", "release") and v.state != "fault" and v.crank_speed is not None and v.crank_speed > REST:
@@ -156,8 +168,8 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     verb mends it: the one step is the IMU's re-zero (#729; it takes a choice of turns only when it alone fits, and says why when it cannot).
     A platform still moving (the brake's settle after a Stop) comes to rest by itself, so it has the steps it will have at rest, those
     refused until then marked `once at rest` (#714: read as none, an agent had no way back)."""
-    if one := _only_step(v, c):
-        return [one]
+    if (only := _only_step(v, c)) is not None:
+        return only
     at_rest = replace(v, crank_speed=None)
     can = can_all(at_rest, c)
     steps: list[str] = []
@@ -175,12 +187,15 @@ def next_steps(v: View, c: Ctx) -> list[str]:
     return [_when(x, v, c) for x in steps]
 
 
-def _only_step(v: View, c: Ctx) -> str | None:
-    """The one step while something no power verb mends stands in the way; None: the power verbs lead back."""
+def _only_step(v: View, c: Ctx) -> list[str] | None:
+    """The steps while something no power verb mends stands in the way; None: the power verbs lead back. A link that is down has none: every
+    verb but Stop is refused until the host has reconnected, which it does by itself (#730)."""
+    if v.link is not None:
+        return []
     if v.motor == "off" and "on" not in v.drives:
-        return "power motor on"
+        return ["power motor on"]
     if (legs := _turns_to_fix(v, c)) is not None:
-        return f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"
+        return [f"cal zero --source imu --legs {','.join(map(str, legs or range(N)))}"]
     return None
 
 
