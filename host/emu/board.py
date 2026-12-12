@@ -30,6 +30,7 @@ LANDING = 1.5  # s a cold machine is left to fall onto its stops
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
 FW_ID = 0xC0DE  # what the emulated firmware reports (the real build's is a hash of its source)
 WALK_RATE = math.radians(3.0)  # rad/s a booted machine's cranks are walked to pose 0 at (bench.recover walks at 5 deg/s)
+HOME_TOL = math.radians(0.5)  # rad: a cold machine's cranks at launch, from pose 0 (the bench's home tolerance)
 STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
@@ -86,7 +87,9 @@ def build(
     if plant == "crude":
         if mech is not None:
             raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
-        p = CrudePlant(abs0, clocks, RATIO * rng.uniform(-0.9, 0.5, 6), log)
+        # the cold crude machine starts at home, within the bench's home tolerance: its reference (CONFIG q_ref = home, #517) is then
+        # inside the firmware's 5.6 deg ambiguity gate at power-on. A keyframe of up to 51 deg (the old draw) put a leg outside it (#566)
+        p = CrudePlant(abs0, clocks, RATIO * rng.uniform(-HOME_TOL, HOME_TOL, 6), log)
     elif plant == "mujoco":
         mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
         mp.run_to(round(LANDING / mp.dt))
