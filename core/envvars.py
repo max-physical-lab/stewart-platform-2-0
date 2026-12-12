@@ -83,6 +83,7 @@ REGISTRY: dict[str, str] = {
     "SP2_PROBE_S": "seconds between sp2-host.sh's liveness probes of its service (default 10)",
     "SP2_PRODUCTS_BASE": "test override: the base URL tools/products-fetch.sh downloads the published products from (default: the repo's GitHub release)",
     "SP2_PRODUCTS_JUDGE": "test override: the command tools/products-fetch.sh judges an unpacked archive with (default: uv run python -m source.assetsfresh)",
+    "SP2_PUSH_CAP_S": "seconds one git transfer of a node run may take before it is cut and the run refused (default 600) (tools/felix-run.sh)",
     "SP2_REMOTE": "the other Mac a job goes to: felix or oscar (tools/felix-lib.sh, run.sh)",
     "SP2_REPO": "the checkout deploy-felix.sh deploys (default: the checkout it runs from)",
     "SP2_RIG": "the rig a hub serves (default platform); read by host/session/machsel.py (rig_kind), set in ~/sp2-state/env",
