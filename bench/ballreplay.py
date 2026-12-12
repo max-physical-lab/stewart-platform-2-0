@@ -25,7 +25,7 @@ from scipy.spatial.transform import Rotation
 from bench.ballrun import ball_frames
 from core import paths
 from core.rig import rig_of
-from core.units import MM
+from core.units import G_M, MM
 from host.rules.applied import Applied
 from host.served.realrecord import tape_path
 from host.session.host import Host
@@ -124,7 +124,7 @@ class Scene:
         pose = CubicSpline(d["pt"], d["pose"])
         lx, ly = np.radians(level)
         up = np.array([ly, -lx, 1.0])
-        m.opt.gravity[:] = -9.81 * up / np.linalg.norm(up)
+        m.opt.gravity[:] = -G_M * up / np.linalg.norm(up)
         m.geom_friction[self.g] = [self.ball.mu_s, self.ball.spin, 0.0 if law == "new" else self.ball.roll]
         hits = np.zeros(rolling.NH)
 
