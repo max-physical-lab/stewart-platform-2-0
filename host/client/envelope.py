@@ -11,15 +11,25 @@ stdout carries exactly one JSON document at the end of every command (progress l
 the machine as the command left it (left out when no frame came). stderr carries the one-line banner and nothing else. The exit code says
 how it ended, so a caller can branch without reading: 0 ok, 1 the verb ran and failed (a trial that did not pass, a move that stopped short),
 2 refused (the hub or the client said no: the message says why), 3 timeout (the command was sent and did not take effect in time),
-4 no connection (the hub is not there, or went), 64 a usage error (argparse's own is 2: it exits before any of this)."""
+4 no connection (the hub is not there, or went), 64 a usage error (argparse's own is 2: it exits before any of this), 70 internal (the client
+failed in a way it did not foresee: `message` names the error), 130 interrupted (Ctrl-C: the lease is let go and the hub holds the machine where
+it is; `state` says where). Whatever ends a command, stdout ends with this one document."""
 
 from __future__ import annotations
 
 import json
 import sys
 
-OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE = 0, 1, 2, 3, 4, 64
-CODES = {"failed": FAILED, "refused": REFUSED, "timeout": TIMEOUT, "connection": CONNECTION, "usage": USAGE}
+OK, FAILED, REFUSED, TIMEOUT, CONNECTION, USAGE, INTERNAL, INTERRUPTED = 0, 1, 2, 3, 4, 64, 70, 130
+CODES = {
+    "failed": FAILED,
+    "refused": REFUSED,
+    "timeout": TIMEOUT,
+    "connection": CONNECTION,
+    "usage": USAGE,
+    "internal": INTERNAL,
+    "interrupted": INTERRUPTED,
+}
 
 
 class Fail(Exception):

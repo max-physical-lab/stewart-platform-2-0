@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -154,7 +155,11 @@ def message(ns: argparse.Namespace) -> dict:
     msg: dict = {"type": v.type, **({"action": v.action} if v.action else {})}
     for a in v.args:
         if a.type == "params":
-            msg.update(params(ns.params))
+            extra = params(ns.params)
+            taken = {"type", "action", *(x.name for x in v.args)}  # (a pair names a parameter, never a field the verb row has: #641)
+            if clash := sorted(taken & extra.keys()):
+                raise ValueError(f"k=v {', '.join(clash)}: that is the verb's own field, not a parameter")
+            msg.update(extra)
         elif (
             vars(ns).get(a.name) is not None
         ):  # argparse's dests are the args' names (computed), an unset one is None; vars: a namespace is a dict of its dests
@@ -183,8 +188,20 @@ def banner(hello: dict) -> str:
     return f"[{kind.upper()} {dev} rig={rig_kind_of(hello)} sha={str(hello.get('build') or '-')[:12]}]"
 
 
+def _out_usable(out: str) -> None:
+    """`--out` is a file this process can write: its folder exists and takes it (a usage error naming the path, before the hub is asked: a local
+    file is not a lost connection, #640)."""
+    folder = os.path.dirname(os.path.abspath(out))
+    if not os.path.isdir(folder):
+        raise Fail("usage", f"--out {out}: the folder {folder} does not exist")
+    if not os.access(out if os.path.exists(out) else folder, os.W_OK):
+        raise Fail("usage", f"--out {out}: not writable")
+
+
 def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
     a = {x.name: vars(ns).get(x.name) for x in r.args}  # argparse's dests are computed names: unset ones are None
+    if (dest := a.get("out")) is not None:
+        _out_usable(str(dest))
     body = r.body(a)
     req = urllib.request.Request(
         url.rstrip("/") + r.url(a),
@@ -202,8 +219,11 @@ def _route(url: str, r: Route, ns: argparse.Namespace, timeout: float) -> None:
             why = None
         raise Fail("refused", why or str(e)) from e
     if (out := a.get("out")) is not None:
-        with open(out, "wb") as f:
-            f.write(data)
+        try:
+            with open(out, "wb") as f:
+                f.write(data)
+        except OSError as e:  # (a disk that took no more: the file is the local side's, not the hub's)
+            raise Fail("failed", f"--out {out}: {e.strerror or e}") from e
         print(json.dumps({"written": out, "bytes": len(data)}))
     else:
         print(data.decode())
@@ -388,6 +408,7 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
         if ns.cmd not in ("hello", "frame", "verbs"):
             envelope.emit(envelope.success(label, result, _state(c)))
         return
+    disturb = _disturb_period(ns, msg)  # (a refusal that needs no hub comes before anything is taken from it: before the claim)
     kind = kind_of(c.hello())[0]
     if why := verbs.allowed(row, kind, rig_kind_of(c.hello())):
         raise Fail("refused", why)
@@ -396,11 +417,11 @@ def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -
             raise Fail("refused", "this hub is the real machine: say `--hub real` to command it")
         if msg["type"] != "claim":
             c.claim(min(ns.timeout, 5.0))
-    result = _verb(c, msg, ns.timeout, _disturb_period(ns, msg), wait=not vars(ns).get("no_wait", False))
+    result = _verb(c, msg, ns.timeout, disturb, wait=not vars(ns).get("no_wait", False))
     envelope.emit(envelope.success(label, result, _state(c)))
 
 
-def failure_doc(label: str, e: Exception, c: Client | None) -> dict:
+def failure_doc(label: str, e: BaseException, c: Client | None) -> dict:
     """The failed document of an exception that ended a command (host/client/envelope.py says which code)."""
     state = _state(c)
     if isinstance(e, Fail):
@@ -410,7 +431,13 @@ def failure_doc(label: str, e: Exception, c: Client | None) -> dict:
         return envelope.failure(label, "refused", str(e), state, re=e.re, cause=e.code, home=home)
     if isinstance(e, TimeoutError):
         return envelope.failure(label, "timeout", str(e), state)
-    return envelope.failure(label, "connection", f"{type(e).__name__}: {e}", state)
+    if isinstance(e, KeyboardInterrupt):
+        return envelope.failure(
+            label, "interrupted", "interrupted (Ctrl-C) before it ended: the lease is let go and the hub holds the machine where it is (see state)", state
+        )
+    if isinstance(e, (ConnectionError, RuntimeError, OSError, aiohttp.ClientError)):
+        return envelope.failure(label, "connection", f"{type(e).__name__}: {e}", state)
+    return envelope.failure(label, "internal", f"{type(e).__name__}: {e}", state)  # (not foreseen: still the one document, naming what it was)
 
 
 def main(argv=None) -> None:
@@ -433,5 +460,5 @@ def main(argv=None) -> None:
             return _route(url, row, ns, ns.timeout)
         with Client(url, ns.timeout, who=ns.who) as c:
             _run(c, ns, row, msg, label)
-    except (Fail, Refused, TimeoutError, ConnectionError, RuntimeError, OSError, aiohttp.ClientError) as e:
+    except (KeyboardInterrupt, Exception) as e:  # noqa: BLE001 whatever ends a command ends it with the one document (#640); SystemExit passes
         envelope.emit(failure_doc(label, e, c))

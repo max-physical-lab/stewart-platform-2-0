@@ -195,7 +195,8 @@ class Client:
 
     # ---- what the machine says ----
     def hello(self) -> dict:
-        assert self.hello_msg is not None
+        if self.hello_msg is None:
+            raise ConnectionError("the hub sent no hello")
         return self.hello_msg
 
     def frame(self, fresh: bool = False, timeout: float = 5.0) -> dict:

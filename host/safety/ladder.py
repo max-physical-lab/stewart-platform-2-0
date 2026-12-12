@@ -75,7 +75,9 @@ def _trial_checks(s: Summary) -> list[Check]:
     return [
         _c("ended", s["ended"], "done", s["ended"] == "done"),
         _c("secs", s["secs"], f">= {S1_MIN_SECS:g} s", s["secs"] >= S1_MIN_SECS),
-        _c("overrun", s["overrun"], "<= 0.5 %", s["overrun"] <= 0.005),
+        _c(
+            "overrun", round(s["overrun"] * 100, 4), "<= 0.5 %", s["overrun"] <= 0.005
+        ),  # (the value in the limit's own unit: a fraction beside "%" read as passing)
         _c("lost", s["lost"], "none", not s["lost"]),
     ]
 

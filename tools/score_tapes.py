@@ -104,7 +104,7 @@ def score_tape(path: Path, out: Path) -> dict:
     header = tape.header_of(str(path))
     row = {"name": str(header.get("name") or path.name), "kind": kind_of(header), "machine": header.get("machine"), "score": None}
     try:
-        res = tape_export.export(path, out)
+        res = tape_export.export(path, out, manifest_dir=out)  # (the tape's manifest too goes to the temporary folder: nothing is written beside the tapes)
     except Exception as e:  # noqa: BLE001 one unreadable tape is a row that says so, not the end of the run
         return {**row, "error": f"{type(e).__name__}: {e}"}
     doc = json.loads(Path(res["path"]).read_text())

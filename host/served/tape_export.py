@@ -321,10 +321,11 @@ def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, lab
     return doc
 
 
-def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None) -> dict:
+def export(path: str | Path, out_dir: str | Path | None = None, name: str | None = None, manifest_dir: str | Path | None = None) -> dict:
     """Write the tape's document into out_dir (default: the runs dir) and return {name, path, samples, kind, tracking, problems}. The tape is read once
     (a script's by RunLog.read_tape, without its camera frames: the document has none). `problems` is always [] here: write_doc refuses a
-    document hwc.run/1 does not accept (ConfigError), and nothing is written then."""
+    document hwc.run/1 does not accept (ConfigError), and nothing is written then. The tape's manifest goes beside the tape (where the catalogue reads
+    it), or into `manifest_dir`."""
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
 
     p = Path(path)
@@ -345,7 +346,7 @@ def export(path: str | Path, out_dir: str | Path | None = None, name: str | None
     out = Path(out_dir) if out_dir is not None else paths.runs_dir()
     out.mkdir(parents=True, exist_ok=True)
     written = write_doc(out, doc, rig)
-    runbundle.write_manifest(p, written, doc, rec.end)
+    runbundle.write_manifest(p, written, doc, rec.end, None if manifest_dir is None else Path(manifest_dir))
     return {"name": stem, "path": str(written), "samples": len(doc["t"]), "kind": kind, "tracking": doc["meta"].get("tracking"), "problems": []}
 
 

@@ -16,6 +16,20 @@ def _recording_of(f: dict) -> dict | None:
     return f["host"].get("recording")  # {name, kind: script | session, t}: what the host says it is recording now
 
 
+def attach_recording(c: Client, out: dict, rec: str | None, timeout: float) -> dict | None:
+    """The recording `rec` the host said it wrote (its `recorded` message), into `out["recorded"]`, and returned. A recording that does not come is a
+    field of the result (`recorded: null`, `recorded_why`), never the command's outcome: the verdict it came with is already known (#636)."""
+    if rec is None:
+        return None
+    try:
+        got = c.wait_recorded(rec, max(timeout, 60.0))
+    except TimeoutError as e:
+        out.update(recorded=None, recorded_why=str(e))
+        return None
+    out["recorded"] = got
+    return got
+
+
 def run_script(c: Client, msg: dict, timeout: float) -> dict:
     """Start the script and print its state until it ends; a recorded one (a routine always is) is waited for until its file is written, and its name
     printed (`recorded.name`, the stamped one when `--record` gave none): the run is then read back exactly (`runs get NAME`)."""
@@ -37,15 +51,10 @@ def run_script(c: Client, msg: dict, timeout: float) -> dict:
 
 def _run_ended(c: Client, msg: dict, rec: str | None, session: str | None, timeout: float) -> dict:
     """A script's end as the command's result: its score and recording; one that did not play out (a Stop, a fault, a lost lease) is a failure that keeps them."""
-    recorded = c.wait_recorded(rec, max(timeout, 60.0)) if rec else None
-    out = {
-        "done": msg.get("name") or msg.get("routine"),
-        **(
-            {"score": recorded["tracking"]} if recorded and recorded.get("tracking") else {}
-        ),  # (the recording's own: host/base/tracking.py, once, at its export)
-        **({"recorded": recorded} if recorded else {}),
-        **({"session_recording": session} if session else {}),
-    }
+    out: dict = {"done": msg.get("name") or msg.get("routine"), **({"session_recording": session} if session else {})}
+    recorded = attach_recording(c, out, rec, timeout)
+    if recorded and recorded.get("tracking"):
+        out["score"] = recorded["tracking"]  # (the recording's own: host/base/tracking.py, once, at its export)
     if recorded and recorded.get("ended") not in (None, "done"):
         raise Fail(
             "failed", f"the run ended {recorded['ended']}, not done: it stopped after {out.get('score', {}).get('secs', '?')} s of its script", result=out
@@ -104,7 +113,8 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
     trial = dict(c.trials[mark])
-    out = {"trial": trial, "score": trial.pop("score", None), **({"recorded": c.wait_recorded(rec, max(timeout, 60.0))} if rec else {})}
+    out: dict = {"trial": trial, "score": trial.pop("score", None)}
+    attach_recording(c, out, rec, timeout)  # (the verdict is in `trial` already: a recording that never comes does not take it away)
     if not trial["ok"]:
         bad = "; ".join(f"{k['name']} {k['value']} (needs {k['limit']})" for k in trial["checks"] if not k["ok"])
         raise Fail("failed", f"the trial did not pass: {bad or 'no check says why'}", result=out)

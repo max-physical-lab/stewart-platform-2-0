@@ -42,9 +42,10 @@ def _sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> Path:
+def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None, into: Path | None = None) -> Path:
     """The manifest of the bundle whose tape is `tape` and whose document `doc` was written to `doc_path`; written whole or not at all
-    (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file)."""
+    (a temporary file renamed). `end`: the tape's end line (None: a tape/0 file). `into`: the folder to write it in (default: beside the tape, where
+    the catalogue reads it; an offline reader of someone else's tapes names its own, so it writes nothing there)."""
     meta = doc.get("meta") or {}
     t = doc.get("t") or [0.0]
     m = {
@@ -64,7 +65,7 @@ def write_manifest(tape: Path, doc_path: Path, doc: dict, end: dict | None) -> P
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
         "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size},
     }
-    out = tape.with_name(f"{doc['name']}.manifest.json")
+    out = (tape.parent if into is None else into) / f"{doc['name']}.manifest.json"
     part = out.with_name(out.name + f".{os.getpid()}.part")
     try:
         part.write_text(json.dumps(m))

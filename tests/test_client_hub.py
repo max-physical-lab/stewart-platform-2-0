@@ -232,3 +232,87 @@ def test_at_is_a_field_of_the_mode_request():
 
 def test_disturb_is_only_for_a_timed_balance_trial(fake, capsys):
     assert "--disturb" in _refused(capsys, ["mode", "idle", "--disturb", "8"])
+    assert fake.made[-1].claims == 0 and fake.made[-1].sent == []  # (#641: a refusal that needs no hub came before the claim)
+
+
+def _ended_with(capsys, argv: list[str], code: int) -> dict:
+    """A command's end: the exit code and, last on stdout, the one document (#640)."""
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as e:
+        cli.main(argv)
+    assert e.value.code == code
+    return json.loads(capsys.readouterr().out.splitlines()[-1])
+
+
+def test_a_pair_cannot_replace_the_verbs_own_fields(fake, capsys):
+    doc = _ended_with(capsys, ["sim", "place", "type=power"], 64)  # (#641: the gate and the dispatch read what the row says)
+    assert doc["error"]["code"] == "usage" and "type" in doc["error"]["message"] and not fake.made
+    assert "action" in _ended_with(capsys, ["sim", "place", "action=reset", "a=1"], 64)["error"]["message"]
+    cli.main(["sim", "place", "height=50"])  # (a parameter of the action: taken as before)
+    assert fake.made[-1].sent[-1]["height"] == 50.0 and fake.made[-1].sent[-1]["type"] == "sim"
+
+
+def test_ctrl_c_a_surprise_and_a_lost_hello_each_end_with_the_one_document(fake, capsys, monkeypatch):
+    def boom(exc):
+        def command(self, msg, until=None, timeout=5.0):
+            raise exc
+
+        return command
+
+    monkeypatch.setattr(fake, "command", boom(KeyboardInterrupt()))
+    doc = _ended_with(capsys, ["mode", "idle"], 130)
+    assert doc["ok"] is False and doc["error"]["code"] == "interrupted" and "lease is let go" in doc["error"]["message"] and "state" in doc
+    monkeypatch.setattr(fake, "command", boom(KeyError("pose")))
+    doc = _ended_with(capsys, ["mode", "idle"], 70)
+    assert doc["error"]["code"] == "internal" and "KeyError" in doc["error"]["message"]
+    bare = object.__new__(Client)  # a client that was never told hello
+    bare.hello_msg = None
+    with pytest.raises(ConnectionError, match="no hello"):
+        bare.hello()
+
+
+def test_an_out_file_that_cannot_be_written_is_a_usage_error_before_the_hub_is_asked(fake, capsys, tmp_path):
+    doc = _ended_with(capsys, ["runs", "tape", "x", "--out", str(tmp_path / "no" / "such" / "x.gz")], 64)
+    assert doc["error"]["code"] == "usage" and "does not exist" in doc["error"]["message"] and "no/such" in doc["error"]["message"]
+    locked = tmp_path / "ro"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        assert "not writable" in _ended_with(capsys, ["runs", "tape", "x", "--out", str(locked / "x.gz")], 64)["error"]["message"]
+    finally:
+        locked.chmod(0o700)
+
+
+class _NoRecording:
+    """A trial whose recording never comes (#636): its verdict is already in `trials`, `wait_recorded` times out."""
+
+    def __init__(self, ok: bool):
+        checks = [{"name": "ball held at its target", "value": 1.2, "limit": 3.0, "ok": ok}]
+        self.trials: list = []
+        self._trial = {"type": "trial", "ok": ok, "checks": checks, "score": {"held_s": 1.2}}
+
+    def command(self, msg, until=None, timeout=5.0):
+        self.trials.append(dict(self._trial))
+
+    def wait_recorded(self, name, timeout=60.0):
+        raise TimeoutError(f"no `recorded` for {name} within {timeout:g} s")
+
+
+def test_a_recording_that_never_comes_does_not_take_the_trial_s_verdict_away():
+    msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "r1"}
+    done = trials.run_trial(cast(Client, _NoRecording(True)), msg, 5.0)
+    assert done["recorded"] is None and "no `recorded`" in done["recorded_why"] and done["trial"]["ok"]  # (passed: the command is ok)
+    with pytest.raises(Fail) as e:
+        trials.run_trial(cast(Client, _NoRecording(False)), msg, 5.0)
+    kept = cast(dict, e.value.result)
+    assert e.value.code == "failed" and "ball held at its target" in e.value.message  # (failed: exit 1 with its checks, not exit 3)
+    assert kept["recorded"] is None and kept["score"] == {"held_s": 1.2}
+
+
+def test_a_run_whose_recording_never_comes_says_so_in_its_result():
+    class Gone(Runner):
+        def wait_recorded(self, name, timeout=60.0):
+            raise TimeoutError("no `recorded` within 60 s")
+
+    done = trials.run_script(cast(Client, Gone(None)), {"type": "script", "routine": "wobble", "record": "mine"}, 5.0)
+    assert done["recorded"] is None and "no `recorded`" in done["recorded_why"] and done["done"] == "wobble"
