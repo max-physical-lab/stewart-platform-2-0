@@ -161,8 +161,7 @@ def imu_streams(rec: TapeFile, origin: float, end: float) -> dict:
 
 def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dict:
     """The legs run's document: the crank frame as the joint A of each leg, the home pose elsewhere (see the module doc)."""
-    # MuJoCo: host/session/hostframe.py -> host/rules/plan.py; this is an offline tool
-    from host.session.hostframe import Aim  # lazy: defers coal/mujoco/numba/scipy
+    from host.base.aim import Aim  # lazy: defers numba
     from host.session.host import ZERO  # lazy: defers numba
 
     T = [x for x in tapestat.ticks(rec, "commanded") if x.get("r_deg") is not None and x.get("theta_read") is not None]
@@ -235,7 +234,7 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
     from host.session.host import Host, ZERO  # lazy: defers numba
-    from host.session.hostframe import Aim  # lazy: defers coal/mujoco/numba/scipy
+    from host.base.aim import Aim  # lazy: defers numba
 
     sent = run.sent_log if sent is None else sent
     d = np.diff(run.tick_t)

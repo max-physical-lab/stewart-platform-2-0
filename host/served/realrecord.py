@@ -11,7 +11,9 @@ from that tape by host/served/tape_export.py, the one builder of hwc.run/1 docum
 from __future__ import annotations
 
 import atexit
+import logging
 import math
+import os
 import threading
 import time
 from collections.abc import Mapping, Sequence
@@ -21,7 +23,9 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from host.base.worker import MIN_IDLE_S, Worker
+from host.cal.calhist import LockBusy, flock
+from host.jsonlog import event
+from host.base.worker import Worker
 from host.machine.realesp import is_beat
 from host.served import recimu, recvideo
 from host.sense.marker import N_IDS, pad
@@ -32,6 +36,8 @@ from host.tapes.tape import json_safe
 
 # The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
 # machine's process imports this module without the simulator.
+
+_LOG = logging.getLogger(__name__)
 
 TICK_BYTES = 1100  # a bound on the bytes the tap holds per host tick (the limits derive from it: routinerun.MAX_S). Measured 266 B since the columnar Recorder (#486; tests/test_session_rec.py); the bound is kept so no recording's length limit moves with the fix
 EVENT_BYTES = 700  # bytes one logged event holds (measured, the same test)
@@ -324,7 +330,9 @@ def make(
 
 
 # The run-files child (#486): a save and a replay-list remake run in a child process of their own, not on the hub's heap. Lazy: no child until a save.
-IDLE_S = MIN_IDLE_S  # s a child waits for its next call after its last word: nobody waits on a save, so the least the worker allows
+IDLE_S = 1.0  # s a child is kept after its last word: nobody waits on a save, and a finished one holds ~290 MB (#621), which the other hub's export
+# must not stack on (below the worker's MIN_IDLE_S, which is for a child whose build an operator waits for)
+EXPORT_WAIT_S = 120.0  # s a save waits for the other hub's export before going ahead beside it: a 90 s run's export takes ~10 s
 _RUNFILES_LOCK = threading.Lock()
 _RUNFILES: Worker | None = None
 
@@ -392,19 +400,11 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
         )
         return
 
-    def told(f) -> None:
-        live.saving.discard(rec.name)
-        try:
-            live._out({"type": "recorded", **f.result(), "ended": ended})
-        except Exception as e:  # noqa: BLE001 told on the page with the record's name
-            live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
-
     live.saving.add(rec.name)  # (a delete of it waits: realruns.delete)
     try:
         rec.settle_imu()  # (off the tick's lock: save_soon is called after it is released)
-        runfiles_worker().call(
-            "make",
-            rec.run().wire(),  # (its frame lists packed: the arguments are pickled on this thread)
+        args = (
+            rec.run().wire(),  # (its frame lists packed: what the child is sent)
             rec.trim,
             rec.name,
             rec.label,
@@ -414,7 +414,34 @@ def save_soon(live, rec: ServedRecording, ended: str) -> None:
             str(paths.tapes_dir()),
             [*rec.events, *rec.arrivals, *({"t": t, "kind": "aux", "seq": q, "text": x} for t, q, x in rec.aux)],
             rec.events_dropped,
-        ).add_done_callback(told)
+        )
+        threading.Thread(target=_save, args=(live, rec.name, ended, args), name="run export", daemon=True).start()
     except Exception as e:  # noqa: BLE001 told on the page with the record's name
         live.saving.discard(rec.name)
         live._out({"type": "error", "message": f"record {rec.name}: {type(e).__name__}: {e}"})
+
+
+def _make_in_turn(args: tuple) -> dict[str, object]:
+    """The files of one run, one export at a time on this machine (#621): the SIM and REAL hubs share the state folder, and two writer children at
+    once put their two trees at 1.88 GB together (heavy-use target 1.5 GB). A lock held past EXPORT_WAIT_S is gone past: no recording is lost to it."""
+
+    def make_files() -> dict[str, object]:
+        return runfiles_worker().call("make", *args).result()
+
+    try:
+        with flock(paths.state_dir() / "export.lock", EXPORT_WAIT_S, f"{os.getpid()} run export"):
+            return make_files()
+    except LockBusy as e:
+        event(_LOG, logging.WARNING, "export_lock_busy", f"another export still holds the lock after {EXPORT_WAIT_S:g} s ({e}): writing beside it")
+        return make_files()
+
+
+def _save(live, name: str, ended: str, args: tuple) -> None:
+    """The "run export" thread of one save: the files made, then the pages told, or why not."""
+    try:
+        res = _make_in_turn(args)
+        live.saving.discard(name)
+        live._out({"type": "recorded", **res, "ended": ended})
+    except Exception as e:  # noqa: BLE001 told on the page with the record's name
+        live.saving.discard(name)
+        live._out({"type": "error", "message": f"record {name}: {type(e).__name__}: {e}"})

@@ -4,12 +4,16 @@ peak (the tape written and exported, host/served/realrecord.py make). Before the
 
 from __future__ import annotations
 
+import pickle
+import subprocess
+import sys
 import tracemalloc
 from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 
+from core.paths import ROOT
 from host.tapes.runlog import Recorder
 from tests.test_tape_export import served_run
 
@@ -47,6 +51,27 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
     tracemalloc.stop()
     per = peak / N_SAVE
     assert per <= SAVE_BYTES_PER_TICK, f"the save peaks at {per:.0f} B a tick (budget {SAVE_BYTES_PER_TICK}; {res['samples']} samples)"
+
+
+WRITER = """import pickle, sys
+from host.served import realrecord
+run = pickle.load(open(sys.argv[1], "rb")).unwire()
+meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done"}
+realrecord.make(run, None, "light", "light", meta, sys.argv[2])
+print(sorted(m for m in ("mujoco", "aiohttp") if m in sys.modules))
+"""
+
+
+def test_the_run_files_child_loads_neither_the_simulator_nor_the_server(tmp_path, monkeypatch):
+    """What the child does with a run, in a fresh interpreter: MuJoCo and aiohttp were 43 MB of the writer's peak (#621)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    run = served_run(800)
+    run.tick_t = 50.0 + np.arange(800) * 0.00125
+    (tmp_path / "run.pkl").write_bytes(pickle.dumps(run.wire()))
+    args = [sys.executable, "-c", WRITER, str(tmp_path / "run.pkl"), str(tmp_path / "runs")]
+    out = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=300)
+    assert out.returncode == 0, out.stderr[-2000:]
+    assert out.stdout.split("\n")[-2] == "[]", out.stdout
 
 
 def test_a_run_packed_for_the_child_comes_back_as_it_was():

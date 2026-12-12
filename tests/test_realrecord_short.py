@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.cal.calhist import flock
 from host.served import realrecord
 
 
@@ -70,12 +71,42 @@ def test_a_recording_with_no_sample_period_is_refused_and_nothing_is_written(tmp
     assert not any(tmp_path.rglob("*.gz")) and not any(tmp_path.rglob("*.json")), "a tape or a document was written"
 
 
-def test_a_recording_with_two_ticks_at_distinct_times_is_saved(monkeypatch):
+def test_a_recording_with_two_ticks_at_distinct_times_is_saved(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
     worker = _Worker()
     monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
     live = _Live()
     realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+    _wait_for_output(live)
     assert worker.calls == ["make"]
     assert live.out == [{"type": "recorded", "name": "short554", "path": "made.json", "samples": 2, "ended": "stopped"}], live.out
     assert not live.saving
+
+
+def test_a_save_waits_for_the_export_in_progress(tmp_path, monkeypatch):
+    """The two hubs share the state folder: one writer child at a time on the machine (#621)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
+    worker = _Worker()
+    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    live = _Live()
+    with flock(tmp_path / "export.lock", 1.0, "the other hub"):
+        realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+        time.sleep(0.2)
+        assert worker.calls == [] and live.saving == {"short554"}
+    _wait_for_output(live)
+    assert worker.calls == ["make"] and [m["type"] for m in live.out] == ["recorded"], live.out
+
+
+def test_a_lock_held_too_long_does_not_lose_the_recording(tmp_path, monkeypatch):
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(realrecord.tape, "calibration_identity", lambda: {"calibration_sha": "x"})
+    monkeypatch.setattr(realrecord, "EXPORT_WAIT_S", 0.05)
+    worker = _Worker()
+    monkeypatch.setattr(realrecord, "runfiles_worker", lambda: worker)
+    live = _Live()
+    with flock(tmp_path / "export.lock", 1.0, "a stuck export"):
+        realrecord.save_soon(live, _recording([0.5, 0.505]), "stopped")
+        _wait_for_output(live)
+        assert worker.calls == ["make"] and [m["type"] for m in live.out] == ["recorded"], live.out

@@ -23,7 +23,6 @@ from hwc import wire
 from plant import joints
 from hw.drop import judge_table
 from core.paths import hardware_json
-from space.tracked_platform import Platform
 
 from host.link.fwcfg import const
 from host.cal import calib
@@ -32,6 +31,7 @@ from host.safety import boardstate, powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.rules.plan import TORQUE_SHARE
+from host.base.aim import Aim
 from host.base.rigdata import MOVE_PEAK_MAX, TH_MAX, TH_MIN
 
 CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_cfg.h): a cleared drive's wait, the F5 timer
@@ -39,21 +39,6 @@ CLEAR_WAIT, F5_TICK = const("CLEAR_WAIT"), const("TICK")  # the firmware's (fw_c
 
 # the crank angle of pose 0 above the CAD's horizontal (cad/hardware.json): the pages' θ = restDeg − own-sense q (0° horizontal out, 90° up)
 REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
-
-
-class Aim:
-    """The target's full IK on the host (space/tracked_platform.py, not the control loop's crank IK), its branch tracked from call to call (the
-    gimbals nearest the last's). Only the rig: a recording's file is made off the plant (host/served/realrecord.py, in the certify worker)."""
-
-    def __init__(self, rig: dict):
-        self._aim = Platform(rig)
-
-    def target(self, pose) -> list | None:
-        r = self._aim.solve(pose)
-        if not r.ok:  # the way from the last target may be what fails (a flip, out of reach between): from pose 0
-            self._aim.reset()
-            r = self._aim.solve(pose)
-        return joints.rounded(r.q) if r.ok else None  # unreachable: none (the pages keep the last)
 
 
 class Drawn(Aim):
