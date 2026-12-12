@@ -7,7 +7,7 @@ import threading
 
 from host.served import realmodes
 from host.safety.ladder import Ladder
-from host.session import automodes
+from host.session import automodes, modegate
 from host.session.host import Hold
 from tests.realws import emu_server, enable_on, next_msg, run, until
 
@@ -89,6 +89,8 @@ def test_a_camera_hub_with_no_evidence_starts_balance(tmp_path, monkeypatch):
             live.stage_max = "S2"
             a = await _enabled(c, hub, live)
             await until(lambda: live.session.report()["camera"]["state"] == "live", 60)
+            refused = modegate.missing(modegate.snapshot(live), "balance")
+            assert not refused, refused
             await a.send_str(json.dumps({"type": "mode", "mode": "balance", "secs": 10}))
             t = await next_msg(a, "trial", timeout=120)
             assert (t["ended"], t["stage"]) == ("done", "S2"), t
