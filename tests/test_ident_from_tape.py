@@ -125,7 +125,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
     doc = hwcrun.read(tmp_path / "runs" / "syn1.json", robotjson.robot_of(rig))
     assert doc["meta"]["tape"]["sha256"] == hashlib.sha256(tp.read_bytes()).hexdigest()
     again = tape_export.script_document(rig, RunLog.from_tape(tp), None, "syn1", "synthetic", doc["meta"])
-    assert json.loads(json.dumps(again)) == json.loads(json.dumps(doc))  # the whole document, as the page reads it
+    assert json.loads(json.dumps(again, default=np.ndarray.tolist)) == doc  # the whole document, as the page reads it
     assert json.loads((tmp_path / "runs" / "index.json").read_text())[0]["name"] == "syn1"
 
 

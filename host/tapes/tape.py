@@ -186,10 +186,11 @@ def header_of(path: str) -> dict:
     return {}
 
 
-def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | None = None) -> TapeFile:
+def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | None = None, on_sent: Callable[[dict], None] | None = None) -> TapeFile:
     """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
     its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
-    lists are most of a long run's objects; a reader that does not need them skips them)."""
+    lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
+    tick) the way `on_tick` takes the ticks: it is not kept in `events`."""
     rec = TapeFile(path)
     for d in _lines(path):
         kind = d.get("kind")
@@ -204,8 +205,12 @@ def read(path: str, *, frames: bool = True, on_tick: Callable[[dict], None] | No
             rec.end = d
         elif kind == "stat":
             rec.stat = {k: v for k, v in d.items() if k != "kind"}
-        elif kind == "event" and (frames or d.get("type") != "frame"):
-            rec.events.append(d)
+        elif kind == "event":
+            what = d.get("type")
+            if what == "sent" and on_sent is not None:
+                on_sent(d)
+            elif frames or what != "frame":
+                rec.events.append(d)
     rec.schema = rec.header.get("schema", LEGACY)
     if rec.schema == LEGACY:
         _tape0(rec)

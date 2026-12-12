@@ -16,7 +16,7 @@ from tests.test_tape_export import served_run
 N_SAVE = 24000  # ticks the save test writes and exports at 800 Hz (a 30 s run): the export keeps one sample in four (200 fps)
 N_TAP = 20000  # ticks the tap test feeds (the Recorder's cost is per tick, measured on its own rows)
 TAP_BYTES_PER_TICK = 300  # measured 212 with the columnar Recorder (zeros fed); the list of tuples it replaced measured 1,008 (tests/test_session_rec.py)
-SAVE_BYTES_PER_TICK = 3_500  # the save's peak per tick written, measured (see the commit message)
+SAVE_BYTES_PER_TICK = 2_300  # the save's peak per tick written, measured 2,117 (#621: 2,939 with the sent samples, joints and document as Python objects)
 
 
 def test_a_recorder_holds_a_tick_in_bytes_not_objects():

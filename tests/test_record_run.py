@@ -65,7 +65,7 @@ def test_q_is_the_wire_order_and_the_file_checks_clean():
     robot = robotjson.robot_of(rig)
     assert hwcrun.check(d, robot) == []
     assert d["schema"] == "hwc.run/1" and d["scene"] == robotjson.SCENE and d["robot"] == robotjson.ID
-    assert d["q"][1] == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot JSON joints order
+    assert d["q"][1].tolist() == q[1].reshape(36).tolist()  # leg 0's six joints, then leg 1's: robot JSON joints order
     assert d["base"][0] == {"pose": [0.0] * 6} and set(d["extra"]) == {"setpoint", "setpoint_joints", "ball_pos", "ball_quat", "truth", "est"}
 
 
@@ -89,11 +89,11 @@ def test_the_page_is_told_the_robot_by_the_host():
 def test_write_doc_checks_and_old_files_are_refused(tmp_path):
     rig, _, d = doc()
     write_doc(tmp_path, d)
-    assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == d
+    assert hwcrun.read(tmp_path / "golf-flick.json", robotjson.robot_of(rig)) == json.loads(json.dumps(d, default=np.ndarray.tolist))
     (tmp_path / "old.json").write_text(json.dumps({"name": "golf-flick", "t": [0.0], "joints": [], "pose": []}))
     with pytest.raises(ConfigError, match="record the run again"):
         hwcrun.read(tmp_path / "old.json", robotjson.robot_of(rig))
-    d["q"][0] = d["q"][0][:-1]
+    d["q"] = d["q"][:, :-1]
     with pytest.raises(ConfigError, match="36 joints"):
         write_doc(tmp_path, d)
 

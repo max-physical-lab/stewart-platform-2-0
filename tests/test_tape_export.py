@@ -129,7 +129,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     assert exported == made
     own = {k: v for k, v in made["meta"].items() if k not in ("kind", "trim")}  # the meta make gave the tape-less document
     direct = tape_export.script_document(rig, run, None, "syn1", "synthetic", own)
-    assert direct == made  # nothing the document uses is lost on the way through the tape
+    assert json.loads(json.dumps(direct, default=np.ndarray.tolist)) == made  # nothing the document uses is lost on the way through the tape
     assert hwcrun.check(made, robotjson.robot_of(rig)) == []
 
 

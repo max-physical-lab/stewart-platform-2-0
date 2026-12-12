@@ -36,7 +36,7 @@ from plant import joints
 from hw.drop import judge_table
 
 if TYPE_CHECKING:
-    from host.tapes.runlog import RunLog
+    from host.tapes.runlog import RunLog, SentLog
 
 FPS = 200  # a sample every 5 ms
 KINDS = ("legs-run", "script", "session")  # run_kind values this exporter knows (a tape/0 file reads as legs-run)
@@ -81,8 +81,9 @@ def run_doc(
 ) -> dict:
     """The hwc.run/1 document of one run: the machine's q (36 per sample, from the 6×6 of each) and base pose, this machine's own
     per-sample arrays under `extra` (the ball's, when there is one: a script of the served machine has none), what is not per sample under
-    `meta`. The arrays come in the digits the page draws them in."""
-    flat = [[x for leg in row for x in leg] for row in q]
+    `meta`. The arrays come in the digits the page draws them in; `q` and the per-sample arrays may be numpy arrays, which the document
+    keeps as they are until it is written (hwc.run.make: a long run as Python floats is several times its arrays)."""
+    flat = np.asarray(q, float).reshape(len(q), -1)
     ball = {"ball_pos": ball_pos, "ball_quat": ball_quat, "truth": truth, "est": est}
     return hwcrun.make(
         robotjson.robot_of(rig),
@@ -200,7 +201,7 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
         t=np.round(t - t[0], 5).tolist(),
         pose=[ZERO.tolist()] * len(T),
         setpoint=[ZERO.tolist()] * len(T),
-        q=q.tolist(),
+        q=q,
         setpoint_joints=np.tile(home, (len(T), 1, 1)).tolist(),
         meta=meta,
     )
@@ -208,14 +209,14 @@ def legs_doc(rec: TapeFile, path: Path, rig: dict, name: str, label: str) -> dic
     return doc
 
 
-def crank_reads(q: np.ndarray) -> list | None:
+def crank_reads(q: np.ndarray) -> np.ndarray | None:
     """The reads' rows for the document (it holds no NaN): a row not read yet (a machine still booting) is the nearest row that was; None when no row was."""
     ok = np.isfinite(q).all(axis=1)
     if not ok.any():
         return None
     near = np.maximum.accumulate(np.where(ok, np.arange(len(q)), -1))  # the last good row at or before each
     near = np.where(near >= 0, near, int(np.argmax(ok)))  # before the first good row: the first
-    return np.round(q[near], 6).tolist()
+    return np.round(q[near], 6)
 
 
 def _put_reads(doc: dict, run, idx, trim) -> None:
@@ -224,7 +225,7 @@ def _put_reads(doc: dict, run, idx, trim) -> None:
         doc["extra"]["read"] = reads
 
 
-def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: list | None = None) -> dict:
+def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sent: SentLog | None = None) -> dict:
     """The hwc.run/1 document of a served script's `run` (host/tapes/runlog.py RunLog). Its samples: `t` from the first tick, a sample every
     tick/`step` (about FPS a second); `q` the machine's joints at the pose the encoders say (their reads, trim applied, through the host's
     FK), `base.pose` that pose; `extra.setpoint` and `extra.setpoint_joints` the host's setpoint and its joints. Joints are solved by the one
@@ -248,10 +249,11 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         q = run.read_q[i] + trim
         last = ref.fk(q) if np.isfinite(q).all() else last  # (a read not there yet: the pose before)
         pose.append(last)
-    q6: list = []
-    for p in pose:
-        q6.append(aim.target(p) or (q6[-1] if q6 else aim.target(ZERO)))
-    qs = np.unwrap(np.array(q6), axis=0)
+    qs, at = np.empty((len(pose), 6, 6)), None  # (filled as it is solved: a list of 36 floats a sample is several times the array)
+    for k, p in enumerate(pose):
+        at = aim.target(p) or at or aim.target(ZERO)
+        qs[k] = at
+    qs = np.unwrap(qs, axis=0)
     sp = run.setpoint[idx]
     doc = run_doc(
         rig,
@@ -259,19 +261,19 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
         label=label,
         fps=round(1 / (dt * step), 1),
         t=np.round(run.tick_t[idx] - run.tick_t[0], 5).tolist(),
-        q=joints.rounded(qs),
+        q=np.round(qs, joints.DIGITS),
         pose=[np.round(p, 4).tolist() for p in pose],
-        setpoint=np.round(sp, 4).tolist(),
-        setpoint_joints=joints.rounded(setpoint_joints(rig, sp)),
+        setpoint=np.round(sp, 4),
+        setpoint_joints=np.round(setpoint_joints(rig, sp), joints.DIGITS),
         meta={"kind": "script", **meta, "trim": trim.tolist()},
     )
     if (st0 := meta.get("script_t0")) is not None:  # the script's start (host s, after the way home) in the document's own t (#416)
         doc["meta"]["script_t"] = round(float(st0) - float(run.tick_t[0]), 5)
     _put_reads(doc, run, idx, trim)
     if sent is not None:
-        st, sq = np.array([t for t, _ in sent]), np.array([q for _, q in sent], float).reshape(-1, 6)
+        st, sq = sent.arrays()
         if len(st) == len(run.tick_t) and np.array_equal(st, run.tick_t):
-            doc["extra"]["sent"] = np.round(sq[idx], 6).tolist()  # (the samples' rows: the sent angles, rad, as the host sent them)
+            doc["extra"]["sent"] = np.round(sq[idx], 6)  # (the samples' rows: the sent angles, rad, as the host sent them)
         else:  # the tap and the sends disagree: the run is still recorded, without the sent angles, and says so
             doc["meta"]["sent_mismatch"] = [len(st), len(run.tick_t)]
     return doc
@@ -282,6 +284,8 @@ def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, lab
     with the meta its recording made (tape.run_meta: the header's `meta`, or the run keys of a tape written before it), the provenance keys
     from the header, `ended` and `loop` from the end line, and the tape's identity. The sent samples are the tape's sent events when the run
     had a sender (the end line's `sent_samples` is null otherwise), so an empty sender is still a mismatch, as it was before the tape."""
+    from host.tapes.runlog import SentLog  # lazy: defers cv2/numba
+
     h, end = rec.header, rec.end or {}
     t0 = float(run.tick_t[0])  # (the tape's first tick: the document's t starts there)
     prov = {k: h[k] for k in tape.PROVENANCE_KEYS if k in h}
@@ -293,7 +297,7 @@ def script_doc(rec: TapeFile, run: RunLog, path: Path, rig: dict, name: str, lab
     if end.get("log_events") is not None:  # a session recording: its event log's lines, in the document's time (s from the first tick)
         meta["events"] = [{"t": round(e["t"] - t0, 5), "kind": e["what"], **e["fields"]} for e in logged]
         meta["events_dropped"] = end.get("log_events_dropped", 0)
-    sent = None if end.get("sent_samples") is None else [(e["t"], e["q"]) for e in rec.events if e.get("type") == "sent"]
+    sent = None if end.get("sent_samples") is None else run.sent_log or SentLog()  # (RunLog.read_tape keeps no log that is empty)
     doc = script_document(rig, run, end.get("trim"), name, label, meta, sent)
     doc["meta"].update(imu_streams(rec, t0, doc["t"][-1]))  # (the document's t starts at the first tick)
     return doc

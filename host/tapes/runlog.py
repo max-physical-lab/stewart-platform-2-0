@@ -73,7 +73,7 @@ class RunLog:
     )  # the exposure time (host s): the simulated camera's true one; REAL's, arrival − τ (meta.camera.tau_s)
     meta: dict = field(default_factory=dict)
     exact: bool = True  # False: a legacy file, which kept only `stamp − theta` (as `stamp`, theta 0): a read is a jump (rd.LEGACY_JUMP)
-    sent_log: SentLog | list | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
+    sent_log: SentLog | None = None  # the runner's (link s, crank angles) per tick, when the run had one (a tape's `sent` events)
     trim: np.ndarray | None = None  # (6,) crank rad: the host's trim at the run's end (a tape's `end`; None: none kept). The host's angles are read_q + trim
     frame_pose: Sequence[np.ndarray | None] = field(
         default_factory=list
@@ -175,11 +175,11 @@ class RunLog:
 
     @classmethod
     def read_tape(cls, path, *, frames: bool = True) -> tuple[RunLog, _tape.TapeFile]:
-        """`from_tape` and the tape it was read from, in one pass over the file: the tick columns fill as the lines come (`_Columns`: no dict per
-        tick is kept, so a long run costs its arrays, not its objects). The tape's `ticks` is left empty; its header, end line and events are whole."""
-        cols = _Columns()
-        rec = _tape.read(str(path), frames=frames, on_tick=cols.add)
-        sent = [(e["t"], np.array(e["q"], float)) for e in rec.events if e.get("type") == "sent"]
+        """`from_tape` and the tape it was read from, in one pass over the file: the tick and sent columns fill as the lines come (`_Columns`,
+        `SentLog`: no dict per tick is kept, so a long run costs its arrays, not its objects). The tape's `ticks` is left empty and its `events`
+        hold no `sent` (they are the run's `sent_log`); its header, end line and other events are whole."""
+        cols, sent = _Columns(), SentLog()
+        rec = _tape.read(str(path), frames=frames, on_tick=cols.add, on_sent=lambda e: sent.append((e["t"], e["q"])))
         run = cls(
             tick_t=cols.col("t"),
             sent=cols.wide("sent"),
@@ -264,7 +264,11 @@ class SentLog:
         return len(self.t.a)
 
     def __iter__(self):
-        return zip(self.t.a, self.q.arr(6), strict=True)
+        return zip(*self.arrays(), strict=True)
+
+    def arrays(self) -> tuple[np.ndarray, np.ndarray]:
+        """(n,) link s and (n, 6) crank rad, copies."""
+        return self.t.arr(), self.q.arr(6)
 
 
 class Recorder:
