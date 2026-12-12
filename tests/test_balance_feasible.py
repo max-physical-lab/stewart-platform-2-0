@@ -112,3 +112,16 @@ def test_the_bound_law_reads_within_the_budget_through_losses(setup):
 def test_the_unbound_law_does_not(setup):
     *_, L = setup
     assert _law_worst(setup, bound=False) > 3 * L.budget
+
+
+def test_the_laws_first_step_holds_the_budget_after_a_shorter_tick(setup):
+    """The law's first call after a reset knows no tick before it: that Δt is taken as 0, not as the next step's own (REAL, 2026-12-12:
+    a step 8.3 ms after a 1.3 ms tick changed the tilt's rate 1.7× past the crank's bound and the guard tripped)."""
+    p, ik, k, c, tm, _, L = setup
+    law = Balancer(k, c, ControlSpec(tilt_max=tm))
+    law.bound(ik, p.home, A_PLAN, 937.5)
+    est = {"ok": True, "pos": np.array([10.0, 0.0]), "vel": np.array([300.0, 0.0]), "bias": np.zeros(2)}
+    ts = np.array([0.0, 0.00125, 0.0025, 0.0108])  # a move ends at rest; the law's first call; a long tick after it
+    poses = [np.zeros(6), np.zeros(6), law(ts[2], est), law(ts[3], est)]
+    a = guard_readings(ts, np.array([ik.reach(p.home + x)[0] for x in poses]))[1]
+    assert 0.3 * L.budget < a.max() <= L.budget

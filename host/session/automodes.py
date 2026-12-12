@@ -20,6 +20,7 @@ def build(ctx: ModeContext, mode: str, plan):
     b = ctx.ball
     law = Balancer(b.k, ctx.pivot, ctx.spec)
     law.bound(ctx.ik, ctx.home, A_PLAN, ctx.planner.crank_speed_max)  # within the crank's cap as the runtime guard reads it (control/feasible.py)
+    law.warm()
     return Balance(law, b.k, b.radius_mm, ctx.camera, kf=ctx.kf, lag=ctx.lag, log=False, base=ctx.home, approach=(plan, ctx.next_tick()))
 
 

@@ -200,6 +200,13 @@ class Balancer:
         self.t = t
         self.dt_prev = 0.0  # s, the tick before: a step's change of w is held over the guard's Δt (control/ctlkernel.py step)
 
+    def warm(self) -> None:
+        """The kernel loaded now (numba: milliseconds, once a process), not on the first tick of the balancing; the law reset after."""
+        est = {"ok": True, "pos": np.zeros(2), "vel": np.zeros(2), "bias": np.zeros(2)}
+        self(0.0, est)
+        self(1e-3, est)
+        self.reset()
+
     @staticmethod
     def _bias(est: dict) -> np.ndarray:
         """The acceleration the model misses (mm/s²): the filter's bias plus a load that stays (control/load.py)."""
@@ -229,7 +236,7 @@ class Balancer:
             self.hold,
             self.capped,
             float(dt),
-            float(self.dt_prev if self.dt_prev > 0 else dt),
+            float(self.dt_prev),  # 0 on the first step after a reset: the guard's Δt is then at least dt/2
             float(self.k),
             float(self.a_cap),
             float(self.w_cap),
@@ -265,7 +272,7 @@ class Balancer:
         self.t = t
         self.ie, self.hold, self.capped = np.zeros(2), 0.0, 0.0
         if dt > 0 and (self.a.any() or self.w.any()):
-            s, dtp = self.spec, self.dt_prev if self.dt_prev > 0 else dt
+            s, dtp = self.spec, self.dt_prev
             dw = self.dw_crank if np.isfinite(self.dw_crank) else G_MM / (1 + self.k) * s.lift * G_MM / s.s_min
             n, lim = float(np.hypot(*self.a)), dw * (dt + dtp) / 2
             rate = min(G_MM / (1 + self.k) * s.level * DEG, ctlkernel.stop_rate(n, ctlkernel.CAP_BRAKE * dw, max(dt, dtp)))
