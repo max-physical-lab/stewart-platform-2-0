@@ -43,6 +43,20 @@ def test_the_mounted_board_is_judged_on_the_flat_that_fits(rig_json, flat):
     assert rms < 0.05 and np.allclose(got, np.degrees(e), atol=0.02)
 
 
+@pytest.mark.parametrize("flat", [0, 1, 2])
+def test_a_still_of_legs_with_no_read_gives_the_plate_pose_from_its_corners(rig_json, flat):
+    """A leg the G474 refused has no crank angle: the still's pose is still the plate's (the whole-turn recovery reads it), not a turned flat's."""
+    m = SW.Model.from_store(_doc(rig_json), rig_json)
+    assert m.flats is not None
+    truth = m.flats[flat]
+    pose = truth.ik.forward(np.radians([-10.0, 2.0, -15.0, 3.0, -2.0, 1.0]))
+    ids = np.flatnonzero(BOARD.usable())
+    px = pixels(pose, truth.cam, truth.L[ids])
+    ok = (px[:, 0] > 5) & (px[:, 0] < truth.cam0.w - 5) & (px[:, 1] > 5) & (px[:, 1] < truth.cam0.h - 5)
+    e, rms, seen = m.judge(np.full(6, np.nan), ids[ok], px[ok] - 0.5)
+    assert np.isnan(e).all() and rms < 0.05 and seen is not None and np.allclose(seen, pose, atol=0.05)
+
+
 def test_the_stores_own_board_keeps_its_fitted_model(rig_json):
     doc = _doc(rig_json)
     doc["board"]["model"]["target"] = asdict(BOARD)

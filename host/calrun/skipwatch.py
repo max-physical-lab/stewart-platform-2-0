@@ -96,9 +96,35 @@ class Model:
         flats[0].flats = flats
         return flats[0]
 
-    def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, None]:
+    def camera_pose(self, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
+        """The plate's pose (mm, deg) the corners alone give (no crank read enters: PnP, then fitted to this camera model, which refracts
+        through the cover) and its rms px. ValueError: no leg reaches that pose (a flat of the plate the board is not on: a board 120° off
+        reads as a plate 120° turned)."""
+        need_ids(ids, len(self.L))
+        px, L = to_model(self.intr, px_raw, self.cam0), self.L[ids]
+        pose, y = pnp_pose(self.cam, L, px), px.ravel()
+
+        def f(p):
+            return pixels(p, self.cam, L).ravel()
+
+        for _ in range(iters):
+            r0 = f(pose)
+            J = np.stack([(f(pose + 1e-4 * d) - r0) / 1e-4 for d in np.eye(6)], 1)
+            st = np.linalg.lstsq(J, y - r0, rcond=None)[0]
+            pose = pose + st
+            if np.abs(st).max() < 1e-6:
+                break
+        if not self.ik.reach(pose)[1].all():
+            raise ValueError("no leg reaches the pose the corners give")
+        return pose, float(np.sqrt(np.mean((y - f(pose)) ** 2)))
+
+    def judge(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray | None]:
         """crank_error, and no plate pose: this model holds no board pose (the identified model's pose is host/cal/geomjudge.py's). A
-        mounted board's (`flats`, from_store): the flat whose pixels fit best; one that no leg reaches (FK does not converge) is passed."""
+        mounted board's (`flats`, from_store): the flat whose pixels fit best; one that no leg reaches (FK does not converge) is passed.
+        A leg with no read (`q` not all finite) leaves no crank to judge: the errors are NaN and the pose is the corners' own (`camera_pose`),
+        which the whole-turn recovery needs exactly then."""
+        if not np.isfinite(q).all():
+            return self._pose_only(ids, px_raw)
         best = None
         for m in self.flats or [self]:
             try:
@@ -112,6 +138,18 @@ class Model:
         if best is None:
             raise ValueError("the mounted board fits no flat of the plate: the camera's pose, or the board is not on its screws")
         return best[0], best[1], None
+
+    def _pose_only(self, ids: np.ndarray, px_raw: np.ndarray) -> tuple[np.ndarray, float, np.ndarray]:
+        found = []
+        for m in self.flats or [self]:
+            try:
+                found.append(m.camera_pose(ids, px_raw))
+            except ValueError:
+                continue
+        if not found:
+            raise ValueError("the corners place no pose a leg can reach: the camera's pose, or the board is not on its screws")
+        pose, rms = min(found, key=lambda f: f[1])
+        return np.full(6, np.nan), rms, pose
 
     def crank_error(self, q: np.ndarray, ids: np.ndarray, px_raw: np.ndarray, iters: int = 8) -> tuple[np.ndarray, float]:
         need_ids(ids, len(self.L))
