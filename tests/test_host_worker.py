@@ -42,6 +42,9 @@ class Echo:  # the child's state: built there, from this module
     def fail(self, call):
         raise KeyError("k")
 
+    def stale(self, call):
+        raise RuntimeError("the table is stale")
+
     def die(self, call):
         os._exit(3)
 
@@ -79,6 +82,8 @@ def test_a_refusal_is_a_value_error_anything_else_a_runtime_error(worker):
         worker.call("refuse").result(10)
     with pytest.raises(RuntimeError, match="KeyError"):
         worker.call("fail").result(10)
+    with pytest.raises(RuntimeError, match="^the table is stale$"):  # its type is not said twice (#717)
+        worker.call("stale").result(10)
 
 
 def test_cancel_reaches_its_call_only(worker):

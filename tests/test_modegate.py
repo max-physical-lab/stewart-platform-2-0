@@ -10,6 +10,15 @@ from host.safety.ladder import Ladder
 from host.contract.modereg import MODES
 
 
+JUDGE = modegate.delivery_fault
+
+
+@pytest.fixture(autouse=True)
+def fresh_delivery(monkeypatch):
+    """The rules here are judged apart from this checkout's own delivery measurement (the tests below give it)."""
+    monkeypatch.setattr(modegate, "delivery_fault", lambda: None)
+
+
 def _rep(live):
     return modegate.report(live, modegate.Revisions())
 
@@ -30,12 +39,13 @@ def test_every_code_a_document_carries_is_in_the_table(tmp_path):
         _ready(camera="live", stage_max="S1"),
         _ready(camera="live", stage_max="S2", ladder=Ladder(tmp_path / "l.json", "real")),
         modegate.Snapshot(kind="real", rig="crank-level", power="on"),
+        _ready(delivery="delivery.json is stale"),
     ]
     for snap in snaps:
         for mode in MODES:
             seen |= set(_codes(snap, mode))
     assert seen <= set(modegate.CODES), seen - set(modegate.CODES)
-    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max"} <= seen, seen
+    assert {"kind", "rig", "power", "pose", "busy", "camera", "tilt_cap", "planner", "stage_max", "delivery"} <= seen, seen
     assert all(c in modegate.CODES for m in MODES.values() for c in m.needs)
 
 
@@ -130,3 +140,33 @@ def test_the_snapshot_of_a_session_that_is_not_up_refuses_everything():
     snap = modegate.snapshot(live)
     assert snap.kind == "real" and snap.power == "off"
     assert all(x["code"] for m in _rep(live)["modes"].values() for x in m["missing"])
+
+
+@pytest.mark.parametrize("kind", ["emu", "real"])
+def test_a_stale_delivery_refuses_every_mode_that_moves_in_the_planners_words(monkeypatch, kind):
+    """#717: readiness said move was ok while the planner refused every motion."""
+    words = "delivery.json is stale (the timing model changed): run `uv run python -m host.session.delivery`"
+    monkeypatch.setattr(modegate, "delivery_fault", lambda: words)
+    doc = _rep(_live(kind))
+    assert {n for n, m in doc["modes"].items() if m["ok"]} == {"idle"}
+    for mode in set(MODES) - {"idle"}:
+        first = doc["modes"][mode]["missing"][0]
+        assert (first["code"], first["why"]) == ("delivery", words)
+    assert words in (modegate.refusal(doc, "move") or "")
+
+
+def test_the_delivery_judge_is_asked_again_only_when_a_file_changed(monkeypatch, tmp_path):
+    asked = []
+
+    def judge(path):
+        asked.append(path)
+        if not path.exists():
+            raise RuntimeError("no delivery.json")
+        return 0.0
+
+    path = tmp_path / "delivery.json"
+    monkeypatch.setattr(modegate.paths, "delivery_json", lambda: path)
+    monkeypatch.setattr(modegate, "delivery_check", judge)
+    assert [JUDGE(), JUDGE()] == ["no delivery.json"] * 2 and len(asked) == 1
+    path.write_text("{}")
+    assert [JUDGE(), JUDGE()] == [None] * 2 and len(asked) == 2

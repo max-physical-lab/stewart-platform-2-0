@@ -24,6 +24,8 @@ if TYPE_CHECKING:
 from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
 from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
+from host.machine.timing import BUILT, FILES, FIRMWARE
+from source.assetsfresh import delivery_check
 from host.link.wiremsg import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 
@@ -31,6 +33,7 @@ from host.contract.modereg import MODES, RUNS, TILT_MODES
 CODES = {
     "kind": "the machine's kind is unknown (not emu or real)",
     "rig": "the legs' rig is not the platform's (or its crank lengths do not match the CAD or the calibration's stamp)",
+    "delivery": "delivery.json is missing or stale: no motion can be planned",
     "power": "the machine is not on",
     "pose": "the pose is unknown",
     "lease": "this page does not hold the lease",
@@ -137,6 +140,7 @@ class Snapshot:
     planner: bool = False  # the twin (plan and lag fit) is built
     sig: str = "none"  # the calibration signature the ladder's evidence must match (host/safety/ladder.py signature)
     ladder: Ladder | None = None
+    delivery: str | None = None  # why no motion can be planned on the delivery measurement (the planner's own refusal, delivery_fault), or None
     unread: str | None = None  # a read that failed (the calibration file, the session): every mode that needs it is refused with this error
 
 
@@ -153,16 +157,17 @@ def _rank(stage: str | None) -> int:
 
 
 def missing(snap: Snapshot, mode: str) -> list[Missing]:
-    """The codes this mode is refused for on this machine, in the order a page shows them (none: it may run)."""
+    """The codes this mode is refused for on this machine, in the order a page shows them (none: it may run). `delivery` refuses
+    every mode that moves, the S0 modes too: their plans are budgeted on it (host/rules/plan.py)."""
     if snap.kind not in ("emu", "real"):
         return [_missing("kind")]
     if snap.rig != PLATFORM:
         return [] if mode == "idle" else [_missing("rig", f"rig {snap.rig}: no platform")]
+    out: list[Missing] = [_missing("delivery", snap.delivery)] if snap.delivery is not None and mode != "idle" else []
     if mode in RUNS:
-        return []
+        return out
     if snap.unread is not None:  # a read failed: nothing about this mode can be judged, and no default (power off) is blamed
         return [_missing("unreadable", snap.unread)]
-    out: list[Missing] = []
     if snap.power != "on":
         out.append(_missing("power", f"the machine is {snap.power}: Enable it first"))
     if snap.lost:
@@ -228,7 +233,13 @@ def snapshot(live: LiveLike) -> Snapshot:
     if kind is None:
         return Snapshot(kind=None, rig=rig)
     stage_max: str | None = live.stage_max
-    snap = Snapshot(kind=kind, rig=rig, ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind), stage_max=stage_max)
+    snap = Snapshot(
+        kind=kind,
+        rig=rig,
+        ladder=Ladder(paths.state_dir() / ("ladder.json" if kind == "real" else "ladder.emu.json"), kind),
+        stage_max=stage_max,
+        delivery=delivery_fault(),
+    )
     s: SessionLike | None = live.session
     if s is None:
         return snap
@@ -257,6 +268,29 @@ def _session_snapshot(snap: Snapshot, s: SessionLike, kind: str) -> Snapshot:
         tilt_why=why,
         sig=signature(doc.get("legmap"), doc.get("sign"), doc.get("turns"), doc.get("zero"), doc.get("current_ma")),
     )
+
+
+_delivery_memo: tuple[object, str | None] | None = None  # (the path and the judged files' identities, the refusal)
+
+
+def delivery_fault() -> str | None:
+    """Why the planner refuses the delivery measurement (source/assetsfresh.py delivery_check, in its words), or None. Judged again only when a file
+    the judge reads changed (the readiness reads it every frame): a checkout pulled under a running hub goes stale here."""
+    global _delivery_memo
+    path = paths.delivery_json()
+    key = (path, *(fileid.identity(p) for p in (path, *(path.parent / n for n in BUILT), FILES[-1], *FIRMWARE)))
+    memo = _delivery_memo
+    if memo is not None and memo[0] == key:
+        return memo[1]
+    try:
+        delivery_check(path)
+        why = None
+    except RuntimeError as e:
+        why = str(e)
+    except Exception as e:  # noqa: BLE001 a file the judge cannot read is the refusal, with its error
+        why = f"{type(e).__name__}: {e}"
+    _delivery_memo = (key, why)
+    return why
 
 
 _cal_memo: dict[Path, tuple[object, tuple[dict, dict[str, str]]]] = {}  # the calibration's read, by its file's identity and the kind it was read as

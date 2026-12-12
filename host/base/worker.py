@@ -391,7 +391,8 @@ def _serve(conn, factory: str, args, cancelled, gate, qos: int) -> None:
         except ValueError as e:
             conn.send(("refused", i, str(e)))
         except Exception as e:  # noqa: BLE001 the call fails, the worker serves on
-            conn.send(("failed", i, f"{type(e).__name__}: {e}"))
+            # (the caller raises RuntimeError with these words: that type is not said twice)
+            conn.send(("failed", i, str(e) if type(e) is RuntimeError else f"{type(e).__name__}: {e}"))
 
 
 def _recv(conn):
