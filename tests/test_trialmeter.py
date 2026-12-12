@@ -80,6 +80,20 @@ def test_s2_is_judged_by_the_ball_not_the_plate():
     assert s2_run(lambda t: near if t < 6.0 else far) == [HELD]  # held only before the second half
 
 
+def test_s2s_limits_hold_at_the_limit_and_fail_just_past_it():
+    """#643: the ball exactly S2_BALL_MM from its target is held (<=), a hair past is not; held exactly S2_HOLD_S passes (>=), a hair under fails."""
+    from host.safety import ladder
+
+    assert s2_run(lambda t: (ladder.S2_BALL_MM, 0.0)) == []
+    assert s2_run(lambda t: (ladder.S2_BALL_MM + 0.01, 0.0)) == [HELD]
+    m = Meter(trial("S2", secs=12.0), np.zeros(6))
+    m.see(0.1, (0.0, 0.0))
+    summary = m.summary("done", 0.0)
+    held = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S}) if c.name == "ball held at its target"]
+    short = [c.ok for c in ladder.s2_checks({**summary, "held_s": ladder.S2_HOLD_S - 0.001}) if c.name == "ball held at its target"]
+    assert held == [True] and short == [False]
+
+
 def test_s2_takes_a_push_and_a_covering_hand_that_leave_the_ball_held_on_end():
     """#603: the ball held 3 s on end between a push out to 120 mm and a moment unseen (REAL 12-12: the estimate ran to 168 mm)."""
     near = (5.0, 0.0)
