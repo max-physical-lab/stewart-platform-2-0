@@ -8,6 +8,7 @@ import contextlib
 import contextvars
 from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Any
 
 BY = "_by"  # the key a page's Stop message carries its sender in (host/served/realcmd.py admit sets it, over whatever the page sent)
 HOST = "the host itself (a guard, a calibration, a link that was lost or closed, or a fault's handling)"
@@ -39,10 +40,12 @@ def author(words: str | None) -> Iterator[None]:
         _AUTHOR.reset(token)
 
 
-def noted(board: dict, machine: object) -> dict:
+def noted(board: dict, machine: Any) -> dict:
     """frame.board with, while `stopped`, who did it and when as its `why` (the state's table words say what it is)."""
-    last = getattr(getattr(machine, "link", None), "stopped", None)  # (no link: no session, no record)
-    return {**board, "why": last.words()} if board["state"] == "stopped" and last is not None else board
+    if board["state"] != "stopped":  # (stopped is a G474's state: an absent machine, which has no link, never reads it)
+        return board
+    last: Stop | None = machine.link.stopped
+    return board if last is None else {**board, "why": last.words()}
 
 
 def written(last: Stop | None, action: str, now: float) -> Stop | None:
