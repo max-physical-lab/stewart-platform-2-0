@@ -1,5 +1,5 @@
 """The link's records as typed events (host/shadow/events.py): the golden frames (tests/fixtures/wire_frames.json) decode to
-their events; a frame cut across two records decodes once; HEALTH, the ESP tunnel (AUX, AUXLINE) and the fan (FAN, FANSTATE) are not
+their events; a frame cut across two records decodes once; HEALTH, the ESP tunnel (AUX, AUXLINE) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE) are not
 events; the motor supply (MPWR, MPWRSTATE) is."""
 
 import json
@@ -22,8 +22,16 @@ KIND = {
     "mpwr": ev.Supply,
     "mpwrstate": ev.SupplyState,
 }
-UPWARD = {"reply", "status", "health", "auxline", "fanstate", "mpwrstate"}
-NOT_EVENTS = {"health", "aux", "auxline", "fan", "fanstate"}  # HEALTH, the ESP tunnel and the fan (host/shadow/events.py event)
+UPWARD = {"reply", "status", "health", "auxline", "fanstate", "lightstate", "mpwrstate"}
+NOT_EVENTS = {
+    "health",
+    "aux",
+    "auxline",
+    "fan",
+    "fanstate",
+    "light",
+    "lightstate",
+}  # HEALTH, the ESP tunnel, the fan and the lamp (host/shadow/events.py event)
 EVENTFUL = [f for f in FRAMES if f["fields"]["type"] not in NOT_EVENTS]
 
 

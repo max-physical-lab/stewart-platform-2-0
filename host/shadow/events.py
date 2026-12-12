@@ -1,6 +1,6 @@
 """The link's records as typed events: what the shadow's engine replays, from a raw log (host/link/linklog.py read_raw). One wire.Decoder a direction, as
 linklog.replay: a frame cut across two records is decoded once, whole. Not events here: HEALTH (a diagnostic sample), the ESP tunnel's frames
-(AUX, AUXLINE: the ESP's lines, not the machine's) and the fan (FAN, FANSTATE: the simulated machine has no fan, and the fan moves no drive or
+(AUX, AUXLINE: the ESP's lines, not the machine's) and the fan and the lamp (FAN, FANSTATE, LIGHT, LIGHTSTATE: the simulated machine has neither, and they move no drive or
 crank). The motor supply (MPWR, MPWRSTATE) is an event: its OFF unpowers the drives. Times are the link clock's (the record's stamp: when the
 bytes were written or read)."""
 
@@ -85,7 +85,7 @@ Event = Target | Power | Reply | Origin | Config | Supply | SupplyState | Status
 
 
 def event(t: float, msg) -> Event | None:
-    """One decoded frame as an event; None for what the shadow does not use (HEALTH; AUX and AUXLINE: the ESP's lines, not the machine's; FAN and FANSTATE)."""
+    """One decoded frame as an event; None for what the shadow does not use (HEALTH; AUX and AUXLINE: the ESP's lines, not the machine's; FAN, FANSTATE, LIGHT, LIGHTSTATE)."""
     if isinstance(msg, wire.Target):
         return Target(t, float(msg.tag), np.asarray(msg.q, float))
     if isinstance(msg, wire.StatusMsg):
