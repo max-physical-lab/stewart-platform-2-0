@@ -21,7 +21,6 @@ from core.rig import rig_of
 from plant import mjb
 from plant import model as pm
 from plant.mjlib import load_binary
-from plant.visual import Visual
 
 
 @pytest.fixture
@@ -46,10 +45,10 @@ def _steps(m: mujoco.MjModel, n: int = 200) -> np.ndarray:
 def test_a_loaded_model_is_the_compiled_one_bit_for_bit(cache):
     i = _inputs()
     c = mjb.compiled(i)
-    direct = pm.specs(i)[0].compile()
+    direct = pm.specs(i).compile()
     assert c.m.nbuffer == direct.nbuffer
     assert np.array_equal(_steps(c.m), _steps(direct))
-    assert c.visual is not None and c.visual.exists() and c.lowest is not None
+    assert c.lowest is not None
 
 
 def _fields(m: mujoco.MjModel) -> dict:
@@ -100,12 +99,13 @@ def _same(a, b) -> bool:
     return a == b
 
 
-def test_the_visual_model_maps_the_same_as_its_path(cache):
-    c = mjb.compiled(_inputs())
-    assert c.visual is not None
-    with open(c.visual, "rb") as f:
+def test_a_binary_maps_the_same_as_its_path(cache):
+    i = _inputs()
+    mjb.compiled(i)
+    binary = cache / f"{mjb.name(i)}.mjb"
+    with open(binary, "rb") as f:
         mapped = load_binary(f.fileno())
-    path_loaded = mujoco.MjModel.from_binary_path(str(c.visual))
+    path_loaded = mujoco.MjModel.from_binary_path(str(binary))
     fa, fb = _fields(mapped), _fields(path_loaded)
     assert [k for k in fa if not _same(fa[k], fb[k])] == []
 
@@ -163,12 +163,9 @@ def test_a_set_that_does_not_load_is_built_again(cache, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)  # (MuJoCo logs the torn binary to MUJOCO_LOG.TXT in the working directory)
     i = _inputs()
     c = mjb.compiled(i)
-    assert c.visual is not None
     n = mjb.name(i)
     (cache / f"{n}.mjb").write_bytes(b"torn")  # a binary the disk lost (its json was there)
-    c.visual.unlink()  # and the visual model gone
-    c2 = mjb.compiled(i)
-    assert c2.m.nq == c.m.nq and c2.visual is not None and c2.visual.is_file()
+    assert mjb.compiled(i).m.nq == c.m.nq
 
 
 def test_the_compile_refuses_a_name_its_code_does_not_give(cache, tmp_path):
@@ -187,7 +184,7 @@ def test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest(cac
         (cache / stale).write_bytes(b"x")
         os.utime(cache / stale, (old, old))
     assert mjb.gc() == 1
-    assert sorted(p.name for p in cache.iterdir() if not p.name.endswith(".lock")) == sorted([f"{n}.json", f"{n}.mjb", f"{n}.vis.mjb"])
+    assert sorted(p.name for p in cache.iterdir() if not p.name.endswith(".lock")) == sorted([f"{n}.json", f"{n}.mjb"])
 
 
 def test_gc_holds_the_cache_under_its_cap_dropping_the_least_recently_loaded(cache):
@@ -206,15 +203,6 @@ def test_gc_holds_the_cache_under_its_cap_dropping_the_least_recently_loaded(cac
     assert mjb.gc(cap=1200) == 0 and len(held()) == 4
     assert mjb.gc(cap=650) == 2 and held() == ["newest", "second"]
     assert mjb.gc(cap=1) == 1 and held() == ["newest"]  # the last loaded stays, whatever its size
-
-
-def test_a_plant_reads_its_visual_model_after_the_cache_dropped_it(cache):
-    c = mjb.compiled(_inputs())
-    assert c.visual is not None
-    vis = Visual(c.visual)
-    c.visual.unlink()  # gc dropped the set while the plant had not cast its first ray
-    m, _ = vis.at(mujoco.MjData(c.m))
-    assert m.ngeom > 0
 
 
 def test_a_cached_model_is_loaded_from_a_mapping_not_from_path(cache, monkeypatch):

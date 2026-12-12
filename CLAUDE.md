@@ -90,7 +90,7 @@
 - 重現 numpy 的位元要照 numpy 實際的做法（fma 鏈、跨步 view、sincos 併呼叫）不是照字面。
 
 **[MuJoCo 與 plant](docs/pitfalls.md#mujoco)**
-- 物理模型不含 visual meshes：group 2 幾何從 `plant.visual` 拿，別加回。
+- 物理模型不含 visual meshes，長駐行程也不載它（相機視線打接觸代理）：別加回。
 - 模型要能批次（RL、MJX）就不准有逐步 Python。模型可批次（批次 API 與現況見 `docs/simulation.md`〈拓撲〉），MJX 不行（全動態接觸：1,598 個 DYN 代理、1,135,123 個可碰對，MJX 沒有 broadphase）：已知的第 3 階段項目（可證明的修剪＋靜態 pair 清單），不是沒注意到的衝突。
 - 接觸代理自己長大 PAD、geom margin 0（`twin/proxies.py` `CONTACT`；沒有 `<pair>`），tol 用 Hausdorff 判。
 - 接觸一律動態（代理位元 DYN）；排除要有證明（剛性同體或單一關節的掃描表，`plant/through.py` `apart`），不宣告「見過才配對」的 pair（[#](docs/pitfalls.md#contact-proxy-dynamic)）。

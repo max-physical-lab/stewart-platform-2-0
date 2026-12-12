@@ -10,9 +10,9 @@ stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
 - the drives at the servo's DT (1e-4 s), as fitted; MuJoCo at `macro` DTs where nothing fast is near (multirate.py);
 - a ball (hw/ball.py) on the plate collider, with quadratic air drag; its impacts an event (plant/impact.py);
 - the world's loads (xfrc_applied on the plate: plant/loads.py);
-- without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against a
-  model of their own, loaded on its first ray (`visual`), the table's height comes from the full
-  model's world body (plant/visual.py);
+- without the visual meshes (group 2, 97 % of the faces): the camera's sightline casts against the
+  contact proxies (plant/sightline.py), the table's height comes from the full model's world body
+  (plant/visual.py);
 - the model built by plant/model.py, compiled once in a process of its own and loaded from a MuJoCo binary (plant/mjb.py).
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
@@ -65,7 +65,6 @@ from plant.macro import Macro
 from plant.stepbind import BIG, Stepper
 from plant.stepper import Q0
 from plant import mjb, model
-from plant.visual import Visual
 from plant.whatif import set_j0
 from source.terms import MACRO_DEFAULT
 from core.units import MM
@@ -124,7 +123,6 @@ class Plant:
         # the model (plant/model.py), compiled once in a process of its own and loaded here (plant/mjb.py): no compile's memory in this one
         c = mjb.compiled(model.inputs(xml, dt, self.drive, self.ball, rig if mech is not None else None))
         self.m = c.m
-        self.visual = Visual(c.visual) if c.visual is not None else None  # the camera's meshes: a model of their own, loaded on the first ray
         self.table = place_table(self.m, c.lowest)  # before any MjData: it computes the world's geoms once (lowest: the full model's world body)
         self.d, self.n = mujoco.MjData(self.m), self.m.nu
         self._dt, self._plate = self.m.opt.timestep, self.m.body("plate").id

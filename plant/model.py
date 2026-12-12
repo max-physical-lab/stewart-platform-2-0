@@ -3,12 +3,11 @@ plant/mjb.py). `inputs` is everything the specs depend on besides the assets and
 
     physics: stewart XML (web/assets) with the drives fitted (hw/servo.py: motors on the shaft, the rotor and belts as armature, the
              gearbox's hold friction), the identified legs laid in when `rig` is given (plant/identified.py), the ball and the world it
-             can hit (plant/ballbody.py, plant/ballworld.py), without the visual meshes
-    visual:  those meshes alone, on the same bodies and joints (plant/visual.py `split`): what the camera's sightline casts against
+             can hit (plant/ballbody.py, plant/ballworld.py), without the visual meshes (plant/visual.py `strip`)
     lowest:  the world body's lowest point in the full model (plant/visual.py `world_lowest`): where the table goes
 
-`python -m plant.model <out> [name]` reads `inputs` (JSON) on stdin and writes <out>.mjb, <out>.vis.mjb (when there is a visual model)
-and <out>.json ({"visual": ..., "lowest": ...}): plant/mjb.py runs it in a process of its own, so the compile's transient memory (~1.5 GB of decoded
+`python -m plant.model <out> [name]` reads `inputs` (JSON) on stdin and writes <out>.mjb
+and <out>.json ({"lowest": ...}): plant/mjb.py runs it in a process of its own, so the compile's transient memory (~1.5 GB of decoded
 meshes, ~320 MB of it kept by malloc after the spec is freed: 12-06) never lands in a long-lived process."""
 
 from __future__ import annotations
@@ -50,7 +49,7 @@ def _plain(o):
     raise TypeError(f"not JSON: {type(o).__name__}")
 
 
-def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
+def specs(i: dict) -> mujoco.MjSpec:
     """(physics, visual) specs for `inputs` (visual: None when the XML has no visual meshes)."""
 
     spec = mujoco.MjSpec.from_file(i["xml"])
@@ -70,22 +69,19 @@ def specs(i: dict) -> tuple[mujoco.MjSpec, mujoco.MjSpec | None]:
     if i["ball"] is not None:
         add_ball(spec, Ball(**i["ball"]))
         add_world(spec)  # the parts and the table it can hit
-    vis = visual.split(spec)  # the CAD's shapes: the camera's alone, a model of their own
-    return spec, vis
+    visual.strip(spec)  # the CAD's shapes: nothing in the running plant reads them
+    return spec
 
 
 def build(i: dict, out: str, name: str | None) -> None:
-    """Compile `inputs` and write `out` + .mjb, .vis.mjb (a visual model) and .json, each whole (core/durable.py), the json last: it marks a complete set and records whether it has a visual model. `name`: the name the caller gave the model
+    """Compile `inputs` and write `out` + .mjb and .json, each whole (core/durable.py), the json last: it marks a complete set. `name`: the name the caller gave the model
     (plant/mjb.py); this process's own must match it, so a source that changed between the two is refused, not cached under the old name."""
 
     if name is not None and mjb.name(i) != name:
         sys.exit("plant/model.py: the code changed since the model was named: not compiled")
     mujoco.mj_setCacheCapacity(mujoco.mj_getCache(), 0)  # MuJoCo's process-wide copy of every decoded mesh: this process compiles once
-    spec, vis = specs(i)
-    _save(spec.compile(), out + ".mjb")
-    if vis is not None:
-        _save(vis.compile(), out + ".vis.mjb")
-    meta = {"visual": vis is not None, "lowest": visual.world_lowest(Path(i["xml"])) if vis is not None else None}
+    _save(specs(i).compile(), out + ".mjb")
+    meta = {"lowest": visual.world_lowest(Path(i["xml"]))}
     durable.replace_file(out + ".json", json.dumps(meta).encode(), fullsync=False)
 
 

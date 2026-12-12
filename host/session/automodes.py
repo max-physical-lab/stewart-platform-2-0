@@ -15,8 +15,6 @@ def build(ctx: ModeContext, mode: str, plan):
     """The host mode `mode`, its way home `plan` (host/rules/plan.py plan_path from the waypoints) run first from the next tick."""
     if mode != "balance":
         raise ValueError(f"{mode!r} is not a control-model mode (host/contract/modereg.py MODES)")
-    if ctx.warm is not None:  # the camera's sightline model (plant/visual.py), compiled now, not on the first sighting
-        ctx.warm()
     b = ctx.ball
     law = Balancer(b.k, ctx.pivot, ctx.spec, lag=ctx.lag)
     law.bound(ctx.ik, ctx.base, A_PLAN, ctx.planner.crank_speed_max)  # within the crank's cap as the runtime guard reads it (control/feasible.py)

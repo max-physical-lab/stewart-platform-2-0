@@ -10,9 +10,9 @@ process runs it) and MuJoCo's version. A binary is the same model bit for bit (m
 steps the same from either (tests/test_mjb.py). Where the code's key cannot be known (a source changed under this running process),
 the model is compiled into a directory of this process alone and not shared.
 
-A set (<name>.mjb, .vis.mjb, .json) is written by the compiling process through temporary files and renames, the json last: a set
+A set (<name>.mjb, .json) is written by the compiling process through temporary files and renames, the json last: a set
 without its json, or one that does not load, is compiled again. SP2_MJB_CACHE moves the cache (default ~/.cache/sp2-mjb). A set is
-~290 MB (the physics model 49 MB, the visual meshes' 240 MB) and every change to the building code's closure names new ones, so each
+~49 MB and every change to the building code's closure names new ones, so each
 compile drops the sets not loaded for GC_DAYS, then the least recently loaded ones past CAP_BYTES (`python -m plant.mjb gc [days]` by hand)."""
 
 from __future__ import annotations
@@ -40,12 +40,16 @@ from source.jitcache import key as source_key
 
 GC_DAYS = 2.0  # a set not loaded for this long is dropped at the next compile: a set is named by a code state, like a lane's venv (tools/felix-venv.sh gc,
 # 2 days). Measured on felix, 12-06 to 12-11: ~26 new sets (7.4 GB) a day; the first value, 30 days, never dropped one and the cache reached 37 GB (#516)
-CAP_BYTES = 10 * 10**9  # age alone does not bound a busy day: 111 sets (37 GB) on felix left it 14 GB free (#703). ~34 sets; on oscar, 12-13, 22 sets were
-# loaded within the last hour and 36 within the last three, so the code states being worked on stay
+CAP_BYTES = 10 * 10**9  # age alone does not bound a busy day: 111 sets (37 GB, ~290 MB each before #790) on felix left it 14 GB free (#703). on oscar,
+# 12-13, 22 sets were loaded within the last hour and 36 within the last three, so the code states being worked on stay
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
 _PRIVATE: list[str] = []
-_SUFFIXES = (".json", ".mjb", ".vis.mjb")  # a set's files; dropped in this order, the json first: a reader never sees a marker without its binaries
+_SUFFIXES = (
+    ".json",
+    ".mjb",
+    ".vis.mjb",
+)  # a set's files (.vis.mjb: sets written before #790), dropped in this order, the json first: a reader never sees a marker without its binary
 _LOG = logging.getLogger("plant.mjb")
 
 
@@ -56,7 +60,6 @@ def cache_dir() -> Path:
 @dataclass(frozen=True)
 class Compiled:
     m: mujoco.MjModel  # the physics model
-    visual: Path | None  # the visual meshes' model, loaded on the sightline's first ray (plant/visual.py Visual)
     lowest: float | None  # the world body's lowest point in the full model (the table's height); None without visual meshes
 
 
@@ -117,14 +120,11 @@ def _load(out: Path) -> Compiled:
     meta = json.loads(Path(str(out) + ".json").read_text())
     with open(str(out) + ".mjb", "rb") as f:
         m = load_binary(f.fileno())  # (a mapping, not a read buffer: plant/mjlib.py)
-    vis = Path(str(out) + ".vis.mjb")
-    if meta["visual"] and not vis.is_file():
-        raise OSError(f"{vis}: missing")
     try:
         os.utime(str(out) + ".json")  # loaded now (`gc`'s clock)
     except OSError:
         pass  # (a cache this process may not touch: it still loads)
-    return Compiled(m, vis if meta["visual"] else None, meta["lowest"])
+    return Compiled(m, meta["lowest"])
 
 
 def _private(inputs: dict) -> Path:
@@ -149,9 +149,8 @@ def _build(inputs: dict, out: Path, n: str | None) -> None:
 
 def gc(days: float = GC_DAYS, cap: int = CAP_BYTES) -> int:
     """Drop the models not loaded for `days`, then the least recently loaded ones until the sets hold at most `cap` bytes (the last loaded stays
-    whatever its size), and what a killed compile left (a binary without its json, a temporary) a day old; -> how many sets. A plant keeps its
-    visual binary open (plant/visual.py Visual), so a set dropped under it stays readable to it; the lock files stay (empty; removing one another
-    process holds would split the lock)."""
+    whatever its size), and what a killed compile left (a binary without its json, a temporary) a day old; -> how many sets. The lock files stay
+    (empty; removing one another process holds would split the lock)."""
     gone, held, now = 0, 0, time.time()
     d = cache_dir()
     sets = sorted(((used, meta.with_suffix("")) for meta in d.glob("*.json") if (used := _mtime(meta)) is not None), reverse=True)

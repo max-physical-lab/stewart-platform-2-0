@@ -57,7 +57,7 @@ def test_from_real_reads_the_session_and_scales_the_certified_cap(monkeypatch):
     monkeypatch.setattr(dynamics, "model_for", lambda rig: "planner")
     _fake_applied(monkeypatch, lambda: None)
     ctx = modectx.from_real(live, 0.25)
-    assert ctx.kind == "real" and ctx.warm is None
+    assert ctx.kind == "real"
     assert ctx.camera == "cam" and ctx.lag == 0.05 and ctx.planner == "planner"
     assert ctx.spec.tilt_max == pytest.approx(0.25 * 3.0)  # the rung's share of the certified cap
     assert ctx.next_tick() == 7.5 and ctx.ik == "ik"  # (the crank the law is held to)

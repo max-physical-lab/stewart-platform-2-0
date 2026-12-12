@@ -35,7 +35,6 @@ class ModeContext:
     ik: Any  # the host's IK (host/session/host.py Host.ik: the identified legs where applied): the crank the law is held to (control/feasible.py)
     planner: Any  # host/rules/dynamics.py Dynamics: plan_path's (the mode's own MjData: it plans on the tick)
     next_tick: Callable[[], float]  # the host's next tick time (an approach's t0)
-    warm: Callable[[], None] | None  # what to compile before the mode runs (the sightline model), or None
 
     @property
     def base(self) -> np.ndarray:
@@ -90,7 +89,6 @@ def from_real(live, scale: float) -> ModeContext:
         ik=s.host.ik,
         planner=model_for(rig),
         next_tick=lambda: s.runner.next,
-        warm=None,
     )
 
 
