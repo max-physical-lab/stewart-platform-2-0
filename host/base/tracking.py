@@ -91,7 +91,7 @@ def _legs(age: np.ndarray) -> list:
 
 def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray] | None, legs: np.ndarray | None, at: np.ndarray) -> dict:
     """The score's `read` field: how old the reads were against `fresh_s`, and with the cranks' (lag, follow) deg: what that age cost, and the legs' own error."""
-    known = age[np.isfinite(age)]
+    known, stale = age[np.isfinite(age)], ~(age <= fresh_s)  # (a leg not read yet, NaN: past the limit)
     out: dict = {
         "limit_ms": round(fresh_s * 1000, 1),
         "age_ms": (
@@ -103,7 +103,7 @@ def _read(age: np.ndarray, fresh_s: float, cranks: tuple[np.ndarray, np.ndarray]
             if len(known)
             else None
         ),
-        "stale_share": round(float((~(age <= fresh_s)).mean()), 4),  # (a leg not read yet, NaN: past it)
+        "stale_share": max(round(float(stale.mean()), 4), 1e-4 if stale.any() else 0.0),  # (0 only with none stale: a long window rounds one away, #764)
     }
     if legs is not None:
         out["legs_ms"] = _legs(legs)

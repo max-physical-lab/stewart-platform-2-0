@@ -68,6 +68,16 @@ def test_the_score_reads_the_ages_against_the_limit():
     assert set(bare) == {"limit_ms", "age_ms", "stale_share"}
 
 
+def test_one_stale_sample_in_a_long_window_is_not_rounded_away():
+    """#764: 1 of 24000 samples (2 min at the recording's 200 Hz) is 0.0 at 4 places, and the score went unmarked."""
+    n = 24000
+    age = np.full(n, 0.01)
+    age[n // 2] = 0.3
+    still = np.zeros((n, 6))
+    assert tracking.score(np.arange(n) / 200, still, still, age=age, fresh_s=0.1)["read"]["stale_share"] == 1e-4
+    assert tracking.score(np.arange(n) / 200, still, still, age=np.full(n, 0.01), fresh_s=0.1)["read"]["stale_share"] == 0.0
+
+
 def test_a_spike_is_a_late_read_when_the_command_moved_more_than_the_read_stood_off():
     run = run_of()
     t = (run.tick_t - run.tick_t[0]).tolist()
