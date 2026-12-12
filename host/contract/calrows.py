@@ -250,6 +250,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="lease",
         args=args("on:bool"),
         cli="cal slip-watch --on|--no-on",
-        summary="the slip sentinel, armed from the hub's start: at rest the plate IMU's gravity is held against the encoders' reads; K holds in a row off by more than the floor are a slip, told in status and on the page (detect only; logged whole to slipwatch.jsonl). --no-on disarms until the next start (the CLI: cal slip-watch)",
+        summary="the slip sentinel, armed from the hub's start: at rest the plate IMU's gravity is held against the encoders' reads; K holds in a row off by more than the floor are a slip, told in status and on the page (detect only; logged whole to slipwatch.jsonl). --no-on disarms until the next start. No page control sends it (the CLI: cal slip-watch)",
     ),
 )
