@@ -147,6 +147,12 @@ class Balancer:
         check(path, self.a_cap, self.w_cap, self.dw)
         self.ref, self.ref_t0, self.ref_ff = path, float(t0), bool(feedforward)
 
+    def goal(self, t: float) -> np.ndarray:
+        """Where the ball should be at host time t (mm, plate): the followed path's point, else the target."""
+        if self.ref is not None and t >= self.ref_t0:
+            return self.ref.at(t - self.ref_t0)[0]
+        return self.r
+
     def reset(self, t: float | None = None) -> None:
         """Level and at rest, its clock at t (None: from its next call)."""
         self.x1, self.a, self.w = np.zeros(2), np.zeros(2), np.zeros(2)

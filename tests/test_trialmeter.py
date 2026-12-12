@@ -61,19 +61,28 @@ def test_overrun_and_too_short_fail_s1():
     assert not verdict("S1", run(trial(secs=8.0)).summary("done", 0.0))[0]
 
 
-def test_s2_needs_the_ball_seen_and_the_estimate_inside_the_plate():
-    tr = trial("S2", secs=12.0)
-    m = Meter(tr, np.zeros(6), 100.0)
+def s2_run(est: tuple[float, float], off: tuple[float, float], early: tuple[float, float] = (0.0, 0.0), tilt: float = 0.0) -> list[str]:
+    """A 12 s S2 trial: the ball first seen at 1 s, at `early` in the first half and at `est` (`off` from its target) in the second,
+    the plate tilted `tilt` deg. -> the failed checks' names."""
+    m = Meter(trial("S2", secs=12.0), np.zeros(6), 100.0)
     for i in range(120):
         t = i * 0.1
-        m.sample(t, (0, 0, 0, 0, 0, 0), seen=t >= 1.0, est=(10.0, 0.0) if t >= 1.0 else None)
-    assert verdict("S2", m.summary("done", 0.0))[0]
-    m2 = Meter(tr, np.zeros(6), 100.0)
-    for i in range(120):
-        t = i * 0.1
-        m2.sample(t, (0, 0, 0, 0, 0, 0), seen=t >= 1.0, est=(85.0, 0.0) if t >= 1.0 else None)  # 15 mm from the edge
-    ok, checks = verdict("S2", m2.summary("done", 0.0))
-    assert not ok and "estimate inside the plate" in [c.name for c in checks if not c.ok]
+        e, o = (early, early) if t < 6.0 else (est, off)
+        m.sample(t, (0, 0, 0, tilt, 0, 0), seen=t >= 1.0, est=e if t >= 1.0 else None, off=o if t >= 1.0 else None)
+    return [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
+
+
+def test_s2_is_judged_by_the_ball_not_the_plate():
+    assert s2_run((10.0, 0.0), (10.0, 0.0), tilt=3.0) == []  # a tilt holding the ball (a base not level) is no failure
+    assert s2_run((10.0, 0.0), (10.0, 0.0), early=(90.0, 0.0)) == []  # where the ball started is not judged
+    assert s2_run((85.0, 0.0), (5.0, 0.0)) == ["estimate inside the plate"]  # on target, 15 mm from the edge
+    assert s2_run((30.0, 0.0), (30.0, 0.0)) == ["ball from target"]
+
+
+def test_s2_without_a_sighting_in_the_second_half_fails_on_the_ball():
+    m = Meter(trial("S2"), np.zeros(6), 100.0)
+    failed = [c.name for c in verdict("S2", m.summary("done", 0.0))[1] if not c.ok]
+    assert {"estimate inside the plate", "ball from target"} <= set(failed)
 
 
 def test_s2_counts_a_lost_reset_after_the_first_sight():
@@ -102,12 +111,12 @@ def test_judge_writes_the_evidence_a_ladder_keeps(tmp_path):
 def test_the_watchdogs_samples_carry_the_balances_ball():
     """REAL and the emulator (12-12): the watchdog sampled the pose only, so S2 never saw the ball ("seen after first sight 0.0")."""
     b = Balance(cast(Policy, None), 1.0, 33.0, cast(Camera, None))
-    assert b.sighting(1.0) == (False, None)
+    assert b.sighting(1.0) == (False, None, None)
     b.est.x, b.est.seen = np.array([[12.0, 0.0, 0.0], [-5.0, 0.0, 0.0]]), 1.0
-    seen, est = b.sighting(1.05)
-    assert seen and est is not None and est.tolist() == [12.0, -5.0] and not b.sighting(1.0 + 2 * SEEN)[0]
-    tr = trial("S2")
+    seen, est, off = b.sighting(1.05)
+    assert seen and est is not None and off is not None and est.tolist() == off.tolist() == [12.0, -5.0] and not b.sighting(1.0 + 2 * SEEN)[0]
+    tr = trial("S2", secs=2.0)  # (its second half from 1 s)
     live = SimpleNamespace(started_by=None, recording=None, trial=tr, meter=Meter(tr, np.zeros(6), 100.0))
     realhold._seen(live, SimpleNamespace(mode=b, t=1.05, lost=None, measured=lambda: np.zeros(6)))
     s = live.meter.summary("done", 0.0)
-    assert s["seen_frac"] == 1.0 and s["est_margin_mm"] == 100.0 - 13.0
+    assert s["seen_frac"] == 1.0 and s["est_margin_mm"] == 100.0 - 13.0 and s["off_mm"] == 13.0

@@ -3,7 +3,6 @@
     ap = Applied.load(path)
     ap.trim(host)                      # homing offsets -> Host.cal / Host.trim
     cam = ap.camera(Camera(rig))       # the camera the host reads frames with: the board's model, else the camera step's delta
-    tau = ap.lag(default)              # the camera latency the balancer compensates for (s): the latency step's, else `default`
     kf = ap.kf_noise(cam)              # the measured noise as the ball's Kalman filter wants it, or None
 
 Only what a step has FITTED (status `done`, host/cal/calfile.py) is applied; the rest stays the nominal model and is named in
@@ -164,10 +163,6 @@ class Applied:
     def stamp(self, true_latency: float) -> float:
         """The exposure stamps are off by this much (s): the camera's true latency less what the host takes it to be."""
         return true_latency - (TAU_NOMINAL if self.tau is None else self.tau)
-
-    def lag(self, default: float) -> float:
-        """The camera latency (s) the balancer compensates for: the latency step's, else the caller's (a placeholder)."""
-        return default if self.tau is None else self.tau
 
     def kf_noise(self, cam):
         """control.estimator.KFSpec with the camera step's noise, px → mm at the plate by the pinhole (mm per px = distance / f),

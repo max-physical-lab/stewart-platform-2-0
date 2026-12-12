@@ -57,16 +57,21 @@ class Meter:
         self.seen = 0  # samples with the ball seen, after the first sighting
         self.after = 0  # samples after the first sighting
         self.lost_resets = 0
-        self.est_margin = math.inf  # min (radius − |estimate|) (mm) over the estimates
-        self.est_any = False
+        self.est_margin = math.inf  # min (radius − |estimate|) (mm) over the second half
+        self.off = 0.0  # max distance (mm) of the estimate from where the ball should rest, over the second half
+        self.est_any = False  # an estimate in the second half: without one neither is measured
 
-    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, seen: bool | None = None, est: ArrayLike | None = None) -> None:
-        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `est`: the ball estimate (mm, plate frame)."""
+    def sample(
+        self, t: float, pose: ArrayLike, *, lost: bool = False, seen: bool | None = None, est: ArrayLike | None = None, off: ArrayLike | None = None
+    ) -> None:
+        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `est`: the ball estimate (mm, plate frame);
+        `off`: its offset from where the ball should rest (mm)."""
         p = np.asarray(pose, float)
+        second = t >= self.trial.t0 + self.trial.secs / 2
         self.n += 1
         if not np.isfinite(p).all():
             self.bad = True
-        elif t >= self.trial.t0 + self.trial.secs / 2:
+        elif second:
             self.dev = max(self.dev, float(np.linalg.norm(p[:3] - self.home[:3])))
             self.roll = max(self.roll, abs(float(p[3])))
             self.pitch = max(self.pitch, abs(float(p[4])))
@@ -79,9 +84,10 @@ class Meter:
         if self.first_seen is not None:
             self.after += 1
             self.seen += bool(seen)
-        if est is not None:
+        if second and est is not None and off is not None:
             self.est_any = True
             self.est_margin = min(self.est_margin, self.radius - float(np.hypot(*np.asarray(est, float)[:2])))
+            self.off = max(self.off, float(np.hypot(*np.asarray(off, float)[:2])))
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
@@ -99,6 +105,7 @@ class Meter:
             "seen_frac": seen_frac,
             "lost_resets": self.lost_resets,
             "est_margin_mm": self.est_margin if self.est_any else -math.inf,
+            "off_mm": self.off if self.est_any else math.inf,
         }
 
 

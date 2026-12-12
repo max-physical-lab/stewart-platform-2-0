@@ -61,10 +61,9 @@ def from_real(live, scale: float) -> ModeContext:
     cam = Camera(rig) if applied is None else applied.camera(Camera(rig))
     ball = BALLS[ball_name]
     try:
-        default = ball_lag(ball_name)  # the build product's (host/machine/balllag.py): no simulated machine is stepped here
+        lag = ball_lag(ball_name)  # the drives' (the build product's; the camera's latency is already in the frames' stamps)
     except RuntimeError as e:
         raise ValueError(f"ball lag: {e}") from e  # Balance is refused with the reason (nothing started)
-    tau = default if applied is None else applied.lag(default)
     noise = None if applied is None else applied.kf_noise(cam)  # the camera step's measured noise, or None: the nominal filter
     kf = KF if noise is None else replace(KF, meas_mm=noise.meas_mm)
     return ModeContext(
@@ -76,7 +75,7 @@ def from_real(live, scale: float) -> ModeContext:
         pivot=pivot(plant),
         camera=cam,
         kf=kf,
-        lag=tau,
+        lag=lag,
         spec=spec,
         ik=s.host.ik,
         planner=model_for(rig),

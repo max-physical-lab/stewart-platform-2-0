@@ -75,10 +75,14 @@ class Balance:
             see(host.reads(t, self.base))
         return self.base + np.asarray(self.policy(t, self.est.state()), float)  # a translation: tilts add as they are
 
-    def sighting(self, t: float) -> tuple[bool, np.ndarray | None]:
-        """What a trial's meter samples (host/safety/trialmeter.py): (the ball seen now, its estimated position [x, y] mm on the plate or None)."""
+    def sighting(self, t: float) -> tuple[bool, np.ndarray | None, np.ndarray | None]:
+        """What a trial's meter samples (host/safety/trialmeter.py): (the ball seen now, its estimated position [x, y] mm on the plate
+        or None, that position's offset from where the policy rests the ball: its `goal`, else the centre)."""
         x = self.est.x
-        return (False, None) if x is None else (t - self.est.seen <= SEEN, x[:, 0].copy())
+        if x is None:
+            return False, None, None
+        goal = getattr(self.policy, "goal", None)
+        return t - self.est.seen <= SEEN, x[:, 0].copy(), x[:, 0] - (0.0 if goal is None else goal(t))
 
     def frame(self, f, host) -> None:
         """A frame (plant/sensor.py Frame): read, filtered, kept with its reading.

@@ -25,6 +25,7 @@ FIRST_SCALE = 0.25  # the dry-run ladder (docs/bringup.md §3): the first rung, 
 RUNG = 1.6  # each rung may be this many times the largest scale this server session has run to its end
 TOP = 1.0  # a graded stage is passed at this scale
 EST_MARGIN_MM = 20.0  # mm: S2's estimate stays this far inside the plate (and so a Balance target, host/served/realtarget.py)
+S2_BALL_MM = 20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
 SCHEMA = "sp2.ladder/1"
 
 
@@ -55,6 +56,7 @@ class Summary(TypedDict):
     seen_frac: float
     lost_resets: int
     est_margin_mm: float
+    off_mm: float
 
 
 class CheckEntry(TypedDict):
@@ -70,33 +72,37 @@ def _c(name: str, value: float | str | bool | None, limit: str, ok: object) -> C
     return Check(name, value, limit, bool(ok))
 
 
-S1_MIN_SECS = 10.0  # s: the shortest S1 trial that counts (its checks read the second half of a trial this long)
+S1_MIN_SECS = 10.0  # s: the shortest trial that counts (its checks read the second half of a trial this long)
 
 
-def _balance_checks(s: Summary) -> list[Check]:
-    """S1's trial: ended done, at least S1_MIN_SECS, the second half inside 1.0 mm and 0.3° of home, no overrun, no lost reading."""
-    tilt = max(s["roll_deg"], s["pitch_deg"])
+def _trial_checks(s: Summary) -> list[Check]:
+    """Every stage's: ended done, at least S1_MIN_SECS, no overrun, no lost reading."""
     return [
         _c("ended", s["ended"], "done", s["ended"] == "done"),
         _c("secs", s["secs"], f">= {S1_MIN_SECS:g} s", s["secs"] >= S1_MIN_SECS),
-        _c("xyz from home", s["dev_mm"], "<= 1.0 mm", s["dev_mm"] <= 1.0),
-        _c("roll, pitch", tilt, "<= 0.3 deg", tilt <= 0.3),
         _c("overrun", s["overrun"], "<= 0.5 %", s["overrun"] <= 0.005),
         _c("lost", s["lost"], "none", not s["lost"]),
     ]
 
 
 def s1_checks(s: Summary) -> list[Check]:
-    return _balance_checks(s)
+    """S1 (no camera, the plate holds home): the second half inside 1.0 mm and 0.3° of home."""
+    tilt = max(s["roll_deg"], s["pitch_deg"])
+    return _trial_checks(s) + [
+        _c("xyz from home", s["dev_mm"], "<= 1.0 mm", s["dev_mm"] <= 1.0),
+        _c("roll, pitch", tilt, "<= 0.3 deg", tilt <= 0.3),
+    ]
 
 
 def s2_checks(s: Summary) -> list[Check]:
-    """S1's, plus: the ball seen in >= 80 % of the samples after the first sighting, no LOST reset after it, and the estimate
-    at least EST_MARGIN_MM inside the plate."""
-    return _balance_checks(s) + [
+    """S2 (a ball): judged by the ball, not the plate, which stands off home by whatever tilt holds the ball (a base that is not
+    level, friction). Seen in >= 80 % of the samples after the first sighting, no LOST reset after it, and over the second half
+    the estimate at least EST_MARGIN_MM inside the plate and within S2_BALL_MM of where it should rest."""
+    return _trial_checks(s) + [
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
         _c("estimate inside the plate", s["est_margin_mm"], f">= {EST_MARGIN_MM:g} mm", s["est_margin_mm"] >= EST_MARGIN_MM),
+        _c("ball from target", s["off_mm"], f"<= {S2_BALL_MM:g} mm", s["off_mm"] <= S2_BALL_MM),
     ]
 
 

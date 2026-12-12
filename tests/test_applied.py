@@ -65,12 +65,12 @@ def test_coarse_level_is_not_applied_as_the_zero(tmp_path):
     assert ap.zero is not None and np.allclose(ap.zero, 0.02)
 
 
-def test_lag_and_kf_noise_come_from_their_steps(tmp_path, rig_json):
+def test_kf_noise_comes_from_the_camera_step(tmp_path, rig_json):
     cam0 = Camera(rig_json)
     bare = Applied.load(make(tmp_path, "servo"))
-    assert bare.lag(0.031) == 0.031 and bare.kf_noise(cam0) is None  # nothing fitted: the caller's own
+    assert bare.kf_noise(cam0) is None  # nothing fitted: the caller's own
     ap = Applied.load(make(tmp_path, "camera"))
-    assert ap.lag(0.031) == 0.023  # latency's tau_use
+    assert ap.tau == 0.023  # latency's tau_use
     kf = ap.kf_noise(cam0)
     dist = np.linalg.norm(cam0.eye - (cam0.center + np.array([0.0, 0.0, cam0.plate_top])))
     assert kf is not None and abs(kf.meas_mm - 0.4 * dist / cam0.f) < 1e-12
