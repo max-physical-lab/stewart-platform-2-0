@@ -51,6 +51,15 @@ def check_vc(s):
     return SimpleNamespace(live=live, slip=SlipGuard(live), stopping=lambda: False)
 
 
+def trusted_row(s) -> dict:
+    """A trusted still that reads every leg on the camera (zero error): what host/camera/visioncal.py gives the zero check, with the raw crank
+    read it carries (taken at another pose than the re-zero's own: a read the same as it would only agree with itself)."""
+    from host.calrun import calreads, zerocheck
+
+    pose = (zerocheck.pending(calreads.store(s).read()) or {}).get("pose_deg")
+    return {"e_deg": [0.0] * 6, "ok": True, "trusted": True, "read_deg": [x + 3.0 for x in pose] if pose is not None else [3.0] * 6}
+
+
 def verify_zeros(s) -> None:
     """The zeros check (host/calrun/zerocheck.py run) after a re-zero, on a trusted still that reads the emulator's zeros as true: the
     emulator's reads are the truth a rezero makes (the camera's error is 0 on the emulator). Enable is refused until this runs."""
@@ -58,7 +67,6 @@ def verify_zeros(s) -> None:
 
     from host.calrun import zerocheck
 
-    row = {"e_deg": [0.0] * 6, "ok": True, "trusted": True}
-    with mock.patch.object(zerocheck, "trusted_still", lambda vc, label: row):
+    with mock.patch.object(zerocheck, "trusted_still", lambda vc, label: trusted_row(s)):
         out = zerocheck.run(check_vc(s))
     assert out["ok"], out
