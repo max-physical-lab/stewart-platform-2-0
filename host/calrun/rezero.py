@@ -118,7 +118,7 @@ def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
     return "not_landed", None
 
 
-def _set_legs(legs, new: Calib, raw):
+def set_legs(legs, new: Calib, raw):
     """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. A write that leaves the zeros as they
     were and relabels no running leg keeps their verdict (zerocheck.same_zeros). Changed zeros, or a relabelled leg (the journal's `k_of` is not its
     `floor0`: ORIGIN gave it another whole turn than the board held, #715's rule, #728), are unverified until a still checks them (`zeros`: the rev this write will be, `legs`: whose safety that check has to prove (zerocheck.owed),
@@ -377,7 +377,7 @@ def _commit_zero(
     that came since the command was admitted voids a committed operation that is not yet published: `_revert_published` puts it back."""
     op.zeros_before = store.read().get("zeros")  # (the marker the file held: a revert puts it back, not a fresh "unverified")
     try:
-        doc = store.commit(op_id, ACTOR, _set_legs(legs, new, raw), f"rezero legs {legs}", origin=origin)
+        doc = store.commit(op_id, ACTOR, set_legs(legs, new, raw), f"rezero legs {legs}", origin=origin)
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
         state, landed = _landed(store, op_id)
         if state == "unknown":  # the file may hold the new frame: hold, never ORIGIN back or abort (the caller's handler)
@@ -430,7 +430,7 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
 def _restore_legs(legs: list[int], base: Calib, zeros_before: dict | None):
     """The store's apply of a revert: the legs back to `base`, and the file's zeros marker back to what it was before the commit (not a
     fresh unverified one: the re-zero made no check that a revert could have lost)."""
-    apply = _set_legs(legs, base, None)  # (a revert's marker is put back below: no truth pose of its own)
+    apply = set_legs(legs, base, None)  # (a revert's marker is put back below: no truth pose of its own)
 
     def restore(doc: dict) -> None:
         apply(doc)

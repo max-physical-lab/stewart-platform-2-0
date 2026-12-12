@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from host.calrun import rezero
+from host.link.calmodel import Calib
 from host.cal.camnoise import STILL
 
 
@@ -72,8 +73,8 @@ def test_a_machine_that_is_neither_off_nor_stopped_is_refused():
 def _write(op: dict | None, zeros: dict | None, new_zero: float) -> dict:
     """What the store's apply makes of a file whose leg 0 is written: `op` its journal entry, `zeros` the marker it holds, `new_zero` leg 0's zero."""
     doc = {"turns": [0] * 6, "zero": [0.25] * 6, "rev": 3, "zeros": zeros, "pending": op}
-    new = SimpleNamespace(turns=[2] + [0] * 5, zero=[new_zero] + [0.25] * 5)
-    rezero._set_legs([0], new, None)(doc)
+    new = Calib((1, 2, 3, 4, 5, 6), (1, 1, 1, 1, 1, 1), (2, 0, 0, 0, 0, 0), (new_zero,) + (0.25,) * 5)
+    rezero.set_legs([0], new, None)(doc)
     return doc
 
 

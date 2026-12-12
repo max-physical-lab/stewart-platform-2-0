@@ -12,7 +12,7 @@ from dataclasses import replace
 import numpy as np
 
 from host.calrun import zerocheck
-from host.calrun.rezero import TOLERANCE, _hold, _set_legs
+from host.calrun.rezero import TOLERANCE, _hold, set_legs
 from host.cal.calstore import CalStore, origin_of
 from host.link.calmodel import Calib
 from host.link.wire import QOK_ALL
@@ -72,7 +72,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
         if machine.adopt(new):
             read = machine.status().q + new.zero_error
             if np.all(np.abs(read - np.asarray(pend["want"], float))[legs] < TOLERANCE):
-                doc = store.commit(oid, RECONCILE, _set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro)
+                doc = store.commit(oid, RECONCILE, set_legs(legs, new, read - new.zero_error), "reconcile rezero", origin=ro)
                 out = replace(new, rev=doc["rev"])
                 machine.calib = out
                 machine.zeros_unverified, machine.zeros_accuracy = zerocheck.flags(doc.get("zeros"))
