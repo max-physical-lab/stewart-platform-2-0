@@ -97,9 +97,22 @@ class SlipWatch:
             return None
         cal = imucal.of(store(s).read())
         q0 = np.asarray(st.q, float) + s.calib.zero_error
-        f = imuturn.gravity(s.machine, cal)
+        gate = realesp.stream_gate(s.machine)  # (a recording that begins inside this read waits for it: host/served/recimu.py, #541)
+        if gate is not None and not gate.acquire(blocking=False):
+            self.last = {"at": time.time(), "skipped": "stream"}  # (a recording is turning the stream on right now)
+            return None
+        try:
+            if realesp.streaming(s.machine) is not False:  # (asked again under the gate: one began since `due`)
+                self.last = {"at": time.time(), "skipped": "stream"}
+                return None
+            qs = [q0]
+            f = imuturn.gravity(s.machine, cal, lambda: qs.append(np.asarray(s.machine.status().q, float) + s.calib.zero_error))
+        finally:
+            if gate is not None:
+                gate.release()
         q1 = np.asarray(s.machine.status().q, float) + s.calib.zero_error
-        if np.degrees(np.abs(q1 - q0)).max() > STILL_DEG:
+        qs.append(q1)
+        if np.degrees(np.abs(np.array(qs) - q0)).max() > STILL_DEG:  # (every look in the window, not only its ends: a move and back is seen)
             self.last = {"at": time.time(), "skipped": "moved"}
             return None
         obs = slipsolve.Obs.of(cal, q1, f)

@@ -16,6 +16,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import math
+import threading
 
 from host.link import wire
 from host.link.linkio import LinkBusy, LinkClosed, LinkError
@@ -125,6 +126,14 @@ def streaming(machine) -> bool | None:
     return clock.now() - heard.imu_at < STREAM_LIVE_S
 
 
+def stream_gate(machine) -> threading.Lock | None:
+    """The lock that makes the ESP's IMU stream one owner's at its changeovers (#541): the slip sentinel's 1 s gravity read (stream on, then off)
+    and a recording's start of the stream both hold it, so a recording that begins inside a sentinel read neither mistakes the sentinel's stream
+    for one that was on nor has it turned off under it. None: no ESP link (the in-process simulator)."""
+    heard = getattr(getattr(machine, "link", None), "on_aux", None)
+    return getattr(heard, "gate", None)
+
+
 def recent(link: LinkCore, n: int) -> list[dict]:
     """The last `n` lines the ESP sent (any time), oldest first: {age, seq, text}, `age` s before now."""
     now = link.clock.now()
@@ -150,6 +159,7 @@ class Heard:
         self.cfg: str | None = None  # the last `imu cfg` answer heard (`ok imu accel=… gyro=… dlpf=…`): the ranges the imu lines are in
         self.tap: Callable[[float, Any], None] | None = None  # a recording's AUX tap while one runs (host/served/realrecord.py _aux)
         self.imu_at = -math.inf  # link s of the last `imu` sample heard: a stream is running while these come (host/served/recimu.py)
+        self.gate = threading.Lock()  # the stream's changeover: held while a sampler (the slip sentinel) or a recording's start turns it on or off (#541)
         meter.reset("esp", self.REBASE)
 
     def __call__(self, now: float, m, lost: int) -> None:

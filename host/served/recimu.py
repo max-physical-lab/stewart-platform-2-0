@@ -19,13 +19,29 @@ ANSWER_S = 0.5  # s an answer is listened for (realesp.send's wait)
 class ImuStream:
     """One recording's hold on the ESP's stream: started on a thread at construction when it was off, stopped on a thread at `stop`."""
 
-    def __init__(self, link, was_on: bool):
+    def __init__(self, link, was_on: bool, gate: threading.Lock | None = None, held: bool = False):
+        """`gate`: the stream's changeover lock (realesp.stream_gate, #541); `held`: this recording took it at construction (a sampler holding it
+        means the stream `was_on` is the sampler's: not on, and the start waits on its own thread for the gate)."""
         self.link = link
         self.report: dict = {"was": "on" if was_on else "off", "started": False}  # (refused, answer, stopped: set as the sends answer)
-        self._start = None if was_on else threading.Thread(target=self._ask, args=(f"imu {IMU_HZ}", "start"), name="imu-start", daemon=True)
+        self._gate, self._held = gate, held
+        self._start = None if was_on else threading.Thread(target=self._begin, name="imu-start", daemon=True)
         self._end: threading.Thread | None = None
         if self._start is not None:
             self._start.start()
+        elif held and gate is not None:
+            gate.release()  # (a stream that was on is not ours to change: nothing to guard)
+
+    def _begin(self) -> None:
+        """The start on its own thread, under the gate: a sentinel's read in progress ends first (its `imu 0` cannot land after our start)."""
+        gate = self._gate
+        if gate is not None and not self._held:
+            gate.acquire()  # (a sentinel read lasts at most WINDOWS s: this thread waits, the tick does not)
+        try:
+            self._ask(f"imu {IMU_HZ}", "start")
+        finally:
+            if gate is not None:
+                gate.release()
 
     def _ask(self, text: str, what: str) -> None:
         """One send to the ESP and its answer into the report (the link's log keeps the words too: realesp.send logs them)."""
@@ -65,4 +81,8 @@ def begin(machine) -> ImuStream | None:
     """The stream hold for a recording on `machine`: None when the machine has no ESP link (the in-process simulator). Its `was` is read
     from the samples heard just now: a stream running is left as it is."""
     on = realesp.streaming(machine)
-    return None if on is None else ImuStream(machine.link, was_on=on)
+    if on is None:
+        return None
+    gate = realesp.stream_gate(machine)
+    held = gate is not None and gate.acquire(blocking=False)  # (never blocks the tick: a sampler holding it is waited for on the start's thread)
+    return ImuStream(machine.link, was_on=on and held, gate=gate, held=held)

@@ -77,10 +77,11 @@ class Rest:
     last: float
 
 
-def rest(machine, cal: imucal.Cal | None = None) -> Rest:
+def rest(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | None = None) -> Rest:
     """The plate IMU's mean specific force and mean rate at rest (reads of SECS link s until MIN_SAMPLES, WINDOWS at most; the stream stopped
     after), gravity's bias and gain removed by `cal`. A read can come back short: the listen ends at 50 ms of quiet (host/machine/realesp.py
-    QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal."""
+    QUIET), and lines can be lost on the link (`lost`); which one cut REAL's probe read to 45 is in the refusal. `between`: called after each read
+    (the slip sentinel looks at the reads there: a move and back inside the window is seen, #541)."""
     machine.esp(CFG)
     texts: list[str] = []
     reads: list[tuple[int, int]] = []  # (IMU samples, lines the link lost) per read
@@ -89,6 +90,8 @@ def rest(machine, cal: imucal.Cal | None = None) -> Rest:
             got = machine.esp(f"imu {STREAM_HZ}", wait=SECS)
             texts += [ln["text"] for ln in got["lines"]]
             reads.append((sum(IM.parse(ln["text"], IM.Range(1, 1, 3)) is not None for ln in got["lines"]), int(got.get("lost", 0))))
+            if between is not None:
+                between()
             if sum(n for n, _ in reads) >= MIN_SAMPLES:
                 break
     finally:
@@ -96,9 +99,9 @@ def rest(machine, cal: imucal.Cal | None = None) -> Rest:
     return mean_rest(texts, cal, reads)
 
 
-def gravity(machine, cal: imucal.Cal | None = None) -> np.ndarray:
+def gravity(machine, cal: imucal.Cal | None = None, between: Callable[[], None] | None = None) -> np.ndarray:
     """The plate IMU's mean specific force at rest, a unit vector in the sensor's frame (`rest`'s)."""
-    return rest(machine, cal).f
+    return rest(machine, cal, between).f
 
 
 def mean_rest(texts: list[str], cal: imucal.Cal | None = None, reads: list[tuple[int, int]] | None = None) -> Rest:

@@ -25,7 +25,7 @@ def watcher(monkeypatch, tmp_path, rig, q, g, mode="idle", fault="", streaming=F
     live = SimpleNamespace(session=SimpleNamespace(mode=mode, machine=machine, calib=SimpleNamespace(zero_error=np.zeros(6)), host=SimpleNamespace(ik=ik)))
     monkeypatch.setattr(slipwatch, "store", lambda s: SimpleNamespace(read=lambda: {}))
     monkeypatch.setattr(slipwatch.imucal, "of", lambda doc: cal)
-    monkeypatch.setattr(slipwatch.imuturn, "gravity", lambda m, c: g(status) if callable(g) else g)
+    monkeypatch.setattr(slipwatch.imuturn, "gravity", lambda m, c, between=None: (between and between(), g(status) if callable(g) else g)[1])
     monkeypatch.setattr(slipwatch.realesp, "streaming", lambda m: streaming)
     w = slipwatch.SlipWatch(live, tmp_path)
     w.set(True)
@@ -87,3 +87,36 @@ def test_the_verb_arms_and_disarms(monkeypatch, tmp_path, rig):
     assert slipwatch.verb(live, {"on": False})["on"] is False and slipwatch.verb(live, {"on": True})["on"] is True
     with pytest.raises(ValueError, match="no ESP IMU watcher"):
         slipwatch.verb(SimpleNamespace(slip=None), {"on": True})
+
+
+def test_a_hold_is_skipped_when_a_recording_is_turning_the_stream_on(monkeypatch, tmp_path, rig):
+    """#541: the sentinel and a recording's start share the stream's gate; one holding it makes the other wait or skip, never turn the stream off under it."""
+    import threading
+
+    q = np.zeros(6)
+    w = watcher(monkeypatch, tmp_path, rig, q, sensor_g(rig, q))
+    gate = threading.Lock()
+    monkeypatch.setattr(slipwatch.realesp, "stream_gate", lambda m: gate)
+    gate.acquire()  # (a recording's start in progress)
+    assert w.sample() is None and w.last is not None and w.last["skipped"] == "stream"
+    gate.release()
+    assert w.sample() is not None and gate.acquire(blocking=False)  # (taken for the read, given back after)
+
+
+def test_a_plate_that_moves_and_comes_back_inside_the_window_is_not_judged(monkeypatch, tmp_path, rig):
+    """#541: the window's two ends agree, a look between does not: the plate moved."""
+    q = np.zeros(6)
+    looks = iter([q + np.radians(1.0), q])
+    w = watcher(monkeypatch, tmp_path, rig, q, lambda st: sensor_g(rig, q))
+    status = w.live.session.machine.status()
+    base = slipwatch.imuturn.gravity
+
+    def gravity(m, c, between=None):
+        status.q = next(looks)  # (the look between reads: away; the end: back)
+        if between:
+            between()
+        status.q = q
+        return base(m, c)
+
+    monkeypatch.setattr(slipwatch.imuturn, "gravity", gravity)
+    assert w.sample() is None and w.last is not None and w.last["skipped"] == "moved"
