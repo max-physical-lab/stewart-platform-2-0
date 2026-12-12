@@ -167,8 +167,7 @@ def test_s1_keeps_a_ten_second_trial_as_evidence_and_refuses_a_nine_point_five(t
             "lost": False,
             "seen_frac": 1.0,
             "lost_resets": 0,
-            "est_margin_mm": 5.0,
-            "off_mm": 5.0,
+            "held_s": 5.0,
         }
 
     snap = modegate.Snapshot(

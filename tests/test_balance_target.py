@@ -1,5 +1,5 @@
 """`target` (host/served/realtarget.py): the running Balance rests the ball where it is told, within the reach S2 allows; beyond it the
-approach takes the estimate past S2's margin (the reach is a rule that binds, not a cap of its own)."""
+approach takes the estimate past the edge margin (the reach is a rule that binds, not a cap of its own)."""
 
 import threading
 from types import SimpleNamespace
@@ -10,7 +10,6 @@ import pytest
 from control.balancer import Balancer, ControlSpec
 from evals.scenarios import TRANSITIONS, run
 from host.contract import verbs
-from host.safety.ladder import EST_MARGIN_MM
 from host.served import realcmd, realtarget
 from host.served.realmodes import plate_radius_mm
 from plant.plant import Plant
@@ -28,8 +27,8 @@ def _live(plant, mode: str, policy):
     return SimpleNamespace(session=s)
 
 
-def test_the_reach_is_the_plate_less_s2s_margin_and_the_approach(plant):
-    assert realtarget.reach_mm(plant) == pytest.approx(plate_radius_mm(plant) - EST_MARGIN_MM - realtarget.APPROACH_MM)
+def test_the_reach_is_the_plate_less_the_edge_margin_and_the_approach(plant):
+    assert realtarget.reach_mm(plant) == pytest.approx(plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM - realtarget.APPROACH_MM)
     assert realtarget.reach_mm(plant) == pytest.approx(105.0)
 
 
@@ -57,15 +56,15 @@ def _approach(case: dict) -> tuple[dict, float]:
     return m, float(np.nanmax(np.hypot(*log["est_pos"][after].T)))
 
 
-def test_a_target_at_the_reach_settles_inside_s2s_margin(plant):
+def test_a_target_at_the_reach_settles_inside_the_edge_margin(plant):
     assert np.hypot(*TRANSITIONS["reach"]["to"]) <= realtarget.reach_mm(plant)  # the verb would take it
     m, est = _approach(TRANSITIONS["reach"])
     assert m["settle"] is not None and not m["lost"] and m["crank_a_over"] == 0, m
-    assert est <= plate_radius_mm(plant) - EST_MARGIN_MM, est
+    assert est <= plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, est
 
 
 def test_beyond_the_reach_the_approach_breaks_s2(plant):
-    """The test above can fail: 20 mm past the reach (125 mm), the same approach takes the estimate past S2's margin."""
+    """The test above can fail: 20 mm past the reach (125 mm), the same approach takes the estimate past the edge margin."""
     u = np.array(TRANSITIONS["reach"]["to"]) / np.hypot(*TRANSITIONS["reach"]["to"])
     m, est = _approach({**TRANSITIONS["reach"], "to": list(u * 125.0)})
-    assert est > plate_radius_mm(plant) - EST_MARGIN_MM, (m, est)
+    assert est > plate_radius_mm(plant) - realtarget.EDGE_MARGIN_MM, (m, est)

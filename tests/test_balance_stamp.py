@@ -44,5 +44,4 @@ def test_a_frame_exposed_after_the_ticks_time_leaves_the_filter_ahead_of_it(rig_
         bal.frame(Frame(t, t, cam.project(p, R), np.zeros(2), d_px=cam.diameter(p, R, r)), host)
     q = bal.pose(0.010, host)
     assert bal.est.t == 0.012 and np.all(np.isfinite(q))
-    seen, at, _ = bal.sighting(0.010)
-    assert seen and at is not None
+    assert bal.sighting(0.010) is not None

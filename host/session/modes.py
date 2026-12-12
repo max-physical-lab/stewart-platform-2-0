@@ -53,6 +53,7 @@ class Balance:
         self.expected = np.zeros(6)  # pose the host expects (lagged setpoint)
         self.last = None
         self.frames = []  # every frame that reached the host, with its reading (if log)
+        self.ball: tuple[float, np.ndarray] | None = None  # the last sighting the gate took: (exposure s, [x, y] mm on the plate)
         self.seen = None  # the last of them
 
     def pose(self, t: float, host) -> np.ndarray:
@@ -82,15 +83,14 @@ class Balance:
         its time (the camera reads on its own thread): the filter is then past t already and stays there."""
         self.est.predict(max(t, self.est.t), ball_accel(self.expected, self.k))
 
-    def sighting(self, t: float) -> tuple[bool, np.ndarray | None, np.ndarray | None]:
-        """What a trial's meter samples (host/safety/trialmeter.py): (the ball seen now, its estimated position [x, y] mm on the plate
-        or None, that position's offset from where the policy rests the ball: its `goal`, else the centre)."""
-        x = self.est.x
-        if x is None:
-            return False, None, None
+    def sighting(self, t: float) -> np.ndarray | None:
+        """What a trial's meter samples (host/safety/trialmeter.py): the ball's offset (mm, [x, y] on the plate) from where the policy
+        rests it (its `goal`, else the centre), as a frame of the last SEEN s saw it: measured, never the estimate, which runs off the
+        plate while a hand hides the ball (#603). None: no such frame."""
+        if self.ball is None or t - self.ball[0] > SEEN:
+            return None
         pol = self.policy
-        goal = pol.goal(t) if isinstance(pol, Goals) else 0.0
-        return t - self.est.seen <= SEEN, x[:, 0].copy(), x[:, 0] - goal
+        return self.ball[1] - (pol.goal(t) if isinstance(pol, Goals) else 0.0)
 
     def frame(self, f, host) -> None:
         """A frame (plant/sensor.py Frame): read, filtered, kept with its reading.
@@ -109,6 +109,7 @@ class Balance:
             if seen == "new":
                 self.est.restart()
             if seen in ("track", "new"):
+                self.ball = (f.t, np.asarray(xy, float))
                 f = replace(f, xy=xy)
                 self.est.correct(f.t, f.xy)
         self.seen = f

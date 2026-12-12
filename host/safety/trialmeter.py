@@ -16,7 +16,7 @@ from numpy.typing import ArrayLike
 
 from host.cal.calfile import Check
 
-from .ladder import STAGES, CheckEntry, Evidence, Summary
+from .ladder import S2_BALL_MM, STAGES, CheckEntry, Evidence, Summary
 
 TRIAL_MAX_S = 120.0
 
@@ -44,10 +44,10 @@ class Trial:
 
 
 class Meter:
-    """Accumulates one trial's samples. `home` (mm, deg) and `radius_mm` (the plate's) are what the checks measure against."""
+    """Accumulates one trial's samples. `home` (mm, deg) is what the pose checks measure against."""
 
-    def __init__(self, trial: Trial, home: ArrayLike, radius_mm: float):
-        self.trial, self.home, self.radius = trial, np.asarray(home, float), radius_mm
+    def __init__(self, trial: Trial, home: ArrayLike):
+        self.trial, self.home = trial, np.asarray(home, float)
         self.n = 0
         self.dev = 0.0  # max |xyz − home| (mm) over the second half
         self.roll = self.pitch = 0.0  # max |roll|, |pitch| (deg) over the second half
@@ -57,15 +57,12 @@ class Meter:
         self.seen = 0  # samples with the ball seen, after the first sighting
         self.after = 0  # samples after the first sighting
         self.lost_resets = 0
-        self.est_margin = math.inf  # min (radius − |estimate|) (mm) over the second half
-        self.off = 0.0  # max distance (mm) of the estimate from where the ball should rest, over the second half
-        self.est_any = False  # an estimate in the second half: without one neither is measured
+        self.held = 0.0  # s: the longest stretch of the second half with the ball seen within S2_BALL_MM of where it should rest
+        self._since: float | None = None  # link s that stretch began (None: the last sample was not in one)
 
-    def sample(
-        self, t: float, pose: ArrayLike, *, lost: bool = False, seen: bool | None = None, est: ArrayLike | None = None, off: ArrayLike | None = None
-    ) -> None:
-        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `est`: the ball estimate (mm, plate frame);
-        `off`: its offset from where the ball should rest (mm)."""
+    def sample(self, t: float, pose: ArrayLike, *, lost: bool = False, off: ArrayLike | None = None) -> None:
+        """One watchdog sample at link time t: `pose` (x, y, z mm; roll, pitch, yaw deg). `off`: the seen ball's offset (mm, [x, y]
+        on the plate) from where it should rest (None: not seen now)."""
         p = np.asarray(pose, float)
         second = t >= self.trial.t0 + self.trial.secs / 2
         self.n += 1
@@ -79,15 +76,16 @@ class Meter:
             self.lost = True
             if self.first_seen is not None:
                 self.lost_resets += 1
-        if seen:
+        if off is not None:
             self.first_seen = self.first_seen if self.first_seen is not None else t
         if self.first_seen is not None:
             self.after += 1
-            self.seen += bool(seen)
-        if second and est is not None and off is not None:
-            self.est_any = True
-            self.est_margin = min(self.est_margin, self.radius - float(np.hypot(*np.asarray(est, float)[:2])))
-            self.off = max(self.off, float(np.hypot(*np.asarray(off, float)[:2])))
+            self.seen += off is not None
+        if second and off is not None and float(np.hypot(*np.asarray(off, float)[:2])) <= S2_BALL_MM:
+            self._since = t if self._since is None else self._since
+            self.held = max(self.held, t - self._since)
+        else:
+            self._since = None
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the stage's checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
@@ -104,8 +102,7 @@ class Meter:
             "lost": self.lost,
             "seen_frac": seen_frac,
             "lost_resets": self.lost_resets,
-            "est_margin_mm": self.est_margin if self.est_any else -math.inf,
-            "off_mm": self.off if self.est_any else math.inf,
+            "held_s": round(self.held, 3),
         }
 
 

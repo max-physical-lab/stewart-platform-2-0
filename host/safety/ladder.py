@@ -25,8 +25,8 @@ from host.contract.modereg import MODES
 
 FIRST_SCALE = 0.25  # the scale of a stage that is not graded (docs/bringup.md §3)
 TOP = 1.0  # a graded stage is passed at this scale
-EST_MARGIN_MM = 20.0  # mm: S2's estimate stays this far inside the plate (and so a Balance target, host/served/realtarget.py)
 S2_BALL_MM = 20.0  # mm: S2's ball stays this near where it should rest (chosen: under one ball radius; not yet confirmed)
+S2_HOLD_S = 3.0  # s it stays there on end (REAL 2026-12-12: runs pushed by hand held 4.5 and 6.0 s between pushes, a stuck ball 0 s)
 SCHEMA = "sp2.ladder/1"
 
 
@@ -51,8 +51,7 @@ class Summary(TypedDict):
     lost: bool
     seen_frac: float
     lost_resets: int
-    est_margin_mm: float
-    off_mm: float
+    held_s: float
 
 
 class CheckEntry(TypedDict):
@@ -91,14 +90,14 @@ def s1_checks(s: Summary) -> list[Check]:
 
 
 def s2_checks(s: Summary) -> list[Check]:
-    """S2 (a ball): judged by the ball, not the plate, which stands off home by whatever tilt holds the ball (a base that is not
-    level, friction). Seen in >= 80 % of the samples after the first sighting, no LOST reset after it, and over the second half
-    the estimate at least EST_MARGIN_MM inside the plate and within S2_BALL_MM of where it should rest."""
+    """S2 (a ball): judged by where the ball was seen, not by the plate, which stands off home by whatever tilt holds the ball (a
+    base that is not level, friction), nor by the estimate, which runs off the plate while a hand hides the ball (#603). Seen in
+    >= 80 % of the samples after the first sighting, no LOST reset after it, and in the second half held within S2_BALL_MM of where
+    it should rest for S2_HOLD_S on end: a hand's push breaks the stretch, not the verdict; a ball not held never makes one."""
     return _trial_checks(s) + [
         _c("seen after first sight", s["seen_frac"], ">= 0.80", s["seen_frac"] >= 0.8),
         _c("LOST resets after sight", s["lost_resets"], "0", s["lost_resets"] == 0),
-        _c("estimate inside the plate", s["est_margin_mm"], f">= {EST_MARGIN_MM:g} mm", s["est_margin_mm"] >= EST_MARGIN_MM),
-        _c("ball from target", s["off_mm"], f"<= {S2_BALL_MM:g} mm", s["off_mm"] <= S2_BALL_MM),
+        _c("ball held at its target", s["held_s"], f">= {S2_HOLD_S:g} s within {S2_BALL_MM:g} mm", s["held_s"] >= S2_HOLD_S),
     ]
 
 

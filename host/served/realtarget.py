@@ -1,27 +1,26 @@
 """`target`: where a running Balance rests the ball (control/balancer.py Balancer.set_target), on the real machine and the emulator alike.
 
-The reach is the trial's own rule, not a cap of its own: S2 passes only with the estimate EST_MARGIN_MM inside the plate over the
-whole trial (host/safety/ladder.py), the approach included, and the law's approach overshoots the target by up to APPROACH_MM, so a
-target at most plate radius − EST_MARGIN_MM − APPROACH_MM from the centre (105 mm on the 140 mm plate). The approach is the law's
-(control/balancer.py)."""
+The reach keeps the ball off the rail on its way: the law's approach (control/balancer.py) overshoots the target by up to
+APPROACH_MM and the ball stays EDGE_MARGIN_MM inside the plate, so a target at most plate radius − EDGE_MARGIN_MM − APPROACH_MM from
+the centre (105 mm on the 140 mm plate)."""
 
 from __future__ import annotations
 
 import math
 
-from host.safety.ladder import EST_MARGIN_MM
 from host.base.policyhooks import Policed, Targets
 
 from .realmodes import plate_radius_mm
 
+EDGE_MARGIN_MM = 20.0  # mm the ball stays inside the plate over an approach (under one ball radius; chosen)
 # mm: the approach's overshoot past a new target (measured at the 105 mm reach, seed 1, from the centre and from across the plate in
-# four directions: golf worst 13.5 mm (the estimate out to 118.7 of S2's 120), ping-pong 10.5; tests/test_balance_target.py holds it)
+# four directions: golf worst 13.5 mm (the estimate out to 118.7 of the 120 the margin leaves), ping-pong 10.5; tests/test_balance_target.py holds it)
 APPROACH_MM = 15.0
 
 
 def reach_mm(plant) -> float:
     """The largest distance (mm) from the plate's centre a target may lie."""
-    return plate_radius_mm(plant) - EST_MARGIN_MM - APPROACH_MM
+    return plate_radius_mm(plant) - EDGE_MARGIN_MM - APPROACH_MM
 
 
 def target(live, page, msg: dict) -> None:
@@ -36,7 +35,7 @@ def target(live, page, msg: dict) -> None:
     if r > reach:
         raise ValueError(
             f"target: ({x:g}, {y:g}) is {r:.1f} mm out; the reach is {reach:.1f} mm "
-            f"(plate {plate_radius_mm(plant):g} − S2 margin {EST_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
+            f"(plate {plate_radius_mm(plant):g} − edge margin {EDGE_MARGIN_MM:g} − approach overshoot {APPROACH_MM:g})"
         )
     with s.runner.lock:
         mode = s.host.mode

@@ -249,7 +249,7 @@ def install_trial(live, page, p, rec, sig: str, epoch: int | None = None) -> Non
         # every fallible step before the thaw: a start that fails leaves the freeze as it was (round 7 P2, round 9 M3); the thaw is the last
         tr = Trial(req.mode, p.stage, p.tier, p.scale, h.t, req.secs, req.record)
         plant = s.ready()[0]
-        meter = Meter(tr, plant.home, plate_radius_mm(plant))
+        meter = Meter(tr, plant.home)
         if rec is not None:
             rec.attach(h, s.machine, s.runner, log=s.log, camera=realrecord.camera_of(live))
         try:  # (until live.recording holds it, nothing else would detach it: a step that fails here undoes the attach)

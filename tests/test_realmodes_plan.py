@@ -83,7 +83,7 @@ def test_finish_keeps_a_done_trial_and_no_other(tmp_path):
     import numpy as np
 
     tr = Trial("balance", "S1", "bring-up", 0.25, 0.0, 12.0, None)
-    m = Meter(tr, np.zeros(6), 100.0)
+    m = Meter(tr, np.zeros(6))
     for i in range(120):
         m.sample(i * 0.1, (0.1, 0, 0, 0, 0, 0))
     store = tmp_path / "ladder.emu.json"

@@ -264,7 +264,7 @@ sh tools/lane.sh 12 uv run python -m evals.montecarlo -n 1000 -j 12 --latency 60
 
 成功 999 → 999（同一個失敗，原有）；超過 A_PLAN 的試驗 0。量測在 9affe6ef（rebase 前；之後到 main 只差 dw ≤ 0 的守衛與文字，MC 裡不會走到）。
 
-**目標點（`target X Y`，`host/served/realtarget.py`）。** 執行中的 Balance 可把球停在任一點，從下一個 tick 起（`Balancer.set_target`，積分保留）。可達半徑是規則推出來的，不是另設的上限：S2 要求整個試驗中估測位置離板緣 ≥ 20 mm（`host/safety/ladder.py` `EST_MARGIN_MM`），而逼近會越過目標最多 15 mm（`APPROACH_MM`：105 mm 目標、8 個起點 × 2 種球實測，高爾夫最壞 13.5、乒乓 10.5），所以 140 − 20 − 15 = 105 mm；超出、不是點或 Balance 沒在跑都拒絕。emu 的擾動沉降帶跟著目前目標。`tests/test_balance_target.py`：105 mm 會沉降且估測 ≤ 120 mm；125 mm 的同一次逼近會越過 120（反例）。軌跡跟隨（隨時間變的目標＋前饋）尚未實作：#460。
+**目標點（`target X Y`，`host/served/realtarget.py`）。** 執行中的 Balance 可把球停在任一點，從下一個 tick 起（`Balancer.set_target`，積分保留）。可達半徑讓逼近全程離板緣 ≥ 20 mm（`host/served/realtarget.py` `EDGE_MARGIN_MM`）：逼近會越過目標最多 15 mm（`APPROACH_MM`：105 mm 目標、8 個起點 × 2 種球實測，高爾夫最壞 13.5、乒乓 10.5），所以 140 − 20 − 15 = 105 mm；超出、不是點或 Balance 沒在跑都拒絕。emu 的擾動沉降帶跟著目前目標。`tests/test_balance_target.py`：105 mm 會沉降且估測 ≤ 120 mm；125 mm 的同一次逼近會越過 120（反例）。軌跡跟隨（隨時間變的目標＋前饋）尚未實作：#460。
 
 ## 已知缺口
 
