@@ -160,7 +160,7 @@ def roll(ball: str, tilt_deg: float = 5.0, duration: float = 0.3) -> dict:
     b = BALLS[ball]
     p, host, run = _streamed(ball)
     host.mode = Hold([0, 0, 0, tilt_deg, 0, 0])
-    run.advance(0.6)
+    run.advance(p.t + 0.6)  # (from the booted machine's time, not from 0)
     p.place_ball((0, 0))
     t0, ts, ss = p.t, [], []
     while p.t < t0 + duration:

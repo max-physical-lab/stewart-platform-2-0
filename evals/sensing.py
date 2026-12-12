@@ -37,11 +37,13 @@ def wobble(amp_deg: float = 1.5):
 
 def check(ball: str = "golf", belief: str = "lagged", duration: float = 1.5, seed: int = 1, camera: CameraSpec | None = None) -> dict:
     p = Plant(ball)
-    p.place_ball((20, -10))
     camera = CameraSpec() if camera is None else camera
-    log = Trial(p, wobble(), camera=camera, seed=seed, belief=belief).run(duration)
-    keep = log["t"] > SETTLE
-    frames = [f for f in log["frames"] if f.t > SETTLE]
+    trial = Trial(p, wobble(), camera=camera, seed=seed, belief=belief)
+    t0 = p.t  # the run's start: the machine's boot has taken plant time
+    p.place_ball((20, -10))
+    log = trial.run(duration)
+    keep = log["t"] > t0 + SETTLE
+    frames = [f for f in log["frames"] if f.t > t0 + SETTLE]
     seen = [f for f in frames if f.xy is not None]
     meas = np.array([f.xy - f.truth for f in seen])
     est = (log["est_pos"] - log["pos"])[keep]

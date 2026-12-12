@@ -75,7 +75,8 @@ class Sensor:
         t = self.plant.t
         if t >= self.next - 1e-12:
             self.queue.append(self._expose(t))
-            self.next += 1 / self.spec.fps
+            # one exposure a period: those of a stretch nobody stepped the camera through (a boot) are not made up, the phase is kept
+            self.next += (1 + max(0, int((t - self.next) * self.spec.fps))) / self.spec.fps
         out = []
         while self.queue and self.queue[0].ready <= t + 1e-12:
             f = self.queue.popleft()
