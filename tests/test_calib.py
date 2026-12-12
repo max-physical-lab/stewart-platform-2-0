@@ -162,6 +162,9 @@ def test_the_server_passes_log_and_scale_through_to_the_real_session(capsys):
     assert machsel.server_cli(["--stage-max", "S2"])[3] == Opening(stage_max="S2")
     with pytest.raises(SystemExit):
         machsel.server_cli(["--stage-max", "S9"])  # (a stage the ladder does not have)
+    assert machsel.server_cli(["--powered"])[3] == Opening(powered=True)  # (the emulator's supply on from its launch: the browser checks start so)
+    with pytest.raises(SystemExit):
+        machsel.server_cli(["--machine", "real:/dev/x", "--powered"])  # (a real supply is switched by `power motor on`)
     assert machsel.server_cli(["--machine", "real:/dev/x", "--ball", "tennis"])[3].ball == "tennis"  # (a real ball is what lies on the plate)
 
 

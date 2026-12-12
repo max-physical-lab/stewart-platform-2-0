@@ -35,7 +35,7 @@ catch (e) {
 }
 
 // 2. the SIM host: the emulator, on the port the dev uses for it (tools/run.sh runs this same command on felix)
-const host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+const host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu', '--powered'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
 let hostErr = '';
 host.stderr.on('data', (d) => { hostErr += d; });
 let hostDied = false;
@@ -111,7 +111,14 @@ try {
   powerFrom = await step.jsonValue();
   if (powerFrom === 'enable') {
     await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
-    await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });
+    await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 }).catch(async () => {
+      const why = await page.evaluate(() => {
+        const of = (q) => { const e = document.querySelector(q); return e ? `aria-disabled=${e.getAttribute('aria-disabled')} "${e.title}"` : 'absent'; };
+        const said = [...document.querySelectorAll('[role="status"], [role="alert"]')].map((e) => e.textContent.trim()).filter(Boolean).join(' | ');
+        return `Script ${of('[data-mode="script"]')}, Enable ${of('button[data-verb="power.enable"]')}; the page says: ${said.slice(0, 600)}`;
+      });
+      throw new Error(`Script stayed locked 90 s after Enable (${why})`);
+    });
   }
   await page.locator('[data-mode="script"]').click({ timeout: 10000 });
   const run = page.locator('button[data-widget="script.run"]');

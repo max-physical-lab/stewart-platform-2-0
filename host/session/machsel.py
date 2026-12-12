@@ -116,11 +116,12 @@ def add_real_arguments(ap) -> None:
     ap.add_argument("--log", default=None, help="event log (JSON lines; the raw wire bytes go beside it as <log>.raw.<n>)")
     ap.add_argument("--ball", default="golf", choices=sorted(BALLS), help="Balance's ball: the emulator's, or the one laid on the real plate")
     ap.add_argument("--booted", action="store_true", help="the emulator on at pose 0, not cold on its stops (emu only)")
+    ap.add_argument("--powered", action="store_true", help="the emulator's motor supply on from its launch, the drives cold (emu only; default: off, #511)")
 
 
 def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
-    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--camera C] [--stage-max S] ->
-    (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --booted is the
+    """host/server.py's command line: [port] [addr] [--machine SPEC] [--scale S] [--log PATH] [--ball B] [--booted] [--powered] [--camera C] [--stage-max S] ->
+    (port, addr, spec, how its session is opened: host/rules/opening.py); SystemExit with usage on a bad one. --booted and --powered are the
     emulator's. --camera: the machine's (host/served/realsensor.py: none | emu | emu-marks | usb:<i> | video:<f>, default none).
     --stage-max: the furthest ladder stage (host/safety/ladder.py STAGES) this deploy opens, default none (host/session/modegate.py refuses every stage mode)."""
     ap = argparse.ArgumentParser(prog="python -m host.server", description="The pages' server (and, with --machine, the real link)")
@@ -137,9 +138,9 @@ def server_cli(argv) -> tuple[int, str, MachineSpec, Opening]:
         spec = parse(args.machine)
     except ValueError as e:
         ap.error(str(e))
-    if spec.kind == "real" and args.booted:
-        ap.error("--booted is the emulator's (--machine emu)")
-    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max)
+    if spec.kind == "real" and (args.booted or args.powered):
+        ap.error("--booted and --powered are the emulator's (--machine emu)")
+    return args.port, args.addr, spec, Opening(args.scale, args.log, args.ball, args.booted, args.camera or "none", args.stage_max, args.powered)
 
 
 def server_args(argv) -> tuple[int, str, MachineSpec]:

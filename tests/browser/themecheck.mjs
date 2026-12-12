@@ -29,7 +29,7 @@ catch (e) {
 }
 let host = null, hostDied = false, hostErr = '';
 if (!process.env.THEMECHECK_BASE) {
-  host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+  host = spawn('uv', ['run', 'python', '-m', 'host.server', String(PORT), '127.0.0.1', '--machine', 'emu', '--powered'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   host.stderr.on('data', (d) => { hostErr += d; });
   host.on('exit', () => { hostDied = true; });
 }
