@@ -126,11 +126,11 @@ def _enable_no(v: View, platform: bool) -> Verdict | None:
 
 
 def _unreachable_no(action: str, v: View) -> Verdict | None:
-    """The refusals no state of the machine lifts: a dead host (Enable), a link that is down (nothing but a Stop can be written, and the
-    state the rules would judge is the last one heard)."""
+    """The refusals no state of the machine lifts: a dead host (Enable), a link that is down (the state the rules would judge is the last one
+    heard). A release is not guarded by the host (user, 12-01): the machine refuses it itself while the link is down."""
     if action == "enable" and v.host_dead:
         return _no("host_dead", f"enable: the host's tick died ({v.host_dead}): restart the server")
-    if v.link is not None:
+    if v.link is not None and action != "release":
         return _no("link_down", f"{action}: the link is down ({v.link}): the host reconnects by itself")
     return None
 
@@ -188,8 +188,8 @@ def next_steps(v: View, c: Ctx) -> list[str]:
 
 
 def _only_step(v: View, c: Ctx) -> list[str] | None:
-    """The steps while something no power verb mends stands in the way; None: the power verbs lead back. A link that is down has none: every
-    verb but Stop is refused until the host has reconnected, which it does by itself (#730)."""
+    """The steps while something no power verb mends stands in the way; None: the power verbs lead back. A link that is down has none: the
+    machine takes nothing but a Stop until the host has reconnected, which it does by itself (#730)."""
     if v.link is not None:
         return []
     if v.motor == "off" and "on" not in v.drives:

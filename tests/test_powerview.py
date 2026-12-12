@@ -30,7 +30,7 @@ def test_the_view_reads_the_speed_through_the_helper_not_through_a_bare_max():
     assert v.crank_speed == 2.0
 
 
-def test_a_lost_link_offers_nothing_and_refuses_all_but_stop():
+def test_a_lost_link_offers_nothing():
     """#730: in a `link lost` fault `next` said `power release`, which the machine always refused (`link is down`)."""
     from types import SimpleNamespace
     from typing import Any, cast
@@ -40,7 +40,7 @@ def test_a_lost_link_offers_nothing_and_refuses_all_but_stop():
     v = powerview.view(cast(Any, SimpleNamespace(enc=None, lost=None)), cast(Any, machine), recal=())
     ctx = R.Ctx("real", R.PLATFORM)
     assert R.next_steps(v, ctx) == []
-    for action in ("enable", "release", "clear"):
+    for action in ("enable", "clear"):
         r = R.verdict(action, v, ctx)
         assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action
-    assert R.verdict("stop", v, ctx).ok
+    assert R.verdict("stop", v, ctx).ok and R.verdict("release", v, ctx).ok  # (a release is the machine's to refuse)
