@@ -71,10 +71,15 @@ def pushes(t: np.ndarray, r: np.ndarray) -> list[tuple[int, int]]:
     return out
 
 
+def _targets(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The tape's log lines that moved the target (host/served/realtarget.py)."""
+    return [e for e in events if e.get("type") == "log" and e.get("what") == "target"]
+
+
 def returns(events: list[dict[str, Any]], t0: float, ts: np.ndarray, r: np.ndarray) -> dict[str, Any]:
     """Each time the target came back to the centre (the tape's `target` events: host.client --disturb): how far out the ball was, and how
     long until it rested there again (None: not before the next disturbance). In the seen samples' time ts (s from t0) and distance r."""
-    moves = [(e["t"] - t0, math.hypot(e["x"], e["y"])) for e in events if e.get("kind") == "target"]
+    moves = [(e["t"] - t0, math.hypot(e["fields"]["x"], e["fields"]["y"])) for e in _targets(events)]
     out = []
     for n, (when, radius) in enumerate(moves):
         if radius > 0:
@@ -243,7 +248,7 @@ def main(argv: list[str] | None = None) -> None:
     t, xy, pose = ball_path(run, cam, np.asarray(rig["platform"]["center"], float), BALLS[a.ball].radius * 1000, keep)
     doc = {"tape": file.name, **summary(t, xy, pose)}
     ok = np.isfinite(xy[:, 0])
-    if any(e.get("kind") == "target" for e in document.events):
+    if _targets(document.events):
         doc["returns"] = returns(document.events, float(t[0]), t[ok] - t[0], np.hypot(*xy[ok].T))
     print(json.dumps(doc, indent=1))
     if a.out is None:

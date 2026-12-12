@@ -25,7 +25,8 @@ def test_the_video_is_joined_by_the_one_constant_and_another_run_is_refused():
 def test_each_return_of_the_target_is_timed_until_the_ball_rests_and_a_return_cut_short_counts_as_none():
     t = np.arange(0.0, 12.0, 0.01)
     r = np.interp(t, [0, 2, 3, 4, 5, 8, 9, 10, 12], [0, 0, 60, 60, 0, 0, 60, 60, 40])  # (the second return never rests)
-    events = [{"kind": "target", "t": 100.0 + when, "x": x, "y": 0.0} for when, x in ((2.0, 60.0), (4.0, 0.0), (8.0, 60.0), (10.0, 0.0))]
+    moves = ((2.0, 60.0), (4.0, 0.0), (8.0, 60.0), (10.0, 0.0))
+    events = [{"type": "log", "what": "target", "t": 100.0 + when, "fields": {"x": x, "y": 0.0}} for when, x in moves]  # (a tape's lines)
     got = returns(events, 100.0, t, r)
     assert (got["n"], got["recovered"]) == (2, 1)
     first, second = got["each"]
