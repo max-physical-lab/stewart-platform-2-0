@@ -228,7 +228,7 @@ class RealMachine:
         # stale status meanwhile (`send`), so the G474 plays its last TARGET out (FW_HOLD) and holds.
         if lost is not None:
             return replace(st, state="fault", clearable=False, fault=f"link lost: {lost} (the G474 last said {st.state})")
-        if not link.holds(msg.cfg):
+        if not link.holds(msg.cfg) and not link.dark(msg):  # (a dark start says its own fault: motor power off)
             return replace(
                 st,
                 state="fault",

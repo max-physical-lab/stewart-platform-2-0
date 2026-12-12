@@ -88,3 +88,27 @@ def test_a_dark_started_core_with_no_config_is_sent_ours_while_it_boots_even_wit
     finally:
         m.close()
         fake.close()
+
+
+def test_a_dark_start_says_the_firmwares_own_fault_not_a_note_about_power():
+    """#592: a core that resets dark (fault, cfg 0, nothing powered) waits for the switch; its status keeps the firmware's fault text and the link
+    sets no 'powered: ... not sent again' note (nothing is under power there), while a core that holds another config under power still gets it."""
+    fake = FakeG474(state="fault", cfg=0, supply_on=False)
+    fake.fault = "motor power off (power motor on brings it back)"
+    m = machine(fake, calib=IDENTITY)
+    try:
+        m.open()
+        time.sleep(0.5)  # (the supervision has looked at several STATUS)
+        assert m.link.cfg_note == ""
+        assert m.status().fault == fake.fault
+    finally:
+        m.close()
+        fake.close()
+    fake, m = _open_ours()
+    try:
+        fake.cfg, fake.state, fake.adopted = OTHER, "booting", True
+        time.sleep(0.5)
+        assert m.link.cfg_note.startswith("powered:")
+    finally:
+        m.close()
+        fake.close()

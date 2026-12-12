@@ -125,6 +125,11 @@ class LinkCore:
         """`cfg` (a STATUS's) is our config: the one we expect, or, while an ORIGIN is in flight, the one before it."""
         return cfg == self.expect or cfg == self.expect_was or cfg in self.adoptable
 
+    @staticmethod
+    def dark(m: wire.StatusMsg) -> bool:
+        """A STATUS of a core that has no config yet and nothing powered (a dark start, #512): its own fault text ("motor power off") says why it waits."""
+        return m.cfg == NO_CONFIG and m.status.state == "fault" and "on" not in m.status.drives
+
     def stats_snapshot(self) -> dict:
         """Thread-safe copy of the link counters (never races with concurrent key inserts from rtt/health)."""
         with self._stats_lock:
@@ -394,7 +399,7 @@ class LinkCore:
                         self._send_config(wait=False)
                     except (LinkClosed, LinkError):
                         pass  # the supervisor sees it; a busy lock (LinkBusy) is retried at the next STATUS
-            elif not self.cfg_note.startswith("powered:"):
+            elif not self.dark(m) and not self.cfg_note.startswith("powered:"):  # (a dark start holds no wiring: nothing to say about power)
                 self.cfg_note = f"powered: the G474 is {st.state} and holds config {m.cfg:#010x}, not sent again under power"
                 self.log.add("config_mismatch_powered", state=st.state, cfg=m.cfg, expect=self.expect)
         if self.expect_fw is not None and m.fw != self.expect_fw:

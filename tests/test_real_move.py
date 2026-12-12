@@ -4,6 +4,7 @@ legs daemon), and park (host/served/realpark.py)."""
 
 import asyncio
 import json
+from typing import Any
 
 import numpy as np
 
@@ -105,3 +106,41 @@ def test_a_stop_during_park_does_not_release():
             await a.close()
 
     run(go(), 300)
+
+
+def test_a_stop_admitted_while_the_parks_release_reads_voids_the_release():
+    """#593: the release's reads (power_rules) come after the mode check; a Stop admitted in that window must stop the release before its write."""
+    import threading
+    from types import SimpleNamespace
+
+    from host.base.rigdata import PARK_POSE
+
+    class Stops:
+        epoch = 0
+
+        def admitted_epoch(self, command_epoch):
+            return self.epoch
+
+        def came_since(self, epoch):
+            return epoch != self.epoch
+
+        def check(self, epoch):
+            if epoch != self.epoch:
+                raise ValueError("not run: a Stop came while it was certified")
+
+    stops, wrote, held = Stops(), [], []
+    go: Any = SimpleNamespace(t0=0.0, plan=SimpleNamespace(T=1.0))
+    host = SimpleNamespace(mode=go, measured=lambda: PARK_POSE, t=1.5)
+    session = SimpleNamespace(
+        runner=SimpleNamespace(lock=threading.RLock()),
+        host=host,
+        power_rules=lambda action: setattr(stops, "epoch", stops.epoch + 1),  # the Stop is admitted during the reads
+        send_power=lambda action: wrote.append(action),
+        log=SimpleNamespace(add=lambda *a, **k: None),
+    )
+    live = SimpleNamespace(stops=stops, hold=lambda *a: held.append(a))
+    realpark.settle(live, session, go)
+    assert wrote == [] and held == [], "a Stop admitted during the reads did not void the release"
+    session.power_rules = lambda action: None  # the control: no Stop, the release goes and the park is held as parked
+    realpark.settle(live, session, go)
+    assert wrote == ["release"] and held == [()]

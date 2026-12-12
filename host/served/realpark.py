@@ -26,16 +26,26 @@ def at_park(pose) -> bool:
 
 def settle(live, session, go: realmove.Go) -> None:
     """One pass on a park's Go that has run its length (the watchdog's, host/served/realhold.py): release once the platform is measured at
-    the park pose, else look again at the next pass until SETTLE, then hold, not released, and say why."""
+    the park pose, else look again at the next pass until SETTLE, then hold, not released, and say why. The release is the power verb's own
+    halves under the runner's lock (reads, then the Stop check, then the one write: host/session/powerverb.py energize_locked), so a Stop
+    admitted since the mode was read, even during the reads, voids it."""
     with session.runner.lock:
         if session.host.mode is not go:  # a Stop came since the watchdog's reading
             return
+        epoch = live.stops.admitted_epoch(None)  # (this thread runs no command: the count now)
         pose, late = session.host.measured(), session.host.t - go.t0 - go.plan.T > SETTLE
     why = f"not at the park pose (at {[round(float(x), 1) for x in pose]})"
     if at_park(pose):
         try:
-            session.drive_power("release")
-        except ValueError as e:  # refused while a crank still moves, or a leg's last read is old: ~0.1 s
+            with session.runner.lock:
+                session.power_rules("release")  # I/O: every read comes before the Stop check
+                live.stops.check(epoch)
+                session.send_power("release")
+        except (
+            ValueError
+        ) as e:  # a Stop came (nothing is released: its hold stands), else refused while a crank still moves, or a leg's last read is old: ~0.1 s
+            if live.stops.came_since(epoch):
+                return
             why = f"release refused ({e})"
         else:
             live.hold()
