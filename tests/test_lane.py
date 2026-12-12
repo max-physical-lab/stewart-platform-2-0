@@ -86,7 +86,7 @@ def test_room_is_one_line_from_jobdesk_and_starts_nothing(tmp_path, fit, line):
     assert jobdesk_calls(tmp_path) == ["fit -c 2 -m 1"]
 
 
-@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"]])
+@pytest.mark.parametrize("args", [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"], ["1", "-m", "1", "true"]])
 def test_usage(tmp_path, args):
     r = lane(tmp_path, *args, SP2_LANE_GB="1")
     assert r.returncode == 2, r.stderr

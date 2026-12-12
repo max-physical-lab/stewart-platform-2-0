@@ -49,6 +49,7 @@ case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
 req_p=$p  # (as requested: the clamp below may run fewer, and a resume reruns the request)
 [ $# -gt 0 ] || [ -n "$room" ] || usage
+case ${1:-} in -*) usage ;; esac  # -m goes before the process count; after it, it would be read as the command
 slots() { awk -v p="$1" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'; }  # half-GB units, rounded up
 total() { awk -v p="$p" -v g="$gb" -v m="$1" 'BEGIN { t = p * g; printf "%g", (t > m) ? m : t }'; }  # GB of the whole job, at most m
 fit_processes() { awk -v m="$1" -v g="$gb" 'BEGIN { x = int(m / g); print (x < 1) ? 1 : x }'; }  # processes of GB each in m GB
@@ -113,4 +114,4 @@ fi
 # The job's own shell carries lane_mark as its $0, so lanewatch finds it and all it starts.
 set -- env SP2_LANE_REQUEST="$gb $req_p" sh -c '"$@"; exit $?' "$lane_mark" "$@"
 [ "$(plat_machine)" != oscar ] || set -- nice -n 9 "$@"  # the laptop in use: below jobdesk's own niceness
-exec "$jd" exec -c "$p" -m "$(total "$most")" --prio $((1 - ${SP2_LANE_PRIO:-1})) --as "$known" -- "$@"
+exec "$jd" exec -c "$p" -m "$(total "$most")" --prio $((1 - ${SP2_LANE_PRIO:-1})) --as="$known" -- "$@"
