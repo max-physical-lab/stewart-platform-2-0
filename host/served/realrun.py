@@ -41,6 +41,7 @@ if TYPE_CHECKING:
     from host.tapes.runlog import SentLog
 
 KEEP = 8192  # tick latenesses kept
+LATE_BY = ("lock", "work", "wake")
 JUMP = np.radians(2.0)  # rad a tick: how much any crank's angle sent may change per tick elapsed since the last sent (1600°/s at 800 Hz:
 # no planned move comes near it). Per tick ELAPSED, not per tick run: a starved tick thread (2026-12-01, felix at load 27: 22 ms and 47 ms
 # between ticks inside a move) sends the next point of the same trajectory, its label that much later, which the G474 plays in order;
@@ -125,6 +126,7 @@ class RealRunner:
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
         self.ticks = self.overruns = self.skipped = 0
+        self.late_by = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`_late_cause`)
         self.late = np.zeros(KEEP)
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
@@ -177,6 +179,15 @@ class RealRunner:
         if self.log is not None:
             self.log.add("process_stall", **fields)
 
+    @staticmethod
+    def _late_cause(waited: float, worked: float, period: float) -> str:
+        """Why a tick started a period late, from the tick before it: it ran past the period, mostly waiting for the lock (a command,
+        a plan: "lock") or computing ("work"); or it did not, and the loop was not woken or not run in time ("wake": another
+        thread held the interpreter, or the OS)."""
+        if waited + worked < period:
+            return "wake"
+        return "lock" if waited >= worked else "work"
+
     def wait_until(self, t: float) -> None:
         """Asleep until link time t (paused or held: Clock.wall's poll, so a resume is seen that soon). The tick thread is a time-constraint
         thread (tick_thread_time_constraint): its sleep wakes on time. Measured 12-06 at 800 Hz, felix under 12 busy loops on 8 cores: a sleep
@@ -193,6 +204,7 @@ class RealRunner:
         tick_thread_time_constraint(1 / self.rate, 0.5 / self.rate, 1 / self.rate)
         period = 1 / self.rate
         prev: float | None = None
+        waited = worked = 0.0  # link s the last tick waited for the lock, and ran under it
         while not self._stop.is_set():
             self.wait_until(self.next)
             if self._stop.is_set():  # (stopped in the wait: no tick after stop)
@@ -204,17 +216,21 @@ class RealRunner:
             if (why := self.machine.reader_failed) is not None:  # the link's reader thread died (host/machine/realmachine.py): nothing to tick through
                 raise RuntimeError(why)
             with self.lock:
+                got = self.clock.now()
                 try:
                     self.tick(now)
                 except GuardTrip as e:
                     self._trip(e)
+            done = self.clock.now()
             self.late[self.ticks % KEEP] = now - self.next
             self.ticks += 1
             if now - self.next >= period:  # a whole period late: restart the schedule from now
                 self.overruns += 1
+                self.late_by[self._late_cause(waited, worked, period)] += 1
                 self.next = now + period
             else:
                 self.next += period
+            waited, worked = got - now, done - got
 
     def tick(self, t: float) -> None:
         """One tick at link time t (the loop's step, taken under `lock`): the status in, the host's angles judged and sent."""
@@ -360,14 +376,16 @@ class RealRunner:
         except (ValueError, LinkError):
             pass  # (refused: nothing was running; no answer: the G474's own 250 ms)
 
-    def mark(self) -> tuple[int, int, int]:
-        """The counters now (ticks, overruns, skipped): what `since` measures a run's loop by."""
-        return self.ticks, self.overruns, self.skipped
+    def mark(self) -> tuple[int, int, int, dict]:
+        """The counters now (ticks, overruns, skipped, overruns by cause): what `since` measures a run's loop by."""
+        return self.ticks, self.overruns, self.skipped, dict(self.late_by)
 
-    def since(self, m: tuple[int, int, int]) -> dict:
-        """The loop since `mark` m: ticks, overruns, skipped, and the lateness (ms) of the ticks run since (the last KEEP of them)."""
+    def since(self, m: tuple[int, int, int, dict]) -> dict:
+        """The loop since `mark` m: ticks, overruns, skipped, the overruns by cause, and the lateness (ms) of the ticks run since (the
+        last KEEP of them)."""
         n = min(self.ticks - m[0], KEEP)
         out = {"ticks": self.ticks - m[0], "overruns": self.overruns - m[1], "skipped": self.skipped - m[2]}
+        out["late_by"] = {k: self.late_by[k] - m[3][k] for k in LATE_BY}
         if n <= 0:
             return {**out, "mean_ms": None, "max_ms": None}
         late = self.late[np.arange(self.ticks - n, self.ticks) % KEEP] * 1e3

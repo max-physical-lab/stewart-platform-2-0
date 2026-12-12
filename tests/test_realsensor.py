@@ -168,3 +168,16 @@ def test_a_host_bug_in_a_frame_is_still_the_host_death():
     r = runner(host, RealSensor(Fake(frames=["host-bug"]), NO_CAM, Clock()))
     with pytest.raises(ValueError, match="mode's bug"):
         r.tick(0.0)
+
+
+@pytest.mark.parametrize("waited, worked, cause", [(0.0, 0.1, "wake"), (1.2, 0.2, "lock"), (0.1, 1.3, "work")])
+def test_an_overrun_is_put_down_to_what_held_the_tick_before_it(waited, worked, cause):
+    """#606: a period of 1.25 (the unit is the period's)."""
+    assert RealRunner._late_cause(waited, worked, 1.25) == cause
+
+
+def test_the_runs_loop_numbers_carry_the_causes():
+    r = runner(StubHost(FrameMode()), None)
+    mark = r.mark()
+    r.late_by["lock"] += 2
+    assert r.since(mark)["late_by"] == {"lock": 2, "work": 0, "wake": 0}
