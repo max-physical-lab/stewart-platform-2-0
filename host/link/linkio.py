@@ -84,10 +84,11 @@ class LinkBusy(LinkError):
 
 PAUSED_POLL = 0.005  # wall s a sleeper on a paused clock looks again (a resume is seen within it)
 MAX_K = 4.0  # the fastest timescale a simulated machine takes (sim.timescale: the SIM's and the emulator's)
-AHEAD = 0.1  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Derived from measurements of
-# the emulator's pass timing (host/emu/timing.py) on felix, 2026-12-01: without the extra spinners the lag was at most 15.4 ms over 99 966 passes; 0.1 is 6.5
-# times that, so the cap does not bind on a machine that is not overloaded. With 8 extra CPU spinners the lag reached 150 ms: there the cap
-# holds the time. The load average of those runs was not recorded: re-derive under a stated load before relying on the number.
+AHEAD = 0.02  # link s the link time may run ahead of the emulator's world before it is held (the cap, Clock.now). Every read and frame the host
+# takes from a held world is this much older than it says, so it must stay far under the firmware's read limit (FW_READ_FRESH 0.1 s): at 0.1,
+# an emulator behind real time made every move stop short, its reads 113-117 ms old for all of it; at 0.02 the same moves finished, p95 32-41 ms
+# (12-13, emu at scale 1 and 2: #653). It stays above the emulator's lag when nothing loads the machine (host/emu/timing.py; felix 2026-12-01:
+# at most 15.4 ms over 99 966 passes), so it does not bind there.
 EMU_HANG = 8.0  # wall s without the emulator's world advancing before the link is lost (the emulator stopped running). Derived from the same
 # measurements: the worst pass gap was 2.49 s (one run on an overloaded felix; 110 ms with 8 spinners, 15.6 ms unloaded); 8 s is about 3.2 times
 # that, rounded up. A SIGSTOP shorter than this is latency, not a loss. Same caveat: re-derive under a stated load.

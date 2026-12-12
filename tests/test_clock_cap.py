@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from host.link.fwcfg import const
 from host.link.linkio import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
 from host.link.linksup import Supervisor
 
@@ -37,6 +38,16 @@ def test_the_cap_holds_link_time_at_the_world_plus_ahead():
     assert c.now() == pytest.approx(AHEAD)
     m.t = 1.01
     assert c.held() and c.wall(1.0) < 0.01  # a waiter looks again within HELD_POLL-ish, not after a second
+
+
+def test_a_held_world_never_ages_a_read_past_half_the_firmwares_limit():
+    """#653: what the host takes from a held world is as much older as the link time runs ahead of it, and the host behind the G474's read limit
+    stops a move short (a lead of the limit itself did that to every move)."""
+    m = Mono()
+    c = Clock(mono=m)
+    c.publish(0.0)
+    m.t = 1.0
+    assert c.now() - 0.0 < const("READ_FRESH") / 2
 
 
 def test_a_silent_emulator_releases_the_cap_without_a_jump():
