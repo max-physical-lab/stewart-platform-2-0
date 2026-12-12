@@ -120,7 +120,7 @@ def run(vc) -> dict:
         row = trusted_still(vc, "zero check")
     except ValueError as err:
         row, by, miss = None, "imu", f"no camera still ({err})"
-        if refused := _no_still(vc, z, err, miss):
+        if refused := _no_still(vc, z, err, miss, before):
             return refused
         e, why = np.zeros(len(s.calib.zero_error)), miss  # (the IMU's verdict is the safety bound: every leg's own whole turn; accuracy stays flagged)
     if row is not None:
@@ -157,9 +157,22 @@ def _camera_refusal(e, z: dict) -> dict | None:
     return None
 
 
-def _no_still(vc, z: dict, e: ValueError, why_not_camera: str) -> dict | None:
-    """No trusted still: the IMU decides the safety bound (not accuracy alone, and not after a stop). A refusal, or None: the IMU found no leg a turn off."""
-    if z.get("safe") or vc.stopping():
+def _no_still(vc, z: dict, e: ValueError, why_not_camera: str, before) -> dict | None:
+    """No trusted still. Zeros the file already marks safe have nothing left for the IMU to decide: the machine's refusal follows the file
+    (a restore or a restart that left the old flag in memory, #586), and the accuracy the camera owes stays flagged. Zeros not yet safe: the
+    IMU decides the safety bound (not accuracy alone, and not after a stop). A refusal, or None: the IMU found no leg a turn off."""
+    if vc.stopping():
+        return {"ok": False, "rev": z["rev"], "msg": f"zero check: {e}"}
+    if z.get("safe"):
+        s = vc.live.session
+        if not vc.slip.unwritten and vc.slip.clear_if(s.machine, before):  # (a trip whose marker never reached the file stands: the file is not its source)
+            s.machine.zeros_accuracy = flags(z)[1]
+            return {
+                "ok": False,
+                "rev": z["rev"],
+                "safe": True,
+                "msg": f"zero check: {e}; the zeros are safe in the file, so Enable is no longer refused; accuracy stays unverified",
+            }
         return {"ok": False, "rev": z["rev"], "msg": f"zero check: {e}"}
     return run_imu(vc, z, why_not_camera)
 

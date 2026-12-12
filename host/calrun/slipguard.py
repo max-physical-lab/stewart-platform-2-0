@@ -40,6 +40,7 @@ class SlipGuard:
         self.live, self.k = live, k
         self.streak: dict[int, int] = {}  # leg -> rows in a row over (not `run`: the Engine's drive state has that name)
         self.tripped: dict | None = None  # the last trip ({legs, e_deg, at}), for the page
+        self.unwritten = False  # the last trip's marker did not reach the file: the file's `safe` is then not the flag's source (zerocheck follows the file only when this is false)
         self.lock = (
             threading.Lock()
         )  # the flag's: a trip sets it and the zero check clears it under this (rows come from the stream's thread and the vision thread's Measure and checks)
@@ -69,7 +70,9 @@ class SlipGuard:
         self.live.hold(why)
         try:
             zerocheck.adopt_rev(s, zerocheck.mark_unsafe(calreads.store(s), e, why))
+            self.unwritten = False
         except Exception as err:  # noqa: BLE001 the guard never takes the stream down: the flag holds in this session either way
+            self.unwritten = True
             jsonlog.event(
                 logging.getLogger(__name__),
                 logging.ERROR,

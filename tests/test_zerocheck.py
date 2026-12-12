@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.calrun import rezero, zerocheck
+from host.calrun import calwrites, rezero, zerocheck
 from host.calrun.rezero import TURN
 from host.cal import zerogate
 from host.cal.calstore import CalStore
@@ -232,5 +232,59 @@ def test_a_slip_refused_in_memory_while_the_checks_still_is_taken_stands(tmp_pat
         out = zerocheck.run(check_vc(s))
         assert out["ok"] is False and "refused while this check ran" in out["msg"]
         assert s.machine.zeros_unverified == "legs [2] slipped (test)" and CalStore(path).read()["zeros"] == before
+    finally:
+        s.close()
+
+
+def test_a_restore_takes_the_flags_from_the_restored_file_both_ways(tmp_path, monkeypatch):
+    """#586: `cal restore` rewrote the file but the hub kept the flags of the marker it replaced, so Enable stayed refused on a verified rev."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        store = CalStore(path)
+        marker_rev = store.rev()
+        assert s.machine.zeros_unverified and s.machine.zeros_accuracy  # the re-zero's marker: unsafe, unverified
+        live = SimpleNamespace(session=s, stops=SimpleNamespace(commit=lambda _epoch, _lock, fn: fn()), admitted_epoch=lambda: 0)
+        calwrites.restore(live, {"rev": 1, "expect_rev": marker_rev})  # the seed: no marker
+        assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == (None, None)
+        wait_booted(s)  # (a new CONFIG reboots the emulated G474)
+        calwrites.restore(live, {"rev": marker_rev, "expect_rev": store.rev()})  # the marker again
+        assert s.machine.zeros_unverified and s.machine.zeros_accuracy
+        assert (s.machine.zeros_unverified, s.machine.zeros_accuracy) == zerocheck.flags(store.read()["zeros"])
+    finally:
+        s.close()
+
+
+def _dark(monkeypatch):
+    def no_still(_vc, label):
+        raise ValueError(f"{label}: no trusted still in 3 tries (the board is off the plate)")
+
+    monkeypatch.setattr(zerocheck, "trusted_still", no_still)
+
+
+def test_without_a_still_zeros_the_file_marks_safe_clear_the_machines_refusal(tmp_path, monkeypatch):
+    """#586: the file said safe, the machine kept a stale refusal, and the check with no still answered not-ok and never cleared it."""
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]  # safe in the file, accuracy owed
+        s.machine.zeros_unverified = "zeros rev 2 unverified: stale"  # (what a restore or a restart left in memory)
+        _dark(monkeypatch)
+        out = zerocheck.run(check_vc(s))
+        assert out["ok"] is False and out["safe"] is True
+        assert s.machine.zeros_unverified is None and s.machine.zeros_accuracy is not None  # Enable is allowed, accuracy stays flagged
+        assert zerogate.gate(SimpleNamespace(session=s, vision=None)) is None
+    finally:
+        s.close()
+
+
+def test_a_slip_trip_whose_marker_never_reached_the_file_is_not_cleared_by_the_files_safe(tmp_path, monkeypatch):
+    s, path = rezero_once(tmp_path, monkeypatch)
+    try:
+        assert _run(monkeypatch, s, _still(s, OFF_HOME_CORRECT, OFF_HOME, later_deg=5.0))["ok"]
+        s.machine.zeros_unverified = "legs [2] slipped"
+        vc = check_vc(s)
+        vc.slip.unwritten = True  # (the guard's mark_unsafe failed: the file's `safe` is stale)
+        _dark(monkeypatch)
+        out = zerocheck.run(vc)
+        assert out["ok"] is False and "safe" not in out and s.machine.zeros_unverified == "legs [2] slipped"
     finally:
         s.close()

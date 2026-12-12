@@ -18,7 +18,7 @@ from types import SimpleNamespace
 import numpy as np
 
 from host.cal import calhist
-from host.calrun import rezero
+from host.calrun import rezero, zerocheck
 from host.link import wire
 from host.cal import calib as calibio
 from host.link import calmodel
@@ -432,6 +432,10 @@ def restore(live, msg: dict, origin: dict | None = None) -> dict:
         # as current's publish: the file's keys and the CONFIG the off G474 is sent, one owner (RealMachine.set_calib, #525)
         if m is not None and hasattr(m, "set_calib"):
             m.set_calib(sess.calib)
+        if (
+            m is not None and hasattr(m, "zeros_unverified")
+        ):  # the restored file's zeros marker is the flags' source (as rezero's own undo): a hub that kept the flags of the marker it replaced refuses Enable on a camera-verified rev until a restart (#586)
+            m.zeros_unverified, m.zeros_accuracy = zerocheck.flags(doc.get("zeros"))
         return doc
 
     try:  # (the runner's lock, held across the Stop check and the write: a restore is one critical section, as the other platform writers)
