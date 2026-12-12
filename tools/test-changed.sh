@@ -19,6 +19,16 @@ cd "$(git rev-parse --show-toplevel)" || exit
 . tools/plat.sh
 for a in "$@"; do shift; case $a in --local) SP2_LOCAL=1; export SP2_LOCAL ;; *) set -- "$@" "$a" ;; esac; done
 files=$(uv run python -m source.affected --why "$@") || exit
+n=$(printf '%s\n' $files | grep -c .)
+# Queued whole (`jobdesk run -- npm run test:changed`) the task has one core and the files run one after another in that one task
+# (143 files: 45 min on a node with idle cores, #778). The queue's split is one task per file, and nothing can be submitted from
+# inside a task, so the command is handed back. 8: under that a serial run is about 3 min (19 s a file, that run's mean).
+if [ -n "${JOBDESK_TASK:-}" ] && [ "${SP2_WORKERS:-1}" -lt 2 ] && [ "$n" -gt 8 ]; then
+  echo "test:changed: $n pytest files would run one after another on this task's one core. Submit one task per file, from your checkout:" >&2
+  echo "  jobdesk test \$(uv run python -m source.affected $*) tests/*.test.mjs" >&2
+  ! uv run python -m source.affected --c-units "$@" || echo "  and, for the firmware/g474 change: make -C firmware/g474 test" >&2
+  exit 64
+fi
 # Stale assets (a CAD input newer than the build, a firmware change since delivery JSON) fail the gate, with the one fix, when a
 # selected file loads a machine model. The selection still runs: the light tests are judged, and each model-loading test refuses
 # on its own with the same judge's line (tests/built.py), so the run's failed files carry the model tests to the next run.
@@ -34,7 +44,6 @@ esac
 log=$(mktemp)
 sh tools/node-test.sh --test-concurrency=2 tests/*.test.mjs >"$log" 2>&1 &
 node=$!
-n=$(printf '%s\n' $files | grep -c .)
 t0=$(date +%s)
 py=0 w=1 lane=
 [ "$n" -le 3 ] || w=2
