@@ -111,7 +111,8 @@ def frames(doc: dict, rows: list[dict]) -> dict:
     lens) moves the rev alone. The store's (and rows without a rev) 0, every other one 1, 2, ... in its revs' order. Rows whose header names
     no zero and turns are told by their rev."""
     base = encoder_frame(doc)
-    keys, out = [base], {doc.get("rev"): 0, None: 0}
+    keys: list[tuple | int | None] = [base]
+    out = {doc.get("rev"): 0, None: 0}
     for r in sorted((r for r in rows if r.get("rev") is not None), key=lambda r: r["rev"]):
         rv = int(r["rev"])
         if rv in out:
