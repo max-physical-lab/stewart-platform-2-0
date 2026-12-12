@@ -15,7 +15,7 @@ class _Rec:
     def __init__(self):
         self.attached = self.detached = 0
 
-    def attach(self, host, machine, runner=None):
+    def attach(self, host, machine, runner=None, camera=None):
         self.attached += 1
 
     def detach(self):
@@ -32,7 +32,7 @@ def test_a_failed_step_after_the_attach_detaches_the_recording(monkeypatch):
     monkeypatch.setattr(realmodes, "plate_radius_mm", lambda plant: 100.0)
     monkeypatch.setattr(realmodes, "refuse_second_tap", lambda live, rec: None)
     s = session_stub(host=SimpleNamespace(t=1.0), machine=object(), ready=lambda: [SimpleNamespace(home=[0.0] * 6)])
-    live = SimpleNamespace(session=s, stops=SimpleNamespace(check=lambda e: None, epoch=0, thaw_if_no_stop=lambda seen: None), recording=None)
+    live = SimpleNamespace(session=s, stops=SimpleNamespace(check=lambda e: None, epoch=0, thaw_if_no_stop=lambda seen: None), recording=None, vision=None)
     p = SimpleNamespace(request=SimpleNamespace(mode="balance", record="hold_x", secs=20.0), stage="S1", tier="t", scale=1.0)
     rec = _Rec()
     with pytest.raises(RuntimeError, match="hold tap"):

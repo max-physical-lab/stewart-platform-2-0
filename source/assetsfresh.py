@@ -199,7 +199,7 @@ def refusals(assets: Path | None = None) -> list[str]:
 def repair() -> list[str]:
     """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
     the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
-    (2) delivery.json is the only stale product (a timing-model commit, nobody's meshes): `host.session.delivery` measures it again, ~3 min on a
+    (2) the delivery table (host/session/delivery.py's output) is the only stale product (a timing-model commit, nobody's meshes): `host.session.delivery` measures it again, ~3 min on a
     lane, instead of the deploy's `--build-assets` (every one of the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
     if len(lines) == 1 and STAMP_CHECK in lines[0]:

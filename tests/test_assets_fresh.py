@@ -58,7 +58,7 @@ def test_display_refusal_names_the_check_and_the_command(ok, monkeypatch):
 
 
 def test_repair_measures_delivery_again_when_it_is_the_only_stale_product(ok, monkeypatch):
-    """A timing-model commit makes only delivery.json stale: --repair (the deploy's fresh_cmd) measures it on a lane (~3 min), where the deploy's
+    """A timing-model commit makes only the delivery table stale: --repair (the deploy's fresh_cmd) measures it on a lane (~3 min), where the deploy's
     hint was --build-assets (all ten stages, ~1 h 40 min). Any other stale product beside it stays a refusal and nothing is run."""
     calls = []
     state = {"stale": True}

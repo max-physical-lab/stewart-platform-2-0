@@ -1,0 +1,57 @@
+"""The real link's receive handlers: what a LinkCore does with a frame that is not a STATUS (host/link/linkcore.py `on_frame` dispatches here).
+
+A REPLY wakes the command that waits for it (or is logged when nobody waits), a HEALTH is kept and watched, an ESP line is kept and counted.
+They act on the LinkCore's own state under its `cond` and counters; the split is by responsibility (the frame layer: linkcore.py; its
+receivers: here)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from . import wire
+from .wiremsg import aux_lost
+
+if TYPE_CHECKING:
+    from .linkcore import LinkCore
+
+
+def on_other(core: LinkCore, m, now: float) -> None:
+    """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
+    if isinstance(m, wire.Reply | wire.FanState | wire.MpwrState):
+        on_reply(core, m)
+    elif isinstance(m, wire.AuxLine):
+        on_aux(core, m, now)
+    elif isinstance(m, wire.HealthMsg):
+        with core.cond:
+            core.health_rx.append((now, m))
+        core.watch.on_health(now, m)
+        core.crc_witness(m)
+
+
+def on_aux(core: LinkCore, m: wire.AuxLine, now: float) -> None:
+    """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
+    with core.cond:
+        if lost := aux_lost(core.aux_seq, m.seq):
+            core._count("aux_lost", lost)
+        core.aux_seq = m.seq
+        core.aux_rx.append((now, m))
+        core.cond.notify_all()
+    if (hear := core.on_aux) is not None:
+        hear(now, m, lost)
+
+
+def on_reply(core: LinkCore, m: wire.Reply | wire.FanState | wire.MpwrState) -> None:
+    with core.cond:
+        if m.seq in core.waiting:
+            core.replies[m.seq] = m
+            core.cond.notify_all()
+            return
+    if isinstance(m, wire.FanState):  # (the answer to a FAN whose asker gave up)
+        core.log.add("fan_unclaimed", seq=m.seq, level=m.level, duty=m.duty)
+    elif isinstance(m, wire.MpwrState):  # (the answer to an MPWR whose asker gave up: the switch is still what it says)
+        core.log.add("mpwr_unclaimed", seq=m.seq, on=m.on, ms=m.ms)
+    elif m.seq == core.cfg_seq:  # the answer to a CONFIG nobody waits for (the runtime resend)
+        core.cfg_note = "" if m.ok else m.text
+        core.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)
+    else:
+        core.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)

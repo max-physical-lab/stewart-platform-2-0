@@ -1,7 +1,7 @@
 """I1 acceptance: the plate still (drives released), the ESP's stream read for SECS under each condition, then the noise density (Welch) of the
 accelerometer and gyro by band, the line stamps' spacing, and the ESP's counts.
 
-PYTHONPATH=. SP2_STATE_DIR=~/sp2-state uv run python bench/results/2026-12-12-imu-rate-ab/avg_psd.py <hub> <out.json>
+PYTHONPATH=. SP2_STATE_DIR=~/sp2-state uv run python bench/results/2026-12-12-imu-rate-ab/avg_psd.py <hub> <out file>
 A condition is (name, the `imu cfg` words, avg): the stream is 200 lines/s in all of them."""
 
 import json

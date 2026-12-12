@@ -14,6 +14,7 @@ REGISTRY: dict[str, str] = {
     "SP2_ATTACH_GIVEUP_S": "seconds a felix job's client keeps reconnecting without progress before it exits 75 with the reattach command (default 21600) (tools/felix-run.sh)",
     "SP2_BACKUP_DEST": "backup destination directory (default: the cold drive's sp2-state) (deploy/backup.sh)",
     "SP2_BACKUP_LOG_MAX_MB": "size in MB at which backup.log is rotated (default 100) (deploy/backup.sh)",
+    "SP2_BACKUP_RETRY_S": "seconds before the backup mirror runs once more after rsync lost a file to a transient EINTR (default 10) (hwc/ops/sh/backup.sh)",
     "SP2_BACKUP_RSYNC_OPTS": "extra options for the rsync in deploy/backup.sh",
     "SP2_CALIBRATION": "calibration file path (default <state>/calibration.json); tests override it (core/paths.py)",
     "SP2_CAL_HUB": "pid of the hub that started a calibration job; set by host/calrun/caljobs.py, read by host/cal/calstore.py",

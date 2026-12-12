@@ -15,7 +15,7 @@ import time
 from collections import deque
 from typing import Callable
 
-from . import wire
+from . import linkrx, wire
 from .calmodel import Calib
 from .linkio import REAL_LOCK_WAIT, WRITE_STALL_S, Clock, EventLog, LinkBusy, LinkClosed, LinkError, Transport
 from .linkwatch import LinkWatch
@@ -23,7 +23,6 @@ from .fwcfg import const
 from .rtt import Rtt
 from .slowwrite import SlowWrites
 from .turnjump import TurnJumps
-from .wiremsg import aux_lost
 
 NOT_OPENED = "not opened"  # LinkCore.lost before any connect: the link is down, and nothing has said why yet
 LINK_TIMEOUT = 0.05  # link s without a STATUS: the link is lost. Host-side STATUS gaps in a W-C session (1,324,244 within a connection): p50 1.25,
@@ -346,7 +345,7 @@ class LinkCore:
     def on_frame(self, m, now: float) -> bool:
         """One frame in; True if it was a STATUS."""
         if not isinstance(m, wire.StatusMsg):
-            self._on_other(m, now)
+            linkrx.on_other(self, m, now)
             return False
         with self.cond:
             gap = now - self.rx
@@ -377,50 +376,11 @@ class LinkCore:
             self.supervise_status(m, now)
         return True
 
-    def _on_other(self, m, now: float) -> None:
-        """A frame that is not a STATUS: a REPLY, a HEALTH, an ESP line (anything else the G474 does not send: dropped)."""
-        if isinstance(m, wire.Reply | wire.FanState | wire.MpwrState):
-            self._on_reply(m)
-        elif isinstance(m, wire.AuxLine):
-            self._on_auxline(m, now)
-        elif isinstance(m, wire.HealthMsg):
-            with self.cond:
-                self.health_rx.append((now, m))
-            self.watch.on_health(now, m)
-            self.crc_witness(m)
-
-    def _on_auxline(self, m: wire.AuxLine, now: float) -> None:
-        """A line from the ESP32-C3 (host/machine/realesp.py reads them); a jump in the G474's count is lines its USB could not take."""
-        with self.cond:
-            if lost := aux_lost(self.aux_seq, m.seq):
-                self._count("aux_lost", lost)
-            self.aux_seq = m.seq
-            self.aux_rx.append((now, m))
-            self.cond.notify_all()
-        if (hear := self.on_aux) is not None:
-            hear(now, m, lost)
-
     def _track_turns(self, m: wire.StatusMsg) -> None:
         """A relabel (host/link/turnjump.py) counts a jump and is logged."""
         if got := self.turns.judge(m.qok, m.status.q, m.status.t):
             self.jumps += 1
             self.log.add("turn_jump", legs=[i for i, _ in got], was=[round(w, 4) for _, w in got], q=[round(float(m.status.q[i]), 4) for i, _ in got])
-
-    def _on_reply(self, m: wire.Reply | wire.FanState | wire.MpwrState) -> None:
-        with self.cond:
-            if m.seq in self.waiting:
-                self.replies[m.seq] = m
-                self.cond.notify_all()
-                return
-        if isinstance(m, wire.FanState):  # (the answer to a FAN whose asker gave up)
-            self.log.add("fan_unclaimed", seq=m.seq, level=m.level, duty=m.duty)
-        elif isinstance(m, wire.MpwrState):  # (the answer to an MPWR whose asker gave up: the switch is still what it says)
-            self.log.add("mpwr_unclaimed", seq=m.seq, on=m.on, ms=m.ms)
-        elif m.seq == self.cfg_seq:  # the answer to a CONFIG nobody waits for (the runtime resend)
-            self.cfg_note = "" if m.ok else m.text
-            self.log.add("config_reply", seq=m.seq, ok=m.ok, text=m.text)
-        else:
-            self.log.add("reply_unclaimed", seq=m.seq, ok=m.ok, text=m.text)  # (a late answer to a command that timed out, …)
 
     def supervise_status(self, m: wire.StatusMsg, now: float) -> None:
         """Runtime rules on a STATUS (the supervisor adds the loss): the CONFIG resend of a G474 that reset, the firmware it runs."""
