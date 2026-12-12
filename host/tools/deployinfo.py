@@ -18,6 +18,7 @@ from hwc.serve import deployinfo as hwc_deployinfo
 
 from core import paths
 from core.rig import rig_of
+from host.base.rigdata import PLATFORM
 from host.rules import robotjson
 from host.session import leasing
 from host.tools import footprint
@@ -32,7 +33,7 @@ energized = hwc_deployinfo.energized  # the one power predicate (hwc/serve/deplo
 
 def describe(spec, rig: str | None = None) -> dict:
     """The machine as the pill and /api/deploy name it: kind, device (real only), rig (`platform` until the crank-level rig is in place)."""
-    return {"kind": spec.kind, "device": spec.device, "rig": rig or "platform"}
+    return {"kind": spec.kind, "device": spec.device, "rig": rig or PLATFORM}
 
 
 def calibration(spec) -> dict | None:

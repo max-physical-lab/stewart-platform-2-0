@@ -19,6 +19,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
+from host.base.rigdata import CRANK, PLATFORM
 from host.safety.ladder import STAGES
 from hw.ball import BALLS
 from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
@@ -37,12 +38,12 @@ EMU_LINK_TIMEOUT = 0.4  # link s without a STATUS before the emulated link is lo
 KINDS = ("real", "emu")
 
 
-RIGS = ("platform", "crank-level")  # the served machine's rig: the Stewart platform, or the six crank angles (host/)
+RIGS = (PLATFORM, CRANK)  # the served machine's rig: the Stewart platform, or the six crank angles (host/)
 
 
 def rig_kind() -> str:
     """The served rig (env SP2_RIG; `platform` by default). Read once when the server builds its machine: a change needs a restart."""
-    r = os.environ.get("SP2_RIG", "platform")
+    r = os.environ.get("SP2_RIG", PLATFORM)
     if r not in RIGS:
         raise ValueError(f"SP2_RIG {r!r}: one of {RIGS}")
     return r

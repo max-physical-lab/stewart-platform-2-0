@@ -20,9 +20,10 @@ from typing import Any, TypeGuard
 from hwc.serve.inbox import refusal as _hwc_refusal
 from hwc.serve.policy import Policy
 
+from host.base.rigdata import CRANK, PLATFORM
+
 EMU, REAL = "emu", "real"
 ANY_KIND = frozenset({EMU, REAL})  # the machines, each served over a link (host/served/)
-PLATFORM, CRANK = "platform", "crank-level"
 BOTH = frozenset({PLATFORM, CRANK})
 
 

@@ -13,7 +13,7 @@ import numpy as np
 from host.safety import powerrules, powerview, recover
 from host.cranklevel.rigengine import Engine, Tail
 from host.base.refused import Refused
-from host.base.rigdata import MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
+from host.base.rigdata import CRANK, MOVE_PEAK_MAX, MOVE_SPEED, TH_MAX, TH_MIN
 from host.rules import streamband
 
 
@@ -35,7 +35,7 @@ def legs_of(v) -> list[int]:
 def move(eng: Engine, args: dict, epoch: int) -> str:
     """`move{target, speed?, dry?, legs?}` on the crank-level rig: `target` one theta (deg: every leg in `legs`, default all) or six
     (deg: each leg its own, the legs in `legs` moving, the others holding). speed: a share (0,1] of the budget W = MOVE_PEAK_MAX deg/s
-    (default MOVE_SPEED["crank-level"], 7 deg/s); the move's peak is speed · W. dry: planned, not started."""
+    (default MOVE_SPEED[CRANK], 7 deg/s); the move's peak is speed · W. dry: planned, not started."""
     tgt = args.get("target")
     try:
         if isinstance(tgt, (list, tuple)):
@@ -46,7 +46,7 @@ def move(eng: Engine, args: dict, epoch: int) -> str:
             raise ValueError("no target")
         else:
             th6 = np.full(6, float(tgt))
-        speed = float(args.get("speed", MOVE_SPEED["crank-level"]))
+        speed = float(args.get("speed", MOVE_SPEED[CRANK]))
     except (KeyError, TypeError, ValueError) as e:
         raise Refused(f"move: target (deg: one theta, or six) and speed (a share of the budget) are numbers ({e!r})") from e
     legs = legs_of(args.get("legs", "all"))

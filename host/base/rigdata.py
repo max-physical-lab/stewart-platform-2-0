@@ -25,7 +25,11 @@ MOVE_PEAK_MAX = 15.0  # deg/s: chosen, no derivation
 # A `move`'s speed is one share (0,1] of the rig's budget. The platform's default is the Move page's slider (60 %, web/control/move.js).
 # The crank's default reproduces the old PEAK of 7 deg/s: the move's peak is speed · W (host/cranklevel/rigverbs.py move), W = MOVE_PEAK_MAX = 15 deg/s,
 # so the share is 7 / 15 and 7/15 · 15 = 7 deg/s.
-MOVE_SPEED = {"platform": 0.6, "crank-level": 7.0 / MOVE_PEAK_MAX}
+PLATFORM, CRANK = (
+    "platform",
+    "crank-level",
+)  # the two rigs a machine is served as (the one definition; host/contract/verbs.py, host/safety/powerrules.py re-read it)
+MOVE_SPEED = {PLATFORM: 0.6, CRANK: 7.0 / MOVE_PEAK_MAX}
 # A way home (a script's, a Balance trial's) is a move too: its share of the fastest move. 0.25: the user's, 2026-12-07 (0.5, then 0.4, felt abrupt on the real machine).
 WAY_SPEED = 0.25
 # Share of the fitted acceleration ceiling a plan may use; the rest is the

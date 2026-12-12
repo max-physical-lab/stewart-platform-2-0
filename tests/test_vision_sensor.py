@@ -112,6 +112,33 @@ def test_a_spot_the_host_names_is_left_out_and_forgotten_once_its_outline_is_gon
     assert s.spots == (((200.0, 100.0, 40.0),) if kept else ())
 
 
+class Counting(Gone):
+    """Gone, counting the looks at the spot (the detector asked with the spot as its prior)."""
+
+    looks = 0
+
+    def detect(self, gray, prior=None, decoys=None, spots=()):
+        if prior is not None and tuple(prior) == (200.0, 100.0, 40.0):
+            self.looks += 1
+        return super().detect(gray, prior, decoys, spots)
+
+
+def test_a_spot_is_forgotten_at_exactly_its_gone_th_look_without_an_outline(cam):
+    """The edge of `misses >= GONE`: after GONE looks with no outline it is gone, after one fewer it stays (a later forget would pass the
+    five-second run of the test above)."""
+    seen_counts = set()
+    for n in range(1, 21):
+        det = Counting()
+        s = VisionSensor(ListSource([Grab(blank(), 1.0 + 0.25 * k, None, k) for k in range(n)]), cam, cast(Any, det), queue_max=n, autostart=False)
+        s.spot((200.0, 100.0), 40.0)
+        s.start()
+        drain(s, n)
+        s.stop()
+        assert (s.spots == ()) == (det.looks >= GONE), (n, det.looks)
+        seen_counts.add(det.looks)
+    assert {GONE - 1, GONE} <= seen_counts  # (the runs reach both sides of the edge)
+
+
 def test_stamp_lag_moves_the_exposure_not_the_arrival(cam, clip):
     s = VisionSensor(VideoSource(str(clip[0])), cam, stamp_lag=0.015)
     f = drain(s, 3)

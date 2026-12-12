@@ -24,6 +24,7 @@ from plant import joints
 from hw.drop import judge_table
 from core.paths import hardware_json
 
+from host.base.rigdata import PLATFORM
 from host.link.fwcfg import const
 from host.cal import calib
 from host.contract import verbs
@@ -169,12 +170,12 @@ def identity(kind: str, rig: str, spec: str, build: str | None, device: str | No
     }
 
 
-def can(host, machine, kind: str, rig: str = "platform", failed=None) -> dict:
+def can(host, machine, kind: str, rig: str = PLATFORM, failed=None) -> dict:
     """frame.power_can now (the caller holds the tick's lock on the real machine: Host.reads under it)."""
     return power_can(powerrules.can_all(powerview.view(host, machine, failed=failed), powerrules.Ctx(kind, rig)))
 
 
-def next_steps(host, machine, kind: str, rig: str = "platform", failed=None, lock=None) -> list[str]:
+def next_steps(host, machine, kind: str, rig: str = PLATFORM, failed=None, lock=None) -> list[str]:
     """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
     builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads)."""
     return powerrules.next_steps(powerview.view(host, machine, failed=failed, lock=lock), powerrules.Ctx(kind, rig))

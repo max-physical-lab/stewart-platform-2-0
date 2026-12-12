@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from ..link.fwcfg import const
 from ..link.wiremsg import ACTIONS, N, QOK_ALL
 from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from host.base.rigdata import PLATFORM
 
 REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
 
@@ -24,7 +25,6 @@ STATES: dict[str, tuple[str, ...]] = {
     "clear": ("fault", "off"),
     "reboot": ("off", "fault"),
 }  # stop: never refused by the host
-PLATFORM, CRANK = "platform", "crank-level"
 # No release guard on the pose (user, 12-01): released at any pose the machine reaches, 2.0's 16:1 gearbox holds the plate by its own
 # friction or lets it sink a little; the 5° tilt guard was 1.0's (no gearbox: it fell 65 mm from 23°), carried over by mistake. The
 # firmware still refuses a release while a crank moves (`moving`) and confirms one over unknown legs itself (FW_RELEASE_CONFIRM).

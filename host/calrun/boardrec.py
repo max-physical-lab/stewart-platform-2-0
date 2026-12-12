@@ -22,6 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
+from host.base.rigdata import CRANK
 from host.camera import camproxy
 from core import durable, paths
 from host.cranklevel.rigengine import Engine
@@ -43,7 +44,7 @@ def missing(rig: str, state: str, fault, legs_off_home: float | None, camd: dict
     """What stops the record from starting, named as the page shows it (an empty list: go). `legs_off_home`: the largest distance of a leg from
     pose 0 (deg), None when unknown."""
     out = []
-    if rig != "crank-level":
+    if rig != CRANK:
         out.append("rig: crank-level traj")
     if state not in LIVE_STATES:
         out.append(f"state: off, on or stopped (now {state})")
@@ -227,7 +228,7 @@ def start(live, msg: dict) -> dict:
         st = eng.m.status()
         here = eng.th_now()
     off_home = None if not np.isfinite(here).all() else float(np.abs(here - th[0]).max())
-    why = missing("crank-level", st.state, st.fault, off_home, camproxy.health(), board_dir_of(name).exists())
+    why = missing(CRANK, st.state, st.fault, off_home, camproxy.health(), board_dir_of(name).exists())
     if why:
         raise ValueError("missing: " + "; ".join(why))
     epoch = live.admitted_epoch()  # (the admission: a Stop admitted after this command voids the record before it enables or runs anything)

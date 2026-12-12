@@ -21,6 +21,7 @@ from core import fileid, paths
 
 if TYPE_CHECKING:
     from host.session.modectx import TiltPlant
+from host.base.rigdata import PLATFORM
 from host.cal.calstore import CalStore
 from host.safety.ladder import FIRST_SCALE, Ladder, scale_ok, signature, stage_of
 from host.link.wiremsg import Status
@@ -123,7 +124,7 @@ class SessionLike(Protocol):
 @dataclass(frozen=True)
 class Snapshot:
     kind: str | None = None  # emu | real; None: unknown, every mode is refused
-    rig: str = "platform"
+    rig: str = PLATFORM
     power: str = "off"
     lost: str | None = None  # the pose's reason it is unknown (host.lost), or None
     busy: bool = False  # a script is running
@@ -155,7 +156,7 @@ def missing(snap: Snapshot, mode: str) -> list[Missing]:
     """The codes this mode is refused for on this machine, in the order a page shows them (none: it may run)."""
     if snap.kind not in ("emu", "real"):
         return [_missing("kind")]
-    if snap.rig != "platform":
+    if snap.rig != PLATFORM:
         return [] if mode == "idle" else [_missing("rig", f"rig {snap.rig}: no platform")]
     if mode in RUNS:
         return []
@@ -223,7 +224,7 @@ def snapshot(live: LiveLike) -> Snapshot:
     spec = live.spec  # None: an unknown kind, refused (not raised)
     kind: str | None = None if spec is None else spec.kind
     kind = kind if kind in ("emu", "real") else None
-    rig = str(live.rig_kind or "platform")
+    rig = str(live.rig_kind or PLATFORM)
     if kind is None:
         return Snapshot(kind=None, rig=rig)
     stage_max: str | None = live.stage_max

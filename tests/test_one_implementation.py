@@ -163,6 +163,8 @@ OWNERS: dict[str, str | None] = {
     "RECORD_NAME": "core/paths.py",
     "FW_G474": "core/paths.py",
     "REPLY_LATE": "hw/drive.py",
+    "PLATFORM": "host/base/rigdata.py",
+    "CRANK": "host/base/rigdata.py",
 }
 # names that still have a second copy: the strict xfail states the copy (it fails once the copy is gone).
 LATER: dict[str, str] = {}
