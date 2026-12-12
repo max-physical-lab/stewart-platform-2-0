@@ -8,6 +8,7 @@
 #include <stdint.h>
 
 #include "board.h"
+#include "hal_isr.h"
 #include "fw_app.h"
 #include "fw_canbits.h"
 #include "stm32g4xx_hal.h"
@@ -54,6 +55,11 @@ void hal_fan_init(void);
 void hal_fan_pwm(void *ctx, int pm);
 void hal_light_init(void);
 void hal_light_pwm(void *ctx, int pm);
+
+/* the interrupt cost of FDCAN1, FDCAN2 and USB (hal_isr.h; defined in hal_stall.c): a handler brackets its body with ISR_ENTER / ISR_LEAVE */
+extern isr_stat isr_st[ISR_N];
+#define ISR_ENTER() uint32_t isr_t0_ = DWT->CYCCNT
+#define ISR_LEAVE(k) isr_add(&isr_st[k], DWT->CYCCNT - isr_t0_)
 
 /* a boot that cannot go on (hal_halt.c): irq off, the IWDG started and not fed: the chip resets itself in ~0.5 s and boots again (#651); hal_dog_arm is the start alone, for the test */
 void hal_dog_arm(void);

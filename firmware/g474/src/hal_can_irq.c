@@ -15,8 +15,17 @@ static int bus_of(const FDCAN_HandleTypeDef *h) {
 
 static void say(const char *line) { hal_console(NULL, line); }
 
-void FDCAN1_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN1].h); }
-void FDCAN2_IT0_IRQHandler(void) { HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN2].h); }
+void FDCAN1_IT0_IRQHandler(void) {
+    ISR_ENTER();
+    HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN1].h);
+    ISR_LEAVE(ISR_CAN1);
+}
+
+void FDCAN2_IT0_IRQHandler(void) {
+    ISR_ENTER();
+    HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN2].h);
+    ISR_LEAVE(ISR_CAN2);
+}
 
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *h, uint32_t its) {
     int k = bus_of(h);
@@ -86,7 +95,11 @@ void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *h, uint32_t its) {
  * work is due) or USB (20) are pending, so its TX events left the 3-deep FIFO booked full (reads and F5s refused, a leg unread for
  * 500 ms) and its replies late. The tick event therefore takes both buses' events first (#755) */
 void hal_can_poll(void) {
-    for (int k = 0; k < CAN_N; k++) HAL_FDCAN_IRQHandler(&g_can[k].h);
+    for (int k = 0; k < CAN_N; k++) {
+        ISR_ENTER();
+        HAL_FDCAN_IRQHandler(&g_can[k].h);
+        ISR_LEAVE(k == BOARD_BUS_FDCAN1 ? ISR_CAN1 : ISR_CAN2); /* (counted like the vector's own run; its cycles are in the tick event's too) */
+    }
 }
 
 /* protocol errors (the HAL calls this on every interrupt until ErrorCode is cleared): a frame collision or a bit error

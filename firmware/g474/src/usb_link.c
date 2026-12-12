@@ -91,6 +91,11 @@ static void log_dump(void) {
     fw_diag d = {.usb_n = usb_n, .usb_max = usb_max, .prof_irq = prof_irq, .prof_total = prof_total, .starve_n = starve_n,
                  .starve_max = starve_max, .iwdg_pr = (uint32_t)IWDG->PR, .iwdg_rlr = (uint32_t)IWDG->RLR, .boot_reset = (int)boot_reset,
                  .boot_note = boot_note, .boot_note2 = boot_note2, .hist = hal_console_ring()};
+    for (int k = 0; k < ISR_N; k++) {
+        d.isr_n[k] = isr_st[k].n;
+        d.isr_max[k] = isr_st[k].max;
+        d.isr_sum[k] = isr_st[k].sum;
+    }
     memcpy(d.prof_n, prof_n, sizeof d.prof_n);
     memcpy(d.prof_sum, prof_sum, sizeof d.prof_sum);
     memcpy(d.prof_max, prof_max, sizeof d.prof_max);

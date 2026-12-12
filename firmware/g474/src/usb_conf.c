@@ -14,7 +14,11 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef *h) {
     HAL_NVIC_EnableIRQ(USB_LP_IRQn);
 }
 
-void USB_LP_IRQHandler(void) { HAL_PCD_IRQHandler(&hpcd_USB_FS); }
+void USB_LP_IRQHandler(void) {
+    ISR_ENTER();
+    HAL_PCD_IRQHandler(&hpcd_USB_FS);
+    ISR_LEAVE(ISR_USB);
+}
 
 static USBD_StatusTypeDef status(HAL_StatusTypeDef s) { return s == HAL_OK ? USBD_OK : s == HAL_BUSY ? USBD_BUSY : USBD_FAIL; }
 

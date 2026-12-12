@@ -1,6 +1,8 @@
 """The console text pulled out of a live pipe's mixed bytes (host/machine/realdiag.py): the G474's frames and its LOG! text come down one USB pipe,
 and the text must come out exactly, frames removed. The bytes are the emulated core's own (host/emu/applib.py AppC), not made up."""
 
+import pytest
+
 from host.machine import realdiag
 from host.emu.applib import AppC
 from host.link.fwdiag import parse_log
@@ -75,3 +77,13 @@ def test_bytes_after_the_terminator_are_not_text():
     raw = text + frames[: len(frames) - 7]  # the last frame's final bytes are still on the wire
     assert realdiag.text_of(raw) == text.decode("ascii")
     assert realdiag.text_of(raw).endswith(realdiag.END.decode("ascii"))
+
+
+def test_the_interrupt_costs_are_parsed_from_the_i_line():
+    """#796/#632: LOG!'s I line (what FDCAN1, FDCAN2 and USB cost, hal_isr.h) is in the parse, and the legs after it still are."""
+    _, text = mixed_stream()
+    got = parse_log(text)
+    assert set(got["isr"]) == {"can1", "can2", "usb"} and set(got["isr"]["can1"]) == {"n", "avg", "max", "sum_k"}
+    assert len(got["legs"]) == 6 and got["complete"]  # (the emulator has no handlers: its counts read 0)
+    with pytest.raises(ValueError, match="I line"):
+        parse_log(text.replace("\nI can1 ", "\nI can1 x "))

@@ -170,7 +170,27 @@ static void the_averages_are_right_past_2_32_cycles(void) {
     CHECK(strstr(out, "P tick n=1000000 avg=7000 max=9000 rx n=4 avg=3221225972 max=600 usb") != NULL);
 }
 
+/* what each interrupt cost (hal_isr.h) is the I line, between P and the legs: count, mean, worst, the sum in 1024s, per source, and past 2^32 cycles */
+static void the_interrupt_costs_are_the_i_line(void) {
+    static fw_leg none[FW_N];
+    static char out[FW_DIAG_TEXT_N];
+    fw_diag z;
+    memset(&z, 0, sizeof z);
+    z.boot_note = "";
+    z.boot_note2 = "";
+    z.isr_n[0] = 1000u;
+    z.isr_sum[0] = 5000000000ull; /* past 2^32: the mean is 5000000, the sum in 1024s 4882812 */
+    z.isr_max[0] = 90000u;
+    z.isr_n[2] = 3u;
+    z.isr_sum[2] = 900u;
+    z.isr_max[2] = 500u;
+    size_t m = fw_diag_log(&z, none, FW_N, out, sizeof out);
+    CHECK(m > 8 && m <= sizeof out);
+    CHECK(strstr(out, "\nI can1 n=1000 avg=5000000 max=90000 sum_k=4882812 can2 n=0 avg=0 max=0 sum_k=0 usb n=3 avg=300 max=500 sum_k=0 (cycles; sum_k in 1024s)\nL 0 ") != NULL);
+}
+
 void ut_diag(void) {
+    the_interrupt_costs_are_the_i_line();
     ten_digit_counters();
     for (size_t cap = 1; cap <= FW_DIAG_TEXT_N; cap++) {
         char *out;

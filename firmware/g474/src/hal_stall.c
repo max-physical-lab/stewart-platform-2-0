@@ -9,6 +9,7 @@
 
 static IWDG_HandleTypeDef hiwdg;
 uint32_t prof_total, prof_irq; /* CPU load while ON: SysTick (1 kHz, above every handler) finds an interrupt handler running (an IABR bit) or the main loop (idle: it only sleeps and feeds the watchdog); LOG! says the share */
+isr_stat isr_st[ISR_N]; /* the interrupts that are not the core's tick event: LOG!'s I line and the stall note (hal_isr.h) */
 uint32_t starve_n, starve_max; /* main-loop starvations of 30 ms or more (the load that the CPU could not give it) and the longest, ms: LOG! says them */
 
 void watchdog_init(void) {
@@ -76,11 +77,13 @@ void systick_c(const uint32_t *sp, uint32_t exc) {
         TAMP->BKP23R = (uint32_t)(prof_sum[1] / (prof_n[1] ? prof_n[1] : 1U));
         TAMP->BKP24R = prof_max[1];
         TAMP->BKP25R = prof_n[1];
-        volatile uint32_t *pr = &TAMP->BKP26R; /* the last three CAN frames taken: (bus << 28 | dlc << 16 | id, data 0..3) */
-        for (int k = 0; k < 3; k++) {
-            pr[2 * k] = last_rx[(last_rx_h + (unsigned)k) % 3U][0];
-            pr[2 * k + 1] = last_rx[(last_rx_h + (unsigned)k) % 3U][1];
-        }
+        unsigned last = (last_rx_h + 2U) % 3U; /* the newest CAN frame taken: (bus << 28 | dlc << 16 | id, data 0..3) */
+        TAMP->BKP26R = last_rx[last][0];
+        TAMP->BKP27R = last_rx[last][1];
+        TAMP->BKP28R = isr_sum256(&isr_st[ISR_CAN1]); /* what each interrupt cost until now, 256-cycle units (a handler that is running has not added its own yet: `act`) */
+        TAMP->BKP29R = isr_sum256(&isr_st[ISR_CAN2]);
+        TAMP->BKP30R = isr_sum256(&isr_st[ISR_USB]);
+        TAMP->BKP31R = isr_pack_max(isr_st);
         TAMP->BKP14R = STALL_MARK;
         hal_trace_freeze(); /* (the recorder's ring then holds the run up to here) */
     }
@@ -129,8 +132,9 @@ void crash_report(void) { /* the boot's: where the last run crashed (once), and 
         e += snprintf(e, sizeof boot_note2 - (size_t)(e - boot_note2), "tick avg %lu max %lu n %lu, rx avg %lu max %lu n %lu cycles;", (unsigned long)TAMP->BKP20R,
                       (unsigned long)TAMP->BKP21R, (unsigned long)TAMP->BKP22R, (unsigned long)TAMP->BKP23R, (unsigned long)TAMP->BKP24R,
                       (unsigned long)TAMP->BKP25R);
-        e += snprintf(e, sizeof boot_note2 - (size_t)(e - boot_note2), " last rx (bus<<28|dlc<<16|id, d0..3): %08lx %08lx / %08lx %08lx / %08lx %08lx", (unsigned long)TAMP->BKP26R, (unsigned long)TAMP->BKP27R,
-                      (unsigned long)TAMP->BKP28R, (unsigned long)TAMP->BKP29R, (unsigned long)TAMP->BKP30R, (unsigned long)TAMP->BKP31R);
+        e += snprintf(e, sizeof boot_note2 - (size_t)(e - boot_note2), " last rx (bus<<28|dlc<<16|id, d0..3): %08lx %08lx; interrupt cycles/256 can1 %lu can2 %lu usb %lu, worst/256 can1 %lu can2 %lu usb %lu",
+                      (unsigned long)TAMP->BKP26R, (unsigned long)TAMP->BKP27R, (unsigned long)TAMP->BKP28R, (unsigned long)TAMP->BKP29R, (unsigned long)TAMP->BKP30R,
+                      (unsigned long)(TAMP->BKP31R & 1023U), (unsigned long)(TAMP->BKP31R >> 10 & 1023U), (unsigned long)(TAMP->BKP31R >> 20 & 1023U));
         TAMP->BKP14R = 0;
     }
     snprintf(line + n, sizeof line - (size_t)n, "load: max %lu cyc, busy %lu permille of %lu events", (unsigned long)TAMP->BKP6R,
