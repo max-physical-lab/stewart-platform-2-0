@@ -83,7 +83,8 @@ def test_can_and_h5_gates_read_the_recordings(tmp_path):
         assert analyse_h5(c).ok == want
     tight = drop(0.4)  # the landing H5 writes is the one wiring reads back, in degrees
     c.path("h5.json").write_text(json.dumps({"home_deg": home.tolist(), "landing_deg": tight.tolist(), "creep_deg_per_h": None}))
-    assert np.allclose(landing_of({"homing": analyse_h5(c).sections["homing"]})["deg"], tight.mean(0))
+    got = landing_of({"homing": analyse_h5(c).sections["homing"]})
+    assert got is not None and np.allclose(got["deg"], tight.mean(0))
 
 
 def test_the_homing_step_writes_no_second_landing(tmp_path, rig_json):
