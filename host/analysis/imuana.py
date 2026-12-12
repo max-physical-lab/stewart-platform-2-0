@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from core.rig import rig_of
-from host.cal import imucal
+from host.cal import imucal, imuid
 from host.cal import imudyn as D
 from host.cal import imureport as RP
 from host.cal.calstore import CalStore, origin_of
@@ -186,6 +186,34 @@ def analyse(d: Path) -> dict:
     return doc
 
 
+def identity(d: Path) -> dict:
+    """The record's runs (its motions' tapes, each one run) through host/cal/imuid.py: the board's lean with its sd, the runs' check, what is not pinned."""
+    from host.cal import geomstore as GS  # lazy: numba
+
+    hdr = json.loads((d / "header.json").read_text())
+    cfg = next((c for c in map(IM.parse_cfg, hdr.get("cfg", [])) if c is not None), IM.Range(*hdr["range"]))
+    rig = rig_of()
+    ik = GS.ik(hdr["store"], rig)
+    imu = load_imu(d, cfg)
+    t = D.host_times(imu["stamp"], imu["arrive"])
+    ms = [tape_motion(ik, Path(r["tape"])) for r in map(json.loads, (d / "motions.jsonl").read_text().splitlines())]
+    return imuid.identify(ms, t, imu["w"], imu["f"], IM.candidates(IM.plate_frame(rig=rig))[IM.FRAME])
+
+
+def save_identity(doc: dict, source: str, calib: Path | None = None) -> str:
+    """Store `doc`'s identification (host/cal/imuid.py; its gate passed) as the calibration file's `imu` section (actor ident:imu), the lever arm
+    the stored section has kept. What was written."""
+    store = CalStore(calib)
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+
+    def put(d: dict) -> None:
+        d[imucal.KEY] = imucal.section_of_identity(doc, source, now, (d.get(imucal.KEY) or {}).get("r_mm"))
+
+    new = store.update(imucal.ACTOR, f"imu calibration (identification) from {source}", put, origin=origin_of(imucal.ACTOR))
+    b = doc["lean"]["board_deg"]
+    return f"{store.path} rev {new.get('rev')}: imu from {source}: board {b['about_plate_x']:+.2f}° {b['about_plate_y']:+.2f}° {b['about_plate_z']:+.2f}° about the plate's x y z"
+
+
 def synthetic(secs: float) -> dict:
     """host/emu/imusim.py's record (its truth: the CAD's mount turned 2.7°, the lever arm 5.4 mm off) through the same identification."""
     from scipy.spatial.transform import Rotation
@@ -256,6 +284,11 @@ def main() -> None:
     ap.add_argument("name", nargs="?")
     ap.add_argument("--synthetic", action="store_true")
     ap.add_argument("--secs", type=float, default=60.0)
+    ap.add_argument(
+        "--identify",
+        action="store_true",
+        help="the record's runs through host/cal/imuid.py (the board's lean with sds, the run check, what is not pinned); with --save, store it if its gate passes",
+    )
     ap.add_argument("--report", type=Path, default=None, help="an identification report (report.json, or a deep.json of the same shape) to save")
     ap.add_argument("--save", action="store_true", help="store the report's mount, gains, biases and level as the calibration's `imu` section")
     ap.add_argument("--calib", type=Path, default=None, help="the calibration file to save into (default: the host's)")
@@ -268,6 +301,16 @@ def main() -> None:
         return
     if a.synthetic:
         doc = synthetic(a.secs)
+    elif a.name and a.identify:
+        from .imurec import out_dir  # lazy: the recorder pulls the session stack
+
+        d = out_dir(a.name)
+        doc = identity(d)
+        (d / "identity.json").write_text(json.dumps(doc, indent=1))
+        print("\n".join(imuid.lines(doc)))
+        if a.save:
+            print(save_identity(doc, a.name, a.calib))
+        raise SystemExit(0 if doc["gate"]["pass"] else 1)
     elif a.name:
         from .imurec import out_dir  # lazy: the recorder pulls the session stack (host.calrun, space.scene)
 

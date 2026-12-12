@@ -18,6 +18,16 @@ const at = (a, i) => (Array.isArray(a) ? a[i] : a);
 const deg = (v) => (typeof v === 'number' ? signed(v, 2) : UNKNOWN);
 const count = (v) => (typeof v === 'number' ? int(v) : UNKNOWN);
 
+/** How crooked the stored IMU sits, in words (cal.status's `imu`: host/cal/imuid.py summary): the board's turns about the plate's axes against the
+ * CAD's frame (with the sds when the record has them), the base's level, the record it rests on. Empty with no IMU calibration. */
+function imuWords(imu) {
+  if (!imu || !Array.isArray(imu.board_deg) || !Array.isArray(imu.base_level_deg)) return '';
+  const sd = Array.isArray(imu.board_sd_deg) ? imu.board_sd_deg : [];
+  const ax = ['x', 'y', 'z'].map((a, i) => `${a} ${deg(imu.board_deg[i])}${typeof sd[i] === 'number' ? `±${sd[i].toFixed(2)}` : ''}`).join(' ');
+  const rest = [imu.runs ? `${imu.runs} runs` : null, imu.source].filter(Boolean).join(', ');
+  return `IMU board leans ${imu.normal_lean_deg.toFixed(2)}° from the plate (turns about the plate's ${ax}°); base level ${deg(imu.base_level_deg[0])} ${deg(imu.base_level_deg[1])}°${rest ? ` · ${rest}` : ''}`;
+}
+
 // the run-current box until the hello's calrun.current row arrives (its bounds and default then replace these): the host's currents
 // (host/base/currents.py: CURRENT_MIN, CURRENT_MAX, CURRENT_PAGE_DEFAULT), pinned to them by tests/control_legs_card.test.mjs
 export const CURRENT_BOX = { min: 100, max: 3000, value: 1000 };
@@ -79,16 +89,18 @@ export function legsCard({ send, rev, gate = openGate() }) {
     bindLock(down, gate, 'calrun.trim'); bindLock(up, gate, 'calrun.trim'); // a trim waits for the pause and another page's lease (the drives may be off)
     grid.cell(i, 'trim').append(el('span', { class: 'cal-trim' }, down, up));
   }
+  const imu = el('p', { class: 'cal-note cal-imu', title: 'how crooked the IMU sits against the CAD\'s frame, from its own calibration (cal.status)' });
   const root = el('section', { class: 'cal-legs' },
     heading('Legs', status),
     el('div', { class: 'cal-scroll' }, grid.root),
+    imu,
     el('div', { class: 'cal-bar' }, zero,
       el('label', { class: 'cal-inline', title: 'the drives\' run current (calrun.current: drives off)' }, el('span', {}, 'Run current'),
         el('span', { class: 'cal-unit' }, ma.root, el('span', {}, 'mA')), cur)),
     say.root);
   return {
     root,
-    /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma */
+    /** cal.status's data: rev, legmap, zero (per leg or null), turns, current_ma, imu (how crooked the IMU sits) */
     update(st) {
       bounds();
       for (const i of LEGS) {
@@ -97,6 +109,7 @@ export function legsCard({ send, rev, gate = openGate() }) {
         grid.set(i, 'turns', count(at(st?.turns, i)));
         grid.set(i, 'current', count(at(st?.current_ma, i)));
       }
+      imu.textContent = imuWords(st?.imu);
     },
   };
 }

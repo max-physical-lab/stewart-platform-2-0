@@ -31,8 +31,26 @@ def live_in(state: str, out: list, cal=None):
 
 def test_status_has_the_golden_keys(cal_file):
     doc = calreads.status()
-    assert set(doc) == {"path", "rev", "legmap", "sign_keys", "zero", "turns", "current_ma", "trim_pending", "pending", "history"}  # no sign-off (11-30)
+    assert set(doc) == {"path", "rev", "legmap", "sign_keys", "zero", "turns", "current_ma", "trim_pending", "pending", "imu", "history"}  # no sign-off (11-30)
     assert doc["rev"] == 1 and doc["turns"] == [0, 1, -2, 0, 0, 3]
+    assert doc["imu"] is None, "no imu section: nothing to show"
+
+
+def test_status_shows_how_crooked_the_stored_imu_sits(cal_file):
+    import numpy as np
+    from scipy.spatial.transform import Rotation
+
+    from core.rig import rig_of
+    from host.cal import imucal
+    from host.sense import imumount as IM
+
+    A_cad = IM.candidates(IM.plate_frame(rig=rig_of()))[IM.FRAME]
+    A = A_cad @ Rotation.from_rotvec(np.radians([0.0, 1.0, 0.0])).as_matrix()  # the board turned 1° about its own y
+    sec = {"A": A.tolist(), "accel": {"k": [1, 1, 1], "bias_g": [0, 0, 0]}, "level_rad": np.radians([1.0, -0.5]).tolist(), "source": "t", "at": "now"}
+    CalStore(cal_file).update(imucal.ACTOR, "test", lambda d: d.update({imucal.KEY: sec}))
+    got = calreads.status()["imu"]
+    assert np.hypot(got["board_deg"][0], got["board_deg"][1]) == pytest.approx(1.0, abs=1e-6) and got["normal_lean_deg"] == pytest.approx(1.0, abs=1e-6)
+    assert got["base_level_deg"] == pytest.approx([1.0, -0.5]) and got["board_sd_deg"] is None  # (a section saved before the identification: no sds)
 
 
 def test_history_lists_the_revs_and_refuses_a_limit_out_of_range(cal_file):

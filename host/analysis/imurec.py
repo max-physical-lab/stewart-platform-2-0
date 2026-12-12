@@ -16,6 +16,7 @@ clock.jsonl (mono, link t), holds.jsonl (one still per line), motions.jsonl (one
 
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec record NAME [--hub real] [--holds 24] [--seed 1] [--plan]
     SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imuana NAME
+    SP2_STATE_DIR=~/sp2-state uv run python -m host.analysis.imurec calibrate NAME [--hub real]   # the system's own: record, identify, store, say the lean
 
 Ends at home, then pose 0, then released; stopped early (a fault, a refusal), the drives are stopped and held."""
 
@@ -94,6 +95,7 @@ def plan(n: int, seed: int = 1, span=HOLD_SPAN) -> list[dict]:
     return [{"k": k, "home": k % HOME_EVERY == 0, "target": (h if k % HOME_EVERY == 0 else h + rng.uniform(-1, 1, 6) * span).tolist()} for k in range(n)]
 
 
+CALIBRATE_RUNS = 3  # `calibrate`'s runs: the run-to-run check (the gate wants two) with one to spare; ~3 min of motion
 HOP_MOVE, HOP_DWELL, HOP_RUN = 0.5, 0.8, 40  # s: a hop's move (the routines' shortest, host/session/posehold.py MIN_MOVE) and the still after it; hops a run
 # (a routine starts at home and lasts at most 120 s). A short gap between two stills keeps the gyro's bias drift small (the 12-05 holds' 4-5 s hops left 0.23 deg).
 
@@ -288,7 +290,9 @@ def motions(c, name: str, out: Path, todo: tuple = MOTIONS, camera: bool = False
 
 def _args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
-    ap.add_argument("step", choices=("record",))
+    ap.add_argument(
+        "step", choices=("record", "calibrate"), help="calibrate: record CALIBRATE_RUNS hop runs, identify the mount, and store it when it passes its gate"
+    )
     ap.add_argument("name")
     ap.add_argument("--hub", default="real")
     ap.add_argument("--holds", type=int, default=24)
@@ -338,6 +342,8 @@ def _close(c, ended: str) -> str:
 
 def main() -> None:
     a = _args()
+    if a.step == "calibrate":  # (the hops design, the board off the camera: host/cal/imuid.py's identification needs the runs, not the holds)
+        a.hops, a.no_camera = a.hops or CALIBRATE_RUNS * HOP_RUN, True
     rows, todo = plan(a.holds, a.seed, WIDE_SPAN if a.wide else HOLD_SPAN), wide_motions() if a.wide else MOTIONS
     if a.hops:
         rows, todo = [], hop_motions(a.hops, a.seed, a.pingpong)
@@ -382,6 +388,24 @@ def main() -> None:
         ended = _close(c, ended)
         (d / "link.json").write_text(json.dumps({"ended": ended}, indent=1))
         print(json.dumps({"ended": ended, "dir": str(d)}), flush=True)
+    if a.step == "calibrate" and ended.startswith("done"):
+        raise SystemExit(_identify(d))
+
+
+def _identify(d: Path) -> int:
+    """The record's runs through the identification (host/analysis/imuana.py): its words, `identity.json`, and the calibration file's `imu` section when
+    its gate passes. 0 stored, 1 not (the reasons are printed)."""
+    from host.cal import imuid  # lazy: scipy
+
+    from . import imuana  # lazy: the analysis pulls numba
+
+    doc = imuana.identity(d)
+    (d / "identity.json").write_text(json.dumps(doc, indent=1))
+    print("\n".join(imuid.lines(doc)), flush=True)
+    if not doc["gate"]["pass"]:
+        return 1
+    print(imuana.save_identity(doc, d.name), flush=True)
+    return 0
 
 
 if __name__ == "__main__":

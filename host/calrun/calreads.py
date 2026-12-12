@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from host.cal import calib as _calib
+from host.cal import imucal, imuid
 from host.cal.bringup_steps import next_info, step_list
 from host.cal.calstore import CalStore
 from host.cal.calfile import CalFile
@@ -32,8 +33,21 @@ def jsonable(x: object) -> object:
     return x
 
 
+def imu_lean(doc: dict) -> dict | None:
+    """How crooked the stored IMU sits (host/cal/imuid.py summary: the board's turns about the plate's axes against the CAD's frame, the base's level);
+    None with no `imu` section."""
+    sec = doc.get(imucal.KEY)
+    if not isinstance(sec, dict):
+        return None
+    from core.rig import rig_of  # lazy: the rig
+    from host.sense import imumount as IM  # lazy: the CAD's frame
+
+    return imuid.summary(sec, IM.candidates(IM.plate_frame(rig=rig_of()))[IM.FRAME])
+
+
 def status() -> dict:
-    """cal.status: the file's rev, the host keys a trim or re-zero moves, and what is pending. A read of the last whole write."""
+    """cal.status: the file's rev, the host keys a trim or re-zero moves, what is pending, and how crooked the IMU sits (`imu`). A read of the last
+    whole write."""
     s = store()
     doc = s.read()
     return {
@@ -46,6 +60,7 @@ def status() -> dict:
         "current_ma": doc.get("current_ma"),
         "trim_pending": doc.get("trim_pending"),
         "pending": doc.get("pending"),
+        "imu": imu_lean(doc),
         "history": len(s.history()),
     }
 

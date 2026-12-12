@@ -48,6 +48,21 @@ test('the legs card shows the host’s per-leg values, and a dash where the host
   assert.doesNotMatch(card.root.textContent, /0\.10/);
 });
 
+test('the legs card says how crooked the IMU sits, with its sds when the record has them, and nothing without an IMU calibration', () => {
+  const imu = { board_deg: [0.02, -1.74, -0.12], board_sd_deg: [0.4, 0.38, 0.41], normal_lean_deg: 1.74, total_deg: 1.74, base_level_deg: [1.07, -0.5],
+    base_level_sd_deg: [0.6, 0.6], runs: 3, source: 'imu-1211l' };
+  const card = legsCard({ send: () => {}, rev: () => 7 });
+  card.update({ ...STATUS, imu });
+  const say = card.root.querySelector('.cal-imu');
+  assert.match(say.textContent, /leans 1\.74° from the plate/);
+  assert.match(say.textContent, /y [-−]1\.74±0\.38/);
+  assert.match(say.textContent, /base level \+1\.07 [-−]0\.50°.*3 runs, imu-1211l/);
+  card.update({ ...STATUS, imu: { ...imu, board_sd_deg: null, runs: null } }); // (a section saved before the identification: no sds)
+  assert.doesNotMatch(say.textContent, /±/);
+  card.update({ ...STATUS, imu: null });
+  assert.equal(say.textContent, '');
+});
+
 test('the history card reads the revs newest first, diffs a rev against the one before, and restores on a second press', () => {
   const sent = [];
   let hist;

@@ -28,3 +28,16 @@ def test_pingpong_alternates_one_pose_and_home():
     pts = _pts(IR.hop_motions(10, seed=3, pingpong=True)[0])
     pts = pts[:-1]
     assert np.allclose(pts[1::2], 0.0) and np.allclose(pts[0::2], pts[0]) and not np.allclose(pts[0], 0.0)
+
+
+def test_calibrate_is_three_hop_runs_with_the_board_off_the_camera(monkeypatch, capsys):
+    """`calibrate` plans CALIBRATE_RUNS runs of HOP_RUN hops (the gate wants two runs), each a run of the same hop design `--hops` plans."""
+    import json
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["imurec", "calibrate", "x", "--plan"])
+    IR.main()
+    plan = json.loads(capsys.readouterr().out)
+    assert plan["holds"] == [] and len(plan["motions"]) == IR.CALIBRATE_RUNS
+    assert [len(m[1]["points"]) for m in plan["motions"]] == [IR.HOP_RUN + 1] * IR.CALIBRATE_RUNS
+    assert plan["motions"] == json.loads(json.dumps(IR.hop_motions(IR.CALIBRATE_RUNS * IR.HOP_RUN, 1)))

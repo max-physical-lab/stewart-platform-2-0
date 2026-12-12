@@ -7,7 +7,9 @@ What it holds (units as host/cal/imudyn.py, which identifies them; the model the
 - `A` (3×3, rows): its columns are the sensor's x, y, z in the plate's frame (one die: the gyro's and the accelerometer's);
 - `gyro`: `k` (3), `bias_rad_s` (3), `tau_s`; `accel`: `k` (3), `bias_g` (3);
 - `level_rad` (2): the base's tilt, the true vertical `v` in the base's frame; `r_mm` (3): the IMU's place on the plate;
-- `source` (the record it was fitted on), `at`, `rms`: {`tilt_deg` (the holds' IMU-vs-encoder tilt, rms), `gyro_dps`}.
+- `source` (the record it was fitted on), `at`, `rms`: {`tilt_deg` (the holds' IMU-vs-encoder tilt, rms), `gyro_dps`};
+- `lean` (from `section_of_identity`, host/cal/imuid.py): how crooked the board sits, the turns about the plate's axes against the CAD's frame with their
+  sds (`board_deg`, `board_sd_deg`), the normal's lean, the base's level and sd: what the system shows. Derived from `A` and `level_rad`: nothing reads it back.
 
 Why it is stored (#418): read as the CAD's frame with no bias, the accelerometer's ~146 mg z bias turns gravity by ~9.5° (sweep6-1207: every
 IMU whole-turn choice refused at a 9.3° floor); the static fit with the gyro's mount leaves the six holds 0.05-0.15° from the encoders.
@@ -87,6 +89,34 @@ def of(doc: dict, rig: dict | None = None) -> Cal:
         doc.get("rev"),
         np.asarray(s.get("gyro", {}).get("k", np.ones(3)), float),
     )
+
+
+def section_of_identity(doc: dict, source: str, at: str, r_mm=None) -> dict:
+    """The `imu` section from host/cal/imuid.py's identification `doc` (its gate must have passed: ValueError otherwise, with its reasons). The lever
+    arm is not measured by that identification: `r_mm` is the stored section's, kept."""
+    if not doc["gate"]["pass"]:
+        raise ValueError("the IMU identification did not pass its gate: " + "; ".join(doc["gate"]["why"]))
+    g, st, L = doc["gyro"], doc["static"], doc["lean"]
+    return {
+        "A": np.asarray(g["A"], float).tolist(),
+        "gyro": {"k": list(map(float, g["k"])), "bias_rad_s": np.radians(g["bias_dps"]).tolist(), "tau_s": float(g["tau_ms"]) * 1e-3},
+        "accel": {"k": list(map(float, st["k"])), "bias_g": list(map(float, st["bias_g"]))},
+        "level_rad": np.radians(st["level_deg"]).tolist(),
+        "r_mm": None if r_mm is None else list(map(float, r_mm)),
+        "source": source,
+        "at": at,
+        "rms": {"tilt_deg": st["tilt_vs_encoders_rms_deg"], "gyro_dps": g["rms_dps"]},
+        "lean": {
+            "board_deg": L["board_deg"],
+            "board_sd_deg": L["board_sd_deg"],
+            "normal_lean_deg": L["normal_lean_deg"],
+            "total_deg": L["total_deg"],
+            "base_level_deg": L["base_level_deg"],
+            "base_level_sd_deg": st["sd_with_mount"]["level_deg"],
+            "runs": len(doc["runs"]),
+            "stills": doc["stills"],
+        },
+    }
 
 
 def section(report: dict, source: str, at: str) -> dict:
