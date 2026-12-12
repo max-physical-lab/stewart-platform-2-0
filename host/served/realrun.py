@@ -126,7 +126,7 @@ class RealRunner:
         self.lock = threading.RLock()
         self.next = clock.now()  # link s of the next tick
         self.ticks = self.overruns = self.skipped = 0
-        self.late_by = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`_late_cause`)
+        self.late_by: dict[str, int] = dict.fromkeys(LATE_BY, 0)  # the overruns, by what held the tick before (`_late_cause`)
         self.late = np.zeros(KEEP)
         self.period = LoopStats(rate)  # the period between ticks (the one timing model: mark/window for a run, summary for the whole life)
         self.failed: str | None = None
@@ -384,7 +384,7 @@ class RealRunner:
         """The loop since `mark` m: ticks, overruns, skipped, the overruns by cause, and the lateness (ms) of the ticks run since (the
         last KEEP of them)."""
         n = min(self.ticks - m[0], KEEP)
-        out = {"ticks": self.ticks - m[0], "overruns": self.overruns - m[1], "skipped": self.skipped - m[2]}
+        out: dict = {"ticks": self.ticks - m[0], "overruns": self.overruns - m[1], "skipped": self.skipped - m[2]}
         out["late_by"] = {k: self.late_by[k] - m[3][k] for k in LATE_BY}
         if n <= 0:
             return {**out, "mean_ms": None, "max_ms": None}
