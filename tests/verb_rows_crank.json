@@ -238,7 +238,7 @@
       "speed?": "num",
       "dry?": "bool"
     },
-    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); dry: planned only",
+    "summary": "Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose) or the crank-level rig's theta (one, or six); speed: the share (0, 1] of the rig's own budget the plan uses, default 0.6 on the platform; dry: planned only",
     "bounds": {
       "speed": [
         0.0,
@@ -270,7 +270,7 @@
       "record?": "slug",
       "routine?": "slug"
     },
-    "summary": "run a script: the platform runs a saved routine as it was compiled (`run routine --routine NAME`; no parameters: a different amplitude is a different routine, planned and compiled on /script.html, picked on the Playground's Script card; the plate must be home, and the routine compiled for this machine, else refused: Move home, or recompile; nothing is walked or planned at the press; always recorded, under `--record ID` or a stamped name; never slowed), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
+    "summary": "run a script: the platform runs a saved routine as it was compiled (`run --routine NAME`; no parameters: a different amplitude is a different routine, planned and compiled on /script.html, picked on the Playground's Script card; the plate must be home, and the routine compiled for this machine, else refused: Move home, or recompile; nothing is walked or planned at the press; always recorded, under `--record ID` or a stamped name; never slowed), the crank-level rig arrive, roundtrip, or a sampled traj (record: tape it). Crank rig: a stopped machine is enabled first (rigengine.start_run); a run under way refuses at the press (known gap: press-then-refuse)"
   },
   {
     "type": "script",

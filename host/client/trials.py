@@ -94,6 +94,9 @@ def disturb_loop(c: Client, every: float, over: Callable[[], bool], home: tuple[
         n += 1
 
 
+SETTLE_S = 5.0  # s the hub may take to let go of the balance mode after it has said the verdict
+
+
 def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None) -> dict:
     """A timed trial (`mode balance --secs`): holds the lease until it ends, prints its verdict and checks, the ball's score as the hub
     measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked.
@@ -112,6 +115,7 @@ def run_trial(c: Client, msg: dict, timeout: float, disturb: float | None = None
         disturb_loop(c, disturb, over, (float(at[0]), float(at[1])))
         if not c.wait_until(over, wait):
             raise TimeoutError(f"the trial did not end within {wait:g} s")
+    c.wait_for(lambda f: f["host"]["mode"] != "balance", SETTLE_S)  # (the verdict comes a tick before the mode lets go: the state printed after it says busy)
     trial = dict(c.trials[mark])
     out: dict = {"trial": trial, "score": trial.pop("score", None)}
     attach_recording(c, out, rec, timeout)  # (the verdict is in `trial` already: a recording that never comes does not take it away)

@@ -1,7 +1,7 @@
 """host.client's command line: generated from the verb table (host/contract/verbtable.py) and the route table (host/tools/routetable.py).
 
     uv run python -m host.client [--hub dev|sim|real|emu:<port>|URL] [--timeout S] [--who S] <command> …
-    uv run python -m host.client verbs        # what this hub takes (hello.verbs: type, action, lease, args, summary)
+    uv run python -m host.client verbs        # what this hub takes: each command's usage line (`<command> --help` says what it does; --full: hello.verbs, the wire rows)
 
 Every subcommand is a row's `cli` string: its leading words are the command, its arguments the row's schema. This is the
 only module that builds an argparse (tests/test_verbs_parity.py). Built in, sending nothing: hello, frame, watch, wait, verbs.
@@ -120,12 +120,14 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--timeout", type=float, default=30.0, help="s to connect, and for a command to take effect")
     ap.add_argument("--who", help="what a claim calls this client (shown to the pages)")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("hello")
+    sub.add_parser("hello", help="the hub's opening document (machine, home pose, modes, joints, ...), without its verbs: `verbs` lists those")
     sub.add_parser("frame")
     sub.add_parser("watch").add_argument("secs", nargs="?", type=float, default=10.0)
     sub.add_parser("wait").add_argument("state")
     sub.add_parser("status", help="the machine as an agent needs it: power and its way back, mode, pose, who drives, what is under way")
-    sub.add_parser("verbs")
+    sub.add_parser("verbs", help="what this hub takes: each command's usage line (`<command> --help`: its summary; --full: the wire rows)").add_argument(
+        "--full", action="store_true", help="the hub's whole rows (type, action, lease, args, ...) as the pages read them"
+    )
     groups: dict[str, Any] = {}
     for ws, row in commands():
         head, *rest = ws
@@ -247,7 +249,12 @@ def _ask(c: Client, msg: dict, timeout: float) -> object:
         wait = max(timeout, ESP_FLASH_S)
     elif (msg["type"], msg.get("action")) == ("routines", "compile"):
         wait = max(timeout, COMPILE_WAIT_S)
-    return timed(f"client {label}", lambda: c.ask(msg, wait))
+    got = timed(f"client {label}", lambda: c.ask(msg, wait))
+    if (
+        label == "routines compile" and isinstance(got, dict) and isinstance(got.get("plot"), dict)
+    ):  # (the page's plot data is 9/10 of the answer: not an agent's)
+        got = {**got, "plot": {"omitted": "the control page's plot data", "samples": len(got["plot"].get("t") or [])}}
+    return got
 
 
 CLAIM_NOTE = "held while this command runs: every command claims by itself, so a claim alone leaves no holder"
@@ -353,12 +360,13 @@ def _verb(c: Client, msg: dict, timeout: float, disturb: float | None = None, wa
 def _builtin(c: Client, ns: argparse.Namespace) -> object:
     """hello, frame and verbs print the hub's own document (a wire dump, nothing to wrap); status, watch and wait end as every command does."""
     if ns.cmd == "hello":
-        print(json.dumps(c.hello()))
+        print(json.dumps({k: v for k, v in c.hello().items() if k != "verbs"}))  # (the verbs are 2/3 of it: `verbs` lists them, `verbs --full` has the rows)
     elif ns.cmd == "frame":
         print(json.dumps(c.frame()))
     elif ns.cmd == "verbs":
         kind = kind_of(c.hello())[0]
-        print(json.dumps(c.hello().get("verbs") or verbs.hello_verbs(kind, verbs.rig_of_hello(c.hello())), indent=1))
+        rows = c.hello().get("verbs") or verbs.hello_verbs(kind, verbs.rig_of_hello(c.hello()))
+        print(json.dumps(rows if ns.full else [r["cli"] for r in rows if r.get("cli")], indent=1))
     elif ns.cmd == "watch":
         end = time.monotonic() + ns.secs
         while time.monotonic() < end:

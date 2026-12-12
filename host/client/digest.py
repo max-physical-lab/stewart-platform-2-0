@@ -41,7 +41,7 @@ def _around(frame: dict) -> dict[str, Any]:
     if pos := (sim.get("ball") or {}).get("pos"):
         out["ball"] = [round(float(x), 1) for x in pos]  # world mm: x, y are the plate's mm while it is level, z is the ball's centre height
     elif sim.get("gone"):
-        out["ball_gone"] = sim["gone"]  # {t, at, why}: the ball is not in the world, and when, where and why it left
+        out["ball_gone"] = sim["gone"]  # {ago_s, at, why}: the ball is not in the world, and how long ago, where and why it left
     if holder := (frame.get("lease") or {}).get("who"):
         out["lease_who"] = holder
     return out

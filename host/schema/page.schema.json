@@ -910,7 +910,7 @@
           ]
         },
         "gone": {
-          "description": "when (plant s), where (world mm) and why the ball last left the world (plant/ballworld.py gone); null while it is in play or never was.",
+          "description": "{ago_s, at, why}: how long ago (s, before this frame's report), where (world mm) and why the ball last left the world (plant/ballworld.py gone); null while it is in play or never was.",
           "type": [
             "object",
             "null"

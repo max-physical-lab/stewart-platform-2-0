@@ -207,7 +207,7 @@ def test_a_move_short_with_no_fault_says_what_the_frames_do_show():
 
 
 def test_a_digest_says_when_where_and_why_the_ball_left_the_world():
-    gone = {"t": 12.5, "at": [171.5, -57.7, 177.4], "why": "left the plate and reached the table"}
+    gone = {"ago_s": 12.5, "at": [171.5, -57.7, 177.4], "why": "left the plate and reached the table"}
     d = digest({**_frame(), "sim": {"ball": None, "gone": gone}})
     assert d["ball_gone"] == gone and "ball" not in d
     assert "ball_gone" not in digest({**_frame(), "sim": {"ball": {"pos": [0, 0, 243.4]}, "gone": None}})
@@ -219,3 +219,11 @@ def test_a_move_that_arrived_on_late_reads_says_so_beside_done():
     m.trace = [(t, p, s, 120.0) for t, p, s, _ in m.trace]  # (readAge in ms: 120 against the 100 ms limit)
     out = m.finish_move({"T": 1.0}, [0, 0, 10, 0, 0, 0], t_cmd=4.5)
     assert out["outcome"] == "done" and "behind real time" in out["warning"] and "why" not in out
+
+
+def test_the_frames_gone_block_is_an_age_not_the_plants_clock():
+    from host.emu import emuworld
+
+    w = {"t": 136.531, "gone": {"t": 130.141, "at": [1.0, 2.0, 3.0], "why": "removed"}}
+    assert emuworld.gone_block(w) == {"ago_s": 6.39, "at": [1.0, 2.0, 3.0], "why": "removed"}
+    assert emuworld.gone_block({"t": 5.0, "gone": None}) is None

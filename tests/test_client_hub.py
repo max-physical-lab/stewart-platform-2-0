@@ -205,6 +205,9 @@ def test_a_trial_that_did_not_pass_is_a_failure_that_keeps_the_balls_score():
             checks = [{"name": "ball held at its target", "value": 1.2, "limit": 3.0, "ok": False}]
             self.trials.append({"type": "trial", "ok": False, "checks": checks, "score": score})
 
+        def wait_for(self, pred, timeout=20.0):
+            return True
+
     with pytest.raises(Fail) as e:
         trials.run_trial(cast(Client, Trial()), {"type": "mode", "mode": "balance", "secs": 10}, 5.0)
     kept = cast(dict, e.value.result)
@@ -313,13 +316,19 @@ class _NoRecording:
     def command(self, msg, until=None, timeout=5.0):
         self.trials.append(dict(self._trial))
 
+    def wait_for(self, pred, timeout=20.0):  # (the mode lets go of balance a tick after the verdict: run_trial waits for it, so `state.busy` is false)
+        self.waited = pred({"host": {"mode": "balance"}}) is False and pred({"host": {"mode": "idle"}}) is True
+        return True
+
     def wait_recorded(self, name, timeout=60.0):
         raise TimeoutError(f"no `recorded` for {name} within {timeout:g} s")
 
 
 def test_a_recording_that_never_comes_does_not_take_the_trial_s_verdict_away():
     msg = {"type": "mode", "mode": "balance", "secs": 10, "record": "r1"}
-    done = trials.run_trial(cast(Client, _NoRecording(True)), msg, 5.0)
+    fake = _NoRecording(True)
+    done = trials.run_trial(cast(Client, fake), msg, 5.0)
+    assert fake.waited  # (the state printed after the verdict is the machine's, not the trial's last tick)
     assert done["recorded"] is None and "no `recorded`" in done["recorded_why"] and done["trial"]["ok"]  # (passed: the command is ok)
     with pytest.raises(Fail) as e:
         trials.run_trial(cast(Client, _NoRecording(False)), msg, 5.0)
@@ -392,3 +401,17 @@ def test_a_sim_preview_returns_the_predicted_flight_and_other_sim_verbs_the_stat
     cli.main(["sim", "place", "xy=1,2"])
     doc = json.loads(capsys.readouterr().out.splitlines()[-1])
     assert "result" not in doc and fake.made[-1].sent[-1]["action"] == "place"
+
+
+def test_verbs_are_the_usage_lines_and_the_hello_leaves_them_out(fake, capsys, monkeypatch):
+    """`verbs` is 33 KB as wire rows and `hello` 46 KB with them: an agent gets the usage lines (1.8 KB) and asks `--help` for the rest."""
+    rows = [{"cli": "power enable", "summary": "x" * 300, "args": {}}, {"cli": None, "summary": "wire only"}]
+    monkeypatch.setattr(Fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": [0] * 6, "verbs": rows})
+    capsys.readouterr()
+    cli.main(["verbs"])
+    assert json.loads(capsys.readouterr().out) == ["power enable"]
+    cli.main(["verbs", "--full"])
+    assert json.loads(capsys.readouterr().out) == rows
+    cli.main(["hello"])
+    said = json.loads(capsys.readouterr().out)
+    assert "verbs" not in said and said["home"] == [0] * 6

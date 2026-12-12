@@ -98,6 +98,13 @@ def hello(live, rate: float, plate_top: float, tilt_max: float) -> dict | None:
     }
 
 
+def gone_block(w: dict) -> dict | None:
+    """The ball's departure as the frame tells it: how long before the report (`ago_s`: the plant's clock is not the frame's `t`, an age is the
+    same on both), where (world mm) and why; None while it is in play."""
+    g = w.get("gone")
+    return None if g is None else {"ago_s": round(max(0.0, w["t"] - g["t"]), 3), "at": g["at"], "why": g["why"]}
+
+
 def sim_block(live, time_: dict) -> dict | None:
     """The frame's `sim` from the emulator's latest world report (EMU_WORLD): rtMax, how fast it could run here
     (its serving loop's flat-out pace), and behind (rt under KEEP_UP of k, unpaused) beside the world; None: no emulator or no report yet."""
@@ -105,7 +112,7 @@ def sim_block(live, time_: dict) -> dict | None:
         return None
     return {
         "ball": w["ball"],
-        "gone": w.get("gone"),
+        "gone": gone_block(w),
         "kind": live.session.emulator.ball_kind,
         "throw": live.throw and live.throw["id"],
         "radius": w["radius"],

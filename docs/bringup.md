@@ -103,7 +103,7 @@ Code: `host/machine/realmachine.py` (the `MachineView` over a serial/CDC device)
 
 ```
 uv run python -m host.server 8731 --machine emu            # the server owns the emulated link; --scale < 1 runs it slower than the wall clock
-uv run python -m host.client --hub emu:8731 verbs          # what this hub takes (type, action, lease, args)
+uv run python -m host.client --hub emu:8731 verbs          # what this hub takes: each command's usage line (`<command> --help` says what it does; `verbs --full`: the wire rows, type/action/lease/args)
 uv run python -m host.client --hub emu:8731 power enable   # then the hold / Balance verbs from `verbs`
 uv run python -m host.client --hub emu:8731 status         # the machine as an agent needs it: power and the verbs back to `on`, mode, pose, driver, what is under way
 ```

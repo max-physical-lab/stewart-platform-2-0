@@ -167,7 +167,10 @@ def record(live, page, msg: dict) -> None:
         "name", realscripts.ROUTINE if msg.get("routine") is not None else None
     )  # (`routine` alone says what runs: `run --routine NAME` needs no name)
     if name != realscripts.ROUTINE:
-        raise ValueError(f"script {name!r}: the machine runs a saved routine: name {realscripts.ROUTINE!r} and routine NAME (planned on /script.html)")
+        raise ValueError(
+            f"script {name!r}: the machine runs a saved routine, by its name in `routine`: `run --routine {name}` (wire: name {realscripts.ROUTINE!r}, routine {name!r}; "
+            "`routines list` names the saved ones, /script.html plans them)"
+        )
     loaded = routinerun.resolve(msg)
     if live.session_rec is not None and not msg.get(
         "record"
