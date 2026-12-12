@@ -27,6 +27,7 @@ REGISTRY: dict[str, str] = {
     "SP2_CLOUD_REPO": "checkout the cloud tool packs and submits from (default the project root) (tools/cloud.py)",
     "SP2_CLOUD_STACK": "CloudFormation stack name of the cloud tier (default max-physical-lab-cloud) (deploy/cloud/up.sh, down.sh, tools/cloud_aws.py)",
     "SP2_DECOMP_CACHE": "cache directory of the decomposition (default ~/.cache/sp2-decomp) (twin/decomp.py)",
+    "SP2_DELIVERY_CACHE": "cache directory of delivery measurements by signature (default ~/.cache/sp2-delivery) (host/session/delivery.py)",
     "SP2_DEPLOY_KEEP": "releases kept beside the ones a service symlink names, newest first (default 3) (deploy/prune-deploys.sh)",
     "SP2_DEPLOY_DIR": "deploy root holding the sp2-<sha> worktrees and the service symlinks (default ~/deploy)",
     "SP2_ENDPOINTS": "ops table path (default deploy/ops.json, schema hwc.ops/1); tests and lanewatch override it (core/paths.py)",
