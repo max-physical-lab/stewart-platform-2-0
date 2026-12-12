@@ -114,19 +114,32 @@ async def enable_on(ws, live, timeout: float = 30.0) -> None:
         await asyncio.sleep(0.05)
 
 
+STALL_S = 60.0  # awake wall s the plate may stand without coming closer to home before a Move home is called stuck
+
+
 async def home_on(ws, live, timeout: float = 240.0) -> None:
     """A booted emulator rests at pose 0 and a routine starts from home (a Run plans no way there): Move to home over the hub, certified as its own command, and wait
-    for the plate to land (at home, nothing driving)."""
+    for the plate to land (at home, nothing driving). A hang guard, not a deadline (#570): it fails when the plate stops coming closer for STALL_S awake seconds
+    (a starved or paused test process does not spend them, tests/waiting.py), or after `timeout` of them in all; a loaded computer that runs the emulator seven
+    times slower than an idle one took 10 min for 80 s of work and failed a plain 240 s deadline."""
+    await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
+    await landed(live, timeout)
+
+
+async def landed(live, timeout: float = 240.0) -> None:
+    """Until a Move home has landed (the plate at home, nothing driving): the hang guard of `home_on` (the one wait, also the client test's)."""
     from host.served import realscripts
 
-    await ws.send_str(json.dumps({"type": "move", "target": list(live.session.ready()[0].home), "speed": 1.0}))
-    loop = asyncio.get_running_loop()
-    end = loop.time() + timeout
-    first = realscripts.at_home(live.session)  # (#570: where the plate stood when the Move was sent, so a timeout says moving-slowly from not-moving)
+    whole, stall, best = Budget(timeout), Budget(STALL_S), float("inf")
+    first = realscripts.at_home(live.session)  # (where the plate stood when the Move was sent, so a failure says moving-slowly from not-moving)
     while realscripts.at_home(live.session) is not None or live.started_by is not None:
-        assert loop.time() < end, (
-            f"the plate did not reach home within {timeout:g} s: {realscripts.at_home(live.session)} (at the Move: {first}; "
-            f"state {live.session.status().state}, started_by {live.started_by}, load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
+        off = realscripts.home_offset(live.session)
+        if off is not None and off < best - 0.05:
+            best, stall = off, Budget(STALL_S)
+        why = "stopped coming closer" if stall.out() else "did not arrive" if whole.out() else None
+        assert why is None, (
+            f"the plate {why}: {realscripts.at_home(live.session)} (at the Move: {first}; best {best:.2f} deg, state {live.session.status().state}, "
+            f"started_by {live.started_by}, load {os.getloadavg()[0]:.1f} on {os.cpu_count()} cores)"
         )
         await asyncio.sleep(0.1)
 

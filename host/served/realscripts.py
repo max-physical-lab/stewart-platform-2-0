@@ -63,17 +63,24 @@ def ask(walks, name: str, *args, watch: certify.Watch | None = None, share: tupl
     return got
 
 
-def at_home(session) -> str | None:
-    """Why the plate is not at home (None: it is): a routine starts from home. The setpoint's cranks against home's, within HOME_TOL (host/base/rigdata.py: the
-    rig's own at-home tolerance, deg of a crank), through the host's IK."""
+def home_offset(session) -> float | None:
+    """How far the plate's setpoint is from home: the farthest crank, deg, through the host's IK (None: one of the two poses is out of the IK's reach)."""
     p = session.ready()[0]
     with session.runner.lock:
         setpoint = session.host.setpoint.copy()
     q, ok = session.host.ik.reach(setpoint)
     q0, ok0 = session.host.ik.reach(np.asarray(p.home, float))
     if not (np.all(ok) and np.all(ok0)):
+        return None
+    return float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
+
+
+def at_home(session) -> str | None:
+    """Why the plate is not at home (None: it is): a routine starts from home. The setpoint's cranks against home's, within HOME_TOL (host/base/rigdata.py: the
+    rig's own at-home tolerance, deg of a crank), through the host's IK."""
+    off = home_offset(session)
+    if off is None:
         return "not at home: Move home first"
-    off = float(np.degrees(np.abs(np.asarray(q) - np.asarray(q0)).max()))
     return None if off <= HOME_TOL else f"not at home: Move home first (a crank is {off:.2f}° from its home, the most is {HOME_TOL:g}°)"
 
 
